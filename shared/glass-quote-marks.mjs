@@ -1,8 +1,9 @@
 // Quote marks sit on the very words they name: a highlight, a cover an agent or a person flips, a link or video.
 // The anchor finds the paragraph; `quote` is the phrase inside it. The note's bytes are never touched.
 
+import { defaultHighlightColour, highlightPresets, storedHighlightColour } from "./highlight-colours.mjs";
+
 const quoteMarkKinds = ["highlight", "cover", "link"];
-const quoteColours = ["amber", "blue", "rose", "green"];
 const limits = { quote: 500, url: 2000, title: 200 };
 const videoHosts = /(?:^|\.)(?:youtube\.com|youtu\.be|vimeo\.com|youtube-nocookie\.com)$/i;
 
@@ -37,8 +38,9 @@ export function quoteMarkFields(kind, fields, partial) {
       if (!quote) throw new Error("A quote mark needs the words it sits on.");
       values.quote = quote;
     } else if (key === "color" && kind === "highlight") {
-      if (!quoteColours.includes(value)) throw new Error(`Highlight colour must be ${quoteColours.join(", ")}.`);
-      values.color = value;
+      const colour = storedHighlightColour(value);
+      if (!colour) throw new Error(`Highlight colour must be ${highlightPresets.map(preset => preset.id).join(", ")} or #rrggbb.`);
+      values.color = colour;
     } else if (key === "url" && kind === "link") {
       const url = webUrl(value);
       if (!url) throw new Error("A link needs an http or https address.");
@@ -50,7 +52,7 @@ export function quoteMarkFields(kind, fields, partial) {
   if (!partial) {
     if (!values.anchor) throw new Error("A quote mark needs an anchor.");
     if (!values.quote) throw new Error("A quote mark needs the words it sits on.");
-    if (kind === "highlight") values.color ??= quoteColours[0];
+    if (kind === "highlight") values.color ??= defaultHighlightColour;
     if (kind === "link" && !values.url) throw new Error("A link needs an http or https address.");
   }
   return values;

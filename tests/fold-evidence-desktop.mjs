@@ -76,19 +76,23 @@ let { app, page, errors, t } = await launch("en", { "ward.md": ward });
 try {
   await expect(rich(page).getByRole("heading").first()).toBeVisible();
   await learning(page, t);
-  // A synthetic amber mark on the definition, made the way a reader does, once Learning is listening.
+  // A synthetic yellow mark on the definition, made the way a reader does, once Learning is listening.
   const actions = page.getByRole("group", { name: t("Selection actions"), exact: true });
   await expect(async () => {
     await rich(page).getByText(definition, { exact: true }).selectText();
     await page.keyboard.press("Alt+Enter");
     await expect(actions).toBeVisible({ timeout: 500 });
   }).toPass();
-  await actions.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("amber") }), exact: true }).click();
-  await expect.poll(() => page.evaluate(() => CSS.highlights.has("study-amber"))).toBe(true);
+  await actions.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("yellow") }), exact: true }).click();
+  await expect.poll(() => page.evaluate(() => CSS.highlights.has("study-yellow"))).toBe(true);
   await openFold(page, t);
   const view = fold(page, t);
   await expect(view).toHaveAttribute("data-stop", "key");
   await laidOut(page);
+
+  // NEW-1: the Layers hint names the share the slider shows for this note, never a fixed guess.
+  const share = await view.locator('.fold-stop[data-stop="key"] > small:not(.fold-ticks)').textContent();
+  await expect.poll(() => page.locator(".rail-fold-hint").textContent().then(text => text.match(/\d+\s?%/g)), { timeout: 3_000 }).toEqual([share]);
 
   // Peek: Enter opens the line's Full source under it; the stop and the line's y never change; Esc puts it back.
   const definitionUnit = unit(page, DEFINITION);
@@ -218,11 +222,11 @@ try {
   await page.keyboard.down("Alt");
   await expect(lens(page)).toBeAttached();
   await expect(lens(page)).toContainText(definition);
-  await expect.poll(() => page.evaluate(() => CSS.highlights.has("fold-lens-amber"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => CSS.highlights.has("fold-lens-yellow"))).toBe(true);
   assert.deepEqual(await layout(page), still, "the lens shifts no layout");
   await page.keyboard.up("Alt");
   await expect(lens(page)).toHaveCount(0);
-  assert.equal(await page.evaluate(() => CSS.highlights.has("fold-lens-amber")), false);
+  assert.equal(await page.evaluate(() => CSS.highlights.has("fold-lens-yellow")), false);
   // Keyboard path: pointer off the page, Alt shows the focused line's source.
   await page.mouse.move(2, 2);
   await focusUnit(page, ASSESSMENT);

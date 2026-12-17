@@ -146,7 +146,7 @@ Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
 - **Note** (`N`): attach a margin note.
 - **Doubt** (`D`): mark a question/confusion on the Doubts sheet.
 - **This is wrong** (`W`): draft an inline correction on the sheet (can ask Tutor to check).
-- **Highlight 1–4**: amber, blue, rose, green study highlights.
+- **Highlight 1–8**: yellow, blue, pink, green, orange, purple, red, gray study highlights; the colour button opens a custom picker (hex, recent colours).
 - **Capture**: **one-capture** — creates a highlight that is immediately a flashcard in your FSRS review queue (no duplicate copy).
 - **Make it a card** (`C`): open Study cards with a pre-filled cloze draft.
 - **Send to** ▾: one menu for the selection: **Note board**, **A board you pick**, **Heading**, **Excerpt**. `Enter` opens, `↑`/`↓` walk, `Esc` closes. Note board and Excerpt leave an **Undo** pill for 8 s. The entries below stay too.
@@ -224,7 +224,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 ## 8. Fold View & Explode View
 
 ### Fold View (`Ctrl+Shift+H` or **Fold · Key**)
-- Switches between **Full (100%)**, **Key (80%)**, **Takeaway (45%)**, and **Topic (10%)**.
+- Switches between **Full**, **Key**, **Takeaway**, and **Topic**; each stop shows the share of this note it keeps.
 - Keeps cards and red-flag callouts visible (click **Adjust** at the top to toggle).
 - Fold bar, top row:
   - **Estudio**: structured table/comparison study mode and practice cases.
@@ -235,7 +235,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
   - **Growth** (`T`): replay how the note grew.
   - **Edition** (`E`): compare with an earlier edition.
   - **Markdown** / **Marp**: export the current level as Markdown or Marp slides (Marp: Key or Estudio only).
-  - **Recall**: memory fold. **Handout** (`P`): patient handout.
+  - **Recall** (`Q`): memory fold. **Handout** (`P`): patient handout.
 
 ### Explode View (`X` or **Explode the note**)
 - Separates every heading, paragraph, callout, and table into spatial cards with Glass marks docked alongside by live tethers.

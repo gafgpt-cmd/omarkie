@@ -47,11 +47,11 @@ function colors(palette: OmarchyPalette) {
   const vars = `color-scheme:${dark ? "dark" : "light"};--paper:${c.background};--sidebar:${c.dark_background || c.background};--ink:${c.foreground};${themeTextTokens({ ...c, muted: c.background }, dark, 62)};--border:${mix(c.foreground, 14)};--heading-border:${mix(c.foreground, 14)};--code:${dark ? c.lighter_background : mix(c.foreground, 5)};--selected:${mix(c.accent, 16)};--quote:${mix(c.foreground, 18)};--selection:${mix(c.accent, 32)}`;
   return { dark, c, mix, vars };
 }
-export function omarchyTheme(palette: OmarchyPalette = omarchyDefault, id = "omarchy", name = t("Omarchy（自动）"), description = t("跟随 Omarchy 当前主题")): Theme {
+export function omarchyTheme(palette: OmarchyPalette = omarchyDefault, id = "omarchy", name = t("Omarchy（自动）"), description = t("跟随 Omarchy 当前主题"), highlightStrength?: string): Theme {
   const { dark, c, mix, vars } = colors(palette);
   const mono = `${palette.font ? JSON.stringify(palette.font) + "," : ""}"JetBrainsMono Nerd Font","JetBrains Mono",ui-monospace,monospace`;
   const scope = ':root[data-theme^="omarchy"]';
-  const css = `:root[data-theme][data-appearance]{${vars};--chrome-font:${mono};--document-font:${mono}}`
+  const css = `:root[data-theme][data-appearance]{${vars};--chrome-font:${mono};--document-font:${mono}${highlightStrength ? `;--highlight-strength:${highlightStrength}` : ""}}`
     + `.rich-document,.print-document{font-family:var(--document-font)}`
     + `${scope} :is(.toolbar,.sidebar,.statusbar,.quick-actions,.more-menu,.sidebar-switcher-menu,.rich-search,.cm-search,.table-tools,.table-size-picker,.toast,.focus-controls,.empty-document,.dialog-backdrop>*){font-family:var(--chrome-font)}`
     + `${scope} :is(.rich-document,.cm-content) :is(h1,h2,h3,h4,h5,h6){font-family:${mono};font-weight:700;letter-spacing:-.01em}`
@@ -83,7 +83,7 @@ export const omarchyThemes = [
   omarchyTheme(omarchyDefault, "omarchy-dark", "Omarchy Dark", "Tokyo Night"),
   omarchyTheme(omarchyLight, "omarchy-light", "Omarchy Light", "Flexoki Light"),
   omarchyTheme(rosePine, "omarchy-rose-pine", "Rosé Pine", "Omarchy · Rosé Pine"),
-  omarchyTheme(rosePineDawn, "omarchy-rose-pine-dawn", "Rosé Pine Dawn", "Omarchy · Rosé Pine Dawn"),
+  omarchyTheme(rosePineDawn, "omarchy-rose-pine-dawn", "Rosé Pine Dawn", "Omarchy · Rosé Pine Dawn", "35%"),
 ];
 export function toggledTheme(id: string, liveDark = true) {
   if (id === "omarchy-toypora") return liveDark ? "omarchy-light" : "omarchy-dark";

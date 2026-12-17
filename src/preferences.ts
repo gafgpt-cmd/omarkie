@@ -4,6 +4,7 @@ import { defaultFonts, fontIds, type FontPreferences } from "./fonts.ts";
 import { defaultFoldSlots, foldAutoRouteKey, foldRoute, foldSlotsFrom, type FoldSlots } from "../shared/fold-route.mjs";
 import { LEVEL_IDS, type LevelId } from "../shared/fold-format.mjs";
 import { smartStyles, type SmartStyle } from "./editor/smartPunctuation.ts";
+import { rememberHighlight } from "../shared/highlight-colours.mjs";
 export const standaloneImageScales = [1, 1.5, 2] as const;
 export const focusScopes = ["line", "sentence", "paragraph"] as const;
 type FocusScope = (typeof focusScopes)[number];
@@ -30,11 +31,13 @@ export interface Preferences extends FontPreferences {
   smartPunctuation: SmartStyle;
   /** What Focus mode keeps bright around the caret. */
   focusScope: FocusScope;
+  /** Custom highlight colours from the picker, most recent first. */
+  highlightSwatches: string[];
 }
 export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, looseMediaButtons: false, smartPunctuation: "off", focusScope: "line",
   standaloneImageScale: 2,
   payloadBaseUrl: "http://127.0.0.1:11434/v1", payloadModel: "", payloadAllowedOrigins: [], payloadModernLimit: false,
-  foldSlots: defaultFoldSlots(), foldDefaultStop: "key", foldAutoRefold: {} };
+  foldSlots: defaultFoldSlots(), foldDefaultStop: "key", foldAutoRefold: {}, highlightSwatches: [] };
 const storedPreferences = () => JSON.parse(globalThis.window?.desktop?.loadPreferences?.() ?? localStorage.getItem("omarkie-preferences") ?? "{}");
 // The Simple / Student / Research dial is gone: every control shows for everyone, and the next save drops the stored choice.
 const retiredKeys = ["level"];
@@ -54,6 +57,7 @@ export function readPreferences(): { preferences: Preferences; retired: boolean 
     if (typeof saved.payloadModernLimit === "boolean") next.payloadModernLimit = saved.payloadModernLimit;
     if (typeof saved.payloadBaseUrl === "string" && saved.payloadBaseUrl.length <= 2048) next.payloadBaseUrl = saved.payloadBaseUrl;
     if (typeof saved.payloadModel === "string" && saved.payloadModel.length <= 256) next.payloadModel = saved.payloadModel;
+    if (Array.isArray(saved.highlightSwatches)) next.highlightSwatches = rememberHighlight(saved.highlightSwatches, null);
     if (Array.isArray(saved.payloadAllowedOrigins)) next.payloadAllowedOrigins = saved.payloadAllowedOrigins.filter((origin: unknown) => typeof origin === "string" && origin.length <= 2048).slice(0, 50);
     const routeKey = foldAutoRouteKey(foldRoute({ slot: "ladder", preferences: next }));
     if (routeKey && saved.foldAutoRefold && typeof saved.foldAutoRefold === "object" && !Array.isArray(saved.foldAutoRefold))

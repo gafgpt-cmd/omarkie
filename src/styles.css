@@ -16,6 +16,7 @@
   --code: #f8f8f8;
   --quote: #dfe2e5;
   --selection: #b5d6fc;
+  --highlight-strength: 50%;
   --error: #b3261e;
   --warning: #9a5b00;
   --success: #287542;
@@ -35,6 +36,8 @@
   --code: #303437;
   --quote: #565c62;
   --selection: #4b6783;
+  --highlight-strength: 20%;
+  --highlight-yellow-scale: 0.75;
 }
 * {
   box-sizing: border-box;
@@ -82,8 +85,11 @@ svg {
 .app-shell {
   --statusbar-bottom: 10px;
   --statusbar-line-height: 20px;
+  /* The page keeps a readable width (360px) beside a 240px right panel: the left column gives way first. */
+  --sidebar-room: min(var(--sidebar-width), max(180px, calc(100vw - 600px)));
+  position: relative;
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-room) minmax(0, 1fr);
   grid-template-rows: 28px minmax(0, 1fr);
   height: 100dvh;
   color: var(--ink);
@@ -104,8 +110,8 @@ svg {
   -webkit-app-region: drag;
   background: linear-gradient(
     to right,
-    var(--sidebar) 0 var(--sidebar-width),
-    var(--paper) var(--sidebar-width)
+    var(--sidebar) 0 var(--sidebar-room),
+    var(--paper) var(--sidebar-room)
   );
 }
 /* An open menu panel reaches the bottom edge: it must paint and take clicks above the quick actions (z 30). */
@@ -127,6 +133,18 @@ svg {
   line-height: 18px;
   font-weight: 600;
   color: var(--muted);
+  container-type: inline-size;
+}
+.document-title-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Whatever squeezes the title (Fold pill, long menu words): too narrow for a word, it goes instead of showing one letter. */
+@container (width < 48px) {
+  .document-title-text {
+    display: none;
+  }
 }
 .title-edited {
   color: var(--muted);
@@ -322,6 +340,15 @@ svg {
 .file-row.selected {
   background: var(--selected);
 }
+.file-group {
+  margin: 10px 0 2px;
+  padding: 0 18px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.file-group:first-child { margin-top: 2px; }
 .file-select {
   display: flex;
   align-items: center;
@@ -345,6 +372,7 @@ svg {
 }
 .file-close {
   opacity: 0;
+  flex: none;
   width: 23px;
   height: 26px;
   margin-right: 6px;
@@ -353,7 +381,12 @@ svg {
   justify-content: center;
   color: var(--muted);
 }
+/* An open note's tree entry keeps its full width; its close button rides over the right end. */
+.tree-row { position: relative; }
+.tree-row > .tree-entry { padding-right: 32px; }
+.tree-row > .file-close { position: absolute; right: 0; top: 2px; }
 .file-row:hover .file-close,
+.file-row.selected .file-close,
 .file-close:focus-visible {
   opacity: 1;
 }

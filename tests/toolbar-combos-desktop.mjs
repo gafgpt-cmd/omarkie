@@ -69,9 +69,7 @@ const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, 
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 
 // id -> why it is expected to fail today (owner + repro). Keep empty when every case passes.
-const known = new Map([
-  ["layer hidden + card", "cards owner: hide the AI cards layer, Card tool, Review prompt, Add card: the card saves (layer count +1) but nothing shows; every other tool on a hidden layer refuses or shows its mark"],
-]);
+const known = new Map([]);
 
 const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
 const page = await app.firstWindow();
@@ -214,8 +212,8 @@ const tools = {
     await tray.locator('[data-glass-tool="card"]').focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: t("New card") });
-    // A locked Cards layer refuses at the button, before any typing.
-    const locked = page.getByText(t("AI cards layer is locked."));
+    // A locked or hidden Cards layer refuses at the button, before any typing.
+    const locked = page.getByText(t("AI cards layer is locked.")).or(page.getByText(t("AI cards layer is hidden. Show it to add a card.")));
     await expect(dialog.or(locked).first()).toBeVisible();
     if (!await dialog.count()) return "card";
     await dialog.locator('[data-card-new-kind="prompt"]').click();
@@ -593,6 +591,22 @@ try {
       }
     }
   }
+
+  // Solo on another layer hides Cards too: Add card refuses with the solo reason, never saves a card nobody sees.
+  if (runs("pairs-2")) await check("pair", "other layer solo + card", async () => {
+    const cards = () => rail.locator('li.glass-layer-row[data-glass-layer-row="cards"] small').textContent().then(text => Number(text) || 0);
+    const marks = await cards();
+    const inkEye = rail.locator('li.glass-layer-row[data-glass-layer-row="ink"] .glass-layer-eye');
+    await inkEye.click({ modifiers: ["Alt"] });
+    try {
+      await expect(inkEye).toHaveAttribute("data-solo", "true");
+      await tray.locator('[data-glass-tool="card"]').focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(t("Another layer is shown alone. Alt-click its eye to show AI cards."))).toBeVisible();
+      await expect(page.getByRole("dialog", { name: t("New card") })).toHaveCount(0);
+      expect(await cards(), "no invisible card on the Cards layer").toBe(marks);
+    } finally { await inkEye.click({ modifiers: ["Alt"] }); }
+  });
 
   // 4. Study flows end to end: a card, a quiz, Mimic exam, Quick review, Test me, Exam, Fold.
   if (runs("study")) {

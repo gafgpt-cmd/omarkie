@@ -38,18 +38,18 @@ const flows = {
     await glass.paragraph(page, words).scrollIntoViewIfNeeded();
     // Learning mode has no caret, so words are chosen with a pointer; the test selects them for the reader.
     await rich(page).getByText(words, { exact: true }).selectText();
-    const amber = glass.selectionActions(page, t).getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("amber") }), exact: true });
+    const yellow = glass.selectionActions(page, t).getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("yellow") }), exact: true });
     await glass.keyboardOnly(page, "highlight", async () => {
       await page.keyboard.press("Alt+Enter");
-      await expect(amber).toBeVisible();
-      await glass.tabTo(page, amber);
-      await c.control("highlight-amber", amber);
+      await expect(yellow).toBeVisible();
+      await glass.tabTo(page, yellow);
+      await c.control("highlight-yellow", yellow);
       await page.keyboard.press("Enter");
-      await expect.poll(() => glass.highlightTexts(page, "amber")).toContain(words);
+      await expect.poll(() => glass.highlightTexts(page, "yellow")).toContain(words);
     });
     // The highlight paints exactly its words.
     const off = await page.evaluate(words => {
-      const range = [...(CSS.highlights.get("study-amber") ?? [])].find(range => range.toString() === words);
+      const range = [...(CSS.highlights.get("study-yellow") ?? [])].find(range => range.toString() === words);
       const block = [...document.querySelectorAll(".document-editor:not([hidden]) .rich-document > [data-cid]")].find(node => node.textContent.trim() === words);
       if (!range || !block) return Infinity;
       const own = document.createRange();
@@ -65,7 +65,7 @@ const flows = {
       await glass.tabTo(page, undo);
       await c.control("highlight-undo", undo);
       await page.keyboard.press("Enter");
-      await expect.poll(() => glass.highlightTexts(page, "amber")).not.toContain(words);
+      await expect.poll(() => glass.highlightTexts(page, "yellow")).not.toContain(words);
     });
   },
 

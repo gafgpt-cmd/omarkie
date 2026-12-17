@@ -88,6 +88,12 @@ const measure = (page, items) => page.evaluate(async items => {
     kind: trigger.closest("table") ? "table" : trigger.closest(".fold-estudio-lead") ? "lead" : trigger.closest(".fold-estudio-flow") ? "flow"
       : trigger.closest(".fold-estudio-card") ? "card" : "bullet",
     section: heading(trigger), text: squash(words(trigger).map(node => node.nodeValue).join(" ")), lines: lines(trigger), width: Math.round(trigger.getBoundingClientRect().width),
+    // A star, check or bolt that sits below the last line of the words opens one more line of its own.
+    strandedBadge: (() => {
+      const text = trigger.querySelector(".fold-estudio-fact-text")?.getBoundingClientRect();
+      return Boolean(text) && [...trigger.querySelectorAll(":scope > :is(.fold-estudio-stars, .fold-estudio-supported, .fold-estudio-weak)")]
+        .some(badge => { const box = badge.getBoundingClientRect(); return box.height > 0 && (box.top + box.bottom) / 2 > text.bottom; });
+    })(),
   }));
   const grids = [...sheet.querySelectorAll("[data-estudio-screen]")];
   const columns = grids.map(grid => {
@@ -265,6 +271,9 @@ try {
             report(`prose-${kind}`, subject, { count: list.length, "worst-lines": worst, "over-2": long.length });
             if (kind !== "cell") gate(long.length === 0, `prose-${kind} ${subject}: ${long.length}/${list.length} wrap past ${PROSE_LINES} lines; worst ${worst}: ${long.slice(0, 3).map(fact => `[${fact.section || fact.kind} · ${fact.lines} lines in ${fact.width}px] ${fact.text.slice(0, 70)}`).join(" | ")}`);
           }
+          const stranded = prose.filter(fact => fact.strandedBadge);
+          report("prose-badge", subject, { stranded: stranded.length });
+          gate(stranded.length === 0, `prose-badge ${subject}: ${stranded.length} line(s) push a star, check or bolt onto a line of its own: ${stranded.slice(0, 3).map(fact => `[${fact.section || fact.kind}] ${fact.text.slice(0, 70)}`).join(" | ")}`);
 
           // Gate 4: the sheet never overflows sideways: nothing to scroll horizontally, no table wider than its column, no block off the pane.
           const tableOverflow = m.tables.filter(table => table.overflow > 0);

@@ -1,21 +1,30 @@
+import type { Role } from "../../../shared/fold-format.mjs";
 import { RenderedHtml } from "../RenderedHtml";
 import { useLayoutEffect, useRef } from "react";
 import { renderMath } from "../../editor/math";
+import { paintHighlights } from "../../highlight-style";
 import { t } from "../../i18n";
 import { quoteRange, type StudyMark } from "../learning-overlays";
 
 // Same reach as the Glass peek lens (G17), so both lenses feel like one tool.
 export const LENS_RADIUS = 120;
 
+const roleNames: Record<Role, string> = {
+  definition: "Definition", mechanism: "Mechanism", presentation: "Presentation", diagnosis: "Diagnosis", treatment: "Treatment",
+  dose: "Dose", monitoring: "Monitoring", pitfall: "Pitfall", red_flag: "Red flag", prognosis: "Prognosis", context: "Context",
+};
+
 // Unfold-to-evidence: the line's Full source, inline under it. Local stops quote the unit's own words.
-export function FoldEvidence({ html, line, redFlag, open, ask }: { html: string; line: number; redFlag: boolean; open(): void; ask(): void }) {
+// The role is a local red flag, else the role the model ladder wrote for the line.
+export function FoldEvidence({ html, line, redFlag, role, open, ask }: { html: string; line: number; redFlag: boolean; role?: Role; open(): void; ask(): void }) {
+  const roleName = redFlag ? "Red flag" : role && roleNames[role];
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { void renderMath(body.current!).catch(() => {}); }, [html]);
   return <div className="fold-peek-card" role="group" aria-label={t("Evidence")}>
     <RenderedHtml ref={body} className="fold-peek-quote" html={html} />
     <p className="fold-peek-meta">
       <span>{t("Source · line {{line}}", { line })}</span>
-      {redFlag && <span className="fold-peek-role">{t("Red flag")}</span>}
+      {roleName && <span className="fold-peek-role">{t(roleName)}</span>}
       <button type="button" className="fold-peek-open" onClick={ask}>{t("Why this line?")} <kbd aria-hidden="true">?</kbd></button>
       <button type="button" className="fold-peek-open" onClick={open}>{t("Open in editor")} <kbd aria-hidden="true">⇧↵</kbd></button>
     </p>
@@ -36,8 +45,9 @@ export function FoldLens({ frame, root, html, marks, x, y }: {
       const ranges = byColour.get(mark.colour);
       if (ranges) ranges.push(range); else byColour.set(mark.colour, [range]);
     }
-    const names = [...byColour].map(([colour, ranges]) => { const name = `fold-lens-${colour}`; CSS.highlights.set(name, new Highlight(...ranges)); return name; });
-    return () => { for (const name of names) CSS.highlights.delete(name); };
+    const painted = new Set<string>();
+    paintHighlights("fold-lens", byColour, painted);
+    return () => paintHighlights("fold-lens", new Map(), painted);
   }, [html, marks]);
   const box = frame.getBoundingClientRect(), rect = root.getBoundingClientRect();
   const cx = x - box.left, cy = y - box.top;

@@ -55,7 +55,7 @@
   "Toggle study overlays on or off; Alt-click any sheet to solo it, or hold Peek to view the clean page.": "开关各类学习叠层；Alt+点击可独显单一图层，按住偷看可临时隐藏叠层。",
   "Top-right": "右上角",
   "Top-right button": "右上角按钮",
-  "Turn highlighted text into a note (N), doubt (D), highlight (1-4), one-capture card, card (C), comment, or Tutor question (A).": "将选中文本转为笔记 (N)、疑问 (D)、高亮 (1-4)、一键捕获、卡片 (C)、评论或向 Tutor 提问 (A)。",
+  "Turn highlighted text into a note (N), doubt (D), highlight (1-8), one-capture card, card (C), comment, or Tutor question (A).": "将选中文本转为笔记 (N)、疑问 (D)、高亮 (1-8)、一键捕获、卡片 (C)、评论或向 Tutor 提问 (A)。",
   "Use Marks (M), Hits (/), Estudio, Audio listen, Recall, or export the folded summary as Markdown or Marp slides.": "使用标记 (M)、命中 (/)、Estudio、语音朗读、回忆模式，或导出为 Markdown 与 Marp 幻灯片。",
   "Writing & navigation": "写作与导航",
   "使用指南": "使用指南",

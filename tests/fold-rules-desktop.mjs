@@ -383,7 +383,7 @@ async function neverLies(language, fx) {
     await lapse(page, fx, pin.line, sheet.starred.flatMap(item => item.quotes).find(quote => fx.lines[pin.line - 1].includes(quote)));
     await openFold(page, t);
     await stop(page, "1", "full");
-    await highlightSentence(page, t, pin.line, pin.sentence, "rose");
+    await highlightSentence(page, t, pin.line, pin.sentence, "pink");
     const weakName = t("Weak spot: you forgot this {{count}} times", { count: 2 }), pinName = t("Pinned: kept in the author's words");
     for (const [key, stopName] of STOPS.slice(2, 4)) {
       await stop(page, key, stopName);
@@ -527,8 +527,8 @@ async function neverLoses(language, fx, places) {
     assert.ok(folded, `${fx.id}: Key folds no whole sentence to highlight`);
     await stop(page, "1", "full");
     // Two highlights: a sentence the fold drops at Key, and one fixed sentence (the one the recorded sheet may not quote).
-    marks.push({ id: await highlightSentence(page, t, folded.line, folded.sentence, "amber"), kind: "highlight", colour: "amber", line: folded.line, quote: folded.sentence });
-    marks.push({ id: await highlightSentence(page, t, places.sentenceLine, places.sentence, "rose"), kind: "highlight", colour: "rose", line: places.sentenceLine, quote: places.sentence });
+    marks.push({ id: await highlightSentence(page, t, folded.line, folded.sentence, "yellow"), kind: "highlight", colour: "yellow", line: folded.line, quote: folded.sentence });
+    marks.push({ id: await highlightSentence(page, t, places.sentenceLine, places.sentence, "pink"), kind: "highlight", colour: "pink", line: places.sentenceLine, quote: places.sentence });
     const ids = marks.map(mark => mark.id), total = marks.length;
     report(name, fx.id, { marks: total, kinds: marks.map(mark => `${mark.kind}@${mark.line}`).join(",") });
 
@@ -722,7 +722,7 @@ async function offlineFirst(language, fx) {
     const pin = await foldedSentence(page, fx, fx.lines.map((_, at) => at + 1));
     assert.ok(pin, `${fx.id}: Takeaway folds no whole sentence to pin`);
     await stop(page, "1", "full");
-    await highlightSentence(page, t, pin.line, pin.sentence, "amber");
+    await highlightSentence(page, t, pin.line, pin.sentence, "yellow");
     await stop(page, "4", "takeaway");
     await settle(page);
     const kept = containsRun(await shownWords(page, pin.line), wordsOf(pin.sentence));
@@ -877,7 +877,7 @@ async function reversible(language, fx, other) {
     for (const way of ["toast", "ctrl-z"]) {
       await unit(page, assess).focus();
       await page.keyboard.press("h");
-      await expect(page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("amber") }), exact: true })).toBeFocused();
+      await expect(page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("yellow") }), exact: true })).toBeFocused();
       await page.keyboard.press("Enter");
       const toast = page.getByRole("status").filter({ hasText: t("Highlight added") });
       await expect(toast).toBeVisible();

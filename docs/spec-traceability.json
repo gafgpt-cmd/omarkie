@@ -25065,7 +25065,7 @@
           "file": "tests/fold-view-regressions.test.mjs",
           "case": "unavailable key6 explains why and a magnet deck closes when focus leaves its trigger or contents",
           "evidence": "ASSERT-fd086c7e18a7d57a",
-          "scope": "Actual key6 presents unavailable reason; Recall/Handout/Growth labels are short, Recall tooltip includes Enter, and deck closes on trigger/content focus-out but not between entries."
+          "scope": "Actual key6 presents unavailable reason; Recall/Handout/Growth labels are short, Recall tooltip names its Q key, and deck closes on trigger/content focus-out but not between entries."
         },
         {
           "file": "tests/fold-view-regressions.test.mjs",
@@ -35160,7 +35160,7 @@
         "expect(lens(page)).toContainText(definition)",
         "assert.deepEqual(await layout(page), still, \"the lens shifts no layout\")",
         "expect(lens(page)).toHaveCount(0)",
-        "assert.equal(await page.evaluate(() => CSS.highlights.has(\"fold-lens-amber\")), false)",
+        "assert.equal(await page.evaluate(() => CSS.highlights.has(\"fold-lens-yellow\")), false)",
         "expect(lens(page)).toContainText(\"Assess perfusion and congestion\")",
         "expect(lens(page)).toContainText(definition, { timeout: 2000 })",
         "assert.deepEqual(await layout(page), still, \"the pen lens shifts no layout\")"
@@ -38545,7 +38545,7 @@
         "assert.equal(view.querySelector(\".fold-recall-toggle\").textContent, t(\"Recall\"))",
         "assert.equal([...view.querySelectorAll(\"button\")].find(button => button.getAttribute(\"aria-label\") === t(\"Patient handout\")).textContent, t(\"Handout\"))",
         "assert.equal(view.querySelector(\".fold-growth-toggle span\").textContent, t(\"Growth\"))",
-        "assert.ok(view.querySelector(\".fold-recall-toggle\").title.endsWith(\" · Enter\"))",
+        "assert.equal(view.querySelector(\".fold-recall-toggle\").title, t(\"Memory fold · Q\"))",
         "assert.equal(view.textContent.includes(reason), false)",
         "assert.ok(view.textContent.includes(reason))",
         "assert.ok(trigger && slider)",
@@ -39065,8 +39065,7 @@
         "assert.ok(folded && folded.width <= 50 && folded.height <= 50, `folded note is a dot (${JSON.stringify(folded)})`)",
         "expect(paper).not.toHaveAttribute(\"data-folded\", \"true\")",
         "expect(paper).not.toHaveClass(/is-lifting/)",
-        "assert.equal(moved.x, journal.magnets[0].fields.x + 80)",
-        "assert.equal(moved.y, journal.magnets[0].fields.y + 40)",
+        "expect.poll(async () => {\n    moved = fieldsOf(await axi(\"glass\", \"show\", \"--note\", doc, \"--magnet\", firstId));\n    return [moved.x, moved.y];\n  }).toEqual([journal.magnets[0].fields.x + 80, journal.magnets[0].fields.y + 40])",
         "expect(caseTray.locator(\"[data-glass-trash-count]\")).toHaveText(\"1\")",
         "expect(trashPanel).toBeVisible()",
         "expect(caseTray.locator(\"[data-glass-trash-count]\")).toHaveText(\"0\")",

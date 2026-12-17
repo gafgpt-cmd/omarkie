@@ -33,6 +33,7 @@ import type { InsertKind } from "./components/InsertDialog";
 import { QuickOpen } from "./components/QuickOpen";
 const HistoryPanel = lazy(() => import("./components/HistoryPanel").then(module => ({ default: module.HistoryPanel })));
 import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
+import { useSidebarGrip } from "./components/right-panel";
 import { Dialog } from "./components/Dialog";
 import { GlassExport } from "./components/GlassExport";
 import { ImageExport, type ImageChoice } from "./components/ImageExport";
@@ -98,6 +99,7 @@ const deskAnywhere = new Set(["pane-next", "pane-previous", "side-tile", "side-t
 const KeyboardModifiersDialog = lazy(() => import("./components/KeyboardModifiersDialog"));
 import type { CockpitTarget, StudyPlace } from "./components/StudyCockpit";
 import { commandEvent } from "./help/help-topics";
+import { bindHighlightSwatches } from "./highlight-swatches";
 
 function subscribeHalfTile(listener: () => void) {
   const tile = window.matchMedia("(max-width: 820px)");
@@ -175,6 +177,7 @@ export default function App() {
   const [preferences, setPreferences] = useState(startupPreferences.preferences);
   const initialPreferences = useRef(preferences);
   const retiredPreferences = useRef(startupPreferences.retired);
+  useLayoutEffect(() => bindHighlightSwatches(preferences.highlightSwatches, list => setPreferences(previous => ({ ...previous, highlightSwatches: list }))), [preferences.highlightSwatches]);
   const [themes, setThemes] = useState<{ id: string; name: string; css: string }[]>([]);
   const [background,setBackground] = useState<BackgroundAsset | null>(null);
   const backgroundRequest = useRef(0);
@@ -196,6 +199,7 @@ export default function App() {
   const [foldStop, setFoldStop] = useState<FoldStop>(preferences.foldDefaultStop), foldStart = useRef<FoldStart>({ line: 1 });
   const [nextFoldDefault, setNextFoldDefault] = useState<FoldStop | null>(null);
   const [foldTooShort, setFoldTooShort] = useState(false);
+  const [foldPercents, setFoldPercents] = useState<number[] | null>(null);
   // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
   const foldReveal = useRef<(FoldStart & { id: string; y: number; range?: EditorRange }) | null>(null),
     [foldReturn, setFoldReturn] = useState<(FoldStart & { id: string; y: number }) | null>(null);
@@ -618,6 +622,7 @@ export default function App() {
   const payloadAvailable = payloadSupported && !tutorOpen;
   const activePayload = payload && payload.id === active?.id && payloadAvailable ? payload : null;
   const sidebarVisible = readingVisible && halfTile ? drawer && !activePayload && !tutorOpen : sidebar;
+  const sidebarGrip = useSidebarGrip();
   const filesVisible = sidebarVisible && (!readingVisible || showFiles);
   const sidebarRequired = readingVisible && !halfTile;
   const [previousSidebarRequired, setPreviousSidebarRequired] = useState(sidebarRequired);
@@ -1316,13 +1321,17 @@ export default function App() {
   return (
     <div
       ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile || cockpitOpen || historyOpen ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""}`}
-      data-side-tile={sideTile ?? undefined}
+      data-side-tile={sideTile ?? undefined} style={sidebarGrip.style}
       data-focus-scope={focus ? preferences.focusScope : undefined}
     >
       <Toolbar
         checked={checked}
         name={active?.name || ""}
-        tabs={session.documents.length > 1 ? <NoteTabs documents={session.documents} activeId={session.activeId} select={session.setActiveId} /> : undefined}
+        tabs={session.documents.length > 1 ? <NoteTabs documents={session.documents} activeId={session.activeId} select={session.setActiveId}
+          close={(ids, keep) => void session.closeMany(ids, keep)} showList={() => {
+            commands.current({ action: "files" });
+            requestAnimationFrame(() => document.querySelector<HTMLElement>(".sidebar .file-row.selected .file-select")?.focus());
+          }} /> : undefined}
         edited={!!active && active.content !== active.savedContent}
         rendered={renderedView}
         setRendered={setRenderedView}
@@ -1372,6 +1381,7 @@ export default function App() {
       />
       </Toolbar>
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>
+        {sidebarVisible && sidebarGrip.grip}
         {background && <div className="background-image editor-background" data-editor-background="true" aria-hidden="true" style={backgroundStyle(background,preferences)} />}
         {active?.conflict && (
           <div className="conflict-banner" role="alert">
@@ -1495,7 +1505,7 @@ export default function App() {
             /></Suspense>}
             {foldVisible && <Suspense fallback={null}><FoldView
               key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
-              reportTooShort={setFoldTooShort}
+              reportTooShort={setFoldTooShort} reportPercents={setFoldPercents}
               ladderModel={ladderModel}
               askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
@@ -1512,7 +1522,7 @@ export default function App() {
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
-              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
+              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardRequest={boardRequest} looseMedia={preferences.looseMediaButtons === true} remoteMedia={preferences.remoteImages === true}
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
@@ -1624,6 +1634,8 @@ export default function App() {
           setCanvasRequest(null);
           const trigger = canvasRequest.trigger;
           requestAnimationFrame(() => {
+            // A slow frame can land after the next dialog opened (the board picker again): that dialog keeps its focus.
+            if (document.activeElement?.closest("[aria-modal='true']")) return;
             if (trigger?.isConnected) trigger.focus({ preventScroll: true });
             if (document.activeElement !== trigger || trigger === document.body) editor()?.focus();
           });

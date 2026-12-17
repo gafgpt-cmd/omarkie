@@ -68,10 +68,10 @@ try {
   assert.equal(await rail.evaluate(el => !!el.closest(".sidebar")), true);
   const journal = path.join(vault, ".omarkie", "store.jsonl");
   const rows = async () => (await readFile(journal, "utf8")).trim().split("\n").map(line => JSON.parse(line).entry);
-  const marked = () => page.evaluate(() => Array.from(CSS.highlights.get("study-amber") ?? [], range => range.toString()));
+  const marked = () => page.evaluate(() => Array.from(CSS.highlights.get("study-yellow") ?? [], range => range.toString()));
   await rich.getByText(paragraph, { exact: true }).selectText();
   await page.keyboard.press("Alt+Enter");
-  await button(selection, "Highlight: amber").press("Enter");
+  await button(selection, "Highlight: yellow").press("Enter");
   await expect.poll(marked).toEqual([paragraph]);
   const mark = (await rows()).find(item => item?.type === "mark");
   const undo = button(rail, "Undo"), redo = button(rail, "Redo");

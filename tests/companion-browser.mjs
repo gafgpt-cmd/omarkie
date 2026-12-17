@@ -105,7 +105,7 @@ try {
   const reopened = page.locator(".document-editor:not([hidden])");
   await expect(reopened).toContainText("Unsaved line before suspend.");
   await showTree(page);
-  await expect.poll(async () => (await page.getByRole("tree").getByRole("button").allTextContents()).sort(), { message: "the vault reopens offline with only its own notes" }).toEqual(["Harbor log.md", "index.md", "logs"]);
+  await expect.poll(async () => (await page.getByRole("tree").locator(".tree-entry").allTextContents()).sort(), { message: "the vault reopens offline with only its own notes" }).toEqual(["Harbor log.md", "index.md", "logs"]);
   await page.keyboard.press("ControlOrMeta+Shift+F");
   const offlineSearch = page.getByRole("dialog", { name: "Search Folder Contents" });
   await offlineSearch.getByRole("textbox").fill("seal");

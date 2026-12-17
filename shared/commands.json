@@ -36,7 +36,8 @@
     {"label":"导出 Textile…","action":"textile","context":"document"},
     {"label":"导出 OPML…","action":"opml","context":"document"},
     {"label":"导出 Reveal.js…","action":"revealjs","context":"document"},
-    {"label":"关闭窗口","action":"close-window","key":"Mod-W"}
+    {"label":"Close tab","action":"close","key":"Mod-W","context":"document"},
+    {"label":"关闭窗口","action":"close-window","key":"Mod-Shift-W"}
   ]},
   {"title":"编辑","items":[
     {"label":"撤销","action":"undo","key":"Mod-Z","context":"document"},

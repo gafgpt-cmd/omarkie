@@ -2,6 +2,7 @@
 // review prompts (cloze, short, MCQ), highlights on key terms and doses, a takeaway card per section,
 // an outline of the headings and a sticky for each term the note uses but never defines.
 import { firstSentence } from "./fold-text.mjs";
+import { defaultHighlightColour } from "./highlight-colours.mjs";
 import { DOSE_RE, generateQuestions, parseBlocks, sentencesOf } from "./question-gen.mjs";
 
 const defaults = { questions: 8, highlights: 8, takeaways: 6, gaps: 5, traps: 6 };
@@ -62,7 +63,7 @@ export function localStudyUp(markdown, options = {}) {
       const key = quote.toLowerCase();
       if (!quote || seen.has(key) || !text.includes(quote)) continue;
       seen.add(key);
-      pieces.push({ type: "highlight", fields: { kind: "highlight", quote, color: new RegExp(doseRe.source, "iu").test(quote) ? "rose" : "amber", anchor: anchorOf(block) } });
+      pieces.push({ type: "highlight", fields: { kind: "highlight", quote, color: new RegExp(doseRe.source, "iu").test(quote) ? "rose" : defaultHighlightColour, anchor: anchorOf(block) } });
     }
   }
 

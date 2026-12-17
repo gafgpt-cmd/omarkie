@@ -483,7 +483,7 @@ test("unavailable key6 explains why and a magnet deck closes when focus leaves i
     assert.equal(view.querySelector(".fold-recall-toggle").textContent, t("Recall"));
     assert.equal([...view.querySelectorAll("button")].find(button => button.getAttribute("aria-label") === t("Patient handout")).textContent, t("Handout"));
     assert.equal(view.querySelector(".fold-growth-toggle span").textContent, t("Growth"));
-    assert.ok(view.querySelector(".fold-recall-toggle").title.endsWith(" · Enter"));
+    assert.equal(view.querySelector(".fold-recall-toggle").title, t("Memory fold · Q"));
     assert.equal(view.textContent.includes(reason), false);
     await act(async () => view.dispatchEvent(new window.KeyboardEvent("keydown", { key: "6", bubbles: true, cancelable: true })));
     assert.ok(view.textContent.includes(reason));
@@ -518,4 +518,78 @@ test("Teach-back reports its actual local checker instead of claiming a Tutor an
     assert.equal(heading.textContent, `${t("Local check")} · ${t("Key")}`);
     assert.equal(document.activeElement, heading);
   } finally { await act(async () => root.unmount()); }
+});
+
+// UiFoldView:F27: the evidence peek names the role the model ladder wrote for the line, not only a local red flag.
+test("the evidence peek names a written line's role, not only a red flag", async () => {
+  const { createRoot } = await import("react-dom/client");
+  const container = document.getElementById("root"), root = createRoot(container);
+  const content = note(12), units = extractUnits(content);
+  const paragraph = units.find(unit => unit.text.startsWith("Paragraph 0"));
+  const author = text => ({ by: "author", text });
+  const state = {
+    noteId: "Note.md", sourceHash: "hash", stale: 0, running: false, route: { route: "local", code: "FOLD_ROUTE_LOCAL" },
+    chunks: [{ index: 0, key: "chunk", sectionIds: [], unitIds: [paragraph.elementId], state: "written" }],
+    fold: { format: "omarkie/fold", version: 1, meta: { slot: "ladder", route: "agent", agent: "codex", model: "test", promptVersion: 1, schemaVersion: 1, outLang: "en", created: "2026-01-01T00:00:00.000Z" },
+      units: units.map(unit => ({ elementId: unit.elementId, kind: unit.kind, line: unit.line, endLine: unit.endLine, hash: unit.hash, raw: unit.raw })),
+      written: [{ elementId: paragraph.elementId, role: "dose", key: author(paragraph.text), takeaway: author(paragraph.text), topic: author(paragraph.text), checks: {} }],
+      sections: [], estudio: null },
+  };
+  try {
+    await act(async () => root.render(createElement(FoldView, {
+      id: "doc-1", title: "Note", name: "Note.md", memory: "Note.md", content, savedContent: content, saved: true,
+      stop: "full", setStop() {}, reportTooShort() {}, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks: createFoldMarks(),
+      note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
+      ladderModel: { supported: false, offline: false, state, run: null, error: null },
+    })));
+    const line = container.querySelector(`.fold-unit[data-line="${paragraph.line}"]`), other = container.querySelector(`.fold-unit[data-line="${units.find(unit => unit.text.startsWith("Paragraph 1")).line}"]`);
+    const peek = async unit => {
+      await act(async () => unit.focus());
+      await act(async () => { unit.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+      return container.querySelector(".fold-peek-card .fold-peek-role")?.textContent ?? null;
+    };
+    assert.equal(await peek(line), t("Dose"), "the written role shows on the line's evidence");
+    await act(async () => { line.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    assert.equal(await peek(other), null, "a line the model did not write has no role to name");
+  } finally { await act(async () => root.unmount()); }
+});
+
+// UiFoldView:T11: the Memory fold button names a letter key like the C, T, E and P buttons beside it, and that key opens it.
+test("the Memory fold tooltip names its own letter key, which opens it", async () => {
+  const { createRoot } = await import("react-dom/client");
+  const container = document.getElementById("root"), root = createRoot(container), content = note(12);
+  try {
+    await act(async () => root.render(createElement(FoldView, {
+      id: "doc-1", title: "Note", name: "Note.md", memory: "Note.md", content, savedContent: content, saved: true,
+      stop: "key", setStop() {}, reportTooShort() {}, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks: createFoldMarks(),
+      note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
+      ladderModel: { offline: false, state: null, run: null, error: null },
+    })));
+    const recall = container.querySelector(".fold-recall-open");
+    assert.ok(recall, "the Memory fold button is shown");
+    assert.equal(recall.getAttribute("title"), t("Memory fold · Q"));
+    assert.equal(recall.getAttribute("aria-keyshortcuts"), "Q");
+    assert.equal(document.querySelector(".fold-recall"), null);
+    await act(async () => container.querySelector(".fold-view").dispatchEvent(new window.KeyboardEvent("keydown", { key: "q", bubbles: true, cancelable: true })));
+    assert.ok(document.querySelector(".fold-recall"), "Q opens the Memory fold");
+  } finally { await act(async () => root.unmount()); }
+});
+
+// NEW-1: the share each stop keeps reaches the Layers panel as the slider shows it, so its hint never invents one.
+test("Fold reports the slider's per-stop share and clears it when it closes", async () => {
+  const { createRoot } = await import("react-dom/client");
+  const container = document.getElementById("root"), root = createRoot(container), content = note(12);
+  const reports = [];
+  try {
+    await act(async () => root.render(createElement(FoldView, {
+      id: "doc-1", title: "Note", name: "Note.md", memory: "Note.md", content, savedContent: content, saved: true,
+      stop: "key", setStop() {}, reportTooShort() {}, reportPercents(percents) { reports.push(percents); }, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks: createFoldMarks(),
+      note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
+      ladderModel: { offline: false, state: null, run: null, error: null },
+    })));
+    const shown = [...container.querySelectorAll(".fold-stop[data-stop]:not([data-stop=estudio]) > small:not(.fold-ticks)")].map(small => Number.parseInt(small.textContent, 10));
+    assert.equal(shown.length, 5);
+    assert.deepEqual(reports.at(-1), shown);
+  } finally { await act(async () => root.unmount()); }
+  assert.equal(reports.at(-1), null);
 });

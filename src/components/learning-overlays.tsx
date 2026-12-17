@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { ReadingAnchor, StudyItem } from "../../shared/reading-store.ts";
 import type { ReadingContext } from "../editor/MarkdownEditor";
+import { paintHighlights } from "../highlight-style";
 
 export type StudyMark = Extract<StudyItem<ReadingAnchor>, { type: "mark" }>;
 export interface StudyOverlay { line: number; tabs: ReactNode; tucks: ReactNode; marks: StudyMark[] }
@@ -58,7 +59,7 @@ export function LearningOverlays({ root, nodes, groups }: { root: HTMLElement; n
       marks: groups[index].marks,
     }));
     const spaced = new Map<HTMLElement, string>();
-    const highlightNames = ["amber", "blue", "rose", "green"] as const;
+    const painted = new Set<string>();
     let frame = 0;
     function update() {
       const origin = layer!.getBoundingClientRect();
@@ -72,7 +73,7 @@ export function LearningOverlays({ root, nodes, groups }: { root: HTMLElement; n
         added.add(block);
       }
       for (const [block, old] of spaced) if (!added.has(block)) { block.style.paddingBottom = old; spaced.delete(block); }
-      const marks: Record<StudyMark["colour"], Range[]> = { amber: [], blue: [], rose: [], green: [] };
+      const marks = new Map<string, Range[]>();
       for (const { block, slot, tuck, marks: groupMarks } of placed) {
         slot.hidden = !block;
         if (!block) continue;
@@ -83,14 +84,10 @@ export function LearningOverlays({ root, nodes, groups }: { root: HTMLElement; n
         tuck.style.top = `${box.height - (tuck.childElementCount ? tuck.offsetHeight : 0)}px`;
         for (const mark of groupMarks) {
           const range = quoteRange(block, mark);
-          if (range) marks[mark.colour].push(range);
+          if (range) marks.set(mark.colour, [...marks.get(mark.colour) ?? [], range]);
         }
       }
-      if (globalThis.Highlight && CSS.highlights) for (const colour of highlightNames) {
-        const key = `study-${colour}`;
-        if (marks[colour].length) CSS.highlights.set(key, new Highlight(...marks[colour]));
-        else CSS.highlights.delete(key);
-      }
+      paintHighlights("study", marks, painted);
     }
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
     const resize = new ResizeObserver(schedule);
@@ -105,7 +102,7 @@ export function LearningOverlays({ root, nodes, groups }: { root: HTMLElement; n
       resize.disconnect(); mutation.disconnect();
       root.removeEventListener("load", schedule, true);
       for (const [block, old] of spaced) block.style.paddingBottom = old;
-      if (CSS.highlights) for (const colour of highlightNames) CSS.highlights.delete(`study-${colour}`);
+      paintHighlights("study", new Map(), painted);
     };
   }, [root, nodes, groups]);
   return createPortal(<div className="study-overlay" ref={mount}>{groups.map(({ line, tabs, tucks }) =>

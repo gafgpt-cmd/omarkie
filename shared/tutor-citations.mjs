@@ -46,3 +46,13 @@ export function citationRange(content, { line, text }) {
   }
   return best;
 }
+
+/** A source preview in the Tutor list: whole words up to `limit` characters, and "…" when the block goes on. */
+export function citationPreview(text, limit = 160) {
+  const flat = String(text ?? "").replace(/\s+/gu, " ").trim();
+  if (flat.length <= limit) return flat;
+  let cut = flat.slice(0, limit);
+  const space = cut.lastIndexOf(" ");
+  cut = space > limit / 2 ? cut.slice(0, space) : cut.replace(/[\uD800-\uDBFF]$/u, "");
+  return `${cut.replace(/[\s.,;:·—–-]+$/u, "")}…`;
+}

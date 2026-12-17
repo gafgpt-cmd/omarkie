@@ -397,34 +397,52 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     }
     setRecent(await host.recent());
   }
+  // Resolves true once the note is gone from the open list; false when the user kept it or the close failed.
   async function close(id = current.current.activeId) {
-    if (!prepareEditor.current()) { setMessage(t("请先完成当前输入法组合输入，再关闭文档。")); return; }
-    if (closing.current) return;
+    if (!prepareEditor.current()) { setMessage(t("请先完成当前输入法组合输入，再关闭文档。")); return false; }
+    if (closing.current) return false;
     closing.current = true;
     try {
     while (inFlight.current.has(id)) await inFlight.current.get(id);
     const record = current.current.documents.find((item) => item.id === id);
-    if (!record) return;
+    if (!record) return false;
     if (record.content !== record.savedContent) {
-      const answer = await host.confirmClose(record.name);
-      if (answer === "cancel") return;
-      if (answer === "save") { const saved = await host.save(id, record.content, false, false, { expectedHash: record.diskHash }); if (!saved) return; update(id, saved); }
-      // A discard must close even when the file vanished from disk.
-      else if (record.path) await host.reload(id).catch(() => {});
+      // Autosave on: the close is one more save. Only a failed or refused save asks.
+      const flushed = autosave && host.native && record.path && !record.conflict
+        ? await host.save(id, record.content, false, false, { expectedHash: record.diskHash }).catch(() => null) : null;
+      if (flushed) update(id, flushed);
+      else {
+        const answer = await host.confirmClose(record.name);
+        if (answer === "cancel") return false;
+        if (answer === "save") { const saved = await host.save(id, record.content, false, false, { expectedHash: record.diskHash }); if (!saved) return false; update(id, saved); }
+        // A discard must close even when the file vanished from disk.
+        else if (record.path) await host.reload(id).catch(() => {});
+      }
     }
-    const remaining = current.current.documents.filter(
-      (item) => item.id !== id,
-    );
-    const nextId = current.current.activeId === id ? remaining[0]?.id || "" : current.current.activeId;
+    const documents = current.current.documents, at = documents.findIndex(item => item.id === id);
+    const remaining = documents.filter((item) => item.id !== id);
+    // Closing the active tab moves to its right-hand neighbour, else the left one.
+    const nextId = current.current.activeId === id ? (remaining[at] ?? remaining[at - 1])?.id || "" : current.current.activeId;
     await host.persist({
       documents: remaining,
       activeId: nextId,
       closedId: id,
     });
+    // The ref moves now: a batch close reads it again before the next render.
+    current.current = { ...current.current, documents: remaining, activeId: nextId };
     setDocuments(remaining); setActiveId(nextId);
     closed.current = [...closed.current.filter(item => item.id !== id), { id, name: record.name }].slice(-20);
-    } catch (error) { notify(error); }
+    return true;
+    } catch (error) { notify(error); return false; }
     finally { closing.current = false; setDocuments(records => [...records]); }
+  }
+  // Close several tabs in order; a kept note stays active, and a cancelled close stops the batch.
+  async function closeMany(ids: string[], keep?: string) {
+    if (keep && ids.includes(current.current.activeId) && current.current.documents.some(item => item.id === keep)) {
+      current.current = { ...current.current, activeId: keep };
+      setActiveId(keep);
+    }
+    for (const id of ids) if (!await close(id)) return;
   }
   async function reopen() {
     const item = closed.current.at(-1);
@@ -579,6 +597,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     openToken,
     refresh,
     close,
+    closeMany,
     reopen,
     reload,
     resolveConflict,

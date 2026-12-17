@@ -23,7 +23,7 @@
   grid-area: 3 / 2;
   display: flex;
   flex-direction: column;
-  width: min(var(--right-panel-width, clamp(252px, 23vw, 320px)), 60vw);
+  width: min(var(--right-panel-width, clamp(252px, 23vw, 320px)), var(--right-panel-max, 60vw));
   overflow: hidden;
   padding: 0;
   border-inline-start: 1px solid var(--border);
@@ -55,7 +55,11 @@
 .study-layer-view[aria-pressed="true"] { background: var(--selected); }
 .study-sheet-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
 .study-sheet-list .study-sheet-row { margin-bottom: 0; gap: 1px; min-width: 0; }
-.study-sheet-list .study-sheet { padding: 3px 4px; gap: 3px; font-size: 11px; letter-spacing: -0.01em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.study-sheet-list .study-sheet { padding-block: 3px; padding-inline: 4px 0; gap: 3px; font-size: 11px; letter-spacing: -0.01em; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* The words clip with "…": ellipsis draws on a block that holds text, never on the flex button around it. */
+.study-sheet-list .study-sheet-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.study-sheet-list .study-sheet small { padding-inline-end: 4px; }
+.study-sheet-list .study-sheet small:empty { display: none; }
 .study-sheet-list .study-sheet-pencil { padding: 2px; flex-shrink: 0; opacity: 0.65; }
 .study-sheet-list .study-sheet-row:hover .study-sheet-pencil, .study-sheet-list .study-sheet-pencil:focus-visible, .study-sheet-list .study-sheet-pencil[aria-pressed="true"] { opacity: 1; }
 .study-sheet-row { display: flex; align-items: center; gap: 4px; margin-bottom: 5px; }
@@ -169,10 +173,6 @@
 .study-image-confirm, .study-image-message { display: block; padding: 5px; overflow-wrap: anywhere; }
 .study-image-confirm { border-top: 1px solid var(--border); }
 .study-tray > .study-image { margin-top: 6px; }
-::highlight(study-amber) { background: color-mix(in srgb, var(--warning, #c88730) 40%, transparent); }
-::highlight(study-blue) { background: color-mix(in srgb, var(--accent) 40%, transparent); }
-::highlight(study-rose) { background: color-mix(in srgb, var(--error, #bf566f) 40%, transparent); }
-::highlight(study-green) { background: color-mix(in srgb, var(--success, #458249) 40%, transparent); }
 .layers-selection { position: fixed; z-index: 42; width: min(18rem, 96vw); max-height: calc(100dvh - var(--glass-tray-height, 0px) - 36px); overflow: auto; display: grid; gap: 4px; padding: 7px; color: var(--ink); background: var(--paper); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 22px #0003; font-size: 13px; }
 .layers-selection button { padding: 5px 8px; text-align: start; border-radius: 4px; }
 .layers-selection > button { display: flex; align-items: center; gap: 8px; }
@@ -226,7 +226,7 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 .tutor-answer .study-actions { margin-top: 8px; }
 @media screen and (max-width: 820px) {
   .app-shell.learning-mode { grid-template-columns: 0 minmax(0, 1fr); }
-  .app-shell.learning-mode:not(.sidebar-hidden):not(.tutor-open) { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+  .app-shell.learning-mode:not(.sidebar-hidden):not(.tutor-open) { grid-template-columns: var(--sidebar-room) minmax(0, 1fr); }
   .app-shell.learning-mode:not(.sidebar-hidden) .sidebar { visibility: visible; position: relative; inset: auto; width: auto; box-shadow: none; }
   .app-shell.learning-mode.payload-open.sidebar-hidden { grid-template-columns: 0 minmax(0, 1fr) auto; }
   .learning-mode.payload-open.sidebar-hidden > :is(.tutor-panel, .payload-panel) { grid-area: 2 / 3; }
@@ -243,7 +243,7 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
   .study-chips .study-sheet small:empty { display: none; }
   .study-chips :is(.study-board, .study-reading) > span { display: none; }
   .study-tabs { inset-inline-end: -17px; }
-  .study-right { grid-area: 4 / 1; width: auto; max-height: 32dvh; border-inline-start: 0; border-block-start: 1px solid var(--border); }
+  .study-right { --right-panel-stacked: 1; grid-area: 4 / 1; width: auto; max-height: 32dvh; border-inline-start: 0; border-block-start: 1px solid var(--border); }
   .study-right > .right-panel-body { padding: 6px 8px 34px; }
   .study-right > .right-panel-edge { display: none; }
   .study-right[data-collapsed] { width: auto !important; }
@@ -265,6 +265,9 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 .glass-layer-row :is(.glass-layer-clear, .glass-layer-manual-tools) { grid-area: 1 / 6; }
 .glass-layer-row .glass-layer-opacity { grid-area: 2 / 2 / 3 / -1; width: auto; }
 .glass-layer-row[data-empty] .glass-layer-opacity { opacity: 0.55; }
+/* An empty shelf reads as empty at a glance, not only in its tooltip: dotted edge, no fill, muted italic name. */
+:is(.glass-layer-row, .glass-layer-chips > li)[data-empty] { border-style: dotted; background: transparent; }
+:is(.glass-layer-row, .glass-layer-chips > li)[data-empty] .glass-layer-name { color: var(--muted); font-style: italic; }
 .glass-layer-row[data-dragging] { opacity: 0.5; }
 .glass-layer-row[data-manual] { border-style: dashed; }
 .glass-layer-eye[data-solo] { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }

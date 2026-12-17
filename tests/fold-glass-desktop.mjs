@@ -104,12 +104,12 @@ async function mark(page, t) {
   await stop(page, "4", "takeaway");
   await unit(page, ASSESSMENT).focus();
   await page.keyboard.press("h");
-  await expect(page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("amber") }), exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("yellow") }), exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: t("Highlight added") })).toBeVisible();
   await expect.poll(() => tinted(page, ASSESSMENT)).toEqual({ text: FIRST_HOUR, hidden: false });
   await stop(page, "1", "full");
-  await highlightWords(page, t, PITFALLS, NEGATION, "rose");
+  await highlightWords(page, t, PITFALLS, NEGATION, "pink");
   await expect.poll(() => tinted(page, PITFALLS)).toEqual({ text: NEGATION, hidden: false });
 }
 

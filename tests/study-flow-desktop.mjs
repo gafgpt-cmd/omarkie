@@ -133,6 +133,19 @@ const steps = scope => scope.locator("[data-study-steps]").first();
     await page.locator("[data-exam-toggle]").click();
     const exam = page.locator('[data-exam-panel="empty"]');
     await expect(exam.locator("[data-study-steps]")).toHaveAttribute("data-study-steps", "make");
+    // A wrapped steps strip never starts a line with a lone "→": the arrow trails its step.
+    const wrap = await exam.locator("[data-study-steps]").evaluate(strip => {
+      strip.style.maxWidth = "220px";
+      const items = [...strip.querySelectorAll(":scope > li")];
+      const arrow = (li, side) => getComputedStyle(li, side).content.includes("→");
+      const lines = items.filter((li, index) => index && li.offsetTop > items[index - 1].offsetTop);
+      const result = { lines: lines.length, arrows: items.filter(li => arrow(li, "::before") || arrow(li, "::after")).length,
+        leading: lines.filter(li => arrow(li, "::before")).length, trailing: items.at(-1) && arrow(items.at(-1), "::after") };
+      strip.style.maxWidth = "";
+      return result;
+    });
+    assert.ok(wrap.lines > 0, `the narrow strip wraps (${JSON.stringify(wrap)})`);
+    assert.deepEqual({ leading: wrap.leading, trailing: wrap.trailing, arrows: wrap.arrows }, { leading: 0, trailing: false, arrows: 3 }, "arrows sit between steps, never at a line start");
     const generate = exam.locator("[data-exam-generate]");
     assert.match(await generate.getAttribute("title") ?? "", /offline/);
     await generate.click();

@@ -87,6 +87,19 @@ try {
   await expect(quickItems).toHaveCount(0);
   assert.deepEqual(await journal(), saved);
 
+  // Edit a saved card: the new question and answer show in the list and land in the journal under the same id.
+  const helium = saved[1], editForm = cards.locator("form.flashcard-edit-form");
+  await cards.locator(`[data-card-edit="${helium.id}"]`).evaluate(button => button.closest("details").open = true);
+  await cards.locator(`[data-card-edit="${helium.id}"]`).click();
+  await expect(editForm.getByRole("textbox", { name: "Answer", exact: true })).toHaveValue(helium.back);
+  await editForm.getByRole("textbox", { name: "Question", exact: true }).fill("Which noble gas comes first?");
+  await editForm.getByRole("textbox", { name: "Answer", exact: true }).fill("helium (He)");
+  await editForm.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editForm).toHaveCount(0);
+  await expect(cards.locator(".flashcard-list summary").filter({ hasText: "Which noble gas comes first?" })).toHaveCount(1);
+  await expect.poll(async () => (await journal()).findLast(entry => entry.id === helium.id)).toMatchObject({ front: "Which noble gas comes first?", back: "helium (He)" });
+  saved[1] = (await journal()).findLast(entry => entry.id === helium.id);
+
   // An older app already rated the last card 5 on the SM-2 deck: the one queue keeps that answer as an FSRS review.
   const legacy = { id: "legacy-answer", type: "answer", cardId: saved.at(-1).id, rating: 5, document: "facts.md", at: new Date(Date.now() - 60_000).toISOString() };
   await appendFile(path.join(sidecar, "store.jsonl"), JSON.stringify({ v: 1, entry: legacy }) + "\n");
