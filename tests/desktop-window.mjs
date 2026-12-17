@@ -49,11 +49,12 @@ export const packagedScreenshotArguments = process.platform === "linux" ? [...he
 // A fresh profile turns every bundled plugin on. Suites start from a stored all-off profile so each proves its own feature;
 // suites about the fresh-profile default pass { pluginDefaults: true }. A profile the suite already wrote stays.
 const pluginsOff = JSON.stringify(Object.fromEntries(bundledPlugins.filter(plugin => !plugin.renderer).map(plugin => [plugin.id, { enabled: false }])));
+export async function seedPluginsOff(directory) {
+  await mkdir(directory, { recursive: true });
+  await writeFile(path.join(directory, "plugin-preferences.json"), pluginsOff, { flag: "wx" }).catch(error => { if (error.code !== "EEXIST") throw error; });
+}
 export async function isolatedEnvironment(environment, { pluginDefaults = false } = {}) {
-  if (!pluginDefaults && environment.OMARKIE_DATA_DIR) {
-    await mkdir(environment.OMARKIE_DATA_DIR, { recursive: true });
-    await writeFile(path.join(environment.OMARKIE_DATA_DIR, "plugin-preferences.json"), pluginsOff, { flag: "wx" }).catch(error => { if (error.code !== "EEXIST") throw error; });
-  }
+  if (!pluginDefaults && environment.OMARKIE_DATA_DIR) await seedPluginsOff(environment.OMARKIE_DATA_DIR);
   if (process.platform !== "linux") return environment;
   const directory = environment.OMARKIE_DATA_DIR;
   const runtime = path.join(directory, "runtime");
