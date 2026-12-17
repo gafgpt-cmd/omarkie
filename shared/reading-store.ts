@@ -1,3 +1,5 @@
+import type { HighlightColour } from "./highlight-colours.mjs";
+
 export interface ReadingBlock {
   block: string;
   headings: readonly string[];
@@ -12,7 +14,8 @@ export interface ReadingAnchor extends ReadingTarget {
   hash: string;
 }
 
-export type SheetColour = "amber" | "blue" | "rose" | "green";
+/** A preset id, an old colour name, or `#rrggbb`: see highlight-colours.mjs. */
+export type SheetColour = HighlightColour;
 export type ScrapKind = "note" | "doubt" | "answer" | "clip" | "card" | "exam" | "evidence" | "gloss" | "proposal";
 export type ConfidenceLevel = 0 | 1 | 2 | 3;
 export interface ScrapImage { hash: string; side: "left" | "right"; width: number }

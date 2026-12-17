@@ -1,0 +1,14 @@
+.highlight-custom { display: contents; }
+.highlight-custom-open { display: inline-flex; align-items: center; justify-content: center; color: var(--ink); }
+.fold-swatch.highlight-custom-open { background: conic-gradient(#ffe14d, #ffa23e, #f2645a, #f77fbe, #b48cf2, #5aa9f5, #5fd068, #ffe14d); }
+.fold-swatch.highlight-custom-open svg { display: none; }
+.highlight-picker { flex-basis: 100%; display: grid; gap: 6px; padding: 6px; color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+.fold-pick .highlight-picker { position: absolute; top: calc(100% + 6px); left: 0; z-index: 1; width: 216px; box-shadow: 0 6px 20px rgb(0 0 0 / 16%); }
+.highlight-picker .react-colorful { width: 100%; height: 150px; }
+.highlight-picker-hex { display: flex; align-items: center; gap: 6px; }
+.highlight-picker-hex input { flex: 1; min-width: 0; padding: 3px 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); background: var(--paper); font: 12px var(--mono-font); }
+.highlight-picker-hex input[aria-invalid] { border-color: var(--error); }
+.highlight-picker-recent { display: flex; flex-wrap: wrap; gap: 4px; }
+.highlight-picker-recent > button { width: 20px; height: 20px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--swatch); cursor: pointer; }
+.highlight-picker-actions { display: flex; justify-content: end; gap: 4px; }
+.highlight-picker button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

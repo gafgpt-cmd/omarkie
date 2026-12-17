@@ -76,15 +76,15 @@ try {
       parts: [{ box: { kind: "block" }, anchor: anchor(DEFINITION), points: [[0.04, 0.3, 0.5], [0.18, 0.42, 0.6], [0.34, 0.28, 0.6], [0.52, 0.46, 0.5]] }] } },
   ]);
 
-  // An amber study highlight on the treatment paragraph, made the way a reader does.
+  // A yellow study highlight on the treatment paragraph, made the way a reader does.
   const actions = page.getByRole("group", { name: t("Selection actions"), exact: true });
   await expect(async () => {
     await rich(page).getByText(lines[TREATMENT - 1], { exact: true }).selectText();
     await page.keyboard.press("Alt+Enter");
     await expect(actions).toBeVisible({ timeout: 500 });
   }).toPass();
-  await actions.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("amber") }), exact: true }).click();
-  await expect.poll(() => page.evaluate(() => CSS.highlights.has("study-amber"))).toBe(true);
+  await actions.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("yellow") }), exact: true }).click();
+  await expect.poll(() => page.evaluate(() => CSS.highlights.has("study-yellow"))).toBe(true);
 
   // X explodes the note over the page; it opens framed on the block in view.
   await page.locator(".document-editor:not([hidden]) .rich-scroller:not([hidden])").click({ position: { x: 5, y: 5 } });
@@ -97,19 +97,18 @@ try {
   // Docked by kind: practice right of the page, reference left.
   const sides = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".explode-artefact:not([data-explode-kind=highlight])")].map(element => [element.closest(".react-flow__node").dataset.id, element.dataset.side])));
   assert.deepEqual(sides, { "a:ink-1:0": "left", "a:sticky-1": "right", "a:card-1": "right", "a:clip-1": "left" });
-  // The highlight docks left in its sheet colour: the same amber the reading layer paints.
+  // The highlight docks left in its own colour: the yellow preset the reading layer paints.
   const highlight = page.locator(".explode-artefact[data-explode-kind=highlight]");
   await expect(highlight).toHaveAttribute("data-side", "left");
   const marks = await highlight.evaluate(element => {
     const probe = document.createElement("span");
-    probe.dataset.colour = "amber";
-    probe.style.color = "var(--study-colour)";
+    probe.style.color = "#ffe14d";
     document.body.append(probe);
-    const amber = getComputedStyle(probe).color;
+    const yellow = getComputedStyle(probe).color;
     probe.remove();
-    return { amber, top: getComputedStyle(element).borderTopColor, swatch: getComputedStyle(element.querySelector("p")).backgroundColor };
+    return { yellow, top: getComputedStyle(element).borderTopColor, swatch: getComputedStyle(element.querySelector("p")).backgroundColor };
   });
-  assert.equal(marks.top, marks.amber, `highlight bar is amber: ${JSON.stringify(marks)}`);
+  assert.equal(marks.top, marks.yellow, `highlight bar is yellow: ${JSON.stringify(marks)}`);
   assert.notEqual(marks.swatch, "rgba(0, 0, 0, 0)", `highlight text is tinted: ${JSON.stringify(marks)}`);
 
   // Text: body copy at reading size (16 px on screen), centred, whole block in view.

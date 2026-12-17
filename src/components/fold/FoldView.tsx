@@ -16,6 +16,7 @@ import { renderDiagrams } from "../../editor/diagrams";
 import { renderMath } from "../../editor/math";
 import { host } from "../../host";
 import { t } from "../../i18n";
+import { HighlightSwatches } from "../HighlightSwatches";
 import { useOneStep } from "../../app-history";
 import type { Preferences } from "../../preferences";
 import { speech } from "../../speech";
@@ -59,7 +60,6 @@ const NO_WEAK: ReadonlyMap<number, number> = new Map();
 // Pen press-and-hold for Rayos X: still for this long, within this many px.
 const HOLD_MS = 450;
 const HOLD_SLOP = 8;
-const COLOURS: readonly SheetColour[] = ["amber", "blue", "rose", "green"];
 const TOAST_MS = 6000;
 const NOTICE_MS = 8000;
 // What the strip keeps, per note: `{ seen, keep }` with only the reader's overrides.
@@ -1231,10 +1231,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       pick={target => { closeMenu(); void send(menu.from, target, menu.payload); }} />}
     {notice && <FoldSentNote notice={notice} dismiss={() => dismissNotice(notice)} />}
     {picking && <div className="fold-pick" role="group" aria-label={t("选区操作")} style={{ left: picking.x, top: picking.y }}>
-      <div role="group" aria-label={t("高亮")}>{COLOURS.map(colour => {
-        const label = t("Highlight: {{colour}}", { colour: t(colour) });
-        return <button key={colour} type="button" className="fold-swatch" data-colour={colour} aria-label={label} title={`${label} · Enter`} onClick={() => void highlight(colour)} />;
-      })}</div>
+      <div role="group" aria-label={t("高亮")}><HighlightSwatches look="fold" hint=" · Enter" pick={colour => void highlight(colour)} /></div>
     </div>}
     {deck && <div className="fold-pop fold-deck-pop" role="dialog" aria-label={deck.label}
       style={{ right: `calc(100% - ${deck.x}px)`, top: deck.y }}>

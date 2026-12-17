@@ -146,7 +146,7 @@ Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
 - **Note** (`N`): attach a margin note.
 - **Doubt** (`D`): mark a question/confusion on the Doubts sheet.
 - **This is wrong** (`W`): draft an inline correction on the sheet (can ask Tutor to check).
-- **Highlight 1–4**: amber, blue, rose, green study highlights.
+- **Highlight 1–8**: yellow, blue, pink, green, orange, purple, red, gray study highlights; the colour button opens a custom picker (hex, recent colours).
 - **Capture**: **one-capture** — creates a highlight that is immediately a flashcard in your FSRS review queue (no duplicate copy).
 - **Make it a card** (`C`): open Study cards with a pre-filled cloze draft.
 - **Send to** ▾: one menu for the selection: **Note board**, **A board you pick**, **Heading**, **Excerpt**. `Enter` opens, `↑`/`↓` walk, `Esc` closes. Note board and Excerpt leave an **Undo** pill for 8 s. The entries below stay too.

@@ -128,7 +128,7 @@ try {
       const leadLine = source.split("\n").findIndex(text => text.includes(d.lead)) + 1;
       const unit = page.locator(`.fold-unit[data-line="${leadLine}"]`);
       await unit.press("h");
-      const colour = page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("amber") }), exact: true });
+      const colour = page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("yellow") }), exact: true });
       await expect(colour).toBeFocused();
       await colour.press("Enter");
       await expect(fold(page, t).getByRole("status").filter({ hasText: t("Highlight added") })).toBeVisible();

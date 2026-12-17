@@ -56,7 +56,7 @@ try {
   await actions.locator("[data-one-capture]").click();
 
   // 1) Highlight paints on the page.
-  await expect.poll(() => page.evaluate(() => CSS.highlights.has("study-amber"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => CSS.highlights.has("study-yellow"))).toBe(true);
 
   // 2) Store has ONLY one mark entry and ZERO duplicate card entries.
   const storePath = path.join(vault, ".omarkie", "store.jsonl");

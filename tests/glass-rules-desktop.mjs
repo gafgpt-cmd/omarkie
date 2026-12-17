@@ -231,7 +231,7 @@ async function language(lang, sink) {
     };
 
     // Highlights, one per colour (the mark kinds of Learning mode).
-    for (const [colour, text] of [["blue", n.a], ["amber", n.b], ["rose", n.d], ["green", n.f]]) {
+    for (const [colour, text] of [["blue", n.a], ["yellow", n.b], ["pink", n.d], ["green", n.f]]) {
       await glass.highlight(page, t, text, colour);
       add(`highlight-${colour}`, "text", `highlight-${colour}`, null, { colour, text });
       await stamp(`highlight-${colour}`);

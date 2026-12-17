@@ -95,8 +95,8 @@ try {
   await note(second, two);
   await note(third, three);
   await select(third);
-  await actions.getByRole("button", { name: "Highlight: amber", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => CSS.highlights.get("study-amber")?.size)).toBe(1);
+  await actions.getByRole("button", { name: "Highlight: yellow", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get("study-yellow")?.size)).toBe(1);
   await tab(one).click();
   await expect(tab(one)).toHaveAttribute("aria-expanded", "false");
   await expect(scrap(one)).toHaveCount(0);
@@ -122,7 +122,7 @@ try {
   await key("Hold: bare page").focus();
   await page.keyboard.down("Space");
   await expect(tab(one)).toHaveCount(0);
-  assert.equal(await page.evaluate(() => CSS.highlights.has("study-amber")), false);
+  assert.equal(await page.evaluate(() => CSS.highlights.has("study-yellow")), false);
   await page.keyboard.up("Space");
   await expect(tab(one)).toBeVisible();
   await key("Notes").click();

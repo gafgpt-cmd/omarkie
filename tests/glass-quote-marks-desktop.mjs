@@ -87,7 +87,7 @@ try {
   near(await mark("h-start").locator(".glass-quote-box").first().boundingBox(), await wordsBox("Recall the answer"));
   near(await mark("h-end").locator(".glass-quote-box").first().boundingBox(), await wordsBox("next review"));
   await expect(mark("h-start")).toHaveAttribute("data-colour", "blue");
-  await expect(mark("h-end")).toHaveAttribute("data-colour", "amber");
+  await expect(mark("h-end")).toHaveAttribute("data-colour", "yellow");
 
   // Cover: hides the words; a click reveals, Enter covers again; the journal follows.
   const cover = mark("c-mid").locator("button.glass-quote-box");

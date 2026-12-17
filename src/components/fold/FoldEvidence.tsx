@@ -2,6 +2,7 @@ import type { Role } from "../../../shared/fold-format.mjs";
 import { RenderedHtml } from "../RenderedHtml";
 import { useLayoutEffect, useRef } from "react";
 import { renderMath } from "../../editor/math";
+import { paintHighlights } from "../../highlight-style";
 import { t } from "../../i18n";
 import { quoteRange, type StudyMark } from "../learning-overlays";
 
@@ -44,8 +45,9 @@ export function FoldLens({ frame, root, html, marks, x, y }: {
       const ranges = byColour.get(mark.colour);
       if (ranges) ranges.push(range); else byColour.set(mark.colour, [range]);
     }
-    const names = [...byColour].map(([colour, ranges]) => { const name = `fold-lens-${colour}`; CSS.highlights.set(name, new Highlight(...ranges)); return name; });
-    return () => { for (const name of names) CSS.highlights.delete(name); };
+    const painted = new Set<string>();
+    paintHighlights("fold-lens", byColour, painted);
+    return () => paintHighlights("fold-lens", new Map(), painted);
   }, [html, marks]);
   const box = frame.getBoundingClientRect(), rect = root.getBoundingClientRect();
   const cx = x - box.left, cy = y - box.top;

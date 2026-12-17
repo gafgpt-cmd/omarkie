@@ -4,7 +4,8 @@ import { inkPath, type InkPoint } from "../../../shared/ink-core.mjs";
 import { projectAt, projectMarks, squash, unitAtLine, type Projection } from "../../../shared/fold-project.mjs";
 import type { KeptClass } from "../../../shared/fold-strip.mjs";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
-import type { SheetColour } from "../../../shared/reading-store.ts";
+import { highlightKey } from "../../../shared/highlight-colours.mjs";
+import { highlightFill, paintHighlights } from "../../highlight-style";
 import { resolveBox } from "../../glass/ink-model";
 import { t } from "../../i18n";
 import type { FoldMark } from "./fold-marks";
@@ -31,7 +32,6 @@ function keptLabel(kept: KeptClass) {
 type Point = readonly [number, number];
 type Side = "start" | "end";
 const SVG = "http://www.w3.org/2000/svg";
-const COLOURS: readonly SheetColour[] = ["amber", "blue", "rose", "green"];
 const LINE_BLOCK = "p,li,h1,h2,h3,h4,h5,h6,td,th,dt,dd,figcaption";
 const shows = (mask: number, stop: number) => (mask >> stop & 1) === 1;
 const isAuthor = (token: HTMLElement) => !token.classList.contains("fold-added");
@@ -128,6 +128,7 @@ export class FoldRails implements Riders {
   private readonly pins: number[];
   private runs = new Map<string, number[]>();
   private tinted: HTMLElement[] = [];
+  private painted = new Set<string>();
   private seen = new Map<string, Point>();
   private riders = new Map<number, Map<string, HTMLElement>>();
   private sizes = new Map<string, readonly [number, number]>();
@@ -211,24 +212,23 @@ export class FoldRails implements Riders {
   }
 
   dispose() {
-    for (const colour of COLOURS) CSS.highlights?.delete(`fold-mark-${colour}`);
-    for (const token of this.tinted) { delete token.dataset.mark; delete token.dataset.markStart; delete token.dataset.markEnd; }
-    this.tinted = [];
+    paintHighlights("fold-mark", new Map(), this.painted);
+    this.untint();
     for (const map of this.riders.values()) for (const element of map.values()) element.remove();
     this.riders.clear();
   }
 
   private tint(projection: Projection<FoldMark>) {
-    for (const token of this.tinted) { delete token.dataset.mark; delete token.dataset.markStart; delete token.dataset.markEnd; }
-    this.tinted = [];
-    const ranges = new Map<SheetColour, Range[]>();
+    this.untint();
+    const ranges = new Map<string, Range[]>();
     for (const [index, list] of projection.own) for (const mark of list) {
       if (mark.kind !== "highlight") continue;
-      const unit = this.engine.units[index], run = this.runs.get(mark.id), colour = mark.colour ?? "amber";
+      const unit = this.engine.units[index], run = this.runs.get(mark.id), colour = mark.colour ?? "yellow";
       if (run && unit.kind === "words") {
         run.forEach((at, k) => {
           const token = unit.tokens[at];
-          token.dataset.mark = colour;
+          token.dataset.mark = highlightKey(colour);
+          token.style.setProperty("--fold-mark", highlightFill(colour));
           if (k === 0) token.dataset.markStart = mark.id;
           if (k === run.length - 1) token.dataset.markEnd = "";
           this.tinted.push(token);
@@ -238,11 +238,15 @@ export class FoldRails implements Riders {
       const host = unit.kind === "raw" ? unit.variants[this.stopAt(index)] : unit.root, range = mark.quote ? textRange(host, mark.quote) : undefined;
       if (range) ranges.set(colour, [...ranges.get(colour) ?? [], range]);
     }
-    if (!CSS.highlights) return;
-    for (const colour of COLOURS) {
-      const list = ranges.get(colour);
-      if (list) CSS.highlights.set(`fold-mark-${colour}`, new Highlight(...list)); else CSS.highlights.delete(`fold-mark-${colour}`);
+    paintHighlights("fold-mark", ranges, this.painted);
+  }
+
+  private untint() {
+    for (const token of this.tinted) {
+      delete token.dataset.mark; delete token.dataset.markStart; delete token.dataset.markEnd;
+      token.style.removeProperty("--fold-mark");
     }
+    this.tinted = [];
   }
 
   // Lay out one line's riders: reuse what is there, glide in what is new, take away what is gone.

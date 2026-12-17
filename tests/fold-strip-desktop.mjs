@@ -60,7 +60,7 @@ async function highlightWords(page, t, line, text) {
   }, { line, text });
   await page.locator(".fold-scroller").dispatchEvent("pointerup");
   const pick = page.getByRole("group", { name: t("选区操作"), exact: true });
-  await pick.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("rose") }), exact: true }).click();
+  await pick.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("pink") }), exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: t("Highlight added") })).toBeVisible();
 }
 
