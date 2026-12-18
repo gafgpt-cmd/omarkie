@@ -22,7 +22,10 @@ async function saveCoverage(entries, directory) {
       assert.equal(mapURL.protocol, "file:", "Renderer coverage requires a local build source map");
       const data = JSON.parse(await readFile(mapURL, "utf8"));
       assert.equal(data.version, 3);
-      assert.ok(Array.isArray(data.sources) && data.sources.length, "Empty renderer source map");
+      assert.ok(Array.isArray(data.sources), "Renderer source map has no sources list");
+      // Locale JSON chunks and inlined-worker wrappers get a map with no sources: no project source to place.
+      if (!data.sources.length && filename.includes(`${path.sep}dist${path.sep}`)) { unmapped.push(filename); continue; }
+      assert.ok(data.sources.length, `Empty renderer source map: ${filename}`);
       cache[entry.url] = { data, url: mapURL.href };
     } else if (filename.includes(`${path.sep}dist${path.sep}`)) {
       // The bundler writes no map for chunks without project source (its runtime, preload helpers, re-export facades).
