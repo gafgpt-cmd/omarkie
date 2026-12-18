@@ -10,7 +10,7 @@ import { installPlugin } from "../electron/plugins.mjs";
 import { builtInThemes } from "../src/themes.ts";
 import backgroundFormats from "./background-formats.json" with {type:"json"};
 import { appReady, readinessReport } from "./app-readiness.mjs";
-import { closeElectron, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, menuCommand, seedPluginsOff } from "./desktop-window.mjs";
 
 const executablePath = process.env.OMARKIE_EXECUTABLE;
 assert.ok(["win32", "linux"].includes(process.platform));
@@ -24,6 +24,7 @@ await writeFile(second, "# Windows 文件关联\n\n保留空格和中文文件�
 const env = { ...process.env, OMARKIE_DATA_DIR: path.join(data, "session"), XDG_STATE_HOME: path.join(data, "state") };
 const pluginFile = path.join(data, "Win-plugin-fixture.js");
 await writeFile(pluginFile, "class WindowsFixture extends BasePlugin { style() { return '#write { --plugin-fixture: loaded; }' }; call() { this.utils.insertText('插件验收') } }; module.exports = {plugin: WindowsFixture};");
+await seedPluginsOff(env.OMARKIE_DATA_DIR);
 await installPlugin(pluginFile, env.OMARKIE_DATA_DIR);
 delete env.ELECTRON_RUN_AS_NODE;
 let application, currentPage;
