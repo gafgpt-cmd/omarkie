@@ -4,7 +4,7 @@ import { execFile, spawn } from "node:child_process";
 import { copyFile, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import visualRuntime from "../tests/visual-runtime.json" with { type: "json" };
 
@@ -404,6 +404,32 @@ async function appendCanonicalSandboxArgument(source) {
   return { source: patched, insertions, initializerSpan: { start: declarations[0].initializer.getStart(file), end: declarations[0].initializer.end }, typescriptVersion: ts.version };
 }
 
+// Case files cross over to the parent but its harness stays; names the harness gained since then come from the fixed copy.
+async function backfillHarnessExports(harness, caseSources, fixedHarness) {
+  const ts = (await import("typescript")).default;
+  const parse = source => ts.createSourceFile("module.mjs", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const exported = new Set();
+  for (const statement of parse(harness).statements) {
+    if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause))
+      for (const element of statement.exportClause.elements) exported.add(element.name.text);
+    if (!statement.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue;
+    if (ts.isVariableStatement(statement)) for (const declaration of statement.declarationList.declarations) {
+      if (ts.isIdentifier(declaration.name)) exported.add(declaration.name.text);
+    } else if (statement.name) exported.add(statement.name.text);
+  }
+  const missing = new Set();
+  for (const source of caseSources) for (const statement of parse(source).statements) {
+    if (!ts.isImportDeclaration(statement) || statement.moduleSpecifier.text !== "./desktop-window.mjs") continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings && ts.isNamedImports(bindings)) for (const element of bindings.elements) {
+      const name = (element.propertyName ?? element.name).text;
+      if (!exported.has(name)) missing.add(name);
+    }
+  }
+  const names = [...missing].sort();
+  return { names, source: names.length ? `${harness}\nexport { ${names.join(", ")} } from ${JSON.stringify(fixedHarness)};\n` : harness };
+}
+
 export async function prepare(manifest, scratch, baselines) {
   // CI names a fresh evidence folder; create it so the first run does not fail on a missing path.
   assert.ok(!`${path.resolve(scratch)}/`.startsWith(root), "scratch must be outside the checkout");
@@ -485,6 +511,18 @@ export async function prepare(manifest, scratch, baselines) {
         launcherOverlays.push({ parent, file: name, kind: "canonical-container launcher argument only; original isolation and ozone logic preserved",
           sourceSha256: createHash("sha256").update(source).digest("hex"), patchedSha256: createHash("sha256").update(overlay.source).digest("hex"),
           insertions: overlay.insertions, initializerSpan: overlay.initializerSpan, typescriptVersion: overlay.typescriptVersion });
+      }
+      const harnessName = "tests/desktop-window.mjs", harnessFile = path.join(target, harnessName);
+      if (parentPaths.has(harnessName)) {
+        const crossed = [...new Set([...entries.map(entry => entry.file), ...support])].filter(name => path.dirname(name) === "tests");
+        const harness = await readFile(harnessFile, "utf8");
+        const backfill = await backfillHarnessExports(harness, await Promise.all(crossed.map(name => readFile(path.join(target, name), "utf8"))),
+          path.relative(path.dirname(harnessFile), path.join(fixed, harnessName)));
+        if (backfill.names.length) {
+          await writeFile(harnessFile, backfill.source);
+          launcherOverlays.push({ parent, file: harnessName, kind: "harness exports the crossed cases import, re-exported from the fixed harness; parent harness code preserved",
+            names: backfill.names, sourceSha256: createHash("sha256").update(harness).digest("hex"), patchedSha256: createHash("sha256").update(backfill.source).digest("hex") });
+        }
       }
       snapshots.set(parent, target);
     }
@@ -628,6 +666,20 @@ async function selfTest(scratch) {
   await assert.rejects(appendCanonicalSandboxArgument("export const unrelated = [];"));
   await assert.rejects(appendCanonicalSandboxArgument("const headlessArguments = []; { const headlessArguments = []; }"));
   await assert.rejects(appendCanonicalSandboxArgument("export const headlessArguments = unknown();"));
+  await mkdir(path.join(directory, "fixed-harness"));
+  await writeFile(path.join(directory, "fixed-harness/harness.mjs"), 'export const isolatedEnvironment = () => "fixed isolation"; export function closeElectron() { return "fixed close"; } export const seedPluginsOff = () => "fixed seed";');
+  const parentHarness = 'export const isolatedEnvironment = () => "old isolation behavior"; const headlessArguments = []; export { headlessArguments };';
+  const backfill = await backfillHarnessExports(parentHarness, [
+    'import { closeElectron, headlessArguments, isolatedEnvironment as isolated } from "./desktop-window.mjs"; import { other } from "./other.mjs";',
+    'import { seedPluginsOff } from "./desktop-window.mjs";',
+  ], "./fixed-harness/harness.mjs");
+  assert.deepEqual(backfill.names, ["closeElectron", "seedPluginsOff"]);
+  await writeFile(path.join(directory, "backfilled-harness.mjs"), backfill.source);
+  const backfilled = await import(pathToFileURL(path.join(directory, "backfilled-harness.mjs")).href);
+  assert.equal(backfilled.isolatedEnvironment(), "old isolation behavior");
+  assert.equal(backfilled.closeElectron(), "fixed close");
+  assert.deepEqual(backfilled.headlessArguments, []);
+  assert.equal((await backfillHarnessExports(parentHarness, ['import { isolatedEnvironment } from "./desktop-window.mjs";'], "./x.mjs")).source, parentHarness);
   const fakeCli = path.join(directory, "node_modules/playwright/cli.js");
   await mkdir(path.dirname(fakeCli), { recursive: true });
   await writeFile(fakeCli, `const assert = require('node:assert/strict');
