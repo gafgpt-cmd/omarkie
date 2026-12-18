@@ -29,6 +29,9 @@ for (const language of ["en", "es"]) {
         await service.request({ action: "srs-review", id: created.card.id, grade: "good", durationMs });
       }
     }
+    await service.request({ action: "add", note: "alpha.md", magnet: "prompt-1", fields: { kind: "card", card: "prompt",
+      question: "What kind of note is this?", answer: "A quiet source note.",
+      anchor: { landmarks: [{ kind: "block", block: "A quiet, unchanged source note.", headings: ["Review fixture"], line: 3 }] } } });
   } finally { await service.close(); }
   const file = path.join(vault, "alpha.md");
   await writeFile(path.join(data, "session.json"), JSON.stringify({ version: 1, activeId: "fixture", folder: vault,
@@ -50,13 +53,13 @@ for (const language of ["en", "es"]) {
       await page.keyboard.press("Escape");
     }
     const open = page.locator("[data-srs-open]").first();
-    await expect(open).toHaveAttribute("data-srs-count", "4");
+    await expect(open).toHaveAttribute("data-srs-count", "5");
     for (const theme of ["light", "omarchy-dark"]) {
       await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
       await page.reload();
       await page.locator(".document-editor:not([hidden]) .rich-document").click({ position: { x: 4, y: 4 } });
       await openGlassFromSaved(page);
-      await expect(open).toHaveAttribute("data-srs-count", "4");
+      await expect(open).toHaveAttribute("data-srs-count", "5");
       await open.click();
       const panel = page.locator("[data-srs-panel]");
       await expect(panel.locator("[data-srs-front]")).toBeVisible();
@@ -77,7 +80,7 @@ for (const language of ["en", "es"]) {
     await expect(panel.locator("[data-srs-back]")).toHaveText("Stored answer");
     await panel.locator('[data-srs-grade="good"]').click();
     await expect(panel).toContainText(t("Session finished. Unanswered cards stay due."));
-    await expect(open).toHaveAttribute("data-srs-count", "3");
+    await expect(open).toHaveAttribute("data-srs-count", "4");
     await panel.locator("[data-srs-close]").first().click();
     await page.clock.install();
     await open.click();
@@ -85,7 +88,7 @@ for (const language of ["en", "es"]) {
     await panel.locator("[data-srs-budget]").fill("1");
     await page.clock.fastForward(61_000);
     await expect(panel).toContainText(t("Time is up. Unanswered cards stay due."));
-    await expect(open).toHaveAttribute("data-srs-count", "3");
+    await expect(open).toHaveAttribute("data-srs-count", "4");
     assert.equal(await readFile(file, "utf8"), content);
     assert.equal(await readFile(path.join(vault, "beta.md"), "utf8"), content);
     assert.deepEqual(errors, []);
