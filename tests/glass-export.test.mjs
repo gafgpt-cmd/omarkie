@@ -113,6 +113,8 @@ test("inline review uses stored sides, one FSRS history, and never changes sourc
   assert.match(await readFile(journal, "utf8"), /Between two summits\./);
   await assert.rejects(service.request({ action: "set", note, magnet, fields: { answer: "" } }), /needs a question and an answer/);
   assert.equal((await service.request({ action: "list", note })).promptDue[magnet], undefined);
+  const counted = async () => { const { count, total, prompts, due } = await service.request({ action: "srs-due" }); return { count, total, prompts, due }; };
+  assert.deepEqual(await counted(), { count: 1, total: 1, prompts: [note], due: [] }, "a never-graded prompt is due in the review count");
   await assert.rejects(service.request({ ...review, grade: "unknown" }), /Grade must/);
   const [first, next] = await Promise.all([
     service.request({ ...review, front: "Untrusted replacement", back: "Discard me" }),
@@ -120,13 +122,15 @@ test("inline review uses stored sides, one FSRS history, and never changes sourc
   ]);
   assert.ok(first.graded && first.due > now);
   assert.deepEqual(next, { due: first.due, graded: false }, "concurrent submissions grade only once");
+  assert.deepEqual(await counted(), { count: 0, total: 1, prompts: [], due: [] }, "rating a prompt drops it from the due count");
   const [saved] = (await service.request({ action: "srs-note", note })).cards;
   assert.deepEqual([saved.front, saved.back, saved.last, saved.again], [fields.question, fields.answer, "good", 0]);
   await assert.rejects(service.request({ action: "srs-review", id: saved.id, grade: "again" }), /in its note/);
   await assert.rejects(service.request({ action: "srs-answer", note, magnet, grade: "again" }), /in its note/);
   await assert.rejects(service.request({ action: "merge-preview", note, magnet }), /stays on the glass/);
   now = first.due;
-  assert.deepEqual(await service.request({ action: "srs-due" }), { count: 0, total: 0, learning: 0, due: [] });
+  assert.deepEqual(await service.request({ action: "srs-due" }), { count: 1, total: 1, learning: 0, prompts: [note], due: [] },
+    "a due prompt counts in the review total but stays out of the card queue");
   await service.request({ action: "delete", note, magnet });
   await assert.rejects(service.request(review), /Glass card not found/);
   await service.request({ action: "restore", note, magnet });

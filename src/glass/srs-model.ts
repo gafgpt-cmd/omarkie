@@ -38,6 +38,7 @@ export interface SrsDue {
   count: number;
   total: number;
   learning: number;
+  prompts?: string[];
 }
 
 export interface StudyState {
