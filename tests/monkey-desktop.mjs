@@ -216,8 +216,11 @@ const richShown = () => Boolean(document.querySelector(".document-editor:not([hi
 async function switchTo(page, shownCheck, what) {
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) await page.keyboard.press("Escape");
+    // A slow switch from the last press may land late: pressing again would toggle it back.
+    if (await page.evaluate(shownCheck)) return;
+    await focusEditor(page);
     await page.keyboard.press("Control+/");
-    if (await page.waitForFunction(shownCheck, null, { timeout: 3_000 }).then(() => true, () => false)) return;
+    if (await page.waitForFunction(shownCheck, null, { timeout: 10_000 }).then(() => true, () => false)) return;
   }
   throw new Error(`the ${what} view did not open to read the editor text`);
 }

@@ -3446,6 +3446,9 @@
       "fix": "comment-scan",
       "runner": "node",
       "file": "tests/markdown-pathological.mjs",
+      "support": [
+        "tests/markdown-pathological-inputs.mjs"
+      ],
       "name": "model parses pathological input in bounded time: unclosed comments",
       "build": "locales"
     },

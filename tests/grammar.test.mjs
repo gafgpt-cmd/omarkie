@@ -35,7 +35,9 @@ test("out of the box: the default is a private localhost server that needs no ap
   assert.equal(grammarDefault, "http://localhost:8081/v2/check");
   assert.deepEqual(grammarEndpoint(grammarDefault), { url: grammarDefault, origin: "http://localhost:8081", local: true });
   const server = createServer((request, response) => response.writeHead(200, { "Content-Type": "application/json" }).end('{"matches":[]}'));
-  server.listen(0, "localhost");
+  // Listening by name binds whichever address the resolver lists first; fetch on a host with no global IPv6 address resolves "localhost" to IPv4 only,
+  // so a server bound to ::1 is refused. Bind IPv4 loopback; fetch still reaches it through the name.
+  server.listen(0, "127.0.0.1");
   try {
     await once(server, "listening");
     assert.deepEqual(await checkGrammar(`http://localhost:${server.address().port}/v2/check`, "", "Example.", "en"), { matches: [] });

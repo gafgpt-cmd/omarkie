@@ -12,7 +12,9 @@ import { bundledPlugins } from "../src/plugins/catalog.ts";
 // the suite prints PASS, then hangs until the CI job timeout. Once the main process is gone its helpers serve nothing:
 // name them, end the group, and let close() finish.
 export async function closeElectron(application, grace = 10_000) {
-  const main = application.process();
+  let main;
+  // Playwright throws here once its connection to the app is gone; nothing is left to close.
+  try { main = application.process(); } catch { return; }
   let closed = false, timer;
   const closing = application.close().finally(() => { closed = true; });
   if (main.exitCode === null && main.signalCode === null) await Promise.race([closing, once(main, "exit")]);

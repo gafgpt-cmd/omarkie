@@ -244,6 +244,11 @@ const content = () => page.evaluate(() => ({
   files: document.querySelectorAll("[aria-label='Files'] [role=treeitem], .file-tree-item").length,
 }));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Polls the page content until it meets the check, up to five seconds; answers whether it did.
+async function settle(check) {
+  for (const end = Date.now() + 5_000; ; await page.waitForTimeout(150))
+    if (check(await content())) return true; else if (Date.now() > end) return false;
+}
 const destructive = /\b(delete|remove|clear|discard|erase|reset)\b|\bto trash\b|^empty trash/i;
 // A destructive control that asks first: press the dialog's own confirm button.
 async function confirm() {
@@ -355,8 +360,7 @@ async function tryControl(area, item) {
   record(area.name, item, "works", `${effects.join("; ")}${asked ? "; confirmed" : ""}`);
   await dismiss();
   const via = await undoButton();
-  await page.waitForTimeout(600);
-  const byButton = same(await content(), before);
+  const byButton = await settle(now => same(now, before));
   record(area.name, item, byButton ? "undo button ok" : "not undoable by button", byButton ? `${via} restored it` : `${via ?? "no Undo button enabled"}; ${JSON.stringify(await content()).slice(0, 120)}`);
   // Again, and this time Ctrl+Z with focus off any field.
   await area.open();
@@ -366,10 +370,11 @@ async function tryControl(area, item) {
   await page.waitForTimeout(500);
   await confirm();
   await dismiss();
+  // A slow clear that lands after Ctrl+Z would read as not undoable: press only once it shows.
+  await settle(now => !same(now, again));
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
   await page.keyboard.press("Control+z");
-  await page.waitForTimeout(600);
-  const byKeys = same(await content(), again);
+  const byKeys = await settle(now => same(now, again));
   record(area.name, item, byKeys ? "Ctrl+Z ok" : "not undoable by Ctrl+Z", byKeys ? "Ctrl+Z restored it" : JSON.stringify(await content()).slice(0, 120));
 }
 
