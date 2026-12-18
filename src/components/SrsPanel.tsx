@@ -268,7 +268,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
         }} />
     </label>
     <p className="srs-hint" data-srs-plan title={t("Estimated from past answers; new cards use 30 seconds.")}>
-      {t("{{selected}} / {{due}} due · about {{minutes}} min", { selected: plan.cards.length, due: due.count, minutes: Math.ceil(plan.estimatedMs / 60_000) })}
+      {t("{{selected}} / {{due}} due · about {{minutes}} min", { selected: plan.cards.length, due: due.due.length, minutes: Math.ceil(plan.estimatedMs / 60_000) })}
     </p>
     {card ? <>
       <p className="srs-front" data-srs-front><CardText card={card} text={card.front} /></p>
@@ -294,7 +294,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     </> : <div className="srs-empty">
       <p>{loading ? t("Loading review…") : expired ? t("Time is up. Unanswered cards stay due.")
         : index > 0 ? t("Session finished. Unanswered cards stay due.")
-        : due.count > (due.prompts?.length ?? 0) ? t("No due card fits this budget. Choose more minutes.")
+        : due.due.length ? t("No due card fits this budget. Choose more minutes.")
         : due.prompts?.length ? t("Review prompts due in their notes: {{prompts}}", { prompts: due.prompts.length })
         : due.total ? t("Nothing is due. The next review comes back on its own.") : t("No study cards yet. Miss a hidden label to make one.")}</p>
       <div className="srs-actions"><button type="button" data-srs-close onClick={close}>{t(inline ? "Back" : "Close")}</button></div>
