@@ -54,7 +54,7 @@
       "id": "glass-study",
       "path": "docs/glass-study.md",
       "origin": "repository/docs/glass-study.md",
-      "sha256": "2b750c797c7d3e9a8ab500b1a8184df928b3df141a420e10bfd96b06e3791506"
+      "sha256": "8b8e0c0f753af2986c127ec149084a7ac6188d74b903f6a21f29cf51d016328b"
     },
     {
       "id": "glass-swap",
@@ -19919,7 +19919,7 @@
       "gaps": []
     },
     {
-      "id": "glass-study-f65202d9815cf550",
+      "id": "glass-study-e74afcd83f91cc7f",
       "source": "glass-study",
       "section": "Glass study / Spaced repetition",
       "lines": [
@@ -19927,8 +19927,8 @@
         26
       ],
       "kind": "prose",
-      "text": "  - N includes due [review prompts](glass-cards.md); they are graded in their note, so the sheet only shows how many are due.",
-      "sourceText": "  - N includes due [review prompts](glass-cards.md); they are graded in their note, so the sheet only shows how many are due.",
+      "text": "  - N includes due [review prompts](glass-cards.md); they are graded in their note, so the sheet plans and counts only cards, and names the due prompts once no card is due.",
+      "sourceText": "  - N includes due [review prompts](glass-cards.md); they are graded in their note, so the sheet plans and counts only cards, and names the due prompts once no card is due.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -37422,7 +37422,7 @@
       "file": "tests/review-budget-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "expect(open).toHaveAttribute(\"data-srs-count\", \"4\")",
+        "expect(open).toHaveAttribute(\"data-srs-count\", \"5\")",
         "expect(panel.locator(\"[data-srs-front]\")).toBeVisible()",
         "expect(panel.locator(\"[data-srs-plan]\")).toHaveText(t(\"{{selected}} / {{due}} due · about {{minutes}} min\", { selected: 2, due: 4, minutes: 1 }))",
         "expect(panel.locator(\"[data-srs-front]\")).toContainText(\"alpha.md\")",
@@ -37446,10 +37446,10 @@
       "file": "tests/review-budget-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "expect(open).toHaveAttribute(\"data-srs-count\", \"4\")",
+        "expect(open).toHaveAttribute(\"data-srs-count\", \"5\")",
         "expect(panel.locator(\"[data-srs-plan]\")).toHaveText(t(\"{{selected}} / {{due}} due · about {{minutes}} min\", { selected: 2, due: 4, minutes: 1 }))",
         "expect(panel).toContainText(t(\"Session finished. Unanswered cards stay due.\"))",
-        "expect(open).toHaveAttribute(\"data-srs-count\", \"3\")",
+        "expect(open).toHaveAttribute(\"data-srs-count\", \"4\")",
         "expect(panel).toContainText(t(\"Time is up. Unanswered cards stay due.\"))",
         "assert.equal(await readFile(file, \"utf8\"), content)",
         "assert.equal(await readFile(path.join(vault, \"beta.md\"), \"utf8\"), content)"
