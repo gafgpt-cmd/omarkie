@@ -45,7 +45,8 @@
     },
     "comment-scan": {
       "commit": null,
-      "parent": "fe5084b1e879af83ea63382453a7ff12aa4aaf9b"
+      "parent": "fe5084b1e879af83ea63382453a7ff12aa4aaf9b",
+      "support": ["tests/markdown-pathological-inputs.mjs"]
     },
     "save-press-queue": {
       "commit": null,
