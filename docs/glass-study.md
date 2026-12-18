@@ -23,6 +23,7 @@ Type the name, Enter saves. Double-click renames. Drag moves the text; the leade
   - Alternates notes; prioritizes overdue cards with lower FSRS stability.
   - Uses each card's last ten answer times. New cards: 30-second estimate.
   - One pass per session. Skipped and unanswered cards stay due.
+  - N includes due [review prompts](glass-cards.md); they are graded in their note, so the sheet only shows how many are due.
   - Stops when time runs out; estimates cannot guarantee every answer will fit.
 - Due counts refresh when the rail gains focus, every minute, and after a label miss.
 

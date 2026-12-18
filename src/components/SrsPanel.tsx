@@ -116,7 +116,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     void glassCall({ action: "srs-due" }).then(value => {
       if (!live) return;
       const next = value as SrsDue, only = latest.current.notes;
-      if (only) { next.due = next.due.filter(card => only.has(card.note)); next.count = next.due.length; }
+      if (only) { next.due = next.due.filter(card => only.has(card.note)); next.prompts = next.prompts?.filter(note => only.has(note)); next.count = next.due.length + (next.prompts?.length ?? 0); }
       setDue(next);
       sessionStart.current = performance.now();
       setLoading(false);
@@ -129,7 +129,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const refresh = useCallback(async () => {
     try {
       const next = await glassCall({ action: "srs-due" }) as SrsDue, only = latest.current.notes;
-      if (only) { next.due = next.due.filter(card => only.has(card.note)); next.count = next.due.length; }
+      if (only) { next.due = next.due.filter(card => only.has(card.note)); next.prompts = next.prompts?.filter(note => only.has(note)); next.count = next.due.length + (next.prompts?.length ?? 0); }
       setDue(next);
       window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
       return next;
@@ -294,7 +294,8 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     </> : <div className="srs-empty">
       <p>{loading ? t("Loading review…") : expired ? t("Time is up. Unanswered cards stay due.")
         : index > 0 ? t("Session finished. Unanswered cards stay due.")
-        : due.count ? t("No due card fits this budget. Choose more minutes.")
+        : due.count > (due.prompts?.length ?? 0) ? t("No due card fits this budget. Choose more minutes.")
+        : due.prompts?.length ? t("Review prompts due in their notes: {{prompts}}", { prompts: due.prompts.length })
         : due.total ? t("Nothing is due. The next review comes back on its own.") : t("No study cards yet. Miss a hidden label to make one.")}</p>
       <div className="srs-actions"><button type="button" data-srs-close onClick={close}>{t(inline ? "Back" : "Close")}</button></div>
     </div>}

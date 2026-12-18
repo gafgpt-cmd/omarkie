@@ -6,5 +6,6 @@
   "Next review: {{time}}": "Next review: {{time}}",
   "Grade recall": "Grade recall",
   "Could not save the review.": "Could not save the review.",
-  "Could not save the prompt.": "Could not save the prompt."
+  "Could not save the prompt.": "Could not save the prompt.",
+  "Review prompts due in their notes: {{prompts}}": "Review prompts due in their notes: {{prompts}}"
 }

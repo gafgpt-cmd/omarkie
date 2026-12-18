@@ -6,5 +6,6 @@
   "Next review: {{time}}": "Pròxim repàs: {{time}}",
   "Grade recall": "Valora el record",
   "Could not save the review.": "No s’ha pogut desar el repàs.",
-  "Could not save the prompt.": "No s’ha pogut desar la pregunta."
+  "Could not save the prompt.": "No s’ha pogut desar la pregunta.",
+  "Review prompts due in their notes: {{prompts}}": "Preguntes de repàs pendents a les seves notes: {{prompts}}"
 }

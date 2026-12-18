@@ -1426,12 +1426,30 @@ export class GlassService {
   async srsDue() {
     this.assertReady();
     const study = await this.readStudy();
+    const now = this.now(), prompts = await this.duePrompts(study, now);
     for (const card of study.cards.values()) if (card.source === promptSource) study.cards.delete(card.id);
     for (const id of await this.draftCardIds(study)) study.cards.delete(id);
-    const now = this.now();
     const summary = studySummary(study, now);
-    return { count: summary.due, total: summary.total, learning: summary.learning,
-      due: dueStudyCards(study, now).map(card => this.studyCardView(card, study, now)) };
+    return { count: summary.due + prompts.due.length, total: summary.total + prompts.total, learning: summary.learning,
+      prompts: prompts.due, due: dueStudyCards(study, now).map(card => this.studyCardView(card, study, now)) };
+  }
+
+  // Review prompts are graded in their note; a never-graded one is due, as the note shows it.
+  async duePrompts(study, now) {
+    const due = [];
+    let total = 0;
+    for (const [noteId, file] of this.journals) {
+      const note = this.notesById.get(noteId), replay = note && await this.readJournal(file).catch(() => null);
+      if (!replay) continue;
+      for (const magnet of visibleMagnets(replay.magnets)) {
+        if (magnet.kind !== "card" || magnet.fields.card !== "prompt" || isDraft(magnet)) continue;
+        const card = study.cards.get(cardId(noteId, magnet.id));
+        if (card?.suspended) continue;
+        total += 1;
+        if (!card || scheduleOf(card, study.reviews).due.getTime() <= now) due.push(note.path);
+      }
+    }
+    return { due, total };
   }
 
   // Read-only: this note's cards with lapses and Again counts, for the fold's ⚡ weak spots. Never creates a note id.
