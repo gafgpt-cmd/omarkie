@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readdirSync, readFileSync } from "node:fs";
-import { mkdir, readdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, symlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { bundledPlugins } from "../src/plugins/catalog.ts";
 
 // Playwright's app.close() resolves on the Electron process's "close" event: every stdio pipe at EOF, not the exit.
@@ -55,6 +56,7 @@ export async function seedPluginsOff(directory) {
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(directory, "plugin-preferences.json"), pluginsOff, { flag: "wx" }).catch(error => { if (error.code !== "EEXIST") throw error; });
 }
+const fontconfigFile = fileURLToPath(new URL("./fontconfig/fonts.conf", import.meta.url));
 export async function isolatedEnvironment(environment, { pluginDefaults = false } = {}) {
   if (!pluginDefaults && environment.OMARKIE_DATA_DIR) await seedPluginsOff(environment.OMARKIE_DATA_DIR);
   if (process.platform !== "linux") return environment;
@@ -71,7 +73,11 @@ export async function isolatedEnvironment(environment, { pluginDefaults = false 
   // Read the user's XDG dirs from the real process env: callers already redirect XDG_* in `environment` to the isolated launch dirs.
   const userDirs = { config: process.env.XDG_CONFIG_HOME || path.join(home, ".config"), state: process.env.XDG_STATE_HOME || path.join(home, ".local", "state"), data: process.env.XDG_DATA_HOME || path.join(home, ".local", "share") };
   Object.assign(isolated, { MISE_CONFIG_DIR: environment.MISE_CONFIG_DIR ?? path.join(userDirs.config, "mise"), MISE_STATE_DIR: environment.MISE_STATE_DIR ?? path.join(userDirs.state, "mise"), MISE_DATA_DIR: environment.MISE_DATA_DIR ?? path.join(userDirs.data, "mise") });
-  for (const key of ["DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY"]) delete isolated[key];
+  // A desktop session's GDK_SCALE=2 makes Chromium draw at 2x on X11, so shots stop matching baselines captured at 1x.
+  for (const key of ["DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY", "GDK_SCALE", "GDK_DPI_SCALE"]) delete isolated[key];
+  // Omarchy themes name JetBrainsMono Nerd Font first and its machines install it; CI falls back to the unhinted bundled JetBrains Mono.
+  // The repo fontconfig hides the Nerd Font so both hosts rasterize the same family.
+  isolated.FONTCONFIG_FILE ??= fontconfigFile;
   if (display) {
     isolated.DISPLAY = display;
     if (environment.XAUTHORITY) isolated.XAUTHORITY = environment.XAUTHORITY;
@@ -114,4 +120,19 @@ export async function openGlassFromSaved(page) {
   if (!await page.evaluate(async () => (await window.desktop.glassState({ action: "read" })).value?.visible === true)) {
     await page.keyboard.press("g");
   }
+}
+
+// Screenshot graders shrink both pictures to 320 px wide, which hides a 2x render. Compare the stored pixel size first.
+async function pngSize(file) {
+  const handle = await open(file, "r");
+  try {
+    const header = Buffer.alloc(24);
+    await handle.read(header, 0, 24, 0);
+    assert.equal(header.toString("latin1", 1, 4), "PNG", `${file} is not a PNG`);
+    return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
+  } finally { await handle.close(); }
+}
+export async function assertSameRawSize(shot, baseline, name) {
+  const [fresh, expected] = await Promise.all([pngSize(shot), pngSize(baseline)]);
+  assert.deepEqual(fresh, expected, `${name}: raw picture size differs from the baseline (a 2x render?)`);
 }

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import sharp from "sharp";
-import { closeElectron, headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
 
 // G12: five shared glass layers in the left rail. Nothing here makes a layer per element.
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-layers-")));
@@ -36,6 +36,7 @@ async function capture(page, name) {
   await page.screenshot({ path: shot });
   const baseline = path.join(fixtures, `${name}.png`);
   if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await copyFile(shot, baseline); return; }
+  await assertSameRawSize(shot, baseline, name);
   const [fresh, expected] = await Promise.all([grade(shot), grade(baseline)]);
   assert.equal(fresh.info.width, expected.info.width, `${name}: baseline width differs`);
   assert.equal(fresh.info.height, expected.info.height, `${name}: baseline height differs`);

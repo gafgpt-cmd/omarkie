@@ -11,7 +11,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
-import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 
 // G17 smart ink: geometric gestures, the undo chip, Alt ask, peek lens, time scrub, OCR hook.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-smart-"));
@@ -46,6 +46,7 @@ async function capture(page, name) {
   await page.screenshot({ path: fresh });
   const baseline = path.join(fixtures, `${name}.png`);
   if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await copyFile(fresh, baseline); return; }
+  await assertSameRawSize(fresh, baseline, name);
   const [now, expected] = await Promise.all([grade(fresh), grade(baseline)]);
   assert.equal(now.info.width, expected.info.width, `${name}: baseline width differs`);
   assert.equal(now.info.height, expected.info.height, `${name}: baseline height differs`);

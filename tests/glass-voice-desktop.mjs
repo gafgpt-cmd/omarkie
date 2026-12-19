@@ -12,7 +12,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
-import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 import { wavInfo } from "../shared/voice.mjs";
 import { speechWav } from "./lecture-audio.mjs";
 
@@ -65,6 +65,7 @@ async function capture(page, name) {
   await page.screenshot({ path: pathName });
   const baseline = path.join(fixtures, `${name}.png`);
   if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await copyFile(pathName, baseline); return; }
+  await assertSameRawSize(pathName, baseline, name);
   const [fresh, expected] = await Promise.all([grade(pathName), grade(baseline)]);
   assert.equal(fresh.info.width, expected.info.width, `${name}: baseline width differs`);
   assert.equal(fresh.info.height, expected.info.height, `${name}: baseline height differs`);

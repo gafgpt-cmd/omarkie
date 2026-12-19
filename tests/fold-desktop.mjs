@@ -7,7 +7,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import sharp from "sharp";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { assertSameRawSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Shared driver for the Fold view desktop tests: a vault of `notes`, the first one active.
 export async function launch(language, notes, { preferences, silentErrors } = {}) {
@@ -123,6 +123,7 @@ const drifts = [], driftRoot = process.env.OMARKIE_QA_DIR ? path.resolve(process
 export async function checkShot(shot, baselines, name) {
   const expected = path.join(baselines, `${name}.png`);
   if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await mkdir(baselines, { recursive: true }); await copyFile(shot, expected); return; }
+  await assertSameRawSize(shot, expected, name);
   const [fresh, old] = await Promise.all([grade(shot), grade(expected)]);
   let problem = fresh.info.height === old.info.height ? "" : `baseline size differs (${fresh.info.height} vs ${old.info.height} graded rows)`;
   if (!problem) {
