@@ -9,7 +9,8 @@
 // (a lockfile entry counts for every direct dependency pulling it in). `scripts` outside the `build` chain
 // only feed the core chain: suite commands live in scripts/verify-durations. A `build` chain script, any other package.json
 // field, a package the root build entry points (vite*.config, index.html) import, or a dynamically looked-up locale key
-// is unmapped; what did map still runs.
+// is unmapped; what did map still runs. So are the files that change how every CI shard sets up or runs
+// (SHARD_PLUMBING: ci.yml, scripts/verify*.mjs, scripts/install-*.sh, .nvmrc, .npmrc).
 // A touched runtime file still unreached (App.tsx, electron/main.mjs) cannot be mapped: the whole plan runs,
 // or with `--targeted-only` (the local gate) only the reached steps: the CI shards run the whole plan.
 import assert from "node:assert/strict";

@@ -31,7 +31,7 @@
   - an app module no step reaches climbs its importers to the nearest that map.
   - locale fragment (`shared/locales/<lang>/*.json`): app files using a changed key (plural suffix dropped) map as above; suites naming a changed key or value run.
   - `package.json` / lockfile: app files and suites importing a changed package; a lockfile entry counts for each direct dependency pulling it in. `scripts` outside the `build` chain feed only the core chain.
-  - full plan: a still unreached runtime file (`src/App.tsx`, `electron/main.mjs`), a locale key no file names, a `build` chain script, any other `package.json` field, a package the root build entries (`vite*.config.ts`, `index.html`) import.
+  - full plan: a still unreached runtime file (`src/App.tsx`, `electron/main.mjs`), a locale key no file names, a `build` chain script, any other `package.json` field, a package the root build entries (`vite*.config.ts`, `index.html`) import, and the files that change how every CI shard sets up or runs (`.github/workflows/ci.yml`, `scripts/verify*.mjs`, `scripts/install-*.sh`, `.nvmrc`, `.npmrc`).
   - `--targeted-only` (the local no-mistakes `test` command): never widens to the full plan; unmapped paths run no desktop suite locally; the mapped parts of the same file still run.
   - full plan and broad regression stay on CI (`npm run verify` shards); the no-mistakes CI step fixes failures there.
 - Local gate lock: `test` takes `<lock>.gate` then `/tmp/omarkie-electron.lock` (`flock -o`: children never inherit it) with no limit (a wait is a queue, never a failure); `lint` waits 10 min, then runs unlocked.
