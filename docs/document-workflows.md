@@ -309,7 +309,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - Citation or letterhead exports strip frontmatter from the export copy, not the note.
 - PDF rendering blocks network access. Local images travel through the existing portable conversion path.
 - Pandoc required for document-tool PDF and all citation/letterhead exports. No plain-text or textutil substitute for these.
-- Templates persist locally; using one creates a separate draft.
+- Templates persist locally; using one creates a separate draft. While a vault is open, the draft finds the pictures its text names in that vault, as a saved note does.
 
 ## Project export
 

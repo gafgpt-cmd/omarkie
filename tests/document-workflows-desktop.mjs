@@ -25,7 +25,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 await writeFile(path.join(vault, "images/photo space.png"), png); await writeFile(path.join(vault, "images/unused.png"), png);
 await writeFile(path.join(profile, "session.json"), JSON.stringify({ version: 1, folder: vault, activeId: "fixture", documents: [{ id: "fixture", path: file, name: "start.md", content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), bom: false, encoding: "utf-8", lineEnding: "\n" }] }));
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: profile, OMARKIE_LANGUAGE: "en" }); delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
-const application = await electron.launch({ args: [root, ...headlessArguments], env, silentErrors: { allow: [{ pattern: /404[\s\S]*images%2Fphoto%2520space\.png/, reason: "the wiki embed of a file with a space is first requested with an extra-encoded name and answered 404 before the vault lookup finds it; a defect to fix, not intended behavior" }] } }), page = await application.firstWindow(), errors = [], outbound = [];
+const application = await electron.launch({ args: [root, ...headlessArguments], env }), page = await application.firstWindow(), errors = [], outbound = [];
 page.on("pageerror", error => errors.push(error.message));
 page.on("request", request => { if (/^https?:/.test(request.url())) outbound.push(request.url()); });
 const projectScripts = [];
@@ -68,6 +68,9 @@ try {
   await dialog.getByRole("button", { name: "Writing and export", exact: true }).click(); await dialog.getByLabel("Template name", { exact: true }).fill("Reusable note"); await dialog.getByRole("button", { name: "Save current note as template", exact: true }).click(); await expect(dialog.getByRole("button", { name: "New note from Reusable note", exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "New note from Reusable note", exact: true }).click(); await expect(dialog).toBeHidden();
   await expect(page.locator(".document-title")).toHaveAttribute("title", "Reusable note.md"); await expect(rich.getByRole("heading", { name: "Start", exact: true })).toBeVisible();
+  // The note made from the template is an unsaved draft: its embedded picture still comes from the open vault.
+  const templatePicture = rich.getByRole("img", { name: "images/photo space.png", exact: true });
+  await expect.poll(() => templatePicture.evaluate(image => image.complete && image.naturalWidth)).toBeGreaterThan(0);
   const templateText = await text(); assert.match(templateText, /custom: preserved # keep/); assert.match(templateText, /"type": "Reference"/); assert.match(templateText, /process:editor/); await richMode();
   await start(); await menu("Document tools…"); await dialog.getByRole("button", { name: "Writing and export", exact: true }).click();
   await dialog.getByLabel("Vancouver citations via Pandoc citeproc", { exact: true }).check(); await dialog.getByLabel("CSL JSON bibliography", { exact: true }).fill(JSON.stringify([{ id: "reference", type: "article-journal", title: "Synthetic evidence", author: [{ family: "Example", given: "A" }], "container-title": "Sample Journal", issued: { "date-parts": [[2026]] } }]));
