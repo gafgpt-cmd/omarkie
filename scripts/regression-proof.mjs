@@ -19,6 +19,10 @@ const safeFile = name => !name.split("/").some(part => /^(?:\.|\.\.|\.env(?:\..*
   && !/(?:^|\/)(?:id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx|keystore))$/i.test(name)
   && /\.(?:[cm]?[jt]sx?|json|css|html|md|txt|base|svg|png|jpe?g|gif|webp|woff2?|ttf|otf|webmanifest|wasm|csv|ya?ml|csl|xml|bib)$/.test(name)
   && /^(?:(?:src|shared|electron|scripts|tests|public|design|plugins|third-party|docs\/showcase)\/.*|(?:package(?:-lock)?\.json|tsconfig[^/]*\.json|vite[^/]*\.[cm]?[jt]s|index\.html|project-diagrams\.html))$/.test(name);
+// What may cross from the fixed tree into a parent: test code and locale catalogues, never the parent's chaos rows or launcher.
+const crossable = name => safeFile(name)
+  && ((name.startsWith("tests/") && !name.startsWith("tests/chaos/") && name !== "tests/desktop-window.mjs")
+    || (name.startsWith("shared/locales/") && name.endsWith(".json")));
 
 export default async function* reporter(source) {
   for await (const event of source) yield JSON.stringify(event, (_key, value) => value instanceof Error
@@ -121,9 +125,7 @@ export async function inventory(file = manifestPath, ids, includeControls = fals
     assert.ok(fixSupport === undefined || Array.isArray(fixSupport), `${entry.fix}: support must be an array`);
     const support = [...(entry.support ?? []), ...(fixSupport ?? [])];
     for (const name of support) {
-      assert.ok(typeof name === "string" && safeFile(name)
-        && ((name.startsWith("tests/") && !name.startsWith("tests/chaos/") && name !== "tests/desktop-window.mjs")
-          || (name.startsWith("shared/locales/") && name.endsWith(".json"))), `${entry.id}: unsafe or missing proof support`);
+      assert.ok(typeof name === "string" && crossable(name), `${entry.id}: unsafe or missing proof support`);
       assert.ok((await lstat(path.join(root, name))).isFile(), `${entry.id}: missing or symlinked proof support ${name}`);
     }
     if (entry.requiresEnv !== undefined) {
@@ -430,6 +432,27 @@ async function backfillHarnessExports(harness, caseSources, fixedHarness) {
   return { names, source: names.length ? `${harness}\nexport { ${names.join(", ")} } from ${JSON.stringify(fixedHarness)};\n` : harness };
 }
 
+// A crossed file can import a test module written after its parent. The parent has no copy, so the case could not load
+// there and its run proved nothing. Such a module cannot replace parent code, so it crosses with its importer, as declared
+// support would, and so does what it imports in turn. A module the parent has keeps the parent's copy.
+async function newTestImports(crossed, parentPaths, readFixed) {
+  const ts = (await import("typescript")).default;
+  const found = [], seen = new Set(crossed), queue = [...crossed];
+  while (queue.length) {
+    const importer = queue.shift();
+    if (!/\.[cm]?[jt]sx?$/.test(importer)) continue;
+    const source = await readFixed(importer);
+    if (source === null) continue;
+    for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {
+      if (!/^\.\.?\//.test(fileName)) continue;
+      const name = path.posix.normalize(path.posix.join(path.posix.dirname(importer), fileName));
+      if (seen.has(name) || parentPaths.has(name) || !crossable(name) || await readFixed(name) === null) continue;
+      seen.add(name); found.push({ file: name, importedBy: importer }); queue.push(name);
+    }
+  }
+  return found;
+}
+
 export async function prepare(manifest, scratch, baselines) {
   // CI names a fresh evidence folder; create it so the first run does not fail on a missing path.
   assert.ok(!`${path.resolve(scratch)}/`.startsWith(root), "scratch must be outside the checkout");
@@ -486,7 +509,7 @@ export async function prepare(manifest, scratch, baselines) {
     await mkdir(path.dirname(path.join(fixed, name)), { recursive: true });
     await writeFile(path.join(fixed, name), bytes, { mode: info.mode });
   }
-  const snapshots = new Map([["fixed", fixed]]), launcherOverlays = [];
+  const snapshots = new Map([["fixed", fixed]]), launcherOverlays = [], importedSupport = [];
   if (baselines) for (const id of new Set(manifest.cases.map(entry => entry.fix))) {
     const fix = manifest.fixes[id];
     const parent = fix.commit ? await git(["rev-parse", `${fix.commit}^`], directory, `${id}-parent`) : fix.parent;
@@ -499,11 +522,16 @@ export async function prepare(manifest, scratch, baselines) {
         ...(entry.support ?? []), ...(manifest.fixes[entry.fix].support ?? []),
       ]));
       for (const name of support) assert.ok(!parentPaths.has(name), `${name}: support cannot replace pre-existing parent implementation`);
-      // Preserve parent harness/chaos code; only cases and explicitly new test support cross over.
-      for (const name of new Set([...entries.map(entry => entry.file), ...support])) {
+      // Preserve parent harness/chaos code; only cases, their declared support and the new test modules those import cross over.
+      const declared = [...new Set([...entries.map(entry => entry.file), ...support])];
+      const imported = await newTestImports(declared, parentPaths, name => readFile(path.join(fixed, name), "utf8")
+        .catch(error => { if (error.code === "ENOENT") return null; throw error; }));
+      const crossed = [...declared, ...imported.map(entry => entry.file)];
+      for (const name of crossed) {
         await mkdir(path.dirname(path.join(target, name)), { recursive: true });
         await copyFile(path.join(fixed, name), path.join(target, name));
       }
+      importedSupport.push(...imported.map(entry => ({ parent, ...entry })));
       if (process.env.OMARKIE_VISUAL_CONTAINER === "1") {
         const name = "tests/desktop-window.mjs", file = path.join(target, name), source = await readFile(file, "utf8");
         const overlay = await appendCanonicalSandboxArgument(source);
@@ -514,9 +542,9 @@ export async function prepare(manifest, scratch, baselines) {
       }
       const harnessName = "tests/desktop-window.mjs", harnessFile = path.join(target, harnessName);
       if (parentPaths.has(harnessName)) {
-        const crossed = [...new Set([...entries.map(entry => entry.file), ...support])].filter(name => path.dirname(name) === "tests");
+        const importers = crossed.filter(name => path.dirname(name) === "tests");
         const harness = await readFile(harnessFile, "utf8");
-        const backfill = await backfillHarnessExports(harness, await Promise.all(crossed.map(name => readFile(path.join(target, name), "utf8"))),
+        const backfill = await backfillHarnessExports(harness, await Promise.all(importers.map(name => readFile(path.join(target, name), "utf8"))),
           path.relative(path.dirname(harnessFile), path.join(fixed, harnessName)));
         if (backfill.names.length) {
           await writeFile(harnessFile, backfill.source);
@@ -544,7 +572,7 @@ export async function prepare(manifest, scratch, baselines) {
     });
     assert.equal(result.exit, 0, `official ${renderer ? "build" : "locale compilation"} failed; see ${result.stderr}; not regression evidence`);
   }
-  const snapshot = { fixedSha, workingSourceSha256: sourceHash.digest("hex"), files: files.filter(name => !deleted.includes(name)), deleted, launcherOverlays, node: process.version, manifest };
+  const snapshot = { fixedSha, workingSourceSha256: sourceHash.digest("hex"), files: files.filter(name => !deleted.includes(name)), deleted, launcherOverlays, importedSupport, node: process.version, manifest };
   await writeFile(path.join(directory, "snapshot.json"), JSON.stringify(snapshot, null, 2) + "\n");
   return { directory, snapshots, snapshot };
 }
@@ -680,6 +708,22 @@ async function selfTest(scratch) {
   assert.equal(backfilled.closeElectron(), "fixed close");
   assert.deepEqual(backfilled.headlessArguments, []);
   assert.equal((await backfillHarnessExports(parentHarness, ['import { isolatedEnvironment } from "./desktop-window.mjs";'], "./x.mjs")).source, parentHarness);
+  // bench-deep regressions 4/4: tests/bench-ui.mjs gained ./visual-scope.mjs after the current-ui parent, whose tree then
+  // could not load the crossed spec, so every ui-metric parent run failed as a setup error.
+  const fixedSources = new Map([
+    ["tests/visual-bench.spec.mjs", 'import { launchBench } from "./bench-ui.mjs"; import { appReady } from "./app-readiness.mjs"; import visualRuntime from "./visual-runtime.json" with { type: "json" };'],
+    ["tests/bench-ui.mjs", 'import sharp from "sharp"; import { GlassService } from "../electron/glass-service.mjs"; import commands from "../shared/commands.json" with { type: "json" }; import { closeElectron } from "./desktop-window.mjs"; import { CHROME } from "./visual-scope.mjs"; import { row } from "./chaos/rows/vault.mjs"; import { gone } from "./deleted-helper.mjs"; const audio = () => import("./lecture-audio.mjs");'],
+    ["tests/visual-scope.mjs", 'import sharp from "sharp"; export { approval } from "./visual-baselines/approval.json" with { type: "json" }; import { CHROME } from "./visual-scope.mjs";'],
+    ["tests/visual-baselines/approval.json", "{}"], ["tests/visual-runtime.json", "{}"], ["tests/lecture-audio.mjs", ""], ["tests/app-readiness.mjs", ""],
+    ["tests/desktop-window.mjs", ""], ["tests/chaos/rows/vault.mjs", ""], ["electron/glass-service.mjs", ""], ["shared/commands.json", "{}"],
+  ]);
+  const parentTree = new Set(["tests/app-readiness.mjs", "tests/desktop-window.mjs", "electron/glass-service.mjs"]);
+  assert.deepEqual(await newTestImports(["tests/visual-bench.spec.mjs", "tests/bench-ui.mjs", "tests/visual-runtime.json"], parentTree,
+    async name => fixedSources.get(name) ?? null), [
+    { file: "tests/visual-scope.mjs", importedBy: "tests/bench-ui.mjs" },
+    { file: "tests/lecture-audio.mjs", importedBy: "tests/bench-ui.mjs" },
+    { file: "tests/visual-baselines/approval.json", importedBy: "tests/visual-scope.mjs" },
+  ]);
   const fakeCli = path.join(directory, "node_modules/playwright/cli.js");
   await mkdir(path.dirname(fakeCli), { recursive: true });
   await writeFile(fakeCli, `const assert = require('node:assert/strict');
