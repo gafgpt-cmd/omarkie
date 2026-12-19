@@ -14,7 +14,7 @@ import sharp from "sharp";
 import { setTimeout as delay } from "node:timers/promises";
 import { createTranslator } from "../shared/i18n.mjs";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
-import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-marks-"));
@@ -51,6 +51,7 @@ async function capture(page, name) {
   await page.screenshot({ path: shot });
   const baseline = path.join(fixtures, `${name}.png`);
   if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await copyFile(shot, baseline); return; }
+  await assertSameRawSize(shot, baseline, name);
   const [fresh, expected] = await Promise.all([grade(shot), grade(baseline)]);
   assert.equal(fresh.info.width, expected.info.width, `${name}: baseline width differs`);
   assert.equal(fresh.info.height, expected.info.height, `${name}: baseline height differs`);

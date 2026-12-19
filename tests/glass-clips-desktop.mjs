@@ -11,7 +11,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
-import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-clips-live-"));
 const vault = path.join(home, "vault"), doc = "map.md", file = path.join(vault, doc);
@@ -91,6 +91,7 @@ async function shot(page, name) {
   if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await copyFile(file, baseline); return; }
   const baselineExists = await readFile(baseline).then(() => true).catch(() => false);
   if (!baselineExists) { await copyFile(file, baseline); return; }
+  await assertSameRawSize(file, baseline, name);
   const [fresh, expected] = await Promise.all([grade(file), grade(baseline)]);
   assert.equal(fresh.info.width, expected.info.width, `${name}: baseline width differs`);
   assert.equal(fresh.info.height, expected.info.height, `${name}: baseline height differs`);
