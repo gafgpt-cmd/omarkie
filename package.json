@@ -61,6 +61,7 @@
     "test:mutation:full": "node scripts/locales.mjs && node scripts/mutation.mjs --full",
     "test:mutation:micro": "node scripts/locales.mjs && node scripts/mutation.mjs --micro",
     "test:visual": "node scripts/visual-container.mjs",
+    "test:visual:refresh": "node scripts/visual-container.mjs --refresh",
     "test:regressions": "node scripts/regression-proof.mjs",
     "test:flakes": "node scripts/test-flakes.mjs",
     "test:bench": "node scripts/visual-container.mjs --bench"

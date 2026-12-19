@@ -5,8 +5,12 @@
 // `--summary DIR` reads every shard's JSON under DIR (any depth: one artifact dir per shard and run attempt),
 // keeps each shard's newest attempt (a rerun of failed jobs keeps the passing shards of older attempts)
 // and fails unless all M shards ran and passed.
-// `--changed REF` runs the local targeted set against the merge base with REF (scripts/verify-touched.mjs);
-// `--targeted-only` never widens it to the full plan for unmapped files (the CI shards run that).
+// `--changed REF` runs the local targeted set against the merge base with REF (scripts/verify-touched.mjs); with `--shard`
+// the shard keeps its full-plan steps that the diff reaches (CI affected selection; `--needs` prints `run=false` when none).
+// `--targeted-only` never widens it to the full plan for unmapped files (local runs; CI shards widen: unmapped means everything).
+// `--summary` with `--soft-visual` reports visual-only shard failures without failing.
+// A functional failure is never rerun (only a PERF-only overrun is, once, under CI): an intermittent step is quarantined
+// (scripts/flake-quarantine.mjs), never skipped, retried on a functional failure or given more time.
 // `--durations DIR` reads shard JSONs from downloaded CI runs under DIR and sets every measured suite manifest's
 // seconds to the slowest run of the command there, so perf budgets follow what CI measures now.
 // Without `--shard`, a local run fans out: build steps first, then `--parallel N` shards at once (default from free
@@ -22,10 +26,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { verifyLock } from "./verify-lock.mjs";
-import { measuredDurations, parseShard, shardPlan, stepDurations, verifyPlan, verifySteps } from "./verify-steps.mjs";
+import { measuredDurations, parseShard, shardPlan, shardSelection, stepDurations, summarizeShards, verifyPlan, verifySteps } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" }, "targeted-only": { type: "boolean" }, parallel: { type: "string" }, durations: { type: "string" } } });
+const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" }, "targeted-only": { type: "boolean" }, parallel: { type: "string" }, durations: { type: "string" }, "soft-visual": { type: "boolean" } } });
 
 // One shard holds one Electron app plus its Playwright driver and node test process.
 const MEMORY_PER_SHARD = 1.5 * 2 ** 30;
@@ -315,28 +319,30 @@ async function verify() {
   const all = verifyPlan(scripts, secondsByStep);
   let list = all, label = "";
   const shard = options.shard === undefined ? undefined : parseShard(options.shard);
-  if (shard && options.changed !== undefined) throw new Error("--changed and --shard do not combine");
   if (options["targeted-only"] && options.changed === undefined) throw new Error("--targeted-only needs --changed");
   if (shard && options.parallel !== undefined) throw new Error("--parallel and --shard do not combine");
+  let selected;
   if (options.changed !== undefined) {
     const { changedPlan } = await import("./verify-touched.mjs");
     const plan = changedPlan(root, scripts, all, options.changed, { targetedOnly: options["targeted-only"] });
     list = plan.steps;
-    console.log(plan.note);
+    selected = plan.steps;
+    // --needs writes $GITHUB_OUTPUT lines on stdout: keep the note on stderr there.
+    (options.needs ? console.error : console.log)(plan.note);
   }
   if (shard) {
-    const plan = shardPlan(all, shard.count, secondsByStep)[shard.index - 1];
-    list = plan.steps;
+    const selection = shardSelection(all, shard.count, secondsByStep, selected)[shard.index - 1];
+    list = selection.steps;
     label = `shard ${shard.index}/${shard.count}: `;
+    const plan = shardPlan(all, shard.count, secondsByStep)[shard.index - 1];
+    const skipped = selection.skipped ? `, ${selection.skipped} unaffected skipped` : "";
+    (options.needs ? console.error : console.log)(`verify ${label}${list.length} of ${all.length} steps${skipped}, ${Math.round(plan.seconds / 60)} measured CI minutes`);
   }
   if (options.needs) {
     const needs = shardNeeds(list);
+    console.log(`run=${list.length > 0}`);
     for (const [key, value] of Object.entries(needs)) console.log(`${key}=${value}`);
     return;
-  }
-  if (shard) {
-    const plan = shardPlan(all, shard.count, secondsByStep)[shard.index - 1];
-    console.log(`verify ${label}${list.length} of ${all.length} steps, ${Math.round(plan.seconds / 60)} measured CI minutes`);
   }
   const results = { failed: [], seconds: {}, overruns: [] };
   // Local gates on slower hosts report perf overruns without failing; CI always enforces every budget.
@@ -370,28 +376,16 @@ const shardResults = dir => existsSync(dir)
   : [];
 
 function summarize(dir) {
-  const results = shardResults(dir);
-  const count = Math.max(0, ...results.map(result => result.of));
-  let ok = count > 0;
+  const { count, shards, ok } = summarizeShards(shardResults(dir), { softVisual: options["soft-visual"] });
   if (!count) console.error(`VERIFY FAIL: no shard results in ${dir}`);
-  for (let index = 1; index <= count; index++) {
-    const attempts = results.filter(entry => entry.shard === index);
-    const newest = Math.max(0, ...attempts.map(entry => entry.attempt ?? 1));
-    const latest = attempts.filter(entry => (entry.attempt ?? 1) === newest);
-    const result = latest[0];
-    const label = `shard ${index}/${count}${attempts.length > 1 ? ` (attempt ${newest})` : ""}`;
-    if (!result) {
-      ok = false;
-      console.error(`shard ${index}/${count}: no result (setup failed, cancelled or timed out)`);
-    } else if (latest.length > 1) {
-      ok = false;
-      console.error(`${label}: ${latest.length} results for one attempt`);
-    } else if (!result.failed.length) {
-      console.log(`${label}: pass, ${result.steps} steps`);
-    } else {
-      ok = false;
-      console.error(`${label}: ${result.failed.length} of ${result.steps} steps failed`);
-      printFailures(result.failed);
+  for (const shard of shards) {
+    if (shard.state === "missing") console.error(`${shard.label}: no result (setup failed, cancelled or timed out)`);
+    else if (shard.state === "duplicate") console.error(`${shard.label}: ${shard.copies} results for one attempt`);
+    else if (shard.state === "pass") console.log(`${shard.label}: pass, ${shard.steps} steps`);
+    else {
+      const visual = shard.state === "visual";
+      (visual ? console.warn : console.error)(`${shard.label}: ${shard.failed.length} of ${shard.steps} steps failed${visual ? " (visual drift only, not blocking)" : ""}`);
+      printFailures(shard.failed);
     }
   }
   console.log(ok ? `\nVERIFY PASS: ${count} shards` : "\nVERIFY FAIL");

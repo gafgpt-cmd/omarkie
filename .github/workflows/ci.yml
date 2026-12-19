@@ -27,22 +27,35 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
     runs-on: ${{ fromJSON(vars.CI_SHARD_RUNS_ON || '{}')[format('{0}', matrix.shard)] || fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 40
+    env:
+      # PRs run only the steps their diff reaches (scripts/verify-touched.mjs) in each shard's full-plan slot;
+      # main, schedule and dispatch run everything.
+      CHANGED_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # A PR checks out its merge commit; depth 2 keeps the base tip (HEAD^1) for affected selection.
+          fetch-depth: 2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # Plain node, no dependencies: decides whether this shard has any affected step and what it needs.
+      - name: Resolve shard plan and dependencies
+        id: needs
+        run: node scripts/verify.mjs --shard ${{ matrix.shard }}/${{ strategy.job-total }} ${CHANGED_BASE:+--changed "$CHANGED_BASE"} --needs >> "$GITHUB_OUTPUT"
+      - if: steps.needs.outputs.run == 'true'
+        run: npm ci
       # Electron's download cache holds the release zip, never node_modules. Key: OS, CPU, runner class and
       # the locked Electron version. @electron/get checks a cached zip against the package's checksums.json
       # and downloads again on a mismatch, so a stale or foreign cache cannot supply the binary.
       - name: Locked Electron version
+        if: steps.needs.outputs.run == 'true'
         id: electron
         run: echo "version=$(node -p "require('./node_modules/electron/package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: steps.needs.outputs.run == 'true'
         id: electron-cache
         with:
           path: ~/.cache/electron
@@ -51,6 +64,7 @@ jobs:
       # restore the setuid bit its SUID sandbox helper needs. Fetch it up front,
       # then configure the helper before any desktop test launches Electron.
       - name: Fetch Electron and enable its sandbox helper
+        if: steps.needs.outputs.run == 'true'
         run: |
           SECONDS=0
           node -e "require('electron')"
@@ -60,12 +74,10 @@ jobs:
         env:
           ELECTRON_VERSION: ${{ steps.electron.outputs.version }}
           CACHE_HIT: ${{ steps.electron-cache.outputs.cache-hit }}
-      - name: Resolve shard dependencies
-        id: needs
-        run: node scripts/verify.mjs --shard ${{ matrix.shard }}/${{ strategy.job-total }} --needs >> "$GITHUB_OUTPUT"
       # Direct install, no browser cache and no container image: see browser-setup-pilot.yml for the measurements.
       # Only shards running Playwright browser tests download Chromium; Electron shards need OS libs only.
       - name: Install Playwright dependencies (and Chromium when needed)
+        if: steps.needs.outputs.run == 'true'
         run: |
           SECONDS=0
           if [ "${NEEDS_CHROMIUM}" = "true" ]; then
@@ -83,8 +95,10 @@ jobs:
           NEEDS_CHROMIUM: ${{ steps.needs.outputs.chromium }}
           NEEDS_FFMPEG: ${{ steps.needs.outputs.ffmpeg }}
       # Every shard's desktop suites load dist/; one shard still runs the build steps as its verify slice.
-      - run: npm run build
+      - if: steps.needs.outputs.run == 'true'
+        run: npm run build
       - name: Install desktop verification dependencies
+        if: steps.needs.outputs.run == 'true'
         run: |
           pkgs=(xvfb xauth)
           if [ "${NEEDS_POPPLER}" = "true" ]; then pkgs+=(poppler-utils); fi
@@ -96,7 +110,7 @@ jobs:
           NEEDS_LIBREOFFICE: ${{ steps.needs.outputs.libreoffice }}
           NEEDS_MEDIA: ${{ steps.needs.outputs.media }}
       - name: Install the latest Pandoc, verified against its release digest
-        if: steps.needs.outputs.pandoc == 'true'
+        if: steps.needs.outputs.run == 'true' && steps.needs.outputs.pandoc == 'true'
         run: bash scripts/install-pandoc.sh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -106,13 +120,20 @@ jobs:
         run: |
           bash scripts/install-rclone.sh
           echo "OMARKIE_REQUIRE_RCLONE=1" >> "$GITHUB_ENV"
+      # A shard with no affected step still records an empty pass, so the summary sees every shard.
+      # A functional failure is never rerun: an intermittent step is quarantined with an owner (tests/flake-quarantine.json).
       - name: Verify this shard
         run: |
+          args=(--shard "$SHARD" --json "test-results/verify/verify-shard-${{ matrix.shard }}.json")
+          if [ -n "$CHANGED_BASE" ]; then args+=(--changed "$CHANGED_BASE"); fi
+          if [ "$RUN" != true ]; then node scripts/verify.mjs "${args[@]}"; exit; fi
           # shellcheck disable=SC2016 # $DISPLAY expands in xvfb-run's shell, not this one.
           # The gate first: local verify runs (scripts/verify-lock.mjs) then queue behind this shard instead of starving it.
-          flock -w 1800 /tmp/omarkie-electron.lock.gate flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --json test-results/verify/verify-shard-${{ matrix.shard }}.json'
+          flock -w 1800 /tmp/omarkie-electron.lock.gate flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify -- "$@"' sh "${args[@]}"
         env:
           OMARKIE_REQUIRE_CONVERTERS: "1"
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          RUN: ${{ steps.needs.outputs.run }}
           # Monkey (tests/monkey-desktop.mjs): fixed seed on PRs and pushes; the nightly draws a new seed (printed in the log)
           # and plans more steps. MONKEY_SECONDS (25 per mode) bounds both, so the suite fits its measured shard weight.
           MONKEY_SEED: ${{ github.event_name != 'schedule' && '20261215' || '' }}
@@ -317,11 +338,15 @@ jobs:
           retention-days: 7
 
   checks:
-    # One fail-at-end verdict over every shard: failed steps per shard, or the shards that never reported.
+    # One fail-at-end verdict (scripts/ci-checks.mjs): one line per real failing job; quarantined steps name their owner.
+    # Visual diffs are report-only on PRs whose base is not main; blocking into main and on main pushes.
     needs: [checks-shard, bench-static, bench-core, detect-visual, bench-visual]
     if: always()
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -334,20 +359,24 @@ jobs:
         with:
           pattern: verify-shard-*
           path: test-results/verify
-      - name: Verify summary
+      - name: Fetch this run's job results
         run: |
-          node scripts/verify.mjs --summary test-results/verify
-          if [ "$SHARD_JOBS" != success ]; then echo "::error::checks-shard jobs: $SHARD_JOBS"; exit 1; fi
-          if [ "$BENCH_STATIC" != success ]; then echo "::error::bench-static job: $BENCH_STATIC"; exit 1; fi
-          if [ "$BENCH_CORE" != success ] && [ "$BENCH_CORE" != skipped ]; then echo "::error::bench-core jobs: $BENCH_CORE"; exit 1; fi
-          if [ "$DETECT_VISUAL" != success ]; then echo "::error::detect-visual job: $DETECT_VISUAL"; exit 1; fi
-          if [ "$BENCH_VISUAL" != success ] && [ "$BENCH_VISUAL" != skipped ]; then echo "::error::bench-visual jobs: $BENCH_VISUAL"; exit 1; fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" > "$RUNNER_TEMP/jobs.json" \
+            || echo "::notice::job list unavailable; checks reports failing needs instead"
         env:
-          DETECT_VISUAL: ${{ needs.detect-visual.result }}
-          BENCH_VISUAL: ${{ needs.bench-visual.result }}
-          SHARD_JOBS: ${{ needs.checks-shard.result }}
-          BENCH_STATIC: ${{ needs.bench-static.result }}
-          BENCH_CORE: ${{ needs.bench-core.result }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Verdict
+        run: |
+          printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
+          soft=()
+          if [ "$EVENT" = pull_request ] && [ "$BASE_REF" != main ]; then soft=(--soft-visual); fi
+          # Per-step detail for every shard; ci-checks.mjs decides.
+          node scripts/verify.mjs --summary test-results/verify "${soft[@]}" || true
+          node scripts/ci-checks.mjs --needs "$RUNNER_TEMP/needs.json" --jobs "$RUNNER_TEMP/jobs.json" --verify test-results/verify
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
 
   chaos:
     # Daily-life chaos rows: unprivileged everywhere, plus the FUSE helper (no root at run time).

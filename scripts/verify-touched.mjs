@@ -9,7 +9,8 @@
 // (a lockfile entry counts for every direct dependency pulling it in). `scripts` outside the `build` chain
 // only feed the core chain: suite commands live in scripts/verify-durations. A `build` chain script, any other package.json
 // field, a package the root build entry points (vite*.config, index.html) import, or a dynamically looked-up locale key
-// is unmapped; what did map still runs.
+// is unmapped; what did map still runs. So are the files that change how every CI shard sets up or runs
+// (SHARD_PLUMBING: ci.yml, scripts/verify*.mjs, scripts/install-*.sh, .nvmrc, .npmrc).
 // A touched runtime file still unreached (App.tsx, electron/main.mjs) cannot be mapped: the whole plan runs,
 // or with `--targeted-only` (the local gate) only the reached steps: the CI shards run the whole plan.
 import assert from "node:assert/strict";
@@ -21,6 +22,9 @@ import { verifySteps } from "./verify-steps.mjs";
 
 // Tooling, docs and unit tests: the core steps (and lint) own them; they never force the full plan.
 const CORE_OWNED = [/^(docs|design|skills|\.github|scripts|tests)\//, /\.md$/i, /^\.[^/]+$/];
+// Files that change how every CI shard sets up or runs: with `fallback` (CI shards and plain `--changed`) they select the
+// whole plan, since no one suite owns them. `targetedOnly` (the local gate) keeps them with the core steps.
+const SHARD_PLUMBING = /^(?:\.github\/workflows\/ci\.yml|scripts\/verify[^/]*\.mjs|scripts\/install-[^/]+\.sh|\.nvmrc|\.npmrc)$/;
 const LOCALE_FRAGMENT = /^shared\/locales\/([^/]+)\/[^/]+\.json$/;
 // i18next plural keys (`{{count}} cards_one`) are looked up by their base key.
 const PLURAL = /_(?:zero|one|two|few|many|other)$/;
@@ -167,7 +171,7 @@ function derivations({ read, readBase, sources, build = () => [] }) {
 // `read(file)`: file text or undefined; `closure(files)`: repo-relative import closure;
 // `importers(file)`: repo-relative app files importing `file`; `derive(file)`: see `derivations`;
 // `fallback`: an unmapped file runs the whole plan (false: only the reached steps).
-function touchedPlan({ steps, core, files, read, closure, importers = () => [], derive = () => undefined, fallback = true }) {
+export function touchedPlan({ steps, core, files, read, closure, importers = () => [], derive = () => undefined, fallback = true }) {
   const selected = new Set(core), unmapped = [];
   const suites = steps.filter(step => !core.includes(step)).map(step => {
     const owned = stepFiles(step);
@@ -184,6 +188,7 @@ function touchedPlan({ steps, core, files, read, closure, importers = () => [], 
       || (!coreOwned(file) && [...areas].some(name => fileTokens.has(name))));
   };
   const map = (file, via) => {
+    if (SHARD_PLUMBING.test(file)) unmapped.push(file);
     // Breadth-first up the importers; a mapped importer ends its branch.
     const hits = [], seen = new Set([file]);
     for (let level = [file]; level.length && !coreOwned(file);) {
@@ -212,7 +217,9 @@ function touchedPlan({ steps, core, files, read, closure, importers = () => [], 
 export function touchedFiles(root, ref) {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
   const base = git("merge-base", ref, "HEAD").trim();
-  const listed = git("diff", "--name-only", "--no-renames", "-z", base) + git("ls-files", "--others", "--exclude-standard", "-z");
+  // A CI checkout is clean: its untracked files are build output, which must not change the plan between steps.
+  const untracked = process.env.CI === "true" ? "" : git("ls-files", "--others", "--exclude-standard", "-z");
+  const listed = git("diff", "--name-only", "--no-renames", "-z", base) + untracked;
   return { base, files: [...new Set(listed.split("\0").filter(Boolean))].sort() };
 }
 
