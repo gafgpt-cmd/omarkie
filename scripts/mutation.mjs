@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { globSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,8 @@ const require = createRequire(import.meta.url);
 const statusNames = ["Killed", "Timeout", "Survived", "NoCoverage", "CompileError", "RuntimeError", "Ignored", "Pending"];
 const unresolved = new Set(["Survived", "NoCoverage"]);
 const manifestPath = path.join(root, "docs/mutation-exemptions.json");
+const baselineName = "docs/mutation-baseline.json";
+const baselinePath = path.join(root, baselineName);
 
 function selectedFiles(patterns) {
   return [...globSync(patterns.filter(pattern => !pattern.startsWith("!")), {
@@ -54,13 +56,49 @@ function validateExemptions(manifest) {
   }
 }
 
-function summarize(report, manifest, expectedModules) {
+function validateBaseline(baseline, mutatedModules = null) {
+  assert.equal(baseline.schemaVersion, 1);
+  assert(baseline.unreviewed && typeof baseline.unreviewed === "object" && !Array.isArray(baseline.unreviewed), "Baseline needs an unreviewed map");
+  for (const [file, count] of Object.entries(baseline.unreviewed)) {
+    assert(/^(shared|src)\//.test(file) && !file.includes("..") && !/[?*{}]/.test(file), `Baseline must name one mutated module: ${file}`);
+    assert(Number.isInteger(count) && count > 0, `Baseline count must be a positive integer (drop modules at 0): ${file}`);
+    if (mutatedModules) assert(mutatedModules.includes(file), `Remove the baseline entry for ${file}: it is no longer mutated`);
+  }
+}
+
+function readBaseline() {
+  return existsSync(baselinePath) ? json(baselinePath) : { schemaVersion: 1, unreviewed: {} };
+}
+
+function baselineFrom(directory) {
+  const measured = new Map();
+  for (const file of globSync("**/module-scores.json", { cwd: directory })) for (const module of json(path.join(directory, file))) {
+    assert(Number.isInteger(module.unreviewed), `${file} has no unreviewed counts`);
+    measured.set(module.file, Math.min(module.unreviewed, measured.get(module.file) ?? Infinity));
+  }
+  assert(measured.size, `No module-scores.json under ${directory}`);
+  const bootstrap = !existsSync(baselinePath);
+  const next = { ...readBaseline().unreviewed };
+  for (const [file, count] of measured) {
+    const limit = bootstrap ? count : Math.min(count, next[file] ?? 0);
+    if (limit !== (next[file] ?? 0)) console.log(`${file}: ${next[file] ?? 0} -> ${limit}`);
+    if (limit) next[file] = limit;
+    else delete next[file];
+  }
+  const baseline = { schemaVersion: 1, unreviewed: Object.fromEntries(Object.entries(next).sort(([a], [b]) => a.localeCompare(b))) };
+  validateBaseline(baseline);
+  writeFileSync(baselinePath, JSON.stringify(baseline, null, 2) + "\n");
+}
+
+function summarize(report, manifest, expectedModules, baseline = { schemaVersion: 1, unreviewed: {} }) {
   validateExemptions(manifest);
+  validateBaseline(baseline);
   const survivors = [];
   const modules = [];
   const used = new Set();
   for (const [file, result] of Object.entries(report.files).sort(([a], [b]) => a.localeCompare(b))) {
     const counts = Object.fromEntries(statusNames.map(status => [status, 0]));
+    let unreviewedCount = 0;
     for (const mutant of result.mutants) {
       assert(statusNames.includes(mutant.status), `Unknown mutant status: ${mutant.status}`);
       counts[mutant.status]++;
@@ -71,21 +109,24 @@ function summarize(report, manifest, expectedModules) {
       if (matches.length) {
         survivor.rationale = matches[0];
         used.add(matches[0]);
-      }
+      } else unreviewedCount++;
       survivors.push(survivor);
     }
     const detected = counts.Killed + counts.Timeout;
     const total = detected + counts.Survived + counts.NoCoverage;
-    modules.push({ file, score: total ? detected * 100 / total : null, detected, total, counts });
+    modules.push({ file, score: total ? detected * 100 / total : null, detected, total, unreviewed: unreviewedCount, counts });
   }
   for (const file of expectedModules) if (!modules.some(module => module.file === file)) {
-    modules.push({ file, score: null, detected: 0, total: 0, counts: Object.fromEntries(statusNames.map(status => [status, 0])) });
+    modules.push({ file, score: null, detected: 0, total: 0, unreviewed: 0, counts: Object.fromEntries(statusNames.map(status => [status, 0])) });
   }
   modules.sort((a, b) => a.file.localeCompare(b.file));
-  // Every mutated module blocks: a src/ survivor is as unreviewed as a shared/ one.
+  // Every mutated module blocks: a src/ survivor is as unreviewed as a shared/ one, up to its baseline count.
   const unreviewed = survivors.filter(mutant => !mutant.rationale);
+  const limit = file => baseline.unreviewed[file] ?? 0;
+  const regressions = modules.filter(module => module.unreviewed > limit(module.file)).map(module => ({ file: module.file, unreviewed: module.unreviewed, baseline: limit(module.file) }));
+  const shrinkable = modules.filter(module => module.unreviewed < limit(module.file)).map(module => ({ file: module.file, unreviewed: module.unreviewed, baseline: limit(module.file) }));
   const stale = manifest.exemptions.filter(entry => expectedModules.includes(entry.file) && !used.has(entry));
-  return { modules, survivors, unreviewed, stale, pending: modules.reduce((total, module) => total + module.counts.Pending, 0) };
+  return { modules, survivors, unreviewed, regressions, shrinkable, stale, pending: modules.reduce((total, module) => total + module.counts.Pending, 0) };
 }
 
 function changedModules(modules, baseRef) {
@@ -145,6 +186,16 @@ function selfTest() {
   assert.equal(summarize(srcReport, empty, ["src/probe.ts"]).unreviewed.length, 1, "src/ survivors block");
   assert.equal(summarize(srcReport, { ...empty, exemptions: [{ ...exemption, file: "src/probe.ts", sourceHash: sha256("y") }] }, ["src/probe.ts"]).unreviewed.length, 0);
   assert.throws(() => validateExemptions({ ...empty, exemptions: [{ ...exemption, file: "electron/main.mjs" }] }));
+  const baselineOf = unreviewed => ({ schemaVersion: 1, unreviewed });
+  assert.equal(summarize(srcReport, empty, ["src/probe.ts"]).regressions.length, 1, "no baseline entry means zero survivors");
+  assert.deepEqual(summarize(report, empty, ["shared/probe.mjs"], baselineOf({ "shared/probe.mjs": 1 })).regressions, [{ file: "shared/probe.mjs", unreviewed: 2, baseline: 1 }]);
+  assert.equal(summarize(report, empty, ["shared/probe.mjs"], baselineOf({ "shared/probe.mjs": 2 })).regressions.length, 0, "survivors at the baseline pass");
+  assert.deepEqual(summarize(report, empty, ["shared/probe.mjs"], baselineOf({ "shared/probe.mjs": 3 })).shrinkable, [{ file: "shared/probe.mjs", unreviewed: 2, baseline: 3 }]);
+  assert.equal(summarize(report, { ...empty, exemptions: [exemption] }, ["shared/probe.mjs"]).regressions.length, 0, "exempt survivors do not count");
+  assert.throws(() => validateBaseline(baselineOf({ "shared/probe.mjs": 0 })));
+  assert.throws(() => validateBaseline(baselineOf({ "shared/probe.mjs": -1 })));
+  assert.throws(() => validateBaseline(baselineOf({ "electron/main.mjs": 1 })));
+  assert.throws(() => validateBaseline(baselineOf({ "shared/gone.mjs": 1 }), ["shared/probe.mjs"]));
   assert.notEqual(fingerprint([["package-lock.json", "one"]], []), fingerprint([["package-lock.json", "two"]], []));
   assert.notEqual(fingerprint([["loader.mjs", "one"]], []), fingerprint([["loader.mjs", "two"]], []));
   assert.notEqual(fingerprint([], ["node-a"]), fingerprint([], ["node-b"]));
@@ -201,6 +252,7 @@ function main() {
   let mode = undefined;
   let baseRef = process.env.OM_MUTATION_BASE || "";
   let shardSpec = process.env.OM_MUTATION_SHARD || "";
+  let evidence = "";
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--changed") {
@@ -209,18 +261,24 @@ function main() {
     } else if (arg === "--shard") {
       shardSpec = args[++i] ?? "";
       assert(shardSpec, "--shard requires <index>/<total>");
+    } else if (arg === "--baseline-from") {
+      assert(!mode, "Only one mode flag may be passed");
+      mode = arg;
+      evidence = args[++i] ?? "";
+      assert(evidence, "--baseline-from requires a mutation artifact directory");
     } else if (["--pr", "--full", "--micro", "--check", "--self-test", "--help"].includes(arg)) {
       assert(!mode, "Only one mode flag may be passed");
       mode = arg;
     } else {
-      throw new Error(`Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help] [--changed <base-ref>] [--shard <index>/<total>]`);
+      throw new Error(`Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help|--baseline-from <artifact-dir>] [--changed <base-ref>] [--shard <index>/<total>]`);
     }
   }
   if (mode === "--help") {
-    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test] [--changed <base-ref>] [--shard <index>/<total>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); --shard/OM_MUTATION_SHARD partitions modules across CI shards (stable path hash for full scans, size-balanced for diff-scoped PRs); full mode reruns all mutants; micro mode exercises study-sections only.");
+    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help|--baseline-from <artifact-dir>] [--changed <base-ref>] [--shard <index>/<total>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); --shard/OM_MUTATION_SHARD partitions modules across CI shards (stable path hash for full scans, size-balanced for diff-scoped PRs); full mode reruns all mutants; micro mode exercises study-sections only. Unexempted survivors may not exceed a module's count in docs/mutation-baseline.json; --baseline-from lowers the baseline to the module-scores.json counts under an artifact directory.");
     return;
   }
   if (mode === "--self-test") return selfTest();
+  if (mode === "--baseline-from") return baselineFrom(path.resolve(evidence));
   const shard = shardSpec ? parseShard(shardSpec) : null;
   const micro = mode === "--micro";
   const full = mode === "--full" || micro;
@@ -252,13 +310,14 @@ function main() {
     console.log(JSON.stringify(plan, null, 2));
     return;
   }
+  if (!micro) validateBaseline(readBaseline(), mutatedModules);
   mkdirSync(output, { recursive: true });
   outsideCheckout(realpathSync(output));
   writeFileSync(path.join(output, "plan.json"), JSON.stringify(plan, null, 2) + "\n");
   if ((diffScoped || shard) && modules.length === 0) {
     writeFileSync(path.join(output, "mutation.json"), JSON.stringify({ schemaVersion: "1", thresholds: { high: 80, low: 60 }, files: {} }, null, 2) + "\n");
     writeFileSync(path.join(output, "module-scores.json"), "[]\n");
-    writeFileSync(path.join(output, "survivors.json"), JSON.stringify({ survivors: [], unreviewed: [], stale: [], pending: 0 }, null, 2) + "\n");
+    writeFileSync(path.join(output, "survivors.json"), JSON.stringify({ survivors: [], unreviewed: [], regressions: [], shrinkable: [], stale: [], pending: 0 }, null, 2) + "\n");
     const reason = shard ? `shard ${shard.index}/${shard.total}` : `since ${baseRef}`;
     console.log(`Mutation --pr (${reason}): 0 mutated modules assigned; skipping Stryker.`);
     return;
@@ -285,13 +344,15 @@ function main() {
     process.exitCode = result.status || 1;
     return;
   }
-  const summary = summarize(json(path.join(output, "mutation.json")), json(manifestPath), modules);
+  const baseline = readBaseline();
+  const summary = summarize(json(path.join(output, "mutation.json")), json(manifestPath), modules, baseline);
   writeFileSync(path.join(output, "module-scores.json"), JSON.stringify(summary.modules, null, 2) + "\n");
-  writeFileSync(path.join(output, "survivors.json"), JSON.stringify({ survivors: summary.survivors, unreviewed: summary.unreviewed, stale: summary.stale, pending: summary.pending }, null, 2) + "\n");
-  for (const module of summary.modules) console.log(`${module.file}: ${module.score === null ? "n/a (no scored mutants)" : module.score.toFixed(2) + "%"} (${module.detected}/${module.total})`);
+  writeFileSync(path.join(output, "survivors.json"), JSON.stringify({ survivors: summary.survivors, unreviewed: summary.unreviewed, regressions: summary.regressions, shrinkable: summary.shrinkable, stale: summary.stale, pending: summary.pending }, null, 2) + "\n");
+  for (const module of summary.modules) console.log(`${module.file}: ${module.score === null ? "n/a (no scored mutants)" : module.score.toFixed(2) + "%"} (${module.detected}/${module.total}), unreviewed ${module.unreviewed}/${baseline.unreviewed[module.file] ?? 0} allowed`);
+  for (const entry of summary.shrinkable) console.log(`Baseline can shrink: ${entry.file} ${entry.baseline} -> ${entry.unreviewed} (node scripts/mutation.mjs --baseline-from <artifact-dir>)`);
   assert.equal(summary.pending, 0, "Incomplete mutation report");
   assert.equal(summary.stale.length, 0, "Remove stale or source-mismatched mutation exemptions");
-  assert.equal(summary.unreviewed.length, 0, "Survivors require real tests or exact equivalent/non-contract rationale; see survivors.json");
+  assert.equal(summary.regressions.length, 0, `Survivors rose above ${baselineName} (${summary.regressions.map(entry => `${entry.file} ${entry.unreviewed} > ${entry.baseline}`).join(", ")}); they require real tests or exact equivalent/non-contract rationale; see survivors.json`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

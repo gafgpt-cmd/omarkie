@@ -19,49 +19,5 @@
     "renderer": "Explicit pure algorithm modules in scripts/stryker.config.mjs. No Electron UI, React components, DOM layout, editor rendering, workers or host adapters are mutated. Native node:test files only; no Vitest shim or custom test runner."
   },
   "exemptions": [
-    {
-      "file": "shared/parser-context.mjs",
-      "sourceHash": "1a17f62081f88bacb08113f991b0e57ac55cb6d5763ca72bcaaa60ce4ff68525",
-      "mutatorName": "ArithmeticOperator",
-      "replacement": "last + 1",
-      "location": { "end": { "column": 30, "line": 20 }, "start": { "column": 22, "line": 20 } },
-      "category": "equivalent",
-      "reason": "boundCursor cache lower bound becomes offsets[last + 1], which empties the cached range so every lookup falls through to upperBound.",
-      "contract": "boundCursor(offsets)(at) === upperBound(offsets, at) for every at.",
-      "evidence": "Both callers pass strictly increasing offsets (each entry adds line length + 1), so offsets[last + 1] > offsets[last] = to and from <= at < to is never true; an undefined bound also fails the compare. The cursor then always returns upperBound(offsets, at), the unmutated answer; only speed changes."
-    },
-    {
-      "file": "shared/parser-context.mjs",
-      "sourceHash": "1a17f62081f88bacb08113f991b0e57ac55cb6d5763ca72bcaaa60ce4ff68525",
-      "mutatorName": "ConditionalExpression",
-      "replacement": "true",
-      "location": { "end": { "column": 33, "line": 18 }, "start": { "column": 9, "line": 18 } },
-      "category": "equivalent",
-      "reason": "boundCursor cache test becomes true, so every lookup falls through to upperBound.",
-      "contract": "boundCursor(offsets)(at) === upperBound(offsets, at) for every at.",
-      "evidence": "With the test forced true the body always runs last = upperBound(offsets, at) and returns it, which is the unmutated answer for every at; the cached range is only a shortcut to that same value, so only speed changes."
-    },
-    {
-      "file": "shared/parser-context.mjs",
-      "sourceHash": "1a17f62081f88bacb08113f991b0e57ac55cb6d5763ca72bcaaa60ce4ff68525",
-      "mutatorName": "ConditionalExpression",
-      "replacement": "false",
-      "location": { "end": { "column": 32, "line": 18 }, "start": { "column": 11, "line": 18 } },
-      "category": "equivalent",
-      "reason": "boundCursor range check becomes false, so !(false) always falls through to upperBound.",
-      "contract": "boundCursor(offsets)(at) === upperBound(offsets, at) for every at.",
-      "evidence": "!(false) is true for every at, so the body always runs last = upperBound(offsets, at) and returns it, the unmutated answer; only speed changes."
-    },
-    {
-      "file": "shared/parser-context.mjs",
-      "sourceHash": "1a17f62081f88bacb08113f991b0e57ac55cb6d5763ca72bcaaa60ce4ff68525",
-      "mutatorName": "EqualityOperator",
-      "replacement": "from < at",
-      "location": { "end": { "column": 21, "line": 18 }, "start": { "column": 11, "line": 18 } },
-      "category": "equivalent",
-      "reason": "boundCursor cache lower bound turns exclusive, so at === from now recomputes instead of reusing the cached answer.",
-      "contract": "boundCursor(offsets)(at) === upperBound(offsets, at) for every at.",
-      "evidence": "The mutant only differs when at === from = offsets[last - 1]; it then runs upperBound(offsets, at), which returns last because offsets[last - 1] <= at < offsets[last]. Every other at takes the same branch as the original, so the result is unchanged; only speed changes."
-    }
   ]
 }
