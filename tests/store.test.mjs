@@ -169,6 +169,19 @@ test("folder inventory ignores symlinks and only grants Markdown files", async (
   assert.equal((await store.openToken(result.files[0].token)).name, "note.md");
   await assert.rejects(store.openToken("ungranted"));
 });
+test("a draft finds the pictures its text names in the open vault", async () => {
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-draft-vault-"))), vault = path.join(directory, "vault");
+  for (const folder of [path.join(vault, "images"), path.join(directory, "data")]) await mkdir(folder, { recursive: true });
+  await writeFile(path.join(vault, "images", "photo space.png"), "synthetic image");
+  const store = new DocumentStore(path.join(directory, "data"));
+  const draft = store.registerDraft({ id: "from-template", name: "Reusable note.md", content: "![[images/photo space.png|120x80]]\n" });
+  // The host hands store.asset the Markdown-normalized reference, which it decodes once more.
+  await assert.rejects(store.asset(draft.id, "images/photo%20space.png"), { code: "ENOENT" }, "with no folder open there is no vault to look in");
+  await store.scan(vault);
+  assert.equal(await store.asset(draft.id, "images/photo%20space.png"), path.join(vault, "images", "photo space.png"));
+  assert.equal(await store.asset(draft.id, "photo%20space.png"), path.join(vault, "images", "photo space.png"), "a bare name is found like Obsidian finds it");
+  await assert.rejects(store.asset(draft.id, "images/missing.png"), { code: "ENOENT" });
+});
 test("image reads reject directory traversal and external symlinks", async () => {
   const { store, directory, record } = await setup();
   const outside = await mkdtemp(path.join(os.tmpdir(), "omarkie-outside-"));

@@ -68,6 +68,9 @@ try {
   await dialog.getByRole("button", { name: "Writing and export", exact: true }).click(); await dialog.getByLabel("Template name", { exact: true }).fill("Reusable note"); await dialog.getByRole("button", { name: "Save current note as template", exact: true }).click(); await expect(dialog.getByRole("button", { name: "New note from Reusable note", exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "New note from Reusable note", exact: true }).click(); await expect(dialog).toBeHidden();
   await expect(page.locator(".document-title")).toHaveAttribute("title", "Reusable note.md"); await expect(rich.getByRole("heading", { name: "Start", exact: true })).toBeVisible();
+  // The note made from the template is an unsaved draft: its embedded picture still comes from the open vault.
+  const templatePicture = rich.getByRole("img", { name: "images/photo space.png", exact: true });
+  await expect.poll(() => templatePicture.evaluate(image => image.complete && image.naturalWidth)).toBeGreaterThan(0);
   const templateText = await text(); assert.match(templateText, /custom: preserved # keep/); assert.match(templateText, /"type": "Reference"/); assert.match(templateText, /process:editor/); await richMode();
   await start(); await menu("Document tools…"); await dialog.getByRole("button", { name: "Writing and export", exact: true }).click();
   await dialog.getByLabel("Vancouver citations via Pandoc citeproc", { exact: true }).check(); await dialog.getByLabel("CSL JSON bibliography", { exact: true }).fill(JSON.stringify([{ id: "reference", type: "article-journal", title: "Synthetic evidence", author: [{ family: "Example", given: "A" }], "container-title": "Sample Journal", issued: { "date-parts": [[2026]] } }]));

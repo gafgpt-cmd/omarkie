@@ -534,8 +534,11 @@ export class DocumentStore {
       const fromRoot = path.relative(folder, requested);
       if (base !== path.dirname(chapter) || /^[\\/]|[:\0]/.test(reference) || fromRoot === ".." || fromRoot.startsWith(".." + path.sep) || path.isAbsolute(fromRoot)) throw new Error(t("知识库路径无效"));
     }
-    // Obsidian vaults link attachments by name: look a missing relative reference up in the vault.
-    if (!project && record.path && !path.isAbsolute(reference) && await lstat(requested).then(() => false, error => error.code === "ENOENT")) requested = await findInVault(await vaultRoot(base, this.folder), reference) || requested;
+    // Obsidian vaults link attachments by name: look a missing relative reference up in the vault. A draft has no
+    // folder of its own (its base is app data), so it looks in the open folder's vault: a note made from a template
+    // there shows the pictures its text names.
+    const lookupFrom = record.path ? base : this.folder;
+    if (!project && lookupFrom && !path.isAbsolute(reference) && await lstat(requested).then(() => false, error => error.code === "ENOENT")) requested = await findInVault(await vaultRoot(lookupFrom, this.folder), reference) || requested;
     if (process.platform === "darwin") { if (requested.startsWith("/var/")) requested = "/private" + requested; else if (requested.startsWith("/tmp/")) requested = "/private" + requested; }
     if (process.platform === "win32") {
       // realpath expands valid 8.3 names (RUNNER~1, PROGRA~1) and normalizes
