@@ -1,5 +1,6 @@
 // npm run build && node tests/photo-previews-desktop.mjs
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, readFile, readdir } from "node:fs/promises";

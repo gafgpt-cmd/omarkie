@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { _electron as launch, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Smart ink with a real mouse on the built app: every tool x Wand on/off x gesture.

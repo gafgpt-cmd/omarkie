@@ -3,13 +3,14 @@ import { copyFile, mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises"
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import sharp from "sharp";
 import { createTranslator } from "../shared/i18n.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Shared driver for the Fold view desktop tests: a vault of `notes`, the first one active.
-export async function launch(language, notes, { preferences } = {}) {
+export async function launch(language, notes, { preferences, silentErrors } = {}) {
   const home = await realpath(await mkdtemp(path.join(os.tmpdir(), `omarkie-fold-${language}-`))), folder = path.join(home, "vault");
   await mkdir(folder, { recursive: true });
   const documents = [];
@@ -22,7 +23,7 @@ export async function launch(language, notes, { preferences } = {}) {
   if (preferences) await writeFile(path.join(home, "preferences.json"), JSON.stringify(preferences), "utf8");
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: language });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
+  const app = await electron.launch({ args: [process.cwd(), ...headlessArguments], env, silentErrors });
   const page = await app.firstWindow(), errors = [], t = createTranslator(language);
   page.on("pageerror", error => errors.push(error.message));
   await resize(app, page, 1440);

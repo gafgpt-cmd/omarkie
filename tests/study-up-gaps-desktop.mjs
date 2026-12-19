@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { _electron as launch, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // L5: a run on a note with an undefined term lists it under What is missing; one click adds a draft definition card;

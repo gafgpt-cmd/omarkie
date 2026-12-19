@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/prom
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const tmp = await mkdtemp(path.join(os.tmpdir(), "omarkie-images-"));

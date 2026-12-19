@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { _electron as electron } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // A process that outlives Electron while holding its stdout and stderr, like a Chromium helper left behind on CI,

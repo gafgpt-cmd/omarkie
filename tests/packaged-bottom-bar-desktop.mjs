@@ -1,6 +1,7 @@
 // Every bottom-bar button on the installed app: the sidebar Navigate row, the View/Study/Sync groups and the Fold bar's Compare and export row.
 // Same knobs as packaged-editing-desktop: OMARKIE_EXECUTABLE, OMARKIE_APP, OMARKIE_SHOTS (one screenshot per step), OMARKIE_NO_SANDBOX.
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, stat, writeFile } from "node:fs/promises";

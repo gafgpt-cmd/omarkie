@@ -7,7 +7,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
 import electron from "electron";
-import { _electron as launch, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { endpoint } from "../electron/tutor-transport.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
-import { _electron as playwright } from "playwright/test";
+import { desktopElectron as playwright } from "./desktop-launch.mjs";
 import electron from "electron";
 import { appReady } from "./app-readiness.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";

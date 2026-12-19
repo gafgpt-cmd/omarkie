@@ -2,7 +2,8 @@
 // OMARKIE_EXECUTABLE = installed launcher or Electron binary (default: repository Electron); OMARKIE_APP = app path for a bare Electron.
 // OMARKIE_SHOTS = optional folder for one screenshot per profile and stage.
 // Profiles: "folder" opens a folder; "loose" opens one note on its own; "home" and "downloads" open a note sitting directly in Home or Downloads.
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, stat, truncate, writeFile } from "node:fs/promises";

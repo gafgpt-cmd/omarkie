@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import test, { beforeEach, afterEach } from "node:test";
 // Shell regressions from the UI audit: rich and source find, menus, sidebar footer, file context menu, dialogs, theme contrast, tables, Learning selection.
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises";

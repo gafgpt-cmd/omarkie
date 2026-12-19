@@ -1,6 +1,7 @@
 import { createPackage } from "@electron/asar";
 import electron from "electron";
-import { _electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as _electron } from "./desktop-launch.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { cp, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
