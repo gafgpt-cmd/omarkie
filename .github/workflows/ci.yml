@@ -238,7 +238,7 @@ jobs:
       - run: npm ci
       # Electron's binary links GTK 3 even when it runs as plain Node (tests/fold-route.test.mjs runs the omarkie-axi CLI
       # through it), and the runner's job image carries only Chromium's libraries. One failing test fails Stryker's
-      # initial run, so every shard would fail without it.
+      # initial run, so the mutation run would fail without it.
       - name: Install the GTK library Electron links
         run: ldconfig -p | grep 'libgtk-3\.so\.0' > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-3-0; }
       - name: Restore incremental mutation evidence
