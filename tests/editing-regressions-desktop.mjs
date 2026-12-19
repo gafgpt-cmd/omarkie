@@ -2,7 +2,8 @@ import { rmSync } from "node:fs";
 // Real-app regressions for editor and host fixes that unit tests reach only below the UI:
 // a restored disk conflict that ends, Enter after a lone CR in source mode, an IME commit in source mode
 // followed by rich mode, and Code Block on a word selected inside a paragraph.
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";

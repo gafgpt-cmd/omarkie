@@ -63,6 +63,8 @@ jobs:
       # The container cannot create Chromium sandbox namespaces.
       - name: Edit, highlight and use Glass in the installed package on Arch's Electron
         run: su builder -c "cd '$GITHUB_WORKSPACE' && OMARKIE_EXECUTABLE=/usr/bin/omarkie OMARKIE_NO_SANDBOX=1 xvfb-run -a node tests/packaged-editing-desktop.mjs"
+      - name: Use every bottom-bar button in the installed package on Arch's Electron
+        run: su builder -c "cd '$GITHUB_WORKSPACE' && OMARKIE_EXECUTABLE=/usr/bin/omarkie OMARKIE_NO_SANDBOX=1 xvfb-run -a node tests/packaged-bottom-bar-desktop.mjs"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: arch-packages

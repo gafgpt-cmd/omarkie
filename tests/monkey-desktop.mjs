@@ -16,7 +16,7 @@ import { rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import fc from "fast-check";
-import { _electron as electron } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { detectInstalledAgents } from "../electron/tutor-agents.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
 

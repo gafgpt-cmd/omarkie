@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
 import electron from "electron";
-import { _electron as launch, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // L2: an agent's highlight, cover and link sit on the exact words they quote; the reader reveals, follows and removes them.

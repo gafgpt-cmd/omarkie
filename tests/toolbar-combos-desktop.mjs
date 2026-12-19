@@ -8,7 +8,8 @@ import { rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { _electron as launch, expect as baseExpect } from "playwright/test";
+import { expect as baseExpect } from "playwright/test";
+import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 

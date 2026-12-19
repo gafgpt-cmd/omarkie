@@ -1,4 +1,5 @@
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir, realpath, rename } from "node:fs/promises";
 import path from "node:path";

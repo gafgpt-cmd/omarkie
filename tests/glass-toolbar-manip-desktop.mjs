@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import sharp from "sharp";
 import { decode } from "@toon-format/toon";
-import { _electron as launch, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);

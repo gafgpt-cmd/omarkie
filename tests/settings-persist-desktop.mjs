@@ -1,6 +1,7 @@
 // A person turns auto-save off, the app dies without a clean quit, and they keep editing after the relaunch:
 // the file on disk must stay as they last saved it.
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";

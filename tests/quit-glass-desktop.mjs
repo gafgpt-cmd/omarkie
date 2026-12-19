@@ -5,7 +5,8 @@ import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } fr
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { _electron as launch, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { prepareElectronApplication } from "../scripts/prepare-electron.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { appReady } from "./app-readiness.mjs";

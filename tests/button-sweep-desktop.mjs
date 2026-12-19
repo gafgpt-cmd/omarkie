@@ -13,7 +13,8 @@ import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
 import electron from "electron";
 import sharp from "sharp";
-import { _electron as launch, expect as baseExpect } from "playwright/test";
+import { expect as baseExpect } from "playwright/test";
+import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);

@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { readAnkiPackage } from "../electron/anki-package.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { parseStudyText } from "../shared/srs-core.mjs";

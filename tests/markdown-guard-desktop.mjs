@@ -1,7 +1,8 @@
 // Hostile Markdown never freezes the window: each large pathological input opens like a person would
 // (file argument), the window keeps answering while it loads, and a keystroke lands within 2 s.
 // Notes that would freeze a view open as plain source with a notice; the person can still ask for the rich view.
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";

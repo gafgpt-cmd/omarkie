@@ -7,7 +7,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
 import electron from "electron";
-import { _electron as launch, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // L4: one sentence in the Tutor box, an agent connected. Local drafts and the agent's pieces share one run id,

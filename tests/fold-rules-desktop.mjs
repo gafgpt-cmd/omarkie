@@ -10,7 +10,8 @@ import { mkdir, readFile, readdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { estudioElements } from "../shared/fold-estudio.mjs";
 import { extractUnits, sha256 } from "../shared/fold-units.mjs";
 import { closeElectron, headlessArguments } from "./desktop-window.mjs";
@@ -659,7 +660,7 @@ async function offlineFirst(language, fx) {
   let launched;
   try {
     for (const key of keys) process.env[key] = proxy;
-    launched = await launch(language, { [fx.file]: fx.markdown });
+    launched = await launch(language, { [fx.file]: fx.markdown }, { silentErrors: { allow: [{ pattern: /rules-canary\.invalid[\s\S]*Content Security Policy/, reason: "the suite fetches a canary host on purpose to prove the page request watch is live; the policy refusal is the expected result" }] } });
   } finally {
     for (const key of keys) if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key];
   }

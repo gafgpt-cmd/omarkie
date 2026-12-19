@@ -1,5 +1,6 @@
 // Shared setup for the Linux in-window menu audit, split into menu-format, menu-table and menu-file suites.
-import { _electron as electron, expect } from "playwright/test";
+import { expect } from "playwright/test";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";

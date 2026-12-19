@@ -12,6 +12,7 @@ import {
   safeStorage,
   desktopCapturer,
   webContents,
+  crashReporter,
 } from "electron";
 import { appendFileSync } from "node:fs";
 import path from "node:path";
@@ -22,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Workspace } from "./workspace.mjs";
 import { randomUUID } from "node:crypto";
 import { atomicWrite, atomicWriteSync, DocumentStore } from "./store.mjs";
+import { installCrashLogging } from "./crash-log.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
 import { mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -118,6 +120,7 @@ function detachTutor(contents) { if (tutorLoading) void tutorLoading.then(() => 
 if (process.env.OMARKIE_DATA_DIR)
   app.setPath("userData", process.env.OMARKIE_DATA_DIR);
 app.setName("Omarkie");
+installCrashLogging({ app, crashReporter });
 seedDictionaries(dictionarySource(root), app.getPath("userData"));
 storeHomesIn(app.getPath("userData"));
 protocol.registerSchemesAsPrivileged([
