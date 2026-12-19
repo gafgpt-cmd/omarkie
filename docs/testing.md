@@ -112,7 +112,12 @@
 ## CI
 
 - Required PR jobs (`checks`): existing battery shards and strict static checks + mutation harness self-test (`bench-static`).
-- `bench-core` (8-way sharded Stryker mutation, `OM_MUTATION_SHARD=N/8`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels on paid/foreign runners), with each module's unexempted survivors capped by `docs/mutation-baseline.json`; multi-day mutation runs execute locally via `scripts/mutation.mjs`.
+- `bench-core` (8-way sharded Stryker mutation, `OM_MUTATION_SHARD=N/8`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels), with each module's unexempted survivors capped by `docs/mutation-baseline.json`; multi-day mutation runs execute locally via `scripts/mutation.mjs`.
+- Mutation runner: `bench-core` and `mutation-weekly.yml` run only on `runs-on: [self-hosted, mutation]`, the project's dedicated self-hosted CI machine.
+  - No GitHub-hosted or paid fallback: while that runner is offline, a dispatched mutation job waits in the queue, and GitHub fails it after 24 h.
+  - No job container: the runner offers no container engine and runs jobs as a non-root user, so the read-only-file tests that skip as root still run.
+  - The runner's job image carries Chromium's libraries but not GTK 3, which Electron's binary links even as plain Node (`tests/fold-route.test.mjs`); each mutation job installs `libgtk-3-0` when it is missing.
+  - Node comes from `actions/setup-node` (`26.13.1`); the incremental mutation cache is keyed on the Node version, so it stays pinned.
 - Survivor ratchet: a module fails when its unexempted survivors (`docs/mutation-exemptions.json`) exceed its count in `docs/mutation-baseline.json`; a module absent there allows 0.
 - Tests killed mutants: `node scripts/mutation.mjs --baseline-from <dir>` sets each module's baseline to the `module-scores.json` counts in downloaded `bench-mutation-*` artifacts; with no baseline file yet it bootstraps from those counts, otherwise it only lowers entries. Commit the result.
 - `bench-deep` (`.github/workflows/bench-deep.yml`, its own workflow so it never holds the `CI` verdict) runs coverage ratchet and sharded regressions with fix-ref fetch on main push, nightly and manual dispatch (`gates`: `all`, `deep`, `flakes`), never on PRs, and is not part of `checks`. `bench-flakes` runs every flake case x5 in 8 shards nightly and on dispatch; a main push runs only the cases whose files it changed (`bench-flakes-changed`, `test:flakes -- --changed HEAD^1`; none changed passes). A main or nightly failure opens or updates one open issue labelled `bench-deep-failure` with the run URL (`bench-deep-report`); it never blocks merges.
@@ -120,7 +125,7 @@
 - `detect-visual` gates `bench-visual`: visual shards and the visual part of `test:bench` skip with a notice until `tests/visual-baselines/capture.json` exists and `approval.json` holds at least one approved reference. A skipped visual shard passes.
 - Visual diffs (`bench-visual`, and battery shards whose only failures are baseline drift) block PRs into main and main pushes; on PRs into any other base they report as warnings with their diff artifacts.
 - `checks` (`scripts/ci-checks.mjs`) prints one line per real failing job (`checks-shard (3): failure (node tests/x.mjs)`), then fails. Its step summary holds the same table.
-- `bench-core` and the `bench-deep.yml` jobs prefer the heavy runner route (`CI_ROUTE_H`), falling back to `CI_ROUTE_M`; other jobs use `CI_ROUTE_M`.
+- The `bench-deep.yml` jobs prefer the heavy runner route (`CI_ROUTE_H`), falling back to `CI_ROUTE_M`; mutation jobs use the fixed `mutation` label above, never a route variable; other jobs use `CI_ROUTE_M`.
 - Each battery shard resolves its own tools transitively across local imports (`verify.mjs --shard N/M --needs`): Pandoc, LibreOffice, poppler, Playwright `ffmpeg` (`recordVideo`), and Chromium install only on shards whose suites use them.
 - PRs run only affected suites (`verify.mjs --changed HEAD^1`, mapped by `scripts/verify-touched.mjs`): core steps always; docs-only changes run core only; `package*.json`, unmapped app paths and the files that change how every shard sets up or runs (`ci.yml`, `scripts/verify*.mjs`, `scripts/install-*.sh`, `.nvmrc`, `.npmrc`) run everything. Shards left with no step skip setup and pass. Main pushes, the nightly schedule and manual dispatch run the full suite.
 - With `CI=true`, a step that exits 0 but overruns its PERF budget retries once.
@@ -131,5 +136,5 @@
 - From GitHub: comment `/refresh-baselines [filters]` on a same-repo PR, or run `visual-refresh` manually with a branch. It commits refreshed references to the PR branch. That push starts CI only when secret `VISUAL_REFRESH_TOKEN` is set.
 - Outside CI, `OMARKIE_VERIFY_PERF=report` prints PERF overruns without failing (the local no-mistakes `test` command sets it); `CI=true` ignores it and enforces every budget.
 - `scripts/ci.Dockerfile` defines a pre-baked CI image, built by `ci-image.yml` (weekly, manual, or on change) to `ghcr.io/<owner>/omarkie-ci`.
-- Full mutation (`mutation-weekly.yml`) runs only by manual `workflow_dispatch` (never scheduled on paid/foreign runners); regular full scans run locally via `scripts/mutation.mjs`.
+- Full mutation (`mutation-weekly.yml`) runs only by manual `workflow_dispatch` on the `mutation` runner (never scheduled); regular full scans run locally via `scripts/mutation.mjs`.
 - Artifacts preserve failures as well as successful evidence.
