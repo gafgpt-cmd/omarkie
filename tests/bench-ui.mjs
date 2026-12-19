@@ -29,6 +29,7 @@ import { learning, openFold, rich, theme } from "./fold-desktop.mjs";
 import { speechWav } from "./lecture-audio.mjs";
 import { evidence, outsideCheckout, proofOnly, references, repository, updating } from "./bench.config.mjs";
 import { auditThemeSurface } from "./theme-audit.mjs";
+import { CHROME, chromeBoxesInPage, maskBoxes, scoped } from "./visual-scope.mjs";
 
 export { learning, openFold, rich };
 const views = approval.views;
@@ -399,6 +400,7 @@ export async function launchBench(testInfo, flow) {
       onCheck: check => emitRegression(check.case, check.ok, check.message) });
     await writeFile(testInfo.outputPath(`${flow}-${view}-theme.json`), JSON.stringify(styleViolations, null, 2), "utf8");
     expect.soft(styleViolations, `${flow}/${view}: actual theme tokens, fonts, contrast and source ink`).toEqual([]);
+    const chromeBoxes = scoped(flow) && !functional ? await page.evaluate(chromeBoxesInPage, CHROME) : [];
     // Presentation-only screenshot instrumentation: no selection, focus, controls or app state changes.
     // Settles again after the audits, then waits two frames so the injected style is painted before capture.
     const presentation = await page.evaluateHandle(async () => {
@@ -468,6 +470,8 @@ export async function launchBench(testInfo, flow) {
       });
       await presentation.dispose();
     }
+    // Shell views compare whole; every other flow compares with the shell's chrome masked in capture and reference alike.
+    const compareable = image => maskBoxes(image, chromeBoxes, renderer.dpr, variant.width, variant.height);
     const dimensions = await sharp(png).metadata();
     expect.soft([dimensions.width, dimensions.height], "Native capture includes the entire physical window").toEqual([variant.width, variant.height]);
     await writeFile(testInfo.outputPath(`${flow}-${view}-raw.png`), rawPng);
@@ -485,19 +489,19 @@ export async function launchBench(testInfo, flow) {
       expect.soft(!!baseline, `Missing checked-in reference ${key}; capture only with OMARKIE_VISUAL_UPDATE=1`).toBe(true);
       if (baseline) {
         expect.soft(approval.approved[key], `Captain approval required for ${key}`).toEqual({ sha256: createHash("sha256").update(baseline).digest("hex"), epoch, seed, runtimeHash });
-        const actual = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-        const expected = await sharp(baseline).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        const actual = await sharp(await compareable(png)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        const expected = await sharp(await compareable(baseline)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
         const sameSize = actual.info.width === expected.info.width && actual.info.height === expected.info.height;
         const exactPixels = sameSize && actual.data.equals(expected.data);
-        if (!exactPixels && sameSize) await sharp(png).composite([{ input: baseline, blend: "difference" }]).png().toFile(testInfo.outputPath(`${flow}-${view}-exact-diff.png`));
+        if (!exactPixels && sameSize) await sharp(await compareable(png)).composite([{ input: await compareable(baseline), blend: "difference" }]).png().toFile(testInfo.outputPath(`${flow}-${view}-exact-diff.png`));
         expect.soft(exactPixels, `${key}: every decoded RGBA pixel must match, including antialiasing`).toBe(true);
       }
     }
-    if ((updating && !functional) || compared) expect.soft(png, `${flow}/${view}: exact native window screenshot`).toMatchSnapshot(name);
+    if ((updating && !functional) || (compared && !chromeBoxes.length)) expect.soft(png, `${flow}/${view}: exact native window screenshot`).toMatchSnapshot(name);
     if (launches(flow) > 1) {
-      const first = firstLaunch.get(key);
-      if (!first) firstLaunch.set(key, png);
-      else if (!first.equals(png)) {
+      const first = firstLaunch.get(key), current = await compareable(png);
+      if (!first) firstLaunch.set(key, current);
+      else if (!first.equals(current)) {
         await writeFile(testInfo.outputPath(`${flow}-${view}-first-launch.png`), first);
         // Approved views gate; a view nobody approved yet is only reported, like the rest of its audit.
         if (compared) expect.soft(false, `${key}: the same view from a second fresh launch must match the first, byte for byte`).toBe(true);
