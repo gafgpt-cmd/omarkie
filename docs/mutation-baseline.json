@@ -29,7 +29,7 @@
     "shared/json-canvas.mjs": 274,
     "shared/markdown.mjs": 20,
     "shared/modifier-map.mjs": 21,
-    "shared/parser-context.mjs": 125,
+    "shared/parser-context.mjs": 127,
     "shared/payload-endpoint.mjs": 10,
     "shared/question-gen.mjs": 356,
     "shared/reading-core.cjs": 345,
