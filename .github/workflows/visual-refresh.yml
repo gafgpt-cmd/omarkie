@@ -56,7 +56,8 @@ jobs:
             pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
             [ "$(jq -r .head.repo.full_name <<<"$pr")" = "$GITHUB_REPOSITORY" ] || { echo "::error::refresh commits only to same-repo PR branches"; exit 1; }
             branch=$(jq -r .head.ref <<<"$pr")
-            options=$(head -n1 <<<"$COMMENT" | sed 's#^/refresh-baselines##')
+            # Comments typed on github.com end lines with CRLF; a kept \r fails the option check below.
+            options=$(head -n1 <<<"$COMMENT" | tr -d '\r' | sed 's#^/refresh-baselines##')
           else
             branch=$BRANCH
             options=$INPUT_OPTIONS
