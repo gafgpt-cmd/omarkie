@@ -3,7 +3,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { performance } from "node:perf_hooks";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { FoldBridge } from "../electron/fold-bridge.mjs";
