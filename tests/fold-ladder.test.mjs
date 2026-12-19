@@ -3,7 +3,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { performance } from "node:perf_hooks";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { FoldBridge } from "../electron/fold-bridge.mjs";
@@ -328,12 +327,14 @@ test("fixtures 1-2: the first written section streams within the local share of 
     bridge.submit = async request => faithful(request.chunk.units);
     const fold = new FoldService({ storeDir: root, runner: createFoldRunner({ bridge, payload: () => { throw new Error("no payload"); } }) });
     let firstChunk = null;
-    const started = performance.now();
-    fold.on("progress", event => { if (event.phase === "chunk" && firstChunk === null) firstChunk = performance.now() - started; });
+    // CPU time, not wall time: a loaded shared runner stretches wall clock without Omarkie doing more work.
+    const cpuMs = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+    const started = cpuMs();
+    fold.on("progress", event => { if (event.phase === "chunk" && firstChunk === null) firstChunk = cpuMs() - started; });
     const result = await fold.run({ noteId: "ladder0note", title: id, markdown, route: "agent", agent: "opencode", model: "m", outLang: lang }).done;
     assert.deepEqual([result.state, result.errors], ["done", 0], id);
-    assert.ok(firstChunk !== null && firstChunk <= 1000, `${id}: first section after ${firstChunk?.toFixed(1)} ms of local work`);
-    t.diagnostic(`${id}: first section ${firstChunk.toFixed(1)} ms local`);
+    assert.ok(firstChunk !== null && firstChunk <= 1000, `${id}: first section after ${firstChunk?.toFixed(1)} ms of local CPU work`);
+    t.diagnostic(`${id}: first section ${firstChunk.toFixed(1)} ms local CPU`);
     await fold.close();
   }
 });

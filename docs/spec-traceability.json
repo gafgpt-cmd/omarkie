@@ -34824,7 +34824,7 @@
       "case": "fixtures 1-2: the first written section streams within the local share of the 6 s target",
       "assertions": [
         "assert.deepEqual([result.state, result.errors], [\"done\", 0], id)",
-        "assert.ok(firstChunk !== null && firstChunk <= 1000, `${id}: first section after ${firstChunk?.toFixed(1)} ms of local work`)"
+        "assert.ok(firstChunk !== null && firstChunk <= 1000, `${id}: first section after ${firstChunk?.toFixed(1)} ms of local CPU work`)"
       ]
     },
     {
