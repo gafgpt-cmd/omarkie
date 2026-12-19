@@ -14,7 +14,9 @@ import { _electron } from "playwright/test";
 const mainLogMarkers = /Omarkie (?:renderer error|unhandled rejection|uncaught exception)/;
 
 // Console errors the app itself cannot avoid. Each entry carries the reason it is reviewed and allowed.
-const reviewedConsoleErrors = [];
+const reviewedConsoleErrors = [
+  { pattern: /gvt1\.com\/edgedl\/chrome\/dict\/[\w-]+\.bdic[\s\S]*Content Security Policy|Content Security Policy[\s\S]*gvt1\.com\/edgedl\/chrome\/dict/, reason: "a checkout without the bundled dictionaries (npm run dictionaries not run) makes Chromium ask its servers for one; the page policy refuses the request, and packaged builds ship the dictionaries" },
+];
 
 function checkedAllow(entries = [], label) {
   for (const entry of entries) {

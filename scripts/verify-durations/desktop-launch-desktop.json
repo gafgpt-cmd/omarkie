@@ -1,4 +1,4 @@
 {
   "command": "node tests/desktop-launch-desktop.mjs",
-  "seconds": 40
+  "seconds": 20
 }
