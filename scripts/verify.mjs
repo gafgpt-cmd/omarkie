@@ -9,7 +9,8 @@
 // the shard keeps its full-plan steps that the diff reaches (CI affected selection; `--needs` prints `run=false` when none).
 // `--targeted-only` never widens it to the full plan for unmapped files (local runs; CI shards widen: unmapped means everything).
 // `--summary` with `--soft-visual` reports visual-only shard failures without failing.
-// A failed step is never rerun: an intermittent step is quarantined (scripts/flake-quarantine.mjs), never retried, skipped or given more time.
+// A functional failure is never rerun (only a PERF-only overrun is, once, under CI): an intermittent step is quarantined
+// (scripts/flake-quarantine.mjs), never skipped, retried on a functional failure or given more time.
 // `--durations DIR` reads shard JSONs from downloaded CI runs under DIR and sets every measured suite manifest's
 // seconds to the slowest run of the command there, so perf budgets follow what CI measures now.
 // Without `--shard`, a local run fans out: build steps first, then `--parallel N` shards at once (default from free

@@ -21,6 +21,9 @@ import { verifySteps } from "./verify-steps.mjs";
 
 // Tooling, docs and unit tests: the core steps (and lint) own them; they never force the full plan.
 const CORE_OWNED = [/^(docs|design|skills|\.github|scripts|tests)\//, /\.md$/i, /^\.[^/]+$/];
+// Files that change how every CI shard sets up or runs: with `fallback` (CI shards and plain `--changed`) they select the
+// whole plan, since no one suite owns them. `targetedOnly` (the local gate) keeps them with the core steps.
+const SHARD_PLUMBING = /^(?:\.github\/workflows\/ci\.yml|scripts\/verify[^/]*\.mjs|scripts\/install-[^/]+\.sh|\.nvmrc|\.npmrc)$/;
 const LOCALE_FRAGMENT = /^shared\/locales\/([^/]+)\/[^/]+\.json$/;
 // i18next plural keys (`{{count}} cards_one`) are looked up by their base key.
 const PLURAL = /_(?:zero|one|two|few|many|other)$/;
@@ -184,6 +187,7 @@ export function touchedPlan({ steps, core, files, read, closure, importers = () 
       || (!coreOwned(file) && [...areas].some(name => fileTokens.has(name))));
   };
   const map = (file, via) => {
+    if (SHARD_PLUMBING.test(file)) unmapped.push(file);
     // Breadth-first up the importers; a mapped importer ends its branch.
     const hits = [], seen = new Set([file]);
     for (let level = [file]; level.length && !coreOwned(file);) {

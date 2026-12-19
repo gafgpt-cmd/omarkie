@@ -1,6 +1,6 @@
 // Flake quarantine: tests/flake-quarantine.json lists verify steps that fail intermittently.
-// A quarantined step still runs on every shard with its own budget and timeout, and its failure is still printed with
-// its owner; it only stops blocking `checks`. It is never skipped, retried or given more time. An entry must name an
+// A quarantined step still runs in its shard with its own budget and timeout, and its failure is still printed with
+// its owner; it only stops blocking `checks`. It is never skipped, given a functional retry or given more time. An entry must name an
 // owner and an issue, and expires after `maxAgeDays`: an expired or malformed entry blocks `checks` until the step is
 // fixed and the entry removed.
 import { existsSync, readFileSync } from "node:fs";

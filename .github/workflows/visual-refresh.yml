@@ -1,7 +1,7 @@
 # Refresh approved visual references in the pinned container CI compares them in, then commit them to the PR branch.
-# Triggers: Actions > visual-refresh > Run workflow, or a PR comment `/refresh-baselines [--approve] [test filters]`
+# Triggers: Actions > visual-refresh > Run workflow, or a PR comment `/refresh-baselines [test filters]`
 # from an owner, member or collaborator on a same-repo PR. Comment triggers run from the default-branch copy of this file.
-# --approve re-binds approval.json for the references the refresh changed (captain eye approval); without it they stay pending.
+# Refreshed references stay unapproved until someone reviews the PNGs in the PR diff and runs scripts/visual-approve.mjs.
 # A push with GITHUB_TOKEN starts no new CI run; set secret VISUAL_REFRESH_TOKEN (contents: write) to have it start one.
 name: visual-refresh
 
@@ -12,7 +12,7 @@ on:
         description: Branch to refresh and commit to
         required: true
       options:
-        description: "--approve and/or Playwright filters, e.g. tests/visual-bench.spec.mjs:18"
+        description: "Playwright filters, e.g. tests/visual-bench.spec.mjs:18"
         required: false
         default: ""
   # Same-repo PRs and trusted authors only (resolve job); the job holding contents: write runs no PR code.
@@ -23,7 +23,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: visual-refresh-${{ github.event.issue.number || inputs.branch }}
+  # Only refresh requests share a group per PR or branch; any other PR comment gets its own run id so it cannot cancel one.
+  group: visual-refresh-${{ (github.event_name == 'workflow_dispatch' && inputs.branch) || (startsWith(github.event.comment.body, '/refresh-baselines') && github.event.issue.number) || github.run_id }}
   cancel-in-progress: false
 
 jobs:

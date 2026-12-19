@@ -10,7 +10,7 @@ import runtime from "../tests/visual-runtime.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const args = process.argv.slice(2);
-const usage = "npm run test:visual -- [Playwright test options] | npm run test:visual:refresh -- [--approve] [Playwright test options] | npm run test:bench";
+const usage = "npm run test:visual -- [Playwright test options] | npm run test:visual:refresh -- [Playwright test options] | npm run test:bench";
 const run = (program, parameters, env = process.env) => new Promise((resolve, reject) => {
   const child = spawn(program, parameters, { cwd: root, env, stdio: "inherit" });
   const interrupt = signal => child.kill(signal);
@@ -40,7 +40,7 @@ function external(directory) {
 }
 async function main() {
   if (args.includes("--help") || args.includes("-h")) {
-    console.log(encode({ usage, purpose: "Run real Electron checks or the complete bench in the pinned canonical image", image: runtime.image, environment: ["OMARKIE_BENCH_DIR: external evidence directory", "OMARKIE_CONTAINER_STORAGE: external Podman storage", "OMARKIE_VISUAL_UPDATE=1: explicitly record first references", "OMARKIE_VISUAL_PROOF_ONLY=1: measurement only, never a visual-regression pass"], refresh: "rewrites approved references at the recorded epoch and seed; --approve re-binds the approvals it changed", examples: ["npm run test:visual -- --list", "npm run test:visual -- --shard=1/3", "npm run test:visual:refresh -- tests/visual-bench.spec.mjs:18", "npm run test:bench"] }));
+    console.log(encode({ usage, purpose: "Run real Electron checks or the complete bench in the pinned canonical image", image: runtime.image, environment: ["OMARKIE_BENCH_DIR: external evidence directory", "OMARKIE_CONTAINER_STORAGE: external Podman storage", "OMARKIE_VISUAL_UPDATE=1: explicitly record first references", "OMARKIE_VISUAL_PROOF_ONLY=1: measurement only, never a visual-regression pass"], refresh: "rewrites approved references at the recorded epoch and seed and lists the approvals it broke; review the new PNGs, then re-approve with scripts/visual-approve.mjs", examples: ["npm run test:visual -- --list", "npm run test:visual -- --shard=1/3", "npm run test:visual:refresh -- tests/visual-bench.spec.mjs:18", "npm run test:bench"] }));
     return 0;
   }
   assert.equal(runtime.schemaVersion, 1);
@@ -113,7 +113,7 @@ async function main() {
 }
 // Inside the container: rewrite the approved variants' references at the recorded epoch and seed, then list approvals the rewrite broke.
 async function refreshReferences(approvalPath, referencePath) {
-  const options = args.slice(1).filter(option => option !== "--approve");
+  const options = args.slice(1);
   const before = JSON.parse(readFileSync(approvalPath, "utf8")).approved;
   const baselines = path.join(root, "tests/visual-baselines");
   const pngs = () => readdirSync(baselines, { recursive: true }).map(String).filter(file => file.endsWith(".png"));
@@ -139,7 +139,6 @@ async function refreshReferences(approvalPath, referencePath) {
   const after = JSON.parse(readFileSync(referencePath, "utf8"));
   const binding = key => JSON.stringify({ sha256: createHash("sha256").update(readFileSync(path.join(baselines, key))).digest("hex"), epoch: after.epoch, seed: after.seed, runtimeHash: after.runtimeHash });
   const stale = Object.keys(before).filter(key => existsSync(path.join(baselines, key)) && binding(key) !== JSON.stringify(before[key]));
-  if (stale.length && args.includes("--approve")) return run(process.execPath, ["scripts/visual-approve.mjs", ...stale]);
   console.log(encode({ refreshed: true, staleApprovals: stale.length, unapprovedMovedToEvidence: unapproved.length, ...(stale.length ? { stale, help: "Review the new PNGs, then: node scripts/visual-approve.mjs <reference> ..." } : {}) }));
   return 0;
 }

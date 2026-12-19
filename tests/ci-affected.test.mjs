@@ -10,7 +10,14 @@ const seconds = Object.fromEntries(steps.map((step, index) => [step, 100 - index
 const plan = files => touchedPlan({ steps, core, files, read: () => undefined, closure: list => list }).steps;
 
 test("docs-only changes select only the core steps", () => {
-  assert.deepEqual(plan(["README.md", "docs/testing.md", ".github/workflows/ci.yml"]), core);
+  assert.deepEqual(plan(["README.md", "docs/testing.md", ".github/workflows/release.yml"]), core);
+});
+
+test("files that change how every shard sets up or runs select the full plan, but only the core steps for the local gate", () => {
+  for (const file of [".github/workflows/ci.yml", "scripts/verify.mjs", "scripts/verify-steps.mjs", "scripts/install-pandoc.sh", ".nvmrc", ".npmrc"]) {
+    assert.deepEqual(plan([file]), steps, file);
+    assert.deepEqual(touchedPlan({ steps, core, files: [file], read: () => undefined, closure: list => list, fallback: false }).steps, core, `${file} locally`);
+  }
 });
 
 test("a source change selects the suites of its area", () => {

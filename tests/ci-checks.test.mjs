@@ -82,8 +82,14 @@ test("a shard job that passed without a verify result still blocks", () => {
   assert.deepEqual(render(result)[0], "::error::checks-shard (2): no verify result");
 });
 
+test("successful shard jobs with no verify results at all still block", () => {
+  const result = verdict({ needs: green, jobs: jobs(), verify: [], ...main });
+  assert.equal(result.ok, false);
+  assert.deepEqual(render(result)[0], "::error::checks-shard: no verify results");
+});
+
 const day = 24 * 60 * 60 * 1000;
-const now = Date.parse("2026-12-19T12:00:00Z");
+const now = Date.now();
 const ago = days => new Date(now - days * day).toISOString().slice(0, 10);
 const entry = (days, extra = {}) => ({ command: broken.command, owner: "menu-file owner", issue: "omarkie#251", since: ago(days), ...extra });
 const known = [broken.command, drift.command];

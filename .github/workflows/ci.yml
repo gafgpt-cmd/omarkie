@@ -121,7 +121,7 @@ jobs:
           bash scripts/install-rclone.sh
           echo "OMARKIE_REQUIRE_RCLONE=1" >> "$GITHUB_ENV"
       # A shard with no affected step still records an empty pass, so the summary sees every shard.
-      # A failed step is never rerun: an intermittent one is quarantined with an owner (tests/flake-quarantine.json).
+      # A functional failure is never rerun: an intermittent step is quarantined with an owner (tests/flake-quarantine.json).
       - name: Verify this shard
         run: |
           args=(--shard "$SHARD" --json "test-results/verify/verify-shard-${{ matrix.shard }}.json")
