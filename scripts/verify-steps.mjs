@@ -70,3 +70,44 @@ export function parseShard(value) {
   if (!match || count < 1 || index < 1 || index > count) throw new Error(`--shard expects N/M with 1 <= N <= M, got "${value}"`);
   return { index, count };
 }
+
+// CI affected selection: each shard keeps its full-plan assignment (stable across PRs) and runs only the steps in
+// `selected` (verify-touched.mjs). A shard left with no step skips its heavy setup (`run: false`).
+export function shardSelection(steps, count, seconds, selected) {
+  const keep = selected === undefined ? undefined : new Set(selected);
+  return shardPlan(steps, count, seconds).map(plan => {
+    const kept = keep ? plan.steps.filter(step => keep.has(step)) : plan.steps;
+    return { steps: kept, run: kept.length > 0, skipped: plan.steps.length - kept.length };
+  });
+}
+
+// A failure is visual-only when its notes report a screenshot drift and nothing but drift lines and stack locations.
+const VISUAL_NOTE = /\bDRIFT\b|drifted from baseline|baseline (?:width|height|size) differs|screenshot drift/i;
+const LOCATION_NOTE = /^at\s|^\S*tests\/[\w.-]+\.mjs:\d+(?::\d+)?\)?$/;
+export function visualOnly(failure) {
+  const notes = failure.notes ?? [];
+  return failure.kind !== "performance" && notes.some(note => VISUAL_NOTE.test(note))
+    && notes.every(note => VISUAL_NOTE.test(note) || LOCATION_NOTE.test(note.trim()));
+}
+
+// Newest attempt per shard over verify.mjs --json results. A shard's failures are `soft` when each is a visual drift
+// (with `softVisual`) or a quarantined step (`quarantine`: a Set of commands, see flake-quarantine.mjs); a shard whose
+// failures are all soft is "quarantined" (when any is) or "visual", otherwise "fail".
+export function summarizeShards(results, { softVisual = false, quarantine = new Set() } = {}) {
+  const count = Math.max(0, ...results.map(result => result.of));
+  const shards = [];
+  for (let index = 1; index <= count; index++) {
+    const attempts = results.filter(entry => entry.shard === index);
+    const newest = Math.max(0, ...attempts.map(entry => entry.attempt ?? 1));
+    const latest = attempts.filter(entry => (entry.attempt ?? 1) === newest);
+    const result = latest[0];
+    const label = `shard ${index}/${count}${attempts.length > 1 ? ` (attempt ${newest})` : ""}`;
+    if (!result) { shards.push({ index, label, state: "missing" }); continue; }
+    if (latest.length > 1) { shards.push({ index, label, state: "duplicate", copies: latest.length }); continue; }
+    if (!result.failed.length) { shards.push({ index, label, state: "pass", steps: result.steps }); continue; }
+    const held = result.failed.filter(failure => quarantine.has(failure.command));
+    const soft = result.failed.every(failure => quarantine.has(failure.command) || (softVisual && visualOnly(failure)));
+    shards.push({ index, label, state: !soft ? "fail" : held.length ? "quarantined" : "visual", steps: result.steps, failed: result.failed, quarantined: held.map(failure => failure.command) });
+  }
+  return { count, shards, ok: count > 0 && shards.every(shard => shard.state === "pass" || shard.state === "visual" || shard.state === "quarantined") };
+}

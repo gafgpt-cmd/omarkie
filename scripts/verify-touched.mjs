@@ -167,7 +167,7 @@ function derivations({ read, readBase, sources, build = () => [] }) {
 // `read(file)`: file text or undefined; `closure(files)`: repo-relative import closure;
 // `importers(file)`: repo-relative app files importing `file`; `derive(file)`: see `derivations`;
 // `fallback`: an unmapped file runs the whole plan (false: only the reached steps).
-function touchedPlan({ steps, core, files, read, closure, importers = () => [], derive = () => undefined, fallback = true }) {
+export function touchedPlan({ steps, core, files, read, closure, importers = () => [], derive = () => undefined, fallback = true }) {
   const selected = new Set(core), unmapped = [];
   const suites = steps.filter(step => !core.includes(step)).map(step => {
     const owned = stepFiles(step);
@@ -212,7 +212,9 @@ function touchedPlan({ steps, core, files, read, closure, importers = () => [], 
 export function touchedFiles(root, ref) {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
   const base = git("merge-base", ref, "HEAD").trim();
-  const listed = git("diff", "--name-only", "--no-renames", "-z", base) + git("ls-files", "--others", "--exclude-standard", "-z");
+  // A CI checkout is clean: its untracked files are build output, which must not change the plan between steps.
+  const untracked = process.env.CI === "true" ? "" : git("ls-files", "--others", "--exclude-standard", "-z");
+  const listed = git("diff", "--name-only", "--no-renames", "-z", base) + untracked;
   return { base, files: [...new Set(listed.split("\0").filter(Boolean))].sort() };
 }
 
