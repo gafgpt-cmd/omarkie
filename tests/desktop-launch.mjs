@@ -1,3 +1,4 @@
+import path from "node:path";
 import { _electron } from "playwright/test";
 
 // One launch path for every desktop suite. A suite that launches the app through it fails when the app reports an
@@ -25,8 +26,25 @@ function checkedAllow(entries = [], label) {
   return entries;
 }
 
+// OMARKIE_EXECUTABLE runs a suite that launches this checkout against an installed build instead, such as a release
+// package's launcher: it stands for the Electron binary, the checkout path the suite passes as the app goes (or becomes
+// OMARKIE_APP), and OMARKIE_NO_SANDBOX=1 adds --no-sandbox where the sandbox cannot start. A suite that already names
+// its own executablePath keeps it. On Linux the screenshot surface flag goes in too: Playwright injects it only for a
+// checkout launch, and packaged screenshots hang without it (packagedScreenshotArguments in desktop-window.mjs).
+export function installedLaunch(options, env = process.env, root = process.cwd()) {
+  const executable = env.OMARKIE_EXECUTABLE?.trim();
+  if (!executable || options.executablePath) return options;
+  const checkout = path.resolve(root);
+  const args = (options.args ?? []).filter(arg => arg.startsWith("-") || path.resolve(root, arg) !== checkout);
+  const extra = [
+    ...(process.platform === "linux" && !args.some(arg => arg.includes("CDPScreenshotNewSurface")) ? ["--enable-features=CDPScreenshotNewSurface"] : []),
+    ...(env.OMARKIE_NO_SANDBOX === "1" && !args.includes("--no-sandbox") ? ["--no-sandbox"] : []),
+  ];
+  return { ...options, executablePath: executable, args: [...(env.OMARKIE_APP ? [env.OMARKIE_APP] : []), ...args, ...extra] };
+}
+
 export async function launchDesktop(options) {
-  const { silentErrors = {}, ...launchOptions } = options ?? {};
+  const { silentErrors = {}, ...launchOptions } = installedLaunch(options ?? {});
   const { allow, allowGone } = silentErrors;
   const allowed = [...reviewedConsoleErrors, ...checkedAllow(allow, "silentErrors.allow")];
   const goneAllowed = checkedAllow(allowGone, "silentErrors.allowGone");
