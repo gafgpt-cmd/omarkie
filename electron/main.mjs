@@ -19,6 +19,7 @@ import path from "node:path";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import { byteRange } from "./byte-range.mjs";
+import { glassDrainer } from "./glass-drain.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Workspace } from "./workspace.mjs";
 import { randomUUID } from "node:crypto";
@@ -230,9 +231,9 @@ function prepareOperation(phase, change) {
   });
 }
 // Glass writes the page still holds in its queue must reach the service before a quit closes it.
-const glassDrains = new Map();
+const glassDrains = glassDrainer();
 let glassDrained = false;
-ipcMain.on("glass:drained", (event, id) => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) glassDrains.get(id)?.(); });
+ipcMain.on("glass:drained", (event, id) => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) glassDrains.drained(id); });
 // A renderer error the page could not show in place lands in the main-process log, so a blank or broken view leaves a trace.
 ipcMain.on("app:renderer-error", (event, report) => {
   if (event.sender !== window?.webContents || event.senderFrame !== event.sender.mainFrame || typeof report !== "string") return;
@@ -242,12 +243,7 @@ ipcMain.on("app:renderer-error", (event, report) => {
 ipcMain.on("app:reload-window", event => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) window.webContents.reload(); });
 function drainGlassWrites() {
   if (!window || window.isDestroyed() || !glassRuntime.service) return Promise.resolve();
-  return new Promise(resolve => {
-    const id = randomUUID(), finish = () => { clearTimeout(timeout); glassDrains.delete(id); resolve(); };
-    const timeout = setTimeout(finish, 5000);
-    glassDrains.set(id, finish);
-    try { window.webContents.send("glass:drain", id); } catch { finish(); }
-  });
+  return glassDrains.drain(window.webContents);
 }
 let operationQueue = Promise.resolve();
 async function fileOperationNow(operation) {
