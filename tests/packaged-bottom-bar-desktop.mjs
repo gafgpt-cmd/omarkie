@@ -115,17 +115,23 @@ async function run(lang) {
     await expect.poll(appearance).toBe(before);
     pass("theme", `${before} -> other -> ${before}`);
 
-    // Study: Study plan opens on the open folder; AI summary waits for Preferences.
+    // Study: Study plan opens on the open folder. AI summary, on by default like every feature, opens its panel with
+    // Send off until an endpoint is set up; Esc hands the caret back to the note (PayloadPanel's close), not to the button.
     const study = quick().locator(".quick-group").nth(1).getByRole("button").first();
     await expect(study).not.toHaveAttribute("aria-disabled", "true");
     await opensAndEscapes(study, "09-study-plan", page.locator("aside.study-plan"));
     const summary = quick().locator(".quick-group").nth(1).getByRole("button").nth(1);
-    if (await summary.count()) {
-      assert.equal(await summary.getAttribute("aria-disabled"), "true", "AI summary is off until Preferences turns it on");
-      await summary.click({ force: true });
-      await expect(page.locator(".app-shell")).not.toHaveClass(/payload-open/);
-      pass("ai summary", `disabled: ${await summary.getAttribute("aria-description")}`);
-    }
+    await expect(summary).not.toHaveAttribute("aria-disabled", "true");
+    await summary.click();
+    const payload = page.locator("aside.payload-panel");
+    await expect(payload).toBeVisible();
+    await expect(summary).toHaveAttribute("aria-expanded", "true");
+    await expect(payload.locator("button.primary-button")).toBeDisabled();
+    await shot("09-ai-summary");
+    await page.keyboard.press("Escape");
+    await expect(payload).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".rich-document"))).toBe(true);
+    pass("ai summary", "opens its panel; Esc closes it and the note has focus");
 
     // Sync opens its panel.
     await opensAndEscapes(page.getByTestId("sync-button"), "10-sync");
