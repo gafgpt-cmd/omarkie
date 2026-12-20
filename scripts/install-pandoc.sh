@@ -12,4 +12,5 @@ deb="$(mktemp -d)/pandoc.deb"
 curl --fail --location --silent --show-error --retry 3 --retry-all-errors --connect-timeout 30 --max-time 300 "$url" --output "$deb"
 echo "${digest#sha256:}  $deb" | sha256sum --check --strict
 if [[ $(id -u) -eq 0 ]]; then apt-get install -y "$deb"; else sudo apt-get install -y "$deb"; fi
-pandoc --version | head -n 1
+# sed reads the whole version report: head exits after one line, and under pipefail the writer it cut off (SIGPIPE, 141) fails the step.
+pandoc --version | sed -n 1p

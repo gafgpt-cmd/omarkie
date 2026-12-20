@@ -12,4 +12,5 @@ curl --fail --location --silent --show-error --retry 3 --retry-all-errors --conn
 echo "$sha256  $zip" | sha256sum --check --strict
 unzip -q -j "$zip" "rclone-v${version}-linux-amd64/rclone" -d "$work"
 if [[ -w "$target" ]]; then install -m 0755 "$work/rclone" "$target/rclone"; else sudo install -m 0755 "$work/rclone" "$target/rclone"; fi
-"$target/rclone" version | head -n 1
+# sed reads the whole version report: head exits after one line, and under pipefail the writer it cut off (SIGPIPE, 141) fails the step.
+"$target/rclone" version | sed -n 1p
