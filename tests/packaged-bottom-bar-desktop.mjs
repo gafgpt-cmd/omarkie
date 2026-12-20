@@ -154,9 +154,13 @@ async function run(lang) {
       const pressed = await button.getAttribute("aria-pressed");
       await button.click();
       if (pressed !== null && await button.evaluate(element => element.classList.contains("fold-edition-toggle"))) {
-        // Edition asks which earlier edition first; Esc leaves the fold as it was.
+        // Edition asks which earlier edition first; Esc leaves the fold as it was. The picker mounts in a React
+        // transition, so an Esc sent before it shows reaches the fold itself and closes it.
+        const picker = page.locator(".fold-edition-pick");
+        await expect(picker).toBeVisible();
         await shot(`12-fold-${index}`);
         await page.keyboard.press("Escape");
+        await expect(picker).toHaveCount(0);
         await expect(button).toHaveAttribute("aria-pressed", "false");
         await expect(extras).toBeVisible();
         pass(`fold ${name}`, "opens the edition picker; Esc leaves the fold as it was");
