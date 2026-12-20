@@ -94,7 +94,7 @@ Synthetic composition tests do not replace manual input-method checks.
 
 Packaging downloads Electron's Hunspell spellcheck dictionaries once, checked against pinned SHA-256 hashes, into `build/cache`; the app ships them so it never fetches a dictionary itself. For development runs, `npm run dictionaries` puts them in `dictionaries/`.
 
-On Linux x64, run `npm run package:linux` to create a DEB, an RPM, an AppImage and checksums in `release/linux/`. The RPM needs `rpmbuild` and `bsdtar`, which reads the package back to reject a truncated build; set `OMARKIE_LINUX_TARGETS` (for example `deb,AppImage`) to build a subset. On Arch, `npm run package:arch` builds a package for the shared `electronNN` runtime with `makepkg` into `release/arch/`. See [Linux installation](README.md#linux) for runtime selection and recovery.
+On Linux x64, run `npm run package:linux` to create a DEB, an RPM, an AppImage and checksums in `release/linux/`. The RPM needs `rpmbuild` and `bsdtar`, which reads the package back to reject a truncated build; set `OMARKIE_LINUX_TARGETS` (for example `deb,AppImage`) to build a subset. On Arch, `npm run package:arch` builds a package for the shared `electronNN` runtime with `makepkg` into `release/arch/`. See [Linux installation](README.md#linux) for runtime selection and recovery. Packaging names each build from Git, so it needs a Git checkout with full history and stops when `git rev-list --count HEAD` or `git rev-parse --short HEAD` fails.
 
 On macOS:
 
