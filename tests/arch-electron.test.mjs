@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { archPkgver, describeBuild } from "../scripts/arch-electron.mjs";
@@ -24,6 +24,7 @@ test("a zero, missing or unreadable commit count fails the build instead of nami
 
 test("a checkout whose commit count step fails fails the build", t => {
   const repo = mkdtempSync(join(tmpdir(), "omarkie-pkgver-"));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
   try { execFileSync("git", ["-C", repo, "init", "-q"], { stdio: "ignore" }); } catch { return t.skip("git not installed"); }
   const cwd = process.cwd();
   process.chdir(repo);
