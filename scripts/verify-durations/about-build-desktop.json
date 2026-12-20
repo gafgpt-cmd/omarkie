@@ -1,0 +1,4 @@
+{
+  "command": "node tests/about-build-desktop.mjs",
+  "seconds": 10
+}

@@ -1,19 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { archPkgver, describeBuild } from "../scripts/arch-electron.mjs";
 
 test("builds past the release tag get a pkgver pacman sorts as newer", t => {
   assert.equal(archPkgver("0.1.0", "v0.1.0-3-gdcb6c9e\n"), "0.1.0.r3.gdcb6c9e");
-  for (const describe of ["", "garbage", "abc1234"]) assert.equal(archPkgver("0.1.0", describe), "0.1.0");
   const vercmp = (a, b) => Number(execFileSync("vercmp", [a, b], { encoding: "utf8" }));
   try { vercmp("1", "1"); } catch { return t.skip("vercmp (pacman) not installed"); }
   assert.equal(vercmp("0.1.0.r3.gdcb6c9e", "0.1.0"), 1);
   assert.equal(vercmp("0.1.0.r10.gaaaaaaa", "0.1.0.r3.gdcb6c9e"), 1);
   assert.equal(vercmp("0.1.1", "0.1.0.r10.gaaaaaaa"), 1);
+});
+
+// Intent: an installed Arch build of 9d622b4, a commit with 769 commits behind it, was named 0.4.0.r0.g9d622b4,
+// so pacman and About read it as one more 0.4.0. A build that cannot count its commits or name its commit stops.
+test("a zero, missing or unreadable commit count fails the build instead of naming it", () => {
+  for (const describe of ["v0.4.0-0-g9d622b4", "9d622b4", "", "v0.4.0-769-g"])
+    assert.throws(() => archPkgver("0.4.0", describe), /needs a commit count above zero and a commit hash/, JSON.stringify(describe));
+});
+
+test("a checkout whose commit count step fails fails the build", t => {
+  const repo = mkdtempSync(join(tmpdir(), "omarkie-pkgver-"));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  try { execFileSync("git", ["-C", repo, "init", "-q"], { stdio: "ignore" }); } catch { return t.skip("git not installed"); }
+  const cwd = process.cwd();
+  process.chdir(repo);
+  // A repository without commits: `git rev-list --count HEAD` exits with an error.
+  try { assert.throws(() => describeBuild("0.4.0"), /git rev-list --count HEAD failed/); }
+  finally { process.chdir(cwd); }
 });
 
 test("an unreleased version still identifies the source commit instead of claiming a plain release", t => {

@@ -69,7 +69,7 @@ The bridge only accepts the main frame of the local app origin. Sanitised HTML d
 
 The editor draws its own text, so Chromium never marks typos in it: the renderer asks the frame's spellchecker word by word (`webFrame.isWordMisspelled`, `getWordSuggestions` in the preload) and paints a CSS highlight. Spellcheck languages are stored with editor preferences and validated against Electron’s available languages before applying them to the default session. Bundled en-US, es-ES, ca and ro-RO `.bdic` dictionaries are seeded into the profile, and the dictionary download URL points at the app's own local dictionaries folder. Other languages find nothing there and simply have no spellcheck; no Google dictionary host is contacted. System Hunspell `.aff`/`.dic` files in `/usr/share/hunspell` are not Chromium `.bdic` dictionaries and cannot be used directly. macOS uses the system spellchecker and its language settings.
 
-Packagers stamp the [build identity](../README.md#update-uninstall-and-clean-up) into the packaged HTML metadata for About; unpackaged builds show `dev`.
+Packagers stamp the [build identity](../README.md#update-uninstall-and-clean-up) into the packaged HTML metadata, and About shows it on a line of its own; unpackaged builds show `<version> (dev)`.
 
 Electron vault search reads one file at a time (8 MiB per file, 512 MiB total), yields between files, and keeps the 5-second deadline and 500-result cap.
 

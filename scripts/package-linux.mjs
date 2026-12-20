@@ -11,7 +11,7 @@ import { pruneLinuxArtifacts } from "./linux-artifacts.mjs";
 if (process.platform !== "linux" || process.arch !== "x64") throw new Error("Build Linux x64 releases on a Linux x64 machine.");
 // rpm needs rpmbuild and bsdtar; OMARKIE_LINUX_TARGETS narrows the set on hosts without them. Arch: scripts/package-arch.mjs.
 const identity = archPkgver(pkg.version, describeBuild(pkg.version));
-const version = identity === pkg.version ? pkg.version : identity.replace(`${pkg.version}.r`, `${pkg.version}+r`);
+const version = identity.replace(`${pkg.version}.r`, `${pkg.version}+r`);
 const outputs = {
   deb: `Omarkie-${version}-linux-x64.deb`,
   AppImage: `Omarkie-${version}-linux-x64.AppImage`,
