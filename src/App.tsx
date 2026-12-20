@@ -112,6 +112,14 @@ function getHalfTile() {
   return window.matchMedia("(max-width: 820px)").matches;
 }
 
+// A packaged build stamps its whole name (`<version>.r<commits>.g<commit>`, as pacman lists it) into the
+// omarkie-build meta; unpackaged runs leave `dev`. About gives that name a line of its own: shown in parentheses
+// behind the version, every build of one version read as the same release.
+function aboutBuild(version: string) {
+  const build = document.querySelector<HTMLMetaElement>('meta[name="omarkie-build"]')?.content;
+  return build && build !== "dev" ? <>{build}<br /></> : `${version} (dev) · `;
+}
+
 function vaultRelative(folder: string | null | undefined, file: string | null | undefined) {
   if (!folder || !file) return;
   const root = folder.replaceAll("\\", "/").replace(/\/+$/u, ""), path = file.replaceAll("\\", "/");
@@ -1678,7 +1686,8 @@ export default function App() {
             <h2>Omarkie</h2>
             <p>{t("让文字，回到文字。")}</p>
             <p className="about-details">
-              {import.meta.env.VITE_OMARKIE_VISUAL_VERSION || appVersion} ({document.querySelector<HTMLMetaElement>('meta[name="omarkie-build"]')?.content || "dev"}) · {t("本地 Markdown 写作空间")}
+              {aboutBuild(import.meta.env.VITE_OMARKIE_VISUAL_VERSION || appVersion)}
+              {t("本地 Markdown 写作空间")}
               <br />
               {t("MIT 开源 · 独立实现")}
             </p>

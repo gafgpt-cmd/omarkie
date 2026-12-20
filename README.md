@@ -108,7 +108,7 @@ To update, install the new package over the old one with the same command as abo
 - Arch builds: `0.4.0.r<commits>.g<commit>`.
 - DEB/RPM/AppImage builds: `0.4.0+r<commits>.g<commit>`.
 - `<commits>` is the total commit count, tagged or not, so every newer build sorts newer.
-- Packaged **About** shows the build identity. All Linux artifact filenames retain the revision.
+- Packaged **About** shows the Arch build name, such as `0.4.0.r861.gc7ff1372`, on a line of its own; unpackaged runs show `<version> (dev)`. All Linux artifact filenames retain the revision.
 - Packaging fails when Git cannot count the commits or name the commit, instead of naming a build that sorts below the one already installed.
 
 Uninstalling never touches your documents. Settings, recovery drafts, installed themes and plugins, and the background image stay in `~/.config/Omarkie`. Move that folder to the Trash to remove them as well, or to reset Omarkie to its defaults; unsaved drafts in it are lost. For the AppImage, delete the file.
