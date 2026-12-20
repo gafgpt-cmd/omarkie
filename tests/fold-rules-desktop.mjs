@@ -19,6 +19,11 @@ import { closeFold, fold, launch, learning, openFold, resize, rich, settle, slid
 import { assertFrameCadence, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 
 const SUITE = "fold-rules";
+// Every launch draws its window, on an isolated display and on the headless backend alike. A hidden window
+// (OMARKIE_TEST_HIDDEN=1, the headless default) gets about one animation frame a second. Feels physical times key to
+// committed frame and holds the reading line within Fold's 500 ms settle window (SETTLE_MS in morph.ts), so a
+// hidden window fails gates that pass on a display.
+process.env.OMARKIE_TEST_HIDDEN = "0";
 const evidence = path.resolve(process.env.OMARKIE_QA_DIR || "test-results", SUITE);
 await mkdir(evidence, { recursive: true });
 const report = (gate, subject, values) => { for (const [name, value] of Object.entries(values)) console.log(`${SUITE}: ${gate} ${subject} ${name}=${value}`); };
