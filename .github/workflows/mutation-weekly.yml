@@ -12,11 +12,11 @@ concurrency:
 
 jobs:
   mutation:
-    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    # Only the project's self-hosted runner labelled `mutation` takes it: no hosted or paid fallback, so a dispatch with
+    # that runner offline waits in the queue. No job container: that runner gives jobs no container engine, and it runs
+    # them as a non-root user, so the read-only-file tests (skipped as root) still run.
+    runs-on: [self-hosted, mutation]
     timeout-minutes: 180
-    container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
-      options: --shm-size=1g
     env:
       TZ: UTC
     steps:
@@ -28,19 +28,16 @@ jobs:
           node-version: "26.13.1"
           cache: npm
       - run: npm ci
-      - name: Hand the checkout and mutation scratch to pwuser
-        run: |
-          echo "WORKSPACE_OWNER=$(stat -c %u:%g "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/omarkie-mutation"
-          chown -R pwuser:pwuser "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-mutation"
+      # Electron's binary links GTK 3 even when it runs as plain Node (tests/fold-route.test.mjs runs the omarkie-axi CLI
+      # through it), and the runner's job image carries only Chromium's libraries. One failing test fails Stryker's
+      # initial run, so the mutation run would fail without it.
+      - name: Install the GTK library Electron links
+        run: ldconfig -p | grep 'libgtk-3\.so\.0' > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-3-0; }
       - name: Run every core mutant without incremental reuse
         env:
           NODE_OPTIONS: --max-old-space-size=768
           OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-mutation
-        run: setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser npm run test:mutation:full
-      - name: Return the checkout and mutation scratch to the runner
-        if: always() && env.WORKSPACE_OWNER != ''
-        run: chown -R "$WORKSPACE_OWNER" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-mutation"
+        run: npm run test:mutation:full
       - uses: actions/upload-artifact@v4
         if: always()
         with:
