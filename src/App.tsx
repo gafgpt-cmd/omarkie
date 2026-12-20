@@ -1004,11 +1004,14 @@ export default function App() {
     }
   }
   // Tiling window managers map the window small, then grow it: show the sidebar once it fits, unless the user chose.
-  const sidebarChosen = useRef(false);
+  // The grow can land between the first render, which read the narrow width, and this effect, so its change event
+  // goes unheard; a sidebar that started narrow is checked again once the listener is on.
+  const sidebarChosen = useRef(false), startedNarrow = useRef(!sidebar);
   useEffect(() => {
     const narrow = window.matchMedia("(max-width: 760px)");
     const grown = () => { if (narrow.matches || sidebarChosen.current) return; sidebarChosen.current = true; setSidebar(true); };
     narrow.addEventListener("change", grown);
+    if (startedNarrow.current) grown();
     return () => narrow.removeEventListener("change", grown);
   }, []);
   function openSidebar() {

@@ -78,21 +78,23 @@ On Electron, font and size changes survive an immediate quit. No extra Save step
 
 ## Install
 
-Download the package for your platform from [Releases](https://github.com/gafgpt-cmd/omarkie/releases/latest) and check it against `SHA256SUMS.txt`.
+Download the package for your distribution from [Releases](https://github.com/gafgpt-cmd/omarkie/releases/latest) and check it against `SHA256SUMS.txt`. Releases ship Linux packages; the Windows and macOS steps below apply to releases that include those installers.
 
 ### Linux
 
 | Distribution | Package | Install |
 | --- | --- | --- |
-| Arch, Omarchy, Manjaro | `omarkie-0.4.0-1-any.pkg.tar.zst` | `sudo pacman -U ./omarkie-0.4.0-1-any.pkg.tar.zst` |
-| Debian, Ubuntu, Mint | `Omarkie-0.4.0-linux-x64.deb` | `sudo apt install ./Omarkie-0.4.0-linux-x64.deb` |
-| Fedora, RHEL | `omarkie-0.4.0-1.x86_64.rpm` | `sudo dnf install ./omarkie-0.4.0-1.x86_64.rpm` |
-| openSUSE | `omarkie-0.4.0-1.x86_64.rpm` | `sudo zypper install ./omarkie-0.4.0-1.x86_64.rpm` |
-| Any x64 distribution | `Omarkie-0.4.0-linux-x64.AppImage` | `chmod +x` the file and run it |
+| Arch, Omarchy, Manjaro | `omarkie-0.4.0.r<commits>.g<commit>-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./omarkie-0.4.0.r*-x86_64.pkg.tar.zst` |
+| Debian, Ubuntu, Mint | `Omarkie-0.4.0+r<commits>.g<commit>-linux-x64.deb` | `sudo apt install ./Omarkie-0.4.0+r*-linux-x64.deb` |
+| Fedora, RHEL | `omarkie-0.4.0+r<commits>.g<commit>-1.x86_64.rpm` | `sudo dnf install ./omarkie-0.4.0+r*.x86_64.rpm` |
+| openSUSE | `omarkie-0.4.0+r<commits>.g<commit>-1.x86_64.rpm` | `sudo zypper install ./omarkie-0.4.0+r*.x86_64.rpm` |
+| Any x64 distribution | `Omarkie-0.4.0+r<commits>.g<commit>-linux-x64.AppImage` | `chmod +x` the file and run it |
+
+Every file name carries the build's revision (see the versions under [Update, uninstall and clean up](#update-uninstall-and-clean-up)); the commands match it with `*`, so run them in the folder holding the one download.
 
 On Arch, the package depends on `electron`, which pulls in the newest Electron series in the official repositories. Omarkie runs on the newest installed runtime it can use, including versioned packages such as [`electron45-bin`](https://aur.archlinux.org/packages/electron45-bin). It falls back to an older installed series (43 or newer) without prompting for an upgrade. If no usable runtime is found, the launcher prints an error and shows a critical notification when launched from the desktop with `notify-send` available.
 
-Other packages bundle their runtime. All packages add the launcher and Markdown file association. Uninstalling keeps your documents and recovery data. AppImage may need FUSE 2; without it, run `./Omarkie-0.4.0-linux-x64.AppImage --appimage-extract` and then `./squashfs-root/AppRun`. Do not disable Chromium's sandbox.
+Other packages bundle their runtime. All packages add the launcher and Markdown file association. Uninstalling keeps your documents and recovery data. AppImage may need FUSE 2; without it, run `./Omarkie-0.4.0+r*-linux-x64.AppImage --appimage-extract` and then `./squashfs-root/AppRun`. Do not disable Chromium's sandbox.
 
 #### Update, uninstall and clean up
 
