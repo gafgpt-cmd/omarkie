@@ -18,7 +18,8 @@ const main = { event: "pull_request", baseRef: "main" };
 const stacked = { event: "pull_request", baseRef: "fm/om-040-render" };
 
 test("the checks job's needs in ci.yml match the policy", () => {
-  const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  // A Windows checkout with core.autocrlf has CRLF line endings; the pattern below is written for LF.
+  const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const needs = /\n {2}checks:\n(?: {4}#.*\n)* {4}needs: \[([^\]]+)\]/.exec(workflow);
   assert.ok(needs, "checks job needs");
   assert.deepEqual(needs[1].split(",").map(name => name.trim()).sort(), Object.keys(POLICY).sort());
