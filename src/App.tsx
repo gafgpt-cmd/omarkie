@@ -115,9 +115,11 @@ function getHalfTile() {
 // A packaged build stamps its whole name (`<version>.r<commits>.g<commit>`, as pacman lists it) into the
 // omarkie-build meta; unpackaged runs leave `dev`. About gives that name a line of its own: shown in parentheses
 // behind the version, every build of one version read as the same release.
+// The unpackaged line keeps its separate text nodes: one merged string shapes differently and moves pixels in the
+// approved About screenshot.
 function aboutBuild(version: string) {
-  const build = document.querySelector<HTMLMetaElement>('meta[name="omarkie-build"]')?.content;
-  return build && build !== "dev" ? <>{build}<br /></> : `${version} (dev) · `;
+  const build = document.querySelector<HTMLMetaElement>('meta[name="omarkie-build"]')?.content || "dev";
+  return build === "dev" ? <>{version} ({build}) · </> : <>{build}<br /></>;
 }
 
 function vaultRelative(folder: string | null | undefined, file: string | null | undefined) {
