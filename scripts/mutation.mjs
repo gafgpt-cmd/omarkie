@@ -13,8 +13,12 @@ const require = createRequire(import.meta.url);
 const statusNames = ["Killed", "Timeout", "Survived", "NoCoverage", "CompileError", "RuntimeError", "Ignored", "Pending"];
 const unresolved = new Set(["Survived", "NoCoverage"]);
 const manifestPath = path.join(root, "docs/mutation-exemptions.json");
-const baselineName = "docs/mutation-baseline.json";
-const baselinePath = path.join(root, baselineName);
+const coreBaselineName = "docs/mutation-baseline.json";
+// Micro mode runs study-sections against its own test file alone; full runs add every other test file, which kill
+// mutants that file leaves. Its allowance is kept apart so neither run is judged by the other's counts.
+const microBaselineName = "docs/mutation-baseline-micro.json";
+const planModes = ["pr", "full", "micro"];
+const baselineFor = mode => mode === "micro" ? microBaselineName : coreBaselineName;
 
 function selectedFiles(patterns) {
   return [...globSync(patterns.filter(pattern => !pattern.startsWith("!")), {
@@ -66,28 +70,55 @@ function validateBaseline(baseline, mutatedModules = null) {
   }
 }
 
-function readBaseline() {
-  return existsSync(baselinePath) ? json(baselinePath) : { schemaVersion: 1, unreviewed: {} };
+function storedBaseline(name) {
+  const file = path.join(root, name);
+  return existsSync(file) ? json(file) : null;
+}
+
+function readBaseline(name) {
+  return storedBaseline(name) ?? { schemaVersion: 1, unreviewed: {} };
+}
+
+// current(name) is null while a baseline file does not exist yet: that baseline bootstraps from the measured counts.
+function lowerBaselines(scoreSets, current) {
+  const measured = new Map();
+  for (const { source, mode, modules } of scoreSets) {
+    assert(planModes.includes(mode), `${source} comes from an unknown mutation mode: ${mode}`);
+    const counts = measured.get(baselineFor(mode)) ?? new Map();
+    measured.set(baselineFor(mode), counts);
+    for (const module of modules) {
+      assert(Number.isInteger(module.unreviewed), `${source} has no unreviewed counts`);
+      counts.set(module.file, Math.min(module.unreviewed, counts.get(module.file) ?? Infinity));
+    }
+  }
+  assert([...measured.values()].some(counts => counts.size), "No module-scores.json with measured modules");
+  return [...measured].filter(([, counts]) => counts.size).map(([name, counts]) => {
+    const stored = current(name);
+    const next = { ...stored?.unreviewed };
+    const changes = [];
+    for (const [file, count] of counts) {
+      const limit = stored ? Math.min(count, next[file] ?? 0) : count;
+      if (limit !== (next[file] ?? 0)) changes.push(`${file}: ${next[file] ?? 0} -> ${limit}`);
+      if (limit) next[file] = limit;
+      else delete next[file];
+    }
+    const baseline = { schemaVersion: 1, unreviewed: Object.fromEntries(Object.entries(next).sort(([a], [b]) => a.localeCompare(b))) };
+    validateBaseline(baseline);
+    return { name, baseline, changes };
+  });
 }
 
 function baselineFrom(directory) {
-  const measured = new Map();
-  for (const file of globSync("**/module-scores.json", { cwd: directory })) for (const module of json(path.join(directory, file))) {
-    assert(Number.isInteger(module.unreviewed), `${file} has no unreviewed counts`);
-    measured.set(module.file, Math.min(module.unreviewed, measured.get(module.file) ?? Infinity));
+  const scoreSets = globSync("**/module-scores.json", { cwd: directory }).sort().map(file => {
+    const plan = path.join(directory, path.dirname(file), "plan.json");
+    assert(existsSync(plan), `${file} has no plan.json beside it to name its mutation mode`);
+    return { source: file, mode: json(plan).mode, modules: json(path.join(directory, file)) };
+  });
+  assert(scoreSets.length, `No module-scores.json under ${directory}`);
+  for (const { name, baseline, changes } of lowerBaselines(scoreSets, storedBaseline)) {
+    for (const change of changes) console.log(`${name} ${change}`);
+    writeFileSync(path.join(root, name), JSON.stringify(baseline, null, 2) + "\n");
   }
-  assert(measured.size, `No module-scores.json under ${directory}`);
-  const bootstrap = !existsSync(baselinePath);
-  const next = { ...readBaseline().unreviewed };
-  for (const [file, count] of measured) {
-    const limit = bootstrap ? count : Math.min(count, next[file] ?? 0);
-    if (limit !== (next[file] ?? 0)) console.log(`${file}: ${next[file] ?? 0} -> ${limit}`);
-    if (limit) next[file] = limit;
-    else delete next[file];
-  }
-  const baseline = { schemaVersion: 1, unreviewed: Object.fromEntries(Object.entries(next).sort(([a], [b]) => a.localeCompare(b))) };
-  validateBaseline(baseline);
-  writeFileSync(baselinePath, JSON.stringify(baseline, null, 2) + "\n");
 }
 
 function summarize(report, manifest, expectedModules, baseline = { schemaVersion: 1, unreviewed: {} }) {
@@ -196,6 +227,16 @@ function selfTest() {
   assert.throws(() => validateBaseline(baselineOf({ "shared/probe.mjs": -1 })));
   assert.throws(() => validateBaseline(baselineOf({ "electron/main.mjs": 1 })));
   assert.throws(() => validateBaseline(baselineOf({ "shared/gone.mjs": 1 }), ["shared/probe.mjs"]));
+  const scoreSet = (mode, counts) => ({ source: `${mode}/module-scores.json`, mode, modules: Object.entries(counts).map(([file, unreviewed]) => ({ file, unreviewed })) });
+  const stored = { [coreBaselineName]: baselineOf({ "shared/a.mjs": 3 }), [microBaselineName]: baselineOf({ "shared/probe.mjs": 8 }) };
+  const lowered = (sets, current = name => stored[name] ?? null) => Object.fromEntries(lowerBaselines(sets, current).map(entry => [entry.name, entry.baseline.unreviewed]));
+  assert.deepEqual(lowered([scoreSet("pr", { "shared/a.mjs": 2, "shared/probe.mjs": 0 }), scoreSet("micro", { "shared/probe.mjs": 5 })]),
+    { [coreBaselineName]: { "shared/a.mjs": 2 }, [microBaselineName]: { "shared/probe.mjs": 5 } }, "each run lowers only its own mode's baseline");
+  assert.deepEqual(lowered([scoreSet("micro", { "shared/probe.mjs": 9 })]), { [microBaselineName]: { "shared/probe.mjs": 8 } }, "a micro run never raises the micro allowance or touches the core baseline");
+  assert.deepEqual(lowered([scoreSet("full", { "shared/a.mjs": 4 }), scoreSet("full", { "shared/a.mjs": 1 })]), { [coreBaselineName]: { "shared/a.mjs": 1 } }, "the lowest count across shards wins");
+  assert.deepEqual(lowered([scoreSet("micro", { "shared/probe.mjs": 6 })], () => null), { [microBaselineName]: { "shared/probe.mjs": 6 } }, "a missing baseline file bootstraps from its mode's counts");
+  assert.throws(() => lowerBaselines([scoreSet("nightly", { "shared/a.mjs": 1 })], () => null), /unknown mutation mode/);
+  assert.throws(() => lowerBaselines([scoreSet("pr", {})], () => null), /No module-scores.json with measured modules/);
   assert.notEqual(fingerprint([["package-lock.json", "one"]], []), fingerprint([["package-lock.json", "two"]], []));
   assert.notEqual(fingerprint([["loader.mjs", "one"]], []), fingerprint([["loader.mjs", "two"]], []));
   assert.notEqual(fingerprint([], ["node-a"]), fingerprint([], ["node-b"]));
@@ -274,7 +315,7 @@ function main() {
     }
   }
   if (mode === "--help") {
-    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help|--baseline-from <artifact-dir>] [--changed <base-ref>] [--shard <index>/<total>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); --shard/OM_MUTATION_SHARD partitions modules across CI shards (stable path hash for full scans, size-balanced for diff-scoped PRs); full mode reruns all mutants; micro mode exercises study-sections only. Unexempted survivors may not exceed a module's count in docs/mutation-baseline.json; --baseline-from lowers the baseline to the module-scores.json counts under an artifact directory.");
+    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help|--baseline-from <artifact-dir>] [--changed <base-ref>] [--shard <index>/<total>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); --shard/OM_MUTATION_SHARD partitions modules across CI shards (stable path hash for full scans, size-balanced for diff-scoped PRs); full mode reruns all mutants; micro mode exercises study-sections only. Unexempted survivors may not exceed a module's count in docs/mutation-baseline.json (micro mode: docs/mutation-baseline-micro.json); --baseline-from lowers each run's baseline, chosen by the mode in its plan.json, to the module-scores.json counts under an artifact directory.");
     return;
   }
   if (mode === "--self-test") return selfTest();
@@ -310,7 +351,9 @@ function main() {
     console.log(JSON.stringify(plan, null, 2));
     return;
   }
-  if (!micro) validateBaseline(readBaseline(), mutatedModules);
+  const baselineName = baselineFor(plan.mode);
+  const baseline = readBaseline(baselineName);
+  validateBaseline(baseline, mutatedModules);
   mkdirSync(output, { recursive: true });
   outsideCheckout(realpathSync(output));
   writeFileSync(path.join(output, "plan.json"), JSON.stringify(plan, null, 2) + "\n");
@@ -344,7 +387,6 @@ function main() {
     process.exitCode = result.status || 1;
     return;
   }
-  const baseline = readBaseline();
   const summary = summarize(json(path.join(output, "mutation.json")), json(manifestPath), modules, baseline);
   writeFileSync(path.join(output, "module-scores.json"), JSON.stringify(summary.modules, null, 2) + "\n");
   writeFileSync(path.join(output, "survivors.json"), JSON.stringify({ survivors: summary.survivors, unreviewed: summary.unreviewed, regressions: summary.regressions, shrinkable: summary.shrinkable, stale: summary.stale, pending: summary.pending }, null, 2) + "\n");
