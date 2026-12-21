@@ -7,7 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { infraStep, POLICY, render, softVisualFor, verdict } from "../scripts/ci-checks.mjs";
 
-const green = { "checks-shard": { result: "success" }, "bench-static": { result: "success" }, "bench-core": { result: "skipped" }, "detect-visual": { result: "success" }, "bench-visual": { result: "success" } };
+const green = { "checks-shard": { result: "success" }, "bench-static": { result: "success" }, "detect-visual": { result: "success" }, "bench-visual": { result: "success" } };
 const shard = (index, failed = [], extra = {}) => ({ shard: index, of: 3, attempt: 1, steps: 4, seconds: {}, failed, ...extra });
 const passing = [shard(1), shard(2), shard(3)];
 const drift = { command: "node tests/fold-lecture-desktop.mjs", code: 1, signal: null, notes: ["DRIFT lecture-top: drifted from baseline (mean 9.10, changed 12.0%)"] };

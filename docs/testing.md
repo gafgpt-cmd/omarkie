@@ -76,7 +76,7 @@
 - `npm run test:coverage`: c8 unit and real-desktop coverage, with per-module branch ratchets.
 - Coverage baseline updates require a successful measured run. Never invent starting percentages.
 - Renderer chunks build unminified and split onto each source's own text (`scripts/coverage-map.mjs`): exact function offsets, unrun stretches placed per source, tree-shaken code unrun. c8 gets no chunk source map.
-- `npm run test:mutation`: incremental Stryker scan; CI tier in [CI](#ci) (`bench-core`).
+- `npm run test:mutation`: incremental Stryker scan; CI tier in [CI](#ci) (`mutation-core.yml`).
 - `npm run test:mutation:full`: complete core mutation run; workflow triggers in [CI](#ci).
 - `npm run test:mutation:micro`: small mutation check while developing: `shared/study-sections.mjs` against `tests/study-sections.test.mjs` alone, its unexempted survivors capped by `docs/mutation-baseline-micro.json`.
 - Survivors (shared/ and src/) need an exact source fingerprint and an equivalence rationale.
@@ -112,8 +112,8 @@
 ## CI
 
 - Required PR jobs (`checks`): existing battery shards and strict static checks + mutation harness self-test (`bench-static`).
-- `bench-core` (8-way sharded Stryker mutation, `OM_MUTATION_SHARD=N/8`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels), with each module's unexempted survivors capped by `docs/mutation-baseline.json`; multi-day mutation runs execute locally via `scripts/mutation.mjs`.
-- Mutation runner: `bench-core` and `mutation-weekly.yml` run only on `runs-on: [self-hosted, mutation]`, the project's dedicated self-hosted CI machine.
+- `mutation-core.yml` (its own workflow, job `bench-core`: 8-way sharded Stryker mutation, `OM_MUTATION_SHARD=N/8`, outside `checks`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels), so a dispatch cannot hold `ci.yml` runs in its concurrency group, with each module's unexempted survivors capped by `docs/mutation-baseline.json`; multi-day mutation runs execute locally via `scripts/mutation.mjs`.
+- Mutation runner: `mutation-core.yml` and `mutation-weekly.yml` run only on `runs-on: [self-hosted, mutation]`, the project's dedicated self-hosted CI machine.
   - No GitHub-hosted or paid fallback: while that runner is offline, a dispatched mutation job waits in the queue, and GitHub fails it after 24 h.
   - No job container: the runner offers no container engine and runs jobs as a non-root user, so the read-only-file tests that skip as root still run.
   - The runner's job image carries Chromium's libraries but not GTK 3, which Electron's binary links even as plain Node (`tests/fold-route.test.mjs`); each mutation job installs `libgtk-3-0` when it is missing.
