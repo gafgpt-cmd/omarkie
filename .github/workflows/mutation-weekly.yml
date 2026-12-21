@@ -16,7 +16,10 @@ jobs:
     # that runner offline waits in the queue. No job container: that runner gives jobs no container engine, and it runs
     # them as a non-root user, so the read-only-file tests (skipped as root) still run.
     runs-on: [self-hosted, mutation]
-    timeout-minutes: 180
+    # One job runs every core mutant with no incremental reuse. The hosted shards of the incremental run sum to about 534 min,
+    # and the self-hosted runner runs at least 1.9x slower, so the full run is 1000 min or more. 2880 min (48 h) leaves room for the
+    # unmeasured shards and the uncached run; the self-hosted ceiling is 4320 min.
+    timeout-minutes: 2880
     env:
       TZ: UTC
     steps:
