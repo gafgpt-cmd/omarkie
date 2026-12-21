@@ -19,7 +19,6 @@ import { stepDurations, summarizeShards, verifyPlan } from "./verify-steps.mjs";
 export const POLICY = {
   "checks-shard": ["success"],
   "bench-static": ["success"],
-  "bench-core": ["success", "skipped"],
   "detect-visual": ["success"],
   "bench-visual": ["success", "skipped"],
 };

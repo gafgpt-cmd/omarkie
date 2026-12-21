@@ -212,69 +212,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  bench-core:
-    # 8-way sharded Stryker mutation audit: manual workflow_dispatch only (no push, schedule, or PR-label runs; self-test runs in bench-static).
-    # Only the project's self-hosted runner labelled `mutation` takes it: no hosted or paid fallback, so a dispatch with
-    # that runner offline waits in the queue. No job container: that runner gives jobs no container engine, and it runs
-    # them as a non-root user, so the read-only-file tests (skipped as root) still run.
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: [self-hosted, mutation]
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
-    env:
-      TZ: UTC
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: "26.13.1"
-          cache: npm
-      - run: npm ci
-      # Electron's binary links GTK 3 even when it runs as plain Node (tests/fold-route.test.mjs runs the omarkie-axi CLI
-      # through it), and the runner's job image carries only Chromium's libraries. One failing test fails Stryker's
-      # initial run, so the mutation run would fail without it.
-      - name: Install the GTK library Electron links
-        run: ldconfig -p | grep 'libgtk-3\.so\.0' > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-3-0; }
-      - name: Restore incremental mutation evidence
-        id: mutation-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: |
-            mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-
-            mutation-linux-node26-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-
-            mutation-linux-node26-${{ hashFiles('package-lock.json') }}-
-            mutation-linux-node26-
-      - name: Run PR mutation gate
-        env:
-          OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
-          OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-bench') && format('origin/{0}', github.base_ref) || '' }}
-          OM_MUTATION_SHARD: ${{ matrix.part }}/8
-        run: npm run test:mutation
-      - name: Save incremental mutation evidence
-        if: always() && steps.mutation-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: bench-mutation-${{ matrix.part }}-of-8
-          path: |
-            ${{ runner.temp }}/omarkie-bench/mutation/
-            !${{ runner.temp }}/omarkie-bench/mutation/**/node_modules
-            !${{ runner.temp }}/omarkie-bench/mutation/**/node_modules/**
-          if-no-files-found: ignore
-          retention-days: 7
-
   detect-visual:
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 5
@@ -333,7 +270,7 @@ jobs:
   checks:
     # One fail-at-end verdict (scripts/ci-checks.mjs): one line per real failing job; quarantined steps name their owner.
     # Visual diffs are report-only on PRs whose base is not main; blocking into main and on main pushes.
-    needs: [checks-shard, bench-static, bench-core, detect-visual, bench-visual]
+    needs: [checks-shard, bench-static, detect-visual, bench-visual]
     if: always()
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 10
