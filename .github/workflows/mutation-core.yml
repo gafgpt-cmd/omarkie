@@ -19,7 +19,9 @@ jobs:
     # that runner offline waits in the queue. No job container: that runner gives jobs no container engine, and it runs
     # them as a non-root user, so the read-only-file tests (skipped as root) still run.
     runs-on: [self-hosted, mutation]
-    timeout-minutes: 120
+    # Sized from the self-hosted runner, which ran shard 3 (63 min hosted) past 117 min, so at least 1.9x slower; hosted shards 7 and 8 ran
+    # 108 min or more. At 1.9x, 480 min covers a shard that takes about 250 min hosted, so a slow shard finishes, not times out.
+    timeout-minutes: 480
     strategy:
       fail-fast: false
       matrix:
