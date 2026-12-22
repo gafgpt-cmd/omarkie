@@ -42,7 +42,7 @@ const autoHints: Record<GlassLayerId, string> = {
 // The annotation part of the layer stack, top first: the Board row, manual layers, then the five automatic Glass layers.
 // Each row: eye (Alt-click shows only it), lock, opacity, count; manual rows add the pencil, rename and delete.
 // The rail rows drag to reorder; the compact chip keeps eye, lock and opacity reachable at 720 px.
-export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openBoard, saved, compact, studyCounts, onNotice }: Props) {
+export default function GlassLayers({ note, vault, glassOn, openBoard, saved, compact, studyCounts, onNotice }: Props) {
   const scope = glassScope(vault, note);
   const snapshot = useGlassLayerSnapshot(scope);
   const { layers, counts, stack, active, solo } = snapshot;
@@ -248,11 +248,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
   const frontBadge = front && <output className="glass-front-layer" data-front-layer aria-live="polite">{t("Front layer: {{layer}}", { layer: front })}</output>;
 
   if (!note) return null;
-  if (!glassOn) return <section className="glass-layers" aria-label={t("Glass layers")}>
-    {onToggleGlass ? <button type="button" className="glass-layers-open" data-glass-open-button onClick={onToggleGlass}>
-      <span>{t("Open Glass toolbar")}</span><kbd aria-hidden="true">G</kbd>
-    </button> : <p className="glass-layers-empty">{t("Glass is off. Press G to show glass, then its layers.")}</p>}
-  </section>;
+  if (!glassOn) return null;
 
   const total = (id: string) => (counts[id] ?? 0) + (validGlassLayer(id) ? studyCounts[id] ?? 0 : 0);
   const why = !saved ? t("Save the note to change its layers.") : "";

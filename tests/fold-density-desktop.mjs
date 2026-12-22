@@ -284,7 +284,7 @@ try {
 
           const clipped = await study.locator("button[data-fact] .fold-estudio-fact-text").evaluateAll(nodes => {
             const preview = nodes.find(node => node.scrollHeight > node.clientHeight && getComputedStyle(node).overflow === "hidden");
-            return preview && { id: preview.closest("button").dataset.fact, text: preview.textContent, height: preview.clientHeight };
+            return preview && { id: preview.closest("button").dataset.fact, text: preview.textContent };
           });
           if (clipped) {
             const trigger = study.locator(`[data-fact="${clipped.id}"]`);
@@ -292,7 +292,8 @@ try {
             await trigger.press("Enter");
             await expect(trigger).toHaveAttribute("aria-expanded", "true");
             await expect(preview).toHaveText(clipped.text);
-            await expect.poll(() => preview.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThan(clipped.height);
+            // Open, the line may also get wider, so its text can fit without growing taller: what counts is that none stays cut.
+            await expect.poll(() => preview.evaluate(node => getComputedStyle(node).overflow === "hidden" && node.scrollHeight > node.clientHeight)).toBe(false);
             await expect(trigger.locator("..").getByRole("group", { name: t("Evidence"), exact: true })).toBeVisible();
             await trigger.press("Escape");
             await expect(trigger).toBeFocused();

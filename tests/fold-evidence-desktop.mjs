@@ -247,10 +247,12 @@ try {
   await lensScroller.evaluate(element => { element.style.overflowAnchor = "none"; });
   await definitionUnit.evaluate(element => { element.style.display = "none"; });
   // A frame must lay out the hidden line, or the observer never sees a size change to follow when it comes back.
-  await settle(page);
+  // A hidden window may draw none on its own: a screenshot makes it draw one.
+  await page.screenshot();
   await page.keyboard.down("Alt");
   await expect(lens(page).filter({ hasText: definition })).toHaveCount(0);
   await definitionUnit.evaluate(element => { element.style.display = ""; });
+  await page.screenshot();
   await expect(lens(page)).toContainText(definition);
   await page.keyboard.up("Alt");
   await expect(lens(page)).toHaveCount(0);

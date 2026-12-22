@@ -130,7 +130,7 @@ try {
     await expect(row).toContainText(name);
     await expect(row.locator("small")).toHaveText(count);
   }
-  await expect(rail.getByRole("heading", { name: "Study sheets", exact: true })).toBeVisible();
+  await expect(rail.getByRole("button", { name: "Study sheets", exact: true })).toBeVisible();
 
   // Eye: the notes layer disappears, then comes back.
   const note = page.locator(".glass-note").first();
@@ -192,14 +192,10 @@ try {
   await expect(sheet).toHaveAttribute("aria-pressed", "false");
   await sheet.click();
   await expect(sheet).toHaveAttribute("aria-pressed", "true");
-  // A sheet name too long for its chip ends in "…"; the chip itself never cuts it bare.
-  const sheetChips = await page.evaluate(() => [...document.querySelectorAll(".layers-rail .study-sheet-list .study-sheet")].map(button => {
-    const name = button.querySelector(".study-sheet-name");
-    return { text: button.textContent, bare: button.scrollWidth > button.clientWidth + 1,
-      cut: !!name && name.scrollWidth > name.clientWidth + 1, ellipsis: !!name && getComputedStyle(name).textOverflow === "ellipsis" };
-  }));
-  assert.ok(sheetChips.some(chip => chip.cut || chip.bare), `a long sheet name is cut in this rail (${JSON.stringify(sheetChips)})`);
-  for (const chip of sheetChips) assert.ok(!chip.bare && (!chip.cut || chip.ellipsis), `${chip.text}: a cut sheet name ends in "…" (${JSON.stringify(chip)})`);
+  // A sheet name too long for its row wraps: no row cuts its name.
+  const sheetRows = await page.evaluate(() => [...document.querySelectorAll(".layers-rail .study-sheet-list .study-sheet")].map(button => ({
+    text: button.textContent, cut: [button, ...button.querySelectorAll(".study-sheet-name")].some(element => element.scrollWidth > element.clientWidth + 1) })));
+  assert.ok(sheetRows.length && sheetRows.every(row => !row.cut), `every sheet name is whole (${JSON.stringify(sheetRows)})`);
 
   await theme(page, "omarchy-light");
   await resize(app, page, 720);

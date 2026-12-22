@@ -11,11 +11,14 @@ import {
   Moon,
   Sun,
   History,
+  FoldHorizontal,
+  UnfoldHorizontal,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { commandKey, commandsByAction, shortcutLabel } from "../commands";
 import { MenuBar } from "./MenuBar";
 import { t } from "../i18n";
+import "./page-only.css";
 // A bottom-bar panel: `reason` keeps the button visible but inert and says why it cannot open.
 // A docked panel sits beside the page, so its button toggles it rather than opening a dialog.
 interface Panel { open: boolean; show(): void; reason?: string; docked?: boolean }
@@ -78,6 +81,11 @@ export function Toolbar(props: Props) {
             <Layers size={15} /><span className="toolbar-label">{t("Learning mode")}</span>
           </button>
         </div>}
+        <button type="button" className="reading-layers-toggle page-only-toggle" data-testid="page-only-toggle" aria-label={t("Page only")}
+          title={props.checked?.["page-only"] ? t("Show everything · Esc") : tip(t("Page only"), "page-only", view)}
+          aria-pressed={!!props.checked?.["page-only"]} aria-disabled={props.disabled || undefined} aria-description={view}
+          onClick={() => { if (!props.disabled) props.command("page-only"); }}>
+          {props.checked?.["page-only"] ? <FoldHorizontal size={15} /> : <UnfoldHorizontal size={15} />}<span className="toolbar-label">{t("Page only")}</span></button>
       </header>
       {props.children}
       {/* One job per button, grouped by purpose. Every command lives in the menu bar; this bar never repeats it as a menu. */}

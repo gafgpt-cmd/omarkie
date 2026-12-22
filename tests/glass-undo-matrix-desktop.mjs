@@ -252,7 +252,9 @@ page.on("pageerror", error => errors.push(error.message));try {
   const beforePreset = await depth(page);
   await presets.locator('[data-preset="clean"]').click();
   await expect(page.locator(".glass-layer")).toHaveCount(0);
-  await presets.locator('[data-preset="annotate"]').click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".app-shell.page-only")).toHaveCount(0);
+  if (await page.locator(".glass-layer").getAttribute("data-glass").catch(() => null) !== "on") await presets.locator('[data-preset="annotate"]').click();
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   const afterPreset = await depth(page);
   await releaseFocus(page);

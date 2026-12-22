@@ -3,6 +3,8 @@ import { host } from "../host";
 import { t } from "../i18n";
 import type { TutorReceipt } from "../types";
 import type { LiveTutor } from "./tutor-live";
+import { goTo } from "./HelpButton";
+import { agentSetup } from "../help/help-topics";
 import "./tutor-connection.css";
 
 export function TutorConnection({ live }: { live: LiveTutor }) {
@@ -39,9 +41,7 @@ export function TutorConnection({ live }: { live: LiveTutor }) {
   }
 
   return <>
-    <div aria-live="polite">{vault ? (owner ? t("Connected: {{agent}}", { agent: owner })
-      : t("No local agent is connected yet. Your question waits here until one picks it up."))
-      : vault === null ? t("The Tutor bridge is not available.") : t("Opening the local agent connection…")}</div>
+    <AgentState live={live} />
     {vault && !owner && <div className="tutor-agent-picker" role="group" aria-label={t("Choose a local CLI agent")}>
       {agents === undefined
         ? <p className="tutor-agent-hint">{t("Checking installed CLI agents…")}</p>
@@ -64,6 +64,20 @@ export function TutorConnection({ live }: { live: LiveTutor }) {
       <button type="button" onClick={() => void copy()}>{t("Copy connection instructions")}</button>
       <span aria-live="polite">{feedback}</span>
     </div>}
+  </>;
+}
+
+function AgentState({ live: { connectionVault: vault, owner } }: { live: LiveTutor }) {
+  return <div aria-live="polite">{vault ? (owner ? t("Connected: {{agent}}", { agent: owner })
+    : t("No local agent is connected yet. Your question waits here until one picks it up."))
+    : vault === null ? t("The Tutor bridge is not available.") : t("Opening the local agent connection…")}</div>;
+}
+
+export function TutorAgent({ live }: { live: LiveTutor }) {
+  return <>
+    <AgentState live={live} />
+    {live.connectionVault && <button type="button" className="tutor-agent-setup" data-agent-setup onClick={() => void goTo(agentSetup)}>
+      {t(live.owner ? "Agent settings…" : "Set up local agent…")}</button>}
   </>;
 }
 

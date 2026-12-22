@@ -3,7 +3,6 @@
   "Ask AI": "Întreabă AI",
   "Ask AI: summarize the selection, or the whole note": "Întreabă AI: rezumă selecția sau toată nota",
   "Asking {{agent}} for a summary…": "Cerem un rezumat de la {{agent}}…",
-  "Connect an AI agent first: Ask opens the Tutor setup.": "Conectează mai întâi un agent AI: Întreabă deschide configurarea Tutorelui.",
   "Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.": "Nu e nimic selectat. Textul notei merge la {{agent}}, agentul AI conectat.",
   "Save the note inside the open folder to use AI.": "Salvează nota în dosarul deschis ca să folosești AI.",
   "Summarize": "Rezumă",

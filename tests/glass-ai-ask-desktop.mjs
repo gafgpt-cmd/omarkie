@@ -11,7 +11,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
-// Glass tray "Ask AI": no agent = a setup hint and the Tutor panel, never silence.
+// Glass tray "Ask AI": no agent = a setup hint and the agent settings, never silence.
 // A stub local agent (omarkie-axi poll/reply, no network) answers; the summary lands as an AI card
 // beside the selection, or pinned to the top for the whole note. Undo/redo, the AI cards layer eye, reopen.
 if (process.platform === "win32") process.exit(0);
@@ -53,16 +53,15 @@ async function open() {
     if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
   }
   await expect(rich()).toHaveAttribute("contenteditable", "false");
-  const opener = page.locator("[data-glass-open-button]").first();
-  await expect(tray().or(opener)).toBeVisible();
-  if (!await tray().isVisible()) await opener.click();
+  const toggle = page.locator("[data-glass-toggle]:visible").first();
+  await expect(toggle).toBeVisible();
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
   await expect(tray()).toBeVisible();
 }
 const rich = () => page.locator(".document-editor:not([hidden]) .rich-document");
 const tray = () => page.locator("[data-glass-tray]");
 const ask = () => tray().locator("[data-glass-ask]");
 const saved = () => page.getByText("Added the summary as an AI card.", { exact: true });
-const panel = () => page.getByRole("complementary", { name: "Tutor" });
 const rail = () => page.getByRole("region", { name: "Layers", exact: true });
 const aiCards = async () => (await page.evaluate(() => window.desktop.glass({ note: "renal.md", action: "list" }))).value.magnets
   .filter(magnet => !magnet.deleted && magnet.kind === "card" && magnet.fields?.card === "ai");
@@ -93,14 +92,15 @@ async function answer(text, run) {
 try {
   await open();
 
-  // No agent: Ask says what it needs and opens the Tutor setup, never a silent no-op.
+  // No agent: Ask says what it needs and opens the agent settings, never a silent no-op.
   await expect(ask()).toHaveAttribute("data-glass-ask-setup", "true");
   await expect(ask()).toHaveAttribute("title", /Connect an AI agent first/);
   await ask().click();
-  await expect(page.getByText("Connect an AI agent first: Ask opens the Tutor setup.")).toBeVisible();
-  await expect(panel()).toBeVisible();
-  await panel().getByRole("button", { name: "Close Tutor", exact: true }).click();
-  await expect(panel()).toBeHidden();
+  await expect(page.getByText("Connect an AI agent first: Ask opens its settings.")).toBeVisible();
+  const preferences = page.getByRole("dialog", { name: "Preferences", exact: true });
+  await expect(preferences.getByRole("group", { name: "Local agent", exact: true })).toBeInViewport();
+  await preferences.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(preferences).toHaveCount(0);
   assert.equal((await aiCards()).length, 0);
 
   // Selection: the agent gets the selected words, the card lands beside that paragraph.

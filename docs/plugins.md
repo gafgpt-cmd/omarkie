@@ -22,7 +22,7 @@ Electron commits plugin settings before quitting. Existing browser-stored settin
 | Image viewer | `image_viewer/index.js` | Click an image for a full-window original; wheel or +/− zoom, arrows or drag pan, 0 fit, 1 original size, Escape close | Mod+Alt+V |
 | Resize images | `resize_image.js` | Hover, then drag the corner handle; one undoable edit; Escape cancels; Markdown, HTML and wiki syntax retained | — |
 | Fold tables | `collapse_table.js` | Header button hides rows; session state survives block replacement; source and exports stay complete | — |
-| Editor width slider | `editor_width_slider.js` | Saved column width, shared with Preferences; Toggle effect hides the control | — |
+| Editor width slider | `editor_width_slider.js` | Saved column width in the bottom bar, shared with Preferences; Toggle effect hides the control | — |
 | Slash commands | `slash_commands.js` | Type `/` in an empty paragraph; prefix filtering, arrows, Enter, Escape; undoable snippets, no evaluated code | — |
 | Right outline | `right_outline/index.js` | Full-document headings, nested folding and navigation; files remain left; source and rich modes | — |
 

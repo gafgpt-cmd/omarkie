@@ -1,7 +1,7 @@
 import type { FoldStop } from "./fold/stops";
 
 // A saved workspace: the Custom mix of Fold, study sheets, Glass and its layers, kept under a name on digit 4 to 9.
-// Digits 1 to 3 are the built-in presets (Clean reader, Study, Annotate).
+// Digits 1 to 3 are the built-in presets (Page only, Study, Annotate).
 export interface Workspace {
   name: string;
   fold: { open: boolean; stop: FoldStop | null };

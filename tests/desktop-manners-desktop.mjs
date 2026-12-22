@@ -237,7 +237,7 @@ try {
   await expect(saveDialog.locator("[data-workspace-slot]")).toHaveValue("4");
   await saveDialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(saveDialog).toHaveCount(0);
-  await expect(rail.locator('[data-workspace="4"]')).toHaveText("Exam week");
+  await expect(rail.locator('[data-workspace="4"] .rail-label')).toHaveText("Exam week");
   // Change everything: all layers, every sheet, Fold on at another level.
   await page.keyboard.press("Alt+BracketLeft");
   await expect(rail.locator("li.glass-layer-row[data-front]")).toHaveCount(0);
@@ -256,7 +256,10 @@ try {
   await expect(rail.locator(`li.glass-layer-row[data-glass-layer-row="${layerSolo}"]`)).toHaveAttribute("data-front");
   await expect(rail.locator('[data-preset="clean"]')).toBeEnabled();
   await page.keyboard.press("Control+Alt+1");
-  await expect(rail.locator('[data-preset="clean"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".app-shell.page-only")).toHaveCount(1);
+  await expect(page.locator(".sidebar")).toBeHidden();
+  await page.keyboard.press("Control+Alt+1");
+  await expect(page.locator(".app-shell.page-only")).toHaveCount(0);
   await expect(rail.locator('[data-preset="study"]')).toBeEnabled();
   await page.keyboard.press("Control+Alt+2");
   await expect(rail.locator('[data-preset="study"]')).toHaveAttribute("aria-pressed", "true");
@@ -266,7 +269,7 @@ try {
   await page.keyboard.press("Control+Alt+4");
   await expect(rail.locator(`li.glass-layer-row[data-glass-layer-row="${layerSolo}"]`)).toHaveAttribute("data-front");
   await page.keyboard.press("Alt+BracketLeft");
-  passed.push("workspace \"Exam week\" on 4 restores Fold, sheets, layers and Glass; Clean reader, Study, Annotate stay on 1 to 3");
+  passed.push("workspace \"Exam week\" on 4 restores Fold, sheets, layers and Glass; Page only, Study, Annotate stay on 1 to 3");
 
   // Side tile: one tile beside the page swaps second note, board, Tutor and timeline by key, and sizes by key.
   await tray.locator("[data-glass-media]").click();

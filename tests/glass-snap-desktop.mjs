@@ -306,7 +306,8 @@ try {
 
   // 7. Grid off means free pixels; 16 and 8 round to their own steps.
   const desk = await columnBox(page);
-  const odd = 83;
+  // Off every grid, clear of the column-gap guide, and far enough from the page edge that the edge does not hold the note back.
+  const odd = 19;
   await page.keyboard.press("Escape");
   await openGrid(page);
   await gridPalette.locator('[data-grid-size="off"]').click();
@@ -320,7 +321,8 @@ try {
   assert.ok(near(free.x, freeWanted, 1), `grid off keeps the hand's odd offset (${free.x} vs ${freeWanted})`);
   await gridPalette.locator('[data-grid-size="16"]').click();
   await expect(glassOf(page)).toHaveAttribute("data-grid", "16");
-  await dragTo(page, noteB, (await noteB.boundingBox()).x + 3, (await noteB.boundingBox()).y);
+  // Under five pixels is a click, not a drag: go far enough that the grid has to answer.
+  await dragTo(page, noteB, (await noteB.boundingBox()).x - 11, (await noteB.boundingBox()).y);
   await drop(page);
   await saved(page);
   fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", "m-note-b"));

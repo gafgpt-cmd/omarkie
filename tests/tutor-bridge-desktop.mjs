@@ -117,13 +117,18 @@ try {
   // Q9: plain words while no agent listens, no ring around the panel, and no two buttons share a name.
   await expect(panel).toContainText("No local agent is connected yet.");
   await expect(panel).not.toContainText("omarkie-axi");
-  const picker = panel.getByRole("group", { name: "Choose a local CLI agent" });
+  const preferences = page.getByRole("dialog", { name: "Preferences", exact: true });
+  const openSetup = name => button(panel, name).click();
+  const closeSetup = async () => { await button(preferences, "Done").click(); await expect(preferences).toHaveCount(0); };
+  await openSetup("Set up local agent…");
+  const picker = preferences.getByRole("group", { name: "Choose a local CLI agent" });
   await expect(picker).toContainText("Choose an installed CLI agent to listen for study questions:");
   await expect(button(picker, "Claude Code")).toBeVisible();
   await expect(button(picker, "Codex")).toBeVisible();
-  const copy = button(panel, "Copy connection instructions");
+  const copy = button(preferences, "Copy connection instructions");
   await copy.click();
-  await expect(panel).toContainText("Paste the instructions into your existing agent.");
+  await expect(preferences).toContainText("Paste the instructions into your existing agent.");
+  await closeSetup();
   const instructions = await app.evaluate(({ clipboard }) => clipboard.readText());
   const [bin, ...argv] = JSON.parse(instructions.split("\n")[1]);
   assert.equal(bin, "omarkie-axi");
@@ -143,7 +148,7 @@ try {
   });
   const idle = run(argv);
   await expect(panel.getByText("Connected: Local agent", { exact: true })).toBeVisible();
-  await expect(picker).toHaveCount(0);
+  await expect(button(panel, "Agent settings…")).toBeVisible();
   await snapshot("cold-connected");
   await app.evaluate(() => {
     const idleSocket = globalThis.__omarkieIdleSocket;
@@ -153,7 +158,7 @@ try {
   });
   assert.deepEqual(await idle, { status: 0, output: { app: "running", asks: [] } });
   await expect(panel).toContainText("No local agent is connected yet.");
-  await expect(button(picker, "Claude Code")).toBeVisible();
+  await expect(button(panel, "Set up local agent…")).toBeVisible();
   assert.equal(await panel.evaluate(node => { node.focus(); return getComputedStyle(node).outlineStyle; }), "none");
   await button(panel, "Quiz me").click();
   await expect(panel.getByRole("button", { name: "Quiz me", exact: true })).toHaveCount(1);
@@ -287,15 +292,19 @@ try {
   await expect(panel).toContainText("No local agent is connected yet.");
   await expect(panel).not.toContainText("Old vault agent");
   await expect(panel).not.toContainText("Then compare adjacent lines.");
+  await openSetup("Set up local agent…");
   await copy.click();
+  await expect(preferences).toContainText("Paste the instructions into your existing agent.");
   assert.equal(JSON.parse((await app.evaluate(({ clipboard }) => clipboard.readText())).split("\n")[1])[3], other);
   assert.deepEqual((await run(["poll"], other)).output, { app: "running", asks: [] });
   // Launch an installed CLI agent directly from the picker, receive a live answer, then disconnect cleanly.
   await expect(button(picker, "Claude Code")).toBeVisible();
   await button(picker, "Claude Code").click();
-  await expect(panel.getByText("Connected: Claude Code", { exact: true })).toBeVisible();
+  await expect(preferences.getByText("Connected: Claude Code", { exact: true })).toBeVisible();
   await expect(picker).toHaveCount(0);
-  await expect(button(panel, "Disconnect agent")).toBeVisible();
+  await expect(button(preferences, "Disconnect agent")).toBeVisible();
+  await closeSetup();
+  await expect(panel.getByText("Connected: Claude Code", { exact: true })).toBeVisible();
   await newQuestion.fill("What lies between the island and sea?");
   await button(panel, "Send question").click();
   await expect(panel.getByRole("region", { name: "Tutor answer" })).toContainText("Managed Claude reply: What lies between the island and sea?");
@@ -310,14 +319,16 @@ try {
   await page.keyboard.press("Alt+Enter");
   await button(page.getByRole("group", { name: "Selection actions" }), "Ask Tutor").click();
   await expect(panel.getByText("Connected: Claude Code", { exact: true })).toBeVisible();
-  await expect(picker).toHaveCount(0);
+  await expect(button(panel, "Agent settings…")).toBeVisible();
   await newQuestion.fill("What encloses a bay?");
   await button(panel, "Send question").click();
   await expect(panel.getByRole("region", { name: "Tutor answer" })).toContainText("Managed Claude reply: What encloses a bay?");
   await expect(panel.getByRole("status")).toHaveText("Agent replied");
-  await button(panel, "Disconnect agent").click();
-  await expect(panel).toContainText("No local agent is connected yet.");
+  await openSetup("Agent settings…");
+  await button(preferences, "Disconnect agent").click();
   await expect(button(picker, "Claude Code")).toBeVisible();
+  await closeSetup();
+  await expect(panel).toContainText("No local agent is connected yet.");
   await toggle.click();
   await expect(panel).toHaveCount(0);
   const otherPlace = endpoint(other);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Repeat2 } from "lucide-react";
 import SrsPanel from "./SrsPanel";
 import { t } from "../i18n";
 import type { SrsCard } from "../glass/srs-model";
@@ -41,9 +42,9 @@ export default function StudyQueue({ note, openSource }: { note?: string; openSo
 
   if (!note) return null;
   return <>
-    <button type="button" className="study-due" data-srs-open data-srs-count={count} data-srs-total={total} data-due-ready={count > 0 || undefined}
+    <button type="button" className="study-due rail-row" data-srs-open data-srs-count={count} data-srs-total={total} data-due-ready={count > 0 || undefined}
       title={t("Spaced repetition: due cards in this vault")} onClick={() => setOpen(true)}>
-      {t("Review")} <strong>{count}</strong> {t("due", { count })}{total ? <small> / {total}</small> : null}
+      <Repeat2 size={14} aria-hidden="true" /><span className="rail-label">{t("Review")} <strong>{count}</strong> {t("due", { count })}</span>{total ? <small> / {total}</small> : null}
     </button>
     {open && <SrsPanel openSource={openSource} close={() => { setOpen(false); void refresh(); }} />}
   </>;

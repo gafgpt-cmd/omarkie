@@ -12,7 +12,7 @@ import { PayloadNotice, payloadConnection, renderPayload, renderPayloadInline, v
 import { useRightPanel } from "./right-panel";
 import { renderTutorAnswer } from "./tutor-citations";
 import type { LiveTutor } from "./tutor-live";
-import { TutorConnection, TutorReceiptStatus } from "./TutorConnection";
+import { TutorAgent, TutorReceiptStatus } from "./TutorConnection";
 import { tutorLabels, tutorReply, type TutorDraft, type TutorReply, type TutorVerb } from "./tutor-verbs";
 import { newStudyRun, runStudyUp, studyUpReady } from "../glass/study-up";
 import "./payload.css";
@@ -121,7 +121,7 @@ export default function TutorCurtain({ target, studyTarget, draft, preferences, 
       </div>}
       {localRoute ? <div id="payload-send-notice" className="payload-notice">
         <p>{t("Only the selected paragraph and question go to the local agent. Nothing is sent to Payload.")}</p>
-        {live && <TutorConnection live={live} />}
+        {live && <TutorAgent live={live} />}
       </div> : <PayloadNotice origin={connection?.confirmedOrigin} paragraph configure={configure} />}
       {sourcePreview ? <details className="tutor-source"><RenderedHtml as="summary" html={sourcePreview.quote} />
         <RenderedHtml html={sourcePreview.text} /></details> : <p>{t("Select text in a paragraph to ask the Tutor.")}</p>}

@@ -103,7 +103,7 @@ async function editing(kind, folderOf) {
   // Learning mode on: the note gets its layers however it was opened, and an edit command acts.
   await learning().click();
   await expect(learning()).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".study-rail .study-sheet-heading")).toBeVisible();
+  await expect(page.locator(".study-rail .rail-learning-open")).toBeVisible();
   await expect(page.getByText(/open a folder/i)).toHaveCount(0);
   pass("layers", "Learning rail shows the study sheets; no folder prompt anywhere");
   await paragraph(0).getByText("heart", { exact: false }).dblclick();
@@ -194,11 +194,15 @@ async function editing(kind, folderOf) {
   // Presets: one click sets Fold, study sheets and Glass together; each changes the page.
   const preset = name => rail.locator(`[data-preset="${name}"]`);
   await preset("clean").click();
-  await expect(preset("clean")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".app-shell.page-only")).toHaveCount(1);
+  await expect(page.locator(".sidebar")).toBeHidden();
   await expect(page.locator("[data-glass-tray]")).toHaveCount(0);
   await expect(page.locator(".fold-document")).toHaveCount(0);
   await expect(page.locator(".toolbar .toolbar-fold")).toHaveCount(0);
   await shot("preset-clean");
+  await page.getByTestId("page-only-toggle").click();
+  await expect(page.locator(".app-shell.page-only")).toHaveCount(0);
+  await expect(page.locator(".sidebar")).toBeVisible();
   await preset("study").click();
   await expect(page.locator(".toolbar .toolbar-fold")).toBeVisible();
   await expect(preset("clean")).toHaveAttribute("aria-pressed", "false");
@@ -209,7 +213,7 @@ async function editing(kind, folderOf) {
   await expect(page.locator("[data-glass-tray]")).toBeVisible();
   await expect(page.locator(".glass-ink path:visible")).toHaveCount(1);
   await shot("preset-annotate");
-  pass("presets", "Clean reader hides Fold and Glass, Study folds the note, Annotate brings the Glass tray and ink back");
+  pass("presets", "Page only hides both bars, Fold and Glass, Study folds the note, Annotate brings the Glass tray and ink back");
 
   // Alt-held lenses: the menu bar or the compositor can swallow Alt's keyup, so a circle must not outlive the held key.
   const lostAltKeyup = async (at, ring) => {

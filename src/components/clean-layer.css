@@ -21,7 +21,6 @@
 .clean-layer-scroll {
   overflow: auto;
   flex: 1;
-  margin-block-end: calc(var(--statusbar-line-height) + var(--statusbar-bottom));
 }
 .clean-layer-notice { margin: 10px 16px; }
 .clean-layer-changes {

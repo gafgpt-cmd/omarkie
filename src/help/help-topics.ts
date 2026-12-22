@@ -35,10 +35,12 @@ export const sectionTitle = (id: string) => ({
 
 export const whoLabel = (who: Who) => ({ you: t("You do"), ai: t("AI does"), both: t("Both"), app: t("App does") })[who];
 
+// Agent setup lives in Preferences: every "set up" door opens it there.
+export const agentSetup: HelpGoto = { label: "Local agent", command: "preferences", path: ["[data-agent-settings]"] };
 
 export function helpTopics(): readonly HelpTopic[] {
   const agent = t("Needs a connected agent. With none, nothing is sent and nothing happens.");
-  const tutorSetup: HelpGoto = { label: t("Tutor setup"), path: [".tutor-toggle", ".tutor-agent-picker"] };
+  const tutorSetup: HelpGoto = { ...agentSetup, label: t("Tutor setup") };
   const cards: HelpGoto = { label: t("Generate questions"), path: ["[data-open-cards]", "[data-generate-questions]"] };
   const sheets: HelpGoto = { label: t("Study sheets"), path: [".rail-learning-open"] };
   const glass: HelpGoto = { label: t("Glass"), path: ["[data-glass-toggle]"] };
@@ -57,7 +59,7 @@ export function helpTopics(): readonly HelpTopic[] {
       needs: t("Needs a text selection.") },
     { id: "capture", section: "learning", feature: t("Capture"), open: `${t("选区操作")} → ${t("Capture")}`, who: "you", detail: t("One click creates a highlight that is also a flashcard in your spaced-repetition queue."),
       needs: t("Needs a text selection.") },
-    { id: "sheets", section: "learning", feature: t("Study sheets"), open: `${t("Left rail")} → ${t("Study sheets")}`, who: "you", detail: t("Toggle study overlays on or off; Alt-click any sheet to solo it, or hold Peek to view the clean page."),
+    { id: "sheets", section: "learning", feature: t("Study sheets"), open: `${t("Left rail")} → ${t("Study sheets")}`, who: "you", detail: t("Toggle study overlays on or off; Alt-click any sheet to solo it, or hold the ` key to see the page without them."),
       needs: t("Needs marks of that sheet."), goto: sheets },
     { id: "incremental", section: "learning", feature: t("Incremental reading"), open: `${t("Left rail")} → ${t("Practice")}`, who: "you", detail: t("Read a long note a slice a day; the queue remembers where you stopped."),
       needs: t("Needs a saved note in a folder.") },
