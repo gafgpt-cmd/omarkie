@@ -54,6 +54,9 @@ export default {
     forceBail: true,
   },
   coverageAnalysis: "perTest",
+  // Minutes. The initial run takes about 2-3 min on an idle machine; on a loaded one it passed Stryker's
+  // 5-minute default and failed the whole run with "Initial test run timed out!". 30 leaves 10x headroom.
+  dryRunTimeoutMinutes: 30,
   concurrency,
   testRunnerNodeArgs: ["--max-old-space-size=256"],
   cleanTempDir: false,

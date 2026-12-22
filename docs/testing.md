@@ -80,6 +80,7 @@
 - `npm run test:mutation`: incremental Stryker scan; CI tier in [CI](#ci) (`mutation-core.yml`).
 - `npm run test:mutation:full`: complete core mutation run; workflow triggers in [CI](#ci).
 - `npm run test:mutation:micro`: small mutation check while developing: `shared/study-sections.mjs` against `tests/study-sections.test.mjs` alone, its unexempted survivors capped by `docs/mutation-baseline-micro.json`.
+- Stryker's initial test run may take 30 min (`dryRunTimeoutMinutes` in `scripts/stryker.config.mjs`), not Stryker's 5-min default: it takes about 2-3 min on an idle machine, and on a loaded one it passed 5 min and failed the run with `Initial test run timed out!`.
 - Survivors (shared/ and src/) need an exact source fingerprint and an equivalence rationale.
 - `npm run test:regressions`: named consumer assertions must fail on the real pre-fix parent and pass after the fix.
 - Every fix in `tests/regression-manifest.json` names commits that are in main, or adds `"pr": <number>` for the pull request whose head keeps them after a squash merge. `node scripts/regression-proof.mjs --check-refs` checks this offline and reports `degraded` for what the checkout cannot prove; `--check-refs --remote` checks against GitHub; `--fetch-refs` fetches the named history before a run.
