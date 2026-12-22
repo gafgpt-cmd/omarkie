@@ -426,6 +426,12 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const handleExplodeKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"],dialog')) return;
+    // The view answers its own Esc; this one is for focus left on the page or a sidebar behind it.
+    if (event.key === "Escape" && exploded !== undefined && !openDialog()) {
+      event.preventDefault();
+      closeExplode();
+      return;
+    }
     if (event.key.toLowerCase() !== "x") return;
     if (picking || selection || exploded !== undefined || fold.open || cleanVisible || cards || !context || openDialog()) return;
     event.preventDefault();
