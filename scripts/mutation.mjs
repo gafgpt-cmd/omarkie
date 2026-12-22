@@ -260,6 +260,8 @@ function selfTest() {
   assert.throws(() => outsideCheckout(path.dirname(root)));
   assert.ok(Number.isInteger(config.concurrency) && config.concurrency >= 1 && config.concurrency <= 4);
   assert.equal(config.coverageAnalysis, "perTest");
+  const strykerDryRunDefault = json(path.join(root, "node_modules/@stryker-mutator/core/schema/stryker-schema.json")).properties.dryRunTimeoutMinutes.default;
+  assert(config.dryRunTimeoutMinutes > strykerDryRunDefault, `The initial test run needs more than Stryker's ${strykerDryRunDefault}-minute default: on a loaded machine it timed out there`);
   assert.equal(config.cleanTempDir, false);
   assert.deepEqual(config.reporters, ["clear-text", "json"]);
   assert.deepEqual(parseShard("2/4"), { index: 2, total: 4 });
