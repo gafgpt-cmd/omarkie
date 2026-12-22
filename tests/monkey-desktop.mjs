@@ -224,10 +224,19 @@ async function switchTo(page, shownCheck, what) {
   }
   throw new Error(`the ${what} view did not open to read the editor text`);
 }
+// The explode view keeps undo and the source switch off the note behind it, so the oracle closes it as a reader would.
+// Focus goes to the view first: an Esc typed in a text field elsewhere belongs to that field.
+async function closeExplode(page) {
+  if (!await page.evaluate(() => { const view = document.querySelector(".explode-view"); view?.focus(); return Boolean(view); })) return;
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".explode-view"), null, { timeout: 5_000 })
+    .catch(() => { throw new Error("Esc did not close the explode view"); });
+}
 async function editorText(page) {
   // CodeMirror loads on demand: a note just opened may show neither surface yet.
   await page.waitForFunction(() => Boolean(document.querySelector(".document-editor:not([hidden]) .source-surface .cm-content")?.checkVisibility()
     || document.querySelector(".document-editor:not([hidden]) .rich-document")?.checkVisibility()), null, { timeout: 15_000 });
+  await closeExplode(page);
   const text = await page.evaluate(sourceText);
   if (text !== null) return text;
   await switchTo(page, sourceShown, "source");
@@ -322,6 +331,7 @@ async function savedMatches(app, page, file) {
 
 // Ctrl+Z until the editor stops changing; the cap only ends a loop that never settles.
 async function undoAll(page) {
+  await closeExplode(page);
   let last = await page.evaluate(shown), still = 0, presses = 0;
   for (const cap = 60 + edits * 20; presses < cap && still < 8; presses++) {
     await focusEditor(page);
@@ -423,7 +433,8 @@ async function run(mode) {
   let shrinkUntil = Infinity, runs = 0;
   const property = fc.asyncProperty(input, async value => {
     // Shrinking relaunches the app per try; past the time box, every further try counts as passing.
-    if (runs++ && Date.now() > shrinkUntil) return true;
+    // Once a shrunk MONKEY_PATH passes, fast-check goes on to every sibling of it: a replay is only its own steps.
+    if (runs++ && (replayPath || Date.now() > shrinkUntil)) return true;
     try { await trial(mode, value); }
     catch (error) {
       if (shrinkUntil === Infinity) shrinkUntil = Date.now() + shrinkSeconds * 1000;
