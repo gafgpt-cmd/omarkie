@@ -1286,6 +1286,8 @@ test("swap", async ({}, info) => twice(info, async () => {
     await page.locator("[data-glass-undo]").click();
     await expect.poll(() => readFile(path.join(folder, note), "utf8")).toBe(source);
     await expect(page.locator("[data-glass-redo]")).toBeEnabled();
+    // The bench container has no Trash, so this Undo always ends with a notice. It renders after Redo turns on: wait for it, then for it to leave.
+    await expect(page.locator(".glass-notice")).toBeVisible();
     await expect(page.locator(".glass-notice")).toHaveCount(0, { timeout: 10_000 });
     await openSwap();
     await panel.locator("[data-swap-never-online]").check();
