@@ -110,6 +110,11 @@
 - Dependency audit findings outside the lint ratchet's recorded counts fail the gate. Push to main and nightly judge the whole lock file.
   - PR CI audits the base too, from its `package.json`, `package-lock.json`, `.npmrc` and suppressions, and fails only on findings the PR adds. An advisory published against what main already locks fails main's runs, not every open PR.
   - A base that cannot be audited adds `npm.base-audit-error`, and the PR is judged on its own findings.
+- [Dependency updates](../.github/workflows/renovate.yml) run [Renovate](../.github/renovate.json5) on the mutation runner (see [CI](#ci)), hourly from 00:17 to 03:17 UTC; a mutation job holding that runner delays it.
+  - It opens a fix PR for an npm advisory against a direct dependency, and one lock file refresh a night (npm `--before` 3 days), which also moves transitive dependencies to patched releases. Other version updates stay off.
+  - Its pushes start no `pull_request` run, so it dispatches `ci.yml` on each update branch (`scripts/renovate-ci.mjs`). That run tests everything, and its security gate judges the branch like a PR against its parent.
+  - It squash-merges a PR on a later pass once every check on its head passed and the branch is current with main. A failed update stays open for a person.
+  - A refresh that clears a counted advisory fails as `security.stale-suppression` until someone prunes the count.
 - `docs/spec-traceability.json` links original requirements to consumer assertions or explicit gaps.
 - Skipped or todo tests (literal `skip`/`todo` option, `.skip`, `describe.skip`, `t.skip()`) do not count as trace evidence.
 - A syntactic mapping check does not replace independent semantic review.
@@ -121,7 +126,7 @@
 - `mutation-core.yml` (its own workflow, job `bench-core`: sharded Stryker mutation, `OM_MUTATION_SHARD=N/total`, outside `checks`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels), so a dispatch cannot hold `ci.yml` runs in its concurrency group, with each module's unexempted survivors capped by `docs/mutation-baseline.json`.
   - Dispatch inputs: `total` (shard count, default 8) and `parts` (shards to run, comma-separated, such as `1,2,5`; empty runs all). A module's shard is a stable hash of its path, so shard k of 8 splits into k and k+8 of 16: rerun one slow shard in halves with `total` 16 and `parts` `k,k+8`.
   - Each shard uploads `bench-mutation-<part>-of-<total>`; dispatches of different selections on one branch run side by side.
-- Mutation runner: `mutation-core.yml` and `mutation-weekly.yml` run only on `runs-on: [self-hosted, mutation]`, the project's dedicated self-hosted CI machine.
+- Mutation runner: `mutation-core.yml`, `mutation-weekly.yml` and the dependency updates (`renovate.yml`) run only on `runs-on: [self-hosted, mutation]`, the project's dedicated self-hosted CI machine.
   - No GitHub-hosted or paid fallback: while that runner is offline, a dispatched mutation job waits in the queue, and GitHub fails it after 24 h.
   - No job container: the runner offers no container engine and runs jobs as a non-root user, so the read-only-file tests that skip as root still run.
   - The runner's job image carries Chromium's libraries but not GTK 3, which Electron's binary links even as plain Node (`tests/fold-route.test.mjs`); each mutation job installs `libgtk-3-0` when it is missing.

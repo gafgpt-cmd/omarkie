@@ -1,0 +1,22 @@
+// Read by Renovate in .github/workflows/renovate.yml. It opens two kinds of pull request: a fix for an npm advisory
+// against a direct dependency, and a nightly lock file refresh, which also moves transitive dependencies to their
+// patched releases. Every other version update stays off.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["security:only-security-updates", "security:minimumReleaseAgeNpm"],
+  // The workflow's token cannot push workflow files, so only npm manifests are updated.
+  enabledManagers: ["npm"],
+  dependencyDashboard: { enabled: false },
+  semanticCommits: "enabled",
+  // npm itself holds the lock file refresh to releases at least 3 days old (npm --before). A security fix is not held.
+  npm: { minimumReleaseAgePackageManagerSync: true },
+  // The workflow's first pass of the night (00:17 UTC) builds the refresh; later passes only rebase and merge it, so a
+  // night lands at most one refresh.
+  lockFileMaintenance: { enabled: true, schedule: ["before 1am"] },
+  // Renovate merges a pull request only once every check on its head commit passed and the branch is up to date with
+  // main; it never merges on a run that pushed a new commit. The repository has GitHub auto-merge off.
+  automerge: true,
+  automergeType: "pr",
+  automergeStrategy: "squash",
+  platformAutomerge: false,
+}

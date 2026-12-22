@@ -206,8 +206,10 @@ jobs:
         shell: bash
         env:
           NODE_OPTIONS: --max-old-space-size=1024
-          # PRs scan only the files they change; push to main and the nightly schedule scan everything.
-          OMARKIE_SECURITY_CHANGED: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+          # PRs scan only the files they change and fail only on dependency advisories they add; push to main and the
+          # nightly schedule scan and audit everything. A dependency update branch (.github/workflows/renovate.yml) starts
+          # its CI by dispatch and is judged like a PR against its parent, the main commit it was built on.
+          OMARKIE_SECURITY_CHANGED: ${{ (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/renovate/'))) && 'HEAD^1' || '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/omarkie-security"
           npm run lint 2>&1 | tee "$RUNNER_TEMP/omarkie-security/checks.log"
@@ -410,8 +412,9 @@ jobs:
 
   macos-native:
     # Fleet CI is Ubicloud Linux; the macOS runner is GitHub-hosted and runs
-    # only on manual dispatch.
-    if: github.event_name == 'workflow_dispatch'
+    # only on manual dispatch, not on the dispatch that starts a dependency
+    # update branch's checks (.github/workflows/renovate.yml).
+    if: github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/renovate/')
     runs-on: macos-15
     timeout-minutes: 15
     steps:
