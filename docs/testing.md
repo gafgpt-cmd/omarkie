@@ -107,7 +107,9 @@
   - Every window: `sandbox`, `contextIsolation`, no `nodeIntegration`, `setWindowOpenHandler` + `will-navigate`.
   - Every `ipcMain` handler checks `senderFrame`. CSP meta: no inline/eval scripts, `object-src 'none'`. A permission handler exists.
   - `--fuses <binary>`: installed app fuses match `scripts/electron-checklist.json`, each with its reason (release lane, DEB + AppImage).
-- Dependency audit findings outside the lint ratchet's recorded counts fail the gate.
+- Dependency audit findings outside the lint ratchet's recorded counts fail the gate. Push to main and nightly judge the whole lock file.
+  - PR CI audits the base too, from its `package.json`, `package-lock.json`, `.npmrc` and suppressions, and fails only on findings the PR adds. An advisory published against what main already locks fails main's runs, not every open PR.
+  - A base that cannot be audited adds `npm.base-audit-error`, and the PR is judged on its own findings.
 - `docs/spec-traceability.json` links original requirements to consumer assertions or explicit gaps.
 - Skipped or todo tests (literal `skip`/`todo` option, `.skip`, `describe.skip`, `t.skip()`) do not count as trace evidence.
 - A syntactic mapping check does not replace independent semantic review.
