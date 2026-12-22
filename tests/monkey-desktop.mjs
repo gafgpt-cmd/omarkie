@@ -9,12 +9,15 @@
 // MONKEY_SECONDS per mode (25, 0 = none): chaos stops there, so a run is time-bounded; the cut only drops the tail,
 // so a replay with MONKEY_SECONDS=0 replays every step a failure ran.
 // MONKEY_STEPS chaos steps (100), MONKEY_EDITS oracle edits (30), MONKEY_MODES (all), MONKEY_SHRINK_SECONDS (120).
+// A failure also saves every step it ran, the exact typed text included, with its replay to
+// OMARKIE_QA_DIR/monkey or test-results/monkey; CI uploads that folder and files an issue from it (scripts/monkey-report.mjs).
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { detectInstalledAgents } from "../electron/tutor-agents.mjs";
@@ -42,6 +45,7 @@ if (replayPath && modes.length !== 1) throw new Error("MONKEY_PATH replays one m
 const replay = (mode, failurePath) => [`MONKEY_SEED=${seed}`, ...(failurePath ? [`MONKEY_PATH=${failurePath}`] : []), `MONKEY_MODES=${mode}`,
   `MONKEY_STEPS=${steps}`, `MONKEY_EDITS=${edits}`, "MONKEY_SECONDS=0", ...(process.env.OMARKIE_EXECUTABLE ? [`OMARKIE_EXECUTABLE=${process.env.OMARKIE_EXECUTABLE}`] : []),
   "node tests/monkey-desktop.mjs"].join(" ");
+const crashDir = process.env.OMARKIE_QA_DIR ? path.resolve(process.env.OMARKIE_QA_DIR, "monkey") : fileURLToPath(new URL("../test-results/monkey/", import.meta.url));
 console.log(`monkey seed=${seed} modes=${modes.join(",")} edits=${edits} steps=${steps} seconds=${seconds}; replay: ${replay(modes.join(","), replayPath)}`);
 
 // Each mode draws from its own seed, so replaying one mode alone repeats its exact actions.
@@ -451,9 +455,15 @@ async function run(mode) {
   console.log(`FAIL: ${name}`);
   console.log(`OMARKIE_REGRESSION_ERROR ${JSON.stringify({ case: name, name: error.name, code: error.code, assertion: true, message: error.message, stack: error.stack })}`);
   // A fixed bug keeps this replay as a regression case in tests/regression-manifest.json.
-  console.error(`regression case: ${JSON.stringify({ runner: "desktop", file: "tests/monkey-desktop.mjs", name, build: "renderer",
+  const regressionCase = { runner: "desktop", file: "tests/monkey-desktop.mjs", name, build: "renderer",
     env: { MONKEY_SEED: String(seed), MONKEY_PATH: result.counterexamplePath, MONKEY_MODES: mode, MONKEY_STEPS: String(steps), MONKEY_EDITS: String(edits), MONKEY_SECONDS: "0" },
-    pass: `PASS: ${name}`, fail: `FAIL: ${name}`, assertion: found.problems[0].split("\n")[0].slice(0, 120) })}`);
+    pass: `PASS: ${name}`, fail: `FAIL: ${name}`, assertion: found.problems[0].split("\n")[0].slice(0, 120) };
+  console.error(`regression case: ${JSON.stringify(regressionCase)}`);
+  const file = path.join(crashDir, `${mode}-${seed}.json`);
+  await mkdir(crashDir, { recursive: true });
+  await writeFile(file, `${JSON.stringify({ case: name, mode, seed, path: result.counterexamplePath, shrinks: result.numShrinks, replay: command,
+    problems: found.problems, steps: found.log, regressionCase }, null, 2)}\n`, "utf8");
+  console.error(`${name}: all ${found.log.length} steps and the typed text saved to ${file}`);
   return false;
 }
 

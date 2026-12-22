@@ -1,0 +1,39 @@
+{
+  "case": "monkey focus",
+  "mode": "focus",
+  "seed": 1503951642,
+  "path": "0",
+  "shrinks": 0,
+  "replay": "MONKEY_SEED=1503951642 MONKEY_PATH=0 MONKEY_MODES=focus MONKEY_STEPS=1000 MONKEY_EDITS=30 MONKEY_SECONDS=0 node tests/monkey-desktop.mjs",
+  "problems": [
+    "console.error: RangeError: Selection points outside of document\n    at j (dist/assets/codeMirror-Cf3HQmLw.js:4:12545)\n    at new e (dist/assets/codeMirror-Cf3HQmLw.js:4:19539)\n    at e.create (dist/assets/codeMirror-Cf3HQmLw.js:4:19668)\n    at Be (dist/assets/codeMirror-Cf3HQmLw.js:4:21614)\n    at e.update (dist/assets/codeMirror-Cf3HQmLw.js:4:23630)\n    at e.dispatch (dist/assets/codeMirror-Cf3HQmLw.js:10:6328)\n    at bt (dist/assets/index-B0PfdZXv.js:115:12777)\n    at Dt (dist/assets/index-B0PfdZXv.js:115:19080)\n    at dist/assets/index-B0PfdZXv.js:9:57411\n    at dist/assets/index-B0PfdZXv.js:117:897",
+    "console.error: Omarkie renderer error RangeError: Selection points outside of document\n    at j (dist/assets/codeMirror-Cf3HQmLw.js:4:12545)\n    at new e (dist/assets/codeMirror-Cf3HQmLw.js:4:19539)\n    at e.create (dist/assets/codeMirror-Cf3HQmLw.js:4:19668)\n    at Be (dist/assets/codeMirror-Cf3HQmLw.js:4:21614)\n    at e.update (dist/assets/codeMirror-Cf3HQmLw.js:4:23630)\n    at e.dispatch (dist/assets/codeMirror-Cf3HQmLw.js:10:6328)\n    at bt (dist/assets/index-B0PfdZXv.js:115:12777)\n    at Dt (dist/assets/index-B0PfdZXv.js:115:19080)\n    at dist/assets/index-B0PfdZXv.js:9:57411\n    at dist/assets/index-B0PfdZXv.js:117:897\n\n    at dist/assets/index-B0PfdZXv.js:115:5577\n    at div (<anonymous>)\n    at main (<anonymous>)\n    at div (<anonymous>)\n    at ma (dist/assets/index-B0PfdZXv.js:120:23868)\n    at ha (dist/assets/index-B0PfdZXv.js:125:5127)"
+  ],
+  "steps": [
+    "1: open oracle.md",
+    "2: press Control+z in the editor",
+    "3: press Tab in the editor",
+    "4: type \"x1>\"",
+    "5: press Shift+ArrowLeft in the editor",
+    "6: click in the editor at 1072,853",
+    "7: Shift+wheel 1072 on the editor at 827,414",
+    "8: toggle Control+/"
+  ],
+  "regressionCase": {
+    "runner": "desktop",
+    "file": "tests/monkey-desktop.mjs",
+    "name": "monkey focus",
+    "build": "renderer",
+    "env": {
+      "MONKEY_SEED": "1503951642",
+      "MONKEY_PATH": "0",
+      "MONKEY_MODES": "focus",
+      "MONKEY_STEPS": "1000",
+      "MONKEY_EDITS": "30",
+      "MONKEY_SECONDS": "0"
+    },
+    "pass": "PASS: monkey focus",
+    "fail": "FAIL: monkey focus",
+    "assertion": "console.error: RangeError: Selection points outside of document"
+  }
+}

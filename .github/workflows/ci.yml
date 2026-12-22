@@ -158,6 +158,13 @@ jobs:
           name: fold-drift-shard-${{ matrix.shard }}-a${{ github.run_attempt }}
           path: test-results/fold-drift/
           if-no-files-found: ignore
+      # A monkey failure saves every step it ran with the exact typed text (tests/monkey-desktop.mjs); monkey-report files it.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: monkey-crash-shard-${{ matrix.shard }}-a${{ github.run_attempt }}
+          path: test-results/monkey/
+          if-no-files-found: ignore
 
   bench-static:
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
@@ -307,6 +314,38 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+
+  monkey-report:
+    # A monkey crash on a main push or the nightly opens one issue labelled monkey-crash, linking its saved input
+    # (scripts/monkey-report.mjs); an open issue with the same title gets a comment. It never blocks `checks`.
+    needs: [checks-shard]
+    if: always() && needs.checks-shard.result == 'failure' && (github.event_name == 'push' || github.event_name == 'schedule')
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: monkey-crash-*-a${{ github.run_attempt }}
+          path: test-results/monkey-crash
+      - name: Open or update an issue per monkey crash
+        run: node scripts/monkey-report.mjs --dir test-results/monkey-crash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
 
   chaos:
     # Daily-life chaos rows: unprivileged everywhere, plus the FUSE helper (no root at run time).
