@@ -80,6 +80,7 @@
 - `npm run test:mutation`: incremental Stryker scan; CI tier in [CI](#ci) (`mutation-core.yml`).
 - `npm run test:mutation:full`: complete core mutation run; workflow triggers in [CI](#ci).
 - `npm run test:mutation:micro`: small mutation check while developing: `shared/study-sections.mjs` against `tests/study-sections.test.mjs` alone, its unexempted survivors capped by `docs/mutation-baseline-micro.json`.
+- Core and full scans run on the mutation runner by default: dispatch `mutation-core.yml` or `mutation-weekly.yml` on the branch to scan (see [CI](#ci)). Locally, use `test:mutation:micro` while developing; `test:bench` still runs `test:mutation`.
 - Stryker's initial test run may take 30 min (`dryRunTimeoutMinutes` in `scripts/stryker.config.mjs`), not Stryker's 5-min default: it takes about 2-3 min on an idle machine, and on a loaded one it passed 5 min and failed the run with `Initial test run timed out!`.
 - Survivors (shared/ and src/) need an exact source fingerprint and an equivalence rationale.
 - `npm run test:regressions`: named consumer assertions must fail on the real pre-fix parent and pass after the fix.
@@ -114,7 +115,9 @@
 ## CI
 
 - Required PR jobs (`checks`): existing battery shards and strict static checks + mutation harness self-test (`bench-static`).
-- `mutation-core.yml` (its own workflow, job `bench-core`: 8-way sharded Stryker mutation, `OM_MUTATION_SHARD=N/8`, outside `checks`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels), so a dispatch cannot hold `ci.yml` runs in its concurrency group, with each module's unexempted survivors capped by `docs/mutation-baseline.json`; multi-day mutation runs execute locally via `scripts/mutation.mjs`.
+- `mutation-core.yml` (its own workflow, job `bench-core`: sharded Stryker mutation, `OM_MUTATION_SHARD=N/total`, outside `checks`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels), so a dispatch cannot hold `ci.yml` runs in its concurrency group, with each module's unexempted survivors capped by `docs/mutation-baseline.json`.
+  - Dispatch inputs: `total` (shard count, default 8) and `parts` (shards to run, comma-separated, such as `1,2,5`; empty runs all). A module's shard is a stable hash of its path, so shard k of 8 splits into k and k+8 of 16: rerun one slow shard in halves with `total` 16 and `parts` `k,k+8`.
+  - Each shard uploads `bench-mutation-<part>-of-<total>`; dispatches of different selections on one branch run side by side.
 - Mutation runner: `mutation-core.yml` and `mutation-weekly.yml` run only on `runs-on: [self-hosted, mutation]`, the project's dedicated self-hosted CI machine.
   - No GitHub-hosted or paid fallback: while that runner is offline, a dispatched mutation job waits in the queue, and GitHub fails it after 24 h.
   - No job container: the runner offers no container engine and runs jobs as a non-root user, so the read-only-file tests that skip as root still run.
@@ -138,5 +141,5 @@
 - From GitHub: comment `/refresh-baselines [filters]` on a same-repo PR, or run `visual-refresh` manually with a branch. It commits refreshed references to the PR branch. That push starts CI only when secret `VISUAL_REFRESH_TOKEN` is set.
 - Outside CI, `OMARKIE_VERIFY_PERF=report` prints PERF overruns without failing (the local no-mistakes `test` command sets it); `CI=true` ignores it and enforces every budget.
 - `scripts/ci.Dockerfile` defines a pre-baked CI image, built by `ci-image.yml` (weekly, manual, or on change) to `ghcr.io/<owner>/omarkie-ci`.
-- Full mutation (`mutation-weekly.yml`) runs only by manual `workflow_dispatch` on the `mutation` runner (never scheduled); regular full scans run locally via `scripts/mutation.mjs`.
+- Full mutation (`mutation-weekly.yml`) runs only by manual `workflow_dispatch` on the `mutation` runner (never scheduled); regular full scans run there too, by dispatch.
 - Artifacts preserve failures as well as successful evidence.

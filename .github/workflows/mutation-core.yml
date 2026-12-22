@@ -1,20 +1,66 @@
 name: Core mutation bench
 
-# Own workflow, not a ci.yml job: a manual dispatch of this 8-way run on main must not share ci.yml's concurrency
+# Own workflow, not a ci.yml job: a manual dispatch of this sharded run on main must not share ci.yml's concurrency
 # group (cancel-in-progress is false on main), where it would hold main-push and nightly CI runs behind it.
 on:
   workflow_dispatch:
+    inputs:
+      total:
+        description: "Shard count. A module's shard is a stable hash of its path, so shard k of 8 splits into k and k+8 of 16."
+        type: number
+        default: 8
+      parts:
+        description: "Shards to run, comma-separated (for example 1,2,5). Empty runs every shard."
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: core-mutation-${{ github.ref }}
+  # Keyed on the selection too: GitHub keeps one pending run per group, so a dispatch of other shards on the same
+  # branch would otherwise cancel the one waiting behind a running bench.
+  group: core-mutation-${{ github.ref }}-${{ inputs.total }}-${{ inputs.parts }}
   cancel-in-progress: false
 
 jobs:
+  plan:
+    # The mutation runner, like the shards: this workflow sends no job to a hosted or paid runner.
+    runs-on: [self-hosted, mutation]
+    timeout-minutes: 5
+    outputs:
+      total: ${{ steps.select.outputs.total }}
+      parts: ${{ steps.select.outputs.parts }}
+    steps:
+      - name: Select shards
+        id: select
+        shell: bash
+        env:
+          TOTAL: ${{ inputs.total }}
+          PARTS: ${{ inputs.parts }}
+        run: |
+          set -f
+          fail() { echo "::error::$1"; exit 1; }
+          case "$TOTAL" in ''|*[!0-9]*) fail "total must be a whole number, not '$TOTAL'";; esac
+          total=$((10#$TOTAL))
+          # GitHub runs at most 256 jobs from one matrix.
+          { [ "$total" -ge 1 ] && [ "$total" -le 256 ]; } || fail "total must be 1 to 256, not $total"
+          parts=
+          for part in ${PARTS//,/ }; do
+            case "$part" in *[!0-9]*) fail "parts must list shard numbers, not '$part'";; esac
+            part=$((10#$part))
+            { [ "$part" -ge 1 ] && [ "$part" -le "$total" ]; } || fail "shard $part is outside 1 to $total"
+            parts="$parts $part"
+          done
+          [ -n "$parts" ] || parts=$(seq 1 "$total")
+          parts=$(printf '%s\n' $parts | sort -nu | paste -sd, -)
+          echo "Shards ${parts//,/, } of $total"
+          echo "total=$total" >> "$GITHUB_OUTPUT"
+          echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
+
   bench-core:
-    # 8-way sharded Stryker mutation audit, manual dispatch only (the self-test runs in ci.yml's bench-static).
+    needs: plan
+    # Sharded Stryker mutation audit, manual dispatch only (the self-test runs in ci.yml's bench-static).
     # Only the project's self-hosted runner labelled `mutation` takes it: no hosted or paid fallback, so a dispatch with
     # that runner offline waits in the queue. No job container: that runner gives jobs no container engine, and it runs
     # them as a non-root user, so the read-only-file tests (skipped as root) still run.
@@ -25,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     env:
       TZ: UTC
     steps:
@@ -48,27 +94,27 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          key: mutation-linux-node26-s${{ needs.plan.outputs.total }}-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: |
-            mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-
+            mutation-linux-node26-s${{ needs.plan.outputs.total }}-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-
             mutation-linux-node26-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-
             mutation-linux-node26-${{ hashFiles('package-lock.json') }}-
             mutation-linux-node26-
       - name: Run PR mutation gate
         env:
           OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
-          OM_MUTATION_SHARD: ${{ matrix.part }}/8
+          OM_MUTATION_SHARD: ${{ matrix.part }}/${{ needs.plan.outputs.total }}
         run: npm run test:mutation
       - name: Save incremental mutation evidence
         if: always() && steps.mutation-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          key: mutation-linux-node26-s${{ needs.plan.outputs.total }}-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bench-mutation-${{ matrix.part }}-of-8
+          name: bench-mutation-${{ matrix.part }}-of-${{ needs.plan.outputs.total }}
           path: |
             ${{ runner.temp }}/omarkie-bench/mutation/
             !${{ runner.temp }}/omarkie-bench/mutation/**/node_modules
