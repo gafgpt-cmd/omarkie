@@ -18,3 +18,15 @@ test("an indented continuation line maps every caret slot inside the document", 
     }
   }
 });
+
+// In a list item markdown-it expands that Tab, so the leaf holds spaces that are not in the source.
+test("a tab-indented line in a list item maps its text to its own bytes and stays inside the document", () => {
+  for (const source of ["- one\n\ttwo", "- one\n\t\ttwo", "1. one\n\ttwo\n\tthree", "- one\n\ttwo\n\nAfter"]) {
+    const model = new MarkdownDocument(source), leaves = new Map();
+    for (const node of model.nodes) renderNode(node, "tab", leaves, model.environment);
+    for (const leaf of leaves.values()) {
+      assert.ok(leaf.positions.every((position, index) => position >= (leaf.positions[index - 1] ?? 0) && position <= source.length), `${JSON.stringify(source)}: ${leaf.positions}`);
+      [...leaf.raw].forEach((char, index) => { if (char.trim()) assert.equal(source[leaf.positions[index]], char, `${JSON.stringify(source)}: slot ${index}`); });
+    }
+  }
+});

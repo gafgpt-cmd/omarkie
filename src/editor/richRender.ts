@@ -161,7 +161,10 @@ export function renderNode(
         const back = node.source.lastIndexOf(line, search);
         if (back >= lineStart) found = back;
       }
-      let at = found >= 0 ? found : search;
+      // markdown-it turns a list continuation's tab into spaces the source does not have; those slots stay on the tab.
+      const body = line.trimStart(), pad = line.length - body.length;
+      const text = lineIndex && found < 0 && body ? node.source.indexOf(body, lineStart) : -1;
+      let at = text >= 0 ? text - pad : found >= 0 ? found : search;
       if (!line.trim() && map && kind !== "fence")
         at =
           lineStart +
@@ -169,9 +172,9 @@ export function renderNode(
           line.length;
       if (lineIndex)
         positions.push(
-          node.from + Math.max(0, node.source.lastIndexOf("\n", at - 1)),
+          node.from + Math.max(0, node.source.lastIndexOf("\n", (text >= 0 ? text : at) - 1)),
         );
-      for (let c = 0; c < line.length; c++) positions.push(node.from + at + c);
+      for (let c = 0; c < line.length; c++) positions.push(node.from + (text >= 0 && c < pad ? Math.max(lineStart, at + c) : at + c));
       search = at + line.length + 1;
     }
     positions.push(node.from + Math.max(start, search - 1));
