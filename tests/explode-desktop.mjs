@@ -294,6 +294,13 @@ try {
     return !!box && box.top >= scroller.top - 1 && box.top < scroller.bottom;
   }, lines[PITFALLS - 1].slice(0, 30))).toBe(true);
 
+  // Esc closes it too when focus is not in the view, as after a click in a sidebar.
+  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await expect(view(page)).toHaveAttribute("data-ready", "true");
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("Escape");
+  await expect(view(page)).toHaveCount(0);
+
   // Reduced motion: the camera jumps straight to each frame.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
