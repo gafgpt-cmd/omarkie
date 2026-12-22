@@ -7,6 +7,7 @@
 - Install Semgrep 1.187.0 in an isolated environment.
 - Run `npm run lint` for types, ESLint, Knip, security and spec traceability, plus the security, regression-proof, mutation harness and targeted-verify self-tests and the regression manifest's fix-commit check.
 - Lint is a ratchet. Findings that predate the gate are counted in `scripts/eslint-suppressions.json` and `scripts/security-suppressions.json`; new ones fail. A recorded security count above what the scan finds also fails (`security.stale-suppression`).
+- An npm advisory is counted in `scripts/security-suppressions.json` only when no patched version fits the dependency tree and review shows the locked version lacks the vulnerable code; the commit that adds the count records that review.
 - Fixing a counted finding: prune with `npx eslint --config scripts/eslint.config.mjs --prune-suppressions --suppressions-location scripts/eslint-suppressions.json .` or `node scripts/security.mjs suppress`.
 - Knip reports unused exports and types as warnings only.
 - Run `npm run verify` for the existing unit and desktop battery.
