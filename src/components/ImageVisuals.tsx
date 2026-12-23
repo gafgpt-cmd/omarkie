@@ -243,7 +243,7 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
     {sheets.map(sheet => sheet.visible && labels.filter(label => label.sheet === sheet.id).map(label =>
       <span key={label.id} className="glass-sheet-label" data-sheet-label={label.id}
         style={{ left: `${label.x * 100}%`, top: `${label.y * 100}%`, opacity: sheet.opacity / 100 }}>{label.text}</span>))}
-    {measures.length > 0 && <svg className="glass-measure" data-glass-measure={measures.length}
+    {(measures.length > 0 || scale) && <svg className="glass-measure" data-glass-measure={measures.length}
       viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       {measures.map(measure => measure.type === "line"
         ? <g key={measure.id} data-measure={measure.id}>

@@ -177,5 +177,10 @@
   "Timestamp magnets": "Magneți cu marcaje temporale",
   "Pin here": "Fixează aici",
   "Transcript": "Transcriere",
-  "Delete voice memo": "Șterge nota vocală"
+  "Delete voice memo": "Șterge nota vocală",
+  "Rulers work on pictures. Click a picture in the note, or add one.": "Riglele funcționează pe imagini. Apasă pe o imagine din notă sau adaugă una.",
+  "This picture is already on the Glass. Measure on that copy.": "Imaginea este deja pe Glass. Măsoară pe acea copie.",
+  "Drag along a length you know on the picture, then type its real value.": "Trage de-a lungul unei lungimi cunoscute din imagine, apoi scrie valoarea reală.",
+  "Drag across the picture to measure. Hold Shift to keep the line straight.": "Trage peste imagine ca să măsori. Ține Shift pentru o linie dreaptă.",
+  "Click the corner on the picture, then one point on each side.": "Apasă pe colțul unghiului din imagine, apoi pe câte un punt de fiecare latură."
 }

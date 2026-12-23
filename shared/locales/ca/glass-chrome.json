@@ -177,5 +177,10 @@
   "Timestamp magnets": "Imants amb marca de temps",
   "Pin here": "Fixa aquí",
   "Transcript": "Transcripció",
-  "Delete voice memo": "Elimina la nota de veu"
+  "Delete voice memo": "Elimina la nota de veu",
+  "Rulers work on pictures. Click a picture in the note, or add one.": "Els regles funcionen sobre imatges. Fes clic en una imatge de la nota o afegeix-ne una.",
+  "This picture is already on the Glass. Measure on that copy.": "Aquesta imatge ja és a Glass. Mesura sobre aquesta còpia.",
+  "Drag along a length you know on the picture, then type its real value.": "Arrossega sobre una longitud coneguda de la imatge i escriu-ne el valor real.",
+  "Drag across the picture to measure. Hold Shift to keep the line straight.": "Arrossega sobre la imatge per mesurar. Mantén Maj per a una línia recta.",
+  "Click the corner on the picture, then one point on each side.": "Fes clic al vèrtex sobre la imatge i després en un punt de cada costat."
 }

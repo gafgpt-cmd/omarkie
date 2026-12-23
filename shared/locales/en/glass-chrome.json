@@ -177,5 +177,10 @@
   "Timestamp magnets": "Timestamp magnets",
   "Pin here": "Pin here",
   "Transcript": "Transcript",
-  "Delete voice memo": "Delete voice memo"
+  "Delete voice memo": "Delete voice memo",
+  "Rulers work on pictures. Click a picture in the note, or add one.": "Rulers work on pictures. Click a picture in the note, or add one.",
+  "This picture is already on the Glass. Measure on that copy.": "This picture is already on the Glass. Measure on that copy.",
+  "Drag along a length you know on the picture, then type its real value.": "Drag along a length you know on the picture, then type its real value.",
+  "Drag across the picture to measure. Hold Shift to keep the line straight.": "Drag across the picture to measure. Hold Shift to keep the line straight.",
+  "Click the corner on the picture, then one point on each side.": "Click the corner on the picture, then one point on each side."
 }
