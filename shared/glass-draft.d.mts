@@ -12,3 +12,5 @@ export declare function draftRows(magnets: readonly MagnetLike[], saved?: unknow
 export declare function draftRuns(rows: readonly DraftRow[]): DraftRun[];
 export interface GapRow { id: string; term: string; anchor: unknown; run: string | null; fixed: boolean }
 export declare function gapRows(magnets: readonly MagnetLike[]): GapRow[];
+type NoteBox = { x: number; y: number; w: number; h: number };
+export declare function spreadNotes(notes: readonly (NoteBox & { id: string; cited: NoteBox })[], taken: readonly NoteBox[], page: number, rtl?: boolean, gap?: number): Map<string, { x: number; y: number }>;

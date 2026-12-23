@@ -1,4 +1,5 @@
 {
+  "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.": "Demasiado largo para guardar: {{size}} de {{limit}} caracteres. Acórtalo o copia una parte a otro sitio. Tu texto sigue aquí.",
   "This page has no room for more ink. That stroke was not kept.": "Esta página no admite más tinta. Ese trazo no se ha guardado.",
   "{{layer}} layer shown again.": "La capa {{layer}} vuelve a mostrarse.",
   "That picture is locked. Unlock it to delete it.": "Esa imagen está bloqueada. Desbloquéala para eliminarla.",

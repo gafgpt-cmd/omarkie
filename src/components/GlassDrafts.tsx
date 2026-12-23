@@ -7,6 +7,14 @@ import type { ArrowRoute } from "../glass/arrow-model";
 import { host } from "../host";
 import { t } from "../i18n";
 
+// The pair hangs from the frame's right end; on a narrow mark at the left edge that would carry it off the page.
+function keepOnPage(bar: HTMLDivElement | null) {
+  const frame = bar?.parentElement;
+  if (!bar || !frame) return;
+  bar.style.left = bar.style.right = "";
+  if (frame.offsetLeft + bar.offsetLeft < 0) { bar.style.left = `${-frame.offsetLeft}px`; bar.style.right = "auto"; }
+}
+
 // Cards have their own Accept button; every other draft gets a dashed frame and this pair.
 const ownControls = new Set(["card"]);
 
@@ -38,9 +46,11 @@ export function DraftMarks({ rows, places, routes, onAccept, onReject }: {
     const place = route ? routeBox(route) : placed?.status === "resolved" ? placed : undefined;
     if (!place) return null;
     const by = row.by || "ai";
+    // The frame stops at the page edges: the bar hangs 2px past it, so it keeps that much room on the right.
+    const left = Math.max(0, place.x - 4);
     return <div key={row.id} className="glass-draft" data-glass-draft={row.id} data-glass-layer={glassLayerOf(row.kind) ?? "notes"}
-      style={{ left: `${place.x - 4}px`, top: `${place.y - 4}px`, width: `${place.width + 8}px`, height: `${place.height + 8}px` }}>
-      <div className="glass-draft-bar" role="group" aria-label={t("Draft by {{by}}", { by })}>
+      style={{ left: `${left}px`, top: `${place.y - 4}px`, width: `min(${place.x + place.width + 4 - left}px, calc(100% - ${left + 2}px))`, height: `${place.height + 8}px` }}>
+      <div className="glass-draft-bar" ref={bar => keepOnPage(bar)} role="group" aria-label={t("Draft by {{by}}", { by })}>
         <span className="glass-draft-tag" title={t("Draft by {{by}}. Not in review, export or the board until you accept it.", { by })}>
           <Bot size={11} aria-hidden="true" />{by === "ai" ? t("AI") : by}</span>
         {row.credit && <CreditChip credit={row.credit} />}

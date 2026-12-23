@@ -3,7 +3,7 @@
 // or the note that write named loses its id and the next magnet opens a second journal (the fold
 // deck lost its first clip that way).
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -47,4 +47,17 @@ test("reads racing the first write keep a new note in one journal", async () => 
       assert.equal(journals.length, 1, `round ${round}: ward.md split into ${journals.join(", ")}`);
     } finally { await service.close(); }
   }
+});
+
+test("a note renamed outside the app and marked before the watcher reports it keeps one record", async () => {
+  const { folder, data } = await freshVault();
+  const service = await new GlassService({ root: folder, appData: data, device: "test-device" }).open({ passive: true });
+  try {
+    await service.request({ action: "add", note: "ward.md", magnet: "clip-1", text: "clip-1" });
+    await rename(path.join(folder, "ward.md"), path.join(folder, "round.md"));
+    await Promise.all(["clip-2", "clip-3"].map(magnet => service.request({ action: "add", note: "round.md", magnet, text: magnet })));
+    const listed = await service.request({ action: "list", note: "round.md" });
+    assert.deepEqual(listed.magnets.map(magnet => magnet.id).sort(), ["clip-1", "clip-2", "clip-3"]);
+    assert.deepEqual(service.currentNotes().map(note => note.path), ["round.md"]);
+  } finally { await service.close(); }
 });

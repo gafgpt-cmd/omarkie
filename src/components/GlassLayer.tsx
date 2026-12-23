@@ -16,7 +16,7 @@ import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
 import { registerLayerRow } from "../glass/layer-rows";
 import { newStudyRun, registerStudyUp, type StudyUpRequest, type StudyUpResult } from "../glass/study-up";
 import { modifierFor } from "../glass/modifiers";
-import { draftRows, gapRows, type DraftRow, type GapRow } from "../../shared/glass-draft.mjs";
+import { draftRows, gapRows, spreadNotes, type DraftRow, type GapRow } from "../../shared/glass-draft.mjs";
 import { DraftMarks, DraftTray, GapSheet } from "./GlassDrafts";
 import BubbleLayer from "./BubbleLayer";
 import ArrowOverlay, { arrowStyleInfo, type Hit } from "./ArrowOverlay";
@@ -662,10 +662,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const placesRef = useRef<Record<string, GlassPlacement>>({});
   const fileInput = useRef<HTMLInputElement>(null);
   const trayElement = useRef<HTMLDivElement | null>(null);
-  const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool });
+  const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool, drafts });
+  // How far a draft sticky is drawn from its stored spot, so a drag or a nudge starts where it is seen.
+  const spread = useRef(new Map<string, { x: number; y: number }>());
   const shownBlocks = useRef<GlassBlock[]>([]);
   const fingerprint = useRef(""), mounted = useRef(false), ready = useRef(false), loaded = useRef(!note), loadedNote = useRef<string | undefined>(undefined), dragging = useRef(false);
-  useLayoutEffect(() => { latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool }; });
+  useLayoutEffect(() => { latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool, drafts }; });
   // A write clears the gesture chip only when it was issued after the chip appeared, outside the chip's group.
   const glassCall = useCallback(async (request: Record<string, unknown>, chipAtStart = chipGroup.current) => {
     const value = await requestGlass({ ...request, vault });
@@ -934,6 +936,26 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     }
     // GS-08: a narrower window draws every mark inside the surface; the journal keeps the saved spot.
     for (const place of Object.values(places)) if (place.status === "resolved") place.x = insideSurface(place.x, place.width, frame.width);
+    spread.current = new Map();
+    const proposed = new Set(latest.current.drafts.map(row => row.id));
+    if (proposed.size) {
+      // Only drafts still where they were proposed move: one the reader dragged or nudged stays put.
+      const loose: Parameters<typeof spreadNotes>[0][number][] = [], taken: Parameters<typeof spreadNotes>[1][number][] = [];
+      for (const sticky of latest.current.magnets) {
+        const place = places[sticky.id];
+        if (place?.status !== "resolved") continue;
+        const size = sticky.folded ? { w: stickyDefaults.folded, h: stickyDefaults.folded } : { w: place.width, h: place.height };
+        const rect = proposed.has(sticky.id) && (sticky.x === 560 || sticky.x === 0) && sticky.y % 120 === 0 ? rectOf(lineOf(sticky)) : undefined;
+        if (rect) loose.push({ id: sticky.id, x: place.x, y: place.y, ...size, cited: { x: rect.left - frame.left, y: rect.top - frame.top, w: rect.width, h: rect.height } });
+        else taken.push({ x: place.x, y: place.y, ...size });
+      }
+      for (const [id, spot] of spreadNotes(loose, taken, frame.width, rtl)) {
+        const place = places[id];
+        if (place.status !== "resolved") continue;
+        spread.current.set(id, { x: (spot.x - place.x) * (rtl ? -1 : 1), y: spot.y - place.y });
+        place.x = spot.x; place.y = spot.y;
+      }
+    }
     dropSpacers(flowing);
     placesRef.current = places;
     let routed: { routes: ArrowRoute[]; orphans: string[] } = { routes: [], orphans: [] };
@@ -1330,7 +1352,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [scroller, root, measure]);
 
   const showingArrows = arrows.length > 0 || tool === "arrow" || labels.length > 0 || tool === "label";
-  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, quotes, tilesOn, tool, showingArrows, measure]);
+  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, quotes, tilesOn, tool, showingArrows, drafts, measure]);
 
   // The visible band in content coordinates: it changes with scroll, not with layout, and both the
   // arrow jump chip and the mount window read it.
@@ -1610,7 +1632,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const markElement = (target: Element) => ((downSource ?? target).closest?.(".glass-note, .glass-sticker, .glass-clip, .glass-extra-page, .glass-cutout") ?? target) as HTMLElement;
     const findMark = (id: string) => {
       const sticky = latest.current.magnets.find(item => item.id === id);
-      if (sticky) return { kind: "sticky" as const, x: sticky.x, y: sticky.y, w: sticky.w, h: sticky.h };
+      if (sticky) return { kind: "sticky" as const, x: sticky.x + (spread.current.get(id)?.x ?? 0), y: sticky.y + (spread.current.get(id)?.y ?? 0), w: sticky.w, h: sticky.h };
       const sticker = latest.current.stickers.find(item => item.id === id);
       if (sticker) return { kind: "sticker" as const, x: sticker.x, y: sticker.y, w: sticker.w, h: sticker.h };
       const clip = latest.current.clips.find(item => item.id === id);
@@ -3846,7 +3868,15 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       trayW = Math.round(box.width);
       style.setProperty("--glass-tray-height", `${Math.round(box.height)}px`);
       style.setProperty("--glass-tray-width", `${trayW}px`);
+      // The character count and the corner buttons share the bottom edge: where the case would reach them it rides above.
+      let bottom = 14;
+      for (const element of document.querySelectorAll(".statusbar, .quick-actions .quick-group")) {
+        const side = element.getBoundingClientRect();
+        if (side.width && side.left < box.right + 4 && side.right > box.left - 4) bottom = Math.max(bottom, Math.ceil(window.innerHeight - side.top) + 4);
+      }
+      style.setProperty("--glass-tray-bottom", `${bottom}px`);
     } else {
+      style.removeProperty("--glass-tray-bottom");
       style.removeProperty("--glass-tray-height");
       style.removeProperty("--glass-tray-width");
     }
@@ -3883,6 +3913,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     }
     publishBottomLayout();
   }, [publishBottomLayout]);
+  // The case can move onto them, or they onto it, without the case itself changing size.
+  useLayoutEffect(() => {
+    const seen = new ResizeObserver(publishBottomLayout);
+    for (const element of [scroller, ...document.querySelectorAll(".statusbar, .quick-actions")]) seen.observe(element);
+    window.addEventListener("resize", publishBottomLayout);
+    return () => { seen.disconnect(); window.removeEventListener("resize", publishBottomLayout); };
+  }, [scroller, publishBottomLayout]);
   const measureTrash = useCallback((element: HTMLDivElement | null) => {
     trashBox.current = element;
     measurePopover(element);
@@ -3894,6 +3931,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     popoverObserver.current = null;
     document.documentElement.style.removeProperty("--glass-tray-height");
     document.documentElement.style.removeProperty("--glass-tray-width");
+    document.documentElement.style.removeProperty("--glass-tray-bottom");
     document.documentElement.style.removeProperty("--glass-popover-height");
     document.documentElement.style.removeProperty("--glass-selection-bottom-offset");
   }, []);
@@ -4180,7 +4218,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         ? "Start once. Every pause closes a sentence that is transcribed locally; Save writes one note with its audio and the marked moments."
         : "Click a paragraph, or hold {{key}}. A quick tap keeps recording until the next tap.", { key: voice.key })}</p>
     <p className="glass-palette-hint" data-voice-language>{t("Language: {{language}}", { language: voice.language === "auto" ? t("auto (ES/EN)") : voice.language })}</p>
-    {!voice.valid && <p className="glass-palette-hint" role="alert">{t("OMARKIE_STT is not readable. Check the setting value.")}</p>}
+    {!voice.valid && <p className="glass-palette-hint" role="alert">{t("Your own speech program cannot be read. Check how it was set up.")}</p>}
   </div> : null;
   const voicePill = run ? <div className="voice-pill" data-voice-pill={run.phase} data-voice-mode={run.mode} role="status">
     <Mic size={13} aria-hidden="true" />
@@ -4457,7 +4495,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         onColor={color => { setMagnets(current => current.map(item => item.id === stickie.id ? { ...item, color } : item)); void send({ action: "set", magnet: stickie.id, fields: { color } }); }}
         onNudge={(dx, dy) => {
           if (lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
-          const { x, y } = nudged(stickie, dx, dy);
+          const off = spread.current.get(stickie.id);
+          const { x, y } = nudged({ x: stickie.x + (off?.x ?? 0), y: stickie.y + (off?.y ?? 0) }, dx, dy);
           setMagnets(current => current.map(item => item.id === stickie.id ? { ...item, x, y } : item));
           void send({ action: "set", magnet: stickie.id, fields: { x, y } });
         }}

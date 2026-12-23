@@ -31,6 +31,7 @@ import {
   cardId, cardView, dueStudyCards, normalizeGrade, noteRecall, parseStudyText, previewGrade, scheduleOf, srsDefaults, studySummary,
 } from "../shared/srs-core.mjs";
 import { dropStream, streamFile, streamLimit } from "./lecture-stream.mjs";
+import { planMoves } from "../shared/glass-moves.mjs";
 import { needsRescue, rescueProposals } from "../shared/leech-rescue.mjs";
 import { assertCalcDefinition, calcLimits, evaluateCalc } from "../shared/calc-model.mjs";
 import {
@@ -612,6 +613,26 @@ export class GlassService {
         await this.rememberNote(known, known.path);
       }
       return known;
+    }
+    // One at a time: two first writes must not both miss the note and open two records.
+    this.adopting = (this.adopting ?? Promise.resolve()).catch(() => {}).then(() => this.notesByPath.get(name) ?? this.adopt(name, fingerprint));
+    return this.adopting;
+  }
+
+  // A name the vault does not know may be a note renamed outside the app that the watcher has not reported yet. Pair it
+  // the way the watcher will; a second record there would split the note's marks.
+  async adopt(name, fingerprint) {
+    const missing = [], tracked = [];
+    for (const note of this.notesById.values()) {
+      tracked.push(note.path);
+      const gone = await lstat(path.join(this.root, ...note.path.split("/"))).then(() => false, error => error.code === "ENOENT");
+      if (gone) missing.push({ id: note.id, path: note.path, hash: note.fingerprint?.hash, size: note.fingerprint?.size, shape: note.fingerprint?.shape });
+    }
+    const move = missing.length && planMoves({ missing, added: [{ path: name, ...fingerprint }], tracked }).moves.find(item => item.to === name);
+    if (move && !this.readOnly) {
+      const note = this.notesById.get(move.id);
+      await this.recordMove(note, name, { fingerprint });
+      return note;
     }
     const id = this.newNoteId();
     const record = { op: "note", id, path: name, title: titleOf(name), fingerprint, hlc: this.clock.next(), device: this.deviceName };

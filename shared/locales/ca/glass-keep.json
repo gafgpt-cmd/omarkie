@@ -1,4 +1,5 @@
 {
+  "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.": "Massa llarg per desar: {{size}} de {{limit}} caràcters. Escurça-ho o copia’n una part a un altre lloc. El teu text continua aquí.",
   "This page has no room for more ink. That stroke was not kept.": "Aquesta pàgina no admet més tinta. Aquest traç no s’ha desat.",
   "{{layer}} layer shown again.": "S'ha tornat a mostrar la capa {{layer}}.",
   "That picture is locked. Unlock it to delete it.": "Aquesta imatge està bloquejada. Desbloqueja-la per eliminar-la.",

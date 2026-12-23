@@ -283,7 +283,7 @@ let bibliography;
 // already painting, then the local OCR hook reads it. Read-only; no journal write.
 async function glassOcrRegion(payload) {
   const { dataUrlBytes, ocrAvailable, runOcr } = await import("./ocr.mjs");
-  if (!(await ocrAvailable())) throw new Error("Set OMARKIE_OCR to a local OCR command to read ink.");
+  if (!(await ocrAvailable())) throw new Error("Reading ink needs a text recognition program: set OMARKIE_OCR to its command.");
   const id = typeof payload?.magnet === "string" ? payload.magnet : "";
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error("--region must be an ink magnet id.");
   if (!window) throw new Error("Open Omarkie to read an ink region.");
