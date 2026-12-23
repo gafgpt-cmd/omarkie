@@ -1,0 +1,4 @@
+{
+  "command": "node tests/monkey-file-input-desktop.mjs",
+  "seconds": 8
+}
