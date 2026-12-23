@@ -105,13 +105,43 @@ test("part of an existing mark is taken away whole, and look-alike markers are l
     ["^a^ b ^c^\n", 0, 9, "^", "^", "a b c\n"],
     ["a <!-- note --> b\n", 0, 16, "<!-- ", " -->", "a note b\n"],
     ["~~struck~~\n", 2, 8, "~", "~", "~~~struck~~~\n"],
-    ["~5 mg to ~10 mg\n", 3, 8, "~", "~", "~5 ~mg to~ ~10 mg\n"],
+    ["~5 mg to ~10 mg\n", 3, 8, "~", "~", "~5 ~mg\\ to~ ~10 mg\n"],
   ]) {
     const f = fixture(source);
     select(f, from, to);
     f.editor.wrap(before, after);
     assert.equal(f.model.text, expected, source);
     f.close();
+  }
+});
+
+test("superscript and subscript over spaces, accents, bold, links and lines render, and a second press restores the text", () => {
+  for (const marker of ["^", "~"]) {
+    const tag = marker === "^" ? "sup" : "sub";
+    for (const [source, picked, expected, marked] of [
+      ["alpha beta gamma\n", "alpha beta gamma", "@alpha\\ beta\\ gamma@\n", ["alpha beta gamma"]],
+      ["la presión más alta aquí\n", "presión más alta", "la @presión\\ más\\ alta@ aquí\n", ["presión más alta"]],
+      ["one **two three** four\n", "one **two three** four", "@one@ **@two\\ three@** @four@\n", ["one", "two three", "four"]],
+      ["see [the guide](g.md) now\n", "see [the guide](g.md) now", "@see@ [@the\\ guide@](g.md) @now@\n", ["see", "the guide", "now"]],
+      ["first line\nsecond line\n", "first line\nsecond line", "@first\\ line@\n@second\\ line@\n", ["first line", "second line"]],
+    ]) {
+      const f = fixture(source);
+      select(f, source.indexOf(picked), source.indexOf(picked) + picked.length);
+      f.editor.wrap(marker, marker);
+      assert.equal(f.model.text, expected.replaceAll("@", marker), `${marker} ${source}`);
+      // The saved text reopens with the script rendered and no marker left on the page.
+      const reopened = fixture(f.model.text);
+      const shown = [...reopened.root.querySelectorAll(tag)].map(element => { const copy = element.cloneNode(true); copy.querySelectorAll(".md-meta").forEach(meta => meta.remove()); return copy.textContent; });
+      assert.deepEqual(shown, marked, f.model.text);
+      reopened.close();
+      f.editor.wrap(marker, marker);
+      assert.equal(f.model.text, source, `second press ${marker} ${source}`);
+      f.editor.wrap(marker, marker);
+      select(f, 0, f.model.text.length - 1);
+      f.editor.clearFormat();
+      assert.doesNotMatch(f.model.text, /[\\^~]/, `clear format ${marker} ${source}`);
+      f.close();
+    }
   }
 });
 

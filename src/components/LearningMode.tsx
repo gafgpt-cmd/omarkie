@@ -19,7 +19,7 @@ import { FloatImages, StudyImage, imageTransfer, readImageBytes, scrapDrag } fro
 import { LearningOverlays, type StudyMark, type StudyOverlay } from "./learning-overlays.tsx";
 import { noteHead, readingBlocks, readingSelection, type StudySelection } from "./reading-selection";
 import type { Preferences } from "../preferences";
-import { safeProposal, speechText } from "../editor/markdown";
+import { extractHeadings, safeProposal, speechText } from "../editor/markdown";
 import { AgentSettings } from "./TutorConnection";
 import { goTo } from "./HelpButton";
 import { agentSetup } from "../help/help-topics";
@@ -121,10 +121,11 @@ function defaultTutorTarget(context: ReadingContext | undefined) {
   return block && { ...block, quote: block.block.trim().slice(0, 240) };
 }
 
-export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, pageOnly, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, looseMedia, remoteMedia, openBoard, tutorRequest, recallTutor }: {
-  id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
+export default function LearningMode({ id, draftKey, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, pageOnly, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, looseMedia, remoteMedia, openBoard, tutorRequest, recallTutor, followReference }: {
+  id: string; draftKey: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openFiles(): void; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
+  followReference(url: string): void;
   preview: boolean; togglePreview(): void;
   askPayload?(source: string): void;
   cleanVisible: boolean; toggleClean(): void; pageOnly: { on: boolean; enter(): void; leave(): void }; cardsKind?: "cards" | "study"; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: (number | string)[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
@@ -726,6 +727,17 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   function closeExplode(line?: number) {
     setExploded(undefined);
     if (line != null) editor()?.jump(line);
+  }
+  // A heading of this note is shown inside Explode; a web address opens outside; anything else leaves Explode, as
+  // following it from the page would.
+  function followFromExplode(url: string) {
+    if (url.startsWith("#")) {
+      let id = url.slice(1);
+      try { id = decodeURIComponent(id); } catch { /* keep raw fragment */ }
+      return extractHeadings(content).find(heading => heading.id === id)?.line;
+    }
+    if (!/^(?:https?:|mailto:)/i.test(url)) closeExplode();
+    followReference(url);
   }
   // OM-202: the piece stays on its words; Explode is a lens the reader opens by choice.
   async function pullExcerpt(target: ReadingTarget, open = false, pin: "excerpt" | "sticker" = "excerpt", start?: number) {
@@ -1422,7 +1434,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         setExploded(undefined);
         tutorAt(target, "answer");
       } : undefined}
-      onClose={closeExplode} /></Suspense>, writingArea)}
+      onFollow={followFromExplode} onClose={closeExplode} /></Suspense>, writingArea)}
     {root && !pageOnly.on && note && host.canvas && <BoardCards key={`board:${id}:${note}`} root={root} editor={editor} note={note} vault={vault} spread={openBoard ? spreadBoard : undefined} />}
     {root && !pageOnly.on && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && !pageOnly.on && (glass
@@ -1506,7 +1518,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
           <button type="submit" disabled={busy || !draft.trim()}>{t(draftKind === "ink" ? "Keep on sheet" : "固定笔记")}</button></div>
       </form>}
     </div></section>, document.body)}
-    <Scratchpad note={id} save={scratchSave} />
+    <Scratchpad draftKey={draftKey} save={scratchSave} />
     {workspaceDialog}
   </>;
 }

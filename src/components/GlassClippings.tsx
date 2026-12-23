@@ -3,8 +3,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { FileText, FoldVertical, LocateFixed, Paperclip, PenLine, Save, Trash2 } from "lucide-react";
 import type { GlassPlacement } from "../glass/anchor-map";
 import { glassAsset } from "../glass/glass-assets";
-import { validSheetStrokes, type SheetStroke } from "../../shared/glass-clips.mjs";
+import { clipDefaults, extraPageDefaults, validSheetStrokes, type SheetStroke } from "../../shared/glass-clips.mjs";
 import type { ClipPage, Cutout, ExtraPage } from "../glass/clip-model";
+import { heldText, holdText, OverLimit } from "./GlassHeld";
 
 interface Place { x: number; y: number; width: number; height: number }
 
@@ -66,24 +67,25 @@ function SheetInk({ strokes, color, size, active, onChange, onFull, label }: {
   </div>;
 }
 
-function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onText, onStrokes, onInkFull, onInk, placeholder }: {
+function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onText, onStrokes, onInkFull, onInk, placeholder, limit }: {
   text: string; strokes: SheetStroke[]; color: string; size: number; ink: boolean; note?: string; id: string;
   textLabel: string; onText(text: string): void; onStrokes(strokes: SheetStroke[]): void; onInkFull(): void; onInk(on: boolean): void;
-  placeholder: string;
+  placeholder: string; limit: number;
 }) {
-  const [draft, setDraft] = useState(text);
-  const committed = useRef(text), latest = useRef(text);
+  const [draft, setDraft] = useState(() => heldText(id) ?? text);
+  const committed = useRef(text), latest = useRef(draft);
   const write = useRef(onText);
   useLayoutEffect(() => {
     write.current = onText;
     latest.current = draft;
   }, [onText, draft]);
   const flush = useCallback(() => {
-    if (latest.current === committed.current) return;
+    if (latest.current === committed.current || latest.current.length > limit) return;
     committed.current = latest.current;
     write.current(latest.current);
-  }, []);
+  }, [limit]);
   useEffect(() => flush, [flush]);
+  useEffect(() => { holdText(id, draft.length > limit ? draft : null); }, [id, draft, limit]);
   useEffect(() => {
     if (draft === committed.current) return;
     const timer = setTimeout(flush, 400);
@@ -98,6 +100,7 @@ function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onTex
     <textarea className="glass-sheet-text" data-sheet-text={id} aria-label={textLabel} value={draft}
       placeholder={placeholder} spellCheck onChange={event => setDraft(event.target.value)} onBlur={flush}
       onPointerDown={event => ink && event.stopPropagation()} />
+    <OverLimit text={draft} limit={limit} />
     <SheetInk strokes={strokes} color={color} size={size} active={ink} onChange={onStrokes} onFull={onInkFull} label={textLabel} />
     {note && <span className="glass-sheet-note-path" data-sheet-saved={note}>{note}</span>}
     <button type="button" className="glass-sheet-ink-toggle" data-sheet-ink-toggle={id} aria-pressed={ink}
@@ -155,7 +158,7 @@ export function ClipView({ clip, place, selected, savedNote, inkColor, inkSize, 
     </header>
     <div className="glass-sheet-body">
       <SheetBody id={clip.id} note={savedNote ?? undefined} text={clip.text} strokes={clip.strokes} color={inkColor} size={inkSize}
-        ink={painting} textLabel={t("Clipped page Markdown")} placeholder={t("Write the extra page here; the note stays untouched.")}
+        ink={painting} limit={clipDefaults.textLimit} textLabel={t("Clipped page Markdown")} placeholder={t("Write the extra page here; the note stays untouched.")}
         onText={onText} onStrokes={onStrokes} onInkFull={onInkFull} onInk={setPainting} />
     </div>
     <span className="glass-sheet-grip" data-grip="right" aria-hidden="true" />
@@ -185,7 +188,7 @@ export function ExtraPageView({ page, place, selected, inkColor, inkSize, onSele
       </div>
     </header>
     <div className="glass-sheet-body">
-      <SheetBody id={page.id} text={page.text} strokes={page.strokes} color={inkColor} size={inkSize} ink={painting}
+      <SheetBody limit={extraPageDefaults.textLimit} id={page.id} text={page.text} strokes={page.strokes} color={inkColor} size={inkSize} ink={painting}
         textLabel={`${title} Markdown`} placeholder={t("A blank sheet between paragraphs: write or draw here.")}
         onText={onText} onStrokes={onStrokes} onInkFull={onInkFull} onInk={setPainting} />
     </div>

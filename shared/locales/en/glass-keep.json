@@ -1,4 +1,5 @@
 {
+  "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.": "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.",
   "This page has no room for more ink. That stroke was not kept.": "This page has no room for more ink. That stroke was not kept.",
   "{{layer}} layer shown again.": "{{layer}} layer shown again.",
   "That picture is locked. Unlock it to delete it.": "That picture is locked. Unlock it to delete it.",
@@ -11,5 +12,8 @@
   "{{count}} magnets off screen_one": "{{count}} magnet off screen",
   "{{count}} magnets off screen_other": "{{count}} magnets off screen",
   "{{count}} magnets off screen; open the list_one": "{{count}} magnet off screen; open the list",
-  "{{count}} magnets off screen; open the list_other": "{{count}} magnets off screen; open the list"
+  "{{count}} magnets off screen; open the list_other": "{{count}} magnets off screen; open the list",
+  "No picture is arriving. Recording sound only.": "No picture is arriving. Recording sound only.",
+  "Saved {{note}} with sound only: no picture arrived.": "Saved {{note}} with sound only: no picture arrived.",
+  "Saved {{note}} with the words only: no recording could be kept.": "Saved {{note}} with the words only: no recording could be kept."
 }

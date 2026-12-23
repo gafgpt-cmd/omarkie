@@ -14,7 +14,7 @@ const hook = registerHooks({
     return { format: "module", source, shortCircuit: true };
   },
 });
-const { VoiceRecorder, blobBase64, transcribeCapture, cancelTranscribe } = await import(client.href).finally(() => hook.deregister());
+const { LectureRecorder, VoiceRecorder, blobBase64, transcribeCapture, cancelTranscribe } = await import(client.href).finally(() => hook.deregister());
 
 function microphone(t, getUserMedia, Recorder, Audio = class {}) {
   for (const [name, value] of Object.entries({ navigator: { mediaDevices: { getUserMedia } }, MediaRecorder: Recorder, AudioContext: Audio })) {
@@ -87,4 +87,48 @@ test("a capture goes to the host as base64 with its defaults; a refusal or a mis
   assert.deepEqual(calls.at(-1), { action: "cancel", id: "take" });
   globalThis.window.desktop = {};
   await assert.rejects(transcribeCapture(new Uint8Array(), {}), { message: "Speech-to-text is unavailable." });
+});
+
+test("a screen that delivers no picture is said during the lecture and its sound is kept from the first second", async t => {
+  const recorders = [], written = [], warned = t.mock.fn(), track = kind => ({ kind, stop() {} });
+  class Source extends Recorder {
+    static isTypeSupported() { return true; }
+    constructor(stream, { mimeType }) { super(); this.mime = mimeType.split(";")[0]; recorders.push(this); }
+    stop() { super.stop(); this.dispatchEvent(new Event("stop")); }
+    give(text) {
+      const event = Object.assign(new Event("dataavailable"), { data: new Blob([text]) });
+      this.ondataavailable?.(event);
+      this.dispatchEvent(event);
+    }
+  }
+  let processor;
+  microphone(t, async () => ({ getTracks: () => [track("audio")], getAudioTracks: () => [track("audio")] }), Source, class {
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    createScriptProcessor() { return processor = { connect() {}, disconnect() {} }; }
+    async resume() {}
+    async close() {}
+  });
+  navigator.mediaDevices.getDisplayMedia = async () => ({ getTracks: () => [track("video")], getVideoTracks: () => [track("video")] });
+  for (const [name, value] of Object.entries({
+    MediaStream: class { constructor(tracks) { this.tracks = tracks; } getAudioTracks() { return this.tracks.filter(item => item.kind === "audio"); } },
+    FileReader: class { readAsDataURL(blob) { void blob.arrayBuffer().then(buffer => { this.result = `data:,${Buffer.from(buffer).toString("base64")}`; this.onload(); }); } },
+    window: { desktop: { voice: async request => { if (request.action === "stream") written.push([request.mime, Buffer.from(request.base64, "base64").toString()]); return { ok: true }; } } },
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => original ? Object.defineProperty(globalThis, name, original) : Reflect.deleteProperty(globalThis, name));
+  }
+  const capture = new LectureRecorder(() => {}, "screen", warned);
+  await capture.start();
+  const second = () => processor.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(16_000) } });
+  second();
+  assert.equal(recorders.length, 2, "picture and, beside it, sound alone");
+  recorders[1].give("first");
+  for (let index = 0; index < 5; index++) second();
+  assert.equal(warned.mock.callCount(), 1);
+  recorders[1].give("later");
+  const audio = await capture.stop();
+  assert.equal(audio?.mime, "audio/mp4");
+  assert.deepEqual(written, [["audio/mp4", "first"], ["audio/mp4", "later"]]);
+  assert.equal(capture.soundOnly, true);
 });

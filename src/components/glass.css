@@ -354,7 +354,8 @@
   position: fixed;
   /* Centred on the page and never wider than it, so it covers neither column. */
   left: var(--glass-pane-middle, 50%);
-  bottom: 14px;
+  /* Raised by the layer when it would otherwise lie over the character count or the buttons beside it. */
+  bottom: var(--glass-tray-bottom, 14px);
   z-index: 40;
   display: flex;
   flex-wrap: wrap;
@@ -363,7 +364,7 @@
   gap: 3px;
   row-gap: 4px;
   width: max-content;
-  /* A wide page keeps 160px free on each side, so the bar never covers the character count. */
+  /* A wide page keeps 160px free on each side, so the bar can stay on the bottom edge. */
   max-width: min(900px, max(820px, calc(var(--glass-pane-width, 100vw) - 320px)), max(280px, calc(var(--glass-pane-width, 100vw) - 20px)), calc(100vw - 20px));
   padding: 5px 7px;
   border: 1px solid var(--border, #ccc);
@@ -410,8 +411,8 @@
 .glass-tray [data-glass-trash] { position: relative; }
 .glass-tray-count { font-size: 11px; font-variant-numeric: tabular-nums; }
 .glass-tray-count[data-empty] { display: none; }
-:where(body:has([data-glass-tray])) .rich-document:where(:not(.fold-document)) { padding-bottom: calc(var(--glass-tray-height, 44px) + 32px); }
-body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-focus) { bottom: calc(14px + var(--glass-tray-height, 38px) + 6px); }
+:where(body:has([data-glass-tray])) .rich-document:where(:not(.fold-document)) { padding-bottom: calc(var(--glass-tray-height, 44px) + var(--glass-tray-bottom, 14px) + 18px); }
+body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-focus) { bottom: calc(var(--glass-tray-bottom, 14px) + var(--glass-tray-height, 38px) + 6px); }
 .glass-tray [aria-expanded="true"] { border-color: var(--accent, #326eaa); }
 @media (max-width: 1180px) { .glass-tray [data-glass-media] { width: auto; min-width: 28px; padding: 0 6px; gap: 3px; } .glass-tray [data-glass-media] .glass-tray-label { display: inline; } }
 .glass-media-menu {
@@ -440,7 +441,7 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 .glass-tray-status[data-glass-saved="error"] { color: var(--error, #b3261e); }
 .glass-trash, .glass-orphans {
   position: fixed;
-  bottom: calc(14px + var(--glass-tray-height, 38px) + 6px);
+  bottom: calc(var(--glass-tray-bottom, 14px) + var(--glass-tray-height, 38px) + 6px);
   z-index: 40;
   min-width: 208px;
   max-width: 300px;
@@ -476,8 +477,8 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 .glass-trash p { margin: 0; color: var(--muted, #777); }
 .glass-bottom-stack {
   position: fixed;
-  left: 50%;
-  bottom: calc(14px + var(--glass-tray-height, 38px) + var(--glass-popover-height, 0px) + 12px);
+  left: var(--glass-pane-middle, 50%);
+  bottom: calc(var(--glass-tray-bottom, 14px) + var(--glass-tray-height, 38px) + var(--glass-popover-height, 0px) + 12px);
   z-index: 42;
   display: flex;
   flex-direction: column-reverse;
@@ -687,15 +688,15 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 /* Tool palettes: one unified popover above the pencil case, sized to its content within viewport bounds. */
 .glass-palette {
   position: fixed;
-  left: 50%;
-  bottom: calc(14px + var(--glass-tray-height, 38px) + 6px);
+  left: var(--glass-pane-middle, 50%);
+  bottom: calc(var(--glass-tray-bottom, 14px) + var(--glass-tray-height, 38px) + 6px);
   z-index: 40;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
   width: max-content;
-  max-width: min(440px, calc(100vw - 24px));
+  max-width: min(440px, max(280px, calc(var(--glass-pane-width, 100vw) - 24px)));
   padding: 8px 11px;
   border: 1px solid var(--border, #ccc);
   border-radius: 10px;
@@ -740,7 +741,7 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 .voice-pill {
   position: fixed;
   right: 16px;
-  bottom: calc(14px + var(--glass-tray-height, 38px) + 14px);
+  bottom: calc(var(--glass-tray-bottom, 14px) + var(--glass-tray-height, 38px) + 14px);
   z-index: 41;
   display: flex;
   align-items: center;
@@ -762,6 +763,7 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 }
 .voice-pill-state { font-weight: 600; }
 .voice-pill time { font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ink, #333) 68%, transparent); }
+.voice-pill-warning { color: var(--error, #b3261e); }
 .voice-pill-pending {
   min-width: 1.5em; padding: 0 6px; border-radius: 999px; text-align: center; font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--accent, #326eaa) 16%, transparent);
@@ -1115,6 +1117,14 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 .glass-sheet-ink-toggle { position: absolute; right: 5px; bottom: 5px; opacity: 0.55; }
 .glass-sheet-ink-toggle[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--accent, #326eaa) 16%, transparent); color: var(--accent, #326eaa); }
 .glass-sheet-note-path { position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 44px); overflow: hidden; color: var(--muted, #777); font: 10px/1.2 var(--interface-font, system-ui, sans-serif); text-overflow: ellipsis; white-space: nowrap; }
+.glass-sheet-text:has(~ .glass-sheet-over) { height: calc(100% - 78px); }
+.glass-sheet-over { position: absolute; z-index: 1; left: 8px; right: 30px; bottom: 4px; max-height: 66px; margin: 0; overflow-y: auto; color: var(--error, #b3261e); font: 11px/1.3 var(--interface-font, system-ui, sans-serif); }
+.glass-sheet-over ~ .glass-sheet-note-path { display: none; }
+:is(.glass-note, .glass-card-new, .glass-card-head, .glass-palette, .glass-layers) .glass-sheet-over { position: static; flex: none; max-height: 48px; margin: 2px 8px; padding: 2px 4px; border-radius: 4px; background: var(--paper, #fff); }
+.glass-card-head:has(.glass-sheet-over) { flex-wrap: wrap; }
+.glass-card-head .glass-sheet-over { order: 1; width: 100%; }
+.glass-layers .glass-layer-row .glass-sheet-over { grid-column: 1 / -1; }
+.glass-label .glass-sheet-over { left: 20px; right: auto; bottom: auto; top: 14px; width: 220px; background: var(--paper, #fff); padding: 2px 4px; }
 .glass-sheet-grip { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, color-mix(in srgb, var(--ink, #333) 18%, transparent) 55% 62%, transparent 62% 72%, color-mix(in srgb, var(--ink, #333) 18%, transparent) 72%); }
 .glass-sheet-grip-bottom { right: 14px; width: 18px; height: 8px; cursor: ns-resize; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink, #333) 22%, transparent) 0 2px, transparent 2px 4px); }
 
@@ -1477,7 +1487,7 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
 [data-appearance="dark"] .glass-sheets, [data-appearance="dark"] .glass-compare-card, [data-appearance="dark"] .glass-dialog { background: color-mix(in srgb, var(--paper, #222) 94%, #6b6250); }
 
 /* Fixed above the pencil case's end corner; lifts clear of any active bottom popover when narrow. */
-.glass-selection-actions { position: fixed; bottom: calc(14px + var(--glass-tray-height, 38px) + var(--glass-selection-bottom-offset, 6px)); left: calc(var(--glass-pane-middle, 50%) + var(--glass-tray-width, 0px) / 2); z-index: 41; display: flex; gap: 6px; width: max-content; transform: translateX(-100%); }
+.glass-selection-actions { position: fixed; bottom: calc(var(--glass-tray-bottom, 14px) + var(--glass-tray-height, 38px) + var(--glass-selection-bottom-offset, 6px)); left: calc(var(--glass-pane-middle, 50%) + var(--glass-tray-width, 0px) / 2); z-index: 41; display: flex; gap: 6px; width: max-content; transform: translateX(-100%); }
 .glass-selection-actions button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border, #ccc); border-radius: 7px; background: color-mix(in srgb, var(--paper) var(--toolbar-opacity, 92%), transparent); backdrop-filter: blur(10px); color: var(--ink, #333); box-shadow: 0 8px 20px -12px #000000a6; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .glass-selection-actions button:hover:not(:disabled) { border-color: var(--accent, #326eaa); background: var(--paper, #fff); color: var(--ink, #333); }
 /* G17 smart ink: one chip per gesture, with use / keep / undo. */
@@ -1516,8 +1526,8 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
 /* G17 time scrub: read-only replay over the journal. */
 .glass-scrub {
   position: fixed;
-  left: 50%;
-  bottom: 22px;
+  left: var(--glass-pane-middle, 50%);
+  bottom: calc(var(--glass-tray-bottom, 14px) + 8px);
   z-index: 46;
   display: flex;
   align-items: center;
@@ -1578,7 +1588,6 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
   .glass-xray { inset: 4vh 10px auto; }
   .glass-study-find { inset: 12vh 10px auto; width: auto; transform: none; }
   .glass-xray-body { grid-template-columns: 1fr; }
-  .glass-scrub { bottom: 12px; }
   .glass-scrub output { display: none; }
 }
 
@@ -1684,7 +1693,7 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
 /* G19: new-edition re-anchor tray, old and new side by side. Nothing is deleted. */
 .glass-check {
   position: fixed;
-  bottom: calc(14px + var(--glass-tray-height, 38px) + 6px);
+  bottom: calc(var(--glass-tray-bottom, 14px) + var(--glass-tray-height, 38px) + 6px);
   inset-inline-end: 12px;
   z-index: 40;
   width: min(540px, max(220px, calc(100vw - 292px)));
@@ -1864,7 +1873,7 @@ iframe.glass-timeline-video { display: block; aspect-ratio: 16 / 9; height: auto
   position: fixed;
   z-index: 41;
   top: 30%;
-  left: 50%;
+  left: var(--glass-pane-middle, 50%);
   display: grid;
   gap: 4px;
   width: 300px;

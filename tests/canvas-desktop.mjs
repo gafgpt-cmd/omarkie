@@ -606,4 +606,73 @@ await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, vault, boar
   assert.equal(reply.ok, true, reply.error);
   await expect.poll(async () => readFile(path.join(vault, "Cursos", "Renamed.canvas"), "utf8").then(text => JSON.parse(text).nodes[0].file).catch(() => "")).toBe("Cursos/Renamed.md");
 });
+// Pictures found as the note finds them, dropped files, a card pointed at any kind of file, and old cards left alone.
+await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, settle, vault, boardPath }) => {
+  const gif = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+  const outside = path.join(path.dirname(vault), "outside");
+  await mkdir(outside, { recursive: true });
+  await mkdir(path.join(vault, "Media", "attachments"), { recursive: true });
+  await writeFile(path.join(vault, "Media", "attachments", "far.gif"), gif);
+  await writeFile(path.join(outside, "scan.gif"), gif);
+  await writeFile(path.join(outside, "found.gif"), gif);
+  await writeFile(path.join(outside, "table.csv"), "a,b\n");
+  await writeFile(path.join(vault, "Otra.md"), "# Otra\n\nDropped text.\n");
+  await writeFile(path.join(vault, "guia.pdf"), "%PDF-1.4\n%%EOF\n");
+  // Cards an earlier version made from Explode, named after their kind or title only.
+  const old = (id, key, text, y) => ({ id, type: "text", text, x: 0, y, width: 200, height: 80, color: "3", "x-omarkie-explode": key,
+    [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "Dose", line: 1 } });
+  const before = [old("ink-card", "a:i", "ink", 0), old("dose-card", "a:c", "Dose", 120),
+    { id: "far", type: "text", x: 0, y: 240, width: 200, height: 120, text: "![far](far.gif)", [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "far", line: 1 } },
+    { id: "gone", type: "file", x: 320, y: 0, width: 300, height: 200, file: "Gone.md" }];
+  await writeFile(boardPath, JSON.stringify({ nodes: before, edges: [] }));
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
+  await pickMapa();
+  const cards = async () => (await disk()).nodes;
+  await expect.poll(() => node("far").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
+
+  await expect(node("ink-card")).toContainText("ink");
+  await expect(node("dose-card")).toContainText("Dose");
+  await node("dose-card").click({ position: { x: 12, y: 8 } });
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await cards()).find(item => item.id === "dose-card").x).toBeGreaterThan(0);
+  await settle();
+  const moved = (await cards()).find(item => item.id === "dose-card");
+  assert.deepEqual(await cards(), before.map(item => item.id === "dose-card" ? { ...item, x: moved.x } : item), "moving an old card changes its place and nothing else");
+
+  // A card whose file is gone takes a picture as readily as a note.
+  await app.evaluate(({ dialog: native }, picked) => { native.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] }); }, path.join(outside, "found.gif"));
+  await node("gone").getByRole("button", { name: L("Choose file"), exact: true }).click();
+  await expect.poll(async () => (await cards()).find(item => item.id === "gone")["x-omarkie-kind"]).toBe("photo");
+  await expect.poll(() => node("gone").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
+
+  // A real file from the computer reaches the page only through a file input; its drop is then replayed on the board.
+  await page.evaluate(() => { const input = Object.assign(document.createElement("input"), { type: "file", multiple: true, id: "drop-source" }); input.style.display = "none"; document.body.append(input); });
+  const drop = async (files, tree) => {
+    await page.locator("#drop-source").setInputFiles(files);
+    const box = await dialog.locator(".canvas-flow").boundingBox();
+    await page.evaluate(([tree, x, y]) => {
+      const data = new DataTransfer();
+      for (const file of document.querySelector("#drop-source").files) data.items.add(file);
+      if (tree) data.setData("application/x-omarkie-file", tree);
+      const target = document.querySelector(".canvas-flow .react-flow__pane");
+      for (const type of ["dragover", "drop"]) target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: data }));
+    }, [tree, box.x + box.width * 0.4, box.y + box.height * 0.4]);
+  };
+  const count = (await cards()).length;
+  await drop([path.join(outside, "scan.gif"), path.join(outside, "table.csv")]);
+  await expect(dialog.getByText(L("A board takes notes, PDFs and pictures (PNG, JPEG, GIF, WebP, SVG)."), { exact: true })).toBeVisible();
+  assert.equal((await cards()).length, count, "a refused drop adds nothing");
+  await assert.rejects(readFile(path.join(path.dirname(boardPath), "Mapa files", "scan.gif")), "and copies nothing");
+
+  await drop([path.join(outside, "scan.gif"), path.join(vault, "Otra.md")], path.join(vault, "guia.pdf"));
+  await expect.poll(async () => (await cards()).slice(count).map(item => item.file)).toEqual(["Boards/Mapa files/scan.gif", "Otra.md", "guia.pdf"]);
+  await settle();
+  const added = (await cards()).slice(count);
+  await expect.poll(() => node(added[0].id).locator("img").evaluate(image => image.naturalWidth)).toBe(1);
+  await expect(node(added[1].id)).toContainText("Dropped text.");
+  await dialog.getByRole("button", { name: L("Undo"), exact: true }).click();
+  await expect.poll(async () => (await cards()).length).toBe(count);
+  await dialog.getByRole("button", { name: L("Redo"), exact: true }).click();
+  await expect.poll(async () => (await cards()).length).toBe(count + 3);
+});
 console.log("PASS: canvas boards and Papercut clips stayed local in EN and ES");

@@ -5,5 +5,8 @@
   "Nothing to explode yet": "Encara no hi ha res per desplegar",
   "Choose file": "Tria un fitxer",
   "Open file": "Obre el fitxer",
-  "Choose a file inside the notes folder.": "Tria un fitxer dins la carpeta de notes."
+  "Choose a file inside the notes folder.": "Tria un fitxer dins la carpeta de notes.",
+  "Notes, PDFs and pictures": "Notes, PDF i imatges",
+  "A board takes notes, PDFs and pictures (PNG, JPEG, GIF, WebP, SVG).": "Un tauler admet notes, PDF i imatges (PNG, JPEG, GIF, WebP, SVG).",
+  "Drop between 1 and 50 files at a time.": "Deixa anar entre 1 i 50 fitxers alhora."
 }

@@ -283,7 +283,7 @@ let bibliography;
 // already painting, then the local OCR hook reads it. Read-only; no journal write.
 async function glassOcrRegion(payload) {
   const { dataUrlBytes, ocrAvailable, runOcr } = await import("./ocr.mjs");
-  if (!(await ocrAvailable())) throw new Error("Set OMARKIE_OCR to a local OCR command to read ink.");
+  if (!(await ocrAvailable())) throw new Error("Reading ink needs a text recognition program: set OMARKIE_OCR to its command.");
   const id = typeof payload?.magnet === "string" ? payload.magnet : "";
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error("--region must be an ink magnet id.");
   if (!window) throw new Error("Open Omarkie to read an ink region.");
@@ -866,7 +866,7 @@ const handlers = {
       request.source = picked.filePaths[0];
     }
     if (request?.action === "relink") {
-      const picked = await dialog.showOpenDialog(window, { title: t("Choose file"), defaultPath: store.folder ?? undefined, properties: ["openFile"], filters: [{ name: "Markdown", extensions: ["md", "markdown", "mdown"] }] });
+      const picked = await dialog.showOpenDialog(window, { title: t("Choose file"), defaultPath: store.folder ?? undefined, properties: ["openFile"], filters: [{ name: t("Notes, PDFs and pictures"), extensions: ["md", "markdown", "mdown", "pdf", "png", "jpg", "jpeg", "gif", "webp", "svg"] }] });
       if (picked.canceled || !picked.filePaths[0]) return null;
       request.source = picked.filePaths[0];
     }
@@ -888,6 +888,8 @@ const handlers = {
     if (failed) throw new Error(failed);
     return { file: request.file };
   },
+  // Its own channel: only the preload names the dropped OS files, from the File objects themselves.
+  canvasDrop: async (_, request, sources) => (await import("./canvas-store.mjs")).dropFiles(store.folder, request ?? {}, sources, await canvasHome()),
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);
     if (request?.image?.path !== undefined) throw new Error("Desktop image magnets require image bytes.");
@@ -1439,6 +1441,36 @@ app
         try { atomicWriteSync(file, pending); saved = pending; } catch (error) { showError(error); }
       });
     }));
+    // Unfinished typed text. Written as it is typed, off the input path: newer text waits for the write in flight,
+    // and quitting waits for the last one.
+    const keptFile = path.join(store.dataDir, "kept-drafts.json");
+    let keptSaved = await readFile(keptFile, "utf8").catch(error => {
+      if (error.code !== "ENOENT") console.error(error);
+      return null;
+    });
+    let keptPending = keptSaved, keptWriting = null;
+    ipcMain.on("app:kept", (event, update) => {
+      const trusted = event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame;
+      if (update === undefined) { event.returnValue = trusted ? keptPending : null; return; }
+      if (!trusted || typeof update !== "string" || update.length > 64 * 1024 * 1024) return;
+      try {
+        const value = JSON.parse(update);
+        if (!value || typeof value !== "object" || Array.isArray(value)) return;
+      } catch { return; }
+      keptPending = update;
+      keptWriting ??= (async () => {
+        while (keptPending !== keptSaved) {
+          const next = keptPending;
+          await atomicWrite(keptFile, next);
+          keptSaved = next;
+        }
+      })().catch(showError).finally(() => { keptWriting = null; });
+    });
+    app.on("will-quit", event => {
+      if (!keptWriting) return;
+      event.preventDefault();
+      void keptWriting.then(() => app.quit());
+    });
     // Glass records append asynchronously; a quit right after a click must not drop the last ones.
     // Every quit attempt waits while Glass is open, starting or closing. The second quit of a normal exit
     // (window-all-closed, right after app:close) arrives while the first one's close runs and the runtime

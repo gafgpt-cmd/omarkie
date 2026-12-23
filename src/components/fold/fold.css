@@ -350,7 +350,7 @@
   position: absolute;
   left: var(--fold-text-center, 50%);
   transform: translateX(-50%);
-  bottom: calc(max(8px, 32px - var(--bottom-strip, 0px)) + var(--glass-tray-height, 0px)); /* clear of status bar and Glass tray */
+  anchor-name: --fold-bar; bottom: calc(max(8px, 32px - var(--bottom-strip, 0px)) + var(--glass-tray-height, 0px)); /* clear of status bar and Glass tray */
   display: grid;
   justify-items: center;
   gap: 2px;

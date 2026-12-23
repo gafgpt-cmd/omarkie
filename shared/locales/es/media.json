@@ -29,7 +29,7 @@
   "Remote media is off: turn on Show remote images in Preferences to play this video.": "El contenido remoto está desactivado: activa Mostrar imágenes remotas en Preferencias para reproducir este vídeo.",
   "Select a Timeline first.": "Primero selecciona una Línea de tiempo.",
   "Separate media buttons in the pencil case": "Botones de medios sueltos en el estuche",
-  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, install whisper-cli with a model, or set OMARKIE_STT.": "Configura la voz: elige voxtype en Omarchy Setup > Defaults > Dictation, instala whisper-cli con un modelo o define OMARKIE_STT.",
+  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "Configura la voz: elige voxtype en Omarchy Setup > Defaults > Dictation, o instala whisper-cli con un modelo.",
   "Speech command saved in app data": "Comando de voz guardado en los datos de la app",
   "Speech engine: {{engine}}": "Motor de voz: {{engine}}",
   "Stop transcribing; nothing is saved": "Detener la transcripción; no se guarda nada",

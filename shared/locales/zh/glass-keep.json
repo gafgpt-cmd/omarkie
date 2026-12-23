@@ -1,4 +1,5 @@
 {
+  "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.": "内容过长，无法保存：{{size}} / {{limit}} 个字符。请缩短，或将部分内容复制到别处。您的文字仍保留在此处。",
   "This page has no room for more ink. That stroke was not kept.": "此页已无法添加更多墨迹。该笔画未保存。",
   "{{layer}} layer shown again.": "已重新显示{{layer}}图层。",
   "That picture is locked. Unlock it to delete it.": "此图片已锁定。解锁后才能删除。",
@@ -8,5 +9,8 @@
   "Hide": "隐藏",
   "{{count}} off screen_other": "{{count}} 个在屏幕外",
   "{{count}} magnets off screen_other": "{{count}} 个标记在屏幕外",
-  "{{count}} magnets off screen; open the list_other": "{{count}} 个标记在屏幕外；打开列表"
+  "{{count}} magnets off screen; open the list_other": "{{count}} 个标记在屏幕外；打开列表",
+  "No picture is arriving. Recording sound only.": "没有画面传入。仅录制声音。",
+  "Saved {{note}} with sound only: no picture arrived.": "已保存 {{note}}，仅含声音：没有收到画面。",
+  "Saved {{note}} with the words only: no recording could be kept.": "已保存 {{note}}，仅含文字：录音无法保留。"
 }

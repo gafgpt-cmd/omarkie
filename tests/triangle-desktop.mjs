@@ -73,7 +73,8 @@ try {
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
 
   // OM-166 timestamp pin: Send, Undo by keyboard, Send again; the card keeps the second it plays from.
-  await page.locator('[data-glass-tool="timeline"]').click();
+  await page.locator("[data-glass-media]").click();
+  await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
   await expect.poll(() => page.locator(".glass-timeline-transcript button").count()).toBe(2);
   await expect(page.locator("[data-glass-send-pin]")).toBeDisabled();
   await expect(page.locator("[data-glass-send-pin]")).toHaveAttribute("title", t("Click a pin first, then send it to this note's board"));

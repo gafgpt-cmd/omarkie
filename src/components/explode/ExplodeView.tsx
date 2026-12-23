@@ -1,5 +1,5 @@
 import { RenderedHtml } from "../RenderedHtml";
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { Background, BackgroundVariant, ConnectionMode, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { ArrowLeftRight, Columns2, LayoutDashboard, Link2, Map as MapIcon, Sparkles, X } from "lucide-react";
@@ -240,9 +240,9 @@ function edgesOf(layout: ExplodeLayout, links: readonly InkLinkInput[], viewport
   return [...leaders, ...inkEdges];
 }
 
-function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcerpt, onOpenBoard, onAskPiece, onClose }: {
+function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcerpt, onOpenBoard, onAskPiece, onFollow, onClose }: {
   parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; start?: number;
-  onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onClose(line?: number): void;
+  onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onFollow?(url: string): number | undefined; onClose(line?: number): void;
 }) {
   const flow = useReactFlow<ExplodeNode>();
   const shell = useRef<HTMLDivElement>(null);
@@ -277,6 +277,21 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
   const edges = useMemo(() => edgesOf(layout, links, rest, view, focus, peeking), [layout, links, rest, view, focus, peeking]);
   const liveTethers = useMemo(() => edges.filter(edge => edge.className?.includes("explode-tether-live")).length, [edges]);
   const flyTo = useCallback((id: string) => setFocus({ level: "element", id }), [setFocus]);
+  // A link in a part opens with the note's own gesture, Ctrl or Cmd and a click; a drag or a selection is not one.
+  const pressed = useRef({ x: 0, y: 0 });
+  const followLink = (event: ReactMouseEvent) => {
+    const link = (event.target as Element).closest<HTMLAnchorElement>(".explode-part-body a[href]");
+    if (!link || !onFollow || !(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const selection = window.getSelection();
+    if (event.detail && Math.hypot(event.clientX - pressed.current.x, event.clientY - pressed.current.y) > 4) return;
+    if (selection && !selection.isCollapsed && shell.current?.contains(selection.anchorNode)) return;
+    // A link inside the note leads to the piece holding its heading; Explode stays open.
+    const line = onFollow(link.getAttribute("href")!);
+    const part = line == null ? undefined : [...parts].sort((left, right) => left.line - right.line).findLast(item => item.line <= line);
+    if (part) flyTo(`p:${part.line}`);
+  };
 
   const peekApi = useMemo<PeekApi>(() => ({
     holdStart(artefactId, partId) {
@@ -437,7 +452,8 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
 
   const floor = view ? minZoom(layout.world, view) : 0.05;
   return <PeekContext.Provider value={peekApi}><FlyContext.Provider value={flyTo}><PolishContext.Provider value={polishApi}><div ref={shell} className="explode-view" role="region" aria-label={t("Exploded note")} tabIndex={-1}
-    onPointerDownCapture={() => { didPeek.current = false; }}
+    onPointerDownCapture={event => { didPeek.current = false; pressed.current = { x: event.clientX, y: event.clientY }; }}
+    onClickCapture={followLink}
     onKeyDown={keys} onKeyUp={keysUp} onBlur={() => { if (peeking) setPeeking(null); }}
     onDragOver={event => { if (onPullExcerpt && event.dataTransfer.types.includes(foldDragType)) event.preventDefault(); }}
     onDrop={event => {
@@ -492,6 +508,6 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
 }
 
 // The note pulled apart beside its Glass artefacts; Esc folds it back onto the page at the part in view.
-export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; start?: number; onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onClose(line?: number): void }) {
+export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; start?: number; onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onFollow?(url: string): number | undefined; onClose(line?: number): void }) {
   return <ReactFlowProvider><Exploded {...props} /></ReactFlowProvider>;
 }

@@ -197,6 +197,14 @@ try {
   const sheet = await blockBox(page, first);
   const redFlag = await blockBox(page, far);
   assert.ok(sheet && redFlag);
+  // A picked sticker clears its sheet off the page: a paragraph under the sheet takes the click. The tray brings it back.
+  const over = await palette.boundingBox(), under = { x: over.x + 12, y: over.y + 12 };
+  const covers = () => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-glass-palette="sticker"]') != null, under);
+  assert.equal(await covers(), true);
+  await palette.locator('[data-sticker="star"]').click();
+  await expect.poll(covers).toBe(false);
+  await pencil.getByRole("button", { name: "Sticker", exact: true }).hover();
+  await expect.poll(covers).toBe(true);
   for (const [index, id] of builtIn.entries()) {
     await palette.locator(`[data-sticker="${id}"]`).click();
     if (id === "warning") await page.mouse.click(redFlag.x + 40, redFlag.y + 8);

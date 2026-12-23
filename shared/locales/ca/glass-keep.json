@@ -1,4 +1,5 @@
 {
+  "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.": "Massa llarg per desar: {{size}} de {{limit}} caràcters. Escurça-ho o copia’n una part a un altre lloc. El teu text continua aquí.",
   "This page has no room for more ink. That stroke was not kept.": "Aquesta pàgina no admet més tinta. Aquest traç no s’ha desat.",
   "{{layer}} layer shown again.": "S'ha tornat a mostrar la capa {{layer}}.",
   "That picture is locked. Unlock it to delete it.": "Aquesta imatge està bloquejada. Desbloqueja-la per eliminar-la.",
@@ -14,5 +15,8 @@
   "{{count}} magnets off screen_other": "{{count}} marques fora de pantalla",
   "{{count}} magnets off screen; open the list_one": "{{count}} marca fora de pantalla; obre la llista",
   "{{count}} magnets off screen; open the list_many": "{{count}} marques fora de pantalla; obre la llista",
-  "{{count}} magnets off screen; open the list_other": "{{count}} marques fora de pantalla; obre la llista"
+  "{{count}} magnets off screen; open the list_other": "{{count}} marques fora de pantalla; obre la llista",
+  "No picture is arriving. Recording sound only.": "No arriba cap imatge. Només s'enregistra el so.",
+  "Saved {{note}} with sound only: no picture arrived.": "S'ha desat {{note}} només amb so: no ha arribat cap imatge.",
+  "Saved {{note}} with the words only: no recording could be kept.": "S'ha desat {{note}} només amb el text: no s'ha pogut conservar l'enregistrament."
 }

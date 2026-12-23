@@ -5,5 +5,8 @@
   "Nothing to explode yet": "Nothing to explode yet",
   "Choose file": "Choose file",
   "Open file": "Open file",
-  "Choose a file inside the notes folder.": "Choose a file inside the notes folder."
+  "Choose a file inside the notes folder.": "Choose a file inside the notes folder.",
+  "Notes, PDFs and pictures": "Notes, PDFs and pictures",
+  "A board takes notes, PDFs and pictures (PNG, JPEG, GIF, WebP, SVG).": "A board takes notes, PDFs and pictures (PNG, JPEG, GIF, WebP, SVG).",
+  "Drop between 1 and 50 files at a time.": "Drop between 1 and 50 files at a time."
 }

@@ -69,7 +69,7 @@ function run(command, args, timeout) {
       stderr += errDecoder.write(chunk);
     });
     child.on("error", error => finish(error.code === "ENOENT"
-      ? new Error("The OCR command was not found. Check OMARKIE_OCR.")
+      ? new Error("The text recognition command was not found. Check OMARKIE_OCR, the setting that names the program reading ink.")
       : new Error(`The OCR command could not start: ${error.message}`)));
     child.once("close", code => {
       stdout += outDecoder.end();
@@ -88,7 +88,7 @@ function run(command, args, timeout) {
 
 export async function runOcr(png, { environment = process.env, timeout = ocrLimits.timeout } = {}) {
   const argv = ocrArgv(environment.OMARKIE_OCR);
-  if (!argv) throw new Error("Set OMARKIE_OCR to a local OCR command to read ink.");
+  if (!argv) throw new Error("Reading ink needs a text recognition program: set OMARKIE_OCR to its command.");
   const bytes = Buffer.isBuffer(png) ? png : Buffer.from(String(png ?? ""), "base64");
   if (!bytes.length || bytes.length > ocrLimits.png) throw new Error("The ink image is empty or too large to read.");
   const folder = await mkdtemp(path.join(tmpdir(), "omarkie-ocr-"));
