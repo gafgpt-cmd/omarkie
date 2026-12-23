@@ -109,6 +109,24 @@ try {
   await expect(gitLast).toHaveAttribute("data-state", "ok", { timeout: 30_000 });
   assert.equal(git(path.join(home, "remote.git"), "show", "main:Plan.md"), "# Plan\n\nPack the stethoscope.\n");
 
+  // "Keep this note" leaves the note as it was, so only the recorded choice lets the next sync send it.
+  git(other, "pull", "-q");
+  await writeFile(path.join(other, "Plan.md"), "# Plan\n\nPack the torch.\n");
+  git(other, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-am", "other device again");
+  git(other, "push", "-q", "origin", "HEAD:main");
+  await writeFile(path.join(vault, "Plan.md"), "# Plan\n\nPack the pens.\n");
+  await syncNow.click();
+  await expect(gitLast).toHaveAttribute("data-state", "conflict", { timeout: 30_000 });
+  await dialog.getByRole("button", { name: "Compare versions of Plan.md" }).click();
+  await expect(compare).toContainText("Pack the torch.");
+  await compare.getByRole("button", { name: "Keep this note" }).click();
+  await expect(compare).toBeHidden();
+  await page.locator('[data-testid="sync-button"]').click();
+  await expect(dialog).toContainText("Chosen. Choose Sync now to finish.");
+  await syncNow.click();
+  await expect(gitLast).toHaveAttribute("data-state", "ok", { timeout: 30_000 });
+  assert.equal(git(path.join(home, "remote.git"), "show", "main:Plan.md"), "# Plan\n\nPack the pens.\n");
+
   await writeFile(path.join(vault, "Plan.md"), `${source}\nBook the room.\n`);
   await server.close();
   serverOpen = false;
