@@ -62,6 +62,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, ac
 const env = await isolatedEnvironment({
   ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
   RCLONE_CONFIG: path.join(home, "rclone.conf"), RCLONE_CONFIG_GDRIVE_TYPE: "alias", RCLONE_CONFIG_GDRIVE_REMOTE: drive,
+  // The Sync dialog opens before the folder does: its one status request must wait for the folder, not fail.
+  OMARKIE_TEST_GLASS_DELAY_MS: "3000",
 });
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env, timeout: 30_000 });

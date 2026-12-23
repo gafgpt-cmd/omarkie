@@ -36063,7 +36063,7 @@
       "file": "tests/fold-patient-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "expect(care).toHaveValue(fixture.care)",
+        "expect(care).toHaveValue(scheme === \"light\" ? fixture.care : fixture.edit)",
         "expect(sheet).toContainText(fixture.edit)",
         "expect(sheet).toContainText(fixture.warning)",
         "expect(sheet).not.toContainText(\"INTERNAL TEST RECORD\")",
@@ -37652,7 +37652,7 @@
         "expect(input).toHaveValue(example.spoken)",
         "expect(dialog).toContainText(t(\"Local speech-to-text is unavailable. Type your explanation instead.\"))",
         "expect(button(\"Speak your answer\")).toHaveAttribute(\"aria-disabled\", \"true\")",
-        "expect(dialog.locator(\".srs-error\")).toHaveText(t(\"Set OMARKIE_STT to use voice.\"))",
+        "expect(dialog.locator(\".srs-error\")).toHaveText(t(\"Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.\"))",
         "expect(items).toHaveCount(3)",
         "expect(items.nth(0)).toContainText(t(\"Missing: {{tokens}}\", { tokens: \"5 min\" }))",
         "expect(items.nth(1)).toContainText(t(\"Not matched\"))",
