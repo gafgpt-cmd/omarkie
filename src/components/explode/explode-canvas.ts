@@ -4,6 +4,7 @@ import {
   addEdge, addNode, updateNode, canvasEdges, canvasIds, canvasLimits, canvasNodes, emptyCanvas, newCanvasId, snapToGrid,
   type CanvasNode, type JsonCanvas,
 } from "../../../shared/json-canvas.mjs";
+import { kindKey } from "../../../shared/board-powers.mjs";
 import { clipKey } from "../../../shared/papercut.mjs";
 import type { ExplodeLayout } from "./explode-model";
 
@@ -31,7 +32,8 @@ function partKey(source: string, seen: Map<string, number>): string {
 }
 
 /** Merge an ExplodeLayout into an existing (or fresh) JsonCanvas without duplicating nodes. */
-export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: JsonCanvas): {
+export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: JsonCanvas,
+  drawings: ReadonlyMap<string, { file: string; width: number; height: number }> = new Map()): {
   canvas: JsonCanvas;
   focusMap: Record<string, string>;
 } {
@@ -98,16 +100,18 @@ export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: 
   const partById = new Map(layout.parts.map(part => [part.id, part]));
   const linked = new Set(canvasEdges(canvas).map(edge => edge.toNode));
   for (const artefact of layout.artefacts) {
-    const text = (artefact.text || artefact.kind).trim().slice(0, 4000);
+    const words = [artefact.text, artefact.question, artefact.answer].filter(Boolean).join("\n\n").trim().slice(0, 4000);
+    const text = words || (artefact.kind === "question" ? "?" : ""), drawing = drawings.get(artefact.id);
+    // A mark with no words and no drawing gets no card: its kind's name is not something the writer wrote.
+    if (!text && !drawing && !byExplodeId.has(artefact.id)) continue;
     const sourceQuote = (partById.get(artefact.part)?.source.trim() || text).slice(0, 240);
     const artefactCanvasId = ensureNode(artefact.id, artefact.id, id => ({
       id,
-      type: "text",
-      text,
+      ...(drawing ? { type: "file" as const, file: drawing.file, [kindKey]: "ink" } : { type: "text" as const, text }),
       x: snapToGrid(artefact.x),
       y: snapToGrid(artefact.y),
-      width: Math.max(canvasLimits.minSize, snapToGrid(artefact.w)),
-      height: Math.max(canvasLimits.minSize, snapToGrid(artefact.h)),
+      width: Math.max(canvasLimits.minSize, snapToGrid(drawing?.width ?? artefact.w)),
+      height: Math.max(canvasLimits.minSize, snapToGrid(drawing?.height ?? artefact.h)),
       color: artefact.side === "right" ? "4" : "3",
       [explodeIdKey]: artefact.id,
       [clipKey]: { file: note, quote: sourceQuote, line: artefact.line },

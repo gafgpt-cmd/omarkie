@@ -11,14 +11,14 @@ import { t } from "../../i18n";
 import { foldDragType } from "../fold/drag";
 import { HelpButton } from "../HelpButton";
 import {
-  explodeLayers, explodeSizes, frameFocus, initHistory, inkLinkOpacity, layerOf, layoutExplode, minZoom, nextSideMode, otherLinkEnd, peekTarget, pushHistory, reconcileExplode, stepFocus, stepHistory, tetherLive, zoomFocus,
+  explodeLayers, explodeSizes, frameFocus, initHistory, inkLinkOpacity, inkShape, layerOf, layoutExplode, minZoom, nextSideMode, otherLinkEnd, peekTarget, pushHistory, reconcileExplode, stepFocus, stepHistory, tetherLive, zoomFocus,
   type ArtefactInput, type ArtefactKind, type CameraHistory, type ExplodeLayer, type ExplodeLayout, type Focus, type InkLinkInput, type PartInput, type PeekState, type PlacedArtefact, type PlacedPart, type Section, type Side, type SideMode, type Size, type View, type Viewport,
 } from "./explode-model";
 import "./explode.css";
 
 interface LinkPill { id: string; to: string; label?: string }
 type PartNode = Node<{ part: PlacedPart; html: string; focused: boolean; hasExcerpt: boolean; tetherActive: boolean; links: LinkPill[]; leftHandle: boolean; rightHandle: boolean }, "part">;
-type ArtefactNode = Node<{ artefact: PlacedArtefact; ask: string; focused: boolean; peeking: boolean; links: LinkPill[]; leftHandle: boolean; rightHandle: boolean }, "artefact">;
+type ArtefactNode = Node<{ artefact: PlacedArtefact; ask: string; ink?: ReturnType<typeof inkShape>; focused: boolean; peeking: boolean; links: LinkPill[]; leftHandle: boolean; rightHandle: boolean }, "artefact">;
 type SectionNode = Node<{ section: Section; focused: boolean }, "section">;
 type ExplodeNode = PartNode | ArtefactNode | SectionNode;
 
@@ -138,7 +138,11 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
           onClick={event => { event.stopPropagation(); polish.ask?.(data.ask, artefact.line); }}><Sparkles size={11} aria-hidden="true" /></button>}
       </div>
     </div>
-    {artefact.text ? <p>{artefact.text}</p> : <span className="explode-swatch" aria-hidden="true" />}
+    {artefact.text && <p>{artefact.text}</p>}
+    {artefact.question && <p className="explode-question">{artefact.question}</p>}
+    {artefact.answer && <p className="explode-answer">{artefact.answer}</p>}
+    {data.ink ? <img className="explode-ink" alt={t(kindLabel.ink)} width={data.ink.width} height={data.ink.height} src={`data:image/svg+xml,${encodeURIComponent(data.ink.svg)}`} />
+      : !artefact.text && !artefact.question && <span className="explode-swatch" aria-hidden="true" />}
     <LinkPills links={data.links} />
     <SideHandles left={data.leftHandle} right={data.rightHandle} />
   </aside>;
@@ -203,7 +207,7 @@ function nodesOf(layout: ExplodeLayout, focus: Focus, peeking: { from: string; t
   for (const artefact of layout.artefacts) {
     const sides = usedHandles.get(artefact.id);
     nodes.push({ id: artefact.id, type: "artefact", position: { x: artefact.x, y: artefact.y }, style: { width: artefact.w }, ...measured(artefact.id), focusable: false,
-      data: { artefact, ask: artefact.text || sourceOf.get(artefact.part) || "", focused: !peeking && focus.level === "element" && focus.id === artefact.id, peeking: peeking?.from === artefact.id, links: pills.get(artefact.id) ?? [], leftHandle: !!sides?.has("left"), rightHandle: !!sides?.has("right") } });
+      data: { artefact, ink: inkShape(artefact, byId.get(artefact.part)!), ask: artefact.question || artefact.text || sourceOf.get(artefact.part) || "", focused: !peeking && focus.level === "element" && focus.id === artefact.id, peeking: peeking?.from === artefact.id, links: pills.get(artefact.id) ?? [], leftHandle: !!sides?.has("left"), rightHandle: !!sides?.has("right") } });
   }
   return nodes;
 }
@@ -457,6 +461,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       <button type="button" onClick={close} aria-label={t("Back to the page")} title={t("Back to the page")}><X size={15} /></button>
       <HelpButton topic="explode" /><HelpButton topic="floating" />
     </header>
+    {!parts.length && <p className="explode-empty">{t("Nothing to explode yet")}</p>}
     <ReactFlow<ExplodeNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
       connectionMode={ConnectionMode.Loose}
       onNodeClick={(_, node) => {
