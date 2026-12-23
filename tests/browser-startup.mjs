@@ -22,6 +22,8 @@ try {
   await expect(page.locator(".menu-bar").getByRole("button", { name: "Archivo", exact: true })).toBeVisible();
   const active = page.locator(".document-editor:not([hidden])");
   await expect(active.getByRole("heading", { name: "Seven Days on the Lighthouse Coast 🌄", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "recipe-card.md", exact: true })).toHaveCount(0);
+  await page.locator('[data-view="files"]').click();
   for (const name of notes.keys()) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   for (const [name, count] of notes) {
     await page.getByRole("button", { name, exact: true }).click();
