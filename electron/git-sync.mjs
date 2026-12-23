@@ -98,8 +98,9 @@ function safeRemote(value) {
     }
     return { url: url.toString(), display: url.toString() };
   } catch (error) {
-    if (error.code) throw error;
-    throw syncError("SYNC_REMOTE_INVALID", "Remote is not a valid HTTPS URL.");
+    // git@host:path is not a URL at all; its parser error says nothing a person can act on.
+    if (error.code && error.code !== "ERR_INVALID_URL") throw error;
+    throw syncError("SYNC_REMOTE_INVALID", "Use the repository address that starts with https://.");
   }
 }
 
@@ -568,7 +569,7 @@ export class GitSync {
     await this.#withWrites(() => this.#commitLocal());
     const local = await this.#head();
     let result;
-    let needsPush = false;
+    let needsPush = false, firstUpload = false;
     if (!local) {
       const pulled = await this.#firstPull(branch);
       branch = pulled.branch ?? branch;
@@ -578,6 +579,7 @@ export class GitSync {
       const remoteOid = fetched.fetchHead;
       if (!remoteOid) {
         needsPush = true;
+        firstUpload = true;
         result = { state: "ok", conflicts: [], pulled: 0, journals: [], message: "Remote is empty." };
       } else if (remoteOid === local) {
         result = { state: "ok", conflicts: [], pulled: 0, journals: [], message: "Already up to date." };
@@ -603,6 +605,7 @@ export class GitSync {
     if (needsPush) {
       await this.#retryPush(branch);
       result.pushed = true;
+      if (firstUpload) result.message = `Uploaded files: ${(await this.#tree(await this.#head())).size}.`;
     }
     const last = {
       state: result.state,
@@ -630,7 +633,8 @@ export class GitSync {
     const last = {
       state: error?.code === "SYNC_CONFLICT" ? "conflict" : "error",
       at: this.now().toISOString(),
-      message: error?.message ?? "Sync failed.",
+      // Internal error text is never kept as the outcome a person reads.
+      message: error?.code && !/^(SYNC|TOKEN)_/.test(error.code) ? "Sync failed." : error?.message ?? "Sync failed.",
       conflicts: error?.conflicts ?? [],
       pulled: 0,
       journals: 0,

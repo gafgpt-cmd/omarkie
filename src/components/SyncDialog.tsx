@@ -4,6 +4,7 @@ import { Dialog } from "./Dialog";
 import DriveSync from "./DriveSync";
 import { host } from "../host";
 import { t } from "../i18n";
+import { syncText } from "../syncText";
 import "./sync.css";
 
 interface Keychain { available: boolean; backend: string; secure: boolean }
@@ -15,6 +16,8 @@ interface SyncStatus {
 interface SyncResult { state: string; message?: string; pulled?: number; journals?: string[]; conflicts?: { path: string; reason: string }[]; pushed?: boolean; last?: LastResult }
 
 export default function SyncDialog({ close, notify }: { close(): void; notify(message: string): void }) {
+  // Toasts sit behind this dialog, so what it saved is also said inside it.
+  const [notice, setNotice] = useState("");
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [remote, setRemote] = useState("");
   const [branch, setBranch] = useState("");
@@ -40,14 +43,16 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
   const act = useCallback(async (action: string, extra: Record<string, unknown>, label: string) => {
     setBusy(label);
     setError("");
+    setNotice("");
+    if (action === "now") setResult(null);
     try {
       const value = await host.sync!({ action, ...extra });
-      if (action === "now") { setResult(value as SyncResult); notify((value as SyncResult).message ?? t("Sync finished.")); }
+      if (action === "now") { setResult(value as SyncResult); notify(syncText((value as SyncResult).message) || t("Sync finished.")); }
       await refresh();
       return value;
     } catch (problem) {
-      const failure = problem as Error & { conflicts?: { path: string; reason: string }[] };
-      setError(failure.message);
+      const failure = problem as Error & { code?: string; conflicts?: { path: string; reason: string }[] };
+      setError(syncText(failure.message, failure.code));
       if (Array.isArray(failure.conflicts)) setResult({ state: "conflict", conflicts: failure.conflicts, message: failure.message });
       // A failed sync records itself; the status line must not keep showing the previous success.
       await refresh().catch(() => {});
@@ -58,13 +63,13 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
   }, [notify, refresh]);
 
   const saveRemote = () => act("configure", { remote, branch: branch.trim() || null }, "remote").then(value => {
-    if (value) notify(t("Remote saved."));
+    if (value) setNotice(t("Remote saved."));
   });
   const saveToken = () => act("token", { token, remember: remember && !insecure }, "token").then(value => {
-    if (value) { setToken(""); notify(remember && !insecure ? t("Token saved in the OS keychain.") : t("Token is valid for this session only.")); }
+    if (value) { setToken(""); setNotice(remember && !insecure ? t("Token saved in the OS keychain.") : t("Token is valid for this session only.")); }
   });
   const syncNow = () => act("now", {}, "sync");
-  const clearToken = () => act("clear-token", {}, "clear").then(value => { if (value) notify(t("Token removed.")); });
+  const clearToken = () => act("clear-token", {}, "clear").then(value => { if (value) setNotice(t("Token removed.")); });
 
   const keychain = status?.keychain;
   const insecure = keychain && (!keychain.secure || keychain.backend === "basic_text");
@@ -73,12 +78,12 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
 
   return <Dialog title={t("Sync")} close={close} help="sync">
     <div className="sync-status" data-testid="sync-status">
-      {!status ? <span className="sync-muted">{t("Reading repository…")}</span> : !status.repo ? <p className="sync-warning">{t("This folder is not a git repository. Set one up in git, then reopen the folder.")}</p> : <>
+      {!status ? <span className="sync-muted">{t("Reading repository…")}</span> : !status.repo ? <p className="sync-warning">{t("This folder is not set up for git sync. Use Google Drive below, or have it made a git repository and reopen the folder.")}</p> : <>
         <p><strong>{status.remote ? t("Remote: {{remote}}", { remote: status.remote }) : t("Remote: set an HTTPS remote below")}</strong></p>
         <p className="sync-muted">{t("Branch: {{branch}}", { branch: status.branch || t("not checked out") })} · {status.hasToken ? t("Token saved") : t("No token saved")} · {t("{{count}} local changes", { count: status.changed })}</p>
         {status.folderSync && <p className="sync-muted">{t("Synced by {{app}}", { app: status.folderSync.app })}</p>}
       </>}
-      {last && <p className="sync-last" data-state={last.state}>{last.state === "conflict" ? t("Last sync needs attention: {{message}}", { message: last.message ?? "" }) : last.state === "error" ? t("Last sync failed: {{message}}", { message: last.message ?? "" }) : t("Last sync: {{message}}", { message: last.message ?? t("finished") })}</p>}
+      {last && <p className="sync-last" data-state={last.state}>{last.state === "conflict" ? t("Last sync needs attention: {{message}}", { message: syncText(last.message) }) : last.state === "error" ? t("Last sync failed: {{message}}", { message: syncText(last.message) }) : t("Last sync: {{message}}", { message: syncText(last.message) || t("finished") })}</p>}
     </div>
 
     {status?.repo && <>
@@ -107,11 +112,13 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
 
     {conflicts.length > 0 && <div className="sync-conflicts" role="alert">
       <strong>{t("Conflicts")}</strong>
-      <ul>{conflicts.map(item => <li key={item.path}><code>{item.path}</code> — {item.reason}</li>)}</ul>
+      <ul>{conflicts.map(item => <li key={item.path}><code>{item.path}</code> — {syncText(item.reason)}</li>)}</ul>
       <p className="sync-muted">{t("Resolve them in git, commit, then sync again. Journals merge by reader rules; notes and other files wait for a person.")}</p>
     </div>}
 
-    {error && error !== last?.message && <p className="sync-warning" role="alert">{error}</p>}
+    {error && error !== syncText(last?.message) && <p className="sync-warning" role="alert">{error}</p>}
+    {notice && <p className="sync-muted" role="status">{notice}</p>}
+    {status?.repo && (!last || last.state === "error") && <p className="sync-muted">{t("The first sync uploads every file in this folder to the remote.")}</p>}
 
     <DriveSync notify={notify} />
 
