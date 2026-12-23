@@ -350,7 +350,7 @@
   position: absolute;
   left: var(--fold-text-center, 50%);
   transform: translateX(-50%);
-  bottom: calc(32px + var(--glass-tray-height, 0px)); /* clear of status bar and Glass tray */
+  bottom: calc(max(8px, 32px - var(--bottom-strip, 0px)) + var(--glass-tray-height, 0px)); /* clear of status bar and Glass tray */
   display: grid;
   justify-items: center;
   gap: 2px;
@@ -449,7 +449,7 @@
   .fold-view { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
   .fold-view > :is(.fold-scroller, .fold-topic, .fold-estudio-pane, .fold-edition) { grid-area: 1 / 1 / 2 / 2; }
   .fold-view > .glass-compare[data-compare-overlay] { grid-row: 1 / 2; }
-  .fold-bar { position: relative; grid-area: 2 / 1; bottom: auto; margin-block-end: 32px; max-width: calc(100% - 32px); }
+  .fold-bar { position: relative; grid-area: 2 / 1; bottom: auto; margin-block-end: max(0px, 32px - var(--bottom-strip, 0px)); max-width: calc(100% - 32px); }
   /* In-flow bar: the corner shares the extras row (icon-only Close, name in its tooltip), so it covers no page and adds no row. */
   .fold-bar { grid-template-columns: minmax(0, 1fr) auto; }
   .fold-bar > * { grid-column: 1 / -1; }

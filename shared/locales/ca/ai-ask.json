@@ -3,7 +3,6 @@
   "Ask AI": "Pregunta a la IA",
   "Ask AI: summarize the selection, or the whole note": "Pregunta a la IA: resumeix la selecció o la nota sencera",
   "Asking {{agent}} for a summary…": "Demanant un resum a {{agent}}…",
-  "Connect an AI agent first: Ask opens the Tutor setup.": "Connecta primer un agent d'IA: Pregunta obre la configuració del Tutor.",
   "Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.": "No hi ha res seleccionat. El text de la nota va a {{agent}}, l'agent d'IA que has connectat.",
   "Save the note inside the open folder to use AI.": "Desa la nota dins de la carpeta oberta per usar la IA.",
   "Summarize": "Resumeix",

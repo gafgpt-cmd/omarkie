@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { t } from "../i18n";
+import "./payload.css";
 import "./right-panel.css";
 
 // Side panels reflow the page: a grip sets the width, a toggle folds a right panel to a strip. Both are kept per panel.

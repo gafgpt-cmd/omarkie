@@ -307,6 +307,9 @@ async function undoButton() {
 async function askAiEffect(area, item) {
   const text = "Sweep stub summary.", check = { ...item, name: `${item.name} with a stub agent` };
   const waiting = axi("poll", "--owner", "Sweep agent", "--wait").catch(error => ({ error }));
+  // The first click opened the agent settings, a dialog over the page.
+  await dismiss();
+  await area.open();
   const ask = tray().locator("[data-glass-ask]");
   await expect(ask).not.toHaveAttribute("data-glass-ask-setup", "true", { timeout: 15_000 });
   await rich().getByText(lines.b).selectText();
@@ -379,7 +382,7 @@ async function tryControl(area, item) {
   record(area.name, item, byKeys ? "Ctrl+Z ok" : "not undoable by Ctrl+Z", byKeys ? "Ctrl+Z restored it" : JSON.stringify(await content()).slice(0, 120));
 }
 
-// Learning mode through the toolbar switch; the Glass tray through its open button.
+// Learning mode through the toolbar switch; the Glass tray through its rail row.
 async function learning(on) {
   const button = page.getByRole("button", { name: "Learning mode", exact: true }).first();
   if ((await rich().getAttribute("contenteditable") === "false") !== on) await button.click();
@@ -388,7 +391,7 @@ async function learning(on) {
 async function glass(on) {
   await learning(true);
   if (await tray().isVisible().catch(() => false) === on) return;
-  if (on) await page.locator("[data-glass-open-button]").first().click();
+  if (on) await page.locator('[data-glass-toggle][aria-pressed="false"]:visible').first().click();
   else await page.keyboard.press("g");
   await expect(tray()).toBeVisible({ visible: on });
 }
@@ -451,7 +454,7 @@ const areas = [
   } },
   { name: "right panel", parent: "learning", open: async () => { await learning(true); if (!await page.locator("[data-right-panel]").count()) await page.getByRole("button", { name: "Tutor", exact: true }).first().click(); await page.waitForTimeout(500); } },
   { name: "study cards", parent: "learning", open: async () => { await learning(true); await practice("Study cards"); } },
-  { name: "study", parent: "learning", open: async () => { await learning(true); await practice("Study"); } },
+  { name: "study", parent: "learning", open: async () => { await learning(true); await practice("Study session"); } },
   { name: "canvas", parent: "learning", open: async () => { await learning(true); await practice("Canvas"); } },
   { name: "fold", parent: "learning", open: async () => {
     await learning(true);

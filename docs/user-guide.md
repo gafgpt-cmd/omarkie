@@ -12,9 +12,10 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | Write / edit live | Click anywhere in page | — |
 | Toggle raw Markdown source | Bottom bar **View** → **Source code mode** | `Ctrl+/` (`Cmd+/`) |
 | Open Learning rail | Top-right **Learning mode** | `Ctrl+Shift+Y` |
-| Pick a layer preset | Left rail top: **Clean reader** / **Study** / **Annotate** | — |
+| Slide both side columns away / back | Top-right **Reader** | `F10` |
+| Pick a layer preset | Left rail top: **Reader** / **Study** / **Annotate**; press again to go back | — |
 | Show / hide one layer | Eye on its row (Alt-click = only this one) | `Alt+0`…`Alt+9` (Glass open) |
-| Open Glass annotation toolbar | Left rail **Glass** or **Open Glass toolbar** | `G` (outside text) |
+| Open Glass annotation toolbar | Left rail **Glass** | `G` (outside text) |
 | Compress long note (Fold) | Left rail **Fold · Key** | `Ctrl+Shift+H` |
 | Spatial map (Explode) | Left rail **Explode the note** | `X` (outside text) |
 | Study cards & review | Left rail **Study cards** | — |
@@ -67,13 +68,13 @@ Hover a button: tooltip = name + shortcut. A dimmed button cannot run yet; its t
 Left rail = a stack of layers over the note.
 Bottom layer = **Original note** (L0): the text itself, always on, locked.
 Every other layer only draws over it. Your Markdown never changes.
-Launch = **Clean reader**: every layer off.
+Launch = plain note: every layer off.
 
 ### Presets (top of the rail)
 
 | Preset | What it turns on |
 | --- | --- |
-| **Clean reader** | Nothing. Plain note. |
+| **Reader** | Hides both side bars, the bottom row and every layer. In the top bar, with or without Learning mode, or `F10`. Press it again, or `Esc`, to bring back what was open. |
 | **Study** | Fold at **Key** + every study sheet. Same as the old Learning mode view. |
 | **Annotate** | Glass: tray, ink, notes and cards over the note. |
 | **Custom** | Shows by itself when you change any row by hand. |
@@ -112,6 +113,7 @@ Every row:
 ### Live Preview
 
 - Eye on the **Original note** row.
+- Press **Study** or **Annotate** a second time: back to the view you had before.
 - Off = Markdown source. On = rendered page.
 - Remembered per note.
 
@@ -125,7 +127,7 @@ Open with top-right **Learning mode** (`Ctrl+Shift+Y`). Organized into 3 groups:
 - **Fold · Key** (`Ctrl+Shift+H`): enter Fold view to collapse/expand note detail.
 - **Glass** (`G`): show or hide the Glass overlay and bottom Pencil Case toolbar.
 - **Explode the note** (`X`): open the spatial exploded view of sections + glass marks.
-- **Peek**: press and hold to temporarily hide all overlays and see the raw page.
+- **Page without study notes**: hold the backtick key (outside text) to hide them for a moment.
 - **L0 Source / Live Preview / Clean converted text…**: inspect or clean the base layer.
 - **Glass layers**: eye (hide/show), lock (prevent accidental drags/edits), opacity slider per layer (`Ink`, `Notes & stickers`, `Media`, `AI cards`, `Comments`). Layers appear automatically once you add an item.
 - **Study sheets**: color-coded margin scrap layers (`Notes`, `Highlights`, `Images`, `Tutor answers`, `Proposals`, `Doubts`, `Exam points`, `Glossary`). Click to toggle visibility; **Alt-click** to solo one sheet; click the pencil icon to set the active sheet for new notes.
@@ -162,7 +164,7 @@ Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
 
 How to open:
 1. Enter **Learning mode** (`Ctrl+Shift+Y`).
-2. Click **Glass** in the Read controls (or **Open Glass toolbar** in the rail), or press `G` when the cursor is outside text, or use **Display → Glass overlay**.
+2. Click **Glass** in the Read controls, or press `G` when the cursor is outside text, or use **Display → Glass overlay**.
 
 | Tool | Shortcut / Click | What it does |
 | --- | --- | --- |
@@ -251,6 +253,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 
 - Open **Tutor** from the top-right header (in Learning mode) or press `A` on selected text.
 - Connects locally over `omarkie-axi` (no cloud API required; your vault stays local).
+- Choose or set up the agent in **Preferences** → **Local agent**.
 - Supports cited vault answers (`[S1]` jumps straight to the source block), one-click **Make card**, and safe **Accept into Markdown** diff proposals.
 - Click **X-ray** on any selected Glass mark or bubble to inspect exact context and confirm sensitive identifiers are redacted before anything leaves the page.
 

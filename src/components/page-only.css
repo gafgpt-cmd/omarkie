@@ -1,0 +1,17 @@
+/* Reader: both bars, the bottom row and every panel step aside. Its own button stays put; the rest of the top bar comes back under the pointer. */
+.page-only :is(.payload-panel, .layers-right, .study-chips, .quick-actions, .statusbar), .page-only [data-side-tile-body] { display: none; }
+.page-only .writing-area { --bottom-strip: 0px; padding-right: 0; }
+.page-only .reading-right-outline { visibility: hidden; transform: translateX(100%); }
+/* :focus-within, not :has(:focus-visible): that rechecked the whole page on every change, 50 ms each, Reader on or off. */
+.page-only .toolbar:not(:hover, :focus-within) > :not(.page-only-toggle) { opacity: 0; }
+.page-only .toolbar:not(:hover) > .page-only-toggle:not(:focus-visible) { border-color: transparent; background: none; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .page-only .toolbar > * { transition: opacity 0.15s; }
+  .page-sliding { transition: grid-template-columns 0.2s ease-out; overflow: hidden; }
+  .page-sliding > .sidebar { width: var(--sidebar-room); justify-self: end; transition: visibility 0.2s; }
+  .page-sliding .writing-area { transition: padding-right 0.2s ease-out; }
+  .page-sliding .reading-right-outline { transition: transform 0.2s ease-out, visibility 0.2s; }
+  .page-sliding :is(.payload-panel, .layers-right) { width: var(--slide); transition: margin-inline-end 0.2s ease-out, display 0.2s allow-discrete; }
+  .page-only :is(.payload-panel, .layers-right) { margin-inline-end: calc(-1 * var(--slide, 0px)); }
+  @starting-style { .page-sliding:not(.page-only) :is(.payload-panel, .layers-right) { margin-inline-end: calc(-1 * var(--slide, 0px)); } }
+}

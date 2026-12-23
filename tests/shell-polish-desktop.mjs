@@ -92,6 +92,8 @@ test("EN shell: T1 centered title, T2 sentence-case menus, T3 dialog spacing, T4
 
     await page.getByTestId("learning-mode-toggle").focus();
     await page.keyboard.press("Tab");
+    await expect(page.getByTestId("page-only-toggle")).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(switcher).toBeFocused();
     await page.locator(".sidebar-footer button").last().focus();
     await page.keyboard.press("Tab");

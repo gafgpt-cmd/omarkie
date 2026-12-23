@@ -98,18 +98,12 @@ function type(input, value) {
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
 }
 
-test("no note renders nothing; glass off offers the toolbar or explains the key", async t => {
+test("no note renders nothing; glass off leaves the rail's Glass row on its own", async t => {
   const empty = await mount(t, { note: undefined });
   assert.equal(document.querySelector(".glass-layers"), null);
-  let opened = 0;
-  empty.render({ note, glassOn: false, onToggleGlass: () => opened++ });
+  empty.render({ note, glassOn: false });
   await turns();
-  click(empty.pick("[data-glass-open-button]"));
-  assert.equal(opened, 1);
-  empty.render({ note, glassOn: false, onToggleGlass: undefined });
-  await turns();
-  assert.ok(empty.pick(".glass-layers-empty"));
-  assert.equal(empty.pick("[data-glass-open-button]"), null);
+  assert.equal(document.querySelector(".glass-layers"), null);
 });
 
 test("rows load from the bridge with counts, and the eye, lock and opacity write the layer", async t => {

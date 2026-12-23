@@ -3,7 +3,6 @@
   "Ask AI": "Ask AI",
   "Ask AI: summarize the selection, or the whole note": "Ask AI: summarize the selection, or the whole note",
   "Asking {{agent}} for a summary…": "Asking {{agent}} for a summary…",
-  "Connect an AI agent first: Ask opens the Tutor setup.": "Connect an AI agent first: Ask opens the Tutor setup.",
   "Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.": "Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.",
   "Save the note inside the open folder to use AI.": "Save the note inside the open folder to use AI.",
   "Summarize": "Summarize",

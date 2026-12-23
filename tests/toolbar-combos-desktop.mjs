@@ -422,14 +422,14 @@ try {
       await expect(page.locator("[data-glass-prompt], .glass-prompt, [role=dialog]").first()).toBeVisible();
       await notStuck();
     });
-    await check("tool", "ask (no agent: setup hint + Tutor setup)", async () => {
-      const ask = tray.locator("[data-glass-ask]"), tutor = page.getByRole("complementary", { name: t("Tutor"), exact: true });
+    await check("tool", "ask (no agent: setup hint + agent settings)", async () => {
+      const ask = tray.locator("[data-glass-ask]"), preferences = page.getByRole("dialog", { name: t("Preferences"), exact: true });
       await expect(ask).toHaveAttribute("data-glass-ask-setup", "true");
       await ask.click();
-      await expect(page.getByText(t("Connect an AI agent first: Ask opens the Tutor setup."))).toBeVisible();
-      await expect(tutor).toBeVisible();
-      await tutor.getByRole("button", { name: t("Close Tutor"), exact: true }).click();
-      await expect(tutor).toBeHidden();
+      await expect(page.getByText(t("Connect an AI agent first: Ask opens its settings."))).toBeVisible();
+      await expect(preferences.getByRole("group", { name: t("Local agent"), exact: true })).toBeInViewport();
+      await preferences.getByRole("button", { name: t("Done"), exact: true }).click();
+      await expect(preferences).toHaveCount(0);
       await notStuck();
     });
     await check("tool", "study it up", async () => {
@@ -542,7 +542,7 @@ try {
       "fold on": { on: () => rail.locator(".fold-toggle").click(), off: () => rail.locator(".fold-toggle").click(), glassOff: true },
     },
     "pairs-4": {
-      "preset clean": { on: () => rail.locator('[data-preset="clean"]').click(), off: () => rail.locator('[data-preset="annotate"]').click(), glassOff: true },
+      "preset clean": { on: () => rail.locator('[data-preset="clean"]').click(), off: () => page.getByTestId("page-only-toggle").click(), glassOff: true },
       "preset study": { on: () => rail.locator('[data-preset="study"]').click(), off: () => rail.locator('[data-preset="annotate"]').click(), glassOff: true },
       "preset annotate": { on: () => rail.locator('[data-preset="annotate"]').click(), off: async () => {} },
     },
@@ -721,8 +721,8 @@ try {
       await expect(fold).toHaveAttribute("aria-pressed", "true");
       await fold.click();
       await expect(fold).toHaveAttribute("aria-pressed", "false");
-      // Fold hands the glass back when it closes; wait for that before asking for it.
-      await expect(tray.or(page.locator("[data-glass-open-button]")).first()).toBeVisible();
+      // Glass was on when Fold opened, so Fold must hand it back when it closes.
+      await expect(tray).toBeVisible();
       await glass(true);
       await notStuck();
     });

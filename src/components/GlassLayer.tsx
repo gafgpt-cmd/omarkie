@@ -2895,7 +2895,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   // Ask AI: the connected local agent summarizes the selection, or the whole note after a yes, into an AI card.
   const aiReady = !!live?.owner;
-  const aiSetup = t(live ? "Connect an AI agent first: Ask opens the Tutor setup." : "Save the note inside the open folder to use AI.");
+  const aiSetup = t(live ? "Connect an AI agent first: Ask opens its settings." : "Save the note inside the open folder to use AI.");
   const [summaryAsk, setSummaryAsk] = useState<string>();
   const [summaryCut, setSummaryCut] = useState(false);
   const [summarizing, setSummarizing] = useState(false);

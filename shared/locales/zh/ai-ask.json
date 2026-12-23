@@ -3,7 +3,6 @@
   "Ask AI": "问 AI",
   "Ask AI: summarize the selection, or the whole note": "问 AI：总结所选内容或整篇笔记",
   "Asking {{agent}} for a summary…": "正在请 {{agent}} 生成摘要…",
-  "Connect an AI agent first: Ask opens the Tutor setup.": "请先连接 AI 代理：“问”会打开导师设置。",
   "Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.": "未选择任何内容。笔记文本将发送给你连接的 AI 代理 {{agent}}。",
   "Save the note inside the open folder to use AI.": "将笔记保存在已打开的文件夹中才能使用 AI。",
   "Summarize": "总结",

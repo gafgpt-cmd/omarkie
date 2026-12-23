@@ -169,7 +169,7 @@ svg {
   .toolbar-label {
     display: none;
   }
-  .study-toolbar .reading-layers-toggle {
+  .toolbar .reading-layers-toggle {
     padding: 0 6px;
   }
   .toolbar {
@@ -258,8 +258,8 @@ svg {
   height: 35px;
   flex-shrink: 0;
   display: flex;
-  justify-content: center;
   align-items: center;
+  padding-inline: 11px;
 }
 .sidebar-switcher {
   display: flex;
@@ -283,8 +283,7 @@ svg {
 .sidebar-switcher-menu {
   position: absolute;
   top: calc(100% - 2px);
-  left: 50%;
-  transform: translateX(-50%);
+  left: 11px;
   min-width: 120px;
   padding: 5px;
   background: var(--paper);
@@ -410,14 +409,13 @@ svg {
   /* Rows stack upward: the bottom row starts with a spacer as wide as the fixed quick actions (Sidebar measures
      them into --quick-actions-right), and buttons that no longer fit beside it move to a full-width row above. */
   flex-wrap: wrap-reverse;
-  justify-content: flex-end;
   align-items: flex-start;
   align-content: flex-start;
-  gap: 2px;
-  padding: 0 8px 5px 0;
+  gap: 1px;
+  padding: 0 8px 5px 10px;
 }
 .sidebar-footer-reserve {
-  flex: 0 0 var(--quick-actions-right, 0px);
+  flex: 0 0 max(0px, var(--quick-actions-right, 0px) - 10px);
   height: 28px;
 }
 .sidebar-footer .icon-button {
@@ -448,6 +446,12 @@ svg {
   position: relative;
   display: flex;
   flex-direction: column;
+  /* The fixed bottom bars get their own strip, so they never cover a line of the page. */
+  --bottom-strip: calc(var(--statusbar-line-height) + var(--statusbar-bottom) + 4px);
+  padding-bottom: var(--bottom-strip);
+}
+.focus-mode .writing-area {
+  --bottom-strip: 0px;
 }
 .document-editor,
 .editor-surface {
@@ -968,6 +972,7 @@ body:has(.glass-banner) .toast {
   }
   .writing-area {
     display: block;
+    padding-bottom: 0;
   }
   .printing .print-document {
     display: block;

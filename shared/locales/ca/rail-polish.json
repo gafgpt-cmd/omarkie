@@ -1,0 +1,10 @@
+{
+  "Reader": "Lector",
+  "Reader: hide both side bars and every layer. Press Esc to bring them back.": "Lector: amaga les dues barres laterals i totes les capes. Prem Esc per recuperar-les.",
+  "Show everything · Esc": "Mostra-ho tot · Esc",
+  "Study session": "Sessió d'estudi",
+  "Open a saved note in Learning mode to connect an agent that answers Tutor and Glass questions.": "Obre una nota desada en el mode d'aprenentatge per connectar un agent que respongui les preguntes del Tutor i de Glass.",
+  "Set up local agent…": "Configura l'agent local…",
+  "Agent settings…": "Ajustos de l'agent…",
+  "Connect an AI agent first: Ask opens its settings.": "Connecta primer un agent d'IA: Pregunta n'obre els ajustos."
+}

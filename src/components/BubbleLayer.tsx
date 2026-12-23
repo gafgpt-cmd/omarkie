@@ -16,7 +16,7 @@ import { transcribeCapture, VoiceRecorder, voiceInfo } from "../voice/voice-clie
 import { t } from "../i18n";
 import { renderPayload } from "./payload-controls";
 import type { LiveTutor } from "./tutor-live";
-import { TutorConnection, TutorReceiptStatus } from "./TutorConnection";
+import { TutorAgent, TutorReceiptStatus } from "./TutorConnection";
 import type { TutorReply } from "./tutor-verbs";
 import "./bubble.css";
 
@@ -405,7 +405,7 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
             </div>
             {blocked.length > 0 && <p className="bubble-blocked" role="note">{t("Send is blocked until each identifier is removed or confirmed.")}</p>}
             {live ? <div className="bubble-offline">
-              <TutorConnection live={live} />
+              <TutorAgent live={live} />
               {asking && live.status && live.status !== "done" && <TutorReceiptStatus status={live.status} />}
             </div> : <p className="bubble-offline">{t("The local agent is unavailable. This bubble stays a local comment.")}</p>}
             {(error || live?.problem) && <p role="alert" className="form-error">{error || live?.problem}</p>}

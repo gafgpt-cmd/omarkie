@@ -154,16 +154,51 @@ test("T5 generated TOC hides its source marker in Learning", async () => {
   assert.match(await readFile(path.join(folder, "study.md"), "utf8"), /^\[toc\]$/m);
 });
 
-test("T5 Learning has one Layers title and visibly bordered preview controls", async () => {
+test("T5 Learning has one Layers title and its rows share one icon and one label line", async () => {
   await page.keyboard.press("Control+Shift+Y");
   const sidebar = page.locator(".sidebar");
   await expect(sidebar.locator(".sidebar-switcher")).toHaveText(t("Layers"));
   const rail = sidebar.getByRole("region", { name: t("Layers") });
   await expect(rail.getByRole("heading", { name: t("Layers"), exact: true })).toHaveCount(0);
+  const lines = [];
   for (const name of [t("即时渲染"), t("清理转换文本…")]) {
     const button = rail.getByRole("button", { name, exact: true });
-    assert.equal(await button.evaluate(element => getComputedStyle(element).borderTopStyle), "solid", name);
+    lines.push(await button.evaluate(element => [element.querySelector("svg"), element.querySelector(".rail-label")].map(part => Math.round(part.getBoundingClientRect().left))));
   }
+  assert.deepEqual(lines[0], lines[1]);
+});
+
+test("T5 Reader slides both columns away without Learning mode and brings them back", async () => {
+  const shell = page.locator(".app-shell"), sidebar = page.locator(".sidebar"), toggle = page.getByTestId("page-only-toggle"), history = page.getByTestId("history-button");
+  // A hidden window starts a slide only when a frame is asked for, so every reading asks for one and lets the slide end.
+  const width = () => page.locator(".writing-area").evaluate(async element => {
+    await new Promise(requestAnimationFrame);
+    await Promise.allSettled(document.getAnimations().filter(animation => animation instanceof CSSTransition).map(animation => animation.finished));
+    return Math.round(element.getBoundingClientRect().width);
+  });
+  await expect(page.getByTestId("learning-mode-toggle")).toHaveAttribute("aria-pressed", "false");
+  await history.click();
+  await expect(page.locator(".payload-panel")).toBeVisible();
+  const before = await width();
+  // The preset key works without Learning mode too, both ways, and does not switch it on.
+  for (const on of ["true", "false"]) {
+    await page.keyboard.press("Control+Alt+1");
+    await page.waitForTimeout(600);
+    await expect(toggle).toHaveAttribute("aria-pressed", on);
+    await expect(shell).not.toHaveClass(/learning-mode/);
+  }
+  for (const leave of [() => toggle.click(), () => page.keyboard.press("Escape"), () => page.keyboard.press("F10")]) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(sidebar).toBeHidden(); await expect(page.locator(".payload-panel")).toBeHidden();
+    await expect.poll(async () => await width() === await page.evaluate(() => innerWidth)).toBe(true);
+    await leave();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(shell).not.toHaveClass(/page-sliding/);
+    await expect(sidebar).toBeVisible(); await expect(page.locator(".payload-panel")).toBeVisible();
+    assert.equal(await width(), before);
+  }
+  await history.click();
 });
 
 test("T5 Tutor renders markdown emphasis in its source quote", async () => {
@@ -703,12 +738,29 @@ test("L4 Scratchpad key in Learning saves a doubt", async () => {
 test("L5 workspace keys switch presets and bring back a saved Custom mix", async () => {
   await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
   const rail = page.getByRole("region", { name: t("Layers"), exact: true }), preset = name => rail.locator(`[data-preset="${name}"]`);
-  for (const [key, name] of [["3", "annotate"], ["2", "study"], ["1", "clean"]]) {
+  for (const [key, name] of [["3", "annotate"], ["2", "study"]]) {
     await expect(preset(name)).toBeEnabled();
     await page.keyboard.press(`Control+Alt+${key}`);
     await expect(preset(name)).toHaveAttribute("aria-pressed", "true");
   }
-  await expect(preset("study")).toBeEnabled();
+  // Reader hides both bars and every layer; leaving it brings back exactly what was open.
+  const pageOnly = page.locator(".app-shell.page-only"), sidebar = page.locator(".sidebar");
+  const leaves = [() => page.keyboard.press("Escape"), () => page.getByTestId("page-only-toggle").click(), () => page.keyboard.press("Control+Alt+1")];
+  for (const leave of leaves) {
+    await page.keyboard.press("Control+Alt+1");
+    await expect(pageOnly).toHaveCount(1); await expect(sidebar).toBeHidden(); await expect(page.locator(".fold-document")).toHaveCount(0);
+    await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toBeFocused();
+    await leave();
+    await expect(pageOnly).toHaveCount(0); await expect(sidebar).toBeVisible();
+    await expect(preset("study")).toHaveAttribute("aria-pressed", "true"); await expect(page.locator(".fold-document")).toBeVisible();
+  }
+  // A second press un-presses a preset and returns to the view before it.
+  for (const name of ["study", "annotate"]) {
+    if (await preset(name).getAttribute("aria-pressed") !== "true") await preset(name).click();
+    await expect(preset(name)).toHaveAttribute("aria-pressed", "true"); await expect(preset(name)).toBeEnabled();
+    await preset(name).click();
+    await expect(preset(name)).toHaveAttribute("aria-pressed", "false"); await expect(preset(name)).toBeEnabled();
+  }
   await page.keyboard.press("Control+Alt+2");
   await expect(preset("study")).toHaveAttribute("aria-pressed", "true");
   await rail.locator("[data-glass-toggle]").click();
@@ -720,14 +772,47 @@ test("L5 workspace keys switch presets and bring back a saved Custom mix", async
   await expect(dialog.locator("[data-workspace-slot]")).toHaveValue("4");
   await dialog.getByRole("button", { name: t("Save"), exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(rail.locator('[data-workspace="4"]')).toHaveText("Fold and Glass");
+  await expect(rail.locator('[data-workspace="4"] .rail-label')).toHaveText("Fold and Glass");
   await expect(preset("clean")).toBeEnabled();
   await page.keyboard.press("Control+Alt+1");
-  await expect(preset("clean")).toHaveAttribute("aria-pressed", "true");
+  await expect(pageOnly).toHaveCount(1);
   await page.keyboard.press("Control+Alt+4");
-  await expect(rail.locator("[data-preset-custom]")).toBeVisible();
+  // The saved mix lights its own row, so the unnamed Custom row is gone.
+  await expect(rail.locator('[data-workspace="4"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(rail.locator("[data-preset-custom]")).toHaveCount(0);
   await expect(rail.locator(".fold-toggle")).toHaveAttribute("aria-pressed", "true");
   await expect(rail.locator("[data-glass-toggle]")).toHaveAttribute("aria-pressed", "true");
+  // A second press takes the saved mix off, also when it was put together by hand and there is no view before it.
+  const mix = rail.locator('[data-workspace="4"]'), glassToggle = rail.locator("[data-glass-toggle]"), foldToggle = rail.locator(".fold-toggle");
+  await expect(mix).toBeEnabled(); await mix.click();
+  await expect(mix).toHaveAttribute("aria-pressed", "false");
+  for (const toggle of [foldToggle, glassToggle]) if (await toggle.getAttribute("aria-pressed") !== "true") { await toggle.click(); await expect(toggle).toHaveAttribute("aria-pressed", "true"); }
+  await expect(mix).toHaveAttribute("aria-pressed", "true"); await expect(mix).toBeEnabled();
+  // Opening a note by hand shows the file list, so go back to Layers after it.
+  const visitNote = async name => {
+    await openNote(name);
+    await page.locator(".sidebar-switcher").click();
+    await page.getByRole("menuitemradio", { name: t("Layers"), exact: true }).click();
+    await expect(rail).toBeVisible();
+  };
+  // A preset pressed on top of the mix gives the mix back, also after a visit to another note.
+  for (const visit of [false, true]) {
+    await preset("annotate").click();
+    await expect(preset("annotate")).toHaveAttribute("aria-pressed", "true"); await expect(foldToggle).toHaveAttribute("aria-pressed", "false");
+    if (visit) { await visitNote("tables.md"); await visitNote("find.md"); await expect(preset("annotate")).toHaveAttribute("aria-pressed", "true"); }
+    await expect(preset("annotate")).toBeEnabled();
+    await preset("annotate").click();
+    await expect(mix).toHaveAttribute("aria-pressed", "true"); await expect(mix).toBeEnabled();
+  }
+  await mix.click();
+  await expect(mix).toHaveAttribute("aria-pressed", "false");
+  await expect(foldToggle).toHaveAttribute("aria-pressed", "false"); await expect(glassToggle).toHaveAttribute("aria-pressed", "false");
   await expect(rail.locator('[data-preset][aria-pressed="true"]')).toHaveCount(0);
-  pass("L5 Ctrl+Alt+1-3 pick Clean reader, Study, Annotate; a Custom mix saved on 4 comes back on Ctrl+Alt+4");
+  // The mix also switches on and off on a note too short to fold, where its level cannot apply.
+  await visitNote("study.md");
+  await expect(mix).toBeEnabled(); await mix.click();
+  await expect(mix).toHaveAttribute("aria-pressed", "true"); await expect(mix).toBeEnabled();
+  await mix.click();
+  await expect(mix).toHaveAttribute("aria-pressed", "false"); await expect(foldToggle).toHaveAttribute("aria-pressed", "false");
+  pass("L5 Ctrl+Alt+1-3 pick Reader, Study, Annotate, each comes off again; a Custom mix saved on 4 comes back on Ctrl+Alt+4");
 });

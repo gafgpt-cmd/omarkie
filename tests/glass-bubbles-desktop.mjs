@@ -121,11 +121,15 @@ try {
   const cleanBox = await commentOn(target());
   await expect(panel.locator(".bubble-path")).toHaveText("Bubble review");
   await expect(panel).toContainText("No local agent is connected yet.");
-  await panel.getByRole("button", { name: "Copy connection instructions", exact: true }).click();
-  await expect(panel).toContainText("Paste the instructions into your existing agent.");
+  await panel.getByRole("button", { name: "Set up local agent…", exact: true }).click();
+  const preferences = page.getByRole("dialog", { name: "Preferences", exact: true });
+  await preferences.getByRole("button", { name: "Copy connection instructions", exact: true }).click();
+  await expect(preferences).toContainText("Paste the instructions into your existing agent.");
   const [bin, ...argv] = JSON.parse((await app.evaluate(({ clipboard }) => clipboard.readText())).split("\n")[1]);
   assert.equal(bin, "omarkie-axi");
   assert.deepEqual(argv, ["poll", "--vault", vault, "--owner", "Local agent", "--wait"]);
+  await preferences.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(preferences).toHaveCount(0);
   const listener = axi(...argv);
   await expect(panel).toContainText("Connected: Local agent");
   assert.equal((await axi("home")).asks.length, 0);

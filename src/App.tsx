@@ -6,6 +6,7 @@ import { foldAutoRouteKey, foldRoute } from "../shared/fold-route.mjs";
 import { studyMemory, studySections } from "../shared/study-sections.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { useDocuments } from "./useDocuments";
+import { agentSlot } from "./components/agent-slot";
 import { EncodingDialog, encodingNames } from "./components/EncodingDialog";
 import { Toolbar } from "./components/Toolbar";
 import { Sidebar } from "./components/Sidebar";
@@ -528,7 +529,7 @@ export default function App() {
     openFold(foldReturn.id);
   }
   const escapeToFold = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || foldVisible) return;
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || foldVisible || pageOnly) return;
     if (event.target instanceof Element && event.target.closest('input,textarea,select,[role="dialog"],[role="menu"]')) return;
     event.preventDefault();
     returnToFold();
@@ -631,9 +632,7 @@ export default function App() {
   // Keying this on tutorKey hid Payload in every Learning session whose editor stayed mounted.
   const payloadAvailable = payloadSupported && !tutorOpen;
   const activePayload = payload && payload.id === active?.id && payloadAvailable ? payload : null;
-  const sidebarVisible = readingVisible && halfTile ? drawer && !activePayload && !tutorOpen : sidebar;
-  const sidebarGrip = useSidebarGrip();
-  const filesVisible = sidebarVisible && (!readingVisible || showFiles);
+  const sidebarOpen = readingVisible && halfTile ? drawer && !activePayload && !tutorOpen : sidebar;
   const sidebarRequired = readingVisible && !halfTile;
   const [previousSidebarRequired, setPreviousSidebarRequired] = useState(sidebarRequired);
   if (previousSidebarRequired !== sidebarRequired) {
@@ -643,10 +642,38 @@ export default function App() {
   if (tutor && tutor !== tutorKey) setTutor(null);
   function openTutor() {
     if (!tutorKey) return;
+    leavePageOnly();
     setTutor(tutorKey); closeFlashcards();
     if (halfTile) setDrawer(false);
   }
   function closeTutor() { setTutor(null); editor()?.focus(); }
+  // Reader hides both bars and every layer without changing them, so leaving shows the same view again.
+  // It holds what was open when it began: a panel, Fold or Glass opened since then needs its place, and ends it.
+  const pageDoors = [tutor, payload, sideTile, cockpitVault, historyOpen, flashcardPanel, foldVisible, glassOn];
+  const [pageOnlySince, setPageOnlySince] = useState<unknown[] | null>(null);
+  if (pageOnlySince && pageDoors.some((door, index) => door !== pageOnlySince[index])) {
+    setPageOnlySince(pageDoors.some((door, index) => door && door !== pageOnlySince[index]) ? null : pageDoors);
+  }
+  const pageOnly = !!pageOnlySince && !!active;
+  // The columns slide only on this switch: a window resize or a dragged column edge must follow at once.
+  const [pageSliding, setPageSliding] = useState(false);
+  useEffect(() => {
+    if (!pageSliding) return;
+    const timer = setTimeout(() => setPageSliding(false), 240);
+    return () => clearTimeout(timer);
+  }, [pageSliding, pageOnly]);
+  const leavePageOnly = () => { if (pageOnly) setPageSliding(true); setPageOnlySince(null); };
+  const sidebarVisible = sidebarOpen && !pageOnly;
+  const sidebarGrip = useSidebarGrip();
+  const filesVisible = sidebarVisible && (!readingVisible || showFiles);
+  function enterPageOnly() {
+    if (!active) return;
+    for (const panel of document.querySelectorAll<HTMLElement>(".payload-panel, .layers-right")) panel.style.setProperty("--slide", `${panel.offsetWidth}px`);
+    setPageSliding(true); setPageOnlySince(pageDoors);
+  }
+  // After the switch: an open Fold hides the page until then, and a hidden page takes no focus.
+  const focusPage = useEffectEvent(() => editor()?.focus());
+  useEffect(() => { if (pageOnly) focusPage(); }, [pageOnly]);
   // One side tile beside the page: a second note, the board, the Tutor or the lecture timeline, swapped by key.
   const sideKind = sideTile ?? (tutorOpen ? "tutor" : null);
   function swapSideTile() {
@@ -671,6 +698,7 @@ export default function App() {
   // The History panel shares that slot the same way.
   if (historyOpen && (activePayload || tutorOpen || sideTile || cockpitOpen)) setHistoryOpen(false);
   function toggleHistory() {
+    if (pageOnly) { leavePageOnly(); if (historyOpen) return; }
     if (historyOpen) { setHistoryOpen(false); editor()?.focus(); return; }
     if (sideTile === "board") setCanvasRequest(null);
     setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null);
@@ -881,9 +909,9 @@ export default function App() {
     document.documentElement.style.setProperty("--standalone-image-scale", String(preferences.standaloneImageScale));
     pluginRuntime.current?.event("displayChanged");
   }, [preferences]);
-  const checked = useMemo(() => ({ autosave: session.autosave, source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn,
+  const checked = useMemo(() => ({ autosave: session.autosave, source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, "page-only": pageOnly, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn,
     spellcheck: preferences.spellcheck, "history-panel": historyOpen }),
-    [session.autosave, renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, foldVisible, glassOn, sharedOn, preferences.spellcheck, historyOpen]);
+    [session.autosave, renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, pageOnly, foldVisible, glassOn, sharedOn, preferences.spellcheck, historyOpen]);
   const menuContext = editor()?.context() || "";
   const noDocument = !active;
   useEffect(() => { if (window.desktop?.viewState) void window.desktop.viewState(focus, typewriter, sidebarVisible, checked, noDocument, menuContext).catch(() => {}); }, [focus, typewriter, sidebarVisible, checked, noDocument, menuContext]);
@@ -1001,6 +1029,7 @@ export default function App() {
   function toggleReading(edit?: Command) {
     if (!readingSupported || editor()?.composing()) return;
     const wasOn = learningNow();
+    leavePageOnly();
     learningActor.send(edit && wasOn ? { type: "EDIT", command: edit } : { type: "TOGGLE" });
     setShowFiles(false);
     setDrawer(false);
@@ -1025,12 +1054,14 @@ export default function App() {
     return () => narrow.removeEventListener("change", grown);
   }, []);
   function openSidebar() {
+    leavePageOnly();
     if (readingVisible && halfTile) {
       setTutor(null); setPayload(null); closeFlashcards(); setDrawer(true);
     } else { if (drawerTile()) setPayload(null); setSidebar(true); }
   }
   function toggleSidebar() {
     sidebarChosen.current = true;
+    if (pageOnly) { leavePageOnly(); if (!sidebarOpen) openSidebar(); return; }
     if (readingVisible && halfTile) {
       if (sidebarVisible) setDrawer(false);
       else openSidebar();
@@ -1148,8 +1179,9 @@ export default function App() {
     else if (action === "spellcheck") setPreferences(previous => ({ ...previous, spellcheck: !previous.spellcheck }));
     else if (action === "grammar-check") editor()?.checkGrammar();
     else if (action === "reading-layers") toggleReading();
-    else if (action === "fold") toggleFold();
-    else if (action === "glass") toggleGlass();
+    else if (action === "fold") { leavePageOnly(); if (!pageOnly || !foldVisible) toggleFold(); }
+    else if (action === "glass") { leavePageOnly(); if (!pageOnly || !glassOn) toggleGlass(); }
+    else if (action === "workspace-1" && !learningNow()) commands.current({ action: "page-only" });
     else if ((action === "scratchpad" || action.startsWith("workspace-")) && active) {
       // Both live in Learning mode: turn it on first, then hand the key over once the rail has mounted.
       const wasOn = learningNow();
@@ -1188,6 +1220,8 @@ export default function App() {
     } else if (action === "theme")
       chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"));
     else if (action === "focus") setFocus((value) => !value);
+    else if (action === "page-only") { if (pageOnly) leavePageOnly(); else enterPageOnly(); }
+    else if (action === "page-only-leave") leavePageOnly();
     else if (action === "typewriter") setTypewriter(value => !value);
     else if (action === "tts-paragraph" || action === "tts-cursor" || action === "tts-stop") {
       if (!window.desktop?.readAloud) return;
@@ -1275,6 +1309,11 @@ export default function App() {
       if (event.key === "Escape") {
         setFocus(false);
         setAbout(false);
+        if (!document.querySelector('.explode-view, .layers-selection, .help-pop, [role="menu"]') && document.querySelector(".app-shell.page-only")) {
+          // This Escape is spent: it must not also reopen Fold.
+          event.preventDefault();
+          commands.current({ action: "page-only-leave" });
+        }
       }
       const action = commandForKey(event);
       const commandDef = action ? commandsByAction.get(action) : undefined;
@@ -1333,7 +1372,7 @@ export default function App() {
   /></Suspense>;
   return (
     <div
-      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile || cockpitOpen || historyOpen ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""}`}
+      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${pageOnly ? " page-only" : ""}${pageSliding ? " page-sliding" : ""}${activePayload || tutorOpen || sideTile || cockpitOpen || historyOpen ? " payload-open" : ""}${tutorOpen && !pageOnly ? " tutor-open" : ""}`}
       data-side-tile={sideTile ?? undefined} style={sidebarGrip.style}
       data-focus-scope={focus ? preferences.focusScope : undefined}
     >
@@ -1355,12 +1394,12 @@ export default function App() {
         learning={readingSupported ? learningEnabled : undefined}
         theme={theme}
         toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
-        cockpit={window.desktop?.glass ? { open: cockpitOpen, docked: true, show: () => { if (cockpitOpen) closeCockpit(); else openCockpit(); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
-        history={{ open: historyOpen, docked: true, show: toggleHistory }}
+        cockpit={window.desktop?.glass ? { open: cockpitOpen && !pageOnly, docked: true, show: () => { if (pageOnly) leavePageOnly(); else if (cockpitOpen) { closeCockpit(); return; } openCockpit(); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
+        history={{ open: historyOpen && !pageOnly, docked: true, show: toggleHistory }}
         sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
-        tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
-        fold={foldVisible ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
-        payload={payloadSupported ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary"),
+        tutor={tutorKey ? { open: tutorOpen && !pageOnly, show: tutorOpen && !pageOnly ? closeTutor : openTutor } : undefined}
+        fold={foldVisible && !pageOnly ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
+        payload={payloadSupported ? { open: !!activePayload && !pageOnly, show: () => activePayload && !pageOnly ? setPayload(null) : openPayload("summary"),
           reason: tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
       >
       {glassOffer && (
@@ -1452,7 +1491,7 @@ export default function App() {
             {session.documents.map((record) => record.id === session.activeId || mountedDocuments.has(record.id) ? (
               <div
                 className="document-editor"
-                hidden={record.id !== session.activeId || cleanVisible || foldVisible}
+                hidden={record.id !== session.activeId || cleanVisible || foldVisible && !pageOnly}
                 key={record.id}
               >
                 <MarkdownEditor
@@ -1516,7 +1555,7 @@ export default function App() {
               key={active.id} record={active} current={() => pluginContext.current.active} editor={() => pluginContext.current.editor()}
               canBake={!readOnly && !active.conflict && !session.fileOperationBusy} close={closeClean}
             /></Suspense>}
-            {foldVisible && <Suspense fallback={null}><FoldView
+            {foldVisible && !pageOnly && <Suspense fallback={null}><FoldView
               key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
               reportTooShort={setFoldTooShort} reportPercents={setFoldPercents}
               ladderModel={ladderModel}
@@ -1530,12 +1569,12 @@ export default function App() {
               openPalace={host.canvas && session.folder ? (study, trigger) => setCanvasRequest({ study, trigger, at: Date.now() }) : undefined}
               searchQuery={() => editor()?.searchQuery() ?? ""}
             /></Suspense>}
-            {foldReturn && !foldVisible && readingVisible && active?.id === foldReturn.id &&
+            {foldReturn && !foldVisible && !pageOnly && readingVisible && active?.id === foldReturn.id &&
               <button type="button" className="leave-focus" onClick={returnToFold}>{t("Back to fold · Esc")}</button>}
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
-              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
+              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardRequest={boardRequest} looseMedia={preferences.looseMediaButtons === true} remoteMedia={preferences.remoteImages === true}
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
@@ -1557,7 +1596,7 @@ export default function App() {
                 if (match.line != null) jumpTo(record.id, match.line);
                 return true;
               }}
-              closeCards={closeFlashcards}
+              closeCards={closeFlashcards} cardsKind={!flashcardsVisible || !flashcardPanel ? undefined : flashcardPanel.start ? "study" : "cards"}
               cards={flashcardsVisible && flashcardPanel && <Suspense fallback={null}><Flashcards
                 id={active.id} note={vaultRelative(session.folder, active.path)} content={active.content} panel={flashcardPanel} close={closeFlashcards}
               /></Suspense>}
@@ -1654,7 +1693,7 @@ export default function App() {
           });
         }} openNote={(file, line, focus) => void openCanvasNote(file, line, focus)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
-      <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog}
+      <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog} agentSlot={readingSupported ? agentSlot.set : undefined}
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}
       </Suspense>
       <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>

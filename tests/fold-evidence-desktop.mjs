@@ -194,6 +194,14 @@ try {
   const back = page.getByRole("button", { name: t("Back to fold · Esc"), exact: true });
   await expect(back).toBeVisible();
   await expect(flash).toHaveCount(0, { timeout: 2500 });
+  // One Esc leaves Reader and nothing more; the next one is for Fold.
+  const reader = page.locator(".app-shell.page-only");
+  await page.keyboard.press("F10");
+  await expect(reader).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(reader).toHaveCount(0);
+  await expect(back).toBeVisible();
+  await expect(view).toBeHidden();
   // Esc returns to the same line at the same y, focused, at the same stop.
   await page.keyboard.press("Escape");
   await expect(view).toBeVisible();
@@ -247,10 +255,12 @@ try {
   await lensScroller.evaluate(element => { element.style.overflowAnchor = "none"; });
   await definitionUnit.evaluate(element => { element.style.display = "none"; });
   // A frame must lay out the hidden line, or the observer never sees a size change to follow when it comes back.
-  await settle(page);
+  // A hidden window may draw none on its own: a screenshot makes it draw one.
+  await page.screenshot();
   await page.keyboard.down("Alt");
   await expect(lens(page).filter({ hasText: definition })).toHaveCount(0);
   await definitionUnit.evaluate(element => { element.style.display = ""; });
+  await page.screenshot();
   await expect(lens(page)).toContainText(definition);
   await page.keyboard.up("Alt");
   await expect(lens(page)).toHaveCount(0);
