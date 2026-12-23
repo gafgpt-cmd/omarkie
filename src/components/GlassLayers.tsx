@@ -1,5 +1,6 @@
-import { Eye, EyeOff, GripVertical, LayoutDashboard, Lock, PencilLine, Plus, Trash2, Unlock, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { Ellipsis, Eye, EyeOff, LayoutDashboard, Lock, PencilLine, Plus, TextCursorInput, Trash2, Unlock, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   glassLayerIds, glassLayerNames, magnetLayerOf, newManualLayerId, validGlassLayer,
   type GlassLayerId, type GlassLayerPatch, type GlassStackEntry,
@@ -24,7 +25,11 @@ interface Props {
   onToggleGlass?(): void;
   openBoard?(): void;
   saved: boolean;
-  compact: boolean;
+  // The study sheets are layers of the same list; the page's own row closes it.
+  sheets?: ReactNode;
+  flatten?: ReactNode;
+  sheetsShown?: boolean;
+  showSheets(visible: boolean): void;
   studyCounts: Partial<Record<GlassLayerId, number>>;
   onNotice(message: string): void;
 }
@@ -44,8 +49,8 @@ const autoHints: Record<GlassLayerId, string> = {
 
 // The annotation part of the layer stack, top first: the Board row, manual layers, then the five automatic Glass layers.
 // Each row: eye (Alt-click shows only it), lock, opacity, count; manual rows add the pencil, rename and delete.
-// The rail rows drag to reorder; the compact chip keeps eye, lock and opacity reachable at 720 px.
-export default function GlassLayers({ note, vault, glassOn, openBoard, saved, compact, studyCounts, onNotice }: Props) {
+// Rows drag to reorder. A row shows its eye, name and count; everything else is behind its "…".
+export default function GlassLayers({ note, vault, glassOn, openBoard, saved, studyCounts, onNotice, sheets, flatten, sheetsShown, showSheets }: Props) {
   const scope = glassScope(vault, note);
   const snapshot = useGlassLayerSnapshot(scope);
   const { layers, counts, stack, active, solo } = snapshot;
@@ -202,7 +207,6 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
       const eyes = [...document.querySelectorAll<HTMLButtonElement>(`.glass-layers [data-layer-key="${digit}"]`)];
       const eye = eyes.find(button => button.getClientRects().length) ?? eyes[0];
       if (!eye) return;
-      // Both the rail and the compact chips listen; the first one to act marks the key as handled.
       event.preventDefault();
       if (!eye.disabled) eye.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, altKey: event.shiftKey }));
     };
@@ -226,6 +230,7 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
   });
   const nameOf = (entry: GlassStackEntry) => entry.manual ? entry.name : t(glassLayerNames[entry.id]);
   // Next / previous layer key: the front layer steps down the stack (solo), then back to all; its name shows briefly.
+  const [open, setOpen] = useState<string>();
   const [front, setFront] = useState<string>();
   useEffect(() => {
     const onStep = (event: Event) => {
@@ -253,7 +258,7 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
     const timer = window.setTimeout(() => setFront(undefined), 2500);
     return () => window.clearTimeout(timer);
   }, [front, solo]);
-  const frontBadge = front && <output className="glass-front-layer" data-front-layer aria-live="polite">{t("Front layer: {{layer}}", { layer: front })}</output>;
+  const frontBadge = front && createPortal(<output className="glass-front-layer" data-front-layer aria-live="polite">{t("Front layer: {{layer}}", { layer: front })}</output>, document.body);
 
   if (!note) return null;
   if (!glassOn) return null;
@@ -271,14 +276,19 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
         onClick={event => eyeClick(event, id)}>
         {layer.visible ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
       </button>
+    </>;
+  };
+  const settings = (entry: GlassStackEntry) => {
+    const { id } = entry, name = nameOf(entry), layer = layers[id];
+    return <>
       <button type="button" className="glass-layer-lock" aria-pressed={layer.locked}
         aria-label={t(layer.locked ? "Unlock {{layer}} layer" : "Lock {{layer}} layer", { layer: name })}
         title={why || t("Lock: marks on this layer cannot be moved or edited.")} disabled={!editable}
         onClick={() => void change(id, { locked: !layer.locked })}>
-        {layer.locked ? <Lock size={13} aria-hidden="true" /> : <Unlock size={13} aria-hidden="true" />}
+        {layer.locked ? <Lock size={13} aria-hidden="true" /> : <Unlock size={13} aria-hidden="true" />}<span>{t(layer.locked ? "Unlock" : "Lock")}</span>
       </button>
       <label className="glass-layer-opacity" title={why || t("How see-through this layer is.")}>
-        <input type="range" min="0" max="100" step="1" value={drafts[id] ?? layer.opacity}
+        <span>{t("Opacity")}</span><input type="range" min="0" max="100" step="1" value={drafts[id] ?? layer.opacity}
           aria-label={t("{{layer}} opacity", { layer: name })} disabled={!editable}
           onChange={event => setDrafts(current => ({ ...current, [id]: Number(event.target.value) }))}
           onPointerUp={() => commitOpacity(id)} onKeyUp={() => commitOpacity(id)} onBlur={() => commitOpacity(id)} />
@@ -287,13 +297,20 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
   };
   const label = (entry: GlassStackEntry) => t("{{layer}} layer, {{count}} marks", { layer: nameOf(entry), count: total(entry.id) });
 
-  if (compact) return <section className="glass-layers" aria-label={t("Glass layers")}>
-    {frontBadge}<ul className="glass-layer-chips">{stack.filter(entry => layers[entry.id]).map(entry => <li key={entry.id} data-glass-layer-row={entry.id}
-      data-pulse={pulse === entry.id || undefined} data-empty={!total(entry.id) || undefined} aria-label={label(entry)}>
-      {controls(entry)}<span className="glass-layer-name">{nameOf(entry)}</span><small>{total(entry.id) || ""}</small>
-    </li>)}</ul>
-  </section>;
-
+  // The name picks the layer: it shows alone, and new notes land on it when it is one of yours.
+  const pick = (entry: GlassStackEntry) => {
+    if (!scope) return;
+    const alone = solo === entry.id;
+    soloGlassLayer(scope, alone ? undefined : entry.id);
+    if (entry.manual) setActiveGlassLayer(scope, alone ? undefined : entry.id);
+  };
+  const anyShown = !!sheetsShown || Object.values(layers).some(layer => layer.visible);
+  const showAll = () => {
+    if (!scope) return;
+    soloGlassLayer(scope, undefined);
+    for (const [id, layer] of Object.entries(layers)) if (layer.visible === anyShown) void change(id, { visible: !anyShown });
+    if (sheetsShown !== undefined && sheetsShown === anyShown) showSheets(!anyShown);
+  };
   const nameInput = (id?: string) => <><input className="glass-layer-rename" autoFocus value={naming?.value ?? ""}
     aria-label={t(id ? "New name for this layer" : "Name of the new layer")} placeholder={t("Layer name")}
     onChange={event => setNaming(current => current && { ...current, value: event.target.value })}
@@ -304,17 +321,11 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
   const allEmpty = glassLayerIds.every(id => !total(id));
   return <section className="glass-layers" aria-label={t("Glass layers")}>
     {frontBadge}
-    <div className="glass-layer-board" data-layer-row="board">
-      {board ?? <button type="button" className="glass-layer-board-open" disabled={!openBoard}
-        title={openBoard ? t("Canvas: lay out cards and marks on a free board.") : t("The board needs a note saved in a folder.")}
-        onClick={() => openBoard?.()}><LayoutDashboard size={14} aria-hidden="true" /><span>{t("Canvas: lay out freely")}</span></button>}
-    </div>
-    <div className="glass-layer-new">
-      {naming && !naming.id ? nameInput() : <button type="button" data-layer-new disabled={!editable}
-        title={why || t("New layer: a named layer of your own. New notes and cards land on it while its pencil is on.")}
-        onClick={() => setNaming({ value: "" })}><Plus size={13} aria-hidden="true" /><span>{t("New layer")}</span></button>}
-      <HelpButton topic="layers" />
-    </div>
+    <header className="layers-head">
+      <button type="button" className="glass-layer-eye" data-layers-all aria-pressed={anyShown} disabled={!editable} title={why || t("Show or hide every layer.")}
+        aria-label={t(anyShown ? "Hide every layer" : "Show every layer")} onClick={showAll}>{anyShown ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}</button>
+      <h2>{t("All layers")}</h2><HelpButton topic="layers" />
+    </header>
     <ul className="glass-layer-list" onDragOver={event => { if (dragging) event.preventDefault(); }}>{stack.filter(entry => layers[entry.id]).map(entry => {
       const { id } = entry, layer = layers[id], count = total(id);
       const hint = entry.manual ? t("Your layer. Move a note or card here from its menu.") : t(autoHints[id as GlassLayerId]);
@@ -325,26 +336,44 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
         onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", id); setDragging(id); }}
         onDragEnd={() => setDragging(undefined)} onDragOver={event => { if (dragging) event.preventDefault(); }} onDrop={event => dropOn(event, id)}
         onKeyDown={event => editable && moveByKey(event, id)}>
-        <GripVertical className="glass-layer-grip" size={12} aria-hidden="true" />
         {controls(entry)}
-        {naming?.id === id ? nameInput(id) : <span className="glass-layer-name" onDoubleClick={() => entry.manual && editable && !nameTooLong && setNaming({ id, value: entry.name })}>{nameOf(entry)}</span>}
+        {naming?.id === id ? nameInput(id) : <button type="button" className="glass-layer-name" aria-pressed={solo === id} disabled={!editable}
+          onClick={() => pick(entry)} onDoubleClick={() => entry.manual && editable && !nameTooLong && setNaming({ id, value: entry.name })}>{nameOf(entry)}</button>}
+        {layer.locked && <Lock className="glass-layer-locked" size={12} aria-hidden="true" />}
         <small aria-hidden="true">{count || ""}</small>
-        {entry.manual ? <span className="glass-layer-manual-tools">
+        <button type="button" className="glass-layer-more" data-layer-more={id} aria-expanded={open === id} aria-label={t("More for {{layer}}", { layer: nameOf(entry) })} title={t("Opacity, lock and more")}
+          onClick={() => setOpen(value => value === id ? undefined : id)}><Ellipsis size={14} aria-hidden="true" /></button>
+        <div className="glass-layer-settings" hidden={open !== id}>
+          {settings(entry)}
+          {entry.manual ? <>
+            <button type="button" className="glass-layer-rename-open" disabled={!editable || nameTooLong} onClick={() => { setOpen(undefined); setNaming({ id, value: entry.name }); }}><TextCursorInput size={13} aria-hidden="true" /><span>{t("Rename")}</span></button>
           <button type="button" className="glass-layer-pencil" aria-pressed={active === id} disabled={!editable}
             aria-label={t("Draw on {{layer}}", { layer: nameOf(entry) })}
             title={why || t("Pencil: new notes and cards land on this layer.")}
-            onClick={() => scope && setActiveGlassLayer(scope, active === id ? undefined : id)}><PencilLine size={13} aria-hidden="true" /></button>
+            onClick={() => scope && setActiveGlassLayer(scope, active === id ? undefined : id)}><PencilLine size={13} aria-hidden="true" /><span>{t("New notes go here")}</span></button>
           <button type="button" className="glass-layer-delete" data-confirm={confirm === `delete:${id}` || undefined} disabled={!editable || layer.locked}
             aria-label={confirm === `delete:${id}` ? t("Confirm delete {{layer}} layer", { layer: nameOf(entry) }) : t("Delete {{layer}} layer", { layer: nameOf(entry) })}
             title={layer.locked ? t("Unlock the layer to delete it.") : confirm === `delete:${id}` ? t("Click again to delete. Its marks go back to their own layers.") : t("Delete layer. Its marks go back to their own layers.")}
-            onClick={() => removeLayer(id)}>{confirm === `delete:${id}` ? <Trash2 size={13} aria-hidden="true" /> : <X size={13} aria-hidden="true" />}</button>
-        </span> : editable && !layer.locked && (counts[id] ?? 0) > 0 && <button type="button" className="glass-layer-clear" data-glass-layer-clear={id}
+            onClick={() => removeLayer(id)}>{confirm === `delete:${id}` ? <Trash2 size={13} aria-hidden="true" /> : <X size={13} aria-hidden="true" />}<span>{t("Delete layer")}</span></button>
+          </> : editable && !layer.locked && (counts[id] ?? 0) > 0 && <button type="button" className="glass-layer-clear" data-glass-layer-clear={id}
           data-confirm={confirm === `clear:${id}` || undefined}
           aria-label={confirm === `clear:${id}` ? t("Confirm clear {{layer}} layer", { layer: nameOf(entry) }) : t("Clear {{layer}} layer", { layer: nameOf(entry) })}
           title={confirm === `clear:${id}` ? t("Click again to move all marks on this layer to Trash") : t("Clear layer (moves to Trash)")}
-          onClick={() => void clearLayer(id as GlassLayerId)}><Trash2 size={13} aria-hidden="true" /></button>}
+          onClick={() => void clearLayer(id as GlassLayerId)}><Trash2 size={13} aria-hidden="true" /><span>{t("Clear layer")}</span></button>}
+        </div>
       </li>;
-    })}</ul>
+    })}{sheets}</ul>
+    <div className="glass-layer-new">
+      {naming && !naming.id ? nameInput() : <button type="button" data-layer-new disabled={!editable}
+        title={why || t("New layer: a named layer of your own. New notes and cards land on it while its pencil is on.")}
+        onClick={() => setNaming({ value: "" })}><Plus size={13} aria-hidden="true" /><span>{t("New layer")}</span></button>}
+      {flatten}
+    </div>
+    <div className="glass-layer-board" data-layer-row="board">
+      {board ?? <button type="button" className="glass-layer-board-open" disabled={!openBoard}
+        title={openBoard ? t("Canvas: lay out cards and marks on a free board.") : t("The board needs a note saved in a folder.")}
+        onClick={() => openBoard?.()}><LayoutDashboard size={14} aria-hidden="true" /><span>{t("Canvas: lay out freely")}</span></button>}
+    </div>
     {rows.drafts?.({ note, vault, saved })}
     {rows.gaps?.({ note, vault, saved })}
     {rows.exam?.({ note, vault, saved, shortcut: shortcutOf("exam") })}

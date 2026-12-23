@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { commandGroups, commandKey, commandOff, commandsByAction, shortcutLabel, type CommandDefinition } from "../commands";
 import { t } from "../i18n";
+import { readWorkspaces } from "../components/workspaces";
 // Linux hides the native menu bar (its font cannot follow the theme); this one renders the same commands with theme styles.
 // Clipboard roles run in the main process: Chromium refuses a scripted paste.
 const appMenu = { title: "Omarkie", items: [{ label: "关于 Omarkie", action: "about" }, ...["preferences", "plugins", "close-window"].map(action => commandsByAction.get(action)!)] };
@@ -31,7 +32,14 @@ export function MenuBar({ command, rendered, disabled, context, checked = {} }: 
     document.addEventListener("mousedown", dismiss); document.addEventListener("keydown", keyboard);
     return () => { document.removeEventListener("mousedown", dismiss); document.removeEventListener("keydown", keyboard); };
   }, [open, trigger]);
-  const visible = (menu: (typeof menus)[number]) => menu.items.filter(item => !["newWindow", "newTab"].includes(item.action) || window.desktop?.windowAction);
+  const saved = open === null ? {} : readWorkspaces();
+  const slotOf = (item: CommandDefinition) => Number(/^workspace-(\d)$/.exec(item.action)?.[1] ?? 0);
+  const labelOf = (item: CommandDefinition) => {
+    const slot = slotOf(item), name = slot > 3 ? saved[slot]?.name : slot ? t(["Reader", "Study", "Draw"][slot - 1]) : undefined;
+    return name ? `${t(item.label)}: ${name}` : t(item.label);
+  };
+  // An empty workspace slot has nothing to open yet; its key says so.
+  const visible = (menu: (typeof menus)[number]) => menu.items.filter(item => slotOf(item) > 3 ? !!saved[slotOf(item)] : !["newWindow", "newTab"].includes(item.action) || window.desktop?.windowAction);
   // A panel whose items are all disabled (e.g. Table outside a table) still needs a keyboard stop to scroll it at narrow widths.
   const off = (item: CommandDefinition) => commandOff(item, rendered, disabled, context);
   // A keyboard-chosen item leaves focus on its menu's trigger, not on the unmounted item (dialogs return focus there).
@@ -41,7 +49,7 @@ export function MenuBar({ command, rendered, disabled, context, checked = {} }: 
     {menus.map((menu, index) => <div className="menu-bar-item" key={menu.title}>
       <button type="button" aria-haspopup="menu" aria-expanded={open === index} onClick={event => { keyboardOpen.current = event.detail === 0; setOpen(open === index ? null : index); }} onMouseEnter={() => open !== null && setOpen(index)}>{menu === appMenu ? menu.title : t(menu.title)}</button>
       {open === index && <div className="more-menu menu-bar-panel" role="menu" aria-label={menu === appMenu ? menu.title : t(menu.title)} tabIndex={visible(menu).every(off) ? 0 : undefined}>
-        {visible(menu).map(item => <button type="button" role={item.action in checked ? "menuitemcheckbox" : "menuitem"} aria-label={t(item.label)} aria-checked={checked[item.action]} key={item.action} disabled={off(item)} onClick={() => run(item)}><span>{item.action in checked && (checked[item.action] ? "✓ " : "")}{t(item.label)}</span><kbd>{shortcutLabel(commandKey(item))}</kbd></button>)}
+        {visible(menu).map(item => <Fragment key={item.action}>{item.divider && <hr />}<button type="button" role={item.action in checked ? "menuitemcheckbox" : "menuitem"} aria-label={labelOf(item)} aria-checked={checked[item.action]} disabled={off(item)} onClick={() => run(item)}><span>{item.action in checked && (checked[item.action] ? "✓ " : "")}{labelOf(item)}</span><kbd>{shortcutLabel(commandKey(item))}</kbd></button></Fragment>)}
       </div>}
     </div>)}
   </nav>;

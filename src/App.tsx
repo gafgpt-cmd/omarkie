@@ -9,7 +9,7 @@ import { useDocuments } from "./useDocuments";
 import { leaveBoards } from "./board/leave";
 import { agentSlot } from "./components/agent-slot";
 import { EncodingDialog, encodingNames } from "./components/EncodingDialog";
-import { Toolbar } from "./components/Toolbar";
+import { Toolbar, type View, type ViewId } from "./components/Toolbar";
 import { Sidebar } from "./components/Sidebar";
 import { MarkdownEditor } from "./editor/MarkdownEditor";
 import type { EditorHandle, EditorRange } from "./editor/MarkdownEditor";
@@ -256,6 +256,12 @@ export default function App() {
   const [payload, setPayload] = useState<{ id: string; sequence: number; mode: "summary" | "question"; source: string; selection: boolean } | null>(null);
   const [tutor, setTutor] = useState<string | null>(null), shell = useRef<HTMLDivElement>(null);
   const [showFiles, setShowFiles] = useState(false);
+  // The page is read-only while a tool is over it. A tool opened from the top bar borrows that state without its column,
+  // and hands the note back for editing when the last tool closes.
+  const [borrowed, setBorrowed] = useState(() => getSetting("omarkie-layers") === "hidden");
+  const [studyBar, setStudyBar] = useState(false), [exploded, setExploded] = useState(false);
+  const [opening, setOpening] = useState<"explode" | "tutor" | null>(null);
+  const columnBefore = useRef<"files" | "hidden">("files");
   const [sheetsRoot, setSheetsRoot] = useState<HTMLDivElement | null>(null);
   const halfTile = useSyncExternalStore(subscribeHalfTile, getHalfTile);
   const [drawer, setDrawer] = useState(false);
@@ -373,11 +379,14 @@ export default function App() {
     const generation = glassActor.getSnapshot().context.generation;
     void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "read" }).then(response => {
       if (current && response?.ok) glassActor.send({ type: "LOADED", value: response.value?.visible === true, generation });
+      // The last session ended inside a tool that does not come back: the note opens editable.
+      if (current && response?.ok && response.value?.visible !== true && generation === 0 && layersHidden()) learningActor.send({ type: "DISABLE" });
     }).catch(() => {});
     // A broadcast from a write this window did not start wins; our own late echoes arrive while writing and are ignored.
     const stop = window.desktop!.onGlass?.((event: { visible?: boolean }) => glassActor.send({ type: "BROADCAST", value: event?.visible === true }));
     return () => { current = false; stop?.(); };
   }, [glassSupported, session.folder, glassActor]);
+  const layersHidden = useEffectEvent(() => borrowed);
   function toggleGlass() {
     if (!glassSupported) return;
     if (!glassActor.getSnapshot().context.value) performance.mark("omarkie:glass-toggle");
@@ -496,8 +505,7 @@ export default function App() {
     if (foldVisible) { closeFold(); return; }
     if (nextFoldDefault) { setFoldStop(nextFoldDefault); setNextFoldDefault(null); }
     foldStart.current = { line: editorTopLine() };
-    if (!learningNow()) toggleReading();
-    else if (focus) setFocus(false);
+    borrowReading();
     openFold(active.id);
   }
   // Back on the page at the fold's top line. Learning mode keeps the page read-only, so focus returns to the fold toggle.
@@ -630,13 +638,14 @@ export default function App() {
   const payloadAvailable = payloadSupported && !tutorOpen;
   const activePayload = payload && payload.id === active?.id && payloadAvailable ? payload : null;
   const sidebarOpen = readingVisible && halfTile ? drawer && !activePayload && !tutorOpen : sidebar;
-  const sidebarRequired = readingVisible && !halfTile;
+  const sidebarRequired = readingVisible && !halfTile && !borrowed;
   const [previousSidebarRequired, setPreviousSidebarRequired] = useState(sidebarRequired);
   if (previousSidebarRequired !== sidebarRequired) {
     setPreviousSidebarRequired(sidebarRequired);
     if (sidebarRequired) setSidebar(true);
   }
   if (tutor && tutor !== tutorKey) setTutor(null);
+  if (opening === "tutor" && tutorKey) { setOpening(null); openTutor(); }
   function openTutor() {
     if (!tutorKey) return;
     leavePageOnly();
@@ -705,6 +714,92 @@ export default function App() {
   const sidebarVisible = sidebarOpen && !pageOnly;
   const sidebarGrip = useSidebarGrip();
   const filesVisible = sidebarVisible && (!readingVisible || showFiles);
+  const layersVisible = sidebarVisible && readingVisible && !showFiles;
+  const drawVisible = glassOn && readingVisible && !foldVisible && !pageOnly;
+  const studyVisible = readingVisible && !pageOnly && (foldVisible || studyBar && !glassOn);
+  const toolOpen = readingVisible && (glassOn || studyBar || foldVisible || exploded || tutorOpen || opening !== null || !!flashcardPanel);
+  const [toolWasOpen, setToolWasOpen] = useState(toolOpen);
+  if (toolWasOpen !== toolOpen) {
+    setToolWasOpen(toolOpen);
+    if (!toolOpen && borrowed && readingVisible) learningActor.send({ type: "DISABLE" });
+    if (!learningEnabled) setStudyBar(false);
+  }
+  useEffect(() => { setSetting("omarkie-layers", borrowed ? "hidden" : "shown"); }, [borrowed]);
+  // For a tool: the page turns read-only and the column stays as it was.
+  function borrowReading() {
+    leavePageOnly();
+    if (focus) setFocus(false);
+    if (learningNow()) return;
+    setBorrowed(true);
+    setShowFiles(sidebar);
+    learningActor.send({ type: "ENABLE" });
+  }
+  function pressLayers() {
+    if (!readingSupported || editor()?.composing()) return;
+    if (!layersVisible || !learningNow()) {
+      columnBefore.current = filesVisible ? "files" : "hidden";
+      setBorrowed(false);
+      if (!learningNow()) { toggleReading(); if (halfTile) setDrawer(true); return; }
+      if (focus) setFocus(false);
+      setShowFiles(false);
+      openSidebar();
+      return;
+    }
+    if (toolOpen) { setBorrowed(true); setShowFiles(true); } else toggleReading();
+    if (columnBefore.current === "hidden") { if (halfTile) setDrawer(false); setSidebar(false); }
+  }
+  function pressFiles() {
+    if (!filesVisible) { railPress.current = { view: tab, tab, hidden: true, sheets: layersVisible }; openFilesRail(); return; }
+    const sheets = railPress.current?.sheets && readingVisible && !borrowed;
+    railPress.current = null;
+    if (sheets) setShowFiles(false); else toggleSidebar();
+  }
+  function pressDraw() {
+    if (drawVisible) { toggleGlass(); return; }
+    if (foldVisible) toggleFold();
+    setStudyBar(false);
+    borrowReading();
+    if (!glassActor.getSnapshot().context.value) toggleGlass();
+  }
+  function pressStudy() {
+    if (studyVisible) {
+      setStudyBar(false);
+      if (foldVisible) toggleFold();
+      return;
+    }
+    setStudyBar(true);
+    borrowReading();
+    if (glassActor.getSnapshot().context.value) toggleGlass();
+  }
+  function pressExplode() {
+    if (readingVisible && !pageOnly) { window.dispatchEvent(new CustomEvent("omarkie:explode")); return; }
+    borrowReading();
+    setOpening("explode");
+  }
+  function pressTutor() {
+    if (tutorOpen && !pageOnly) { closeTutor(); return; }
+    if (tutorKey) { openTutor(); return; }
+    borrowReading();
+    setOpening("tutor");
+  }
+  const outlineOn = !!pluginPreferences.right_outline?.enabled;
+  function pressOutline() {
+    if (pageOnly) { leavePageOnly(); if (outlineOn) return; }
+    setPluginPreferences(previous => ({ ...previous, right_outline: { ...previous.right_outline, enabled: !outlineOn } }));
+  }
+  const noteOnDisk = !!active?.path && !!session.folder;
+  const needsNote = active ? undefined : t("Open a note first.");
+  const views: Partial<Record<ViewId, View>> = {
+    files: { on: filesVisible, press: pressFiles },
+    layers: readingSupported ? { on: layersVisible, press: () => commands.current({ action: "reading-layers" }), reason: needsNote } : undefined,
+    study: readingSupported ? { on: studyVisible, press: pressStudy, reason: needsNote } : undefined,
+    draw: glassSupported && readingSupported ? { on: drawVisible, press: pressDraw, reason: needsNote } : undefined,
+    explode: readingSupported ? { on: exploded && readingVisible, press: pressExplode, reason: needsNote } : undefined,
+    canvas: host.canvas ? { on: !!canvasRequest, press: () => { if (canvasRequest) void showCanvas(null); else openCanvas(); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined,
+    reader: { on: pageOnly, press: () => commands.current({ action: "page-only" }), reason: needsNote },
+    tutor: payloadSupported && readingSupported ? { on: tutorOpen && !pageOnly, press: pressTutor, reason: needsNote ?? (noteOnDisk ? undefined : t("Save the note in the open folder first.")) } : undefined,
+    outline: { on: outlineOn && !!active && !pageOnly, press: pressOutline, reason: needsNote },
+  };
   function enterPageOnly() {
     if (!active) return;
     for (const panel of document.querySelectorAll<HTMLElement>(".payload-panel, .layers-right")) panel.style.setProperty("--slide", `${panel.offsetWidth}px`);
@@ -966,9 +1061,9 @@ export default function App() {
     document.documentElement.style.setProperty("--standalone-image-scale", String(preferences.standaloneImageScale));
     pluginRuntime.current?.event("displayChanged");
   }, [preferences]);
-  const checked = useMemo(() => ({ autosave: session.autosave, source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, "page-only": pageOnly, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn,
+  const checked = useMemo(() => ({ autosave: session.autosave, source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": layersVisible, "study-bar": studyVisible, "right-outline": outlineOn, "page-only": pageOnly, fold: foldVisible, glass: drawVisible, "shared-glass": sharedOn,
     spellcheck: preferences.spellcheck, "history-panel": historyOpen }),
-    [session.autosave, renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, pageOnly, foldVisible, glassOn, sharedOn, preferences.spellcheck, historyOpen]);
+    [session.autosave, renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, layersVisible, studyVisible, outlineOn, pageOnly, foldVisible, drawVisible, sharedOn, preferences.spellcheck, historyOpen]);
   const menuContext = editor()?.context() || "";
   const noDocument = !active;
   useEffect(() => { if (window.desktop?.viewState) void window.desktop.viewState(focus, typewriter, sidebarVisible, checked, noDocument, menuContext).catch(() => {}); }, [focus, typewriter, sidebarVisible, checked, noDocument, menuContext]);
@@ -1052,11 +1147,7 @@ export default function App() {
     if (!readingSupported) { session.setMessage(t("Study cards need the desktop app.")); return; }
     if (!active?.path || !session.folder) { session.setMessage(t("Save this note in the open folder to study it.")); return; }
     if (editor()?.composing()) return;
-    if (!learningNow()) {
-      learningActor.send({ type: "ENABLE" });
-      setShowFiles(false);
-      setFocus(false);
-    }
+    borrowReading();
     setTutor(null);
     if (halfTile) setDrawer(false);
     setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, start, generate });
@@ -1077,9 +1168,9 @@ export default function App() {
     if (place === "study-make") openStudy();
     else if (place === "study-quiz") openStudy("auto");
     else if (place === "study-review") openStudy("review");
-    else if (place === "learning") { if (!learningNow()) toggleReading(); }
+    else if (place === "learning") { if (!layersVisible) pressLayers(); }
     else if (place === "fold") { if (!foldVisible) toggleFold(); }
-    else if (place === "glass") { if (!glassActor.getSnapshot().context.value) toggleGlass(); }
+    else if (place === "glass") { if (!drawVisible) pressDraw(); }
     else if (place === "board") { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(); }
   }
   // Spaced Repetition port drafts open in Study cards for review; Learning mode hosts that panel, so it turns on.
@@ -1087,11 +1178,7 @@ export default function App() {
     if (!readingSupported) throw new Error(t("Study cards need the desktop app."));
     if (!active?.path || !session.folder) throw new Error(t("Save this note in the open folder to import its cards."));
     if (editor()?.composing()) return;
-    if (!learningNow()) {
-      learningActor.send({ type: "ENABLE" });
-      setShowFiles(false);
-      setFocus(false);
-    }
+    borrowReading();
     setTutor(null);
     if (halfTile) setDrawer(false);
     setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, imported: { drafts, found } });
@@ -1249,16 +1336,21 @@ export default function App() {
     else if (action === "source") setRenderedView(!renderedView);
     else if (action === "spellcheck") setPreferences(previous => ({ ...previous, spellcheck: !previous.spellcheck }));
     else if (action === "grammar-check") editor()?.checkGrammar();
-    else if (action === "reading-layers") toggleReading();
+    else if (action === "reading-layers") pressLayers();
+    else if (action === "study-bar") pressStudy();
+    else if (action === "explode") pressExplode();
+    else if (action === "right-outline") pressOutline();
+    else if (action === "tutor") pressTutor();
+    else if (action === "glass-flatten") { if (!readingVisible) borrowReading(); window.setTimeout(() => window.dispatchEvent(new CustomEvent("omarkie:flatten")), readingVisible ? 0 : 400); }
     else if (action === "fold") { leavePageOnly(); if (!pageOnly || !foldVisible) toggleFold(); }
-    else if (action === "glass") { leavePageOnly(); if (!pageOnly || !glassOn) toggleGlass(); }
+    else if (action === "glass") pressDraw();
     else if (action === "workspace-1" && !learningNow()) commands.current({ action: "page-only" });
     else if ((action === "scratchpad" || action.startsWith("workspace-")) && active) {
       // Both live in Learning mode: turn it on first, then hand the key over once the rail has mounted.
       const wasOn = learningNow();
-      if (!wasOn) toggleReading();
+      if (!wasOn) { if (/^workspace-[4-9]$/.test(action)) toggleReading(); else borrowReading(); }
       // The scratchpad hands the mode back as it was; a workspace stays in Learning mode.
-      if (!wasOn && action === "scratchpad") window.addEventListener("omarkie:scratchpad-closed", () => { if (learningNow()) commands.current({ action: "reading-layers" }); }, { once: true });
+      if (!wasOn && action === "scratchpad") window.addEventListener("omarkie:scratchpad-closed", () => { if (learningNow()) learningActor.send({ type: "DISABLE" }); }, { once: true });
       const name = action === "scratchpad" ? "omarkie:scratchpad" : "omarkie:workspace";
       window.setTimeout(() => window.dispatchEvent(new CustomEvent(name, { detail: action })), wasOn ? 0 : 400);
     }
@@ -1473,13 +1565,12 @@ export default function App() {
         command={(action) => commands.current({ action })}
         disabled={!active}
         context={editor()?.context() || ""}
-        learning={readingSupported ? learningEnabled : undefined}
+        views={views}
         theme={theme}
         toggleTheme={toggleTheme}
         cockpit={window.desktop?.glass ? { open: cockpitOpen && !pageOnly, docked: true, show: () => { if (pageOnly) leavePageOnly(); else if (cockpitOpen) { closeCockpit(); return; } openCockpit(); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
         history={{ open: historyOpen && !pageOnly, docked: true, show: toggleHistory }}
         sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
-        tutor={tutorKey ? { open: tutorOpen && !pageOnly, show: tutorOpen && !pageOnly ? closeTutor : openTutor } : undefined}
         fold={foldVisible && !pageOnly ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
         payload={payloadSupported ? { open: !!activePayload && !pageOnly, show: () => activePayload && !pageOnly ? setPayload(null) : openPayload("summary"),
           reason: tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
@@ -1646,7 +1737,8 @@ export default function App() {
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} draftKey={draftKey} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
-              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
+              saved={learningSaved} cleanVisible={cleanVisible} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} layersOpen={layersVisible}
+              studyBar={{ open: studyVisible, set: setStudyBar }} explodeSoon={opening === "explode"} onExplode={open => { setOpening(null); setExploded(open); }} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               followReference={url => {
                 if (/^(?:https?:|mailto:)/i.test(url)) void host.openLink(url).catch(error => session.setMessage(error.message));
@@ -1657,11 +1749,10 @@ export default function App() {
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}
               ready={!!activeEditorReady} rendered={activeEditorReady === "rich"} sheetsRoot={sheetsRoot}
-              preview={renderedView} togglePreview={() => setRenderedView(!renderedView)}
               canWrite={!readOnly && !active.conflict && !session.fileOperationBusy}
               tutor={tutorKey ? { open: tutorOpen, root: shell.current, preferences, show: openTutor, close: closeTutor,
                 configure: () => setDialog("preferences") } : undefined}
-              openFiles={openFilesRail} openCard={openFlashcards}
+              openCard={openFlashcards}
               openStudySource={openStudySource}
               openCitation={source => revealSource(source.doc, record => citationRange(record.content, source))}
               askPayload={payloadAvailable ? source => openPayload("question", source) : undefined}

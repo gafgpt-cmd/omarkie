@@ -169,29 +169,10 @@ svg {
   .toolbar-label {
     display: none;
   }
-  .toolbar .reading-layers-toggle {
-    padding: 0 6px;
-  }
   .toolbar {
     gap: 4px;
     padding-right: 6px;
   }
-}
-.reading-layers-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--ink);
-  background: var(--sidebar);
-  font-size: 12px;
-  -webkit-app-region: no-drag;
-}
-.reading-layers-toggle:is([aria-pressed="true"], [aria-expanded="true"]) {
-  border-color: var(--accent);
-  background: var(--selected);
 }
 .icon-button {
   width: 28px;

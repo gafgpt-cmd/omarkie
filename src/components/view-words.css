@@ -1,0 +1,26 @@
+/* The top bar's view words: one press shows a tool, the next puts it away. The one that is on carries the accent line. */
+.view-words { flex: 0 0 auto; display: flex; align-self: stretch; }
+.view-word {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; border-radius: 4px;
+  color: var(--ink); background: none; font-size: 13px; white-space: nowrap; -webkit-app-region: no-drag;
+}
+.view-word > svg { display: none; }
+.view-word:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.view-word[aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 -2px var(--accent); border-radius: 4px 4px 0 0; }
+.view-word[aria-disabled="true"] { color: var(--muted); opacity: .6; }
+.view-word:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 1100px) {
+  .view-word { padding: 0 6px; }
+  .view-word > svg { display: block; }
+  .view-word > .toolbar-label { display: none; }
+}
+
+/* The outline keeps the far right: whatever else opens on that side stands on its left. */
+.app-shell { --outline-width: clamp(160px, 24vw, 260px); }
+.app-shell.payload-open:has(.reading-has-outline) > .payload-panel { margin-inline-end: var(--outline-width); }
+.app-shell.payload-open .reading-has-outline { padding-right: 0; }
+.app-shell.payload-open .reading-right-outline { position: fixed; top: 28px; }
+@media (prefers-reduced-motion: no-preference) {
+  .reading-right-outline { transition: translate .2s ease-out; }
+  @starting-style { .reading-right-outline { translate: 100% 0; } }
+}

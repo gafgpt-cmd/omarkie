@@ -1,5 +1,5 @@
 import definitions from "../shared/commands.json" with { type: "json" };
-export interface CommandDefinition { label: string; action: string; key?: string; pcKey?: string; context?: string; selector?: string }
+export interface CommandDefinition { label: string; action: string; key?: string; pcKey?: string; context?: string; selector?: string; divider?: boolean }
 export const commandGroups: { title: string; items: CommandDefinition[] }[] = definitions;
 export const commandDefinitions = commandGroups.flatMap(group => group.items);
 export const commandsByAction = new Map(commandDefinitions.map(item => [item.action, item]));
