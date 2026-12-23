@@ -60,7 +60,7 @@ const fontconfigFile = fileURLToPath(new URL("./fontconfig/fonts.conf", import.m
 // The app starts with its left column closed. Suites drive that column, so their profile remembers it open; suites about the
 // first start pass { filesClosed: true }.
 const filesOpen = JSON.stringify({ sequence: 1, values: { "omarkie-files-column": "shown" } });
-async function seedFilesOpen(directory) {
+export async function seedFilesOpen(directory) {
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(directory, "settings.json"), filesOpen, { flag: "wx" }).catch(error => { if (error.code !== "EEXIST") throw error; });
 }
