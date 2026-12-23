@@ -22,8 +22,8 @@ function advice(item: Conflict) {
   if (item.copy) return t("Changed on both devices. Compare the two versions and keep one.");
   if (item.kind === "settings") return t("Omarkie's folder settings differ between the two devices. Set the same remote and branch on both, then sync again.");
   if (item.reason === "changed on both sides") return t("Changed on both devices and cannot be compared here. Copy the version you want over the other one, under the same name, so both devices match, then sync again.");
-  if (item.reason === "deleted locally, changed remotely") return t("Deleted here, changed on the other device. Restore it from the Trash, then sync again.");
-  if (item.reason === "changed locally, deleted remotely") return t("Changed here, deleted on the other device. To keep it, rename it; to drop it, move it to the Trash. Then sync again.");
+  if (item.reason === "deleted locally, changed remotely") return t("Deleted or renamed here, changed on the other device. Restore it from the Trash, or make a note with the same name, then sync again.");
+  if (item.reason === "changed locally, deleted remotely") return t("Changed here, deleted or renamed on the other device. To keep it, rename it; to drop it, move it to the Trash. Then sync again.");
   return syncText(item.reason);
 }
 
