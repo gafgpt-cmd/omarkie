@@ -1216,5 +1216,7 @@
   "打开文件夹后即可搜索。": "打开或保存一篇笔记即可搜索其文件夹。",
   "没有匹配文档。打开文件夹后可搜索其中的 Markdown 文件。": "没有匹配文档。打开或保存一篇笔记即可搜索其文件夹中的 Markdown 文件。",
   "请在桌面应用中打开文件夹以使用知识库工具": "知识库工具需要桌面应用",
-  "Formatting works in the normal view.": "格式功能仅在普通视图中可用。"
+  "Formatting works in the normal view.": "格式功能仅在普通视图中可用。",
+  "No matching commands.": "没有匹配的命令。",
+  "A file in the trash is restored from the system trash.": "移到废纸篓的文件请从系统废纸篓恢复。"
 }

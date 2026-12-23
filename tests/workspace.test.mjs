@@ -35,6 +35,15 @@ test("workspace rename/move/undo preserves a dirty BOM draft and refuses overwri
   const first = await store.scan(), second = await store.scan(); assert.deepEqual(first.files.map(file => file.token), second.files.map(file => file.token));
   assert.ok(first.files.some(file => file.relative === "empty" && file.isDirectory === "true"));
 });
+test("after a trash, undo says where the file is instead of undoing an older move", async () => {
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-trash-undo-")));
+  await writeFile(path.join(directory, "a.md"), "a"); await writeFile(path.join(directory, "b.md"), "b");
+  const store = new DocumentStore(path.join(directory, "data")), workspace = new Workspace(store.dataDir); await store.scan(directory);
+  await workspace.execute({ action: "rename", path: path.join(directory, "a.md"), name: "c.md" }, store);
+  await workspace.execute({ action: "trash", path: path.join(directory, "b.md") }, store, async () => {});
+  await assert.rejects(workspace.execute({ action: "undo" }, store), /系统废纸篓|system trash/);
+  assert.equal(await readFile(path.join(directory, "c.md"), "utf8"), "a");
+});
 test("a new, renamed or copied note never loses the extension that keeps it listed", async () => {
   const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-names-"))), file = path.join(directory, "b.markdown");
   await writeFile(file, "body"); await writeFile(path.join(directory, "photo.png"), "x"); await mkdir(path.join(directory, "folder.md"));

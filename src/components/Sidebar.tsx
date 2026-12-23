@@ -4,7 +4,7 @@ import {
   Plus,
   RefreshCw,
   X,
-  ChevronDown, MoreHorizontal, Search, History,
+  ChevronDown, MoreHorizontal, Search, FileClock,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DocumentRecord, FileEntry, FileOperation } from "../types";
@@ -167,6 +167,7 @@ export function Sidebar(props: Props) {
                   <button
                     className="icon-button"
                     aria-label={t("刷新文件夹")}
+                    title={t("刷新文件夹")}
                     onClick={props.refresh}
                   >
                     <RefreshCw size={14} />
@@ -276,7 +277,7 @@ export function Sidebar(props: Props) {
       </div>}
       <div className="sidebar-footer quick-group" role="group" aria-label={t("Navigate")} ref={footer}><span className="sidebar-footer-reserve" aria-hidden="true" />
         <button className="icon-button" aria-label={t("搜索文件夹内容…").replace(/…$/, "")} title={tip(t("搜索文件夹内容…").replace(/…$/, ""), "global-search")} onClick={props.search}><Search size={16} /></button>
-        <button className="icon-button" aria-label={t("最近文件与文件夹…").replace(/…$/, "")} title={tip(t("最近文件与文件夹…").replace(/…$/, ""), "recent")} onClick={props.recent}><History size={16} /></button>
+        <button className="icon-button" aria-label={t("最近文件与文件夹…").replace(/…$/, "")} title={tip(t("最近文件与文件夹…").replace(/…$/, ""), "recent")} onClick={props.recent}><FileClock size={16} /></button>
         <button className="icon-button" aria-label={t("打开文件夹…").replace(/…$/, "")} title={tip(t("打开文件夹…").replace(/…$/, ""), "folder")} onClick={props.openFolder}><FolderOpen size={16} /></button>
       </div>
     </aside>

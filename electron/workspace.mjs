@@ -38,10 +38,10 @@ export class Workspace {
   async authorize(file, store, directory = false) { const target = path.resolve(file), canonical = await realpath(target); if (canonical !== target || !(store.folder && under(store.folder, target) || !directory && [...store.records.values()].some(record => record.path === target))) throw new Error(t("请先打开目标文件夹，文件操作不支持符号链接。")); return target; }
   async execute(operation, store, trash, move = moveExclusive) {
     const action = operation.action;
-    if (action === "undo") { if (!this.undo) throw new Error(t("没有可撤销的文件操作。")); const { from, to } = this.undo; await this.absent(to); await move(from, to); this.undo = null; return { fromPath: from, toPath: to }; }
+    if (action === "undo") { if (this.undo?.trashed) throw new Error(t("A file in the trash is restored from the system trash.")); if (!this.undo) throw new Error(t("没有可撤销的文件操作。")); const { from, to } = this.undo; await this.absent(to); await move(from, to); this.undo = null; return { fromPath: from, toPath: to }; }
     const source = await this.authorize(operation.path || store.folder || "", store, ["new-file", "new-folder"].includes(action));
     if (source === store.folder && ["rename", "move", "trash"].includes(action)) throw new Error(t("不能移动或删除根文件夹。"));
-    if (action === "trash") { if (!trash) throw new Error(t("当前宿主未提供废纸篓。")); await trash(source); this.undo = null; return { removedPath: source }; }
+    if (action === "trash") { if (!trash) throw new Error(t("当前宿主未提供废纸篓。")); await trash(source); this.undo = { trashed: true }; return { removedPath: source }; }
     let destination;
     if (action === "move") destination = path.join(await this.authorize(operation.target, store, true), path.basename(source));
     else { let name = operation.name; if (name && ["new-file", "rename", "duplicate"].includes(action)) name = await noteName(name, action === "new-file" ? null : source); if (!name || name.startsWith(".") || /[/\\:\0]/.test(name) || Buffer.byteLength(name) > 240) throw new Error(t("文件名称无效。")); destination = path.join(["new-file", "new-folder"].includes(action) ? source : path.dirname(source), name); }
