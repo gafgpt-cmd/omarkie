@@ -176,7 +176,7 @@ export function Sidebar(props: Props) {
               </div>
             </div>
             <nav aria-label={t("文件列表")}>
-              {grouped && <p className="file-group" data-file-group="open">{t("Open notes")}</p>}
+              {grouped && <p className="file-group" data-file-group="open">{t("Open notes", { context: "list" })}</p>}
               {listed.map((record) => (
                 <div
                   className={`file-row ${props.activeId === record.id ? "selected" : ""}`}

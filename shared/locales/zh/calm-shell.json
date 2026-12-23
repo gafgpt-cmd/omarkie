@@ -43,5 +43,6 @@
   "Writing": "写作",
   "AI and voice": "AI 与语音",
   "Files and plugins": "文件与插件",
-  "Empty study sheets ({{count}})_other": "空的学习页 ({{count}})"
+  "Empty study sheets ({{count}})_other": "空的学习页 ({{count}})",
+  "Open notes_list": "已打开的笔记"
 }

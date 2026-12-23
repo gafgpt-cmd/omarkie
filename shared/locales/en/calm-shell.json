@@ -44,5 +44,6 @@
   "AI and voice": "AI and voice",
   "Files and plugins": "Files and plugins",
   "Empty study sheets ({{count}})_one": "Empty study sheet ({{count}})",
-  "Empty study sheets ({{count}})_other": "Empty study sheets ({{count}})"
+  "Empty study sheets ({{count}})_other": "Empty study sheets ({{count}})",
+  "Open notes_list": "Open notes"
 }

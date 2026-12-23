@@ -45,5 +45,6 @@
   "Files and plugins": "Fișiere și pluginuri",
   "Empty study sheets ({{count}})_one": "Foaie de studiu goală ({{count}})",
   "Empty study sheets ({{count}})_few": "Foi de studiu goale ({{count}})",
-  "Empty study sheets ({{count}})_other": "Foi de studiu goale ({{count}})"
+  "Empty study sheets ({{count}})_other": "Foi de studiu goale ({{count}})",
+  "Open notes_list": "Note deschise"
 }

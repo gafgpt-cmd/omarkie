@@ -45,5 +45,6 @@
   "Files and plugins": "Archivos y complementos",
   "Empty study sheets ({{count}})_one": "Hoja de estudio vacía ({{count}})",
   "Empty study sheets ({{count}})_many": "Hojas de estudio vacías ({{count}})",
-  "Empty study sheets ({{count}})_other": "Hojas de estudio vacías ({{count}})"
+  "Empty study sheets ({{count}})_other": "Hojas de estudio vacías ({{count}})",
+  "Open notes_list": "Notas abiertas"
 }

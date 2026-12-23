@@ -45,5 +45,6 @@
   "Files and plugins": "Fitxers i connectors",
   "Empty study sheets ({{count}})_one": "Full d’estudi buit ({{count}})",
   "Empty study sheets ({{count}})_many": "Fulls d’estudi buits ({{count}})",
-  "Empty study sheets ({{count}})_other": "Fulls d’estudi buits ({{count}})"
+  "Empty study sheets ({{count}})_other": "Fulls d’estudi buits ({{count}})",
+  "Open notes_list": "Notes obertes"
 }
