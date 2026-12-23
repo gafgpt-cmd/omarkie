@@ -35,6 +35,7 @@ export type CanvasRequest = { action: "list" } | { action: "read"; file: string;
   | { action: "save"; file: string; text: string; base: string | null; home?: boolean } | { action: "create"; folder?: string; name?: string; home?: boolean }
   | { action: "pair"; note: string; peek?: boolean } | { action: "peek"; note: string }
   | { action: "asset"; board: string; name: string; extension: string; text?: string; base64?: string; replace?: string; home?: boolean }
+  | { action: "relink" } | { action: "open"; file: string }
   | { action: "photo"; board: string; home?: boolean } | { action: "picture"; file: string; home?: boolean }
   | { action: "png" | "print"; name: string; rect: { x: number; y: number; width: number; height: number } };
 export interface CanvasBoard { file: string; name: string; text: string; hash: string; home?: boolean; note?: string }
@@ -50,6 +51,8 @@ export interface CanvasReplies {
   // A board not made yet reads as empty, hash null, missing true; nothing is written.
   peek: Omit<CanvasBoard, "hash"> & { hash: string | null; note: string; home: boolean; missing?: boolean };
   asset: { file: string };
+  relink: { file: string } | null;
+  open: { file: string };
   photo: { file: string } | null;
   picture: { file: string; url?: string; missing?: boolean };
   png: { file: string } | null;

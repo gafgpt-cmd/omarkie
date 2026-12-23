@@ -69,9 +69,9 @@ export function FoldTeachBack({ memory, ladder, title }: { memory: string; ladde
       {answer.length === answerLimit && !result && <p role="status">{t("Explanation limit reached ({{countLabel}} characters).", { countLabel: answerLimit })}</p>}
       {!result && <div className="exam-actions">
         <button type="button" disabled={checking} aria-disabled={!voice.ready || voice.phase === "starting" || voice.phase === "transcribing" || undefined}
-          aria-description={voice.ready ? undefined : t("Set OMARKIE_STT to use voice.")}
-          title={voice.ready ? t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer") : `${t("Speak your answer")}: ${t("Set OMARKIE_STT to use voice.")}`}
-          onClick={() => { if (voice.ready) void voice.toggle(); else setError(t("Set OMARKIE_STT to use voice.")); }}>
+          aria-description={voice.ready ? undefined : t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")}
+          title={voice.ready ? t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer") : `${t("Speak your answer")}: ${t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")}`}
+          onClick={() => { if (voice.ready) void voice.toggle(); else setError(t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")); }}>
           {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
           {t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
         </button>

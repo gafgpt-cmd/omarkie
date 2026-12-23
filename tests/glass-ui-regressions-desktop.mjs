@@ -1429,7 +1429,7 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
         await trashButton.click();
         const trash = page.getByRole("dialog", { name: "Papelera de Glass", exact: true });
         await expect(trash.locator(`[data-glass-restore="${id}"]`).locator("..")).toContainText(authored);
-        await trash.locator(`[data-glass-restore="${id}"]`).and(trash.getByRole("button", { name: spanish("Undo"), exact: true })).click();
+        await trash.locator(`[data-glass-restore="${id}"]`).and(trash.getByRole("button", { name: spanish("Restore"), exact: true })).click();
         await expect(sticky.locator(".glass-note-text")).toHaveValue(authored);
         await tray.locator("[data-glass-scrub-open]").click();
         const scrub = page.getByRole("dialog", { name: "Recorrido temporal", exact: true });

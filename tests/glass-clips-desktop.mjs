@@ -202,6 +202,42 @@ try {
   await page.mouse.up();
   await expect.poll(() => sheet.locator("[data-sheet-stroke]").count()).toBeGreaterThan(0);
 
+  // A full ink sheet refuses the next stroke and keeps the oldest one.
+  const inkedId = await sheet.getAttribute("data-magnet");
+  const stored = () => page.evaluate(async ([note, magnet]) => (await window.desktop.glass({ note, action: "list" })).value.magnets
+    .find(item => item.id === magnet)?.fields.strokes ?? [], [doc, inkedId]);
+  const setStrokes = async strokes => {
+    const reply = await page.evaluate(async ([note, magnet, strokes]) => window.desktop.glass({ note, action: "set", magnet, fields: { strokes } }), [doc, inkedId, strokes]);
+    assert.ok(reply.ok, reply.error);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(sheet.locator("[data-sheet-stroke]")).toHaveCount(strokes.length);
+  };
+  await expect.poll(async () => (await stored()).length).toBe(1);
+  const drawn = await stored();
+  await setStrokes(Array.from({ length: 600 }, (_, index) => ({ color: "#2f6fb5", size: 2, points: [[index, 10], [index, 40]] })));
+  await page.mouse.move(inkBox.x + 20, inkBox.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(inkBox.x + 100, inkBox.y + 90, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator(".glass-notice")).toContainText("That stroke was not kept");
+  await expect(sheet.locator("[data-sheet-stroke]")).toHaveCount(600);
+  await expect(sheet.locator('[data-sheet-stroke="0"]')).toHaveAttribute("points", "0,10 0,40");
+  await setStrokes(drawn);
+
+  // Renaming the note keeps its glass: the journal has moved by the time the rename answers.
+  const renamed = await page.evaluate(async file => {
+    const reply = await window.desktop.fileOperation({ action: "rename", path: file, name: "atlas.md" });
+    return { ...reply, magnets: (await window.desktop.glass({ note: "atlas.md", action: "list" })).value?.magnets.map(item => item.id) };
+  }, file);
+  assert.ok(renamed.ok, renamed.error);
+  assert.ok(renamed.magnets?.includes(inkedId), "the renamed note lost its glass");
+  await expect(page.locator(".document-title")).toContainText("atlas.md");
+  await expect(sheet.locator("[data-sheet-stroke]")).toHaveCount(1);
+  const undone = await page.evaluate(() => window.desktop.fileOperation({ action: "undo" }));
+  assert.ok(undone.ok, undone.error);
+  await expect(page.locator(".document-title")).toContainText(doc);
+  await expect(sheet.locator("[data-sheet-stroke]")).toHaveCount(1);
+
   const secondBox = await blockBox(page, second);
   await page.locator('[data-glass-tool="cutout"]').click();
   await page.mouse.move(secondBox.x - 8, secondBox.y - 6);

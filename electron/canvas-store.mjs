@@ -3,6 +3,9 @@
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { atomicWrite, digest } from "./store.mjs";
+import { moveExclusive } from "./move-exclusive.mjs";
+import { linkKey } from "../shared/board-links.mjs";
+import { clipKey } from "../shared/papercut.mjs";
 import { canvasLimits, emptyCanvas, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 
 const boardFile = /\.canvas$/i, noteFile = /\.(md|markdown|mdown)$/i, pictureFile = /\.(png|jpe?g|gif|webp|svg)$/i;
@@ -133,7 +136,7 @@ async function pair(root, request, store, peek = false) {
   const note = request.note.replace(/\\/g, "/");
   await resolve(root, note, noteFile, false);
   const away = !!store?.away && !!store.home;
-  const relative = away ? `${boardsFolder}/${note.replace(noteFile, "").replaceAll("/", " - ")}.canvas` : note.replace(noteFile, ".canvas");
+  const relative = away ? `${homeBoard(note)}.canvas` : note.replace(noteFile, ".canvas");
   if (peek || request.peek === true) {
     const base = away ? await realpath(store.home).catch(() => null) : root;
     const found = base && (!away || await lstat(path.join(base, boardsFolder)).then(() => true, () => false));
@@ -202,6 +205,13 @@ async function photo(base, request) {
   return { file: relative };
 }
 
+// The file a card is pointed at again. It has to be a note of the notes folder.
+async function relink(root, source) {
+  const real = await realpath(String(source ?? "")).catch(() => null);
+  if (!real || !within(root, real)) throw failure("Choose a file inside the notes folder.");
+  return { file: (await resolve(root, posix(path.relative(root, real)), noteFile)).relative };
+}
+
 // Picture cards preview through a data URL: the board never loads files by path.
 async function picture(base, relative) {
   let resolved;
@@ -210,6 +220,81 @@ async function picture(base, relative) {
   if (resolved.metadata.size > canvasLimits.bytes) throw failure("The picture is larger than 20 MB.");
   const bytes = await readFile(resolved.file), type = pictureTypes[path.extname(resolved.file).slice(1).toLowerCase()];
   return { file: resolved.relative, url: `data:${type};base64,${bytes.toString("base64")}` };
+}
+
+const homeBoard = note => `${boardsFolder}/${note.replace(noteFile, "").replaceAll("/", " - ")}`;
+const exists = file => lstat(file).then(metadata => metadata, error => { if (error.code === "ENOENT") return null; throw error; });
+// The new path for a path that was renamed, or sat inside a renamed folder.
+function moved(value, moves) {
+  for (const [from, to] of moves) if (value === from || value.startsWith(`${from}/`)) return to + value.slice(from.length);
+  return value;
+}
+// A renamed note keeps its board and its board's pictures. A name already taken is left as it is, never replaced.
+async function followBoard(base, from, to) {
+  const moves = [];
+  for (const suffix of [".canvas", " files"]) {
+    if (from === to) break;
+    const source = path.join(base, ...`${from}${suffix}`.split("/")), target = path.join(base, ...`${to}${suffix}`.split("/"));
+    const metadata = await exists(source);
+    // The pictures stay beside their board when the board cannot go. Without a board, a folder of that name is the writer's own.
+    if (!metadata || metadata.isSymbolicLink() || await exists(target)) break;
+    await moveExclusive(source, target);
+    moves.push([`${from}${suffix}`, `${to}${suffix}`]);
+  }
+  return moves;
+}
+async function notesUnder(root, relative, depth = 0) {
+  const entries = await readdir(path.join(root, ...relative.split("/")), { withFileTypes: true }).catch(() => []);
+  const notes = [];
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+    if (entry.isDirectory() && depth < depthLimit) notes.push(...await notesUnder(root, `${relative}/${entry.name}`, depth + 1));
+    else if (entry.isFile() && noteFile.test(entry.name)) notes.push(`${relative}/${entry.name}`);
+  }
+  return notes;
+}
+// Points every card of one board at the renamed files. `target` gives the new path for a card's path.
+async function repoint(file, target) {
+  if ((await stat(file)).size > canvasLimits.bytes) return;
+  const bytes = await readFile(file), board = JSON.parse(decode(bytes));
+  let changed = false;
+  const follow = (holder, key) => {
+    if (typeof holder?.[key] !== "string") return;
+    const next = target(holder[key]);
+    if (next !== holder[key]) { holder[key] = next; changed = true; }
+  };
+  for (const node of Array.isArray(board?.nodes) ? board.nodes : []) {
+    if (node?.type === "file") follow(node, "file");
+    follow(node?.[linkKey], "file");
+    follow(node?.[clipKey], "file");
+  }
+  if (changed) await atomicWrite(file, Buffer.from(serializeCanvas(board), "utf8"), async () => {
+    if (await currentHash(file) !== digest(bytes)) throw failure("The board changed on disk. Your edits are kept.", "EXTERNAL_CHANGE");
+  });
+}
+
+// After a note or folder is renamed or moved inside the notes folder (absolute `from` and `to`): the note's board
+// goes with it and cards keep pointing to it. One board that cannot be updated does not stop the others.
+export async function followRename(folder, from, to, store) {
+  const root = await vault(folder);
+  const [before, after] = await Promise.all([from, to].map(async file => posix(path.relative(root, path.join(await realpath(path.dirname(file)), path.basename(file))))));
+  if ([before, after].some(value => !value || value === ".." || value.startsWith("../") || path.isAbsolute(value))) return;
+  const home = store?.away && store.home ? await realpath(store.home).catch(() => null) : null;
+  const isFolder = !!(await exists(path.join(root, ...after.split("/"))))?.isDirectory();
+  const moves = [[before, after]], homeMoves = [];
+  const notes = isFolder ? (home ? (await notesUnder(root, after)).map(note => [before + note.slice(after.length), note]) : [])
+    : noteFile.test(before) && noteFile.test(after) ? [[before, after]] : [];
+  for (const [old, next] of notes) {
+    if (home) homeMoves.push(...await followBoard(home, homeBoard(old), homeBoard(next)));
+    else moves.push(...await followBoard(root, old.replace(noteFile, ""), next.replace(noteFile, "")));
+  }
+  const update = async (base, target) => {
+    for (const { file } of (await list(base)).files)
+      await repoint(path.join(base, ...file.split("/")), target).catch(error => console.error(`Omarkie could not update the board ${file}: ${error.message}`));
+  };
+  await update(root, value => moved(value, moves));
+  // A board kept in app data names notes from the notes folder and its own pictures from beside itself.
+  if (home) await update(home, value => moved(value, noteFile.test(value) ? moves : homeMoves));
 }
 
 // store: { home, away, loose } from the host; boards flagged `home`, and new boards for a loose note, live in the store home.
@@ -240,6 +325,8 @@ export async function canvasRequest(folder, request, store) {
     case "asset": return asset(root, request);
     case "photo": return photo(root, request);
     case "picture": return picture(root, request.file);
+    case "relink": return relink(root, request.source);
+    case "open": return { path: (await resolve(root, request.file, /\.pdf$/i)).file };
     default: throw failure("Unknown board action.");
   }
 }

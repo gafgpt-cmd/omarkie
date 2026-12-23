@@ -8,6 +8,7 @@ import { closeFold, fold, foldReady, launch as launchWith, learning, openFold, r
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { extractUnits } from "../shared/fold-units.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { escapeHandOff } from "./focus-hand-off.mjs";
 
 // OM-105: Fold view, level bar, keys, motion and scrub on local stops. Words keep their identity.
 const corpus = fileURLToPath(new URL("./fixtures/fold/", import.meta.url));
@@ -148,6 +149,10 @@ try {
   await expect(toggle).toBeFocused();
   assert.ok(topLine > 1);
   await expect.poll(() => page.locator(".document-editor:not([hidden]) .rich-scroller").evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  // The toggle takes focus in the commit that leaves the fold: a frame-late hand-off took it from the next key's target.
+  await openFold(page, t);
+  assert.deepEqual(await escapeHandOff(page.locator(".fold-document"), ".fold-toggle"), { handed: true, kept: true });
+  await expect(view).toBeHidden();
   await openFold(page, t);
   await expect(view).toHaveAttribute("data-stop", "key");
   // Opening paints its rails and glides them in; let that land so only the next stop's motion is watched.

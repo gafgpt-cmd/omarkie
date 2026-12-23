@@ -8,6 +8,8 @@ import {
 import "@xyflow/react/dist/style.css";
 import { ArrowUpRight, BookOpen, Eye, EyeOff, ExternalLink, FileText, Footprints, GitFork, Group, Image as ImageIcon, Link2, ListTree, Loader2, Network, PenLine, Pin, Play, Printer, Redo2, Save, Scale, Search, Shapes, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
 import { boardChangedEvent, cardWords, pinInNote, playInNote } from "../board/note-board";
+import { answered, boardsChanged, guardBoard } from "../board/leave";
+import type { SketchHandle } from "./SketchCard";
 import { formatTime } from "../glass/timeline-model";
 import {
   addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
@@ -72,10 +74,21 @@ export const lastBoardKey = (vault: string) => `omarkie-canvas-last:${vault}`;
 const compactHeight = 100;
 const finite = (node: CanvasNode) => [node.x, node.y, node.width, node.height].every(Number.isFinite);
 
-// Card bodies render through the note renderer, then lose every media element: a board never fetches.
-function cardHtml(markdown: string) {
-  const body = new DOMParser().parseFromString(renderMarkdown(markdown), "text/html").body;
-  for (const element of body.querySelectorAll("img")) element.replaceWith(document.createTextNode(element.getAttribute("alt") || ""));
+const localImage = "omarkie-asset://local/board/";
+const noPictures: Record<string, string> = {};
+
+// Card bodies render through the note renderer, then lose every media element: a board never fetches. Pictures of
+// the notes folder come back as the data URLs the host read; until then, and for any other, their words stand in.
+function cardHtml(markdown: string, pictures = noPictures, wanted?: Set<string>) {
+  const body = new DOMParser().parseFromString(renderMarkdown(markdown, "board"), "text/html").body;
+  for (const element of body.querySelectorAll("img")) {
+    const src = element.getAttribute("src") ?? "";
+    let source = "";
+    try { if (src.startsWith(localImage)) source = decodeURIComponent(decodeURIComponent(src.slice(localImage.length))); } catch { source = ""; }
+    if (source) wanted?.add(source);
+    if (source && pictures[source]) element.setAttribute("src", pictures[source]);
+    else element.replaceWith(document.createTextNode(element.getAttribute("alt") || ""));
+  }
   for (const element of body.querySelectorAll("iframe,video,audio,source,object,embed,link,style,script")) element.remove();
   return body.innerHTML;
 }
@@ -157,6 +170,8 @@ interface CardContext {
   // Picture previews by vault path, read once through the host as data URLs.
   pictures: Record<string, { url?: string; missing?: boolean; error?: string }>;
   editSketch(id: string): void;
+  relink(id: string): void;
+  openOutside(file: string): void;
   togglePin(id: string): void;
   // Claim cards with nothing to back them, while the ledger is open.
   unsourced: ReadonlySet<string>;
@@ -209,8 +224,26 @@ function Editor({ id, value, field, multiline }: { id: string; value: string; fi
 
 const inert = (event: ReactMouseEvent) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); };
 
-function Markdown({ text, study }: { text: string; study?: boolean }) {
-  const html = useMemo(() => cardHtml(text), [text]);
+// A picture is named from the note's own folder, or from the notes folder.
+async function notePicture(source: string, note: string | undefined) {
+  for (const base of [note?.split("/").slice(0, -1) ?? [], []]) {
+    const parts = [...base];
+    for (const part of source.split("/")) if (part === "..") parts.pop(); else if (part && part !== ".") parts.push(part);
+    const reply = await host.canvas!({ action: "picture", file: parts.join("/") }).catch(() => undefined);
+    if (reply?.url) return reply.url;
+  }
+}
+
+function Markdown({ text, note, study }: { text: string; note?: string; study?: boolean }) {
+  const [pictures, setPictures] = useState(noPictures);
+  const { html, wanted } = useMemo(() => {
+    const found = new Set<string>();
+    return { html: cardHtml(text, pictures, found), wanted: [...found].join("\n") };
+  }, [text, pictures]);
+  useEffect(() => {
+    for (const source of wanted ? wanted.split("\n") : [])
+      void notePicture(source, note).then(url => { if (url) setPictures(current => ({ ...current, [source]: url })); });
+  }, [wanted, note]);
   // Only a body that scrolls keeps the wheel; over any other card the wheel zooms the board.
   const body = useRef<HTMLElement>(null), [scrolls, setScrolls] = useState(false);
   useLayoutEffect(() => {
@@ -264,7 +297,7 @@ const TextCard = memo(function TextCard({ id, data, selected }: NodeProps<Card>)
       <button type="button" className="canvas-card-action nodrag" aria-label={t("Open note")} title={t("Open note")}
         onClick={() => cards.openStudySource(sheet)}><BookOpen size={13} /></button>
     </div>}
-    {cards.editing === id ? <Editor id={id} value={node.text} field="text" multiline /> : <Markdown text={node.text} study={!!sheet} />}
+    {cards.editing === id ? <Editor id={id} value={node.text} field="text" multiline /> : <Markdown text={node.text} note={link?.file ?? source?.file} study={!!sheet} />}
     <Handles />
   </div>;
 });
@@ -290,12 +323,13 @@ const FileCard = memo(function FileCard({ id, data, selected }: NodeProps<Card>)
       <span className="canvas-chip">{t("Live")}</span>
       {markdown && !note?.missing && <button type="button" className="canvas-card-action nodrag" onClick={() => cards.openFile(node.file, node.subpath)} aria-label={t("Open note")} title={t("Open note")}><ExternalLink size={13} /></button>}
     </div>
-    {!markdown ? <p className="canvas-card-state">{t("Preview not available for this file.")}</p>
+    {!markdown ? <div className="canvas-card-state">{t("Preview not available for this file.")}
+        {/\.pdf$/i.test(node.file) && <button type="button" className="canvas-card-button nodrag" onClick={() => cards.openOutside(node.file)}>{t("Open file")}</button>}</div>
       : !note || note.loading ? <p className="canvas-card-state"><Loader2 size={13} className="board-spin" /> {t("Loading note…")}</p>
-      : note.missing ? <p className="canvas-card-state canvas-card-warning" role="status">{t("Note not found")}</p>
+      : note.missing ? <div className="canvas-card-state canvas-card-warning" role="status">{t("Note not found")}<Relink id={id} /></div>
       : note.error ? <p className="canvas-card-state canvas-card-warning">{t(note.error)}</p>
       : section === null ? <p className="canvas-card-state canvas-card-warning" role="status">{t("Heading not found in note")}</p>
-      : <Markdown text={section ?? ""} />}
+      : <Markdown text={section ?? ""} note={node.file} />}
     <Handles />
   </div>;
 });
@@ -313,6 +347,11 @@ const LinkCard = memo(function LinkCard({ id, data, selected }: NodeProps<Card>)
     <Handles />
   </div>;
 });
+
+function Relink({ id }: { id: string }) {
+  const cards = useCards();
+  return cards.readOnly ? null : <button type="button" className="canvas-card-button nodrag" onClick={() => cards.relink(id)}>{t("Choose file")}</button>;
+}
 
 // A pinned card shows its pin; pressing the pin lets the card go again.
 function PinHead({ node }: { node: CanvasNode }) {
@@ -334,7 +373,7 @@ const PictureCard = memo(function PictureCard({ id, data, selected }: NodeProps<
     <PinHead node={node} />
     <div className="canvas-picture-frame">
       {picture?.url ? <img src={picture.url} alt={caption || node.file.split("/").pop()} draggable={false} />
-        : picture?.missing ? <p className="canvas-card-state canvas-card-warning" role="status">{t("Picture not found")}</p>
+        : picture?.missing ? <div className="canvas-card-state canvas-card-warning" role="status">{t("Picture not found")}<Relink id={id} /></div>
         : picture?.error ? <p className="canvas-card-state canvas-card-warning">{t(picture.error)}</p>
         : <p className="canvas-card-state"><Loader2 size={13} className="board-spin" /></p>}
     </div>
@@ -422,7 +461,7 @@ function InkOverlay({ arrow, toFlow, done }: { arrow: boolean; toFlow(point: { x
   </div>;
 }
 
-function Board({board: initial, parsed, vault, clips, study, focusId, close, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
+function Board({board: initial, parsed, vault, clips, study, focusId, close, showAll, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; showAll(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
   // A note board in the store home is read and saved there; a copy of it lands there too.
   const where = useMemo(() => initial.home ? { home: true } : {}, [initial.home]);
   const flow = useReactFlow(), backdrop = useRef<HTMLDivElement>(null), shell = useRef<HTMLElement>(null);
@@ -474,7 +513,11 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
   const fresh = useRef<string | null>(null);
   const drag = useRef<{ start: Map<string, { x: number; y: number }>; followers: Map<string, string[]> } | null>(null);
   const resizing = useRef(false);
-  const saving = useRef(false), queued = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const saving = useRef<Promise<void> | null>(null), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const failed = useRef(false), leaving = useRef<Promise<boolean> | null>(null), inking = useRef<Promise<void> | null>(null);
+  const sketchHandle = useRef<SketchHandle | null>(null);
+  // Set when leaving was refused: the changes are still only here.
+  const [held, setHeld] = useState(false);
   const conflictRef = useRef(false);
   useLayoutEffect(() => { conflictRef.current = conflict; }, [conflict]);
   const closed = useRef(false);
@@ -572,27 +615,28 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
 
   const save = useCallback(async function saveBoard() {
     clearTimeout(timer.current); timer.current = undefined;
+    while (saving.current) await saving.current;
     if (readOnly || conflictRef.current) return;
-    if (saving.current) { queued.current = true; return; }
     const target = historyRef.current.canvas;
     if (target === saved.current) { setStatus("saved"); return; }
-    saving.current = true;
+    failed.current = false;
     setStatus("saving");
-    try {
-      const result = await host.canvas!({ action: "save", ...where, file: metaRef.current.file, text: serializeCanvas(target), base: metaRef.current.hash });
-      saved.current = target;
-      metaRef.current = { ...metaRef.current, hash: result.hash };
-      if (initial.note && metaRef.current.file === initial.file) window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note: initial.note } }));
-      if (!closed.current) { setLastSaved(target); setMeta(metaRef.current); setError(""); setStatus(historyRef.current.canvas === target ? "saved" : "ready"); }
-    } catch (failure) {
-      if (closed.current) return;
-      if ((failure as { code?: string }).code === "EXTERNAL_CHANGE") setConflict(true);
-      else setError(errorText(failure));
-      setStatus("error");
-    } finally {
-      saving.current = false;
-      if (queued.current) { queued.current = false; void saveBoard(); }
-    }
+    const job = (async () => {
+      try {
+        const result = await host.canvas!({ action: "save", ...where, file: metaRef.current.file, text: serializeCanvas(target), base: metaRef.current.hash });
+        saved.current = target;
+        metaRef.current = { ...metaRef.current, hash: result.hash };
+        if (initial.note && metaRef.current.file === initial.file) window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note: initial.note } }));
+        if (!closed.current) { setLastSaved(target); setMeta(metaRef.current); setError(""); setHeld(false); setStatus(historyRef.current.canvas === target ? "saved" : "ready"); }
+      } catch (failure) {
+        failed.current = true;
+        if ((failure as { code?: string }).code === "EXTERNAL_CHANGE") { conflictRef.current = true; setConflict(true); }
+        else setError(errorText(failure));
+        setStatus("error");
+      }
+    })().finally(() => { saving.current = null; });
+    saving.current = job;
+    await job;
   }, [readOnly, where, initial.note, initial.file]);
 
   const schedule = useCallback(() => {
@@ -684,6 +728,8 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
     setIssues(next.issues);
     metaRef.current = { file: board.file, name: board.name, hash: board.hash };
     setMeta(metaRef.current);
+    failed.current = false;
+    setHeld(false);
     setConflict(false);
     setStatus("saved");
   }, []);
@@ -730,19 +776,35 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
       metaRef.current = { file: copy.file, name: copy.name, hash: result.hash };
       setMeta(metaRef.current);
       if (!initial.home) localStorage.setItem(lastBoardKey(vault), copy.file);
+      failed.current = false;
+      setHeld(false);
       setConflict(false);
       setStatus("saved");
       setNotice(t("Saved your edits as {{name}}.", { name: copy.name }));
     } catch (failure) { setError(errorText(failure)); }
   };
 
-  const dismiss = useCallback(() => {
-    if (conflictRef.current && dirty() && !window.confirm(t("Close and discard your unsaved board edits?"))) return false;
-    if (timer.current || (dirty() && !conflictRef.current)) void save();
+  // Commits the open text box, finishes a sketch and writes the board. False keeps the board on screen; once a save
+  // has failed, the next try asks whether to discard.
+  const leave = useCallback(() => leaving.current ??= (async () => {
+    for (const field of shell.current?.querySelectorAll<HTMLElement>(".canvas-editor") ?? []) { field.focus(); field.blur(); }
+    if (sketchHandle.current && !await sketchHandle.current.flush()) return false;
+    await inking.current;
+    const stuck = conflictRef.current || failed.current;
+    const flush = async () => { do await save(); while (!conflictRef.current && !failed.current && dirty()); };
+    if (!readOnly && !await answered(flush())) failed.current = true;
+    if (readOnly || !dirty()) return true;
+    if (stuck) return window.confirm(t("Close and discard your unsaved board edits?"));
+    setHeld(true);
+    return false;
+  })().finally(() => { leaving.current = null; }), [readOnly, save]);
+  const dismiss = useCallback(async () => {
+    if (!await leave() || closed.current) return false;
     closed.current = true;
     close();
     return true;
-  }, [close, save]);
+  }, [close, leave]);
+  const leaveFor = useCallback((then: () => void) => void dismiss().then(ok => { if (ok) then(); }), [dismiss]);
 
   const savedViewport = useMemo(() => {
     try {
@@ -820,6 +882,8 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
     selection.current = selection.current.filter(id => !nodeIds.includes(id));
     const linked = canvasNodes(historyRef.current.canvas).some(node => nodeIds.includes(node.id) && cardLink(node)?.id);
     commit(current => removeItems(current, nodeIds, edgeIds));
+    // The focused card or Delete button is gone: the board keeps the keyboard, so Undo still works.
+    shell.current?.focus({ preventScroll: true });
     if (linked) setNotice(t("Removed from the board only. The note keeps it."));
   }, [commit]);
 
@@ -869,6 +933,11 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
     labelingRef.current = { id, x: clientX - box.left, y: clientY - box.top };
     setLabeling(labelingRef.current);
   }, []);
+  useEffect(() => guardBoard({
+    unsaved: () => !readOnly && (dirty() || !!inking.current || !!editing || !!labeling || !!sketch),
+    leave,
+  }), [leave, readOnly, editing, labeling, sketch]);
+  useEffect(boardsChanged, [history.canvas, lastSaved]);
   // Enter or Escape ends the edit once; the blur that follows finds nothing left to finish.
   const finishLabel = (text: string | null) => {
     const target = labelingRef.current;
@@ -929,29 +998,48 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
     } catch (failure) { setNotice(errorText(failure)); }
   }, [place, where]);
 
+  // A card whose note or picture is gone is pointed at the file the reader chooses.
+  const relink = useCallback(async (id: string) => {
+    const node = canvasNodes(historyRef.current.canvas).find(item => item.id === id);
+    if (node?.type !== "file") return;
+    const isPicture = imageFile.test(String(node.file));
+    try {
+      const picked = await host.canvas!(isPicture ? { action: "photo", ...where, board: metaRef.current.file } : { action: "relink" });
+      if (!picked) return;
+      commit(current => updateNode(current, id, { file: picked.file, subpath: undefined }));
+      if (isPicture) loadPictures([picked.file], true); else loadNotes([picked.file], true);
+    } catch (failure) { setNotice(errorText(failure)); }
+  }, [commit, loadNotes, loadPictures, where]);
+
   // A stroke is saved as its own small SVG beside the board and drawn as a file card where the pen went.
-  const saveInk = useCallback(async (points: number[][], arrow: boolean) => {
+  const saveInk = useCallback((points: number[][], arrow: boolean) => {
     const shape = inkSvg(points, { arrow, size: 4 });
     if (!shape) return;
-    try {
-      const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: arrow ? "arrow" : "ink", extension: "svg", text: shape.svg });
-      place((id, spot) => ({ id, type: "file", file: saved.file, [kindKey]: "ink", ...spot }), { width: shape.width, height: shape.height }, { x: shape.x, y: shape.y }, true);
-    } catch (failure) { setNotice(errorText(failure)); }
+    const before = inking.current;
+    inking.current = (async () => {
+      await before;
+      try {
+        const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: arrow ? "arrow" : "ink", extension: "svg", text: shape.svg });
+        place((id, spot) => ({ id, type: "file", file: saved.file, [kindKey]: "ink", ...spot }), { width: shape.width, height: shape.height }, { x: shape.x, y: shape.y }, true);
+      } catch (failure) { setNotice(errorText(failure)); }
+    })();
+    boardsChanged();
   }, [place, where]);
 
+  // The sketch stays open until its picture is on disk; a failure is shown inside it.
   const saveSketch = useCallback(async (svg: string) => {
     const target = sketch;
-    setSketch(null);
-    shell.current?.focus({ preventScroll: true });
     if (!target) return;
     const node = target.id ? canvasNodes(historyRef.current.canvas).find(item => item.id === target.id) : undefined;
-    try {
-      const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: "sketch", extension: "svg", text: svg, ...(node ? { replace: String(node.file) } : {}) });
-      if (node) { loadPictures([saved.file], true); return; }
+    const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: "sketch", extension: "svg", text: svg, ...(node ? { replace: String(node.file) } : {}) });
+    if (node) loadPictures([saved.file], true);
+    else {
       const size = /viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/.exec(svg);
       const width = Math.min(600, Math.max(120, Math.round(Number(size?.[1]) || 320))), height = Math.min(600, Math.max(80, Math.round(Number(size?.[2]) || 240)));
       place((id, spot) => ({ id, type: "file", file: saved.file, [kindKey]: "sketch", ...spot }), { width, height });
-    } catch (failure) { setNotice(errorText(failure)); }
+    }
+    setSketch(null);
+    shell.current?.focus({ preventScroll: true });
   }, [loadPictures, place, sketch, where]);
 
   const editSketch = useCallback((id: string) => {
@@ -1061,42 +1149,43 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
       resizing.current = false;
       commit(current => setGeometry(current, { [id]: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.max(canvasLimits.minSize, snapToGrid(rect.width)), height: Math.max(canvasLimits.minSize, snapToGrid(rect.height)) } }));
     },
+    relink: id => void relink(id),
+    openOutside: file => void host.canvas!({ action: "open", file }).catch(failure => setNotice(errorText(failure))),
     openFile: (file, subpath) => {
       const text = notes[file]?.text;
       const found = text === undefined ? null : locateSubpath(text, subpath);
       if (subpath && !found) { setNotice(t("Heading not found in note")); return; }
-      if (!dismiss()) return;
-      openNote(file, (found?.start ?? 0) + 1);
+      leaveFor(() => openNote(file, (found?.start ?? 0) + 1));
     },
-    openStudySource: file => { if (dismiss()) openNote(file, 1); },
+    openStudySource: file => leaveFor(() => openNote(file, 1)),
     openSource: node => {
       const source = clipSource(node);
       if (!source) return;
       const text = notes[source.file]?.text;
       const line = text === undefined ? null : quoteLine(text, source);
       if (line === null) { setNotice(t("The source passage moved or changed. The snapshot is kept as clipped.")); return; }
-      if (!dismiss()) return;
-      openNote(source.file, line);
+      leaveFor(() => openNote(source.file, line));
     },
     openLink: node => {
       const link = cardLink(node);
-      if (!link || !dismiss()) return;
-      openNote(link.file, link.line, goneNow.has(node.id) ? undefined : link.id);
+      if (link) leaveFor(() => openNote(link.file, link.line, goneNow.has(node.id) ? undefined : link.id));
     },
     playLink: node => {
       const link = cardLink(node);
-      if (!link?.timeline || link.time === undefined || !dismiss()) return;
-      openNote(link.file, link.line);
-      playInNote({ note: link.file, timeline: link.timeline, time: link.time });
+      if (link?.timeline && link.time !== undefined) leaveFor(() => {
+        openNote(link.file, link.line);
+        playInNote({ note: link.file, timeline: link.timeline!, time: link.time! });
+      });
     },
     pinLink: node => {
       const link = cardLink(node);
-      if (!link || !dismiss()) return;
-      openNote(link.file, link.line);
-      pinInNote({ note: link.file, line: link.line, text: cardWords({ node, link }), board: meta.file, card: node.id });
+      if (link) leaveFor(() => {
+        openNote(link.file, link.line);
+        pinInNote({ note: link.file, line: link.line, text: cardWords({ node, link }), board: meta.file, card: node.id });
+      });
     },
     gone: goneNow,
-  }), [readOnly, editing, notes, commit, dismiss, openNote, schedule, goneNow, pictures, editSketch, togglePin, ledgerOpen, unsourced, meta.file]);
+  }), [readOnly, editing, notes, commit, leaveFor, openNote, schedule, goneNow, pictures, editSketch, togglePin, ledgerOpen, unsourced, meta.file, relink]);
 
   const clipText = useMemo(() => {
     const byId = new Map(canvasNodes(canvas).map(node => [node.id, node]));
@@ -1120,7 +1209,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
   };
 
   const onKeyDown = (event: ReactKeyboardEvent) => {
-    if (editable(event.target)) return;
+    if (editable(event.target) || sketch) return;
     const mod = event.metaKey || event.ctrlKey, key = event.key.toLowerCase(), plain = !mod && !event.altKey;
     if (mod && key === "f") { event.preventDefault(); search.current?.focus(); search.current?.select(); }
     else if (plain && key === "p" && !readOnly && selection.current.length) { event.preventDefault(); togglePin(); }
@@ -1190,6 +1279,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
           {status === "saved" && <Save size={14} />}
           <span>{readOnly ? t("Read-only") : status === "saving" ? t("Saving…") : status === "error" ? t("Not saved") : status !== "saved" && canvas !== lastSaved ? t("Unsaved changes") : t("Saved")}</span>
         </div>
+        <button type="button" className="board-all" onClick={() => void leave().then(ok => { if (ok) showAll(); })}>{t("All boards")}</button>
         <button type="button" className="board-close" aria-label={t("Close board")} onClick={dismiss} autoFocus={!!study}><X size={18} /></button>
       </header>
       {readOnly && <p className="board-warning" role="alert">{t("This board has cards Omarkie cannot edit. It is open read-only so nothing is lost.")}</p>}
@@ -1201,6 +1291,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
         <button type="button" onClick={() => void saveCopy()}>{t("Save mine as a copy")}</button>
       </div>}
       {error && <p className="board-warning" role="alert">{error}</p>}
+      {held && <p className="board-warning" role="alert" data-board-held>{t("Your board changes are not saved yet. Close again to discard them.")}</p>}
       {notice && <p className="canvas-notice" role="status" onAnimationEnd={() => setNotice("")}>{notice}</p>}
       <Cards.Provider value={cards}>
         <div className="board-canvas canvas-flow">
@@ -1211,7 +1302,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
             onEdgeDoubleClick={(event, edge) => { if (!readOnly) labelEdge(edge.id, event.clientX, event.clientY); }} onConnectEnd={onConnectEnd}
             onSelectionChange={onSelectionChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete} isValidConnection={connection => connection.source !== connection.target}
             connectionMode={ConnectionMode.Loose} snapToGrid snapGrid={[canvasLimits.grid, canvasLimits.grid]} elevateNodesOnSelect={false} elevateEdgesOnSelect
-            nodesDraggable={!readOnly} nodesConnectable={!readOnly} edgesReconnectable={false} deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
+            nodesDraggable={!readOnly} nodesConnectable={!readOnly} edgesReconnectable={false} deleteKeyCode={readOnly || sketch ? null : ["Backspace", "Delete"]}
             multiSelectionKeyCode={["Shift", "Meta", "Control"]} zoomOnDoubleClick={false} minZoom={0.1} maxZoom={4}
             defaultViewport={focusTarget ? undefined : savedViewport} fitView={!!focusTarget || (!savedViewport && !!canvasNodes(opening.history.canvas).length)}
             fitViewOptions={{ padding: fitPadding, maxZoom: 1, ...(focusTarget ? { nodes: [{ id: focusTarget }], duration: 240 } : {}) }}
@@ -1271,7 +1362,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
               </span>}
             </Panel>}
           </ReactFlow>
-          {drawing && <InkOverlay arrow={drawing === "arrow"} toFlow={point => flow.screenToFlowPosition(point)} done={(points, arrow) => void saveInk(points, arrow)} />}
+          {drawing && <InkOverlay arrow={drawing === "arrow"} toFlow={point => flow.screenToFlowPosition(point)} done={saveInk} />}
           {nodes.length === 0 && !readOnly && <div className="canvas-empty" data-canvas-empty>
             <div className="canvas-empty-card">
               <strong>{t("Blank canvas board")}</strong>
@@ -1313,7 +1404,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
           : <p className="board-hint">{t("Every claim card cites a source.")}</p>}
       </aside>}
       {sketch && <Suspense fallback={<div className="canvas-sketch" role="status"><Loader2 size={22} className="board-spin" /></div>}>
-        <SketchCard svg={sketch.svg} done={svg => void saveSketch(svg)} cancel={() => { setSketch(null); shell.current?.focus({ preventScroll: true }); }} />
+        <SketchCard svg={sketch.svg} handle={sketchHandle} done={saveSketch} cancel={() => { setSketch(null); shell.current?.focus({ preventScroll: true }); }} />
       </Suspense>}
       {preview !== null && <div className="canvas-preview" role="dialog" aria-modal="true" aria-label={t("Context sent to Tutor")}>
         <h3>{t("Context sent to Tutor")}</h3>
@@ -1321,7 +1412,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
         <pre>{preview}</pre>
         <div className="canvas-preview-actions">
           <button type="button" onClick={() => setPreview(null)}>{t("Cancel")}</button>
-          <button type="button" className="canvas-primary" autoFocus onClick={() => { const text = preview; if (!dismiss()) return; setPreview(null); askTutor?.(text); }}>{t("Open in Tutor")}</button>
+          <button type="button" className="canvas-primary" autoFocus onClick={() => { const text = preview; leaveFor(() => { setPreview(null); askTutor?.(text); }); }}>{t("Open in Tutor")}</button>
         </div>
       </div>}
     </section>
@@ -1422,11 +1513,12 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
     setOpened({ key: value.file, board: value, parsed: parseCanvas(value.text) });
     localStorage.setItem(lastBoardKey(vault), value.file); setError(""); setFile(value.file);
   };
+  const showAll = () => { setOpened(null); setError(""); setFile(undefined); };
   if (!file) return <Picker vault={vault} close={close} open={open} problem={error} study={request.study} />;
   if (opened?.key !== file) return <div className="board-picker-backdrop" role="status" aria-label={t("Opening the board… Esc closes")} data-board-opening
     onClick={event => { if (event.target === event.currentTarget) close(); }}><Loader2 size={22} className="board-spin" /></div>;
   return <ReactFlowProvider>
     <Board key={`${opened.board.file}:${opened.board.hash}:${request.study ? request.at : ""}:${request.focusId ?? ""}`} board={opened.board} parsed={opened.parsed} vault={vault} clips={request.clips}
-      study={request.study} focusId={request.focusId} close={close} openNote={openNote} askTutor={askTutor} />
+      study={request.study} focusId={request.focusId} close={close} showAll={showAll} openNote={openNote} askTutor={askTutor} />
   </ReactFlowProvider>;
 }

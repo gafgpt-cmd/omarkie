@@ -117,6 +117,12 @@ try {
     await expect(panel).toHaveCount(0);
   }
 
+  // A comment opened and closed untouched leaves no empty chip.
+  const chips = await page.locator("[data-bubble]").count();
+  await commentOn(target());
+  await closeBubble();
+  await expect(page.locator("[data-bubble]")).toHaveCount(chips);
+
   // Element → bubble → question → X-ray → Send → threaded reply → pin.
   const cleanBox = await commentOn(target());
   await expect(panel.locator(".bubble-path")).toHaveText("Bubble review");

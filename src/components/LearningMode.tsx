@@ -32,7 +32,7 @@ import StudyQueue from "./StudyQueue";
 import type { StudySearchMatch, TutorSource } from "../types";
 import type { FlashcardPanel } from "./Flashcards";
 import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
-import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
+import { canvasNodes, parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { linkKey, selectionCard } from "../../shared/board-links.mjs";
 import { cardTitle } from "../../shared/board-outline.mjs";
@@ -44,8 +44,8 @@ import { STOPS, stopLabel, type FoldStop, type Stop } from "./fold/stops";
 import { foldRowState } from "../../shared/fold-row.mjs";
 import { commandKey, commandsByAction, shortcutLabel } from "../commands";
 import type { LadderState } from "./fold/useLadder";
-import { artefactFrom, partKind, type ExplodeLayout, type InkLinkInput } from "./explode/explode-model";
-import { explodeToCanvas } from "./explode/explode-canvas";
+import { artefactFrom, inkShape, partKind, type ExplodeLayout, type InkLinkInput } from "./explode/explode-model";
+import { explodeIdKey, explodeToCanvas } from "./explode/explode-canvas";
 import { arrowFromMagnet } from "../glass/arrow-model";
 import { tileFromMagnet } from "../glass/tile-model";
 import type { ArrowEnd } from "../../shared/glass-marks.mjs";
@@ -438,7 +438,11 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       return;
     }
     if (event.key.toLowerCase() !== "x") return;
-    if (pageOnly.on || picking || selection || exploded !== undefined || fold.open || cleanVisible || cards || !context || openDialog()) return;
+    if (exploded !== undefined) {
+      if (!openDialog()) { event.preventDefault(); closeExplode(); }
+      return;
+    }
+    if (pageOnly.on || picking || selection || fold.open || cleanVisible || cards || !context || openDialog()) return;
     event.preventDefault();
     openExplode();
   });
@@ -768,7 +772,15 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         openBoard(undefined, { note });
         return;
       }
-      const { canvas: merged, focusMap } = explodeToCanvas(layout, note, parsed.canvas);
+      const drawings = new Map<string, { file: string; width: number; height: number }>(), parts = new Map(layout.parts.map(part => [part.id, part]));
+      const carded = new Set(canvasNodes(parsed.canvas).map(node => node[explodeIdKey]));
+      for (const artefact of layout.artefacts) {
+        const shape = carded.has(artefact.id) ? null : inkShape(artefact, parts.get(artefact.part)!);
+        if (!shape) continue;
+        const saved = await host.canvas({ action: "asset", board: board.file, name: "ink", extension: "svg", text: shape.svg, ...(board.home ? { home: true } : {}) });
+        drawings.set(artefact.id, { file: saved.file, width: shape.width, height: shape.height });
+      }
+      const { canvas: merged, focusMap } = explodeToCanvas(layout, note, parsed.canvas, drawings);
       await host.canvas({ action: "save", file: board.file, text: serializeCanvas(merged), base: board.hash, ...(board.home ? { home: true } : {}) });
       setExploded(undefined);
       openBoard(undefined, { note, focusId: focusId ? focusMap[focusId] : undefined });

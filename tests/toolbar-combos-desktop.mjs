@@ -191,6 +191,11 @@ const inkReady = async key => {
   await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-ink-surface]") != null, start), { timeout: 2_000 }).toBe(true).catch(() => {});
 };
 const pick = name => tray.locator(`[data-glass-tool="${name}"]`).click();
+// A second press puts a tool down, so a case that already armed the pencil keeps it in hand.
+const arm = async name => {
+  const button = tray.locator(`[data-glass-tool="${name}"]`);
+  if (await button.getAttribute("aria-pressed") !== "true") await button.click();
+};
 const tools = {
   sticky: async () => { await pick("sticky"); await clickIn(para("a"), 0.9); await page.keyboard.type("hi"); return "note"; },
   sticker: async () => { await pick("sticker"); await page.locator('[data-glass-palette="sticker"] [data-sticker="star"]').click(); await clickIn(para("b"), 0.9); return "sticker"; },
@@ -202,8 +207,8 @@ const tools = {
     return "label";
   },
   // The stroke waits for the ink surface the tool mounts; a hidden or locked ink layer may never mount it.
-  pen: async () => { await tray.locator('[data-glass-tool="ink"]').click(); await inkReady("a"); await line("a"); return "ink"; },
-  highlighter: async () => { await pick("highlighter"); await inkReady("b"); await line("b"); return "ink"; },
+  pen: async () => { await arm("ink"); await inkReady("a"); await line("a"); return "ink"; },
+  highlighter: async () => { await arm("highlighter"); await inkReady("b"); await line("b"); return "ink"; },
   arrow: async () => { await pick("arrow"); const a = await box(para("a")), c = await box(para("c")); await drag({ x: a.x + 40, y: a.y + a.height / 2 }, { x: c.x + 60, y: c.y + c.height / 2 }); return "arrow"; },
   clip: async () => { await pick("clip"); await clickIn(para("b"), 0.92); return "clip"; },
   "extra-page": async () => { await pick("extra-page"); await clickIn(para("c"), 0.92); return "page"; },
@@ -573,7 +578,12 @@ try {
             try {
               // A hidden or locked layer may refuse the mark; it must never take one the page does not show.
               if (await roundTrip(name, { allowRefuse: true }) === "refused") expect(await count(), "no invisible mark on the layer").toBe(marks);
-            } finally { await layerButton(row, toggle.undo).click(); }
+              // Adding to a hidden layer shows it again, and the Undo ending the round trip hides it with the mark. A label needs a picture to pin to, so with Media hidden it lands elsewhere.
+              else if (toggle.layer === "Hide" && name !== "label") await expect(layerButton(row, "Show")).toBeVisible();
+            } finally {
+              const back = layerButton(row, toggle.undo);
+              if (toggle.layer === "Lock" || await back.count()) await back.click();
+            }
             return;
           }
           await toggle.on();

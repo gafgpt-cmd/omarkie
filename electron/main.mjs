@@ -266,6 +266,11 @@ async function fileOperationNow(operation) {
     const change = movedDeck
       ? await (await import("./reading-store.mjs")).moveReadingEntries(folder, execute, operation.action === "trash" ? operation.path : undefined) : await execute();
     workspace.apply(change, store);
+    if (change.fromPath && folder) {
+      const { followRename } = await import("./canvas-store.mjs");
+      await followRename(folder, change.fromPath, change.toPath, folder === store.folder ? await canvasHome() : undefined).catch(error => console.error(`Omarkie could not move the boards: ${error.message}`));
+    }
+    if (change.fromPath) await glassRuntime.sync?.moved(change.fromPath, change.toPath).catch(error => debugLog("glass move", error.message));
     if (movedDeck) markDeck();
     await prepareOperation("commit", change); return change;
   } finally {
@@ -458,7 +463,8 @@ async function syncGlassNow(folder) {
     service.subscribe(status => window?.webContents.send("glass:storage", status));
     let sync = null;
     try {
-      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), only: () => store.pinned });
+      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), only: () => store.pinned,
+        onMoved: paths => { for (const note of paths) window?.webContents.send("glass:changed", { note, action: "move" }); } });
       service.sync = sync;
       glassRuntime.sync = sync;
       await sync.start();
@@ -854,6 +860,11 @@ const handlers = {
       if (picked.canceled || !picked.filePaths[0]) return null;
       request.source = picked.filePaths[0];
     }
+    if (request?.action === "relink") {
+      const picked = await dialog.showOpenDialog(window, { title: t("Choose file"), defaultPath: store.folder ?? undefined, properties: ["openFile"], filters: [{ name: "Markdown", extensions: ["md", "markdown", "mdown"] }] });
+      if (picked.canceled || !picked.filePaths[0]) return null;
+      request.source = picked.filePaths[0];
+    }
     // Board PNG and print: the pixels on screen, skin and all, saved where the reader chooses.
     if (request?.action === "png" || request?.action === "print") {
       if (!window) throw new Error(t("No window to capture."));
@@ -866,7 +877,11 @@ const handlers = {
       await atomicWrite(await exportTarget(result.filePath), pdf ? await screenPdf(image) : image.toPNG());
       return { file: result.filePath };
     }
-    return (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, await canvasHome());
+    const reply = await (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, await canvasHome());
+    if (request?.action !== "open") return reply;
+    const failed = await shell.openPath(reply.path);
+    if (failed) throw new Error(failed);
+    return { file: request.file };
   },
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);

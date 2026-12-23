@@ -11,7 +11,7 @@ import { anchorFrom } from "../glass/glass-state";
 import type { GlassMagnet } from "../glass/glass-model";
 import { elementNode } from "../glass/element-node";
 import { elementKindName } from "../glass/element-label";
-import { LayoutDashboard, Mic, Square } from "lucide-react";
+import { LayoutDashboard, Mic, Square, Trash2 } from "lucide-react";
 import { transcribeCapture, VoiceRecorder, voiceInfo } from "../voice/voice-client";
 import { t } from "../i18n";
 import { renderPayload } from "./payload-controls";
@@ -179,7 +179,11 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
   }
 
   async function close() {
-    if (openId === draft?.id) await flush();
+    if (openId === draft?.id) {
+      await flush();
+      // A comment opened and closed untouched leaves no empty chip behind.
+      if (draft && !question.trim() && !draft.thread.length) setDraft(undefined);
+    }
     recorder.current?.cancel();
     recorder.current = undefined;
     setMic("idle");
@@ -361,8 +365,8 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
             {onSendBoard && <button type="button" className="bubble-mark" data-bubble-board aria-label={t("Send to board")}
               title={t("Put this comment on this note's board as a card that links back here")}
               onClick={() => onSendBoard({ id: bubble.id, line: bubble.line, text: [bubble.text, ...bubble.thread.map(entry => entry.text)].filter(Boolean).join("\n\n") })}><LayoutDashboard size={13} aria-hidden="true" /></button>}
-            <button type="button" className="bubble-close" data-bubble-delete aria-label={t("Move to trash")}
-              onClick={() => onDelete(bubble.id)}>×</button>
+            <button type="button" className="bubble-close" data-bubble-delete aria-label={t("Move to trash")} title={t("Move to trash")}
+              onClick={() => onDelete(bubble.id)}><Trash2 size={13} aria-hidden="true" /></button>
             <button type="button" className="bubble-close" aria-label={t("Close comment")} onClick={() => void close()}>×</button>
           </header>
           <details className="bubble-context" data-bubble-context={bubble.element}>
@@ -391,9 +395,9 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
             <div className="bubble-actions">
               <button type="button" className="bubble-mic" data-bubble-mic={mic} aria-pressed={mic === "recording"}
                 aria-label={mic === "recording" ? t("Stop dictation") : t("Dictate the question")}
-                aria-disabled={!voiceReady || undefined} aria-description={voiceReady ? undefined : t("Set OMARKIE_STT to use voice.")}
-                title={!voiceReady ? `${t("Dictate the question")}: ${t("Set OMARKIE_STT to use voice.")}` : mic === "recording" ? t("Stop and transcribe") : t("Speak the question; the transcript stays local")}
-                disabled={mic === "transcribing" || asking} onClick={() => { if (voiceReady) void dictate(); else setError(t("Set OMARKIE_STT to use voice.")); }}>
+                aria-disabled={!voiceReady || undefined} aria-description={voiceReady ? undefined : t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")}
+                title={!voiceReady ? `${t("Dictate the question")}: ${t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")}` : mic === "recording" ? t("Stop and transcribe") : t("Speak the question; the transcript stays local")}
+                disabled={mic === "transcribing" || asking} onClick={() => { if (voiceReady) void dictate(); else setError(t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")); }}>
                 {mic === "recording" ? <Square size={11} /> : <Mic size={12} />}
               </button>
               <button type="button" className="bubble-xray-toggle" aria-expanded={xray} onClick={() => setXray(value => !value)}>{t("X-ray preview")}</button>

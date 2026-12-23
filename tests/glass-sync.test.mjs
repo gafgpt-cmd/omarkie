@@ -254,3 +254,27 @@ test("glass known from another vault is offered and brought into this one", asyn
   const untouched = await readFile(path.join(source.vault, ".omarkie", "notes.jsonl"), "utf8");
   assert.match(untouched, /notes\/Kerma\.md/);
 });
+
+test("a note renamed by the app keeps its glass at once, and a watcher move tells the window", async () => {
+  const environment = await fixture({ "map.md": "# Map\n\nContour lines.\n", "Old/unit.md": "# Unit\n\nSaddle points.\n" });
+  const { service, sync } = await open(environment);
+  const announced = [];
+  sync.onMoved = paths => announced.push(...paths);
+  const texts = async note => (await service.request({ action: "list", note })).magnets.map(magnet => magnet.fields.text);
+  const move = (from, to) => rename(path.join(environment.vault, from), path.join(environment.vault, to));
+  try {
+    await service.request({ action: "add", note: "map.md", kind: "note", text: "map pin" });
+    await service.request({ action: "add", note: "Old/unit.md", kind: "note", text: "unit pin" });
+    await move("map.md", "atlas.md");
+    await sync.moved(path.join(environment.vault, "map.md"), path.join(environment.vault, "atlas.md"));
+    assert.deepEqual(await texts("atlas.md"), ["map pin"]);
+    await move("Old", "New");
+    await sync.moved(path.join(environment.vault, "Old"), path.join(environment.vault, "New"));
+    assert.deepEqual(await texts("New/unit.md"), ["unit pin"]);
+    await move("atlas.md", "globe.md");
+    await sync.handleBatch([{ type: "delete", path: "atlas.md" }, { type: "create", path: "globe.md" }]);
+    await sync.whenIdle();
+    assert.deepEqual(announced, ["globe.md"]);
+    assert.deepEqual(await texts("globe.md"), ["map pin"]);
+  } finally { await sync.close(); await service.close(); }
+});

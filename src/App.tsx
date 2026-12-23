@@ -6,6 +6,7 @@ import { foldAutoRouteKey, foldRoute } from "../shared/fold-route.mjs";
 import { studyMemory, studySections } from "../shared/study-sections.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { useDocuments } from "./useDocuments";
+import { leaveBoards } from "./board/leave";
 import { agentSlot } from "./components/agent-slot";
 import { EncodingDialog, encodingNames } from "./components/EncodingDialog";
 import { Toolbar } from "./components/Toolbar";
@@ -403,18 +404,20 @@ export default function App() {
   const learningNow = () => readingSupported && learningActor.getSnapshot().matches("on");
   const readingVisible = learningEnabled && !!active && !focus && painted;
   const cleanVisible = !!active && cleanId === active.id;
-  const cleanIdRef = useRef(cleanId);
-  cleanIdRef.current = cleanId;
-  const foldIdRef = useRef(foldId);
-  foldIdRef.current = foldId;
+  // Closing Clean hands focus to the editor in the commit that shows it again. A frame-delayed
+  // hand-off could land after the next key reached another control and send it into the editor instead.
+  const cleanClosedFocus = useRef<string | null>(null);
   function closeClean() {
+    cleanClosedFocus.current = cleanId;
     viewActor.send({ type: "CLOSE_CLEAN" });
-    const id = cleanId;
-    if (id) requestAnimationFrame(() => {
-      if (activeIdRef.current !== id || cleanIdRef.current === id || foldIdRef.current === id) return;
-      editors.current.get(id)?.focus();
-    });
   }
+  useLayoutEffect(() => {
+    const id = cleanClosedFocus.current;
+    if (!id || cleanId === id) return;
+    cleanClosedFocus.current = null;
+    if (active?.id !== id || foldId === id) return;
+    editors.current.get(id)?.focus();
+  }, [cleanId, foldId, active?.id]);
   function openClean() {
     if (active && !editor()?.composing()) viewActor.send({ type: "OPEN_CLEAN", doc: active.id });
   }
@@ -456,8 +459,6 @@ export default function App() {
     document.addEventListener("scroll", settle, true);
     return () => { window.clearTimeout(timer); document.removeEventListener("scroll", settle, true); };
   }, [readMemory, foldVisible]);
-  const activeIdRef = useRef(active?.id);
-  activeIdRef.current = active?.id;
   const [previousActive, setPreviousActive] = useState(activeId);
   if (previousActive !== activeId) {
     setPreviousActive(activeId);
@@ -494,44 +495,13 @@ export default function App() {
   }
   // Back on the page at the fold's top line. Learning mode keeps the page read-only, so focus returns to the fold toggle.
   // After an editor reveal the source line lands at the y the fold line had, and its block flashes.
+  // The fold's unmount records the leave; the page takes it in the commit that shows it again. A frame-delayed
+  // hand-off could land after the next key reached another control and take focus back from it.
+  const foldLeft = useRef<{ id: string; line: number; focused: boolean; reveal: typeof foldReveal.current } | null>(null);
   function leaveFold(id: string, line: number, focused: boolean) {
     const reveal = foldReveal.current?.id === id ? foldReveal.current : null;
     foldReveal.current = null;
-    requestAnimationFrame(() => {
-      if (activeIdRef.current !== id || foldIdRef.current === id || cleanIdRef.current === id) return;
-      const handle = editors.current.get(id);
-      if (reveal?.range) {
-        handle?.jump(reveal.line, reveal.range);
-        setFoldReturn(reveal);
-        return;
-      }
-      const top = handle?.topOfLine(reveal ? reveal.line : line), scroller = document.querySelector<HTMLElement>(foldScroller);
-      if (scroller && top !== null && top !== undefined) scroller.scrollTop = reveal ? top - (reveal.y - scroller.getBoundingClientRect().top) : top;
-      if (reveal) {
-        if (reveal.audio && scroller) {
-          for (const audio of scroller.querySelectorAll<HTMLAudioElement>("audio[src]")) {
-            if (audio.getAttribute("src") !== reveal.audio.src) continue;
-            audio.currentTime = reveal.audio.time;
-            break;
-          }
-        }
-        const node = handle?.readingContext()?.nodes.findLast(item => item.line <= reveal.line);
-        const block = node && scroller?.querySelector<HTMLElement>(`[data-cid="${CSS.escape(node.id)}"]`);
-        if (block) {
-          block.classList.remove("fold-reveal-flash");
-          void block.offsetWidth;
-          block.classList.add("fold-reveal-flash");
-          block.tabIndex = -1;
-          block.focus({ preventScroll: true });
-          window.setTimeout(() => block.classList.remove("fold-reveal-flash"), 1200);
-        }
-        setFoldReturn(reveal);
-        return;
-      }
-      if (!focused) return;
-      const toggle = [...document.querySelectorAll<HTMLElement>(".fold-toggle")].find(element => element.getClientRects().length > 0);
-      if (toggle) toggle.focus({ preventScroll: true }); else handle?.focus();
-    });
+    foldLeft.current = { id, line, focused, reveal };
   }
   // Reopen the fold at the same stop, the revealed line back at its y and focused.
   function returnToFold() {
@@ -675,6 +645,48 @@ export default function App() {
     setPageOnlySince(pageDoors.some((door, index) => door && door !== pageOnlySince[index]) ? null : pageDoors);
   }
   const pageOnly = !!pageOnlySince && !!active;
+  // The fold unmounts only when foldShown turns false or its key (note, memory) changes, so a leave is settled in the commit
+  // that recorded it, or in the next one when Learning or Focus mode hid the fold: its CLOSE_FOLD commits right after.
+  const foldShown = foldVisible && !pageOnly;
+  useLayoutEffect(() => {
+    const left = foldLeft.current;
+    if (!left || foldId === left.id && foldOff) return;
+    foldLeft.current = null;
+    const { id, line, focused, reveal } = left;
+    if (active?.id !== id || foldId === id || cleanId === id) return;
+    const handle = editors.current.get(id);
+    if (reveal?.range) {
+      handle?.jump(reveal.line, reveal.range);
+      setFoldReturn(reveal);
+      return;
+    }
+    const top = handle?.topOfLine(reveal ? reveal.line : line), scroller = document.querySelector<HTMLElement>(foldScroller);
+    if (scroller && top !== null && top !== undefined) scroller.scrollTop = reveal ? top - (reveal.y - scroller.getBoundingClientRect().top) : top;
+    if (reveal) {
+      if (reveal.audio && scroller) {
+        for (const audio of scroller.querySelectorAll<HTMLAudioElement>("audio[src]")) {
+          if (audio.getAttribute("src") !== reveal.audio.src) continue;
+          audio.currentTime = reveal.audio.time;
+          break;
+        }
+      }
+      const node = handle?.readingContext()?.nodes.findLast(item => item.line <= reveal.line);
+      const block = node && scroller?.querySelector<HTMLElement>(`[data-cid="${CSS.escape(node.id)}"]`);
+      if (block) {
+        block.classList.remove("fold-reveal-flash");
+        void block.offsetWidth;
+        block.classList.add("fold-reveal-flash");
+        block.tabIndex = -1;
+        block.focus({ preventScroll: true });
+        window.setTimeout(() => block.classList.remove("fold-reveal-flash"), 1200);
+      }
+      setFoldReturn(reveal);
+      return;
+    }
+    if (!focused) return;
+    const toggle = [...document.querySelectorAll<HTMLElement>(".fold-toggle")].find(element => element.getClientRects().length > 0);
+    if (toggle) toggle.focus({ preventScroll: true }); else handle?.focus();
+  }, [foldShown, readMemory, foldId, foldOff, active?.id, cleanId]);
   // The columns slide only on this switch: a window resize or a dragged column edge must follow at once.
   const [pageSliding, setPageSliding] = useState(false);
   useEffect(() => {
@@ -696,11 +708,19 @@ export default function App() {
   useEffect(() => { if (pageOnly) focusPage(); }, [pageOnly]);
   // One side tile beside the page: a second note, the board, the Tutor or the lecture timeline, swapped by key.
   const sideKind = sideTile ?? (tutorOpen ? "tutor" : null);
-  function swapSideTile() {
+  // Every change of what the board shows writes the open one first; a board that cannot be written stays.
+  async function showCanvas(next: CanvasRequest | null) {
+    if (!await leaveBoards()) return false;
+    setCanvasRequest(next);
+    return true;
+  }
+  const [boardDropped, setBoardDropped] = useState(0);
+  useEffect(() => { if (boardDropped) void leaveBoards().then(left => { if (left) setCanvasRequest(null); }); }, [boardDropped]);
+  async function swapSideTile() {
     const usable: (SideTileKind | null)[] = [...sideTileOrder.filter(kind =>
       kind === "note" ? session.documents.length > 1 : kind === "board" ? !!host.canvas && !!session.folder : kind === "tutor" ? !!tutorKey : !!active), null];
     const next = usable[(usable.indexOf(sideKind) + 1) % usable.length];
-    if (sideKind === "board" && next !== "board") setCanvasRequest(null);
+    if (sideKind === "board" && next !== "board" && !await showCanvas(null)) return;
     if (sideKind === "tutor" && next !== "tutor") setTutor(null);
     setPayload(null);
     if (next === "tutor") { setSideTile(null); openTutor(); return; }
@@ -710,42 +730,51 @@ export default function App() {
     else requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-side-tile-body], .tutor-panel")?.focus({ preventScroll: true }));
   }
   if (sideTile && (sideTile === "board" && !(host.canvas && session.folder) || activePayload || tutorOpen)) {
-    if (sideTile === "board") setCanvasRequest(null);
+    if (sideTile === "board") setBoardDropped(count => count + 1);
     setSideTile(null);
   }
   // The Study plan docks in the same side slot and stays open while its items move the page; whatever else opens there takes the slot.
   if (cockpitOpen && (activePayload || tutorOpen || sideTile)) setCockpitVault(null);
   // The History panel shares that slot the same way.
   if (historyOpen && (activePayload || tutorOpen || sideTile || cockpitOpen)) setHistoryOpen(false);
-  function toggleHistory() {
+  async function toggleHistory() {
     if (pageOnly) { leavePageOnly(); if (historyOpen) return; }
     if (historyOpen) { setHistoryOpen(false); editor()?.focus(); return; }
-    if (sideTile === "board") setCanvasRequest(null);
+    if (sideTile === "board" && !await showCanvas(null)) return;
     setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null);
     setHistoryOpen(true);
   }
-  function openCockpit() {
+  async function openCockpit() {
     if (!session.folder) return;
-    if (sideTile === "board") setCanvasRequest(null);
+    if (sideTile === "board" && !await showCanvas(null)) return;
     setSideTile(null); setPayload(null); setTutor(null);
     setCockpitVault(session.folder);
   }
+  // Closing the plan hands focus to its opener in the commit that removes it. A frame-delayed hand-off could land
+  // after the next key reached another control and take focus back from it.
+  const cockpitClosedFocus = useRef(false);
   function closeCockpit() {
+    // Only a close that removes the plan asks: a request left by one that changed nothing would move focus on a
+    // later, unrelated commit, such as a note switch, which reruns this effect through `editor`.
+    if (cockpitOpen) cockpitClosedFocus.current = true;
     setCockpitVault(null);
-    requestAnimationFrame(() => {
-      const opener = document.querySelector<HTMLElement>("[data-testid='cockpit-button']");
-      if (opener?.getClientRects().length) opener.focus({ preventScroll: true }); else editor()?.focus();
-    });
   }
+  useLayoutEffect(() => {
+    const handOff = cockpitClosedFocus.current;
+    cockpitClosedFocus.current = false;
+    if (!handOff || cockpitOpen) return;
+    const opener = document.querySelector<HTMLElement>("[data-testid='cockpit-button']");
+    if (opener?.getClientRects().length) opener.focus({ preventScroll: true }); else editor()?.focus();
+  }, [cockpitOpen, editor]);
   // The side tile's board is this note's board, or the last one used.
   function openSideBoard() { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(undefined, true); }
   function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; note?: string; focusId?: string }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
     const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
-    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
+    void showCanvas({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
   }
   async function openCanvasNote(file: string, line: number, focus?: string) {
-    setCanvasRequest(null);
+    if (!await showCanvas(null)) return;
     const item = session.files.find(entry => entry.isDirectory !== "true" && entry.relative.replaceAll("\\", "/") === file);
     const record = item && await session.openToken(item.token);
     if (!record) { session.setMessage(t("The file no longer exists.")); return; }
@@ -1617,7 +1646,7 @@ export default function App() {
               key={active.id} record={active} current={() => pluginContext.current.active} editor={() => pluginContext.current.editor()}
               canBake={!readOnly && !active.conflict && !session.fileOperationBusy} close={closeClean}
             /></Suspense>}
-            {foldVisible && !pageOnly && <Suspense fallback={null}><FoldView
+            {foldShown && <Suspense fallback={null}><FoldView
               key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
               reportTooShort={setFoldTooShort} reportPercents={setFoldPercents}
               ladderModel={ladderModel}
@@ -1628,7 +1657,7 @@ export default function App() {
               savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}
               editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
-              openPalace={host.canvas && session.folder ? (study, trigger) => setCanvasRequest({ study, trigger, at: Date.now() }) : undefined}
+              openPalace={host.canvas && session.folder ? (study, trigger) => void showCanvas({ study, trigger, at: Date.now() }) : undefined}
               searchQuery={() => editor()?.searchQuery() ?? ""}
             /></Suspense>}
             {foldReturn && !foldVisible && !pageOnly && readingVisible && active?.id === foldReturn.id &&
@@ -1674,7 +1703,7 @@ export default function App() {
         : cockpitOpen && cockpitVault ? <Suspense fallback={null}><StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={closeCockpit} openSource={openCockpitSource} go={cockpitGo} /></Suspense>
         : sideTile && !activePayload && !tutorOpen ? <SideTile kind={sideTile} documents={session.documents} activeId={session.activeId}
-        boardOpen={!!canvasRequest} openBoard={openSideBoard} close={() => { if (sideTile === "board") setCanvasRequest(null); setSideTile(null); editor()?.focus(); }} /> : payloadView}
+        boardOpen={!!canvasRequest} openBoard={openSideBoard} close={async () => { if (sideTile === "board" && !await showCanvas(null)) return; setSideTile(null); editor()?.focus(); }} /> : payloadView}
       <footer className="statusbar">
         <button id="footer-word-count-label" onClick={() => setDialog("statistics")}
           title={t("{{status}} · 第 {{line}} 行，第 {{column}} 列 · Markdown · {{encoding}}", { status, line: cursor.line, column: cursor.column, encoding: encodingNames[active?.encoding || "utf-8"] })}

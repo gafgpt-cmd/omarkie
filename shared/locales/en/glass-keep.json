@@ -1,0 +1,15 @@
+{
+  "This page has no room for more ink. That stroke was not kept.": "This page has no room for more ink. That stroke was not kept.",
+  "{{layer}} layer shown again.": "{{layer}} layer shown again.",
+  "That picture is locked. Unlock it to delete it.": "That picture is locked. Unlock it to delete it.",
+  "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.",
+  "Reading ink needs a text recognition program, and none is set up on this computer.": "Reading ink needs a text recognition program, and none is set up on this computer.",
+  "Restore": "Restore",
+  "Hide": "Hide",
+  "{{count}} off screen_one": "{{count}} off screen",
+  "{{count}} off screen_other": "{{count}} off screen",
+  "{{count}} magnets off screen_one": "{{count}} magnet off screen",
+  "{{count}} magnets off screen_other": "{{count}} magnets off screen",
+  "{{count}} magnets off screen; open the list_one": "{{count}} magnet off screen; open the list",
+  "{{count}} magnets off screen; open the list_other": "{{count}} magnets off screen; open the list"
+}

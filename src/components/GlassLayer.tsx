@@ -69,10 +69,10 @@ import FloatingBlocks from "./FloatingBlocks";
 import { glassTilesEvent, newTileId, plainTile, readGlassTiles, tileAt, tileBand, tileBoxes, tileFields, tileFromMagnet, writeGlassTiles, type TileBox, type TileMark, type TileRect } from "../glass/tile-model";
 import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, type StickerMark } from "../glass/sticker-model";
 import { arrowDefaults, arrowFields, arrowFromMagnet, fractionIn, routeArrows, snapSpot, type ArrowEndContext, type ArrowMark, type ArrowRoute, type EndMark } from "../glass/arrow-model";
-import { glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
+import { glassLayerNames, glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
 import { magnetsAt } from "../../shared/glass-scrub.mjs";
 import { glassStepName } from "../history-names";
-import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
+import { activeGlassLayer, glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { wordAt, wordRect } from "../glass/arrow-words";
@@ -207,7 +207,13 @@ async function requestGlass(request: Record<string, unknown>): Promise<GlassRepl
   return reply.value ?? {};
 }
 
-const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+// Failures stay on screen longer than confirmations, so they can be read.
+const failures = new Set<string>();
+const message = (error: unknown) => {
+  const text = error instanceof Error ? error.message : String(error);
+  failures.add(text);
+  return text;
+};
 // The page media a Timeline follows: an audio or video file, or a YouTube embed's address.
 // An embed is a YouTube iframe, or its placeholder while the page blocks remote media (Learning mode).
 const isEmbed = (media: HTMLElement) => media.tagName === "IFRAME" || media.dataset.remoteEmbed !== undefined;
@@ -547,7 +553,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   };
   const nearestAt = (point: { x: number; y: number }) => nearestBlock(blocks.current, point, block => tileShift.current.get(block.line));
   const [voice, setVoice] = useState<Pick<VoiceInfo, "configured" | "valid" | "key" | "language" | "notes">>({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto", notes: [] });
-  const voiceSetup = t("Set OMARKIE_STT to use voice."), ocrSetup = t("Set OMARKIE_OCR to read ink.");
+  const voiceSetup = t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model."),
+    ocrSetup = t("Reading ink needs a text recognition program, and none is set up on this computer.");
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
   const voiceStarting = useRef(false);
@@ -1018,6 +1025,25 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     });
   }, [glassCall, scope]);
 
+  // Adding to a layer that does not show would look like nothing happened, so it shows again first.
+  const revealLayer = useCallback((id: string, historyGroup?: string) => {
+    const path = latest.current.note;
+    const { note: shownScope, layers: states, stack, solo } = readGlassLayers();
+    const state = shownScope === scope ? states[id] : undefined;
+    if (!path || !scope || !state) return;
+    const alone = !!solo && solo !== id;
+    const patch = { ...(state.visible ? {} : { visible: true }), ...(state.opacity ? {} : { opacity: 100 }) };
+    if (!alone && !Object.keys(patch).length) return;
+    if (alone) soloGlassLayer(scope, undefined);
+    if (Object.keys(patch).length) {
+      patchGlassLayer(scope, id, patch);
+      void queueGlassWrite(scope, () => glassCall({ note: path, action: "layer", layer: id, ...patch, historyGroup })).catch(error => setNotice(message(error)));
+    }
+    const standard = (glassLayerNames as Record<string, string>)[id];
+    const name = stack.find(entry => entry.id === id)?.name;
+    setNotice(t("{{layer}} layer shown again.", { layer: standard && (!name || name === standard) ? t(standard) : name ?? id }));
+  }, [glassCall, scope]);
+
   // One write at a time, in the order the hand made them: a fresh note must exist before its text lands.
   const pendingWrites = useRef(0);
   const send = useCallback((request: Record<string, unknown>) => {
@@ -1032,8 +1058,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       const home = glassLayerOf(String(fields.kind ?? ""));
       if (home && home !== "ink") mutation.fields = { ...fields, layer: active };
     }
-    const group = request.historyGroup ?? historyGroup.current;
+    const added = request.action === "add" ? mutation.fields as Record<string, unknown> | undefined : undefined;
+    const target = added ? manualLayerId(added.layer) ? String(added.layer) : glassLayerOf(String(added.kind ?? ""))
+      : request.action === "voice-memo" || (request.action === "board" && request.mode === "add") ? "media" : null;
+    // Showing the layer and adding to it are one step, so one Undo takes both back.
+    const group = (request.historyGroup ?? historyGroup.current ?? (target ? crypto.randomUUID() : undefined)) as string | undefined;
     if (group) mutation.historyGroup = group;
+    if (target) revealLayer(target, group);
     const chipAtSend = chipGroup.current;
     pendingWrites.current += 1;
     setSaved("saving");
@@ -1053,7 +1084,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         return undefined;
       }
     });
-  }, [acceptHistory, glassCall, recount, scope, setNotice]);
+  }, [acceptHistory, glassCall, recount, revealLayer, scope, setNotice]);
 
   const loadSeq = useRef(0);
   // One mapping from stored magnets to the live layers; the scrub replays the same shapes
@@ -1338,7 +1369,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(""), 3_000);
+    const timer = setTimeout(() => setNotice(""), failures.has(notice) ? 10_000 : 3_000);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -2393,20 +2424,22 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [send]);
 
   const removeTimeline = useCallback((id: string) => {
+    if (lockedLayer("timeline")) { setNotice("Media layer is locked."); return; }
     setTimelines(current => current.filter(item => item.id !== id));
     setTimestamps(current => current.filter(item => item.timeline !== id));
     void send({ action: "delete", magnet: id });
   }, [send]);
 
   const chooseInk = useCallback((next: InkTool | "eraser") => {
-    setTool("ink");
-    setInkTool(next);
     setOpenTrash(false);
     setNotice("");
+    if (tool === "ink" && inkTool === next) { setTool("select"); return; }
+    setTool("ink");
+    setInkTool(next);
     if (next === "eraser") return;
     setInkSize(current => inkWidths[next].includes(current) ? current : inkDefaults(next).size);
     setInkColor(current => inkColors[next].includes(current) ? current : inkDefaults(next).color);
-  }, [setNotice]);
+  }, [inkTool, setNotice, tool]);
 
 
   const stickyCascade = useRef(0);
@@ -2679,14 +2712,22 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       : images.some(item => item.id === id) ? "image" : clips.some(item => item.id === id) ? "clip"
       : extraPages.some(item => item.id === id) ? "extra-page" : cutouts.some(item => item.id === id) ? "cutout"
       : voices.some(item => item.id === id) ? "voice" : comments.some(item => item.id === id) ? "comment"
-      : quotes.find(item => item.id === id)?.kind;
+      : compares.some(item => item.id === id) ? "image" : quotes.find(item => item.id === id)?.kind;
     if (kind && lockedLayer(kind)) { setNotice("That layer is locked."); return; }
+    // A label goes with its picture, so it is locked whenever that picture's layer is.
+    const label = labels.find(item => item.id === id);
+    if (label?.target.kind === "magnet") {
+      const { members, layers: states } = readGlassLayers();
+      const moved = states[members[label.target.magnet]];
+      if (moved ? moved.locked : lockedLayer("image")) { setNotice("That layer is locked."); return; }
+    }
+    if (images.find(item => item.id === id)?.locked) { setNotice("That picture is locked. Unlock it to delete it."); return; }
     const key = CSS.escape(id);
     const held = document.activeElement?.closest(`[data-magnet="${key}"], [data-arrow="${key}"], [data-bubble="${key}"], [data-bubble-panel="${key}"], [data-glass-orphan="${key}"], [data-glass-orphan-arrow="${key}"]`);
     forget(id);
     if (held) focusTray();
     void send({ action: "delete", magnet: id });
-  }, [arrows, cards, clips, comments, cutouts, extraPages, forget, images, magnets, quotes, send, stickers, voices]);
+  }, [arrows, cards, clips, comments, compares, cutouts, extraPages, forget, images, labels, magnets, quotes, send, stickers, voices]);
   const toggleCover = useCallback((id: string, revealed: boolean) => {
     if (lockedLayer("cover")) { setNotice("That layer is locked."); return; }
     setQuotes(current => current.map(item => item.id === id ? { ...item, revealed } : item));
@@ -3484,6 +3525,14 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   useDialogFocus(mergeBox, !!mergeOpen, () => { setMergeOpen(undefined); setMergeStale(undefined); },
     { modal: true, fallback: () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]') });
   useDialogFocus(trashBox, openTrash, () => setOpenTrash(false), { fallback: () => document.querySelector<HTMLElement>("[data-glass-trash]") });
+  useEffect(() => {
+    if (!openTrash) return;
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Element && !trashBox.current?.contains(event.target) && !event.target.closest("[data-glass-trash]")) setOpenTrash(false);
+    };
+    window.addEventListener("pointerdown", outside, true);
+    return () => window.removeEventListener("pointerdown", outside, true);
+  }, [openTrash]);
   const scrubBox = useRef<HTMLDivElement>(null), boardBox = useRef<HTMLElement>(null);
   useDialogFocus(scrubBox, !!scrub, returnToNow,
     { fallback: () => document.querySelector<HTMLElement>("[data-glass-scrub-open]") });
@@ -3865,11 +3914,15 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     };
     window.addEventListener("pointerup", up, true);
   };
-  const pickTool = (next: typeof tool) => { setTool(next); setOpenTrash(false); setNotice(""); if (next !== "ink") setChip(null); };
+  // A second press on the tool in hand puts it down.
+  const pickTool = (pressed: typeof tool, toggle = true) => {
+    const next = toggle && pressed === tool ? "select" : pressed;
+    setTool(next); setOpenTrash(false); setNotice(""); if (next !== "ink") setChip(null);
+  };
   const pickVoice = (next: "voice" | "memo" | "lecture", kind: LectureSource = "audio") => {
     if (!voice.configured) { setNotice(voiceSetupHint(voice)); return; }
     setLectureKind(kind);
-    pickTool(next);
+    pickTool(next, next !== "lecture" || kind === lectureKind);
   };
   const voiceTitle = (title: string) => voice.configured ? title : `${title}. ${voiceSetupHint(voice)}`;
   const transcriptTarget = timelines.find(item => item.id === selected) ?? (timelines.length === 1 ? timelines[0] : undefined);
@@ -3882,7 +3935,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       disabled: !voice.configured, title: voiceTitle(t("Lecture with screen: microphone and a screen or window you pick, saved as a video beside a new note")) },
     { id: "memo", label: t("Voice memo"), icon: <AudioLines size={14} aria-hidden="true" />, pressed: tool === "memo", disabled: !voice.configured,
       title: voiceTitle(t("Voice memo: audio plus transcript on the Media layer")) },
-    { id: "voice", label: t("Voice to note"), icon: <Mic size={14} aria-hidden="true" />, pressed: tool === "voice", disabled: !voice.configured,
+    { id: "voice", label: t("Voice to sticky"), icon: <Mic size={14} aria-hidden="true" />, pressed: tool === "voice", disabled: !voice.configured,
       title: voiceTitle(t("Voice: hold {{key}}, or click a paragraph", { key: voice.key })) },
     { id: "timeline", label: t("Timeline"), icon: <ListVideo size={14} aria-hidden="true" />, divider: true,
       title: t("Timeline: pin audio or video, link the transcript") },
@@ -3913,7 +3966,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <button type="button" data-glass-tool="label" aria-pressed={tool === "label"} aria-label={t("Label")} title={t("Label: pin a name on a picture")} onClick={() => pickTool("label")}><Tag size={15} /></button>
     {([["voice", t("Voice to sticky"), t("Voice: hold {{key}}, or click a paragraph", { key: voice.key }), Mic],
       ["memo", t("Voice memo"), t("Voice memo: audio plus transcript on the Media layer"), AudioLines],
-      ["lecture", t("Lecture recording"), t("Lecture: transcribe a long session, save it as a new note"), FileAudio]] as const).map(([id, label, hint, Icon]) =>
+      ["lecture", t("Record lecture"), t("Lecture: transcribe a long session, save it as a new note"), FileAudio]] as const).map(([id, label, hint, Icon]) =>
       <button key={id} type="button" data-glass-tool={id} aria-pressed={tool === id} aria-label={label}
         aria-disabled={!voice.configured || undefined} aria-description={voice.configured ? undefined : voiceSetup}
         title={voice.configured ? hint : `${label}: ${voiceSetup}`}
@@ -3938,6 +3991,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <button type="button" data-glass-tool="trace" aria-pressed={tool === "trace"} aria-label={t("Tracing sheet")} title={t("Tracing sheets: draw over a picture")}
       onClick={() => {
         pickTool("trace");
+        if (tool === "trace") return;
         setMeasureMode(undefined);
         setTraceColor(inkDefaults(traceTool).color);
         setTraceSize(inkDefaults(traceTool).size);
@@ -4119,7 +4173,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <p className="glass-palette-hint">{t("Set the scale once per picture, then measure. Units are never converted behind your back.")}</p>
   </div> : null;
   const voicePalette = (tool === "voice" || tool === "memo" || tool === "lecture") ? <div className="glass-palette glass-palette-voice" ref={measurePopover} data-voice-palette={tool} role="group" aria-label={t("Voice")}>
-    <strong>{t(tool === "memo" ? "Voice memo" : tool === "lecture" ? "Lecture" : "Voice to note")}</strong>
+    <strong>{t(tool === "memo" ? "Voice memo" : tool === "lecture" ? "Lecture" : "Voice to sticky")}</strong>
     <p className="glass-palette-hint">{t(tool === "memo"
       ? "Click a paragraph: audio stays on this machine in .omarkie/assets, its transcript is searchable."
       : tool === "lecture"
@@ -4148,8 +4202,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <strong>{t("Glass trash")}</strong>
     {trash.length ? <ul>{trash.map(magnet => <li key={magnet.id}>
       <span>{magnetLabel(magnet)}</span>
-      <button type="button" data-glass-restore={magnet.id} onClick={() => void restore(magnet)}>{t("Undo")}</button>
+      <button type="button" data-glass-restore={magnet.id} onClick={() => void restore(magnet)}>{t("Restore")}</button>
     </li>)}</ul> : <p>{t("Nothing deleted.")}</p>}
+    <button type="button" data-glass-trash-close aria-label={t("Close")} title={t("Close")} onClick={() => setOpenTrash(false)}>×</button>
   </div>}{checkRows.length > 0 && <div className="glass-check" role="group" aria-label={t("Check placement")}>
     <header><strong>{t("{{count}} marks need a look", { count: checkRows.length })}</strong>
       <button type="button" data-glass-check-toggle aria-expanded={!checksCollapsed}
@@ -4302,8 +4357,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     </div>}
     {note && offscreen.length > 0 && <nav className="glass-sr-marks" aria-label={t("Glass magnets off screen")} data-glass-offscreen-list>
       <button type="button" data-glass-offscreen-toggle aria-expanded={offscreenOpen}
-        aria-label={`${offscreen.length} magnets off screen${offscreenOpen ? "" : "; open the list"}`}
-        onClick={() => setOffscreenOpen(open => !open)}>{offscreenOpen ? "Hide" : `${offscreen.length} off screen`}</button>
+        aria-label={t(offscreenOpen ? "{{count}} magnets off screen" : "{{count}} magnets off screen; open the list", { count: offscreen.length })}
+        onClick={() => setOffscreenOpen(open => !open)}>{offscreenOpen ? t("Hide") : t("{{count}} off screen", { count: offscreen.length })}</button>
       {offscreenOpen && offscreen.map(mark => <button key={mark.id} type="button" data-glass-offscreen={mark.id}
         onClick={() => { setSelected(mark.id); setFocusedMagnet(mark.id); }}>{plainMarkName(mark)}</button>)}
     </nav>}
@@ -4330,7 +4385,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       {(ink.length > 0 || tool === "ink" || (!!note && inkNote === note)) && <GlassInk
         editor={editor} root={root} note={note} tool={scrub ? null : tool === "ink" ? inkTool : null} color={inkColor} size={inkSize}
         magnets={ink} send={send} reloadInk={load} saved={saved} eraser={eraserMode} api={inkApi} onNotice={setNotice}
-        onStroke={onInkStroke} ocr={(ocrMode || inkSend) && !scrub} ocrMiss={inkSend ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={inkSend ? sendInk : ocrPick} locked={layers.ink.locked} />}
+        onStroke={onInkStroke} ocr={(ocrMode || inkSend) && !scrub} ocrMiss={inkSend ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={inkSend ? sendInk : ocrPick} locked={layers.ink.locked}
+        onStart={group => revealLayer("ink", group)} />}
       {(tool === "sticky" || tool === "card" || tool === "sticker" || tool === "clip" || tool === "extra-page" || tool === "label" || tool === "voice" || tool === "memo" || tool === "lecture") && note && <div className="glass-surface" data-glass-surface data-placement={tool} data-glass-layer="notes"
         onPointerDown={event => {
           if (event.button !== 0 || event.target !== event.currentTarget || dragging.current) return;
@@ -4366,7 +4422,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           onSelect={() => { setSelected(clip.id); setSelectedArrow(undefined); }}
           onText={text => patchClip(clip.id, { text })}
           onFold={() => patchClip(clip.id, { folded: !clip.folded })}
-          onStrokes={strokes => patchClip(clip.id, { strokes })}
+          onStrokes={strokes => patchClip(clip.id, { strokes })} onInkFull={() => setNotice("This page has no room for more ink. That stroke was not kept.")}
           onSave={() => void saveClip(clip.id)}
           onJump={() => jumpWithBack(clip.id, anchorLine(clip.anchor), clip.title || t("Clip"))}
           onDelete={() => removeMark(clip.id)} />; })}
@@ -4375,7 +4431,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           inkColor={sheetInkColors[1]} inkSize={inkSize}
           onSelect={() => { setSelected(page.id); setSelectedArrow(undefined); }}
           onText={text => patchPage(page.id, { text })}
-          onStrokes={strokes => patchPage(page.id, { strokes })}
+          onStrokes={strokes => patchPage(page.id, { strokes })} onInkFull={() => setNotice("This page has no room for more ink. That stroke was not kept.")}
           onJump={() => jumpWithBack(page.id, anchorLine(page.anchor), page.title || t("Extra page"))}
           onDelete={() => removeMark(page.id)} />; })}
       {cutouts.map(cutout => { const place = layout.places[cutout.id]; if (place?.status !== "resolved") return null;
@@ -4662,5 +4718,5 @@ function endName(end: ArrowMark["from"], list: readonly PageElement[], ends: Arr
   const line = ends.line(end.anchor);
   const candidates = line === null ? [] : list.filter(element => element.blockLine === line);
   const element = candidates.find(item => item.id === end.element) ?? candidates[0];
-  return element ? `${elementKindName(element.kind)}: ${snippet(element.text)}` : "Page element";
+  return element ? `${elementKindName(element.kind)}: ${snippet(element.text)}` : t("Page element");
 }

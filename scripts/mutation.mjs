@@ -200,6 +200,10 @@ function scopePlan({ files, mutatedModules, narrowed, testPaths, shard, sizeOf =
   return { modules, inputs: incrementalInputs(files, mutatedModules, testPaths) };
 }
 
+// The tests' scratch folder for one run's output folder: beside the artifact folder, never inside it. A test process Stryker
+// kills on a timed-out mutant leaves its scratch behind, and the artifact upload refuses a name tests write there (a:b.md).
+const scratchFor = output => path.join(`${path.dirname(output)}-tmp`, path.basename(output));
+
 function selfTest() {
   const location = { start: { line: 1, column: 0 }, end: { line: 1, column: 1 } };
   const report = { files: { "shared/probe.mjs": { source: "x", mutants: statusNames.map((status, id) => ({ id: String(id), status, mutatorName: "BooleanLiteral", replacement: "false", location })) } } };
@@ -258,6 +262,9 @@ function selfTest() {
   assert.throws(() => outsideCheckout(root));
   assert.throws(() => outsideCheckout(path.join(root, "reports")));
   assert.throws(() => outsideCheckout(path.dirname(root)));
+  // Bug: a core shard's artifact upload failed on a colon-named note a killed test left in scratch inside the uploaded folder.
+  const uploaded = path.join(path.dirname(root), "mutation-artifacts");
+  for (const mode of ["core", "micro"]) assert.equal(path.relative(uploaded, scratchFor(path.join(uploaded, mode))).split(path.sep)[0], "..", "Test scratch must stay outside the uploaded artifact folder");
   assert.ok(Number.isInteger(config.concurrency) && config.concurrency >= 1 && config.concurrency <= 4);
   assert.equal(config.coverageAnalysis, "perTest");
   const strykerDryRunDefault = json(path.join(root, "node_modules/@stryker-mutator/core/schema/stryker-schema.json")).properties.dryRunTimeoutMinutes.default;
@@ -367,7 +374,7 @@ function main() {
     console.log(`Mutation --pr (${reason}): 0 mutated modules assigned; skipping Stryker.`);
     return;
   }
-  const temporary = path.join(output, "tmp");
+  const temporary = outsideCheckout(scratchFor(output));
   mkdirSync(temporary, { recursive: true });
   const cli = path.join(path.dirname(require.resolve("@stryker-mutator/core/package.json")), "bin/stryker.js");
   const runConfig = path.join(output, "stryker.config.json");

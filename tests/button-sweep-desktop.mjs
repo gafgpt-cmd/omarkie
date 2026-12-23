@@ -344,8 +344,11 @@ async function tryControl(area, item) {
   const effects = await seen(watched);
   // A row's x in the open-notes list must close that note, not just redraw the row.
   if (closing) {
-    const name = item.name.replace(/^Close /, ""), after = await openNotes();
-    if (after.includes(name) || await page.locator(`[data-note-tab][title="${name}"]`).count())
+    const name = item.name.replace(/^Close /, "");
+    const open = async () => (await openNotes()).includes(name) || await page.locator(`[data-note-tab][title="${name}"]`).count() > 0;
+    // The close writes the session first, which a busy disk can hold past the wait above.
+    const stuck = await expect.poll(open, { timeout: 5_000 }).toBe(false).then(() => false, () => true), after = await openNotes();
+    if (stuck)
       return record(area.name, item, "no effect", `${name} is still open: ${after.join(", ")}`);
     return record(area.name, item, "works", `${name} closed; ${effects.join("; ")}`);
   }
