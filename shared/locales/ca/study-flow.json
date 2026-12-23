@@ -20,7 +20,6 @@
   "Generate questions from this note: offline, saved as cards, then the Quiz starts. Undo removes them.": "Generar preguntes d'aquesta nota: sense connexió, desades com a targetes, i comença a preguntar. Desfer les treu.",
   "No new questions: this note's questions are already cards.": "No hi ha preguntes noves: les d'aquesta nota ja són targetes.",
   "No questions found in this note. Add some text, a highlight or a Q:/A: line first.": "No s'han trobat preguntes en aquesta nota. Afegeix text, un subratllat o una línia Q:/A: primer.",
-  "{{total}} questions made from this note.": "{{total}} preguntes creades d'aquesta nota.",
   "Undo: remove the questions just made": "Desfer: treure les preguntes acabades de crear",
   "Graded just now": "Qualificades ara",
   "Make questions": "Crear preguntes",

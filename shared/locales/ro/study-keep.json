@@ -1,0 +1,19 @@
+{
+  "{{count}} cards deleted.": "{{count}} fișe șterse.",
+  "{{count}} cards deleted._one": "{{count}} fișă ștearsă.",
+  "{{count}} cards deleted._few": "{{count}} fișe șterse.",
+  "{{count}} cards deleted._other": "{{count}} de fișe șterse.",
+  "{{count}} questions made from this note.": "{{count}} întrebări create din această notă.",
+  "{{count}} questions made from this note._one": "{{count}} întrebare creată din această notă.",
+  "{{count}} questions made from this note._few": "{{count}} întrebări create din această notă.",
+  "{{count}} questions made from this note._other": "{{count}} de întrebări create din această notă.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall.": "Plus {{count}} fișe programate din Lectură incrementală sau Amintește.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._one": "Plus {{count}} fișă programată din Lectură incrementală sau Amintește.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._few": "Plus {{count}} fișe programate din Lectură incrementală sau Amintește.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._other": "Plus {{count}} de fișe programate din Lectură incrementală sau Amintește.",
+  "{{count}} cards · {{days}}d": "{{count}} carduri · {{days}}z",
+  "{{count}} cards · {{days}}d_one": "{{count}} card · {{days}}z",
+  "{{count}} cards · {{days}}d_few": "{{count}} carduri · {{days}}z",
+  "{{count}} cards · {{days}}d_other": "{{count}} de carduri · {{days}}z",
+  "Open Review": "Deschide Recapitulare"
+}

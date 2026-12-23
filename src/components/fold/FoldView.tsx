@@ -1297,10 +1297,10 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         || (!edition && !short && !estudioShown && ladderModel.state?.route.route !== "local" && ladderModel.supported &&
         (ladderModel.state || ladderModel.error) ? <FoldLadder ladder={ladderModel} /> : undefined)}
     </FoldBar>
-    {recall && <FoldRecall ladder={recall.ladder} title={title} note={note} judge={recallJudge}
+    {recall && <FoldRecall memory={memory} ladder={recall.ladder} title={title} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
       close={() => { setRecall(null); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-recall-open")?.focus({ preventScroll: true })); }} />}
-    {patient && <FoldPatient content={content} units={units}
+    {patient && <FoldPatient memory={memory} content={content} units={units}
       close={() => { setPatient(false); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-patient-open")?.focus({ preventScroll: true })); }} />}
     {lectureSrc && <audio ref={player} preload="metadata" src={lectureSrc} onLoadedMetadata={event => {
       const position = resumeLecture.current;

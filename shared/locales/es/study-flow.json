@@ -20,7 +20,6 @@
   "Generate questions from this note: offline, saved as cards, then the Quiz starts. Undo removes them.": "Generar preguntas de esta nota: sin conexión, guardadas como tarjetas, y empieza a preguntar. Deshacer las quita.",
   "No new questions: this note's questions are already cards.": "No hay preguntas nuevas: las de esta nota ya son tarjetas.",
   "No questions found in this note. Add some text, a highlight or a Q:/A: line first.": "No se encontraron preguntas en esta nota. Añade texto, un subrayado o una línea Q:/A: primero.",
-  "{{total}} questions made from this note.": "{{total}} preguntas creadas de esta nota.",
   "Undo: remove the questions just made": "Deshacer: quitar las preguntas recién creadas",
   "Graded just now": "Calificadas ahora",
   "Make questions": "Crear preguntas",
