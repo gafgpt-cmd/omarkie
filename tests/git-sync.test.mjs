@@ -87,6 +87,8 @@ test("two journals diverge offline, merge by reader rules and push through a bar
     const first = await a.syncNow();
     assert.equal(first.state, "ok");
     assert.equal(first.pushed, true);
+    assert.equal(first.message, "Uploaded files: 2.");
+    await assert.rejects(a.setRemote("git@example.invalid:me/notes.git"), { code: "SYNC_REMOTE_INVALID", message: "Use the repository address that starts with https://." });
 
     const b = new GitSync({ root: vaultB, appData, tokenStore: tokenStub });
     const pulled = await b.syncNow();

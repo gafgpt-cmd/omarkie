@@ -262,6 +262,19 @@ try {
   for (const [name, digest] of before) {
     if (name === "practice.md" || name === ".obsidian/app.json") assert.equal(outside.get(name) ?? digest, digest, `vault file unchanged: ${name}`);
   }
+  // A note with no glass offers the page alone, and says why.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".utility-dialog")).toHaveCount(0);
+  await writeFile(path.join(vault, "plain.md"), "# Plain\n\nNo glass here.\n");
+  await openNext(path.join(vault, "plain.md"));
+  await page.keyboard.press("Control+o");
+  await expect(rich.getByRole("heading", { name: "Plain", exact: true })).toBeVisible();
+  const plain = await openExport();
+  await expect(plain).toContainText("This note has no glass yet: only the page can be exported.");
+  await expect(plain.getByRole("radio", { name: "Page only" })).toBeChecked();
+  await expect(plain.getByRole("radio", { name: "Cheatsheet" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
   assert.deepEqual(errors, [], "no page errors");
   console.log(JSON.stringify({ passed: ["shared-layer", "cheatsheet-order", "page", "flat", "handout", "pdf", "bundle-round-trip", "baselines"], errors }, null, 2));
 } finally {

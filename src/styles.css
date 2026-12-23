@@ -1209,6 +1209,10 @@ body:has(.glass-banner) .toast {
 .rich-document a {
   color: var(--accent);
 }
+/* The inverted night plugin only repaints light pages: under a dark theme it must not turn them white. */
+html.plugin-dark[data-appearance="dark"] {
+  filter: none;
+}
 .rich-document table {
   width: 100%;
   border-collapse: collapse;

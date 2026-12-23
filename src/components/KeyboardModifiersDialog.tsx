@@ -16,7 +16,7 @@ export default function KeyboardModifiersDialog({ close }: { close(): void }) {
       <div className="user-guide-body">
         <dl className="user-guide-list">
           {live.map(item => <div key={item.rule} className="user-guide-row" data-modifier={item.rule}>
-            <dt><strong><kbd>{item.keys}</kbd></strong><span className="user-guide-open">{t(item.when)}</span></dt>
+            <dt><strong><kbd>{item.keys}</kbd></strong><span className="user-guide-was">{t(item.when)}</span></dt>
             <dd>{t(item.does)} · {item.tools.map(tool => t(toolNames[tool])).join(", ")}</dd>
           </div>)}
         </dl>

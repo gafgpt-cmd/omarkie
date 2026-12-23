@@ -36,13 +36,15 @@ export const bundledPlugins: PluginDefinition[] = [
 export const pluginPreferenceKey = "omarkie-plugins-v1";
 // Modes that change the page start armed: the plugin runs, the mode waits for its hotkey or command.
 const armedModes: Record<string, string> = { read_only: "READ_ONLY_DEFAULT", no_image: "NO_IMAGE_DEFAULT", blur: "BLUR_DEFAULT", static_markers: "STATIC_DEFAULT", dark: "DARK_DEFAULT" };
+export function defaultPluginConfig(id: string): Record<string, unknown> {
+  return armedModes[id] ? { [armedModes[id]]: false } : {};
+}
 // Every bundled plugin is on unless the user turned it off; Learning mode is a view the user opens, not a default.
 function withBundledDefaults(stored: PluginPreferences): PluginPreferences {
   const next = { ...stored };
   for (const plugin of bundledPlugins) {
     if (plugin.renderer || next[plugin.id]) continue;
-    const mode = armedModes[plugin.id];
-    next[plugin.id] = mode ? { enabled: true, config: { [mode]: false } } : { enabled: true };
+    next[plugin.id] = armedModes[plugin.id] ? { enabled: true, config: defaultPluginConfig(plugin.id) } : { enabled: true };
   }
   return next;
 }

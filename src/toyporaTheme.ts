@@ -9,7 +9,9 @@ export function readingTheme(look: Look): Theme {
   const css = `:root[data-theme][data-appearance]{color-scheme:${look.dark ? "dark" : "light"};--paper:${look.paper};--sidebar:${look.sidebar};--ink:${look.ink};${textTokens};--border:${look.border};--heading-border:${look.border};--code:${look.code};--selected:${look.selection};--quote:${look.quote};--selection:${look.selection};--document-font:${look.text};--chrome-font:${look.chrome}${look.highlightStrength ? `;--highlight-strength:${look.highlightStrength}` : ""}}`
     + `.rich-document,.print-document{font-family:var(--document-font)}`
     + `${scope} :is(.rich-document,.print-document) :is(code,pre,.md-fence){font-family:${look.mono}}${scope} .source-mode .cm-scroller{font-family:${look.mono}!important}`
-    + `${scope} :is(.rich-document,.print-document) :is(h1,h2,h3,h4,h5,h6){color:${look.heading}}${scope} .rich-document a{text-decoration:none}`
+    + `${scope} :is(.rich-document,.print-document) :is(h1,h2,h3,h4,h5,h6){color:${look.heading}}`
+    // At night the accent can fall back to the ink colour, so links there keep their underline.
+    + (look.dark ? "" : `${scope} .rich-document a{text-decoration:none}`)
     + (look.headingFont ? `${scope} :is(.rich-document,.print-document,.cm-content) :is(h1,h2,h3,h4,h5,h6){font-family:${look.headingFont};font-weight:700;letter-spacing:-.01em}` : "")
     + (look.extra?.(scope) ?? "");
   return { id: look.id, name: look.name, description: look.description, dark: look.dark, paper: look.paper, ink: look.ink, accent: look.accent, css };

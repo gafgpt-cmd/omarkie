@@ -50,6 +50,14 @@ test("external edits and deletion are never overwritten by ordinary save", async
   });
   assert.equal(await readFile(file, "utf-8"), "外部修改");
 });
+test("Save a Copy through another path to a file changed outside is refused", async () => {
+  const { store, directory, file, record } = await setup();
+  await writeFile(file, "外部修改");
+  const alias = path.join(directory, "alias.md");
+  await symlink(file, alias);
+  await assert.rejects(store.save(record.id, "我的草稿", alias), { code: "EXTERNAL_CHANGE" });
+  assert.equal(await readFile(file, "utf-8"), "外部修改");
+});
 test("a host reload cannot authorize a live or recovered draft based on older Markdown", async () => {
   const { store, directory, file, record } = await setup("# Original\n");
   const merged = "# Original\n\nMerged from Glass\n";

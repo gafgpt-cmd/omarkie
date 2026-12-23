@@ -1290,7 +1290,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         {workspaceSlots.map(slot => <option key={slot} value={slot}>{`${shortcutLabel(`Mod-Alt-${slot}`)}${workspaces[slot] ? ` · ${workspaces[slot]!.name}` : ""}`}</option>)}
       </select></label>
       <div className="study-actions"><button type="button" onClick={() => setSavingWorkspace(null)}>{t("取消")}</button>
-        <button type="submit" disabled={!savingWorkspace.name.trim()}>{t("Save")}</button></div>
+        <button type="submit" disabled={!savingWorkspace.name.trim()}>{workspaces[savingWorkspace.slot] ? t("Replace {{name}}", { name: workspaces[savingWorkspace.slot]!.name }) : t("Save")}</button></div>
     </form>
   </Dialog>;
   const presetHints: Record<Preset, string> = {
@@ -1334,7 +1334,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     {note && ready && window.desktop?.glass && <button type="button" className="study-reading rail-row" onClick={() => setDailyReading(editor()?.readingContext())}
       aria-label={t("Incremental reading")} title={t("Incremental reading")} aria-haspopup="dialog"><BookOpen size={14} aria-hidden="true" /><span className="rail-label">{t("Incremental reading")}</span></button>}
     {openBoard && <button type="button" className="study-board rail-row" aria-label={t("Canvas")} onClick={() => openBoard()} title={t("Canvas: open the free board used last in this folder")}><LayoutDashboard size={14} aria-hidden="true" /><span className="rail-label">{t("Canvas")}</span></button>}
-    <button type="button" className="rail-row" disabled={busy} onClick={() => void store(id, { action: "export" }).catch(err => setError(t(err.message)))}><Download size={14} aria-hidden="true" /><span className="rail-label">{t("导出笔记和卡片")}</span></button>
+    <button type="button" className="rail-row" disabled={busy} onClick={() => { setError(""); void store(id, { action: "export" }).catch(err => setError(t(err.message))); }}><Download size={14} aria-hidden="true" /><span className="rail-label">{t("导出笔记和卡片")}</span></button>
     {history && <button type="button" className="rail-row" disabled={busy} onClick={() => void replayHistory(history.direction)}>{history.direction === "undo" ? <Undo2 size={14} aria-hidden="true" /> : <Redo2 size={14} aria-hidden="true" />}<span className="rail-label">{t(history.direction === "undo" ? "撤销" : "重做")}</span></button>}
   </>;
   const practiceTools = <div className="study-actions study-tools">{practiceButtons}</div>;
