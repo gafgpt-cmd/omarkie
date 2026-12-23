@@ -103,6 +103,49 @@ await session(editing, async ({ rich, source, prose, cdp, mode, open }) => {
     assert.equal(await readFile(file, "utf8"), after);
   });
 
+  await check("a right panel: the status bar stays on the page side of it", async () => {
+    await page.getByTestId("history-button").click();
+    const panel = page.locator(".history-panel");
+    await expect(panel).toBeVisible();
+    await expect.poll(async () => (await page.locator(".statusbar").boundingBox()).x + (await page.locator(".statusbar").boundingBox()).width - (await panel.boundingBox()).x).toBeLessThanOrEqual(0);
+    await page.getByTestId("history-button").click();
+    await expect(panel).toHaveCount(0);
+  });
+
+  await check("Outline key pressed twice closes what it opened", async () => {
+    const outline = page.locator(".sidebar .outline"), shown = () => outline.isVisible();
+    const before = await shown();
+    await page.keyboard.press(mod + "+Shift+Digit1");
+    await expect.poll(shown).toBe(!before);
+    await page.keyboard.press(mod + "+Shift+Digit1");
+    await expect.poll(shown).toBe(before);
+  });
+
+  await check("Scratchpad keeps an unsaved draft for the next time it opens", async () => {
+    await open("draft.md", "Draft note\n");
+    const pad = page.locator("[data-scratchpad] input");
+    await page.keyboard.press(mod + "+Shift+J");
+    await pad.fill("half a thought");
+    await page.keyboard.press("Escape");
+    await expect(pad).toHaveCount(0);
+    await page.keyboard.press(mod + "+Shift+J");
+    await expect(pad).toHaveValue("half a thought");
+    await page.keyboard.press("Escape");
+  });
+
+  await check("Insert Link accepts an address that starts with www", async () => {
+    const file = await open("www.md", "Start\n");
+    await mode("rich");
+    await prose.first().click(); await page.keyboard.press("End");
+    await menuCommand(page, "超链接…");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("链接地址").fill("www.example.org");
+    await dialog.getByLabel("显示文字").fill("site");
+    await dialog.getByRole("button", { name: "插入" }).click();
+    await expect(dialog).toHaveCount(0);
+    await saved(app, file, "Start[site](https://www.example.org)\n", () => page.keyboard.press(mod + "+S"));
+  });
+
   await check("source mode: a formatting key says it works in the normal view", async () => {
     await open("source-format.md", "Audit text\n");
     await mode("source");
