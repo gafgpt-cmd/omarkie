@@ -96,6 +96,13 @@ try {
   assert.ok(await page.locator(".sidebar").isVisible());
   await outline.getByRole("button", { name: "Lower heading", exact: true }).click();
   passed.push("right outline navigates full model headings while files stay left");
+  const outlineRoom = () => page.locator(".writing-area").evaluate(element => parseFloat(getComputedStyle(element).paddingRight)), room = await outlineRoom();
+  assert.ok(room > 0);
+  await page.keyboard.press("F10");
+  await expect(outline).toBeHidden(); await expect.poll(outlineRoom).toBe(0);
+  await page.keyboard.press("F10");
+  await expect(outline).toBeVisible(); await expect.poll(outlineRoom).toBe(room);
+  passed.push("Reader hides the right outline with its room and brings it back");
   await page.locator('.sidebar').getByRole('button', { name: 'virtual.md', exact: true }).click();
   await expect(outline.getByRole('button', { name: 'Final heading', exact: true })).toBeVisible();
   await outline.getByRole('button', { name: 'Virtual', exact: true }).click();
