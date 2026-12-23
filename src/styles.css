@@ -86,7 +86,7 @@ svg {
   --statusbar-bottom: 10px;
   --statusbar-line-height: 20px;
   /* The page keeps a readable width (360px) beside a 240px right panel: the left column gives way first. */
-  --sidebar-room: min(var(--sidebar-width), max(180px, calc(100vw - 600px)));
+  --sidebar-room: min(var(--sidebar-width), max(264px, calc(100vw - 600px)));
   position: relative;
   display: grid;
   grid-template-columns: var(--sidebar-room) minmax(0, 1fr);
@@ -439,6 +439,7 @@ svg {
   text-overflow: ellipsis;
 }
 .writing-area {
+  anchor-name: --writing-area;
   grid-column: 2;
   grid-row: 2;
   min-width: 0;
@@ -583,8 +584,10 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  /* Ends where the page ends, so a right panel is never written over. */
   position: fixed;
-  right: 16px;
+  position-anchor: --writing-area;
+  right: calc(anchor(right, 0px) + 16px);
   bottom: var(--statusbar-bottom);
   z-index: 10;
   color: var(--muted);
@@ -671,6 +674,10 @@ svg {
   box-shadow: 0 4px 18px #0002;
   z-index: 100;
   font-size: 12px;
+}
+/* Nor the Draw or Fold bar's: they share the bottom edge, and a covered button stays dead until the toast goes. */
+body:has([data-glass-tray], .fold-bar) .toast {
+  bottom: max(55px, calc(var(--glass-tray-bottom, 0px) + var(--glass-tray-height, 0px) + var(--glass-popover-height, 0px) + 12px), calc(anchor(--fold-bar top, 0px) + 8px));
 }
 /* A toast never covers the glass banner's buttons: it sits just above the banner while one shows. */
 body:has(.glass-banner) .toast {
@@ -1209,6 +1216,10 @@ body:has(.glass-banner) .toast {
 .rich-document a {
   color: var(--accent);
 }
+/* The inverted night plugin only repaints light pages: under a dark theme it must not turn them white. */
+html.plugin-dark[data-appearance="dark"] {
+  filter: none;
+}
 .rich-document table {
   width: 100%;
   border-collapse: collapse;
@@ -1330,7 +1341,8 @@ body:has(.glass-banner) .toast {
 .table-tools {
   position: absolute;
   z-index: 25;
-  background: var(--paper);
+  background: color-mix(in srgb, var(--paper) var(--toolbar-opacity, 92%), transparent);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   border-radius: 4px;
   box-shadow: 0 2px 7px #0001;

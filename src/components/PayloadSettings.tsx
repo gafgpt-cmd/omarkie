@@ -13,10 +13,10 @@ export function PayloadSettings({ value, change }: { value: Preferences; change(
   async function storeKey(next: string) {
     setBusy(true);
     try {
-      await host.payloadKey!(value.payloadBaseUrl, next.trim());
+      const had = await host.payloadKey!(value.payloadBaseUrl, next.trim());
       setKey("");
       setFailed(false);
-      setStatus(next ? t("API key set for this session.") : t("API key cleared."));
+      setStatus(next ? t("API key set for this session.") : had === false ? t("No API key was set.") : t("API key cleared."));
     } catch (error) {
       setFailed(true);
       setStatus((error as Error).message);

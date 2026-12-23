@@ -8,7 +8,8 @@ import "./right-panel.css";
 // The page keeps a readable width: panels shrink first, then a right panel folds to its strip.
 export const rightPanelMin = 240;
 export const pageMin = 360;
-const sidebarMin = 180, sidebarMax = 560;
+// Below 264px the longest left-column rows no longer fit.
+const sidebarMin = 264, sidebarMax = 560;
 type Side = "left" | "right";
 const minFor = (side: Side) => side === "right" ? rightPanelMin : sidebarMin;
 // A right panel yields to the left column; the left column keeps room for at least a minimum right panel.
@@ -115,6 +116,8 @@ export function useRightPanel(name: string) {
   const toggle = () => save({ ...state, collapsed: !state.collapsed });
   return {
     collapsed,
+    folded: state.collapsed,
+    unfold: () => { if (state.collapsed) save({ ...state, collapsed: false }); },
     attributes: {
       "data-right-panel": name,
       "data-collapsed": collapsed || undefined,

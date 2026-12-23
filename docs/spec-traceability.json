@@ -33427,7 +33427,7 @@
       ],
       "checks": [
         "gate(end <= ANCHOR_SHIFT, `${name} ${subject}: no line held its place: the steadiest (source line ${run.before[at].line}) moved ${end.toFixed(2)}px; the page grew by ${run.after - run.height}px (line: y before→after, px: ${places})`)",
-        "gate(during <= ANCHOR_SHIFT, `${name} ${subject}: the reading line (source line ${run.before[at].line}) was ${during.toFixed(2)}px off its place in the worst frame of the glide`)",
+        "gate(during <= ANCHOR_SHIFT, `${name} ${subject}: the reading line (source line ${run.before[at].line}) was ${during.toFixed(2)}px off its place in the worst frame of the glide (px off, frame by frame: ${run.frames.map(off).join(\" \")}; after each paint: ${run.shown.map(off).join(\" \")})`)",
         "gate(app50.length > 0 && Math.max(...app50) <= COMMIT_BUDGET, `${name} ${fx.id}: the app's commit measure peaked at ${Math.max(0, ...app50).toFixed(1)}ms over ${app50.length} commits`)"
       ]
     },
@@ -37652,7 +37652,7 @@
         "expect(input).toHaveValue(example.spoken)",
         "expect(dialog).toContainText(t(\"Local speech-to-text is unavailable. Type your explanation instead.\"))",
         "expect(button(\"Speak your answer\")).toHaveAttribute(\"aria-disabled\", \"true\")",
-        "expect(dialog.locator(\".srs-error\")).toHaveText(t(\"Set OMARKIE_STT to use voice.\"))",
+        "expect(dialog.locator(\".srs-error\")).toHaveText(t(\"Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.\"))",
         "expect(items).toHaveCount(3)",
         "expect(items.nth(0)).toContainText(t(\"Missing: {{tokens}}\", { tokens: \"5 min\" }))",
         "expect(items.nth(1)).toContainText(t(\"Not matched\"))",

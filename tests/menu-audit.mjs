@@ -154,7 +154,7 @@ export const formatEdits = [
   ["bold", "Audit text\n", /\*\*Audit text\*\*/], ["italic", "Audit text\n", /\*Audit text\*/],
   ["underline", "Audit text\n", /<u>Audit text<\/u>/], ["strike", "Audit text\n", /~~Audit text~~/],
   ["inline-code", "Audit text\n", /`Audit text`/], ["comment", "Audit text\n", /<!-- Audit text -->/],
-  ["highlight", "Audit text\n", /==Audit text==/], ["superscript", "Audit text\n", /\^Audit text\^/], ["subscript", "Audit text\n", /~Audit text~/],
+  ["highlight", "Audit text\n", /==Audit text==/], ["superscript", "Audit text\n", /\^Audit\\ text\^/], ["subscript", "Audit text\n", /~Audit\\ text~/],
   ["clear-format", "**Audit text**\n", /^Audit text/],
 ];
 export const blockEdits = [

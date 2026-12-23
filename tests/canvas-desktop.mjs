@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
@@ -420,5 +420,259 @@ await run("en", async ({ page, L, dialog, node, disk, pickMapa, display, vault }
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
+});
+// Nothing typed on a board is lost, whichever way the board is left.
+await run("en", async ({ app, page, L, dialog, disk, pickMapa, vault, boardPath }) => {
+  const rail = page.getByRole("button", { name: "Canvas", exact: true });
+  const editor = dialog.getByRole("textbox", { name: L("Card text") });
+  const close = dialog.getByRole("button", { name: L("Close board"), exact: true });
+  const has = async text => (await disk()).nodes.some(item => item.text === text);
+  // A card left in its open text box: nothing has committed or saved it yet.
+  const type = async text => {
+    await dialog.getByRole("button", { name: L("Text card"), exact: true }).click();
+    await editor.fill(text);
+  };
+  // Electron draws window.confirm itself, out of the test's reach: stand in for it and record what was asked.
+  await page.evaluate(() => { window.asked = []; window.answer = false; window.confirm = message => { window.asked.push(message); return window.answer; }; });
+  const asked = () => page.evaluate(() => window.asked);
+  const answer = value => page.evaluate(next => { window.answer = next; }, value);
+
+  await rail.click();
+  await pickMapa();
+
+  // A drawn sketch is only dropped after asking, and Escape never takes the board with it.
+  await dialog.locator('[data-board-tool="sketch"]').click();
+  const sketch = page.getByRole("dialog", { name: L("Sketch card"), exact: true });
+  await expect(sketch.locator(".excalidraw canvas").first()).toBeVisible({ timeout: 20_000 });
+  const area = await sketch.locator(".canvas-sketch-area").boundingBox();
+  await sketch.getByRole("radio", { name: "Rectangle" }).check({ force: true });
+  await page.mouse.move(area.x + area.width * 0.4, area.y + area.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width * 0.6, area.y + area.height * 0.6, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => { await page.keyboard.press("Escape"); return (await asked()).length; }).toBe(1);
+  assert.equal((await asked())[0], L("Discard this sketch?"));
+  await expect(sketch).toBeVisible();
+  await answer(true);
+  await sketch.getByRole("button", { name: L("Cancel"), exact: true }).click();
+  await expect(sketch).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+
+  // The first save refused is the one closing makes: the board stays and says why, and only the next close asks.
+  // A new card saves by itself; what is then typed into it is not written until the board is left.
+  const held = dialog.locator("[data-board-held]");
+  const count = async () => (await asked()).length;
+  const boardFolder = path.dirname(boardPath);
+  const refusedOnClose = async (text, disturb) => {
+    const cards = (await disk()).nodes.length;
+    await dialog.getByRole("button", { name: L("Text card"), exact: true }).click();
+    await expect.poll(async () => (await disk()).nodes.length).toBe(cards + 1);
+    await editor.fill(text);
+    await disturb();
+    await answer(false);
+    const before = await count();
+    await close.click();
+    await expect(held).toHaveText(L("Your board changes are not saved yet. Close again to discard them."));
+    assert.equal(await count(), before);
+    await close.click();
+    await expect.poll(count).toBe(before + 1);
+    await expect(dialog).toBeVisible();
+    return before;
+  };
+
+  // The board file renamed, then changed, by someone else.
+  for (const [text, disturb] of [
+    ["Renamed away", () => rename(boardPath, `${boardPath}.moved`)],
+    ["Changed outside", async () => writeFile(boardPath, `${JSON.stringify({ ...await disk(), edges: [] }, null, "\t")}\n`)],
+  ]) {
+    const before = await refusedOnClose(text, disturb);
+    await expect(dialog.locator(".canvas-conflict")).toBeVisible();
+    await answer(true);
+    await close.click();
+    await expect(dialog).toBeHidden();
+    assert.equal(await count(), before + 2);
+    if (text === "Renamed away") await rename(`${boardPath}.moved`, boardPath);
+    await rail.click();
+    await expect(dialog).toBeVisible();
+  }
+
+  // A disk that refuses the write; once it can write again, closing saves without asking.
+  try {
+    const before = await refusedOnClose("Refused by the disk", () => chmod(boardFolder, 0o500));
+    await chmod(boardFolder, 0o700);
+    await close.click();
+    await expect(dialog).toBeHidden();
+    assert.equal(await count(), before + 1);
+    assert.equal(await has("Refused by the disk"), true);
+
+    // A save that had already failed by itself: the first close asks at once, and refusing keeps the board.
+    await rail.click();
+    await expect(dialog).toBeVisible();
+    await chmod(boardFolder, 0o500);
+    await answer(false);
+    await dialog.getByRole("button", { name: L("Text card"), exact: true }).click();
+    await expect(dialog.locator(".board-warning")).toContainText("EACCES");
+    await editor.fill("Typed after the refusal");
+    await close.click();
+    await expect.poll(count).toBe(before + 2);
+    await expect(dialog).toBeVisible();
+    await expect(held).toHaveCount(0);
+  } finally { await chmod(boardFolder, 0o700); }
+  await close.click();
+  await expect(dialog).toBeHidden();
+
+  // Closing the side tile writes the card being typed first.
+  const side = page.locator("aside[data-side-tile]");
+  await expect.poll(async () => {
+    if (await side.getAttribute("data-side-tile", { timeout: 500 }).catch(() => null) !== "board") await page.keyboard.press("Control+Alt+s");
+    return side.getAttribute("data-side-tile", { timeout: 500 }).catch(() => null);
+  }).toBe("board");
+  // The side tile holds the note's own board.
+  const own = page.getByRole("dialog", { name: "Mòdul 3.canvas", exact: true });
+  await expect(own).toBeVisible();
+  await own.getByRole("button", { name: L("Text card"), exact: true }).click();
+  await own.getByRole("textbox", { name: L("Card text") }).fill("Typed in the side tile");
+  await side.getByRole("button", { name: L("Close side tile"), exact: true }).click();
+  await expect(side).toHaveCount(0);
+  await expect.poll(async () => JSON.parse(await readFile(path.join(vault, "Cursos", "Mòdul 3.canvas"), "utf8")).nodes.some(item => item.text === "Typed in the side tile")).toBe(true);
+
+  // Opening another folder writes it too.
+  const other = path.join(path.dirname(vault), "other");
+  await mkdir(other);
+  await app.evaluate(({ dialog: native }, folder) => { native.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, other);
+  await rail.click();
+  await expect(dialog).toBeVisible();
+  await type("Typed before the folder switch");
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "folder" }));
+  await expect.poll(() => has("Typed before the folder switch")).toBe(true);
+  await expect(dialog).toBeHidden();
+
+  // Quitting writes it before the window goes. A board of the folder now open.
+  const picker = page.getByRole("dialog", { name: "Canvas", exact: true });
+  await expect.poll(async () => { if (!await picker.isVisible()) await rail.click({ timeout: 1000 }).catch(() => {}); return picker.isVisible(); }).toBe(true);
+  await picker.getByRole("textbox", { name: L("New board name"), exact: true }).fill("Last");
+  await picker.getByRole("button", { name: L("New board"), exact: true }).click();
+  const last = page.getByRole("dialog", { name: "Last.canvas", exact: true });
+  await last.getByRole("button", { name: L("Text card"), exact: true }).click();
+  await last.getByRole("textbox", { name: L("Card text") }).fill("Typed just before quitting");
+  const gone = page.waitForEvent("close");
+  await app.evaluate(({ BrowserWindow }) => { setImmediate(() => BrowserWindow.getAllWindows()[0].close()); });
+  await gone;
+  assert.ok(JSON.parse(await readFile(path.join(other, "Last.canvas"), "utf8")).nodes.some(item => item.text === "Typed just before quitting"), "the card typed as the window closed is on disk");
+});
+// Cards that show what they hold and lead somewhere, and a board that follows its note.
+await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, vault, boardPath, notePath }) => {
+  const gif = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+  await writeFile(path.join(vault, "Cursos", "scan.gif"), gif);
+  await writeFile(path.join(vault, "Cursos", "guia.pdf"), "%PDF-1.4\n%%EOF\n");
+  await writeFile(path.join(vault, "Otra.md"), "# Otra\n\nReplacement text.\n");
+  await writeFile(boardPath, JSON.stringify({ nodes: [
+    { id: "shot", type: "text", x: 0, y: 0, width: 260, height: 160, text: "A scan ![a scan](scan.gif)", [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "A scan", line: 1 } },
+    { id: "gone", type: "file", x: 320, y: 0, width: 300, height: 200, file: "Gone.md" },
+    { id: "pdf", type: "file", x: 0, y: 220, width: 300, height: 160, file: "Cursos/guia.pdf" },
+  ], edges: [] }));
+  await app.evaluate(({ dialog: native, shell }, picked) => {
+    native.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] });
+    globalThis.opened = [];
+    shell.openPath = async file => { globalThis.opened.push(file); return ""; };
+  }, path.join(vault, "Otra.md"));
+  const rail = page.getByRole("button", { name: "Canvas", exact: true });
+  await rail.click();
+  await pickMapa();
+  await expect.poll(() => node("shot").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
+  await node("pdf").getByRole("button", { name: L("Open file"), exact: true }).click();
+  await expect.poll(() => app.evaluate(() => globalThis.opened.map(file => file.split(/[/\\]/).pop()))).toEqual(["guia.pdf"]);
+  await node("gone").getByRole("button", { name: L("Choose file"), exact: true }).click();
+  await expect(node("gone")).toContainText("Replacement text.");
+  await expect.poll(async () => (await disk()).nodes.find(item => item.id === "gone").file).toBe("Otra.md");
+
+  // Delete, then Ctrl+Z straight away: the board still has the keyboard.
+  await node("pdf").click({ position: { x: 12, y: 8 } });
+  await page.keyboard.press("Delete");
+  await expect(node("pdf")).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(node("pdf")).toHaveCount(1);
+
+  await dialog.getByRole("button", { name: L("All boards"), exact: true }).click();
+  await pickMapa();
+  await dialog.getByRole("button", { name: L("Close board"), exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(rail).toBeFocused();
+
+  // Renaming the note takes its own board along and keeps cards on it.
+  const own = path.join(vault, "Cursos", "Mòdul 3.canvas");
+  await writeFile(own, JSON.stringify({ nodes: [{ id: "self", type: "file", x: 0, y: 0, width: 300, height: 200, file: "Cursos/Mòdul 3.md" }], edges: [] }));
+  const reply = await page.evaluate(file => window.desktop.fileOperation({ action: "rename", path: file, name: "Renamed.md" }), notePath);
+  assert.equal(reply.ok, true, reply.error);
+  await expect.poll(async () => readFile(path.join(vault, "Cursos", "Renamed.canvas"), "utf8").then(text => JSON.parse(text).nodes[0].file).catch(() => "")).toBe("Cursos/Renamed.md");
+});
+// Pictures found as the note finds them, dropped files, a card pointed at any kind of file, and old cards left alone.
+await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, settle, vault, boardPath }) => {
+  const gif = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+  const outside = path.join(path.dirname(vault), "outside");
+  await mkdir(outside, { recursive: true });
+  await mkdir(path.join(vault, "Media", "attachments"), { recursive: true });
+  await writeFile(path.join(vault, "Media", "attachments", "far.gif"), gif);
+  await writeFile(path.join(outside, "scan.gif"), gif);
+  await writeFile(path.join(outside, "found.gif"), gif);
+  await writeFile(path.join(outside, "table.csv"), "a,b\n");
+  await writeFile(path.join(vault, "Otra.md"), "# Otra\n\nDropped text.\n");
+  await writeFile(path.join(vault, "guia.pdf"), "%PDF-1.4\n%%EOF\n");
+  // Cards an earlier version made from Explode, named after their kind or title only.
+  const old = (id, key, text, y) => ({ id, type: "text", text, x: 0, y, width: 200, height: 80, color: "3", "x-omarkie-explode": key,
+    [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "Dose", line: 1 } });
+  const before = [old("ink-card", "a:i", "ink", 0), old("dose-card", "a:c", "Dose", 120),
+    { id: "far", type: "text", x: 0, y: 240, width: 200, height: 120, text: "![far](far.gif)", [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "far", line: 1 } },
+    { id: "gone", type: "file", x: 320, y: 0, width: 300, height: 200, file: "Gone.md" }];
+  await writeFile(boardPath, JSON.stringify({ nodes: before, edges: [] }));
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
+  await pickMapa();
+  const cards = async () => (await disk()).nodes;
+  await expect.poll(() => node("far").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
+
+  await expect(node("ink-card")).toContainText("ink");
+  await expect(node("dose-card")).toContainText("Dose");
+  await node("dose-card").click({ position: { x: 12, y: 8 } });
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await cards()).find(item => item.id === "dose-card").x).toBeGreaterThan(0);
+  await settle();
+  const moved = (await cards()).find(item => item.id === "dose-card");
+  assert.deepEqual(await cards(), before.map(item => item.id === "dose-card" ? { ...item, x: moved.x } : item), "moving an old card changes its place and nothing else");
+
+  // A card whose file is gone takes a picture as readily as a note.
+  await app.evaluate(({ dialog: native }, picked) => { native.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] }); }, path.join(outside, "found.gif"));
+  await node("gone").getByRole("button", { name: L("Choose file"), exact: true }).click();
+  await expect.poll(async () => (await cards()).find(item => item.id === "gone")["x-omarkie-kind"]).toBe("photo");
+  await expect.poll(() => node("gone").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
+
+  // A real file from the computer reaches the page only through a file input; its drop is then replayed on the board.
+  await page.evaluate(() => { const input = Object.assign(document.createElement("input"), { type: "file", multiple: true, id: "drop-source" }); input.style.display = "none"; document.body.append(input); });
+  const drop = async (files, tree) => {
+    await page.locator("#drop-source").setInputFiles(files);
+    const box = await dialog.locator(".canvas-flow").boundingBox();
+    await page.evaluate(([tree, x, y]) => {
+      const data = new DataTransfer();
+      for (const file of document.querySelector("#drop-source").files) data.items.add(file);
+      if (tree) data.setData("application/x-omarkie-file", tree);
+      const target = document.querySelector(".canvas-flow .react-flow__pane");
+      for (const type of ["dragover", "drop"]) target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: data }));
+    }, [tree, box.x + box.width * 0.4, box.y + box.height * 0.4]);
+  };
+  const count = (await cards()).length;
+  await drop([path.join(outside, "scan.gif"), path.join(outside, "table.csv")]);
+  await expect(dialog.getByText(L("A board takes notes, PDFs and pictures (PNG, JPEG, GIF, WebP, SVG)."), { exact: true })).toBeVisible();
+  assert.equal((await cards()).length, count, "a refused drop adds nothing");
+  await assert.rejects(readFile(path.join(path.dirname(boardPath), "Mapa files", "scan.gif")), "and copies nothing");
+
+  await drop([path.join(outside, "scan.gif"), path.join(vault, "Otra.md")], path.join(vault, "guia.pdf"));
+  await expect.poll(async () => (await cards()).slice(count).map(item => item.file)).toEqual(["Boards/Mapa files/scan.gif", "Otra.md", "guia.pdf"]);
+  await settle();
+  const added = (await cards()).slice(count);
+  await expect.poll(() => node(added[0].id).locator("img").evaluate(image => image.naturalWidth)).toBe(1);
+  await expect(node(added[1].id)).toContainText("Dropped text.");
+  await dialog.getByRole("button", { name: L("Undo"), exact: true }).click();
+  await expect.poll(async () => (await cards()).length).toBe(count);
+  await dialog.getByRole("button", { name: L("Redo"), exact: true }).click();
+  await expect.poll(async () => (await cards()).length).toBe(count + 3);
 });
 console.log("PASS: canvas boards and Papercut clips stayed local in EN and ES");

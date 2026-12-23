@@ -128,7 +128,7 @@
 .study-image-confirm, .study-image-message { display: block; padding: 5px; overflow-wrap: anywhere; }
 .study-image-confirm { border-top: 1px solid var(--border); }
 .study-tray > .study-image { margin-top: 6px; }
-.layers-selection { position: fixed; z-index: 42; width: min(18rem, 96vw); max-height: calc(100dvh - var(--glass-tray-height, 0px) - 36px); overflow: auto; display: grid; gap: 4px; padding: 7px; color: var(--ink); background: var(--paper); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 22px #0003; font-size: 13px; }
+.layers-selection { position: fixed; z-index: 42; width: min(18rem, 96vw); max-height: calc(100dvh - var(--glass-tray-height, 0px) - 36px); overflow: auto; display: grid; gap: 4px; padding: 7px; color: var(--ink); background: color-mix(in srgb, var(--paper) var(--toolbar-opacity, 92%), transparent); backdrop-filter: blur(10px); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 22px #0003; font-size: 13px; }
 .layers-selection button { padding: 5px 8px; text-align: start; border-radius: 4px; }
 .layers-selection > button { display: flex; align-items: center; gap: 8px; }
 .layers-send { display: grid; gap: 2px; }
@@ -211,7 +211,7 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 @media print { .layers-rail, .layers-right, .layers-selection, .study-chips, .study-overlay, .study-floats { display: none !important; } }
 
 /* Rail rows: names get the full first line, opacity its own track below. Chips wrap instead of clipping. */
-.glass-layer-row { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto; align-items: center; gap: 2px 4px; }
+.glass-layer-row { display: grid; grid-template-columns: 12px 20px 20px minmax(0, 1fr) auto auto; align-items: center; gap: 2px 4px; }
 .glass-layer-row .glass-layer-grip { grid-area: 1 / 1; color: var(--muted); opacity: 0.5; cursor: grab; }
 .glass-layer-row .glass-layer-eye { grid-area: 1 / 2; }
 .glass-layer-row .glass-layer-lock { grid-area: 1 / 3; }

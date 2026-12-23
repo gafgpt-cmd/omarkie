@@ -90,6 +90,8 @@ async function scenario(language) {
     const diskCopy = siblings.find(name => conflictCopy(name)?.origin === "disk");
     assert.ok(diskCopy, `the replaced disk version is kept beside the note: ${siblings}`);
     assert.equal(await readFile(path.join(path.dirname(note), diskCopy), "utf8"), remote);
+    // The copy the app just made for that choice is not reported back as another conflict.
+    await expect(page.locator(".sync-banner")).toHaveCount(0);
 
     // 2. Syncthing's own conflict copy arrives: compare and adopt it; the note being replaced goes to the Trash.
     const syncthingCopy = "Plan.sync-conflict-20200101-000000-PHONE01.md", phone = "# Plan\n\nPhone rewrite of the plan.\n";
@@ -111,10 +113,18 @@ async function scenario(language) {
     const trash = path.join(home, "share", "Trash", "files");
     assert.ok((await readdir(trash).catch(() => [])).some(name => name.startsWith("Plan")), "the replaced note is recoverable from the Trash");
 
-    // 3. The remaining Omarkie copy: keep this note, the copy goes to the Trash.
-    await syncBanner.getByRole("button", { name: tr("Compare versions"), exact: true }).click();
-    await dialog.getByRole("button", { name: tr("Keep this note"), exact: true }).click();
-    await expect(dialog).toBeHidden();
+    // The only copy left is the app's own, so nothing asks again.
+    await expect(syncBanner).toHaveCount(0);
+
+    // 3. Another sync copy still raises the banner; keeping this note sends each copy to the Trash.
+    await syncWrite(path.join(path.dirname(note), "Plan.sync-conflict-20200102-000000-PHONE02.md"), "# Plan\n\nA later phone edit.\n");
+    await expect(syncBanner).toContainText(tr("A sync app kept another version of this note."), { timeout: 15_000 });
+    for (let copies = 2; copies > 0; copies -= 1) {
+      await syncBanner.getByRole("button", { name: tr("Compare versions"), exact: true }).click();
+      await dialog.getByRole("button", { name: tr("Keep this note"), exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect.poll(async () => (await readdir(path.dirname(note))).length).toBe(copies);
+    }
     await expect(syncBanner).toHaveCount(0);
     assert.deepEqual(await readdir(path.dirname(note)), ["Plan.md"]);
 

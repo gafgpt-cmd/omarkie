@@ -48,7 +48,8 @@ export function glassMarks(magnets: readonly GlassMagnet[], context: ReadingCont
     const type = kind === "sticker" && fields.sticker === "question" && !fields.image ? "question" : magnetTypes[kind] ?? "other";
     marks.push(kind === "sticky"
       ? { id: magnet.id, kind: "sticky", line: null, text: words(fields.text) }
-      : { id: magnet.id, kind: "magnet", line: null, type, text: magnetText(fields, type) });
+      : { id: magnet.id, kind: "magnet", line: null, type, text: magnetText(fields, type),
+        ...(type === "card" ? { question: String(fields.question ?? ""), answer: String(fields.answer ?? "") } : {}) });
     if (anchor?.landmarks.length) entries.push({ id: magnet.id, anchor });
   }
   const rows = new Map(bulkReanchor(entries, blocks, index).map(row => [row.id, row]));

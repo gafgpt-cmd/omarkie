@@ -1,9 +1,11 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import { boardsUnsaved, leaveBoards, watchBoards } from "./board/leave";
 import { host } from "./host";
 import { getSetting, setSetting } from "./settings";
 import { newNote } from "../shared/new-note.mjs";
 import { t } from "./i18n";
+import { moveKept } from "./kept-drafts";
 import type { ConflictRequest, DocumentRecord, FileEntry, FolderResult, PathChange, RecentEntry, FileOperation } from "./types";
 // File operations name native paths: Windows separates them with "\", and only POSIX starts an absolute path with "/".
 const separator = (path: string) => path.startsWith("/") ? "/" : "\\";
@@ -32,6 +34,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const closed = useRef<{ id: string; name: string }[]>([]);
   // The ref moves now, not at the next render: the disk check reads it between a save and that render.
   const update = (id: string, patch: Partial<DocumentRecord>) => {
+    // A first save names the note: its unfinished text moves from the id to the path. Save As leaves it with the original.
+    if (patch.path && current.current.documents.some(record => record.id === id && !record.path)) moveKept(id, patch.path);
     current.current = { ...current.current, documents: current.current.documents.map(record => record.id === id ? { ...record, ...patch } : record) };
     setDocuments((records) => {
       const next = records.map(record => record.id === id ? { ...record, ...patch } : record);
@@ -90,7 +94,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     // A folder the user opened stays open. A broad folder (home, Downloads) lists only the notes opened on their own.
     if (!ready || !activePath || folder && !pinned || pinned && files.some(file => file.path === activePath)) return;
     let stale = false;
-    void host.adoptFolder(activeId).then(result => {
+    // A board is written into the folder it came from before another one takes over.
+    void leaveBoards().then(left => left && !stale ? host.adoptFolder(activeId) : null).then(result => {
       if (stale || !result) return;
       current.current = { ...current.current, folder: result.folder };
       setFolder(result.folder); setFiles(result.files); reportFolderScan(result);
@@ -104,11 +109,13 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       if (closing.current) return;
       void host.persist({ documents, activeId }).catch(notify);
     }, documents.some(record => record.content.length > 200_000) ? 2000 : 500);
-    void host.setDirty(
-      documents.some((record) => record.content !== record.savedContent),
-    );
     return () => clearTimeout(timer);
   }, [documents, activeId, ready]);
+  // A board with work not yet on disk holds the window like an unsaved note.
+  const unsavedBoard = useSyncExternalStore(watchBoards, boardsUnsaved);
+  useEffect(() => {
+    if (ready) void host.setDirty(unsavedBoard || documents.some((record) => record.content !== record.savedContent));
+  }, [documents, ready, unsavedBoard]);
   // A phone suspends a hidden tab without warning: write the session the moment the page hides.
   useEffect(() => {
     if (!ready || host.native) return;
@@ -129,7 +136,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     let record = current.current.documents.find((record) => record.id === id);
     if (!record) return;
     if (!prepareEditor.current()) { if (!automatic) setMessage(t("请先完成当前输入法组合输入，再保存。")); return; }
-    if (record.conflict && !force && !saveAs) { if (!automatic) setMessage(t("磁盘文件已改变，请选择重新载入、另存副本或确认覆盖。")); return; }
+    if (record.conflict && !force && !saveAs) { if (!automatic) setMessage(host.resolveConflict ? t("The file on disk has changed. Choose Compare versions or Save a Copy.") : t("磁盘文件已改变，请选择重新载入、另存副本或确认覆盖。")); return; }
     if (
       automatic &&
       (!record.path || record.conflict || inFlight.current.has(id))
@@ -155,9 +162,9 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
           });
       })
       .catch((error) => {
-        if ((error as { code?: string }).code === "EXTERNAL_CHANGE")
-          update(id, { conflict: true });
-        else notify(error);
+        if ((error as { code?: string }).code !== "EXTERNAL_CHANGE") return notify(error);
+        update(id, { conflict: true });
+        if (saveAs) setMessage(t("Nothing was saved: that file changed outside Omarkie. Choose a different name."));
       })
       .finally(() => {
         inFlight.current.delete(id);
@@ -291,6 +298,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   }
   async function openFolder() {
     try {
+      if (!await leaveBoards()) return;
       const result = await host.openFolder();
       if (result) {
         setFiles(result.files);
@@ -304,6 +312,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   }
   async function openShowcase() {
     try {
+      if (!await leaveBoards()) return;
       const result = await host.showcase();
       if (result.folder) {
         setFiles(result.files);
@@ -343,6 +352,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       closing.current = true; setFileOperationBusy(true);
       let ok = false;
       try {
+        if (!await leaveBoards()) return false;
         await Promise.allSettled([...inFlight.current.values()]);
         for (const record of current.current.documents) {
           if (!change.removedPath || !record.path || !inside(change.removedPath, record.path) || record.content === record.savedContent) continue;
@@ -362,6 +372,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       }
     }
     if (phase === "commit") {
+      if (change.fromPath && change.toPath) moveKept(change.fromPath, change.toPath);
       const records = current.current.documents.filter(record => !change.removedPath || !record.path || !inside(change.removedPath, record.path)).map(record => {
         if (change.fromPath && change.toPath && record.path && inside(change.fromPath, record.path)) {
           const path = change.toPath + record.path.slice(change.fromPath.length); return { ...record, path, name: path.slice(path.lastIndexOf(separator(path)) + 1) };
@@ -390,6 +401,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     }
   }
   async function recentAction(action: string, path?: string) {
+    if (!await leaveBoards()) return;
     const result = await host.recentAction(action, path);
     if (result && !Array.isArray(result)) {
       if ("files" in result) { setFiles(result.files); setFolder(result.folder); reportFolderScan(result); }
@@ -515,6 +527,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   async function quit() {
     if (!prepareEditor.current()) { setMessage(t("请先完成当前输入法组合输入，再退出。")); await host.cancelClose(); return; }
     try {
+      // A board that cannot be written keeps the window open; it says why and the next close asks to discard.
+      if (!await leaveBoards()) { await host.cancelClose(); return; }
       await Promise.allSettled([...inFlight.current.values()]);
       await host.persist(current.current);
       await host.setDirty(false);
@@ -529,6 +543,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     if (closing.current) return;
     closing.current = true;
     try {
+      if (!await leaveBoards()) { closing.current = false; await host.cancelClose(); return; }
       await Promise.allSettled([...inFlight.current.values()]);
       const remaining = [...current.current.documents];
       for (const record of [...remaining]) {

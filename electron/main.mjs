@@ -245,6 +245,14 @@ function drainGlassWrites() {
   if (!window || window.isDestroyed() || !glassRuntime.service) return Promise.resolve();
   return glassDrains.drain(window.webContents);
 }
+// An export never replaces an open note, by whatever path the dialog reached it.
+async function exportTarget(file) {
+  const real = value => realpath(value).catch(() => path.resolve(value));
+  const chosen = await real(file);
+  for (const record of store.records.values())
+    if (record.path && chosen === await real(record.path)) throw new Error(t("That file is an open note. Choose a different name."));
+  return file;
+}
 let operationQueue = Promise.resolve();
 async function fileOperationNow(operation) {
   let prepared = false;
@@ -258,6 +266,11 @@ async function fileOperationNow(operation) {
     const change = movedDeck
       ? await (await import("./reading-store.mjs")).moveReadingEntries(folder, execute, operation.action === "trash" ? operation.path : undefined) : await execute();
     workspace.apply(change, store);
+    if (change.fromPath && folder) {
+      const { followRename } = await import("./canvas-store.mjs");
+      await followRename(folder, change.fromPath, change.toPath, folder === store.folder ? await canvasHome() : undefined).catch(error => console.error(`Omarkie could not move the boards: ${error.message}`));
+    }
+    if (change.fromPath) await glassRuntime.sync?.moved(change.fromPath, change.toPath).catch(error => debugLog("glass move", error.message));
     if (movedDeck) markDeck();
     await prepareOperation("commit", change); return change;
   } finally {
@@ -270,7 +283,7 @@ let bibliography;
 // already painting, then the local OCR hook reads it. Read-only; no journal write.
 async function glassOcrRegion(payload) {
   const { dataUrlBytes, ocrAvailable, runOcr } = await import("./ocr.mjs");
-  if (!(await ocrAvailable())) throw new Error("Set OMARKIE_OCR to a local OCR command to read ink.");
+  if (!(await ocrAvailable())) throw new Error("Reading ink needs a text recognition program: set OMARKIE_OCR to its command.");
   const id = typeof payload?.magnet === "string" ? payload.magnet : "";
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error("--region must be an ink magnet id.");
   if (!window) throw new Error("Open Omarkie to read an ink region.");
@@ -455,7 +468,8 @@ async function syncGlassNow(folder) {
     service.subscribe(status => window?.webContents.send("glass:storage", status));
     let sync = null;
     try {
-      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), only: () => store.pinned });
+      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), only: () => store.pinned,
+        onMoved: paths => { for (const note of paths) window?.webContents.send("glass:changed", { note, action: "move" }); } });
       service.sync = sync;
       glassRuntime.sync = sync;
       await sync.start();
@@ -848,6 +862,11 @@ const handlers = {
       if (picked.canceled || !picked.filePaths[0]) return null;
       request.source = picked.filePaths[0];
     }
+    if (request?.action === "relink") {
+      const picked = await dialog.showOpenDialog(window, { title: t("Choose file"), defaultPath: store.folder ?? undefined, properties: ["openFile"], filters: [{ name: t("Notes, PDFs and pictures"), extensions: ["md", "markdown", "mdown", "pdf", "png", "jpg", "jpeg", "gif", "webp", "svg"] }] });
+      if (picked.canceled || !picked.filePaths[0]) return null;
+      request.source = picked.filePaths[0];
+    }
     // Board PNG and print: the pixels on screen, skin and all, saved where the reader chooses.
     if (request?.action === "png" || request?.action === "print") {
       if (!window) throw new Error(t("No window to capture."));
@@ -857,11 +876,17 @@ const handlers = {
       const pdf = request.action === "print", ext = pdf ? "pdf" : "png";
       const result = await dialog.showSaveDialog(window, { title: t(pdf ? "Print board" : "Export PNG"), defaultPath: `${String(request.name ?? "board").replace(/\.canvas$/i, "").replace(/[/\\:*?"<>|]+/g, " ") || "board"}.${ext}`, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
       if (result.canceled || !result.filePath) return null;
-      await atomicWrite(result.filePath, pdf ? await screenPdf(image) : image.toPNG());
+      await atomicWrite(await exportTarget(result.filePath), pdf ? await screenPdf(image) : image.toPNG());
       return { file: result.filePath };
     }
-    return (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, await canvasHome());
+    const reply = await (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, await canvasHome());
+    if (request?.action !== "open") return reply;
+    const failed = await shell.openPath(reply.path);
+    if (failed) throw new Error(failed);
+    return { file: request.file };
   },
+  // Its own channel: only the preload names the dropped OS files, from the File objects themselves.
+  canvasDrop: async (_, request, sources) => (await import("./canvas-store.mjs")).dropFiles(store.folder, request ?? {}, sources, await canvasHome()),
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);
     if (request?.image?.path !== undefined) throw new Error("Desktop image magnets require image bytes.");
@@ -1003,7 +1028,7 @@ const handlers = {
     if (action === "export") {
       await syncDeck();
       const result = await dialog.showSaveDialog(window, { title: t("Export to Anki"), defaultPath: "Omarkie.apkg", filters });
-      return result.canceled ? null : exportAnki(service, result.filePath);
+      return result.canceled ? null : exportAnki(service, await exportTarget(result.filePath));
     }
     if (action !== "import") throw new Error(t("来源无效。"));
     const result = await dialog.showOpenDialog(window, { title: t("Import from Anki"), properties: ["openFile"], filters });
@@ -1023,7 +1048,8 @@ const handlers = {
     const entries = await readingStore(store, id, { action: "list", scope: "vault", types: ["note", "card", "scrap"], studyNotes: true });
     const result = await dialog.showSaveDialog(window, { defaultPath: t("阅读笔记.md"), filters: [{ name: "Markdown", extensions: ["md"] }] });
     if (result.canceled) return false;
-    try { await writeFile(result.filePath, readingMarkdown(entries), { encoding: "utf8", flag: "wx", mode: 0o600 }); }
+    const file = await exportTarget(result.filePath);
+    try { await atomicWrite(file, readingMarkdown(entries)); }
     catch { throw new Error(t("无法导出。请选择新的文件名。")); }
     return true;
   },
@@ -1075,6 +1101,7 @@ const handlers = {
     const result = await dialog.showSaveDialog(window, project ? { defaultPath, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] } : { defaultPath });
     if (result.canceled) return null;
     const destination = project ? await (await documentWorkflows()).projectDestination(project, result.filePath, ext) : result.filePath;
+    await exportTarget(destination);
     return (await interchange()).convertExport(profile, format, source, html, destination, options, async file => {
       const localPage = pathToFileURL(file).href;
       const preview = new BrowserWindow({ show: false, webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true, javascript: false, partition: "document-export-" + randomUUID() } });
@@ -1221,14 +1248,14 @@ const handlers = {
   html: async (_, name, html) => {
     const result = await dialog.showSaveDialog(window, { title: t("导出 HTML"), defaultPath: String(name).replace(/\.(?:md|markdown|mdown)$/i, "") + ".html", filters: [{ name: "HTML", extensions: ["html"] }] });
     if (result.canceled) return null;
-    await atomicWrite(result.filePath, String(html)); return result.filePath;
+    await atomicWrite(await exportTarget(result.filePath), String(html)); return result.filePath;
   },
   png: async (_, name, html, options = {}) => {
     if (typeof html !== "string" || html.length > 150 * 1024 * 1024) throw new Error(t("资源过大。"));
     const result = await dialog.showSaveDialog(window, { title: t("Export image"), defaultPath: String(name).replace(/\.(?:md|markdown|mdown)$/i, "") + ".png", filters: [{ name: "PNG", extensions: ["png"] }] });
     if (result.canceled) return null;
     const { captureImage, imageScale } = await import("./image-export.mjs");
-    await atomicWrite(result.filePath, await captureImage(html, imageScale(options?.scale), t("This note is too long for one image. Export PDF instead, or select fewer lines.")));
+    await atomicWrite(await exportTarget(result.filePath), await captureImage(html, imageScale(options?.scale), t("This note is too long for one image. Export PDF instead, or select fewer lines.")));
     return result.filePath;
   },
   confirmClose: async (_, name) => {
@@ -1241,7 +1268,8 @@ const handlers = {
     if (!record.path || saveAs) {
       const result = await dialog.showSaveDialog(window, {
         title: t("保存 Markdown 文件"),
-        defaultPath: record.path ?? record.name,
+        // The note's own name would only be refused when the file changed outside: offer a new one.
+        defaultPath: record.path ? path.join(path.dirname(record.path), t("{{name}} copy", { name: path.parse(record.path).name }) + path.extname(record.path)) : record.name,
         filters: [{ name: "Markdown", extensions: ["md"] }],
       });
       if (result.canceled) return null;
@@ -1321,7 +1349,7 @@ const handlers = {
       displayHeaderFooter: Boolean(options.header || options.footer),
       headerTemplate: band(options.header), footerTemplate: band(options.footer),
     });
-    await atomicWrite(result.filePath, data);
+    await atomicWrite(await exportTarget(result.filePath), data);
     return result.filePath;
   },
   link: async (_, url) => {
@@ -1404,6 +1432,36 @@ app
         try { atomicWriteSync(file, pending); saved = pending; } catch (error) { showError(error); }
       });
     }));
+    // Unfinished typed text. Written as it is typed, off the input path: newer text waits for the write in flight,
+    // and quitting waits for the last one.
+    const keptFile = path.join(store.dataDir, "kept-drafts.json");
+    let keptSaved = await readFile(keptFile, "utf8").catch(error => {
+      if (error.code !== "ENOENT") console.error(error);
+      return null;
+    });
+    let keptPending = keptSaved, keptWriting = null;
+    ipcMain.on("app:kept", (event, update) => {
+      const trusted = event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame;
+      if (update === undefined) { event.returnValue = trusted ? keptPending : null; return; }
+      if (!trusted || typeof update !== "string" || update.length > 64 * 1024 * 1024) return;
+      try {
+        const value = JSON.parse(update);
+        if (!value || typeof value !== "object" || Array.isArray(value)) return;
+      } catch { return; }
+      keptPending = update;
+      keptWriting ??= (async () => {
+        while (keptPending !== keptSaved) {
+          const next = keptPending;
+          await atomicWrite(keptFile, next);
+          keptSaved = next;
+        }
+      })().catch(showError).finally(() => { keptWriting = null; });
+    });
+    app.on("will-quit", event => {
+      if (!keptWriting) return;
+      event.preventDefault();
+      void keptWriting.then(() => app.quit());
+    });
     // Glass records append asynchronously; a quit right after a click must not drop the last ones.
     // Every quit attempt waits while Glass is open, starting or closing. The second quit of a normal exit
     // (window-all-closed, right after app:close) arrives while the first one's close runs and the runtime

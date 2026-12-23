@@ -65,7 +65,6 @@ export function omarchyTheme(palette: OmarchyPalette = omarchyDefault, id = "oma
     + `${scope} *{border-radius:${size(palette.look?.rounding, 0)}px!important}${scope} :is(.glass-lens,.fold-lens-ring){border-radius:50%!important}${scope} .dirty-dot{border-radius:50%!important;background:${c.accent}}`
     + `${scope} .file-row.selected{box-shadow:inset 2px 0 ${c.accent}}${scope} .document-title{color:var(--muted)}`
     + `${scope} :is(.toast,.more-menu,.sidebar-switcher-menu,.table-tools,.table-size-picker,.about-dialog,.leave-focus,.focus-scope){border:2px solid ${c.accent};box-shadow:none}${scope} .toast{background:${c.background};color:${c.foreground}}`
-    + `${scope} ::-webkit-scrollbar{width:8px;height:8px}${scope} ::-webkit-scrollbar-thumb{background:${mix(c.foreground, 18)}}${scope} ::-webkit-scrollbar-track{background:transparent}`
     + (palette.look ? lookCss(scope, palette.look, c.accent) : "");
   return { id, name, description, dark, paper: c.background, ink: c.foreground, accent: c.accent, css };
 }
@@ -85,7 +84,8 @@ export const omarchyThemes = [
   omarchyTheme(rosePine, "omarchy-rose-pine", "Rosé Pine", "Omarchy · Rosé Pine"),
   omarchyTheme(rosePineDawn, "omarchy-rose-pine-dawn", "Rosé Pine Dawn", "Omarchy · Rosé Pine Dawn", "35%"),
 ];
-export function toggledTheme(id: string, liveDark = true) {
+export function toggledTheme(id: string, liveDark = true, last?: { from: string; to: string }) {
+  if (last?.to === id) return last.from;
   if (id === "omarchy-toypora") return liveDark ? "omarchy-light" : "omarchy-dark";
   if (id === "toypora-omarchy") return "toypora-night";
   if (id.startsWith("toyzetlr")) return id === "toyzetlr" ? "toyzetlr-night" : "toyzetlr";

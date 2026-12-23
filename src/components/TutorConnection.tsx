@@ -75,8 +75,9 @@ export function AgentSettings({ live }: { live: LiveTutor }) {
   return slot && createPortal(<TutorConnection live={live} />, slot);
 }
 
-function AgentState({ live: { connectionVault: vault, owner } }: { live: LiveTutor }) {
+function AgentState({ live: { connectionVault: vault, owner, rememberedAgent } }: { live: LiveTutor }) {
   return <div aria-live="polite">{vault ? (owner ? t("Connected: {{agent}}", { agent: owner })
+    : rememberedAgent ? t("{{agent}} starts when you ask a question.", { agent: rememberedAgent.label })
     : t("No local agent is connected yet. Your question waits here until one picks it up."))
     : vault === null ? t("The Tutor bridge is not available.") : t("Opening the local agent connection…")}</div>;
 }

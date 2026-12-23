@@ -127,6 +127,13 @@ try {
   assert.equal(await text(), source, "preview writes nothing");
   await shot(page, "flatten-preview");
 
+  // Escape closes the preview without writing, wherever the pointer left the focus.
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  assert.equal(await text(), source, "closing writes nothing");
+  await open.click();
+  await expect(hunks).toHaveCount(4);
+
   // Untick two by pointer and keyboard, accept the other two.
   await panel.locator('[data-glass-flatten-pick="m-comment"]').click();
   await panel.locator('[data-glass-flatten-pick="m-ink"]').focus();

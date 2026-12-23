@@ -1,0 +1,22 @@
+{
+  "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.": "Prea lung pentru a fi salvat: {{size}} din {{limit}} caractere. Scurtează-l sau copiază o parte în altă parte. Textul tău rămâne aici.",
+  "This page has no room for more ink. That stroke was not kept.": "Pagina nu mai are loc pentru cerneală. Acea trăsătură nu a fost păstrată.",
+  "{{layer}} layer shown again.": "Stratul {{layer}} este afișat din nou.",
+  "That picture is locked. Unlock it to delete it.": "Imaginea este blocată. Deblocheaz-o ca să o ștergi.",
+  "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "Vocea are nevoie de un program de recunoaștere. Alege voxtype în Omarchy Setup > Defaults > Dictation sau instalează whisper-cli cu un model.",
+  "Reading ink needs a text recognition program, and none is set up on this computer.": "Citirea cernelii necesită un program de recunoaștere a textului, iar pe acest calculator nu este configurat niciunul.",
+  "Restore": "Restaurează",
+  "Hide": "Ascunde",
+  "{{count}} off screen_one": "{{count}} în afara ecranului",
+  "{{count}} off screen_few": "{{count}} în afara ecranului",
+  "{{count}} off screen_other": "{{count}} în afara ecranului",
+  "{{count}} magnets off screen_one": "{{count}} marcaj în afara ecranului",
+  "{{count}} magnets off screen_few": "{{count}} marcaje în afara ecranului",
+  "{{count}} magnets off screen_other": "{{count}} de marcaje în afara ecranului",
+  "{{count}} magnets off screen; open the list_one": "{{count}} marcaj în afara ecranului; deschide lista",
+  "{{count}} magnets off screen; open the list_few": "{{count}} marcaje în afara ecranului; deschide lista",
+  "{{count}} magnets off screen; open the list_other": "{{count}} de marcaje în afara ecranului; deschide lista",
+  "No picture is arriving. Recording sound only.": "Nu sosește nicio imagine. Se înregistrează doar sunetul.",
+  "Saved {{note}} with sound only: no picture arrived.": "{{note}} salvat doar cu sunet: nu a sosit nicio imagine.",
+  "Saved {{note}} with the words only: no recording could be kept.": "{{note}} salvat doar cu textul: înregistrarea nu a putut fi păstrată."
+}

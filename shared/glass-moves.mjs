@@ -48,6 +48,11 @@ function sameContent(missing, added) {
   return !!hash && hash === added?.hash;
 }
 
+// One added file never makes a folder plan, and without the same content or name the shape score stops at 0.65 (0.8 pairs).
+export function mayPair(missing, added) {
+  return sameContent(missing, added) || sameName((missing?.shape ?? missing?.fingerprint?.shape)?.fileName, added?.shape?.fileName);
+}
+
 function directoryOf(path) {
   const index = String(path).lastIndexOf("/");
   return index < 0 ? "" : path.slice(0, index);

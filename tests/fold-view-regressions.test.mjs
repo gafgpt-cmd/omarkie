@@ -79,6 +79,19 @@ after(async () => {
 const note = sections => ["# Title", ...Array.from({ length: sections }, (_, at) =>
   `## Section ${at}\n\nParagraph ${at} gives 40 mg every ${at + 1} h. A second sentence adds detail. A third sentence closes it.`)].join("\n\n") + "\n";
 
+test("a level with a few words on it reads <1%, never 0%", async () => {
+  const { createRoot } = await import("react-dom/client");
+  const root = createRoot(document.getElementById("root")), content = `# Title\n\n## Part\n\n${"This sentence adds plain detail here. ".repeat(400)}\n`;
+  let percents;
+  try {
+    await act(async () => root.render(createElement(FoldView, { id: "long-note", title: "Note", name: "Note.md", memory: "Note.md", content, savedContent: content, saved: true,
+      stop: "full", setStop() {}, reportTooShort() {}, reportPercents(next) { percents = next ?? percents; }, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks: createFoldMarks(),
+      note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
+      ladderModel: { offline: false, state: null, run: null, error: null } })));
+    assert.equal(percents[4], "<1");
+  } finally { await act(async () => root.unmount()); }
+});
+
 test("Why this line? answers for the stop the reader just moved to, not the one before", async () => {
   const { createRoot } = await import("react-dom/client");
   const container = document.getElementById("root"), root = createRoot(container);

@@ -228,6 +228,29 @@ try {
   assert.equal(await readFile(file, "utf8"), original);
   assert.equal(await readFile(mixedFile, "utf8"), mixedOriginal);
   passed.push("display preferences and dirty draft survive a real process restart; original file bytes untouched");
+  const statusbar = page.locator(".statusbar"), rightOutline = page.getByRole("complementary", { name: "Right outline" });
+  const tutor = page.getByRole("complementary", { name: "Tutor", exact: true });
+  async function besidePanels(state) {
+    for (const width of ["40", "80", "160"]) {
+      await page.locator(".reading-width-slider input").fill(width);
+      for (const panel of [rightOutline, tutor]) {
+        if (!await panel.isVisible()) continue;
+        await expect.poll(async () => {
+          const bar = await statusbar.boundingBox(), side = await panel.boundingBox();
+          return bar.x >= 0 && bar.x + bar.width <= side.x;
+        }, { message: `${state}, columns ${width}: the status bar stays on the page side of ${await panel.getAttribute("aria-label")}` }).toBe(true);
+      }
+    }
+  }
+  await expect(rightOutline).toBeVisible();
+  await besidePanels("outline");
+  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  await page.getByRole("button", { name: "Tutor", exact: true }).click();
+  await expect(tutor).toBeVisible();
+  await besidePanels("tutor");
+  await page.screenshot({ path: path.join(evidence, "statusbar-panels.png") });
+  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  passed.push("status bar with the width slider stays clear of the outline and the Tutor at every column width");
   for (const name of ["Callouts", "Image viewer", "Resize images", "Fold tables", "Editor width slider", "Slash commands", "Right outline"]) await toggle(name, false);
   await expect(page.locator(".reading-right-outline,.reading-width-slider,.reading-image-viewer,.reading-image-resize,.reading-slash-menu,.reading-fold,.reading-table-fold")).toHaveCount(0);
   assert.deepEqual(external, []); assert.deepEqual(errors, []);

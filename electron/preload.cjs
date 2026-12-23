@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer, webFrame } = require("electron");
+const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 const call = (name, ...args) => ipcRenderer.invoke(`document:${name}`, ...args);
 // A quit asks for the Glass writes the page still holds; with nothing held the answer is immediate.
 let glassDrain = null;
@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld("desktop", {
   savePluginPreferences: value => ipcRenderer.sendSync("app:plugin-preferences", value),
   loadSettings: () => ipcRenderer.sendSync("app:settings"),
   saveSettings: value => ipcRenderer.sendSync("app:settings", value),
+  loadKept: () => ipcRenderer.sendSync("app:kept"),
+  saveKept: value => ipcRenderer.send("app:kept", value),
   payloadRequest: request => call("payloadRequest", request),
   payloadKey: (baseUrl, value) => call("payloadKey", baseUrl, value),
   readResource: (address, project) => call("readResource", address, project),
@@ -61,6 +63,7 @@ contextBridge.exposeInMainWorld("desktop", {
   learningSearch: (id, query) => call("learningSearch", id, query),
   glass: request => call("glass", request),
   canvas: request => call("canvas", request),
+  canvasDrop: (request, files) => call("canvasDrop", request, Array.from(files, file => webUtils.getPathForFile(file))),
   glassConsent: request => call("glassConsent", request),
   sync: request => call("sync", request),
   captureRegion: rect => call("captureRegion", rect),

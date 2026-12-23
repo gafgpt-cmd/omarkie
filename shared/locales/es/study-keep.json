@@ -1,0 +1,20 @@
+{
+  "{{count}} cards deleted.": "{{count}} tarjetas borradas.",
+  "{{count}} cards deleted._one": "{{count}} tarjeta borrada.",
+  "{{count}} cards deleted._many": "{{count}} de tarjetas borradas.",
+  "{{count}} cards deleted._other": "{{count}} tarjetas borradas.",
+  "{{count}} questions made from this note.": "{{count}} preguntas creadas de esta nota.",
+  "{{count}} questions made from this note._one": "{{count}} pregunta creada de esta nota.",
+  "{{count}} questions made from this note._many": "{{count}} de preguntas creadas de esta nota.",
+  "{{count}} questions made from this note._other": "{{count}} preguntas creadas de esta nota.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall.": "Además, {{count}} tarjetas programadas de Lectura incremental o Recordar.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._one": "Además, {{count}} tarjeta programada de Lectura incremental o Recordar.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._many": "Además, {{count}} de tarjetas programadas de Lectura incremental o Recordar.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._other": "Además, {{count}} tarjetas programadas de Lectura incremental o Recordar.",
+  "{{count}} cards · {{days}}d": "{{count}} tarjetas · {{days}} d",
+  "{{count}} cards · {{days}}d_one": "{{count}} tarjeta · {{days}} d",
+  "{{count}} cards · {{days}}d_many": "{{count}} de tarjetas · {{days}} d",
+  "{{count}} cards · {{days}}d_other": "{{count}} tarjetas · {{days}} d",
+  "Open Review": "Abrir Repaso",
+  "A note holds at most {{limit}} cards; this one has {{total}}. Untick or delete some first.": "Una nota admite como máximo {{limit}} tarjetas; esta tiene {{total}}. Desmarca o borra algunas primero."
+}

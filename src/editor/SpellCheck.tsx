@@ -6,7 +6,9 @@ import "./grammar.css";
 
 type Surface = { root: HTMLElement; range(from: number, to: number): Range | null };
 type Word = { from: number; to: number; word: string };
-type Menu = { text: string; word: Word; x: number; y: number; suggestions: string[] | null };
+// The right-click menu of the text: spelling answers for a misspelled word, then cut, copy and paste.
+type Menu = { text: string; word: Word | null; x: number; y: number; suggestions: string[] | null; selection: Range | null; root: HTMLElement };
+const editActions = [["cut", "剪切"], ["copy", "复制"], ["paste", "粘贴"], ["selectAll", "全选"]] as const;
 
 // Shared across editors: a word's verdict only changes with the dictionary language or "Add to dictionary".
 const verdicts = new Map<string, boolean>();
@@ -33,8 +35,8 @@ async function scan(text: string): Promise<Scan> {
   return new Promise(resolve => { waiting.set(id, { text, resolve }); worker.postMessage({ id, text }); });
 }
 
-export default function SpellCheck({ languages, readOnly, snapshot, surface, apply }: {
-  languages: string; readOnly: boolean;
+export default function SpellCheck({ spelling, languages, readOnly, snapshot, surface, apply }: {
+  spelling: boolean; languages: string; readOnly: boolean;
   snapshot(): string | null; surface(): Surface | null;
   apply(text: string, word: Word, replacement: string): boolean;
 }) {
@@ -47,7 +49,7 @@ export default function SpellCheck({ languages, readOnly, snapshot, surface, app
   useLayoutEffect(() => {
     verdicts.clear();
     const view = current.current.surface();
-    if (!view || !host.spelling) return;
+    if (!view) return;
     let text: string | null = null, words: Word[] = [], ranges: { range: Range; word: Word }[] = [], timer = 0, disposed = false;
     const paint = () => {
       ranges = current.current.snapshot() === text ? words.flatMap(word => {
@@ -57,6 +59,7 @@ export default function SpellCheck({ languages, readOnly, snapshot, surface, app
       if (typeof Highlight !== "undefined") CSS.highlights.set("omarkie-spelling", new Highlight(...ranges.map(({ range }) => range)));
     };
     const check = async () => {
+      if (!spelling) return;
       const next = current.current.snapshot();
       if (next === null) return;
       if (next === text) { paint(); return; }
@@ -74,12 +77,22 @@ export default function SpellCheck({ languages, readOnly, snapshot, surface, app
       paint();
     };
     const schedule = () => { clearTimeout(timer); timer = window.setTimeout(() => void check(), 250); };
+    const at = (event: MouseEvent) => {
+      const selection = window.getSelection();
+      return { x: event.clientX, y: event.clientY, root: view.root, selection: selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null };
+    };
+    // Pictures and anything that already answered the right click keep their own menu.
+    const editMenu = (event: MouseEvent) => {
+      if (event.defaultPrevented || !window.desktop?.editRole || (event.target as Element).closest("img, video, audio, [data-mark=image]")) return;
+      event.preventDefault();
+      setMenu({ text: "", word: null, suggestions: [], ...at(event) });
+    };
     const contextMenu = (event: MouseEvent) => {
       for (const item of ranges) {
         for (const rect of item.range.getClientRects()) {
           if (event.clientX < rect.left || event.clientX > rect.right + 1 || event.clientY < rect.top || event.clientY > rect.bottom) continue;
           event.preventDefault(); event.stopPropagation();
-          const word = item.word, open = { text: text!, word, x: event.clientX, y: event.clientY };
+          const word = item.word, open = { text: text!, word, ...at(event) };
           setMenu({ ...open, suggestions: null });
           void host.spelling!({ suggest: word.word }).catch(() => []).then(found => setMenu(menu => menu?.word === word ? { ...menu, suggestions: Array.isArray(found) ? found.slice(0, 6) : [] } : menu));
           return;
@@ -89,14 +102,16 @@ export default function SpellCheck({ languages, readOnly, snapshot, surface, app
     const observer = new MutationObserver(schedule);
     observer.observe(view.root, { childList: true, characterData: true, subtree: true });
     view.root.addEventListener("contextmenu", contextMenu, true);
+    view.root.addEventListener("contextmenu", editMenu);
     void check();
     return () => {
       disposed = true; clearTimeout(timer);
       observer.disconnect();
       view.root.removeEventListener("contextmenu", contextMenu, true);
+      view.root.removeEventListener("contextmenu", editMenu);
       CSS.highlights?.delete("omarkie-spelling");
     };
-  }, [languages, learned]);
+  }, [spelling, languages, learned]);
 
   useLayoutEffect(() => {
     if (!menu) return;
@@ -118,24 +133,35 @@ export default function SpellCheck({ languages, readOnly, snapshot, surface, app
       window.removeEventListener("scroll", close, true);
     };
   }, [menu]);
-  useLayoutEffect(() => { if (menu?.suggestions) popup.current?.querySelector("button")?.focus({ preventScroll: true }); }, [menu?.suggestions]);
+  useLayoutEffect(() => { if (menu?.suggestions) popup.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true }); }, [menu?.suggestions]);
 
   if (!menu) return null;
-  const choose = (replacement: string) => { apply(menu.text, menu.word, replacement); setMenu(null); };
-  return <div ref={popup} role="menu" aria-label={t("Spelling suggestions")} className="spelling-menu"
+  const choose = (replacement: string) => { apply(menu.text, menu.word!, replacement); setMenu(null); };
+  const edit = (role: (typeof editActions)[number][0]) => {
+    setMenu(null);
+    menu.root.focus({ preventScroll: true });
+    if (menu.selection) { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(menu.selection); }
+    void window.desktop?.editRole(role);
+  };
+  return <div ref={popup} role="menu" aria-label={menu.word ? t("Spelling suggestions") : t("编辑")} className="spelling-menu"
     style={{ left: Math.max(8, Math.min(menu.x, innerWidth - 230)), top: Math.max(8, Math.min(menu.y, innerHeight - 260)) }}
     onKeyDown={event => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
-      const items = [...popup.current!.querySelectorAll("button")], at = items.indexOf(document.activeElement as HTMLButtonElement);
+      const items = [...popup.current!.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")], at = items.indexOf(document.activeElement as HTMLButtonElement);
       items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
     }}>
-    {menu.suggestions?.length === 0 && <p>{t("No spelling suggestions")}</p>}
+    {menu.word && menu.suggestions?.length === 0 && <p>{t("No spelling suggestions")}</p>}
     {!readOnly && menu.suggestions?.map(word => <button key={word} role="menuitem" onClick={() => choose(word)}>{word}</button>)}
-    {menu.suggestions && <button role="menuitem" onClick={() => {
-      const word = menu.word.word;
+    {menu.word && menu.suggestions && <button role="menuitem" onClick={() => {
+      const word = menu.word!.word;
       setMenu(null);
       void host.spelling!({ learn: word }).then(() => setLearned(value => value + 1)).catch(() => {});
     }}>{t("Add to dictionary")}</button>}
+    {window.desktop?.editRole && <>
+      {menu.word && <hr />}
+      {editActions.map(([role, label]) => <button key={role} role="menuitem" onClick={() => edit(role)}
+        disabled={readOnly && (role === "cut" || role === "paste") || (role === "cut" || role === "copy") && (menu.selection?.collapsed ?? true)}>{t(label)}</button>)}
+    </>}
   </div>;
 }

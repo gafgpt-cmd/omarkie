@@ -29,7 +29,7 @@
   "Remote media is off: turn on Show remote images in Preferences to play this video.": "远程媒体已关闭：在偏好设置中打开“显示远程图片”即可播放此视频。",
   "Select a Timeline first.": "请先选择一个时间轴。",
   "Separate media buttons in the pencil case": "笔袋中的独立媒体按钮",
-  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, install whisper-cli with a model, or set OMARKIE_STT.": "设置语音：在 Omarchy Setup > Defaults > Dictation 中选择 voxtype，安装带模型的 whisper-cli，或设置 OMARKIE_STT。",
+  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "设置语音：在 Omarchy Setup > Defaults > Dictation 中选择 voxtype，或安装带模型的 whisper-cli。",
   "Speech command saved in app data": "保存在应用数据中的语音命令",
   "Speech engine: {{engine}}": "语音引擎：{{engine}}",
   "Stop transcribing; nothing is saved": "停止转写；不会保存任何内容",

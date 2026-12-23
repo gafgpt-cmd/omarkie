@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -15,6 +15,14 @@ import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 import { wavInfo } from "../shared/voice.mjs";
 import { speechWav } from "./lecture-audio.mjs";
+
+// Recording the screen needs a screen: headless ozone has none and delivers no frame. Without a test display, run again
+// under a virtual one, the way CI runs this suite.
+if (process.platform === "linux" && !process.env.OMARKIE_TEST_DISPLAY) {
+  const run = spawnSync("xvfb-run", ["-a", "sh", "-c", 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 exec "$0" "$@"', process.execPath, ...process.argv.slice(1)], { stdio: "inherit" });
+  if (run.error) throw new Error(`This suite records the screen and needs xvfb-run: ${run.error.message}`);
+  process.exit(run.status ?? 1);
+}
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-voice-"));
 const vault = path.join(home, "vault"), doc = "voice.md", file = path.join(vault, doc);
@@ -297,6 +305,27 @@ try {
     await page.locator("[data-glass-redo]").click();
     await expect(timelines).toHaveCount(cards + 1);
   }
+  // A share that delivers no picture (a canvas nothing is drawn on) is said while recording, and the sound is kept.
+  {
+    const before = await noteList(), cards = await timelines.count();
+    await page.evaluate(() => {
+      const media = navigator.mediaDevices, real = media.getDisplayMedia;
+      media.getDisplayMedia = () => { media.getDisplayMedia = real; return Promise.resolve(document.createElement("canvas").captureStream()); };
+    });
+    await page.locator("[data-glass-media]").click();
+    await page.locator('[data-glass-media-menu] [data-glass-tool="lecture-screen"]').click();
+    await clickBlock(page, first);
+    await expect(page.locator(".voice-pill-warning")).toHaveText("No picture is arriving. Recording sound only.", { timeout: 20_000 });
+    await page.locator('[data-voice-stop="save"]').click();
+    await expect(page.locator(".glass-notice")).toContainText("with sound only: no picture arrived", { timeout: 20_000 });
+    await expect.poll(noteList, { timeout: 15_000 }).toHaveLength(before.length + 1);
+    const made = path.join(vault, String((await noteList()).find(name => !before.includes(name))));
+    const title = path.basename(made, ".md"), audio = path.join(path.dirname(made), `${title}.m4a`);
+    assert.ok((await readFile(made, "utf8")).includes(`![[${title}.m4a]]`), "the lecture embeds its sound");
+    assert.ok((await stat(audio)).size > 0, "the sound sits beside the note");
+    assert.equal(await streamBytes(), 0);
+    await expect(timelines).toHaveCount(cards + 1);
+  }
   // Escape during a camera lecture throws the recording away: no note, no video, no part file left behind.
   {
     const before = await noteList();
@@ -322,7 +351,7 @@ try {
   await glass(barePage);
   const tray = trayOf(barePage);
   await expect(tray).toBeVisible();
-  const setup = "Set OMARKIE_STT to use voice.";
+  const setup = "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.";
   for (const id of ["voice", "memo", "lecture"]) {
     const button = tray.locator(`[data-glass-tool="${id}"]`);
     await expect(button).toBeVisible();

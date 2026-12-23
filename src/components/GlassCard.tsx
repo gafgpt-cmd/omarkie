@@ -7,9 +7,10 @@ import { anchorOf } from "../glass/glass-model";
 import { captureAnchor, type GlassBlock } from "../glass/anchor-map";
 import { newCardId, cardBlock, cardMaxWidth, cardMinWidth, type GlassCard } from "../glass/card-model";
 import { vaultFiles, vaultNotes } from "../editor/embeds";
-import { assertCalcDefinition, CalcError, normalizeCalcInputs, type CalcInput } from "../../shared/calc-model.mjs";
+import { assertCalcDefinition, CalcError, calcLimits, normalizeCalcInputs, type CalcInput } from "../../shared/calc-model.mjs";
 import { flowOutline, parseFlowOutline } from "../../shared/flow-model.mjs";
 import srsLimits from "../../shared/srs-card-limits.json";
+import { heldText, holdText, OverLimit, useHeld } from "./GlassHeld";
 import { CalcCardBody, FlowCardBody, type CalcValues } from "./GlassLiveCard";
 import { renderPayload } from "./payload-controls";
 import { Dialog } from "./Dialog";
@@ -162,9 +163,11 @@ function ResizeGrip({ width, onResize }: { width: number; onResize(width: number
 
 // The card's name, typed over in place; Enter or leaving the field keeps it, Escape puts the old one back.
 // The title reads as wrapped text; a click (or a new card) turns it into a field.
-function TitleField({ title, named, fresh, onTitle }: { title: string; named: string; fresh?: boolean; onTitle(title: string): void }) {
-  const [draft, setDraft] = useState(title);
-  const [editing, setEditing] = useState(!!fresh);
+function TitleField({ id, title, named, fresh, onTitle }: { id: string; title: string; named: string; fresh?: boolean; onTitle(title: string): void }) {
+  const held = `title-${id}`, limit = cardDefaults.titleLimit;
+  const [draft, setDraft] = useState(() => heldText(held) ?? title);
+  const [editing, setEditing] = useState(() => !!fresh || heldText(held) !== null);
+  useEffect(() => { holdText(held, draft.length > limit ? draft : null); }, [held, draft, limit]);
   const field = useRef<HTMLInputElement>(null);
   const kept = useRef(false);
   // A new title from outside (undo, redo) or a card turned fresh resets the field during render.
@@ -177,16 +180,17 @@ function TitleField({ title, named, fresh, onTitle }: { title: string; named: st
   useEffect(() => { if (editing) { field.current?.focus(); field.current?.select(); } }, [editing]);
   if (!editing) return <button type="button" className="glass-card-title-text" data-card-title-show data-empty={!draft && !named || undefined}
     title={t("Card title: click to rename")} onClick={() => setEditing(true)}>{draft || named || t("Name this card")}</button>;
-  const done = (value: string) => { onTitle(value); setEditing(false); };
-  return <input ref={field} className="glass-card-title-edit" data-card-title-edit value={draft} maxLength={cardDefaults.titleLimit}
+  const done = (value: string) => { if (value.length > limit) return; onTitle(value); setEditing(false); };
+  return <><input ref={field} className="glass-card-title-edit" data-card-title-edit value={draft}
     aria-label={t("Card title")} title={t("Card title: type to rename")} placeholder={named || t("Name this card")}
     onChange={event => setDraft(event.target.value)}
     onFocus={() => { kept.current = false; }}
     onBlur={() => { if (!kept.current) done(draft.trim()); }}
     onKeyDown={event => {
-      if (event.key === "Enter") { event.preventDefault(); kept.current = true; done(draft.trim()); }
+      if (event.key === "Enter") { event.preventDefault(); kept.current = draft.trim().length <= limit; done(draft.trim()); }
       else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); kept.current = true; setDraft(title); done(title); }
-    }} />;
+    }} />
+    <OverLimit text={draft} limit={limit} /></>;
 }
 
 function CardBody({ card, note, live, fresh, onCached, onDelete, onMerge, onMark, onAccept, onLayer, onTitle, calcValues, onCalcChange }: {
@@ -296,7 +300,7 @@ function CardBody({ card, note, live, fresh, onCached, onDelete, onMerge, onMark
     <header className="glass-card-head">
       {card.card === "fold" || card.card === "prompt"
         ? <span className="glass-card-heading"><KindIcon kind={card.card} size={13} />{heading}</span>
-        : <span className="glass-card-heading"><KindIcon kind={card.card} size={13} /><TitleField title={card.title} named={title} fresh={fresh} onTitle={onTitle} /></span>}
+        : <span className="glass-card-heading"><KindIcon kind={card.card} size={13} /><TitleField id={card.id} title={card.title} named={title} fresh={fresh} onTitle={onTitle} /></span>}
       <div className="glass-card-actions">
         <button type="button" data-card-mark aria-label={t("Mark for exam")} title={card.marked ? t("Marked for exam") : t("Mark for exam")}
           aria-pressed={card.marked} onClick={() => onMark(!card.marked)}>★</button>
@@ -463,11 +467,14 @@ export function NewCardDialog({ blocks, block, note, markdown, close, create }: 
   blocks(): GlassBlock[]; block: GlassBlock; note: string; markdown(): string;
   close(): void; create(card: GlassCard): void | Promise<boolean>;
 }) {
-  const [kind, setKind] = useState<CardKind>("static");
-  const [link, setLink] = useState(""), [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
+  const held = (field: string) => `card-${note}-${field}`;
+  const [kind, setKind] = useState<CardKind>(() => (heldText(held("kind")) as CardKind | null) ?? "static");
+  const questionLimit = kind === "prompt" ? srsLimits.frontLimit : cardDefaults.questionLimit;
+  const [link, setLink] = useHeld(held("link"), cardDefaults.linkLimit), [question, setQuestion] = useHeld(held("question"), questionLimit);
+  const [answer, setAnswer] = useHeld(held("answer"), srsLimits.backLimit);
   const [choiceText, setChoiceText] = useState("");
-  const [citation, setCitation] = useState(""), [formula, setFormula] = useState(""), [outputUnit, setOutputUnit] = useState("");
+  const [citation, setCitation] = useHeld(held("citation"), cardDefaults.citationLimit), [formula, setFormula] = useHeld(held("formula"), calcLimits.formula);
+  const [outputUnit, setOutputUnit] = useHeld(held("unit"), calcLimits.unit);
   const [inputsText, setInputsText] = useState(""), [flowText, setFlowText] = useState(""), [precision, setPrecision] = useState("2");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -477,7 +484,11 @@ export function NewCardDialog({ blocks, block, note, markdown, close, create }: 
     const at = line.indexOf("|");
     return at < 0 ? { label: line, body: "" } : { label: line.slice(0, at).trim(), body: line.slice(at + 1).trim() };
   }).filter(choice => choice.label);
-  const valid = kind === "static" ? !!link.trim()
+  const over = ([["static", link, cardDefaults.linkLimit], ["ai", question, questionLimit], ["prompt", question, questionLimit], ["prompt", answer, srsLimits.backLimit],
+    ["calc", formula, calcLimits.formula], ["calc", outputUnit, calcLimits.unit], ["calc", citation, cardDefaults.citationLimit], ["flow", citation, cardDefaults.citationLimit]] as const)
+    .some(([owner, value, limit]) => owner === kind && value.length > limit);
+  useEffect(() => { holdText(held("kind"), over ? kind : null); });
+  const valid = over ? false : kind === "static" ? !!link.trim()
     : kind === "ai" ? !!question.trim()
     : kind === "prompt" ? !!(question.trim() && answer.trim())
     : kind === "menu" ? choices.length > 0
@@ -528,42 +539,43 @@ export function NewCardDialog({ blocks, block, note, markdown, close, create }: 
         <LinkPicker note={note} markdown={markdown} link={link} setLink={setLink} />
         <details className="glass-card-link-raw">
           <summary title={t("Type the link yourself, e.g. [[Note#Section]]")}>{t("Link text (advanced)")}</summary>
-          <input value={link} maxLength={cardDefaults.linkLimit} placeholder="[[Note#Section]]" aria-label={t("Link text")}
+          <input value={link} placeholder="[[Note#Section]]" aria-label={t("Link text")}
             onChange={event => setLink(event.target.value)} data-card-new-link />
+          <OverLimit text={link} limit={cardDefaults.linkLimit} />
         </details>
       </>}
-      {kind === "ai" && <label>{t("Question")}<textarea value={question} maxLength={4000} rows={2} placeholder={t("Ask one thing; the answer is cached")}
-        onChange={event => setQuestion(event.target.value)} data-card-new-question required /></label>}
+      {kind === "ai" && <label>{t("Question")}<textarea value={question} rows={2} placeholder={t("Ask one thing; the answer is cached")}
+        onChange={event => setQuestion(event.target.value)} data-card-new-question required /><OverLimit text={question} limit={questionLimit} /></label>}
       {kind === "prompt" && <>
-        <label>{t("Question")}<textarea value={question} maxLength={srsLimits.frontLimit} rows={2} readOnly={saving}
-          onChange={event => setQuestion(event.target.value)} data-card-new-question required /></label>
-        <label>{t("Answer")}<textarea value={answer} maxLength={srsLimits.backLimit} rows={3} readOnly={saving}
-          onChange={event => setAnswer(event.target.value)} required /></label>
+        <label>{t("Question")}<textarea value={question} rows={2} readOnly={saving}
+          onChange={event => setQuestion(event.target.value)} data-card-new-question required /><OverLimit text={question} limit={questionLimit} /></label>
+        <label>{t("Answer")}<textarea value={answer} rows={3} readOnly={saving}
+          onChange={event => setAnswer(event.target.value)} required /><OverLimit text={answer} limit={srsLimits.backLimit} /></label>
       </>}
       {kind === "menu" && <label>{t("Choices, one per line as Label | content")}<textarea value={choiceText} rows={4}
         placeholder={t("What is kerma? | Energy released per unit mass")}
         onChange={event => setChoiceText(event.target.value)} data-card-new-choices required /></label>}
       {kind === "calc" && <>
-        <label>{t("Formula (input keys, e.g. dose * weight)")}<input value={formula} maxLength={1000} placeholder="dose * weight"
-          onChange={event => setFormula(event.target.value)} data-card-new-formula required /></label>
+        <label>{t("Formula (input keys, e.g. dose * weight)")}<input value={formula} placeholder="dose * weight"
+          onChange={event => setFormula(event.target.value)} data-card-new-formula required /><OverLimit text={formula} limit={calcLimits.formula} /></label>
         <div className="glass-card-new-row">
-          <label>{t("Output unit")}<input value={outputUnit} maxLength={40} placeholder="mg"
-            onChange={event => setOutputUnit(event.target.value)} data-card-new-unit required /></label>
+          <label>{t("Output unit")}<input value={outputUnit} placeholder="mg"
+            onChange={event => setOutputUnit(event.target.value)} data-card-new-unit required /><OverLimit text={outputUnit} limit={calcLimits.unit} /></label>
           <label>{t("Precision")}<input type="number" min={0} max={6} value={precision}
             onChange={event => setPrecision(event.target.value)} data-card-new-precision /></label>
         </div>
         <label>{t("Inputs, one line each: key | label | unit | min | max")}<textarea value={inputsText} rows={4}
           placeholder={"weight | Weight | kg | 0 | 200\ndose | Dose | mg/kg | 0 | 10"}
           onChange={event => setInputsText(event.target.value)} data-card-new-inputs required /></label>
-        <label>{t("Citation (protocol, section or source). Required.")}<input value={citation} maxLength={2000} placeholder={t("Local protocol §4.2 (2026)")}
-          onChange={event => setCitation(event.target.value)} data-card-new-citation required /></label>
+        <label>{t("Citation (protocol, section or source). Required.")}<input value={citation} placeholder={t("Local protocol §4.2 (2026)")}
+          onChange={event => setCitation(event.target.value)} data-card-new-citation required /><OverLimit text={citation} limit={cardDefaults.citationLimit} /></label>
       </>}
       {kind === "flow" && <>
         <label>{t("Flow steps")}<textarea value={flowText} rows={7}
           placeholder={"Question: Is the patient stable?\n- Yes\n  Result: Follow the protocol\n- No\n  Question: Allergic to the drug?\n  - Yes\n    Result: Use the alternative\n  - No\n    Result: Give the loading dose"}
           onChange={event => setFlowText(event.target.value)} data-card-new-flow required /></label>
-        <label>{t("Citation (protocol, section or source). Required.")}<input value={citation} maxLength={2000} placeholder={t("Local guideline (2026)")}
-          onChange={event => setCitation(event.target.value)} data-card-new-citation required /></label>
+        <label>{t("Citation (protocol, section or source). Required.")}<input value={citation} placeholder={t("Local guideline (2026)")}
+          onChange={event => setCitation(event.target.value)} data-card-new-citation required /><OverLimit text={citation} limit={cardDefaults.citationLimit} /></label>
       </>}
       {error && <p className="glass-card-error" role="alert" data-card-new-error>{error}</p>}
       <p className="glass-card-note">{t("The card goes where you clicked, next to: {{block}}", { block: (anchorBlock?.block ?? "").slice(0, 90) })}</p>

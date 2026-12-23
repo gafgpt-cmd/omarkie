@@ -1,0 +1,12 @@
+{
+  "Your board changes are not saved yet. Close again to discard them.": "Los cambios del tablero aún no están guardados. Vuelve a cerrar para descartarlos.",
+  "Discard this sketch?": "¿Descartar este boceto?",
+  "All boards": "Todos los tableros",
+  "Nothing to explode yet": "Aún no hay nada que desplegar",
+  "Choose file": "Elegir archivo",
+  "Open file": "Abrir archivo",
+  "Choose a file inside the notes folder.": "Elige un archivo dentro de la carpeta de notas.",
+  "Notes, PDFs and pictures": "Notas, PDF e imágenes",
+  "A board takes notes, PDFs and pictures (PNG, JPEG, GIF, WebP, SVG).": "Un tablero admite notas, PDF e imágenes (PNG, JPEG, GIF, WebP, SVG).",
+  "Drop between 1 and 50 files at a time.": "Suelta entre 1 y 50 archivos a la vez."
+}

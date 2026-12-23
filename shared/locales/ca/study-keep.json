@@ -1,0 +1,20 @@
+{
+  "{{count}} cards deleted.": "{{count}} targetes suprimides.",
+  "{{count}} cards deleted._one": "{{count}} targeta suprimida.",
+  "{{count}} cards deleted._many": "{{count}} de targetes suprimides.",
+  "{{count}} cards deleted._other": "{{count}} targetes suprimides.",
+  "{{count}} questions made from this note.": "{{count}} preguntes creades d'aquesta nota.",
+  "{{count}} questions made from this note._one": "{{count}} pregunta creada d'aquesta nota.",
+  "{{count}} questions made from this note._many": "{{count}} de preguntes creades d'aquesta nota.",
+  "{{count}} questions made from this note._other": "{{count}} preguntes creades d'aquesta nota.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall.": "A més, {{count}} targetes programades de Lectura incremental o Recorda.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._one": "A més, {{count}} targeta programada de Lectura incremental o Recorda.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._many": "A més, {{count}} de targetes programades de Lectura incremental o Recorda.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._other": "A més, {{count}} targetes programades de Lectura incremental o Recorda.",
+  "{{count}} cards · {{days}}d": "{{count}} targetes · {{days}} d",
+  "{{count}} cards · {{days}}d_one": "{{count}} targeta · {{days}} d",
+  "{{count}} cards · {{days}}d_many": "{{count}} de targetes · {{days}} d",
+  "{{count}} cards · {{days}}d_other": "{{count}} targetes · {{days}} d",
+  "Open Review": "Obre Repàs",
+  "A note holds at most {{limit}} cards; this one has {{total}}. Untick or delete some first.": "Una nota admet com a màxim {{limit}} targetes; aquesta en té {{total}}. Desmarca'n o esborra'n algunes primer."
+}

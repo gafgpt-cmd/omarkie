@@ -280,7 +280,7 @@ export class DriveSync {
       // A refusal before rclone runs changes nothing and leaves no record.
       if (["DRIVE_NO_RCLONE", "DRIVE_NOT_SET", "DRIVE_FIRST", "DRIVE_READ_ONLY"].includes(error.code)) throw error;
       const config = await this.#config();
-      const last = { state: error.code === "DRIVE_GUARD" ? "guard" : "error", at: this.now().toISOString(), message: error.message, conflicts: [] };
+      const last = { state: error.code === "DRIVE_GUARD" ? "guard" : "error", at: this.now().toISOString(), message: error.code && !String(error.code).startsWith("DRIVE_") ? "Sync failed." : error.message, conflicts: [] };
       await this.#saveConfig({ ...config, ...(error.resync ? { ready: false } : {}), last }).catch(() => {});
       throw error;
     }).finally(() => running.delete(this.id));

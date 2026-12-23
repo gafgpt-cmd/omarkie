@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Cloud, Loader2 } from "lucide-react";
 import { host } from "../host";
 import { t } from "../i18n";
+import { syncText } from "../syncText";
 
 interface DriveConflict { path: string; reason: string }
 interface DriveLast { state?: string; message?: string; conflicts?: DriveConflict[] }
@@ -27,7 +28,7 @@ export default function DriveSync({ notify }: { notify(message: string): void })
     return next;
   }), []);
   useEffect(() => {
-    void refresh().catch(problem => setError((problem as Error).message));
+    void refresh().catch((problem: Error & { code?: string }) => setError(syncText(problem.message, problem.code)));
   }, [refresh]);
   // The login address shows here too, in case no browser opened.
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function DriveSync({ notify }: { notify(message: string): void })
       return await host.sync!(request);
     } catch (problem) {
       const failure = problem as Error & { code?: string };
-      setError(failure.message);
+      setError(syncText(failure.message, failure.code));
       setGuard(failure.code === "DRIVE_GUARD");
       return null;
     } finally {
@@ -66,7 +67,7 @@ export default function DriveSync({ notify }: { notify(message: string): void })
       setFolder(null);
     }
     const result = await act("sync", { action: "drive-now", ...options }) as { message?: string } | null;
-    if (result) notify(result.message ?? t("Sync finished."));
+    if (result) notify(syncText(result.message) || t("Sync finished."));
   };
 
   const last = status?.last, conflicts = last?.conflicts ?? [];
@@ -100,13 +101,13 @@ export default function DriveSync({ notify }: { notify(message: string): void })
             </button>
             {(guard || last?.state === "guard") && <button type="button" disabled={!!busy} onClick={() => void sync({ force: true })}>{t("Sync anyway")}</button>}
           </div>
-          {last && <p className="sync-last" data-state={last.state}>{last.state === "conflict" ? t("Last sync needs attention: {{message}}", { message: last.message ?? "" }) : last.state === "error" || last.state === "guard" ? t("Last sync failed: {{message}}", { message: last.message ?? "" }) : t("Last sync: {{message}}", { message: last.message ?? "" })}</p>}
+          {last && <p className="sync-last" data-state={last.state}>{last.state === "conflict" ? t("Last sync needs attention: {{message}}", { message: syncText(last.message) }) : last.state === "error" || last.state === "guard" ? t("Last sync failed: {{message}}", { message: syncText(last.message) }) : t("Last sync: {{message}}", { message: syncText(last.message) })}</p>}
           {conflicts.length > 0 && <div className="sync-conflicts" role="alert">
             <strong>{t("Conflicts")}</strong>
-            <ul>{conflicts.map(item => <li key={item.path}><code>{item.path}</code> — {item.reason}</li>)}</ul>
+            <ul>{conflicts.map(item => <li key={item.path}><code>{item.path}</code> — {syncText(item.reason)}</li>)}</ul>
           </div>}
           {status.backups.drive && <p className="sync-muted">{t("Replaced and deleted files are kept in {{local}} and in the Drive folder {{drive}}.", { local: status.backups.local, drive: status.backups.drive })}</p>}
         </>}
-    {status && error && error !== last?.message && <p className="sync-warning" role="alert">{error}</p>}
+    {status && error && error !== syncText(last?.message) && <p className="sync-warning" role="alert">{error}</p>}
   </fieldset>;
 }

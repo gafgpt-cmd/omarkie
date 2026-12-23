@@ -10,7 +10,7 @@ const stopLabel = (index: number) => labelOf(STOPS[index]);
 // With marks on the note, each stop also says how many of them it shows. The growth scrubber or fold-mode row takes the hint's row.
 export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, player, listen, extras, modes, close, children }: {
   index: number;
-  percents: number[];
+  percents: (number | string)[];
   // A stop that shows the same as the one before it: hidden, and the slider steps over it.
   merged?: number;
   ticks?: readonly { shown: number; total: number }[];

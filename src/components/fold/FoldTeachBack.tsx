@@ -3,6 +3,7 @@ import { Mic, Square } from "lucide-react";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { speechText } from "../../editor/markdown";
 import { t } from "../../i18n";
+import { submitKept, useKept } from "../../kept-drafts";
 import { teachBackSections, type TeachBackGrade } from "./recall";
 import { stopLabel } from "./stops";
 import { useFoldDictation } from "./useFoldDictation";
@@ -11,9 +12,10 @@ const answerLimit = 4000;
 // Display only: the grader gets the Markdown source.
 const plain = (text: string) => speechText(text) || text;
 
-export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; title: string }) {
+export function FoldTeachBack({ memory, ladder, title }: { memory: string; ladder: FoldDocumentLadder; title: string }) {
   const sections = useMemo(() => teachBackSections(ladder, title), [ladder, title]);
-  const [topic, setTopic] = useState(0), [answer, setAnswer] = useState("");
+  const [chosen, setTopic] = useKept(`${memory}\nfold:teach-topic`, 0), [answer, setAnswer] = useKept(`${memory}\nfold:teach`, "");
+  const topic = chosen < sections.length ? chosen : 0;
   const [result, setResult] = useState<TeachBackGrade>(), [error, setError] = useState(""), [checking, setChecking] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null), report = useRef<HTMLHeadingElement>(null), worker = useRef<Worker>(null);
   const voice = useFoldDictation(input, text => setAnswer(current => [current.trim(), text].filter(Boolean).join(" ").slice(0, answerLimit)), setError, true);
@@ -37,7 +39,7 @@ export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; t
       setChecking(false);
       return true;
     };
-    job.onmessage = ({ data }: MessageEvent<TeachBackGrade>) => { if (finish()) setResult(data); };
+    job.onmessage = ({ data }: MessageEvent<TeachBackGrade>) => { if (finish()) { setResult(data); submitKept(`${memory}\nfold:teach`); } };
     job.onerror = () => { if (finish()) { setError(t("Tutor could not check this explanation. Try again.")); input.current?.focus(); } };
     job.postMessage({ reference: section.facts, answer: answer.trim() });
   }
@@ -67,9 +69,9 @@ export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; t
       {answer.length === answerLimit && !result && <p role="status">{t("Explanation limit reached ({{countLabel}} characters).", { countLabel: answerLimit })}</p>}
       {!result && <div className="exam-actions">
         <button type="button" disabled={checking} aria-disabled={!voice.ready || voice.phase === "starting" || voice.phase === "transcribing" || undefined}
-          aria-description={voice.ready ? undefined : t("Set OMARKIE_STT to use voice.")}
-          title={voice.ready ? t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer") : `${t("Speak your answer")}: ${t("Set OMARKIE_STT to use voice.")}`}
-          onClick={() => { if (voice.ready) void voice.toggle(); else setError(t("Set OMARKIE_STT to use voice.")); }}>
+          aria-description={voice.ready ? undefined : t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")}
+          title={voice.ready ? t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer") : `${t("Speak your answer")}: ${t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")}`}
+          onClick={() => { if (voice.ready) void voice.toggle(); else setError(t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")); }}>
           {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
           {t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
         </button>

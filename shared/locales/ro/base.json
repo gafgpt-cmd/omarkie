@@ -245,6 +245,7 @@
   "Edit proposal": "Propunere de modificare",
   "Editor columns": "Coloanele editorului",
   "Editor width slider": "Controlul lățimii editorului",
+  "Toolbar transparency": "Transparența barelor de instrumente",
   "Element": "Element",
   "Element actions": "Acțiuni pentru element",
   "Embed": "Încorporat",
@@ -2107,5 +2108,7 @@
   "，{{count}} 个文件或子目录因大小或读取问题跳过": ", {{count}} de fișiere sau subdosare omise din cauza dimensiunii sau a erorilor de citire",
   "，{{count}} 个文件或子目录因大小或读取问题跳过_few": ", {{count}} fișiere sau subdosare omise din cauza dimensiunii sau a erorilor de citire",
   "，{{count}} 个文件或子目录因大小或读取问题跳过_one": ", {{count}} fișier sau subdosar omis din cauza dimensiunii sau a erorilor de citire",
-  "，{{count}} 个文件或子目录因大小或读取问题跳过_other": ", {{count}} de fișiere sau subdosare omise din cauza dimensiunii sau a erorilor de citire"
+  "，{{count}} 个文件或子目录因大小或读取问题跳过_other": ", {{count}} de fișiere sau subdosare omise din cauza dimensiunii sau a erorilor de citire",
+  "No matching commands.": "Nicio comandă potrivită.",
+  "A file in the trash is restored from the system trash.": "Un fișier trimis la coșul de gunoi se restaurează din coșul sistemului."
 }

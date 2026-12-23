@@ -6,5 +6,6 @@
   "Could not copy connection instructions.": "Could not copy connection instructions.",
   "The local agent is unavailable. This bubble stays a local comment.": "The local agent is unavailable. This bubble stays a local comment.",
   "Send: {{action}}": "Send: {{action}}",
-  "Before the first heading": "Before the first heading"
+  "Before the first heading": "Before the first heading",
+  "{{agent}} starts when you ask a question.": "{{agent}} starts when you ask a question."
 }

@@ -56,7 +56,7 @@ async function focusOn(page, id) {
   await landed(page);
 }
 
-const { app, page, errors, t } = await launch("en", { "ward.md": `${ward}\n\nSee [reference](#explode-focus-target) and [[ward]] for context.\n` });
+const { app, page, errors, t, folder } = await launch("en", { "ward.md": `${ward}\n\nSee [reference](#explode-focus-target) and [[handover]] for context, then [pitfalls](#pitfalls) or [web](https://example.invalid/guide).\n\nRenal note[^1].\n\n[^1]: Check renal function daily.\n`, "handover.md": "# Night handover\n" });
 try {
   await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));
   await page.reload();
@@ -97,6 +97,13 @@ try {
   // Docked by kind: practice right of the page, reference left.
   const sides = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".explode-artefact:not([data-explode-kind=highlight])")].map(element => [element.closest(".react-flow__node").dataset.id, element.dataset.side])));
   assert.deepEqual(sides, { "a:ink-1:0": "left", "a:sticky-1": "right", "a:card-1": "right", "a:clip-1": "left" });
+  // Cards and ink show what they hold; a footnote's words are a part too.
+  const dose = node(page, "a:card-1");
+  await expect(dose).toContainText("Dose");
+  await expect(dose).toContainText("Starting IV furosemide dose?");
+  await expect(dose).toContainText("40 mg");
+  await expect.poll(() => node(page, "a:ink-1:0").locator("img.explode-ink").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator(".explode-part", { hasText: "Check renal function daily." })).toHaveCount(1);
   // The highlight docks left in its own colour: the yellow preset the reading layer paints.
   const highlight = page.locator(".explode-artefact[data-explode-kind=highlight]");
   await expect(highlight).toHaveAttribute("data-side", "left");
@@ -301,6 +308,13 @@ try {
   await page.keyboard.press("Escape");
   await expect(view(page)).toHaveCount(0);
 
+  // X closes what X opened.
+  await page.locator(".document-editor:not([hidden]) .rich-scroller:not([hidden])").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("x");
+  await expect(view(page)).toHaveAttribute("data-ready", "true");
+  await page.keyboard.press("x");
+  await expect(view(page)).toHaveCount(0);
+
   // Reduced motion: the camera jumps straight to each frame.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
@@ -314,6 +328,60 @@ try {
   // The bar's close button returns to the page too.
   await page.locator(".explode-bar").getByRole("button", { name: t("Back to the page") }).click();
   await expect(view(page)).toHaveCount(0);
+
+  // The free board holds the card's words and the drawing, never a kind's name.
+  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await expect(view(page)).toHaveAttribute("data-ready", "true");
+  await page.locator("[data-explode-board]").click();
+  const cards = () => readFile(path.join(folder, "ward.canvas"), "utf8").then(text => JSON.parse(text).nodes).catch(() => []);
+  await expect.poll(async () => (await cards()).some(card => card.type === "file" && /\.svg$/.test(card.file))).toBe(true);
+  const written = (await cards()).map(card => card.text);
+  assert.ok(written.includes("Dose\n\nStarting IV furosemide dose?\n\n40 mg"), JSON.stringify(written));
+  assert.ok(!written.includes("ink"), "no card reads as the name of its kind");
+  await page.getByRole("button", { name: t("Close board"), exact: true }).click();
+
+  // Links open as they do in the note, with Ctrl or Cmd and a click; a drag over one, or a plain click, opens nothing.
+  await app.evaluate(({ dialog, shell }) => {
+    globalThis.explodeOpened = [];
+    dialog.showMessageBox = async () => ({ response: 1 });
+    shell.openExternal = async url => { globalThis.explodeOpened.push(url); };
+  });
+  const followed = () => app.evaluate(() => globalThis.explodeOpened);
+  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await expect(view(page)).toHaveAttribute("data-ready", "true");
+  const home = async () => { await view(page).focus(); await page.keyboard.press("Home"); await landed(page); };
+  await home();
+  const web = page.locator('.explode-part-body a[href^="https:"]').first();
+  await web.click();
+  await landed(page);
+  await home();
+  const spot = await web.boundingBox();
+  await page.keyboard.down("Control");
+  await page.mouse.move(spot.x + 2, spot.y + spot.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(spot.x + spot.width - 2, spot.y + spot.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up("Control");
+  assert.deepEqual(await followed(), [], "a plain click or a drag opens a link");
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await web.click({ modifiers: ["Control"] });
+  await expect.poll(followed).toEqual(["https://example.invalid/guide"]);
+  await expect(view(page)).toBeVisible();
+  await home();
+  await page.locator('.explode-part-body a[href="#pitfalls"]').first().click({ modifiers: ["Control"] });
+  const pitfalls = await page.locator(".explode-view .react-flow__node", { has: page.getByRole("heading", { name: "Pitfalls" }) }).getAttribute("data-id");
+  await expect(view(page)).toHaveAttribute("data-focus", pitfalls);
+  await home();
+  await page.locator('.explode-part-body a[href^="omarkie-wiki:"]').first().click({ modifiers: ["Control"] });
+  await expect(view(page)).toHaveCount(0);
+  await expect(rich(page)).toContainText("Night handover");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // An empty note says so.
+  await page.keyboard.press("Control+n");
+  await expect(rich(page)).toContainText("Untitled");
+  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await expect(view(page)).toContainText(t("Nothing to explode yet"));
   assert.deepEqual(errors, []);
 } finally { await closeElectron(app); }
 console.log(`explode: ok (shots in ${evidence})`);

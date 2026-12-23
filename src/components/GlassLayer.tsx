@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect
 import { createPortal } from "react-dom";
 import interact from "interactjs";
 import { ArrowDownToLine, ArrowUpRight, AudioLines, BookOpenCheck, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, Magnet, MessageCircle, MessageSquarePlus, Mic, MonitorUp, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Video, Wand2 } from "lucide-react";
-import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
+import { labelDefaults, magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import { youtubeId } from "../../shared/youtube.mjs";
 import type { PageElement } from "../../shared/element-model.mjs";
@@ -16,7 +16,7 @@ import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
 import { registerLayerRow } from "../glass/layer-rows";
 import { newStudyRun, registerStudyUp, type StudyUpRequest, type StudyUpResult } from "../glass/study-up";
 import { modifierFor } from "../glass/modifiers";
-import { draftRows, gapRows, type DraftRow, type GapRow } from "../../shared/glass-draft.mjs";
+import { draftRows, gapRows, spreadNotes, type DraftRow, type GapRow } from "../../shared/glass-draft.mjs";
 import { DraftMarks, DraftTray, GapSheet } from "./GlassDrafts";
 import BubbleLayer from "./BubbleLayer";
 import ArrowOverlay, { arrowStyleInfo, type Hit } from "./ArrowOverlay";
@@ -50,6 +50,7 @@ import { labelCue, labelFieldsOf, labelFromMagnet, labelPoint, newLabelId, type 
 import type { SrsGrade, StudyState } from "../glass/srs-model";
 import GlassImageFrame from "./GlassImage";
 import { ClipView, CutoutView, ExtraPageView } from "./GlassClippings";
+import { heldText, holdText, OverLimit, useHeld } from "./GlassHeld";
 import { PinView } from "./GlassPins";
 import { pinGeometry, type PinGeometry } from "../glass/pin-model";
 import {
@@ -69,10 +70,10 @@ import FloatingBlocks from "./FloatingBlocks";
 import { glassTilesEvent, newTileId, plainTile, readGlassTiles, tileAt, tileBand, tileBoxes, tileFields, tileFromMagnet, writeGlassTiles, type TileBox, type TileMark, type TileRect } from "../glass/tile-model";
 import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, type StickerMark } from "../glass/sticker-model";
 import { arrowDefaults, arrowFields, arrowFromMagnet, fractionIn, routeArrows, snapSpot, type ArrowEndContext, type ArrowMark, type ArrowRoute, type EndMark } from "../glass/arrow-model";
-import { glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
+import { glassLayerNames, glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
 import { magnetsAt } from "../../shared/glass-scrub.mjs";
 import { glassStepName } from "../history-names";
-import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
+import { activeGlassLayer, glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { wordAt, wordRect } from "../glass/arrow-words";
@@ -156,6 +157,7 @@ interface VoiceRun {
   segments: { startMs: number; endMs: number; text: string }[];
   marks: { atMs: number; label?: string }[];
   pending: number;
+  noPicture?: boolean;
   elapsed?: number;
 }
 interface MergePreview {
@@ -207,7 +209,13 @@ async function requestGlass(request: Record<string, unknown>): Promise<GlassRepl
   return reply.value ?? {};
 }
 
-const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+// Failures stay on screen longer than confirmations, so they can be read.
+const failures = new Set<string>();
+const message = (error: unknown) => {
+  const text = error instanceof Error ? error.message : String(error);
+  failures.add(text);
+  return text;
+};
 // The page media a Timeline follows: an audio or video file, or a YouTube embed's address.
 // An embed is a YouTube iframe, or its placeholder while the page blocks remote media (Learning mode).
 const isEmbed = (media: HTMLElement) => media.tagName === "IFRAME" || media.dataset.remoteEmbed !== undefined;
@@ -341,16 +349,17 @@ function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, 
   onText(text: string): void; onFold(folded: boolean): void; onColor(color: StickyNote["color"]): void; onDelete(): void;
   onMerge(): void; onJump?(): void; onBoard?(): void; onNudge(dx: number, dy: number): void; onLayer(layer: string): void;
 }) {
-  const [draft, setDraft] = useState(note.text);
-  const committed = useRef(note.text), latest = useRef(note.text), text = useRef<HTMLTextAreaElement>(null);
+  const [draft, setDraft] = useState(() => heldText(note.id) ?? note.text);
+  const committed = useRef(note.text), latest = useRef(draft), text = useRef<HTMLTextAreaElement>(null);
   const writeText = useRef(onText);
   useLayoutEffect(() => { writeText.current = onText; latest.current = draft; }, [onText, draft]);
   const flush = useCallback(() => {
-    if (latest.current === committed.current) return;
+    if (latest.current === committed.current || latest.current.length > stickyDefaults.textLimit) return;
     committed.current = latest.current;
     writeText.current(latest.current);
   }, []);
   useEffect(() => flush, [flush]);
+  useEffect(() => { holdText(note.id, draft.length > stickyDefaults.textLimit ? draft : null); }, [note.id, draft]);
   useEffect(() => {
     if (draft === committed.current) return;
     const timer = setTimeout(flush, 400);
@@ -381,9 +390,10 @@ function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, 
     {note.folded ? <button type="button" className="glass-note-dot" aria-label={t("Unfold note")} title={t("Unfold note")} onClick={() => onFold(false)} /> : <>
       <span className="glass-note-head" aria-hidden="true" />
       <span className="glass-note-mark" aria-hidden="true" />
-      <textarea ref={text} className="glass-note-text" aria-label={t("Sticky note text")} value={draft} maxLength={stickyDefaults.textLimit} placeholder={t("Write a note")}
+      <textarea ref={text} className="glass-note-text" aria-label={t("Sticky note text")} value={draft} placeholder={t("Write a note")}
         onChange={event => setDraft(event.target.value)} onBlur={flush} onFocus={() => onEdit(true)}
         onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); } }} />
+      <OverLimit text={draft} limit={stickyDefaults.textLimit} />
       <div className="glass-note-tools" role="group" aria-label={t("Sticky note")}>
         {stickyColors.map(colour => <button type="button" key={colour} className="glass-note-colour" data-colour={colour}
           aria-label={t("{{color}} note", { color: t(colour) })} aria-pressed={note.color === colour} onClick={() => onColor(colour)} />)}
@@ -547,7 +557,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   };
   const nearestAt = (point: { x: number; y: number }) => nearestBlock(blocks.current, point, block => tileShift.current.get(block.line));
   const [voice, setVoice] = useState<Pick<VoiceInfo, "configured" | "valid" | "key" | "language" | "notes">>({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto", notes: [] });
-  const voiceSetup = t("Set OMARKIE_STT to use voice."), ocrSetup = t("Set OMARKIE_OCR to read ink.");
+  const voiceSetup = t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model."),
+    ocrSetup = t("Reading ink needs a text recognition program, and none is set up on this computer.");
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
   const voiceStarting = useRef(false);
@@ -561,7 +572,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const [traceColor, setTraceColor] = useState(inkDefaults("pen").color);
   const [traceSize, setTraceSize] = useState(inkDefaults("pen").size);
   const [labelMode, setLabelMode] = useState(false);
-  const [labelText, setLabelText] = useState("");
+  const [labelText, setLabelText] = useHeld("sheet-label", labelDefaults.textLimit);
   const [measureMode, setMeasureMode] = useState<MeasureMode | undefined>();
   const [calibration, setCalibration] = useState<{ image: string; line: [Point2, Point2]; frame: [number, number] } | undefined>();
   const [compareOpen, setCompareOpen] = useState(false);
@@ -585,6 +596,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   useLayoutEffect(() => { toolRef.current = tool; }, [tool]);
   if (tool === "ink" && note && inkNote !== note) setInkNote(note);
   const [stickerChoice, setStickerChoice] = useState<string>(stickerIds[0]);
+  // A sticker picked with the pointer moves its sheet out of the way: the paragraph it is for may lie underneath.
+  const [stickersTucked, setStickersTucked] = useState(false);
+  if (stickersTucked && tool !== "sticker") setStickersTucked(false);
   const [customImage, setCustomImage] = useState<string>();
   const [arrowStyle, setArrowStyle] = useState<ArrowStyle>(arrowDefaults.style);
   const [arrowColor, setArrowColor] = useState<ArrowColor>(arrowDefaults.color);
@@ -655,10 +669,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const placesRef = useRef<Record<string, GlassPlacement>>({});
   const fileInput = useRef<HTMLInputElement>(null);
   const trayElement = useRef<HTMLDivElement | null>(null);
-  const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool });
+  const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool, drafts });
+  // How far a draft sticky is drawn from its stored spot, so a drag or a nudge starts where it is seen.
+  const spread = useRef(new Map<string, { x: number; y: number }>());
   const shownBlocks = useRef<GlassBlock[]>([]);
   const fingerprint = useRef(""), mounted = useRef(false), ready = useRef(false), loaded = useRef(!note), loadedNote = useRef<string | undefined>(undefined), dragging = useRef(false);
-  useLayoutEffect(() => { latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool }; });
+  useLayoutEffect(() => { latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool, drafts }; });
   // A write clears the gesture chip only when it was issued after the chip appeared, outside the chip's group.
   const glassCall = useCallback(async (request: Record<string, unknown>, chipAtStart = chipGroup.current) => {
     const value = await requestGlass({ ...request, vault });
@@ -927,6 +943,26 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     }
     // GS-08: a narrower window draws every mark inside the surface; the journal keeps the saved spot.
     for (const place of Object.values(places)) if (place.status === "resolved") place.x = insideSurface(place.x, place.width, frame.width);
+    spread.current = new Map();
+    const proposed = new Set(latest.current.drafts.map(row => row.id));
+    if (proposed.size) {
+      // Only drafts still where they were proposed move: one the reader dragged or nudged stays put.
+      const loose: Parameters<typeof spreadNotes>[0][number][] = [], taken: Parameters<typeof spreadNotes>[1][number][] = [];
+      for (const sticky of latest.current.magnets) {
+        const place = places[sticky.id];
+        if (place?.status !== "resolved") continue;
+        const size = sticky.folded ? { w: stickyDefaults.folded, h: stickyDefaults.folded } : { w: place.width, h: place.height };
+        const rect = proposed.has(sticky.id) && (sticky.x === 560 || sticky.x === 0) && sticky.y % 120 === 0 ? rectOf(lineOf(sticky)) : undefined;
+        if (rect) loose.push({ id: sticky.id, x: place.x, y: place.y, ...size, cited: { x: rect.left - frame.left, y: rect.top - frame.top, w: rect.width, h: rect.height } });
+        else taken.push({ x: place.x, y: place.y, ...size });
+      }
+      for (const [id, spot] of spreadNotes(loose, taken, frame.width, rtl)) {
+        const place = places[id];
+        if (place.status !== "resolved") continue;
+        spread.current.set(id, { x: (spot.x - place.x) * (rtl ? -1 : 1), y: spot.y - place.y });
+        place.x = spot.x; place.y = spot.y;
+      }
+    }
     dropSpacers(flowing);
     placesRef.current = places;
     let routed: { routes: ArrowRoute[]; orphans: string[] } = { routes: [], orphans: [] };
@@ -1018,6 +1054,25 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     });
   }, [glassCall, scope]);
 
+  // Adding to a layer that does not show would look like nothing happened, so it shows again first.
+  const revealLayer = useCallback((id: string, historyGroup?: string) => {
+    const path = latest.current.note;
+    const { note: shownScope, layers: states, stack, solo } = readGlassLayers();
+    const state = shownScope === scope ? states[id] : undefined;
+    if (!path || !scope || !state) return;
+    const alone = !!solo && solo !== id;
+    const patch = { ...(state.visible ? {} : { visible: true }), ...(state.opacity ? {} : { opacity: 100 }) };
+    if (!alone && !Object.keys(patch).length) return;
+    if (alone) soloGlassLayer(scope, undefined);
+    if (Object.keys(patch).length) {
+      patchGlassLayer(scope, id, patch);
+      void queueGlassWrite(scope, () => glassCall({ note: path, action: "layer", layer: id, ...patch, historyGroup })).catch(error => setNotice(message(error)));
+    }
+    const standard = (glassLayerNames as Record<string, string>)[id];
+    const name = stack.find(entry => entry.id === id)?.name;
+    setNotice(t("{{layer}} layer shown again.", { layer: standard && (!name || name === standard) ? t(standard) : name ?? id }));
+  }, [glassCall, scope]);
+
   // One write at a time, in the order the hand made them: a fresh note must exist before its text lands.
   const pendingWrites = useRef(0);
   const send = useCallback((request: Record<string, unknown>) => {
@@ -1032,8 +1087,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       const home = glassLayerOf(String(fields.kind ?? ""));
       if (home && home !== "ink") mutation.fields = { ...fields, layer: active };
     }
-    const group = request.historyGroup ?? historyGroup.current;
+    const added = request.action === "add" ? mutation.fields as Record<string, unknown> | undefined : undefined;
+    const target = added ? manualLayerId(added.layer) ? String(added.layer) : glassLayerOf(String(added.kind ?? ""))
+      : request.action === "voice-memo" || (request.action === "board" && request.mode === "add") ? "media" : null;
+    // Showing the layer and adding to it are one step, so one Undo takes both back.
+    const group = (request.historyGroup ?? historyGroup.current ?? (target ? crypto.randomUUID() : undefined)) as string | undefined;
     if (group) mutation.historyGroup = group;
+    if (target) revealLayer(target, group);
     const chipAtSend = chipGroup.current;
     pendingWrites.current += 1;
     setSaved("saving");
@@ -1053,7 +1113,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         return undefined;
       }
     });
-  }, [acceptHistory, glassCall, recount, scope, setNotice]);
+  }, [acceptHistory, glassCall, recount, revealLayer, scope, setNotice]);
 
   const loadSeq = useRef(0);
   // One mapping from stored magnets to the live layers; the scrub replays the same shapes
@@ -1299,7 +1359,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [scroller, root, measure]);
 
   const showingArrows = arrows.length > 0 || tool === "arrow" || labels.length > 0 || tool === "label";
-  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, quotes, tilesOn, tool, showingArrows, measure]);
+  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, quotes, tilesOn, tool, showingArrows, drafts, measure]);
 
   // The visible band in content coordinates: it changes with scroll, not with layout, and both the
   // arrow jump chip and the mount window read it.
@@ -1338,7 +1398,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(""), 3_000);
+    const timer = setTimeout(() => setNotice(""), failures.has(notice) ? 10_000 : 3_000);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -1579,7 +1639,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const markElement = (target: Element) => ((downSource ?? target).closest?.(".glass-note, .glass-sticker, .glass-clip, .glass-extra-page, .glass-cutout") ?? target) as HTMLElement;
     const findMark = (id: string) => {
       const sticky = latest.current.magnets.find(item => item.id === id);
-      if (sticky) return { kind: "sticky" as const, x: sticky.x, y: sticky.y, w: sticky.w, h: sticky.h };
+      if (sticky) return { kind: "sticky" as const, x: sticky.x + (spread.current.get(id)?.x ?? 0), y: sticky.y + (spread.current.get(id)?.y ?? 0), w: sticky.w, h: sticky.h };
       const sticker = latest.current.stickers.find(item => item.id === id);
       if (sticker) return { kind: "sticker" as const, x: sticker.x, y: sticker.y, w: sticker.w, h: sticker.h };
       const clip = latest.current.clips.find(item => item.id === id);
@@ -1794,6 +1854,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         id: newStickyId(), text: request.text.slice(0, stickyDefaults.textLimit), color: stickyColors[0], anchor: anchorOf(block),
         x: 24, y: 0, w: stickyDefaults.w, h: stickyDefaults.h, folded: false, board: { file: request.board, card: request.card },
       };
+      if (request.text.length > stickyDefaults.textLimit) holdText(stickie.id, request.text);
       setMagnets(current => [...current, stickie]);
       setSelected(stickie.id);
       setNotice("Pinned to the note. Undo takes it off.");
@@ -1840,7 +1901,10 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const next: VoiceRun = { id: crypto.randomUUID(), mode, phase: "recording", block,
       offset: offsetOf(block, point, rtlNow()), segments: [], marks: [], pending: 0 };
     const kind = lectureKind;
-    const capture = mode === "lecture" ? new LectureRecorder(utterance => queueUtterance(next.id, utterance), kind) : new VoiceRecorder();
+    const capture = mode === "lecture" ? new LectureRecorder(utterance => queueUtterance(next.id, utterance), kind, () => {
+      const current = runRef.current;
+      if (current?.id === next.id) setVoiceRun({ ...current, noPicture: true });
+    }) : new VoiceRecorder();
     voiceStarting.current = true;
     try { await capture.start(); }
     catch (failure) { capture.cancel(); if (alive.current) setNotice((failure as Error).message); return; }
@@ -1937,7 +2001,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     capture.recorder.drop();
     if (runRef.current?.id !== current.id) return;
     setVoiceRun(undefined); leaveVoiceTool();
-    setNotice(value?.note ? t("Saved {{note}}", { note: String(value.note) }) : t("The lecture was not saved."));
+    const saved = !audio ? "Saved {{note}} with the words only: no recording could be kept."
+      : capture.recorder.soundOnly ? "Saved {{note}} with sound only: no picture arrived." : "Saved {{note}}";
+    setNotice(value?.note ? t(saved, { note: String(value.note) }) : t("The lecture was not saved."));
     // OM-164: the recording also lands as a Timeline at the paragraph it started on, its sections read from the new note
     // saved beside this one.
     if (!value?.audio || !documentId) return;
@@ -1945,7 +2011,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const found = await mediaCues(src);
     // The same paragraph by element, not by line: lines above it may have moved while recording.
     const block = blocks.current.find(item => !!item.element && item.element === done.block.element) ?? done.block;
-    await addTimeline({ src, title: String(value.title ?? "Lecture"), media: capture.kind === "audio" ? "audio" : "video", duration: 0,
+    await addTimeline({ src, title: String(value.title ?? "Lecture"), media: capture.kind === "audio" || capture.recorder.soundOnly ? "audio" : "video", duration: 0,
       transcript: found?.transcript ?? [], sections: found?.sections ?? [] }, block);
   }
 
@@ -2393,20 +2459,22 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [send]);
 
   const removeTimeline = useCallback((id: string) => {
+    if (lockedLayer("timeline")) { setNotice("Media layer is locked."); return; }
     setTimelines(current => current.filter(item => item.id !== id));
     setTimestamps(current => current.filter(item => item.timeline !== id));
     void send({ action: "delete", magnet: id });
   }, [send]);
 
   const chooseInk = useCallback((next: InkTool | "eraser") => {
-    setTool("ink");
-    setInkTool(next);
     setOpenTrash(false);
     setNotice("");
+    if (tool === "ink" && inkTool === next) { setTool("select"); return; }
+    setTool("ink");
+    setInkTool(next);
     if (next === "eraser") return;
     setInkSize(current => inkWidths[next].includes(current) ? current : inkDefaults(next).size);
     setInkColor(current => inkColors[next].includes(current) ? current : inkDefaults(next).color);
-  }, [setNotice]);
+  }, [inkTool, setNotice, tool]);
 
 
   const stickyCascade = useRef(0);
@@ -2563,6 +2631,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       delete mark.sticker;
     } else mark.sticker = stickerChoice;
     setStickers(current => [...current, mark]);
+    setStickersTucked(false);
     setSelected(mark.id);
     setSelectedArrow(undefined);
     void send({ action: "add", magnet: mark.id, fields: stickerFields(mark) });
@@ -2679,14 +2748,22 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       : images.some(item => item.id === id) ? "image" : clips.some(item => item.id === id) ? "clip"
       : extraPages.some(item => item.id === id) ? "extra-page" : cutouts.some(item => item.id === id) ? "cutout"
       : voices.some(item => item.id === id) ? "voice" : comments.some(item => item.id === id) ? "comment"
-      : quotes.find(item => item.id === id)?.kind;
+      : compares.some(item => item.id === id) ? "image" : quotes.find(item => item.id === id)?.kind;
     if (kind && lockedLayer(kind)) { setNotice("That layer is locked."); return; }
+    // A label goes with its picture, so it is locked whenever that picture's layer is.
+    const label = labels.find(item => item.id === id);
+    if (label?.target.kind === "magnet") {
+      const { members, layers: states } = readGlassLayers();
+      const moved = states[members[label.target.magnet]];
+      if (moved ? moved.locked : lockedLayer("image")) { setNotice("That layer is locked."); return; }
+    }
+    if (images.find(item => item.id === id)?.locked) { setNotice("That picture is locked. Unlock it to delete it."); return; }
     const key = CSS.escape(id);
     const held = document.activeElement?.closest(`[data-magnet="${key}"], [data-arrow="${key}"], [data-bubble="${key}"], [data-bubble-panel="${key}"], [data-glass-orphan="${key}"], [data-glass-orphan-arrow="${key}"]`);
     forget(id);
     if (held) focusTray();
     void send({ action: "delete", magnet: id });
-  }, [arrows, cards, clips, comments, cutouts, extraPages, forget, images, magnets, quotes, send, stickers, voices]);
+  }, [arrows, cards, clips, comments, compares, cutouts, extraPages, forget, images, labels, magnets, quotes, send, stickers, voices]);
   const toggleCover = useCallback((id: string, revealed: boolean) => {
     if (lockedLayer("cover")) { setNotice("That layer is locked."); return; }
     setQuotes(current => current.map(item => item.id === id ? { ...item, revealed } : item));
@@ -3415,7 +3492,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (target?.closest("input, textarea, [contenteditable='true'], .cm-content")) return;
+      if (target?.closest("input:not([type='range'], [type='checkbox'], [type='radio']), textarea, [contenteditable='true'], .cm-content")) return;
       if (event.key === "?") { event.preventDefault(); window.dispatchEvent(new CustomEvent(helpOpenEvent, { detail: glassToolTopic(toolRef.current) })); }
       else if (event.key === "n" || event.key === "N") { event.preventDefault(); createAtCenter(); }
       else if (event.key === "p" || event.key === "P") { event.preventDefault(); chooseInk("pen"); }
@@ -3430,6 +3507,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         setEditing(undefined);
         setOpenTrash(false);
         setChip(null);
+        setNotice("");
         setTool(current => current === "ink" || current === "cutout" || !hadSelection ? "select" : current);
       }
       else if ((event.key === "Delete" || event.key === "Backspace") && selectedArrow) { event.preventDefault(); removeMark(selectedArrow); }
@@ -3483,6 +3561,14 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   useDialogFocus(mergeBox, !!mergeOpen, () => { setMergeOpen(undefined); setMergeStale(undefined); },
     { modal: true, fallback: () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]') });
   useDialogFocus(trashBox, openTrash, () => setOpenTrash(false), { fallback: () => document.querySelector<HTMLElement>("[data-glass-trash]") });
+  useEffect(() => {
+    if (!openTrash) return;
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Element && !trashBox.current?.contains(event.target) && !event.target.closest("[data-glass-trash]")) setOpenTrash(false);
+    };
+    window.addEventListener("pointerdown", outside, true);
+    return () => window.removeEventListener("pointerdown", outside, true);
+  }, [openTrash]);
   const scrubBox = useRef<HTMLDivElement>(null), boardBox = useRef<HTMLElement>(null);
   useDialogFocus(scrubBox, !!scrub, returnToNow,
     { fallback: () => document.querySelector<HTMLElement>("[data-glass-scrub-open]") });
@@ -3497,6 +3583,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       const [start, end] = getComputedStyle(document.body).direction === "rtl" ? [window.innerWidth - box.right, window.innerWidth - box.left] : [box.left, box.right];
       style.setProperty("--glass-pane-start", `${Math.max(0, Math.round(start))}px`);
       style.setProperty("--glass-pane-end", `${Math.max(0, Math.round(end))}px`);
+      style.setProperty("--glass-pane-middle", `${Math.round((box.left + box.right) / 2)}px`);
+      style.setProperty("--glass-pane-width", `${Math.round(box.width)}px`);
       style.setProperty("--glass-pane-height", `${Math.max(0, Math.round(box.height))}px`);
       document.documentElement.toggleAttribute("data-glass-short-pane", box.height < 300);
     };
@@ -3510,6 +3598,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     return () => {
       sizes.disconnect(); layoutClasses?.disconnect(); window.removeEventListener("resize", publish);
       style.removeProperty("--glass-pane-start"); style.removeProperty("--glass-pane-end"); style.removeProperty("--glass-pane-height");
+      style.removeProperty("--glass-pane-middle"); style.removeProperty("--glass-pane-width");
       document.documentElement.removeAttribute("data-glass-short-pane");
     };
   }, [scroller]);
@@ -3594,7 +3683,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         sheets: image.sheets, activeSheet: image.activeSheet,
         traces: traces.filter(trace => trace.image === image.id), labels: sheetLabels.filter(label => label.image === image.id),
         measures: measures.filter(measure => measure.image === image.id), scale: image.scale,
-        sheetsOpen: !!sheetsOpen[image.id], tracing: tool === "trace", traceTool, traceColor, traceSize, labelMode, labelText: labelText.trim() || t("Label"),
+        sheetsOpen: !!sheetsOpen[image.id], tracing: tool === "trace", traceTool, traceColor, traceSize, labelMode, labelText: (labelText.length <= labelDefaults.textLimit && labelText.trim()) || t("Label"),
         measuring: tool === "measure" ? measureMode ?? null : null,
         onActiveSheet: id => patchImage(image.id, { activeSheet: id }, true),
         onTrace: fields => addTrace(fields), onLabel: fields => addSheetLabel(fields),
@@ -3793,7 +3882,15 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       trayW = Math.round(box.width);
       style.setProperty("--glass-tray-height", `${Math.round(box.height)}px`);
       style.setProperty("--glass-tray-width", `${trayW}px`);
+      // The character count and the corner buttons share the bottom edge: where the case would reach them it rides above.
+      let bottom = 14;
+      for (const element of document.querySelectorAll(".statusbar, .quick-actions .quick-group")) {
+        const side = element.getBoundingClientRect();
+        if (side.width && side.left < box.right + 4 && side.right > box.left - 4) bottom = Math.max(bottom, Math.ceil(window.innerHeight - side.top) + 4);
+      }
+      style.setProperty("--glass-tray-bottom", `${bottom}px`);
     } else {
+      style.removeProperty("--glass-tray-bottom");
       style.removeProperty("--glass-tray-height");
       style.removeProperty("--glass-tray-width");
     }
@@ -3830,6 +3927,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     }
     publishBottomLayout();
   }, [publishBottomLayout]);
+  // The case can move onto them, or they onto it, without the case itself changing size.
+  useLayoutEffect(() => {
+    const seen = new ResizeObserver(publishBottomLayout);
+    for (const element of [scroller, ...document.querySelectorAll(".statusbar, .quick-actions")]) seen.observe(element);
+    window.addEventListener("resize", publishBottomLayout);
+    return () => { seen.disconnect(); window.removeEventListener("resize", publishBottomLayout); };
+  }, [scroller, publishBottomLayout]);
   const measureTrash = useCallback((element: HTMLDivElement | null) => {
     trashBox.current = element;
     measurePopover(element);
@@ -3841,6 +3945,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     popoverObserver.current = null;
     document.documentElement.style.removeProperty("--glass-tray-height");
     document.documentElement.style.removeProperty("--glass-tray-width");
+    document.documentElement.style.removeProperty("--glass-tray-bottom");
     document.documentElement.style.removeProperty("--glass-popover-height");
     document.documentElement.style.removeProperty("--glass-selection-bottom-offset");
   }, []);
@@ -3861,11 +3966,15 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     };
     window.addEventListener("pointerup", up, true);
   };
-  const pickTool = (next: typeof tool) => { setTool(next); setOpenTrash(false); setNotice(""); if (next !== "ink") setChip(null); };
+  // A second press on the tool in hand puts it down.
+  const pickTool = (pressed: typeof tool, toggle = true) => {
+    const next = toggle && pressed === tool ? "select" : pressed;
+    setTool(next); setOpenTrash(false); setNotice(""); if (next !== "ink") setChip(null);
+  };
   const pickVoice = (next: "voice" | "memo" | "lecture", kind: LectureSource = "audio") => {
     if (!voice.configured) { setNotice(voiceSetupHint(voice)); return; }
     setLectureKind(kind);
-    pickTool(next);
+    pickTool(next, next !== "lecture" || kind === lectureKind);
   };
   const voiceTitle = (title: string) => voice.configured ? title : `${title}. ${voiceSetupHint(voice)}`;
   const transcriptTarget = timelines.find(item => item.id === selected) ?? (timelines.length === 1 ? timelines[0] : undefined);
@@ -3878,7 +3987,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       disabled: !voice.configured, title: voiceTitle(t("Lecture with screen: microphone and a screen or window you pick, saved as a video beside a new note")) },
     { id: "memo", label: t("Voice memo"), icon: <AudioLines size={14} aria-hidden="true" />, pressed: tool === "memo", disabled: !voice.configured,
       title: voiceTitle(t("Voice memo: audio plus transcript on the Media layer")) },
-    { id: "voice", label: t("Voice to note"), icon: <Mic size={14} aria-hidden="true" />, pressed: tool === "voice", disabled: !voice.configured,
+    { id: "voice", label: t("Voice to sticky"), icon: <Mic size={14} aria-hidden="true" />, pressed: tool === "voice", disabled: !voice.configured,
       title: voiceTitle(t("Voice: hold {{key}}, or click a paragraph", { key: voice.key })) },
     { id: "timeline", label: t("Timeline"), icon: <ListVideo size={14} aria-hidden="true" />, divider: true,
       title: t("Timeline: pin audio or video, link the transcript") },
@@ -3896,7 +4005,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     else if (id === "attach") void attachTimeline();
     else if (id === "transcript") { if (transcriptTarget) startTranscribe(transcriptTarget); else setNotice("Select a Timeline first."); }
   };
-  const tray = <div className="glass-tray" ref={measureTray} role="toolbar" aria-label={t("Pencil case")} aria-orientation="horizontal" data-glass-tray
+  const tray = <div className="glass-tray" ref={measureTray} role="toolbar" aria-label={t("Pencil case")} aria-orientation="horizontal" data-glass-tray onPointerEnter={() => setStickersTucked(false)}
     onKeyDown={toolbarKey} onFocusCapture={event => { if (event.target instanceof HTMLButtonElement) toolbarStop(event.currentTarget, event.target); }}>
     <button type="button" data-glass-tool="select" aria-pressed={tool === "select"} aria-label={t("Select")} title={t("Select, move, resize")} onClick={() => pickTool("select")}><MousePointer2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Select")}</span></button>
     <GlassMediaButton items={mediaItems} hint={voiceSetupHint(voice)} onPick={pickMedia} />
@@ -3909,7 +4018,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <button type="button" data-glass-tool="label" aria-pressed={tool === "label"} aria-label={t("Label")} title={t("Label: pin a name on a picture")} onClick={() => pickTool("label")}><Tag size={15} /></button>
     {([["voice", t("Voice to sticky"), t("Voice: hold {{key}}, or click a paragraph", { key: voice.key }), Mic],
       ["memo", t("Voice memo"), t("Voice memo: audio plus transcript on the Media layer"), AudioLines],
-      ["lecture", t("Lecture recording"), t("Lecture: transcribe a long session, save it as a new note"), FileAudio]] as const).map(([id, label, hint, Icon]) =>
+      ["lecture", t("Record lecture"), t("Lecture: transcribe a long session, save it as a new note"), FileAudio]] as const).map(([id, label, hint, Icon]) =>
       <button key={id} type="button" data-glass-tool={id} aria-pressed={tool === id} aria-label={label}
         aria-disabled={!voice.configured || undefined} aria-description={voice.configured ? undefined : voiceSetup}
         title={voice.configured ? hint : `${label}: ${voiceSetup}`}
@@ -3934,6 +4043,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <button type="button" data-glass-tool="trace" aria-pressed={tool === "trace"} aria-label={t("Tracing sheet")} title={t("Tracing sheets: draw over a picture")}
       onClick={() => {
         pickTool("trace");
+        if (tool === "trace") return;
         setMeasureMode(undefined);
         setTraceColor(inkDefaults(traceTool).color);
         setTraceSize(inkDefaults(traceTool).size);
@@ -4013,12 +4123,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <HelpButton topic={glassToolTopic(tool)} />
     <span className="glass-tray-status" data-glass-saved={saved} role="status">{statusLabel}</span>
   </div>;
-  const marksPalette = tool === "sticker" ? <div className="glass-palette glass-palette-stickers" ref={measurePopover} role="group" aria-label={t("Stickers")} data-glass-palette="sticker">
+  const marksPalette = tool === "sticker" ? <div className="glass-palette glass-palette-stickers" ref={measurePopover} role="group" aria-label={t("Stickers")} data-glass-palette="sticker" data-tucked={stickersTucked || undefined}>
     <p className="glass-palette-title">{t("Stickers")}</p>
     <div className="glass-palette-row glass-sticker-grid">
       {stickerIds.map(id => <button type="button" key={id} data-sticker={id} aria-pressed={stickerChoice === id}
         aria-label={t(stickerName({ sticker: id }))} title={t(stickerName({ sticker: id }))}
-        onClick={() => { setStickerChoice(id); setCustomImage(undefined); }}>
+        onClick={event => { setStickerChoice(id); setCustomImage(undefined); setStickersTucked(event.detail > 0); }}>
         <StickerArt id={id} label={t(stickerName({ sticker: id }))} />
       </button>)}
     </div>
@@ -4094,9 +4204,10 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       <span className="glass-tray-rule" aria-hidden="true" />
       <button type="button" data-trace-label-mode aria-pressed={labelMode} title={t("Click the picture to pin a label")}
         onClick={() => setLabelMode(current => !current)}>{t("Label")}</button>
-      <input className="glass-label-input" data-trace-label-text aria-label={t("Sheet label text")} placeholder={t("Label")} value={labelText} maxLength={200}
+      <input className="glass-label-input" data-trace-label-text aria-label={t("Sheet label text")} placeholder={t("Label")} value={labelText}
         onChange={event => setLabelText(event.target.value)} />
     </div>
+    <OverLimit text={labelText} limit={labelDefaults.textLimit} />
     <div className="glass-palette-row">
       {inkColors[traceTool].map(colour => <button type="button" key={colour} className="glass-palette-colour" data-trace-colour={colour}
         aria-label={t("Tracing ink {{color}}", { color: t(inkColourNames[colour]) })} title={t(inkColourNames[colour])} aria-pressed={traceColor === colour} style={{ background: colour }} onClick={() => setTraceColor(colour)} />)}
@@ -4115,19 +4226,20 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <p className="glass-palette-hint">{t("Set the scale once per picture, then measure. Units are never converted behind your back.")}</p>
   </div> : null;
   const voicePalette = (tool === "voice" || tool === "memo" || tool === "lecture") ? <div className="glass-palette glass-palette-voice" ref={measurePopover} data-voice-palette={tool} role="group" aria-label={t("Voice")}>
-    <strong>{t(tool === "memo" ? "Voice memo" : tool === "lecture" ? "Lecture" : "Voice to note")}</strong>
+    <strong>{t(tool === "memo" ? "Voice memo" : tool === "lecture" ? "Lecture" : "Voice to sticky")}</strong>
     <p className="glass-palette-hint">{t(tool === "memo"
       ? "Click a paragraph: audio stays on this machine in .omarkie/assets, its transcript is searchable."
       : tool === "lecture"
         ? "Start once. Every pause closes a sentence that is transcribed locally; Save writes one note with its audio and the marked moments."
         : "Click a paragraph, or hold {{key}}. A quick tap keeps recording until the next tap.", { key: voice.key })}</p>
     <p className="glass-palette-hint" data-voice-language>{t("Language: {{language}}", { language: voice.language === "auto" ? t("auto (ES/EN)") : voice.language })}</p>
-    {!voice.valid && <p className="glass-palette-hint" role="alert">{t("OMARKIE_STT is not readable. Check the setting value.")}</p>}
+    {!voice.valid && <p className="glass-palette-hint" role="alert">{t("Your own speech program cannot be read. Check how it was set up.")}</p>}
   </div> : null;
   const voicePill = run ? <div className="voice-pill" data-voice-pill={run.phase} data-voice-mode={run.mode} role="status">
     <Mic size={13} aria-hidden="true" />
     <span className="voice-pill-state">{t(run.phase === "recording" ? run.mode === "memo" ? "Memo" : run.mode === "lecture" ? "Lecture" : "Dictation" : run.phase === "saving" ? "Saving" : "Transcribing")}</span>
     {run.phase === "recording" && <time data-voice-clock>{timestampLabel(run.elapsed ?? 0)}</time>}
+    {run.noPicture && <span className="voice-pill-warning" role="alert">{t("No picture is arriving. Recording sound only.")}</span>}
     {run.mode === "lecture" && run.pending > 0 && <span className="voice-pill-pending" data-voice-pending={run.pending}
       title={t("Sentences still being transcribed")}>{run.pending}</span>}
     {run.mode === "lecture" && run.phase === "recording" && <button type="button" data-voice-mark onClick={markMoment}>{t("Mark")}{run.marks.length ? ` (${run.marks.length})` : ""}</button>}
@@ -4144,8 +4256,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <strong>{t("Glass trash")}</strong>
     {trash.length ? <ul>{trash.map(magnet => <li key={magnet.id}>
       <span>{magnetLabel(magnet)}</span>
-      <button type="button" data-glass-restore={magnet.id} onClick={() => void restore(magnet)}>{t("Undo")}</button>
+      <button type="button" data-glass-restore={magnet.id} onClick={() => void restore(magnet)}>{t("Restore")}</button>
     </li>)}</ul> : <p>{t("Nothing deleted.")}</p>}
+    <button type="button" data-glass-trash-close aria-label={t("Close")} title={t("Close")} onClick={() => setOpenTrash(false)}>×</button>
   </div>}{checkRows.length > 0 && <div className="glass-check" role="group" aria-label={t("Check placement")}>
     <header><strong>{t("{{count}} marks need a look", { count: checkRows.length })}</strong>
       <button type="button" data-glass-check-toggle aria-expanded={!checksCollapsed}
@@ -4298,8 +4411,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     </div>}
     {note && offscreen.length > 0 && <nav className="glass-sr-marks" aria-label={t("Glass magnets off screen")} data-glass-offscreen-list>
       <button type="button" data-glass-offscreen-toggle aria-expanded={offscreenOpen}
-        aria-label={`${offscreen.length} magnets off screen${offscreenOpen ? "" : "; open the list"}`}
-        onClick={() => setOffscreenOpen(open => !open)}>{offscreenOpen ? "Hide" : `${offscreen.length} off screen`}</button>
+        aria-label={t(offscreenOpen ? "{{count}} magnets off screen" : "{{count}} magnets off screen; open the list", { count: offscreen.length })}
+        onClick={() => setOffscreenOpen(open => !open)}>{offscreenOpen ? t("Hide") : t("{{count}} off screen", { count: offscreen.length })}</button>
       {offscreenOpen && offscreen.map(mark => <button key={mark.id} type="button" data-glass-offscreen={mark.id}
         onClick={() => { setSelected(mark.id); setFocusedMagnet(mark.id); }}>{plainMarkName(mark)}</button>)}
     </nav>}
@@ -4326,7 +4439,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       {(ink.length > 0 || tool === "ink" || (!!note && inkNote === note)) && <GlassInk
         editor={editor} root={root} note={note} tool={scrub ? null : tool === "ink" ? inkTool : null} color={inkColor} size={inkSize}
         magnets={ink} send={send} reloadInk={load} saved={saved} eraser={eraserMode} api={inkApi} onNotice={setNotice}
-        onStroke={onInkStroke} ocr={(ocrMode || inkSend) && !scrub} ocrMiss={inkSend ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={inkSend ? sendInk : ocrPick} locked={layers.ink.locked} />}
+        onStroke={onInkStroke} ocr={(ocrMode || inkSend) && !scrub} ocrMiss={inkSend ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={inkSend ? sendInk : ocrPick} locked={layers.ink.locked}
+        onStart={group => revealLayer("ink", group)} />}
       {(tool === "sticky" || tool === "card" || tool === "sticker" || tool === "clip" || tool === "extra-page" || tool === "label" || tool === "voice" || tool === "memo" || tool === "lecture") && note && <div className="glass-surface" data-glass-surface data-placement={tool} data-glass-layer="notes"
         onPointerDown={event => {
           if (event.button !== 0 || event.target !== event.currentTarget || dragging.current) return;
@@ -4362,7 +4476,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           onSelect={() => { setSelected(clip.id); setSelectedArrow(undefined); }}
           onText={text => patchClip(clip.id, { text })}
           onFold={() => patchClip(clip.id, { folded: !clip.folded })}
-          onStrokes={strokes => patchClip(clip.id, { strokes })}
+          onStrokes={strokes => patchClip(clip.id, { strokes })} onInkFull={() => setNotice("This page has no room for more ink. That stroke was not kept.")}
           onSave={() => void saveClip(clip.id)}
           onJump={() => jumpWithBack(clip.id, anchorLine(clip.anchor), clip.title || t("Clip"))}
           onDelete={() => removeMark(clip.id)} />; })}
@@ -4371,7 +4485,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           inkColor={sheetInkColors[1]} inkSize={inkSize}
           onSelect={() => { setSelected(page.id); setSelectedArrow(undefined); }}
           onText={text => patchPage(page.id, { text })}
-          onStrokes={strokes => patchPage(page.id, { strokes })}
+          onStrokes={strokes => patchPage(page.id, { strokes })} onInkFull={() => setNotice("This page has no room for more ink. That stroke was not kept.")}
           onJump={() => jumpWithBack(page.id, anchorLine(page.anchor), page.title || t("Extra page"))}
           onDelete={() => removeMark(page.id)} />; })}
       {cutouts.map(cutout => { const place = layout.places[cutout.id]; if (place?.status !== "resolved") return null;
@@ -4397,7 +4511,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         onColor={color => { setMagnets(current => current.map(item => item.id === stickie.id ? { ...item, color } : item)); void send({ action: "set", magnet: stickie.id, fields: { color } }); }}
         onNudge={(dx, dy) => {
           if (lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
-          const { x, y } = nudged(stickie, dx, dy);
+          const off = spread.current.get(stickie.id);
+          const { x, y } = nudged({ x: stickie.x + (off?.x ?? 0), y: stickie.y + (off?.y ?? 0) }, dx, dy);
           setMagnets(current => current.map(item => item.id === stickie.id ? { ...item, x, y } : item));
           void send({ action: "set", magnet: stickie.id, fields: { x, y } });
         }}
@@ -4658,5 +4773,5 @@ function endName(end: ArrowMark["from"], list: readonly PageElement[], ends: Arr
   const line = ends.line(end.anchor);
   const candidates = line === null ? [] : list.filter(element => element.blockLine === line);
   const element = candidates.find(item => item.id === end.element) ?? candidates[0];
-  return element ? `${elementKindName(element.kind)}: ${snippet(element.text)}` : "Page element";
+  return element ? `${elementKindName(element.kind)}: ${snippet(element.text)}` : t("Page element");
 }

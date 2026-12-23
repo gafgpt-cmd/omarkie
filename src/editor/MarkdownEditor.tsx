@@ -874,9 +874,9 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         onBlur={citationVault ? event => { if (!event.currentTarget.contains(event.relatedTarget)) picker.close(); } : undefined}
         onPointerDownCapture={citationVault ? event => { if (!(event.target as Element).closest(".emoji-completion")) picker.close(); } : undefined}
       >
-        {active && readyMode && preferences?.spellcheck && host.spelling && (
+        {active && readyMode && (window.desktop?.editRole || preferences?.spellcheck && host.spelling) && (
           <Suspense fallback={null}>
-            <SpellCheck key={readyMode} languages={(preferences.spellcheckLanguages ?? []).join()} readOnly={readOnly}
+            <SpellCheck key={readyMode} spelling={!!(preferences?.spellcheck && host.spelling)} languages={(preferences?.spellcheckLanguages ?? []).join()} readOnly={readOnly}
               snapshot={textSnapshot} surface={textSurface} apply={(text, range, replacement) => replaceText(text, range, replacement, "spelling-fix")} />
           </Suspense>
         )}

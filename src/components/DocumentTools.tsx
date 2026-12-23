@@ -55,13 +55,13 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
     });
     setSnapshot(value); return value;
   }
-  const loadIndex = useEffectEvent(() => run(scan));
+  const loadIndex = useEffectEvent(() => snapshot ? undefined : run(scan));
   useEffect(() => {
-    if (!["references", "backlinks", "graph"].includes(initial)) return;
+    if (!["references", "backlinks", "graph"].includes(tab)) return;
     let active = true;
     queueMicrotask(() => { if (active) void loadIndex(); });
     return () => { active = false; };
-  }, [initial]);
+  }, [tab]);
   const { highlight, subscript, superscript, emoji, inlineMath } = preferences;
   const index = useMemo(() => snapshot && referenceIndex(snapshot, { highlight, subscript, superscript, emoji, inlineMath }),
     [snapshot, highlight, subscript, superscript, emoji, inlineMath]);

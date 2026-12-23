@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Layers2 } from "lucide-react";
 import type { ReadingTarget } from "../../shared/reading-store.ts";
 import { t } from "../i18n";
+import { useDialogFocus } from "../glass/dialog-focus";
 import type { LiveTutor } from "./tutor-live";
 import "./glass-flatten.css";
 
@@ -30,6 +31,8 @@ export default function GlassFlatten({ note, vault, highlights, live, targetAt, 
   targetAt(line: number): ReadingTarget | undefined; reloadNote?(): void | Promise<unknown>;
   onFlattened(highlights: string[]): Promise<void>; onUndone(highlights: string[]): Promise<void>; close(): void;
 }) {
+  const root = useRef<HTMLDivElement>(null);
+  useDialogFocus(root, true, close, { modal: true });
   const [preview, setPreview] = useState<FlattenPreview>();
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false);
@@ -92,8 +95,7 @@ export default function GlassFlatten({ note, vault, highlights, live, targetAt, 
   }
   const toggle = (id: string) => setPicked(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
-  return <div className="glass-merge-dialog glass-flatten" role="dialog" aria-modal="true" aria-label={t("Flatten preview")} data-glass-flatten
-    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}>
+  return <div ref={root} className="glass-merge-dialog glass-flatten" role="dialog" aria-modal="true" aria-label={t("Flatten preview")} data-glass-flatten tabIndex={-1}>
     <header role="none">
       <div><strong><Layers2 size={14} aria-hidden="true" /> {t("Flatten into the Markdown")}</strong>
         <span>{t("Each tick is one change. Nothing is written before Accept; a backup copy is kept for Undo.")}</span></div>

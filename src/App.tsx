@@ -6,6 +6,7 @@ import { foldAutoRouteKey, foldRoute } from "../shared/fold-route.mjs";
 import { studyMemory, studySections } from "../shared/study-sections.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { useDocuments } from "./useDocuments";
+import { leaveBoards } from "./board/leave";
 import { agentSlot } from "./components/agent-slot";
 import { EncodingDialog, encodingNames } from "./components/EncodingDialog";
 import { Toolbar } from "./components/Toolbar";
@@ -35,7 +36,7 @@ import { QuickOpen } from "./components/QuickOpen";
 const HistoryPanel = lazy(() => import("./components/HistoryPanel").then(module => ({ default: module.HistoryPanel })));
 import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
 import { useSidebarGrip } from "./components/right-panel";
-import { Dialog } from "./components/Dialog";
+import { Dialog, trapTab } from "./components/Dialog";
 import { GlassExport } from "./components/GlassExport";
 import { ImageExport, type ImageChoice } from "./components/ImageExport";
 import { paintGlassPrint } from "./editor/glass-print";
@@ -76,7 +77,7 @@ import type { PluginRuntime } from "./plugins/runtime";
 import { t } from "./i18n";
 import { appHistory, forgetSteps, ownHistory, redoLast, undoLast } from "./app-history";
 import { afterDocumentPaint } from "./plugins/startup";
-import { bundledPlugins, learningPluginId, loadPluginPreferences, pluginPreferenceKey } from "./plugins/catalog";
+import { bundledPlugins, defaultPluginConfig, learningPluginId, loadPluginPreferences, pluginPreferenceKey } from "./plugins/catalog";
 import type { PluginDefinition, PluginState } from "./plugins/types";
 const PluginsDialog = lazy(() => import("./components/PluginsDialog").then(module => ({ default: module.PluginsDialog })));
 import { backgroundRevisionKey, backgroundStyle } from "./background";
@@ -148,6 +149,9 @@ function foldEditions(documents: DocumentRecord[], files: FileEntry[], activeId:
   };
 }
 
+// Sliders, checkboxes and radios take no text, so shortcuts keep working on them.
+const typingField = 'input:not([type="range"],[type="checkbox"],[type="radio"]),textarea,select';
+
 export default function App() {
   const [painted, setPainted] = useState(false);
   const [readyEditors, setReadyEditors] = useState<Record<string, "rich" | "source">>({});
@@ -204,13 +208,25 @@ export default function App() {
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
+  // Where a link written in a note leads, from the page or from Explode.
+  async function followReference(record: { id: string; content: string }, url: string) {
+    if (url.startsWith("#")) {
+      let id = url.slice(1);
+      try { id = decodeURIComponent(id); } catch { /* keep raw fragment */ }
+      const heading = extractHeadings(record.content).find(heading => heading.id === id);
+      if (heading) editors.current.get(record.id)?.jump(heading.line);
+      return;
+    }
+    if (session.folder || /^omarkie-(wiki|tag):/.test(url)) setTools({ tab: "references", id: record.id, request: url });
+    else await host.openDocumentLink(record.id, url);
+  }
   const [view, viewActor] = useMachineActor(() => readingViewMachine);
   const { clean: cleanId, fold: foldId } = view.context;
   const openFold = (doc: string) => viewActor.send({ type: "OPEN_FOLD", doc }), closeFold = () => viewActor.send({ type: "CLOSE_FOLD" });
   const [foldStop, setFoldStop] = useState<FoldStop>(preferences.foldDefaultStop), foldStart = useRef<FoldStart>({ line: 1 });
   const [nextFoldDefault, setNextFoldDefault] = useState<FoldStop | null>(null);
   const [foldTooShort, setFoldTooShort] = useState(false);
-  const [foldPercents, setFoldPercents] = useState<number[] | null>(null);
+  const [foldPercents, setFoldPercents] = useState<(number | string)[] | null>(null);
   // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
   const foldReveal = useRef<(FoldStart & { id: string; y: number; range?: EditorRange }) | null>(null),
     [foldReturn, setFoldReturn] = useState<(FoldStart & { id: string; y: number }) | null>(null);
@@ -317,6 +333,7 @@ export default function App() {
     [theme, setTheme] = useState(
       () => getSetting("omarkie-theme") || "light",
     );
+  const railPress = useRef<{ view: string; tab: "files" | "outline" | "tree"; hidden: boolean; sheets: boolean } | null>(null);
   const [cursor, setCursor] = useState({ line: 1, column: 1 }),
     [about, setAbout] = useState(false), aboutOpener = useRef<HTMLElement | null>(null);
   const [flashcardPanel, setFlashcardPanel] = useState<(FlashcardPanel & { id: string; path: string; folder: string }) | null>(null);
@@ -333,6 +350,8 @@ export default function App() {
   const [compare, setCompare] = useState<"disk" | "copy" | null>(null);
   // Conflict copies exist only where the folder scan saw them; hosts without conflict tools skip the banners.
   const conflictCopies = useMemo(() => active?.path && host.resolveConflict ? copiesOf(active.path, session.files) : [], [active?.path, session.files]);
+  // Versions set aside by the conflict the user just settled are still listed in Compare, but raise no banner.
+  const [ownCopies, setOwnCopies] = useState<string[]>(() => { try { const value = JSON.parse(getSetting("omarkie-own-copies") ?? "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
   const activeCopy = active?.path && host.resolveConflict ? conflictCopy(active.name) : null;
   const activeBase = activeCopy && session.files.find(file => file.path === active!.path!.slice(0, -active!.name.length) + activeCopy.base);
   const readingSupported = !!window.desktop?.readingStore;
@@ -429,6 +448,7 @@ export default function App() {
   // ◌ Tu pliegue: sections resting READ_DWELL on the rich page count as opened, as they do in the fold. Local only.
   const readNote = vaultRelative(session.folder, active?.path);
   const readMemory = active ? (session.folder && readNote ? studyMemory(session.folder, readNote) : active.id) : null;
+  const draftKey = active ? active.path || active.id : "";
   const recordPageRead = useEffectEvent((memory: string) => {
     const scroller = document.querySelector<HTMLElement>(foldScroller), headings = editor()?.readingContext()?.headings;
     if (!scroller || !headings || document.hidden) return;
@@ -590,6 +610,14 @@ export default function App() {
     requestAnimationFrame(() => { if (!stale()) jumpTo(id, line, range); });
   }
   const activeEditorReady = active ? readyEditors[active.id] : undefined;
+  // A new note is there to be written in: its editor takes the caret as soon as it is ready.
+  const createdFrom = useRef<string>(undefined);
+  function createNote() { createdFrom.current = activeId; void session.create(); }
+  useEffect(() => {
+    if (createdFrom.current === undefined || createdFrom.current === activeId || !activeEditorReady) return;
+    createdFrom.current = undefined;
+    editors.current.get(activeId)?.focus();
+  }, [activeId, activeEditorReady]);
   const payloadSupported = !!window.desktop?.payloadRequest;
   const learningSaved = readingVisible && !!active.path && !!session.folder &&
     active.path.replaceAll("\\", "/").startsWith(session.folder.replaceAll("\\", "/").replace(/\/?$/, "/"));
@@ -687,11 +715,19 @@ export default function App() {
   useEffect(() => { if (pageOnly) focusPage(); }, [pageOnly]);
   // One side tile beside the page: a second note, the board, the Tutor or the lecture timeline, swapped by key.
   const sideKind = sideTile ?? (tutorOpen ? "tutor" : null);
-  function swapSideTile() {
+  // Every change of what the board shows writes the open one first; a board that cannot be written stays.
+  async function showCanvas(next: CanvasRequest | null) {
+    if (!await leaveBoards()) return false;
+    setCanvasRequest(next);
+    return true;
+  }
+  const [boardDropped, setBoardDropped] = useState(0);
+  useEffect(() => { if (boardDropped) void leaveBoards().then(left => { if (left) setCanvasRequest(null); }); }, [boardDropped]);
+  async function swapSideTile() {
     const usable: (SideTileKind | null)[] = [...sideTileOrder.filter(kind =>
       kind === "note" ? session.documents.length > 1 : kind === "board" ? !!host.canvas && !!session.folder : kind === "tutor" ? !!tutorKey : !!active), null];
     const next = usable[(usable.indexOf(sideKind) + 1) % usable.length];
-    if (sideKind === "board" && next !== "board") setCanvasRequest(null);
+    if (sideKind === "board" && next !== "board" && !await showCanvas(null)) return;
     if (sideKind === "tutor" && next !== "tutor") setTutor(null);
     setPayload(null);
     if (next === "tutor") { setSideTile(null); openTutor(); return; }
@@ -701,23 +737,23 @@ export default function App() {
     else requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-side-tile-body], .tutor-panel")?.focus({ preventScroll: true }));
   }
   if (sideTile && (sideTile === "board" && !(host.canvas && session.folder) || activePayload || tutorOpen)) {
-    if (sideTile === "board") setCanvasRequest(null);
+    if (sideTile === "board") setBoardDropped(count => count + 1);
     setSideTile(null);
   }
   // The Study plan docks in the same side slot and stays open while its items move the page; whatever else opens there takes the slot.
   if (cockpitOpen && (activePayload || tutorOpen || sideTile)) setCockpitVault(null);
   // The History panel shares that slot the same way.
   if (historyOpen && (activePayload || tutorOpen || sideTile || cockpitOpen)) setHistoryOpen(false);
-  function toggleHistory() {
+  async function toggleHistory() {
     if (pageOnly) { leavePageOnly(); if (historyOpen) return; }
     if (historyOpen) { setHistoryOpen(false); editor()?.focus(); return; }
-    if (sideTile === "board") setCanvasRequest(null);
+    if (sideTile === "board" && !await showCanvas(null)) return;
     setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null);
     setHistoryOpen(true);
   }
-  function openCockpit() {
+  async function openCockpit() {
     if (!session.folder) return;
-    if (sideTile === "board") setCanvasRequest(null);
+    if (sideTile === "board" && !await showCanvas(null)) return;
     setSideTile(null); setPayload(null); setTutor(null);
     setCockpitVault(session.folder);
   }
@@ -742,10 +778,10 @@ export default function App() {
   function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; note?: string; focusId?: string }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
     const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
-    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
+    void showCanvas({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
   }
   async function openCanvasNote(file: string, line: number, focus?: string) {
-    setCanvasRequest(null);
+    if (!await showCanvas(null)) return;
     const item = session.files.find(entry => entry.isDirectory !== "true" && entry.relative.replaceAll("\\", "/") === file);
     const record = item && await session.openToken(item.token);
     if (!record) { session.setMessage(t("The file no longer exists.")); return; }
@@ -926,6 +962,7 @@ export default function App() {
     document.documentElement.style.setProperty("--editor-font-size", `${preferences.fontSize}px`);
     document.documentElement.style.setProperty("--editor-line-height", String(preferences.lineHeight));
     document.documentElement.style.setProperty("--editor-columns", `${preferences.editorColumns}ch`);
+    document.documentElement.style.setProperty("--toolbar-opacity", `${100 - preferences.toolbarTransparency}%`);
     document.documentElement.style.setProperty("--standalone-image-scale", String(preferences.standaloneImageScale));
     pluginRuntime.current?.event("displayChanged");
   }, [preferences]);
@@ -940,6 +977,15 @@ export default function App() {
   const [omarchy, setOmarchy] = useState<OmarchyPalette | null>(null), themeUnset = useRef(!getSetting("omarkie-theme-chosen"));
   // omarkie-theme also stores the automatic default; only a theme the user picked is kept over Omarchy.
   function chooseTheme(next: string | ((value: string) => string)) { setSetting("omarkie-theme-chosen", "true"); themeUnset.current = false; setTheme(next); }
+  function toggleTheme() {
+    let last: { from: string; to: string } | undefined;
+    try { last = JSON.parse(getSetting("omarkie-theme-toggled") ?? "null") ?? undefined; } catch { /* no earlier toggle to return to */ }
+    chooseTheme(value => {
+      const next = toggledTheme(value, omarchy?.mode !== "light", last);
+      setSetting("omarkie-theme-toggled", JSON.stringify({ from: value, to: next }));
+      return next;
+    });
+  }
   function refreshOmarchy() {
     return host.omarchyTheme().catch(() => null).then(palette => {
       setOmarchy(palette);
@@ -973,7 +1019,7 @@ export default function App() {
     const request = ++backgroundRequest.current, asset = await host.background();
     if (request === backgroundRequest.current) setBackground(asset);
   }
-  useEffect(() => { void refreshBackground().catch(error => notify(error.message)); }, [notify]);
+  useEffect(() => { void refreshBackground().catch(error => notify(t(error.message))); }, [notify]);
   async function chooseBackground() {
     const asset = await host.chooseBackground(); if (!asset) return;
     ++backgroundRequest.current; setBackground(asset); localStorage.setItem(backgroundRevisionKey,crypto.randomUUID());
@@ -981,10 +1027,15 @@ export default function App() {
   async function clearBackground() {
     await host.clearBackground(); ++backgroundRequest.current; setBackground(null); localStorage.setItem(backgroundRevisionKey,crypto.randomUUID());
   }
+  // The app's own refusals arrive translated; system and tool errors carry a code or a command line and are not for reading.
+  function fileError(error: unknown, plain: string) {
+    const { code, message } = error as Error & { code?: unknown };
+    return code || /^Command failed/.test(message) ? plain : message;
+  }
   async function installTheme() { const selected = await host.installTheme(); if (selected) { await refreshThemes(); chooseTheme("custom:" + selected); } }
   async function importDocument() {
     try { const imported = await host.importDocument(); if (!imported) return; const content = imported.markdown ?? (await import("./editor/clipboard")).htmlToMarkdown(imported.html || ""), record = { id: crypto.randomUUID(), path: null, name: imported.name, content, savedContent: "", diskHash: null, lineEnding: "\n" }; await host.registerDraft(record); await session.add(record); }
-    catch (e) { session.setMessage((e as Error).message); }
+    catch (e) { session.setMessage(fileError(e, t("This file could not be read."))); }
   }
   const flashcardsVisible = !!flashcardPanel && flashcardPanel.id === active?.id
     && flashcardPanel.path === active.path && flashcardPanel.folder === session.folder;
@@ -1118,7 +1169,7 @@ export default function App() {
       if (kind === "png") for (const remote of printDocument.current.querySelectorAll<HTMLImageElement>('img[src^="http:" i],img[src^="https:" i]')) remote.replaceWith(remote.alt);
       const result = kind === "png" ? await (host.exportImage ? host.exportImage(active.name, imagePage(await portableHtml(printDocument.current, active.name, image?.light ? builtInThemes.find(theme => theme.id === "light") : undefined)), { scale: image?.scale ?? 1 }) : Promise.reject(new Error(t("Image export needs the desktop app.")))) : options ? await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name), options) : kind === "pdf" ? await host.exportPdf(exportHtml(printDocument.current), { paper: preferences.pdfPaper, margin: preferences.pdfMargin, header: preferences.pdfHeader, footer: preferences.pdfFooter, title: active.name }) : kind === "html" ? await host.exportHtml(active.name, await portableHtml(printDocument.current, active.name)) : await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name));
       if (result) session.setMessage(t("{{format}} 已导出。", { format: kind.toUpperCase() }));
-    } catch (error) { session.setMessage((error as Error).message); }
+    } catch (error) { session.setMessage(fileError(error, t("This file could not be written."))); }
     finally { document.body.classList.remove("printing", "printing-handout"); exportingRef.current = false; setExporting(false); }
   }
   useEffect(() => {
@@ -1158,14 +1209,14 @@ export default function App() {
       session.setMessage(t("Learning mode is off so you can edit. Turn it back on to study."));
       return;
     }
-    if (context && !active) return;
-    if (["rich", "table"].includes(context || "") && !editor()?.richMode()) return;
+    if (context && !active) { session.setMessage(t("Open a note first.")); return; }
+    if (["rich", "table"].includes(context || "") && !editor()?.richMode()) { session.setMessage(t("This command works on the formatted page. Leave source mode to use it.")); return; }
     if (action === "notice") { if (message) session.setMessage(message); }
     else if (action === "omarchy-theme") void refreshOmarchy();
     else if (action === "open-note") { if (boardNote) setNoteLink({ note: boardNote, line: line || 1, stop: stop === "estudio" ? stop : STOPS.find(item => item === stop) }); }
     else if (action === "opened") {
       if (opened) void session.add(opened).then(record => { if (record && (anchor || line)) { const heading = anchor ? extractHeadings(record.content).find(heading => heading.id === anchor || heading.text === anchor) : undefined; jumpTo(record.id, line || heading?.line || 1); } });
-    } else if (["new", "newWindow", "newTab"].includes(action)) void session.create();
+    } else if (["new", "newWindow", "newTab"].includes(action)) createNote();
     else if (action === "open") void session.open();
     else if (action === "folder") void session.openFolder();
     else if (action === "showcase") void session.openShowcase();
@@ -1206,6 +1257,8 @@ export default function App() {
       // Both live in Learning mode: turn it on first, then hand the key over once the rail has mounted.
       const wasOn = learningNow();
       if (!wasOn) toggleReading();
+      // The scratchpad hands the mode back as it was; a workspace stays in Learning mode.
+      if (!wasOn && action === "scratchpad") window.addEventListener("omarkie:scratchpad-closed", () => { if (learningNow()) commands.current({ action: "reading-layers" }); }, { once: true });
       const name = action === "scratchpad" ? "omarkie:scratchpad" : "omarkie:workspace";
       window.setTimeout(() => window.dispatchEvent(new CustomEvent(name, { detail: action })), wasOn ? 0 : 400);
     }
@@ -1235,10 +1288,21 @@ export default function App() {
     }
     else if (action === "sidebar") toggleSidebar();
     else if (action === "outline" || action === "files" || action === "file-tree") {
-      openFilesRail();
-      setTab(action === "file-tree" ? "tree" : action);
+      // A second press undoes the first: back to what the column showed, or away with it.
+      const view = action === "file-tree" ? "tree" : action;
+      if (filesVisible && tab === view) {
+        const last = railPress.current?.view === view ? railPress.current : null;
+        railPress.current = null;
+        if (last?.sheets) setShowFiles(false);
+        else if (last && !last.hidden) setTab(last.tab);
+        else toggleSidebar();
+      } else {
+        railPress.current = { view, tab, hidden: !filesVisible, sheets: sidebarVisible && !filesVisible };
+        openFilesRail();
+        setTab(view);
+      }
     } else if (action === "theme")
-      chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"));
+      toggleTheme();
     else if (action === "focus") setFocus((value) => !value);
     else if (action === "page-only") { if (pageOnly) leavePageOnly(); else enterPageOnly(); }
     else if (action === "page-only-leave") leavePageOnly();
@@ -1325,11 +1389,12 @@ export default function App() {
       // Pane, side tile and Scratchpad keys work from inside any box too: they are how you leave it.
       const anywhere = !imeKey(event) && commandForKey(event);
       if (anywhere && deskAnywhere.has(anywhere)) { event.preventDefault(); event.stopPropagation(); commands.current({ action: anywhere }); return; }
-      if (imeKey(event) || pluginContext.current.editor()?.composing() || document.querySelector(".utility-dialog") || (event.target as HTMLElement)?.closest('input,textarea,select,[role="dialog"]')) return;
-      if (event.key === "Escape") {
+      if (imeKey(event) || pluginContext.current.editor()?.composing() || document.querySelector(".utility-dialog") || (event.target as HTMLElement)?.closest(`${typingField},[role="dialog"]`)) return;
+      // One Escape closes one thing: an open menu or popup goes first.
+      if (event.key === "Escape" && !document.querySelector('.explode-view, .layers-selection, .help-pop, [role="menu"]')) {
         setFocus(false);
         setAbout(false);
-        if (!document.querySelector('.explode-view, .layers-selection, .help-pop, [role="menu"]') && document.querySelector(".app-shell.page-only")) {
+        if (document.querySelector(".app-shell.page-only")) {
           // This Escape is spent: it must not also reopen Fold.
           event.preventDefault();
           commands.current({ action: "page-only-leave" });
@@ -1338,7 +1403,7 @@ export default function App() {
       const action = commandForKey(event);
       const commandDef = action ? commandsByAction.get(action) : undefined;
       const printable = commandDef?.key;
-      if (printable && /^[A-Za-z]$/.test(printable) && event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+      if (printable && /^[A-Za-z]$/.test(printable) && event.target instanceof Element && event.target.closest(`${typingField},[contenteditable="true"]`)) return;
       if (action && document.querySelector(".fold-view, .explode-view") && (
         commandDef?.context === "rich" || commandDef?.context === "table" ||
         ["redo", "select-word", "delete-word", "select-line", "select-scope", "jump-selection",
@@ -1400,10 +1465,7 @@ export default function App() {
         checked={checked}
         name={active?.name || ""}
         tabs={session.documents.length > 1 ? <NoteTabs documents={session.documents} activeId={session.activeId} select={session.setActiveId}
-          close={(ids, keep) => void session.closeMany(ids, keep)} showList={() => {
-            commands.current({ action: "files" });
-            requestAnimationFrame(() => document.querySelector<HTMLElement>(".sidebar .file-row.selected .file-select")?.focus());
-          }} /> : undefined}
+          close={(ids, keep) => void session.closeMany(ids, keep)} /> : undefined}
         edited={!!active && active.content !== active.savedContent}
         rendered={renderedView}
         setRendered={setRenderedView}
@@ -1413,7 +1475,7 @@ export default function App() {
         context={editor()?.context() || ""}
         learning={readingSupported ? learningEnabled : undefined}
         theme={theme}
-        toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
+        toggleTheme={toggleTheme}
         cockpit={window.desktop?.glass ? { open: cockpitOpen && !pageOnly, docked: true, show: () => { if (pageOnly) leavePageOnly(); else if (cockpitOpen) { closeCockpit(); return; } openCockpit(); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
         history={{ open: historyOpen && !pageOnly, docked: true, show: toggleHistory }}
         sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
@@ -1446,7 +1508,7 @@ export default function App() {
         foldCourse={session.folder && host.readNotes && host.courseRecall ? folder => {
           if (session.folder && !editor()?.composing()) setCourse({ vault: session.folder, folder });
         } : undefined}
-        create={() => void session.create()}
+        create={createNote}
         refresh={session.refresh}
         close={session.close}
         jump={(line) => editor()?.jump(line)}
@@ -1470,7 +1532,7 @@ export default function App() {
             <button onClick={() => void session.save(true)}>{t("另存副本")}</button>
           </div>
         )}
-        {active && !active.conflict && conflictCopies.length > 0 && (
+        {active && !active.conflict && conflictCopies.some(copy => !ownCopies.includes(copy.path)) && (
           <div className="conflict-banner sync-banner" role="status">
             <Files size={17} aria-hidden="true" />
             <span>{t("A sync app kept another version of this note.")}</span>
@@ -1496,7 +1558,7 @@ export default function App() {
             <h1>Omarkie</h1>
             <p>{t("新建或打开 Markdown 文档。")}</p>
             <div>
-              <button onClick={() => void session.create()}>
+              <button onClick={createNote}>
                 <FilePlus2 size={18} />
                 {t("新建文档")}
               </button>
@@ -1549,17 +1611,7 @@ export default function App() {
                       const next = { ...current }; delete next[record.id]; return next;
                     });
                   }}
-                  onReference={async url => {
-                    if (url.startsWith("#")) {
-                      let id = url.slice(1);
-                      try { id = decodeURIComponent(id); } catch { /* keep raw fragment */ }
-                      const heading = extractHeadings(record.content).find(heading => heading.id === id);
-                      if (heading) editors.current.get(record.id)?.jump(heading.line);
-                      return;
-                    }
-                    if (session.folder || /^omarkie-(wiki|tag):/.test(url)) setTools({ tab: "references", id: record.id, request: url });
-                    else await host.openDocumentLink(record.id, url);
-                  }}
+                  onReference={url => followReference(record, url)}
                 />
               </div>
             ) : null)}
@@ -1576,7 +1628,7 @@ export default function App() {
               canBake={!readOnly && !active.conflict && !session.fileOperationBusy} close={closeClean}
             /></Suspense>}
             {foldShown && <Suspense fallback={null}><FoldView
-              key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
+              key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} draftKey={draftKey} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
               reportTooShort={setFoldTooShort} reportPercents={setFoldPercents}
               ladderModel={ladderModel}
               askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
@@ -1586,16 +1638,20 @@ export default function App() {
               savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}
               editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
-              openPalace={host.canvas && session.folder ? (study, trigger) => setCanvasRequest({ study, trigger, at: Date.now() }) : undefined}
+              openPalace={host.canvas && session.folder ? (study, trigger) => void showCanvas({ study, trigger, at: Date.now() }) : undefined}
               searchQuery={() => editor()?.searchQuery() ?? ""}
             /></Suspense>}
             {foldReturn && !foldVisible && !pageOnly && readingVisible && active?.id === foldReturn.id &&
               <button type="button" className="leave-focus" onClick={returnToFold}>{t("Back to fold · Esc")}</button>}
             {readingVisible && <Suspense fallback={null}><LearningMode
-              key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
+              key={`${active.id}:${active.path}:${session.folder}`} id={active.id} draftKey={draftKey} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
               saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
+              followReference={url => {
+                if (/^(?:https?:|mailto:)/i.test(url)) void host.openLink(url).catch(error => session.setMessage(error.message));
+                else void followReference(active, url).catch(error => session.setMessage(error.message));
+              }}
               boardRequest={boardRequest} looseMedia={preferences.looseMediaButtons === true} remoteMedia={preferences.remoteImages === true}
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
@@ -1618,7 +1674,7 @@ export default function App() {
               }}
               closeCards={closeFlashcards} cardsKind={!flashcardsVisible || !flashcardPanel ? undefined : flashcardPanel.start ? "study" : "cards"}
               cards={flashcardsVisible && flashcardPanel && <Suspense fallback={null}><Flashcards
-                id={active.id} note={vaultRelative(session.folder, active.path)} content={active.content} panel={flashcardPanel} close={closeFlashcards}
+                id={active.id} memory={draftKey} note={vaultRelative(session.folder, active.path)} content={active.content} panel={flashcardPanel} close={closeFlashcards}
               /></Suspense>}
             /></Suspense>}
             <article
@@ -1632,7 +1688,7 @@ export default function App() {
         : cockpitOpen && cockpitVault ? <Suspense fallback={null}><StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={closeCockpit} openSource={openCockpitSource} go={cockpitGo} /></Suspense>
         : sideTile && !activePayload && !tutorOpen ? <SideTile kind={sideTile} documents={session.documents} activeId={session.activeId}
-        boardOpen={!!canvasRequest} openBoard={openSideBoard} close={() => { if (sideTile === "board") setCanvasRequest(null); setSideTile(null); editor()?.focus(); }} /> : payloadView}
+        boardOpen={!!canvasRequest} openBoard={openSideBoard} close={async () => { if (sideTile === "board" && !await showCanvas(null)) return; setSideTile(null); editor()?.focus(); }} /> : payloadView}
       <footer className="statusbar">
         <button id="footer-word-count-label" onClick={() => setDialog("statistics")}
           title={t("{{status}} · 第 {{line}} 行，第 {{column}} 列 · Markdown · {{encoding}}", { status, line: cursor.line, column: cursor.column, encoding: encodingNames[active?.encoding || "utf-8"] })}
@@ -1700,7 +1756,11 @@ export default function App() {
       <Suspense fallback={null}>{syncOpen && (window.desktop ? <SyncDialog close={() => setSyncOpen(false)} notify={session.setMessage} />
         : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={conflictCopies} close={() => setCompare(null)}
-        resolve={request => session.resolveConflict(active.id, request)} notify={session.setMessage} />}</Suspense>
+        resolve={async request => {
+          const result = await session.resolveConflict(active.id, request);
+          if (result?.copy) { const next = [...ownCopies, result.copy].slice(-200); setOwnCopies(next); setSetting("omarkie-own-copies", JSON.stringify(next)); }
+          return result;
+        }} notify={session.setMessage} />}</Suspense>
       <Suspense fallback={null}>{canvasRequest && session.folder && host.canvas && <CanvasView key={session.folder} vault={session.folder} request={canvasRequest}
         close={() => {
           setCanvasRequest(null);
@@ -1716,15 +1776,15 @@ export default function App() {
       <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog} agentSlot={readingSupported ? agentSlot.set : undefined}
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}
       </Suspense>
-      <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
-      {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} close={closeDialog} />}
+      <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} defaults={id => ({ ...[...bundledPlugins, ...installedPlugins].find(item => item.id === id)?.config, ...defaultPluginConfig(id) })} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
+      {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} rendered={renderedView} disabled={!active} context={editor()?.context() || ""} close={closeDialog} />}
       <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen} relative={baseOpen} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {
-        if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "链接").replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);
+        if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "link").replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);
         else editor()?.command(dialog, value);
         closeDialog();
       }} />}
-      {dialog === "statistics" && statistics && <Dialog title={t("字数统计")} close={() => setDialog(null)}><dl className="document-statistics"><dt>{t("范围")}</dt><dd>{statistics.selected ? t("选中文字") : t("全文")}</dd><dt>{t("单词")}</dt><dd>{statistics.words}</dd><dt>{t("字符（不含空白）")}</dt><dd>{statistics.compactCharacters}</dd><dt>{t("字符（含空白）")}</dt><dd>{statistics.characters}</dd><dt>{t("行数")}</dt><dd>{statistics.lines}</dd><dt>{t("预计阅读")}</dt><dd>{t("{{count}} 分钟", { count: statistics.minutes })}</dd></dl><label>{t("底部显示")}<select aria-label={t("底部显示")} value={countUnit} onChange={e => setCountUnit(e.target.value as typeof countUnit)}><option value="characters">{t("字符数")}</option><option value="words">{t("单词数")}</option></select></label><p className="dialog-note">{t("单词不计格式符号，中文按每字一词；字符包含源码符号。阅读速度按每分钟 {{count}} 词估算。", { count: preferences.readingSpeed })}</p></Dialog>}
+      {dialog === "statistics" && statistics && <Dialog title={t("字数统计")} close={closeDialog}><dl className="document-statistics"><dt>{t("范围")}</dt><dd>{statistics.selected ? t("选中文字") : t("全文")}</dd><dt>{t("单词")}</dt><dd>{statistics.words}</dd><dt>{t("字符（不含空白）")}</dt><dd>{statistics.compactCharacters}</dd><dt>{t("字符（含空白）")}</dt><dd>{statistics.characters}</dd><dt>{t("行数")}</dt><dd>{statistics.lines}</dd><dt>{t("预计阅读")}</dt><dd>{t("{{count}} 分钟", { count: statistics.minutes })}</dd></dl><label>{t("底部显示")}<select aria-label={t("底部显示")} value={countUnit} onChange={e => setCountUnit(e.target.value as typeof countUnit)}><option value="characters">{t("字符数")}</option><option value="words">{t("单词数")}</option></select></label><p className="dialog-note">{t("单词不计格式符号，中文按每字一词；字符包含源码符号。阅读速度按每分钟 {{count}} 词估算。", { count: preferences.readingSpeed })}</p></Dialog>}
       {about && (
         <div className="dialog-backdrop" onClick={closeAbout}>
           <section
@@ -1732,8 +1792,9 @@ export default function App() {
             role="dialog"
             aria-modal="true"
             aria-label={t("关于 Omarkie")}
+            tabIndex={-1}
             onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeAbout(); } }}
+            onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeAbout(); } else if (event.key === "Tab") trapTab(event.currentTarget, event.nativeEvent); }}
           >
             <button
               className="icon-button close-about"

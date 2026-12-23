@@ -93,7 +93,7 @@ export async function cleanHookResult(result) {
 // Batch WAV in, transcript out: the same budget G21 uses, so a clinical vault needs no network.
 export async function transcribe(wav, { appData, extension = "wav" } = {}) {
   const argv = await commandFor("stt", appData);
-  if (!argv) return { ok: false, code: "HOOK_MISSING", hint: "OMARKIE_STT is not configured." };
+  if (!argv) return { ok: false, code: "HOOK_MISSING", hint: "No speech program: OMARKIE_STT, the command that turns a recording into text, is not set." };
   if (!Buffer.isBuffer(wav) || !wav.length) return { ok: false, code: "VALIDATION_ERROR", hint: "No audio was recorded." };
   if (wav.length > imageDefaults.maxBytes) return { ok: false, code: "OUTPUT_TOO_LARGE", hint: "The recording is too long." };
   const scratch = await mkdtemp(path.join(os.tmpdir(), "omarkie-stt-"));

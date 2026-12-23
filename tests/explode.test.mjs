@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { explodeToCanvas } from "../src/components/explode/explode-canvas.ts";
 import { artefactFrom, clampViewport, explodeSizes, frameFocus, frameFor, layoutExplode, minZoom, nextSideMode, pagesFor, partKind, sideFor, stepFocus, zoomFocus } from "../src/components/explode/explode-model.ts";
 
 const view = { w: 1200, h: 800 };
@@ -199,4 +200,28 @@ test("snap stops: arrows walk reading order, wheel climbs element â†’ section â†
   assert.equal(zoomFocus(layout, zoomFocus(layout, map, false), false).id, "a:h1", "back in to the same element");
   const section = frameFocus(layout, { level: "section", section: 1 }, view);
   assert.ok(inside(onScreen(section.viewport, section.rect), view));
+});
+
+test("a card keeps both sides, ink keeps its strokes, a footnote is a part, and no card is named after its kind", () => {
+  assert.equal(partKind("footnote_definition", "[^1]: Daily."), "text");
+  const card = artefactFrom({ id: "c", kind: "magnet", type: "card", line: 3, text: "Dose?", question: "Dose?", answer: "40 mg" });
+  assert.deepEqual([card.text, card.question, card.answer], [undefined, "Dose?", "40 mg"]);
+  const layout = layoutExplode(parts, [card,
+    { id: "i", line: 3, kind: "ink", points: [[0.1, 0.2, 0.5], [0.5, 0.6, 0.5]], size: 4 },
+    { id: "d", line: 3, kind: "drawing" }], "kind");
+  const nodes = explodeToCanvas(layout, "ward.md", undefined, new Map([["a:i", { file: "ward files/ink.svg", width: 120, height: 60 }]])).canvas.nodes;
+  assert.equal(nodes.find(node => node.file)?.file, "ward files/ink.svg");
+  const words = nodes.map(node => node.text);
+  assert.ok(words.includes("Dose?\n\n40 mg"));
+  assert.ok(!words.includes("drawing") && !words.includes("ink"));
+});
+
+test("a board made before marks showed their words keeps its old cards as they are", () => {
+  const old = (id, key, text) => ({ id, type: "text", text, x: 40, y: 400, width: 200, height: 100, color: "3", "x-omarkie-explode": key });
+  const existing = { nodes: [old("ink-card", "a:i", "ink"), old("dose-card", "a:c", "Dose")], edges: [] };
+  const layout = layoutExplode(parts, [{ id: "c", line: 3, kind: "card", question: "Dose?", answer: "40 mg" },
+    { id: "i", line: 3, kind: "ink", points: [[0.1, 0.2, 0.5], [0.5, 0.6, 0.5]], size: 4 }], "kind");
+  const nodes = explodeToCanvas(layout, "ward.md", structuredClone(existing)).canvas.nodes;
+  for (const card of existing.nodes) assert.deepEqual(nodes.find(node => node.id === card.id), card);
+  assert.equal(nodes.filter(node => ["a:i", "a:c"].includes(node["x-omarkie-explode"])).length, 2, "no twin beside an old card");
 });

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-long-text-desktop.mjs",
+  "seconds": 40
+}

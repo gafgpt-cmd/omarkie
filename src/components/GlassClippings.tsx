@@ -1,10 +1,11 @@
 import { t } from "../i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { FileText, FoldVertical, Paperclip, PenLine, Save, Trash2, Undo2 } from "lucide-react";
+import { FileText, FoldVertical, LocateFixed, Paperclip, PenLine, Save, Trash2 } from "lucide-react";
 import type { GlassPlacement } from "../glass/anchor-map";
 import { glassAsset } from "../glass/glass-assets";
-import type { SheetStroke } from "../../shared/glass-clips.mjs";
+import { clipDefaults, extraPageDefaults, validSheetStrokes, type SheetStroke } from "../../shared/glass-clips.mjs";
 import type { ClipPage, Cutout, ExtraPage } from "../glass/clip-model";
+import { heldText, holdText, OverLimit } from "./GlassHeld";
 
 interface Place { x: number; y: number; width: number; height: number }
 
@@ -13,9 +14,9 @@ const clipPathOf = (lasso: Cutout["lasso"]) => lasso?.length
   : undefined;
 
 // Ink lives in 0-1000 sheet units, so a resized page keeps the drawing.
-function SheetInk({ strokes, color, size, active, onChange, label }: {
+function SheetInk({ strokes, color, size, active, onChange, onFull, label }: {
   strokes: SheetStroke[]; color: string; size: number; active: boolean;
-  onChange(strokes: SheetStroke[]): void; label: string;
+  onChange(strokes: SheetStroke[]): void; onFull(): void; label: string;
 }) {
   const surface = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<[number, number][]>([]);
@@ -50,7 +51,9 @@ function SheetInk({ strokes, color, size, active, onChange, label }: {
     const points = draft.length > 1 ? draft : [];
     setDraft([]);
     if (!points.length) return;
-    onChange([...strokes, { color, size, points }].slice(-600));
+    // Past the store's limits the new stroke is refused and said so; older ink never makes room for it.
+    const next = [...strokes, { color, size, points }];
+    if (validSheetStrokes(next)) onChange(next); else onFull();
   }
   return <div ref={surface} className="glass-sheet-ink" data-sheet-ink={active ? "on" : "off"} role="img" aria-label={label}
     onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
@@ -64,24 +67,25 @@ function SheetInk({ strokes, color, size, active, onChange, label }: {
   </div>;
 }
 
-function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onText, onStrokes, onInk, placeholder }: {
+function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onText, onStrokes, onInkFull, onInk, placeholder, limit }: {
   text: string; strokes: SheetStroke[]; color: string; size: number; ink: boolean; note?: string; id: string;
-  textLabel: string; onText(text: string): void; onStrokes(strokes: SheetStroke[]): void; onInk(on: boolean): void;
-  placeholder: string;
+  textLabel: string; onText(text: string): void; onStrokes(strokes: SheetStroke[]): void; onInkFull(): void; onInk(on: boolean): void;
+  placeholder: string; limit: number;
 }) {
-  const [draft, setDraft] = useState(text);
-  const committed = useRef(text), latest = useRef(text);
+  const [draft, setDraft] = useState(() => heldText(id) ?? text);
+  const committed = useRef(text), latest = useRef(draft);
   const write = useRef(onText);
   useLayoutEffect(() => {
     write.current = onText;
     latest.current = draft;
   }, [onText, draft]);
   const flush = useCallback(() => {
-    if (latest.current === committed.current) return;
+    if (latest.current === committed.current || latest.current.length > limit) return;
     committed.current = latest.current;
     write.current(latest.current);
-  }, []);
+  }, [limit]);
   useEffect(() => flush, [flush]);
+  useEffect(() => { holdText(id, draft.length > limit ? draft : null); }, [id, draft, limit]);
   useEffect(() => {
     if (draft === committed.current) return;
     const timer = setTimeout(flush, 400);
@@ -96,7 +100,8 @@ function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onTex
     <textarea className="glass-sheet-text" data-sheet-text={id} aria-label={textLabel} value={draft}
       placeholder={placeholder} spellCheck onChange={event => setDraft(event.target.value)} onBlur={flush}
       onPointerDown={event => ink && event.stopPropagation()} />
-    <SheetInk strokes={strokes} color={color} size={size} active={ink} onChange={onStrokes} label={textLabel} />
+    <OverLimit text={draft} limit={limit} />
+    <SheetInk strokes={strokes} color={color} size={size} active={ink} onChange={onStrokes} onFull={onInkFull} label={textLabel} />
     {note && <span className="glass-sheet-note-path" data-sheet-saved={note}>{note}</span>}
     <button type="button" className="glass-sheet-ink-toggle" data-sheet-ink-toggle={id} aria-pressed={ink}
       aria-label={t(ink ? "Stop drawing" : "Draw on this page")} title={t(ink ? "Stop drawing" : "Draw on this page")}
@@ -105,10 +110,11 @@ function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onTex
 }
 
 export function ClipView({ clip, place, selected, savedNote, inkColor, inkSize, onSelect, onFold, onText, onStrokes,
-  onSave, onDelete, onJump }: {
+  onInkFull, onSave, onDelete, onJump }: {
   clip: ClipPage; place: Extract<GlassPlacement, { status: "resolved" }>; selected: boolean; savedNote?: string | null;
   inkColor: string; inkSize: number;
   onSelect(): void; onFold(folded: boolean): void; onText(text: string): void; onStrokes(strokes: SheetStroke[]): void;
+  onInkFull(): void;
   onSave(): Promise<unknown> | void; onDelete(): void; onJump?(): void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -143,7 +149,7 @@ export function ClipView({ clip, place, selected, savedNote, inkColor, inkSize, 
       <Paperclip size={14} aria-hidden="true" />
       <span className="glass-sheet-heading glass-clip-title" data-clip-title>{title}</span>
       <div className="glass-sheet-actions">
-        {onJump && <button type="button" data-clip-jump title={t("Go to the paragraph this clip holds")} aria-label={t("Jump to source")} onClick={onJump}><Undo2 size={13} /></button>}
+        {onJump && <button type="button" data-clip-jump title={t("Go to the paragraph this clip holds")} aria-label={t("Jump to source")} onClick={onJump}><LocateFixed size={13} /></button>}
         <button type="button" data-clip-save title={t("Save this mini-page as one new note")} aria-label={t("Save as note")}
           disabled={saving} onClick={() => void save()}><Save size={13} /></button>
         <button type="button" data-clip-fold title={t("Fold the clip back into the margin")} aria-label={t("Fold clip")} onClick={() => onFold(true)}><FoldVertical size={13} /></button>
@@ -152,17 +158,17 @@ export function ClipView({ clip, place, selected, savedNote, inkColor, inkSize, 
     </header>
     <div className="glass-sheet-body">
       <SheetBody id={clip.id} note={savedNote ?? undefined} text={clip.text} strokes={clip.strokes} color={inkColor} size={inkSize}
-        ink={painting} textLabel={t("Clipped page Markdown")} placeholder={t("Write the extra page here; the note stays untouched.")}
-        onText={onText} onStrokes={onStrokes} onInk={setPainting} />
+        ink={painting} limit={clipDefaults.textLimit} textLabel={t("Clipped page Markdown")} placeholder={t("Write the extra page here; the note stays untouched.")}
+        onText={onText} onStrokes={onStrokes} onInkFull={onInkFull} onInk={setPainting} />
     </div>
     <span className="glass-sheet-grip" data-grip="right" aria-hidden="true" />
     <span className="glass-sheet-grip glass-sheet-grip-bottom" data-grip="bottom" aria-hidden="true" />
   </div>;
 }
 
-export function ExtraPageView({ page, place, selected, inkColor, inkSize, onSelect, onText, onStrokes, onDelete, onJump }: {
+export function ExtraPageView({ page, place, selected, inkColor, inkSize, onSelect, onText, onStrokes, onInkFull, onDelete, onJump }: {
   page: ExtraPage; place: Place; selected: boolean; inkColor: string; inkSize: number; onSelect(): void;
-  onText(text: string): void; onStrokes(strokes: SheetStroke[]): void; onDelete(): void; onJump?(): void;
+  onText(text: string): void; onStrokes(strokes: SheetStroke[]): void; onInkFull(): void; onDelete(): void; onJump?(): void;
 }) {
   const [painting, setPainting] = useState(false);
   const title = page.title.trim() || t("Extra page");
@@ -177,14 +183,14 @@ export function ExtraPageView({ page, place, selected, inkColor, inkSize, onSele
       <FileText size={14} aria-hidden="true" />
       <span className="glass-sheet-heading" data-extra-title>{title}</span>
       <div className="glass-sheet-actions">
-        {onJump && <button type="button" data-extra-jump title={t("Go to the paragraph this sheet sits beside")} aria-label={t("Jump to source")} onClick={onJump}><Undo2 size={13} /></button>}
+        {onJump && <button type="button" data-extra-jump title={t("Go to the paragraph this sheet sits beside")} aria-label={t("Jump to source")} onClick={onJump}><LocateFixed size={13} /></button>}
         <button type="button" data-extra-delete title={t("Move this sheet to the glass trash")} aria-label={t("Delete extra page")} onClick={onDelete}><Trash2 size={13} /></button>
       </div>
     </header>
     <div className="glass-sheet-body">
-      <SheetBody id={page.id} text={page.text} strokes={page.strokes} color={inkColor} size={inkSize} ink={painting}
+      <SheetBody limit={extraPageDefaults.textLimit} id={page.id} text={page.text} strokes={page.strokes} color={inkColor} size={inkSize} ink={painting}
         textLabel={`${title} Markdown`} placeholder={t("A blank sheet between paragraphs: write or draw here.")}
-        onText={onText} onStrokes={onStrokes} onInk={setPainting} />
+        onText={onText} onStrokes={onStrokes} onInkFull={onInkFull} onInk={setPainting} />
     </div>
     <span className="glass-sheet-grip" data-grip="right" aria-hidden="true" />
     <span className="glass-sheet-grip glass-sheet-grip-bottom" data-grip="bottom" aria-hidden="true" />

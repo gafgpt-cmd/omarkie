@@ -35,6 +35,7 @@ export type CanvasRequest = { action: "list" } | { action: "read"; file: string;
   | { action: "save"; file: string; text: string; base: string | null; home?: boolean } | { action: "create"; folder?: string; name?: string; home?: boolean }
   | { action: "pair"; note: string; peek?: boolean } | { action: "peek"; note: string }
   | { action: "asset"; board: string; name: string; extension: string; text?: string; base64?: string; replace?: string; home?: boolean }
+  | { action: "relink"; board: string; home?: boolean } | { action: "embed"; reference: string; note?: string } | { action: "open"; file: string }
   | { action: "photo"; board: string; home?: boolean } | { action: "picture"; file: string; home?: boolean }
   | { action: "png" | "print"; name: string; rect: { x: number; y: number; width: number; height: number } };
 export interface CanvasBoard { file: string; name: string; text: string; hash: string; home?: boolean; note?: string }
@@ -50,6 +51,9 @@ export interface CanvasReplies {
   // A board not made yet reads as empty, hash null, missing true; nothing is written.
   peek: Omit<CanvasBoard, "hash"> & { hash: string | null; note: string; home: boolean; missing?: boolean };
   asset: { file: string };
+  relink: { file: string } | null;
+  embed: { url?: string };
+  open: { file: string };
   photo: { file: string } | null;
   picture: { file: string; url?: string; missing?: boolean };
   png: { file: string } | null;
@@ -255,6 +259,8 @@ export interface Host {
   /** Glass replies vary by action; the caller names the one it expects. */
   glass?<Reply = unknown>(request: Record<string, unknown>): Promise<Reply>;
   canvas?<Request extends CanvasRequest>(request: Request): Promise<CanvasReplies[Request["action"]]>;
+  // Files dropped on a board: `paths` are file tree drags, `files` are OS files, located by the preload.
+  canvasDrop?(request: { board: string; home?: boolean; paths: string[] }, files: File[]): Promise<{ files: { file: string; picture: boolean }[] }>;
   ocrAvailable?(): Promise<{ ok?: boolean; value?: { available: boolean } } | { available: boolean } | null>;
   glassOcr?(request: { png: string }): Promise<{ ok?: boolean; value?: { text: string }; error?: string } | null>;
   exportGlass?(request: { note: string; mode: string; stop?: LevelId; target?: string; order?: string[] }): Promise<{ out: string; files: string[]; note: string } | null>;
@@ -266,7 +272,7 @@ export interface Host {
   onGlassStorage?(callback: (status: { bring?: { count: number; notes?: { path: string; title?: string }[] } | null; index?: { studyRevision?: number } | null } | null) => void): () => void;
   onCommand(callback: (command: Command) => void): () => void;
   payloadRequest?(request: PayloadRequest): Promise<string>;
-  payloadKey?(baseUrl: string, value: string): Promise<void>;
+  payloadKey?(baseUrl: string, value: string): Promise<boolean | void>;
 }
 /** Main-process reply to one preload IPC call (electron/main.mjs). */
 export type DesktopReply<Value = unknown> =
@@ -300,6 +306,8 @@ export type DesktopBridge = { [Name in keyof Omit<Host, "native" | HostListener>
   savePluginPreferences(value: string): void;
   loadSettings?(): string | null;
   saveSettings?(value: string): void;
+  loadKept?(): string | null;
+  saveKept?(value: string): void;
 };
 declare global {
   interface Window {

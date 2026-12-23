@@ -243,6 +243,7 @@
   "Edit proposal": "Edit proposal",
   "Editor columns": "Editor columns",
   "Editor width slider": "Editor width slider",
+  "Toolbar transparency": "Toolbar transparency",
   "Element": "Element",
   "Element actions": "Element actions",
   "Embed": "Embed",
@@ -2071,5 +2072,7 @@
   "（选中）": " (selected)",
   "，{{count}} 个文件或子目录因大小或读取问题跳过": ", {{count}} files or subfolders were skipped because of size or read problems",
   "，{{count}} 个文件或子目录因大小或读取问题跳过_one": ", {{count}} file or subfolder was skipped because of size or read problems",
-  "，{{count}} 个文件或子目录因大小或读取问题跳过_other": ", {{count}} files or subfolders were skipped because of size or read problems"
+  "，{{count}} 个文件或子目录因大小或读取问题跳过_other": ", {{count}} files or subfolders were skipped because of size or read problems",
+  "No matching commands.": "No matching commands.",
+  "A file in the trash is restored from the system trash.": "A file in the trash is restored from the system trash."
 }

@@ -1,5 +1,5 @@
 import { RenderedHtml } from "../RenderedHtml";
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { Background, BackgroundVariant, ConnectionMode, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { ArrowLeftRight, Columns2, LayoutDashboard, Link2, Map as MapIcon, Sparkles, X } from "lucide-react";
@@ -11,14 +11,14 @@ import { t } from "../../i18n";
 import { foldDragType } from "../fold/drag";
 import { HelpButton } from "../HelpButton";
 import {
-  explodeLayers, explodeSizes, frameFocus, initHistory, inkLinkOpacity, layerOf, layoutExplode, minZoom, nextSideMode, otherLinkEnd, peekTarget, pushHistory, reconcileExplode, stepFocus, stepHistory, tetherLive, zoomFocus,
+  explodeLayers, explodeSizes, frameFocus, initHistory, inkLinkOpacity, inkShape, layerOf, layoutExplode, minZoom, nextSideMode, otherLinkEnd, peekTarget, pushHistory, reconcileExplode, stepFocus, stepHistory, tetherLive, zoomFocus,
   type ArtefactInput, type ArtefactKind, type CameraHistory, type ExplodeLayer, type ExplodeLayout, type Focus, type InkLinkInput, type PartInput, type PeekState, type PlacedArtefact, type PlacedPart, type Section, type Side, type SideMode, type Size, type View, type Viewport,
 } from "./explode-model";
 import "./explode.css";
 
 interface LinkPill { id: string; to: string; label?: string }
 type PartNode = Node<{ part: PlacedPart; html: string; focused: boolean; hasExcerpt: boolean; tetherActive: boolean; links: LinkPill[]; leftHandle: boolean; rightHandle: boolean }, "part">;
-type ArtefactNode = Node<{ artefact: PlacedArtefact; ask: string; focused: boolean; peeking: boolean; links: LinkPill[]; leftHandle: boolean; rightHandle: boolean }, "artefact">;
+type ArtefactNode = Node<{ artefact: PlacedArtefact; ask: string; ink?: ReturnType<typeof inkShape>; focused: boolean; peeking: boolean; links: LinkPill[]; leftHandle: boolean; rightHandle: boolean }, "artefact">;
 type SectionNode = Node<{ section: Section; focused: boolean }, "section">;
 type ExplodeNode = PartNode | ArtefactNode | SectionNode;
 
@@ -138,7 +138,11 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
           onClick={event => { event.stopPropagation(); polish.ask?.(data.ask, artefact.line); }}><Sparkles size={11} aria-hidden="true" /></button>}
       </div>
     </div>
-    {artefact.text ? <p>{artefact.text}</p> : <span className="explode-swatch" aria-hidden="true" />}
+    {artefact.text && <p>{artefact.text}</p>}
+    {artefact.question && <p className="explode-question">{artefact.question}</p>}
+    {artefact.answer && <p className="explode-answer">{artefact.answer}</p>}
+    {data.ink ? <img className="explode-ink" alt={t(kindLabel.ink)} width={data.ink.width} height={data.ink.height} src={`data:image/svg+xml,${encodeURIComponent(data.ink.svg)}`} />
+      : !artefact.text && !artefact.question && <span className="explode-swatch" aria-hidden="true" />}
     <LinkPills links={data.links} />
     <SideHandles left={data.leftHandle} right={data.rightHandle} />
   </aside>;
@@ -203,7 +207,7 @@ function nodesOf(layout: ExplodeLayout, focus: Focus, peeking: { from: string; t
   for (const artefact of layout.artefacts) {
     const sides = usedHandles.get(artefact.id);
     nodes.push({ id: artefact.id, type: "artefact", position: { x: artefact.x, y: artefact.y }, style: { width: artefact.w }, ...measured(artefact.id), focusable: false,
-      data: { artefact, ask: artefact.text || sourceOf.get(artefact.part) || "", focused: !peeking && focus.level === "element" && focus.id === artefact.id, peeking: peeking?.from === artefact.id, links: pills.get(artefact.id) ?? [], leftHandle: !!sides?.has("left"), rightHandle: !!sides?.has("right") } });
+      data: { artefact, ink: inkShape(artefact, byId.get(artefact.part)!), ask: artefact.question || artefact.text || sourceOf.get(artefact.part) || "", focused: !peeking && focus.level === "element" && focus.id === artefact.id, peeking: peeking?.from === artefact.id, links: pills.get(artefact.id) ?? [], leftHandle: !!sides?.has("left"), rightHandle: !!sides?.has("right") } });
   }
   return nodes;
 }
@@ -236,9 +240,9 @@ function edgesOf(layout: ExplodeLayout, links: readonly InkLinkInput[], viewport
   return [...leaders, ...inkEdges];
 }
 
-function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcerpt, onOpenBoard, onAskPiece, onClose }: {
+function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcerpt, onOpenBoard, onAskPiece, onFollow, onClose }: {
   parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; start?: number;
-  onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onClose(line?: number): void;
+  onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onFollow?(url: string): number | undefined; onClose(line?: number): void;
 }) {
   const flow = useReactFlow<ExplodeNode>();
   const shell = useRef<HTMLDivElement>(null);
@@ -273,6 +277,21 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
   const edges = useMemo(() => edgesOf(layout, links, rest, view, focus, peeking), [layout, links, rest, view, focus, peeking]);
   const liveTethers = useMemo(() => edges.filter(edge => edge.className?.includes("explode-tether-live")).length, [edges]);
   const flyTo = useCallback((id: string) => setFocus({ level: "element", id }), [setFocus]);
+  // A link in a part opens with the note's own gesture, Ctrl or Cmd and a click; a drag or a selection is not one.
+  const pressed = useRef({ x: 0, y: 0 });
+  const followLink = (event: ReactMouseEvent) => {
+    const link = (event.target as Element).closest<HTMLAnchorElement>(".explode-part-body a[href]");
+    if (!link || !onFollow || !(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const selection = window.getSelection();
+    if (event.detail && Math.hypot(event.clientX - pressed.current.x, event.clientY - pressed.current.y) > 4) return;
+    if (selection && !selection.isCollapsed && shell.current?.contains(selection.anchorNode)) return;
+    // A link inside the note leads to the piece holding its heading; Explode stays open.
+    const line = onFollow(link.getAttribute("href")!);
+    const part = line == null ? undefined : [...parts].sort((left, right) => left.line - right.line).findLast(item => item.line <= line);
+    if (part) flyTo(`p:${part.line}`);
+  };
 
   const peekApi = useMemo<PeekApi>(() => ({
     holdStart(artefactId, partId) {
@@ -433,7 +452,8 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
 
   const floor = view ? minZoom(layout.world, view) : 0.05;
   return <PeekContext.Provider value={peekApi}><FlyContext.Provider value={flyTo}><PolishContext.Provider value={polishApi}><div ref={shell} className="explode-view" role="region" aria-label={t("Exploded note")} tabIndex={-1}
-    onPointerDownCapture={() => { didPeek.current = false; }}
+    onPointerDownCapture={event => { didPeek.current = false; pressed.current = { x: event.clientX, y: event.clientY }; }}
+    onClickCapture={followLink}
     onKeyDown={keys} onKeyUp={keysUp} onBlur={() => { if (peeking) setPeeking(null); }}
     onDragOver={event => { if (onPullExcerpt && event.dataTransfer.types.includes(foldDragType)) event.preventDefault(); }}
     onDrop={event => {
@@ -457,6 +477,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       <button type="button" onClick={close} aria-label={t("Back to the page")} title={t("Back to the page")}><X size={15} /></button>
       <HelpButton topic="explode" /><HelpButton topic="floating" />
     </header>
+    {!parts.length && <p className="explode-empty">{t("Nothing to explode yet")}</p>}
     <ReactFlow<ExplodeNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
       connectionMode={ConnectionMode.Loose}
       onNodeClick={(_, node) => {
@@ -487,6 +508,6 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
 }
 
 // The note pulled apart beside its Glass artefacts; Esc folds it back onto the page at the part in view.
-export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; start?: number; onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onClose(line?: number): void }) {
+export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; start?: number; onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onFollow?(url: string): number | undefined; onClose(line?: number): void }) {
   return <ReactFlowProvider><Exploded {...props} /></ReactFlowProvider>;
 }

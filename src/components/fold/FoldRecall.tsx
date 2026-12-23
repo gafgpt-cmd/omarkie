@@ -4,6 +4,7 @@ import { Mic, Square } from "lucide-react";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { speechText } from "../../editor/markdown";
 import { t } from "../../i18n";
+import { forgetSubmitted, submitKept, useKept } from "../../kept-drafts";
 import type { LiveTutor } from "../tutor-live";
 import type { FoldStudyCard } from "./estudio-study";
 import { FoldTeachBack } from "./FoldTeachBack";
@@ -17,8 +18,8 @@ const gradeLabels = { pass: "✓ Correct", partial: "◐ Partial", miss: "✗ Mi
 // Display only: grading, card payloads and stored quotes keep the Markdown source.
 const plain = (text: string) => speechText(text) || text;
 
-export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
-  ladder: FoldDocumentLadder; title: string; note: string; canAccept: boolean;
+export function FoldRecall({ memory, ladder, title, note, canAccept, judge, close }: {
+  memory: string; ladder: FoldDocumentLadder; title: string; note: string; canAccept: boolean;
   judge?: LiveTutor["send"]; close(): void;
 }) {
   const [teachBack, setTeachBack] = useState(false), [quick, setQuick] = useState(false);
@@ -26,8 +27,10 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
   const sheet = useMemo(() => rounds.flatMap((round, at) => round.questions.map((item, index) => ({
     id: `${at}-${index}`, meta: stopLabel(round.stop), question: plain(item.cue), answer: item.hidden.map(plain).join("\n"),
   }))), [rounds]);
-  const [stage, setStage] = useState(0), [index, setIndex] = useState(0);
-  const [answer, setAnswer] = useState(""), [result, setResult] = useState<RecallGrade>();
+  // A typed, unfinished answer reopens on its own question.
+  const [typed, setTyped] = useKept<{ stage: number; index: number; cue: string; text: string } | null>(`${memory}\nfold:recall`, null);
+  const [stage, setStage] = useState(typed?.stage ?? 0), [index, setIndex] = useState(typed?.index ?? 0);
+  const [result, setResult] = useState<RecallGrade>();
   const [proposal, setProposal] = useState<FoldStudyCard | null>(null);
   const [card, setCard] = useState<"idle" | "saving" | "accepted">("idle"), saving = useRef(false);
   const [ai, setAi] = useState<{ pending: boolean; text?: string }>();
@@ -38,6 +41,12 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
   const makeButton = useRef<HTMLButtonElement>(null), hadProposal = useRef(false);
   const round = rounds[stage], question = round?.questions[index];
   const done = !question, last = !!round && index === round.questions.length - 1;
+  const answerIn = (kept: typeof typed) => kept && kept.stage === stage && kept.index === index && kept.cue === question?.cue ? kept.text : "";
+  const answer = answerIn(typed);
+  const setAnswer = (next: string | ((current: string) => string)) => setTyped(kept => {
+    const text = typeof next === "function" ? next(answerIn(kept)) : next;
+    return text && question ? { stage, index, cue: question.cue, text } : null;
+  });
   const voice = useFoldDictation(input, text => setAnswer(current => [current.trim(), text].filter(Boolean).join(" ").slice(0, answerLimit)), setError);
   const label = teachBack ? t("Teach-back") : quick ? t("Quick review") : t("Memory fold");
   const modelQuestion = result && answer.trim() ? JSON.stringify({ cue: question?.cue, answer: answer.trim() }) : "";
@@ -51,6 +60,10 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
       modal.close();
     };
   }, []);
+  useLayoutEffect(() => () => {
+    forgetSubmitted(`${memory}\nfold:recall`);
+    forgetSubmitted(`${memory}\nfold:teach`);
+  }, [memory]);
   useLayoutEffect(() => {
     if (!teachBack && !quick) (done ? finished.current : result ? feedback.current : input.current)?.focus({ preventScroll: true });
   }, [stage, index, result, done, teachBack, quick]);
@@ -70,6 +83,7 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
   function submit(response: string) {
     if (!question || result || voice.busy()) return;
     setError(""); setResult(gradeRecall(question.hidden, response, question.cue));
+    submitKept(`${memory}\nfold:recall`);
   }
   async function accept() {
     if (!proposal || !canAccept || !window.desktop?.glass || saving.current) return;
@@ -111,7 +125,7 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
         disabled={card === "saving" || voice.phase !== "idle"}>{t("Quick review")}</button>
       <button type="button" className="exam-close" aria-label={t("Close")} onClick={close} disabled={card === "saving"}>×</button>
     </header>
-    {teachBack ? <FoldTeachBack ladder={ladder} title={title} /> : quick ? <QuickReview label={t("Quick review")} items={sheet}
+    {teachBack ? <FoldTeachBack memory={memory} ladder={ladder} title={title} /> : quick ? <QuickReview label={t("Quick review")} items={sheet}
       note={t("Answers shown · nothing graded · ↑↓ move")} empty={t("No folded details to recall.")} /> : <>
     {done ? <><p>{t(rounds.length ? "Recall complete" : "No folded details to recall.")}</p>
       <div className="exam-actions"><button ref={finished} type="button" onClick={close}>{t("Close")}</button></div></> : <>
@@ -128,9 +142,9 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
           <button type="button" disabled={voice.phase !== "idle"} onClick={() => submit("")}>{t("I don’t know")}</button>
           <button type="button" aria-label={t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
             aria-disabled={!voice.ready || voice.phase === "starting" || voice.phase === "transcribing" || undefined}
-            aria-description={voice.ready ? undefined : t("Set OMARKIE_STT to use voice.")}
-            title={voice.ready ? t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer") : `${t("Speak your answer")}: ${t("Set OMARKIE_STT to use voice.")}`}
-            onClick={() => { if (voice.ready) void voice.toggle(); else setError(t("Set OMARKIE_STT to use voice.")); }}>
+            aria-description={voice.ready ? undefined : t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")}
+            title={voice.ready ? t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer") : `${t("Speak your answer")}: ${t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")}`}
+            onClick={() => { if (voice.ready) void voice.toggle(); else setError(t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")); }}>
             {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
           </button>
           {voice.status && <span role="status">{voice.status}</span>}

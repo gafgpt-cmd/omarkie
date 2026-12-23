@@ -29,7 +29,7 @@
   "Remote media is off: turn on Show remote images in Preferences to play this video.": "Conținutul la distanță este oprit: activează Afișează imaginile la distanță în Preferințe pentru a reda acest videoclip.",
   "Select a Timeline first.": "Selectează mai întâi o Cronologie.",
   "Separate media buttons in the pencil case": "Butoane media separate în penar",
-  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, install whisper-cli with a model, or set OMARKIE_STT.": "Configurează vocea: alege voxtype în Omarchy Setup > Defaults > Dictation, instalează whisper-cli cu un model sau setează OMARKIE_STT.",
+  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "Configurează vocea: alege voxtype în Omarchy Setup > Defaults > Dictation, sau instalează whisper-cli cu un model.",
   "Speech command saved in app data": "Comandă vocală salvată în datele aplicației",
   "Speech engine: {{engine}}": "Motor de voce: {{engine}}",
   "Stop transcribing; nothing is saved": "Oprește transcrierea; nu se salvează nimic",

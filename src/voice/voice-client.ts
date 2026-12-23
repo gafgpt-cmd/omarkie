@@ -149,6 +149,8 @@ export interface LectureAudio { stream: string; mime: string; offsetMs: number }
 export type LectureSource = "audio" | "camera" | "screen";
 const lectureArchive = "audio/mp4;codecs=opus", videoArchive = "video/webm;codecs=vp8,opus";
 const alignSeconds = 20;
+// A camera or screen that has sent nothing for this long has no picture.
+const pictureSeconds = 5;
 
 // Lecture: one continuous archive recording plus a 16 kHz PCM tap cut into utterances at pauses. Utterance times
 // count from the tap's first sample; the archive starts on that first buffer, and stop() measures by how much.
@@ -171,8 +173,14 @@ export class LectureRecorder {
   private head = new Float32Array(voiceDefaults.rate * alignSeconds);
   private lead = 0;
   private stopped: Promise<LectureAudio | null> | undefined;
+  private listening = new AbortController();
+  // A video recorder with no frames writes nothing, sound included: a second one keeps the sound until a picture shows.
+  private spare: { recorder: MediaRecorder; mime: string; chunks: Blob[] } | undefined;
+  private pictured = false;
+  soundOnly = false;
 
-  constructor(private readonly onUtterance: (utterance: Utterance) => void, private readonly kind: LectureSource = "audio") {}
+  constructor(private readonly onUtterance: (utterance: Utterance) => void, private readonly kind: LectureSource = "audio",
+    private readonly onNoPicture: () => void = () => {}) {}
 
   get durationMs() {
     return this.samples * 1000 / voiceDefaults.rate;
@@ -203,6 +211,7 @@ export class LectureRecorder {
       if (archive && !this.recorder) { this.record(archive); this.lead = this.samples + chunk.length; }
       if (this.samples < this.head.length) this.head.set(chunk.subarray(0, this.head.length - this.samples), this.samples);
       this.samples += chunk.length;
+      if (this.samples - this.lead >= voiceDefaults.rate * pictureSeconds) this.settlePicture();
       for (const utterance of this.segmenter.push(chunk)) this.onUtterance(utterance);
     };
     this.source.connect(this.processor);
@@ -212,20 +221,35 @@ export class LectureRecorder {
 
   private record(type: string) {
     const video = type.startsWith("video/");
-    const recorder = this.recorder = new MediaRecorder(this.stream!, { mimeType: type, audioBitsPerSecond: 32_000, ...video ? { videoBitsPerSecond: 1_000_000 } : {} });
-    const mime = type.split(";")[0];
+    const recorder = new MediaRecorder(this.stream!, { mimeType: type, audioBitsPerSecond: 32_000, ...video ? { videoBitsPerSecond: 1_000_000 } : {} });
+    this.follow(recorder, type.split(";")[0]);
+    recorder.start(1_000);
+    if (!video || !MediaRecorder.isTypeSupported(lectureArchive)) return;
+    const sound = new MediaRecorder(new MediaStream(this.stream!.getAudioTracks()), { mimeType: lectureArchive, audioBitsPerSecond: 32_000 });
+    const spare = this.spare = { recorder: sound, mime: lectureArchive.split(";")[0], chunks: [] as Blob[] };
+    sound.ondataavailable = event => { spare.chunks.push(event.data); };
+    sound.start(1_000);
+  }
+
+  // Makes this recorder the archive: what it writes goes to disk, and its stop settles the result.
+  private follow(recorder: MediaRecorder, mime: string) {
+    this.recorder = recorder;
+    this.listening = new AbortController();
+    const { signal } = this.listening;
     let sent = 0;
-    recorder.addEventListener("dataavailable", event => {
-      if (!event.data.size || this.failed) return;
-      if (this.chunks.length <= alignSeconds) this.chunks.push(event.data);
+    const take = (data: Blob) => {
+      if (!data.size || this.failed) return;
+      if (mime.startsWith("video/")) { this.pictured = true; this.dropSpare(); }
+      if (this.chunks.length <= alignSeconds) this.chunks.push(data);
       // Chunks reach disk in order, one at a time.
       this.written = this.written.then(async () => {
         if (this.failed) return;
-        const reply = await window.desktop?.voice?.({ action: "stream", id: this.id, mime, base64: await blobBase64Async(event.data) });
+        const reply = await window.desktop?.voice?.({ action: "stream", id: this.id, mime, base64: await blobBase64Async(data) });
         if (!reply?.ok) throw new Error(reply?.error ?? "The recording could not be saved.");
         sent += 1;
       }).catch((failure: Error) => { this.failed = failure; });
-    });
+    };
+    recorder.addEventListener("dataavailable", event => take(event.data), { signal });
     const { promise, resolve } = Promise.withResolvers<LectureAudio | null>();
     this.stopped = promise;
     recorder.addEventListener("stop", () => {
@@ -233,8 +257,32 @@ export class LectureRecorder {
         if (this.failed || !sent || !lectureExtensions[mime]) { this.drop(); resolve(null); return; }
         resolve({ stream: this.id, mime, offsetMs: await this.offsetMs(mime) });
       });
-    }, { once: true });
-    recorder.start(1_000);
+    }, { once: true, signal });
+    return take;
+  }
+
+  // No picture by now: the sound recorder takes over, from its first second.
+  private settlePicture() {
+    if (this.kind === "audio" || this.pictured || this.soundOnly || !this.recorder) return;
+    this.soundOnly = true;
+    const spare = this.spare;
+    this.spare = undefined;
+    if (spare) {
+      this.listening.abort();
+      if (this.recorder.state !== "inactive") this.recorder.stop();
+      const take = this.follow(spare.recorder, spare.mime);
+      spare.recorder.ondataavailable = null;
+      for (const data of spare.chunks) take(data);
+    }
+    this.onNoPicture();
+  }
+
+  private dropSpare() {
+    const spare = this.spare;
+    this.spare = undefined;
+    if (!spare) return;
+    spare.recorder.ondataavailable = null;
+    if (spare.recorder.state !== "inactive") spare.recorder.stop();
   }
 
   // The recorder starts a variable delay after the tap; matching the first seconds of both measures it.
@@ -253,6 +301,7 @@ export class LectureRecorder {
   async stop(): Promise<LectureAudio | null> {
     if (this.processor) this.processor.onaudioprocess = null;
     for (const utterance of this.segmenter.flush()) this.onUtterance(utterance);
+    if (this.samples - this.lead >= voiceDefaults.rate * 2) this.settlePicture();
     if (this.recorder?.state !== "inactive") this.recorder?.stop();
     try {
       const audio = this.stopped ? await this.stopped : null;
@@ -272,6 +321,7 @@ export class LectureRecorder {
   drop() { void this.written.then(() => window.desktop?.voice?.({ action: "stream-drop", id: this.id })).catch(() => {}); }
 
   private release() {
+    this.dropSpare();
     for (const track of this.tracks) track.stop();
     this.source?.disconnect();
     this.processor?.disconnect();

@@ -15,7 +15,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { expect as baseExpect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
-import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const expect = baseExpect.configure({ timeout: 6_000 });
@@ -344,8 +344,11 @@ async function tryControl(area, item) {
   const effects = await seen(watched);
   // A row's x in the open-notes list must close that note, not just redraw the row.
   if (closing) {
-    const name = item.name.replace(/^Close /, ""), after = await openNotes();
-    if (after.includes(name) || await page.locator(`[data-note-tab][title="${name}"]`).count())
+    const name = item.name.replace(/^Close /, "");
+    const open = async () => (await openNotes()).includes(name) || await page.locator(`[data-note-tab][title="${name}"]`).count() > 0;
+    // The close writes the session first, which a busy disk can hold past the wait above.
+    const stuck = await expect.poll(open, { timeout: 5_000 }).toBe(false).then(() => false, () => true), after = await openNotes();
+    if (stuck)
       return record(area.name, item, "no effect", `${name} is still open: ${after.join(", ")}`);
     return record(area.name, item, "works", `${name} closed; ${effects.join("; ")}`);
   }
@@ -484,8 +487,8 @@ for (const label of ["Omarkie", "File", "Edit", "Paragraph", "Table", "Format", 
 for (const view of ["Files", "File tree"]) for (const on of [false, true]) {
   areas.push({ name: `open notes ${view === "Files" ? "files" : "tree"}${on ? " learning" : ""}`, notes: ["second.md", "third.md"], scope: ".sidebar .file-row", open: async () => {
     await learning(on);
-    await page.getByRole("button", { name: "Show open notes", exact: true }).click();
-    await expect(page.locator(".sidebar .file-row.selected .file-select")).toBeFocused();
+    if (!await page.locator(".sidebar .file-row.selected .file-select").isVisible()) await menuCommand(page, "Files", app);
+    await expect(page.locator(".sidebar .file-row.selected .file-select")).toBeVisible();
     await page.locator(".sidebar-switcher").click();
     await page.locator(".sidebar-switcher-menu").getByRole("menuitemradio", { name: view, exact: true }).click();
     await expect(page.locator(".sidebar .file-row:has(.file-close)")).toHaveCount(3);

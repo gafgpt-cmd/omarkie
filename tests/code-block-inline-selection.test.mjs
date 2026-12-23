@@ -58,3 +58,102 @@ test("Code Block on whole lines and on a paragraph caret keeps its existing outp
   assert.deepEqual(caret.model.selection, { anchor: 7, head: 7 });
   caret.close();
 });
+
+const { applyBlockCommand } = await import("../src/editor/blockCommands.ts");
+
+// Oracle: the saved Markdown after a second press is the text the writer started with.
+test("a second press takes code, math and a heading away again", () => {
+  const source = "one line\n\nnext\n";
+  const code = fixture(source);
+  select(code, 3);
+  code.editor.codeBlock(); code.editor.codeBlock();
+  assert.equal(code.model.text, source);
+  code.close();
+  for (const action of ["math-block", "heading-1", "heading-3"]) {
+    const model = new MarkdownDocument(source, "\n");
+    model.selection = { anchor: 3, head: 3 };
+    applyBlockCommand(model, action);
+    assert.notEqual(model.text, source, action);
+    applyBlockCommand(model, action);
+    assert.equal(model.text, source, action);
+  }
+  const named = fixture("```js\nx\n```\n");
+  select(named, 6);
+  named.editor.codeBlock();
+  assert.equal(named.model.text, "```js\nx\n```\n");
+  named.close();
+});
+
+test("a second press takes superscript, subscript and comment away again", () => {
+  const source = "alpha beta gamma\n\nsecond line\n";
+  for (const [before, after] of [["^", "^"], ["~", "~"], ["<!-- ", " -->"]]) {
+    for (const [from, to] of [[0, 16], [6, 10], [0, source.length - 1]]) {
+      const f = fixture(source);
+      select(f, from, to);
+      f.editor.wrap(before, after);
+      assert.notEqual(f.model.text, source, before);
+      f.editor.wrap(before, after);
+      assert.equal(f.model.text, source, `${before} ${from}-${to}`);
+      f.close();
+    }
+  }
+});
+
+test("part of an existing mark is taken away whole, and look-alike markers are left alone", () => {
+  for (const [source, from, to, before, after, expected] of [
+    ["x^abc^ y\n", 3, 4, "^", "^", "xabc y\n"],
+    ["^a^ b ^c^\n", 0, 9, "^", "^", "a b c\n"],
+    ["a <!-- note --> b\n", 0, 16, "<!-- ", " -->", "a note b\n"],
+    ["~~struck~~\n", 2, 8, "~", "~", "~~~struck~~~\n"],
+    ["~5 mg to ~10 mg\n", 3, 8, "~", "~", "~5 ~mg\\ to~ ~10 mg\n"],
+  ]) {
+    const f = fixture(source);
+    select(f, from, to);
+    f.editor.wrap(before, after);
+    assert.equal(f.model.text, expected, source);
+    f.close();
+  }
+});
+
+test("superscript and subscript over spaces, accents, bold, links and lines render, and a second press restores the text", () => {
+  for (const marker of ["^", "~"]) {
+    const tag = marker === "^" ? "sup" : "sub";
+    for (const [source, picked, expected, marked] of [
+      ["alpha beta gamma\n", "alpha beta gamma", "@alpha\\ beta\\ gamma@\n", ["alpha beta gamma"]],
+      ["la presión más alta aquí\n", "presión más alta", "la @presión\\ más\\ alta@ aquí\n", ["presión más alta"]],
+      ["one **two three** four\n", "one **two three** four", "@one@ **@two\\ three@** @four@\n", ["one", "two three", "four"]],
+      ["see [the guide](g.md) now\n", "see [the guide](g.md) now", "@see@ [@the\\ guide@](g.md) @now@\n", ["see", "the guide", "now"]],
+      ["first line\nsecond line\n", "first line\nsecond line", "@first\\ line@\n@second\\ line@\n", ["first line", "second line"]],
+    ]) {
+      const f = fixture(source);
+      select(f, source.indexOf(picked), source.indexOf(picked) + picked.length);
+      f.editor.wrap(marker, marker);
+      assert.equal(f.model.text, expected.replaceAll("@", marker), `${marker} ${source}`);
+      // The saved text reopens with the script rendered and no marker left on the page.
+      const reopened = fixture(f.model.text);
+      const shown = [...reopened.root.querySelectorAll(tag)].map(element => { const copy = element.cloneNode(true); copy.querySelectorAll(".md-meta").forEach(meta => meta.remove()); return copy.textContent; });
+      assert.deepEqual(shown, marked, f.model.text);
+      reopened.close();
+      f.editor.wrap(marker, marker);
+      assert.equal(f.model.text, source, `second press ${marker} ${source}`);
+      f.editor.wrap(marker, marker);
+      select(f, 0, f.model.text.length - 1);
+      f.editor.clearFormat();
+      assert.doesNotMatch(f.model.text, /[\\^~]/, `clear format ${marker} ${source}`);
+      f.close();
+    }
+  }
+});
+
+test("a comment that fills its block stays visible on the page", () => {
+  const f = fixture("<!-- remember this -->\n\nnext\n");
+  assert.equal(f.root.querySelector(".md-comment-view")?.textContent, "remember this");
+  f.close();
+});
+
+test("a link reference without display text shows its address, apart from the word before", () => {
+  const model = new MarkdownDocument("see\n", "\n");
+  model.selection = { anchor: 3, head: 3 };
+  applyBlockCommand(model, "reference-link", { value: "https://example.org" });
+  assert.equal(model.text, "see [https://example.org][link]\n\n[link]: https://example.org\n");
+});

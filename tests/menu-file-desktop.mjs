@@ -62,14 +62,19 @@ await runMenuAudit(async () => {
   });
   for (const action of ["outline", "files", "file-tree"]) {
     for (const route of ["menu", "toolbar", "native", "shortcut"]) {
+      const checked = () => application.evaluate(({ Menu }, action) => Menu.getApplicationMenu().getMenuItemById(action).checked, action);
+      // These commands toggle: start with the view away, and see the second press take it away again.
+      if (await checked()) { await command(action, route); await expect.poll(checked).toBe(false); }
       await rich().focus(); await command(action, route);
-      await expect.poll(() => application.evaluate(({ Menu }, action) => Menu.getApplicationMenu().getMenuItemById(action).checked, action)).toBe(true);
+      await expect.poll(checked).toBe(true);
       await expect(page.locator(".app-shell")).not.toHaveClass(/sidebar-hidden/);
       if (action === "file-tree") await expect(page.getByRole("tree")).toBeVisible();
       if (action === "outline") await expect(page.locator(".outline")).toBeVisible();
       pass(`${action}: ${route}`, "Sidebar opens chosen view and native checkmark agrees");
+      await command(action, route); await expect.poll(checked).toBe(false);
     }
   }
+  if (await page.locator(".app-shell.sidebar-hidden").count()) await command("files");
   for (const route of ["menu", "toolbar", "native", "shortcut"]) {
     for (const on of [true, false]) {
       await rich().focus(); await command("page-only", route);
@@ -260,7 +265,11 @@ await runMenuAudit(async () => {
   await new Promise(resolve => setTimeout(resolve, 20));
   await writeFile(path.join(workspace, "10.md"), "# Ten\n", "utf8");
   await application.evaluate(({ dialog }, directory) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] }); }, workspace);
-  await command("folder"); await command("files");
+  // The Files command hides a list that is already showing.
+  async function showFiles() {
+    if (!await page.locator(".sidebar .file-row").first().isVisible() || await page.getByRole("tree").isVisible()) await command("files");
+  }
+  await command("folder"); await showFiles();
   await expect(page.getByRole("button", { name: "context.md", exact: true })).toBeVisible();
   pass("Open Folder", "Chosen directory populates file list");
   for (const route of ["menu", "native"]) {
@@ -369,7 +378,7 @@ await runMenuAudit(async () => {
   pass("Folder Search", "Results contain actual matching file");
   for (const route of ["menu", "toolbar", "native", "shortcut"]) {
     await fixture("Audit text\n");
-    await command("files");
+    await showFiles();
     const name = await page.locator(".document-title").textContent();
     const count = await page.locator(".document-editor").count();
     const close = page.getByRole("button", { name: t("关闭 {{name}}", { name: name.trim() }), exact: true });
@@ -382,7 +391,7 @@ await runMenuAudit(async () => {
   }
   for (const route of ["menu", "native", "shortcut"]) {
     const file = await fixture(`Close tab ${route}\n`), name = path.basename(file);
-    await command("files");
+    await showFiles();
     const open = await page.locator(".sidebar .file-row:has(.file-close)").count();
     await command("close", route);
     await expect(page.locator(".document-title")).not.toContainText(name);
@@ -394,7 +403,7 @@ await runMenuAudit(async () => {
   }
   for (const route of ["menu", "toolbar", "native"]) {
     const file = await fixture(`Recent document ${route}\n`);
-    await command("files");
+    await showFiles();
     const name = path.basename(file);
     const close = page.getByRole("button", { name: t("关闭 {{name}}", { name }), exact: true });
     await close.click({ force: true });

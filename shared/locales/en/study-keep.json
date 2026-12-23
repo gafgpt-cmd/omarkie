@@ -1,0 +1,16 @@
+{
+  "{{count}} cards deleted.": "{{count}} cards deleted.",
+  "{{count}} cards deleted._one": "{{count}} card deleted.",
+  "{{count}} cards deleted._other": "{{count}} cards deleted.",
+  "{{count}} questions made from this note.": "{{count}} questions made from this note.",
+  "{{count}} questions made from this note._one": "{{count}} question made from this note.",
+  "{{count}} questions made from this note._other": "{{count}} questions made from this note.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall.": "Plus {{count}} scheduled cards from Incremental reading or Recall.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._one": "Plus {{count}} scheduled card from Incremental reading or Recall.",
+  "Plus {{count}} scheduled cards from Incremental reading or Recall._other": "Plus {{count}} scheduled cards from Incremental reading or Recall.",
+  "{{count}} cards · {{days}}d": "{{count}} cards · {{days}}d",
+  "{{count}} cards · {{days}}d_one": "{{count}} card · {{days}}d",
+  "{{count}} cards · {{days}}d_other": "{{count}} cards · {{days}}d",
+  "Open Review": "Open Review",
+  "A note holds at most {{limit}} cards; this one has {{total}}. Untick or delete some first.": "A note holds at most {{limit}} cards; this one has {{total}}. Untick or delete some first."
+}

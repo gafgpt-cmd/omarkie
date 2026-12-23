@@ -15,6 +15,7 @@ import { glassStepName, layerStepName } from "../history-names";
 import { t } from "../i18n";
 import type { DesktopReply } from "../types";
 import { HelpButton } from "./HelpButton";
+import { heldText, holdText, OverLimit } from "./GlassHeld";
 
 interface Props {
   note?: string;
@@ -29,6 +30,8 @@ interface Props {
 }
 
 type LayersReply = DesktopReply<{ layers: Parameters<typeof publishGlassLayers>[1]; counts?: Record<string, number>; stack?: GlassStackEntry[]; members?: Record<string, string> }>;
+
+const layerNameLimit = 60;
 
 // What each automatic layer holds, in plain words for the row tooltip.
 const autoHints: Record<GlassLayerId, string> = {
@@ -50,7 +53,10 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
   const [drafts, setDrafts] = useState<Record<string, number | undefined>>({});
   const [pulse, setPulse] = useState<string>();
   const [confirm, setConfirm] = useState<string | null>(null);
-  const [naming, setNaming] = useState<{ id?: string; value: string } | null>(null);
+  const heldName = `layer-name-${note}`;
+  const [naming, setNaming] = useState<{ id?: string; value: string } | null>(() => JSON.parse(heldText(heldName) ?? "null"));
+  const nameTooLong = (naming?.value.trim().length ?? 0) > layerNameLimit;
+  useEffect(() => { holdText(heldName, nameTooLong ? JSON.stringify(naming) : null); }, [heldName, nameTooLong, naming]);
   const [dragging, setDragging] = useState<string>();
   const confirmTimer = useRef<number | undefined>(undefined);
   const reloadLayers = useRef<() => Promise<void>>(undefined);
@@ -97,8 +103,9 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
       const magnets = (list?.ok && Array.isArray(list.value?.magnets) ? list.value.magnets : []) as { id?: string; kind?: string; fields?: { kind?: string; layer?: string } }[];
       const targets = magnets.filter(m => typeof m.id === "string" && magnetLayerOf(m) === layer);
       let lastHistory: unknown;
+      const historyGroup = crypto.randomUUID();
       for (const target of targets) {
-        const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.<DesktopReply<{ undoState?: unknown }>>({ note, vault, action: "delete", magnet: target.id })).catch(() => undefined);
+        const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.<DesktopReply<{ undoState?: unknown }>>({ note, vault, action: "delete", magnet: target.id, historyGroup })).catch(() => undefined);
         if (reply?.ok && reply.value?.undoState) lastHistory = reply.value.undoState;
       }
       if (reloadLayers.current !== reload) return;
@@ -133,7 +140,8 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
 
   const commitName = async () => {
     if (!naming || !scope) return;
-    const name = naming.value.trim().slice(0, 60);
+    const name = naming.value.trim();
+    if (nameTooLong) return;
     setNaming(null);
     if (!name) return;
     if (naming.id) { if (name !== stack.find(entry => entry.id === naming.id)?.name) void change(naming.id, { name }); return; }
@@ -286,11 +294,12 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
     </li>)}</ul>
   </section>;
 
-  const nameInput = (id?: string) => <input className="glass-layer-rename" autoFocus value={naming?.value ?? ""} maxLength={60}
+  const nameInput = (id?: string) => <><input className="glass-layer-rename" autoFocus value={naming?.value ?? ""}
     aria-label={t(id ? "New name for this layer" : "Name of the new layer")} placeholder={t("Layer name")}
     onChange={event => setNaming(current => current && { ...current, value: event.target.value })}
     onBlur={() => void commitName()}
-    onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void commitName(); } if (event.key === "Escape") { event.preventDefault(); setNaming(null); } }} />;
+    onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void commitName(); } if (event.key === "Escape") { event.preventDefault(); setNaming(null); } }} />
+    <OverLimit text={naming?.value.trim() ?? ""} limit={layerNameLimit} /></>;
   const board = rows.board?.({ note, vault, saved, shortcut: shortcutOf("board") });
   const allEmpty = glassLayerIds.every(id => !total(id));
   return <section className="glass-layers" aria-label={t("Glass layers")}>
@@ -318,7 +327,7 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, co
         onKeyDown={event => editable && moveByKey(event, id)}>
         <GripVertical className="glass-layer-grip" size={12} aria-hidden="true" />
         {controls(entry)}
-        {naming?.id === id ? nameInput(id) : <span className="glass-layer-name" onDoubleClick={() => entry.manual && editable && setNaming({ id, value: entry.name })}>{nameOf(entry)}</span>}
+        {naming?.id === id ? nameInput(id) : <span className="glass-layer-name" onDoubleClick={() => entry.manual && editable && !nameTooLong && setNaming({ id, value: entry.name })}>{nameOf(entry)}</span>}
         <small aria-hidden="true">{count || ""}</small>
         {entry.manual ? <span className="glass-layer-manual-tools">
           <button type="button" className="glass-layer-pencil" aria-pressed={active === id} disabled={!editable}

@@ -153,6 +153,14 @@ try {
   await glassMenu(true);
   await expect(page.locator(".glass-layer")).toHaveCount(1);
   await expect(page.locator("[data-glass-board]")).toHaveCount(1);
+  // The sync's own notification is still up here: it must not lie over the bar and swallow this press.
+  const gap = () => page.evaluate(() => {
+    const toast = document.querySelector(".toast") ?? document.querySelector("#root > *").parentElement.appendChild(Object.assign(document.createElement("div"), { className: "toast", textContent: "Saved" }));
+    const space = document.querySelector("[data-glass-tray]").getBoundingClientRect().top - toast.getBoundingClientRect().bottom;
+    if (toast.textContent === "Saved") toast.remove();
+    return space;
+  });
+  await expect.poll(gap).toBeGreaterThanOrEqual(0);
   network = [];
   await page.locator("[data-glass-board]").click();
   await expect(page.locator(".board-backdrop")).toBeVisible();

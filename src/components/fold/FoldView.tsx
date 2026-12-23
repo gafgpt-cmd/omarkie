@@ -87,12 +87,16 @@ function watchRowExtras(changed: () => void) {
 }
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
-export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, reportTooShort, reportPercents, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, ladderModel, searchQuery }: {
+// A level with a few words on it never reads as none.
+const share = (shown: number, total: number) => Math.round(shown / total * 100) || (shown ? "<1" : 0);
+
+export default function FoldView({ id, title, name, memory, draftKey = memory, content, askNote, saved, stop, setStop, reportTooShort, reportPercents, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, ladderModel, searchQuery }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
   // The note's name for what the reader chose to keep (its vault path, else its id).
   memory: string;
+  draftKey?: string;
   // The note's file name: the edition picker ranks look-alike names first.
   name: string;
   content: string;
@@ -103,7 +107,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   setStop(stop: FoldStop): void;
   reportTooShort(tooShort: boolean): void;
   // The share of words each stop keeps, as the slider shows it; null when the view goes.
-  reportPercents?(percents: number[] | null): void;
+  reportPercents?(percents: (number | string)[] | null): void;
   close(): void;
   start: FoldStart;
   leave(line: number, focused: boolean): void;
@@ -165,8 +169,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     : (studyRoute?.code !== "FOLD_ROUTE_LOCAL" && studyRoute?.message) || t("Estudio needs a model");
   const personalEvidence = useMemo(() => [...personal.spots, ...personal.doubts].flatMap(entry => entry.evidence), [personal.spots, personal.doubts]);
   const index = short && !edition ? 0 : stop === "estudio" ? localLast : STOPS.indexOf(stop);
-  const percents = useMemo(() => STOPS.map(level => folded ? (folded.total ? Math.round(folded.shown[level] / folded.total * 100) : 0)
-    : ladder.total ? Math.round(ladder.stops[level].shown / ladder.total * 100) : 100), [ladder, folded]);
+  const percents = useMemo(() => STOPS.map(level => folded ? (folded.total ? share(folded.shown[level], folded.total) : 0)
+    : ladder.total ? share(ladder.stops[level].shown, ladder.total) : 100), [ladder, folded]);
   useLayoutEffect(() => { reportPercents?.(percents); }, [percents, reportPercents]);
   useLayoutEffect(() => () => reportPercents?.(null), [reportPercents]);
   // Brief that keeps every word of Full is one stop, not two.
@@ -233,6 +237,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   // A Topic card or map node opened at Key: the unit to land on and the viewport y it was clicked at.
   const landing = useRef<{ unit: string; top: number } | null>(null);
   const ink = useRef<SVGPolylineElement>(null);
+  // Opened at Topic, the page under the cards is collapsed and holds no place: the opening line stands until the reader moves.
+  const covered = useRef<{ line: number; y?: number } | null>(null);
   const latest = useRef({ index, start, leave, togglePeek, openAsk, feed, shown, hints });
   latest.current = { index, start, leave, togglePeek, openAsk, feed, shown, hints };
   const setPeek = (next: Peek | null) => { peekRef.current = next; setPeekState(next); };
@@ -242,7 +248,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const [ready, setReady] = useState<FoldEngine | null>(null);
   useLayoutEffect(() => () => {
     const view = engine.current;
-    latest.current.leave(view ? view.topLine() : latest.current.start.line, !!section.current?.contains(document.activeElement));
+    latest.current.leave(covered.current?.line ?? (view ? view.topLine() : latest.current.start.line), !!section.current?.contains(document.activeElement));
   }, []);
   useLayoutEffect(() => {
     const root = article.current!, first = strip.parentNode !== root;
@@ -261,6 +267,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       setTicks(rail.ticks());
       engineView.jump(latest.current.index);
       const { line, y, focus } = latest.current.start;
+      if (STOPS[latest.current.index] === "topic") covered.current ??= { line, y };
       const unit = engineView.scrollToLine(line, y === undefined ? 0 : y - scroller.current!.getBoundingClientRect().top);
       setTabLine((unit ?? engineView.units.find(item => !item.root.classList.contains("fold-off")))?.root);
       // Opening on the first line opens at the top, the strip above it in view.
@@ -286,7 +293,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         // A rebuild (new pins) reopens at the same line, same height, same focus.
         const focused = pane?.contains(document.activeElement) ? built.unitOf(document.activeElement) : undefined;
         const kept = focused && showing(focused) ? focused : built.unitAtLine(built.topLine());
-        latest.current.start = kept ? { line: kept.unit.line, y: kept.root.getBoundingClientRect().top, focus: kept === focused } : { line: built.topLine() };
+        if (!covered.current) latest.current.start = kept ? { line: kept.unit.line, y: kept.root.getBoundingClientRect().top, focus: kept === focused } : { line: built.topLine() };
         (glass as FoldRails).dispose();
         built.dispose();
       }
@@ -348,6 +355,13 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const view = engine.current, target = landing.current, mark = focusAfter.current;
     landing.current = null; focusAfter.current = null;
     if (!view) return;
+    if (target || mark) covered.current = null;
+    const uncover = () => {
+      const kept = covered.current;
+      if (!kept) return;
+      covered.current = null;
+      view.scrollToLine(kept.line, kept.y === undefined ? 0 : kept.y - scroller.current!.getBoundingClientRect().top);
+    };
     setDeck(null); setPicking(null); setGrip(null); squeezeLatest.current.clear(false);
     // Topic has its own projection. Keep the covered reading page at its current stop and scroll position.
     if (!target && topicShown) return;
@@ -357,10 +371,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       view.jump(index);
       if (hasDiagrams) queueMicrotask(() => { if (article.current) void renderDiagrams(article.current).catch(() => {}); });
       syncTabLine(view, active);
-      if (!target && !mark) { dropHiddenPeek(view); article.current?.focus({ preventScroll: true }); return; }
+      if (!target && !mark) { uncover(); dropHiddenPeek(view); article.current?.focus({ preventScroll: true }); return; }
     }
     if (!target) {
       view.switchTo(index);
+      uncover();
       if (hasDiagrams) setTimeout(() => { if (article.current) void renderDiagrams(article.current).catch(() => {}); }, 0);
       syncTabLine(view, active);
       dropHiddenPeek(view);
@@ -972,6 +987,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const view = engine.current, glass = rails.current, unit = view && glass ? view.units[glass.unitOf(mark)] : undefined;
     setDeck(null); setTray(false);
     if (!view || !unit || !showing(unit)) return;
+    covered.current = null;
     view.scrollToLine(unit.unit.line);
     unit.root.focus({ preventScroll: true });
     unit.root.scrollIntoView({ block: "center" });
@@ -1297,10 +1313,10 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         || (!edition && !short && !estudioShown && ladderModel.state?.route.route !== "local" && ladderModel.supported &&
         (ladderModel.state || ladderModel.error) ? <FoldLadder ladder={ladderModel} /> : undefined)}
     </FoldBar>
-    {recall && <FoldRecall ladder={recall.ladder} title={title} note={note} judge={recallJudge}
+    {recall && <FoldRecall memory={draftKey} ladder={recall.ladder} title={title} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
       close={() => { setRecall(null); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-recall-open")?.focus({ preventScroll: true })); }} />}
-    {patient && <FoldPatient content={content} units={units}
+    {patient && <FoldPatient memory={draftKey} content={content} units={units}
       close={() => { setPatient(false); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-patient-open")?.focus({ preventScroll: true })); }} />}
     {lectureSrc && <audio ref={player} preload="metadata" src={lectureSrc} onLoadedMetadata={event => {
       const position = resumeLecture.current;

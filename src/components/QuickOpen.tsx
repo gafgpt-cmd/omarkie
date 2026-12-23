@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Dialog } from "./Dialog";
 import type { DocumentRecord, FileEntry, RecentEntry } from "../types";
-import { commandDefinitions, commandKey, shortcutLabel } from "../commands";
+import { commandDefinitions, commandKey, commandOff, shortcutLabel } from "../commands";
 import { t } from "../i18n";
 
 // Command mode: any query also lists matching commands after the files; a leading ">" lists commands only, recents first.
@@ -15,7 +15,7 @@ function rememberCommand(action: string) {
 }
 
 type Result = { key: string; name: string; path: string; opened: boolean; recent: boolean; action?: string };
-export function QuickOpen({ documents, files, recent, openRecent, select, open, run, close }: { documents: DocumentRecord[]; files: FileEntry[]; recent: RecentEntry[]; openRecent(path: string): Promise<void>; select(id: string): void; open(token: string): Promise<unknown>; run(action: string): void; close(): void }) {
+export function QuickOpen({ documents, files, recent, openRecent, select, open, run, rendered, disabled, context, close }: { documents: DocumentRecord[]; files: FileEntry[]; recent: RecentEntry[]; openRecent(path: string): Promise<void>; select(id: string): void; open(token: string): Promise<unknown>; run(action: string): void; rendered: boolean; disabled: boolean; context: string; close(): void }) {
   const [query, setQuery] = useState(""), [index, setIndex] = useState(0), [opening, setOpening] = useState(false), [error, setError] = useState("");
   const results = useMemo(() => {
     const commandsOnly = query.trimStart().startsWith(">");
@@ -25,12 +25,12 @@ export function QuickOpen({ documents, files, recent, openRecent, select, open, 
       .filter(item => matches(item.name, item.path));
     const recents = recentCommands();
     const commandResults: Result[] = !commandsOnly && !terms.length ? [] : commandDefinitions
-      .filter(command => !command.selector)
+      .filter(command => !command.selector && !commandOff(command, rendered, disabled, context))
       .map(command => ({ key: `command:${command.action}`, name: t(command.label), path: shortcutLabel(commandKey(command) ?? ""), opened: false, recent: recents.includes(command.action), action: command.action }))
       .filter(item => matches(item.name, item.action!))
       .sort((a, b) => (a.recent ? recents.indexOf(a.action!) : 99) - (b.recent ? recents.indexOf(b.action!) : 99));
-    return [...fileResults, ...commandResults].slice(0, 100);
-  }, [documents, files, recent, query]);
+    return [...fileResults.slice(0, 100), ...commandResults];
+  }, [documents, files, recent, query, rendered, disabled, context]);
   useEffect(() => { document.getElementById(`quick-result-${index}`)?.scrollIntoView({ block: "nearest" }); }, [index]);
   const choose = async (i: number) => {
     const item = results[i]; if (!item || opening) return;
@@ -45,6 +45,6 @@ export function QuickOpen({ documents, files, recent, openRecent, select, open, 
     {error && <p role="alert" className="form-error">{error}</p>}
     <div id="quick-open-results" className="quick-open-results" role="listbox" aria-label={t("匹配文档")}>{results.map((item, i) => <button role="option" aria-selected={index === i} id={`quick-result-${i}`} key={item.key} disabled={opening} data-command={item.action} onMouseEnter={() => setIndex(i)} onClick={() => void choose(i)}>
       <span>{item.name}</span>{item.action ? <small className="quick-open-command">{t("Command")}{item.path && <kbd>{item.path}</kbd>}</small> : <small>{item.path}</small>}</button>)}
-      {!results.length && <p className="sidebar-empty">{t("没有匹配文档。打开文件夹后可搜索其中的 Markdown 文件。")}</p>}</div>
+      {!results.length && <p className="sidebar-empty">{query.trimStart().startsWith(">") ? t("No matching commands.") : t("没有匹配文档。打开文件夹后可搜索其中的 Markdown 文件。")}</p>}</div>
   </Dialog>;
 }
