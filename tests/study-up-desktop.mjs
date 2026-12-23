@@ -89,6 +89,19 @@ try {
     await expect.poll(() => covered(width > 1000), { message: `draft notes at ${width}`, timeout: 15_000 }).toEqual({ drawn: ids.length, notes: 0, buttons: 0, text: 0 });
   }
 
+  // The app hears a resize in the window's next frame, which a window in the background draws up to a second late:
+  // wait for that frame, then go on once nothing has moved for 300 ms.
+  const layoutRests = () => page.evaluate(() => new Promise(resolve => { requestAnimationFrame(resolve); setTimeout(resolve, 1200); }).then(() => new Promise(resolve => {
+    const boxes = () => [...document.querySelectorAll(".glass-layer, .glass-note, .glass-draft, .glass-draft-bar, [data-glass-tray], .statusbar, .quick-actions")]
+      .map(node => { const box = node.getBoundingClientRect(); return [box.x, box.y, box.width, box.height].map(Math.round).join(); }).join(";");
+    let last = boxes(), since = performance.now();
+    const tick = () => {
+      const now = boxes();
+      if (now !== last) { last = now; since = performance.now(); }
+      if (performance.now() - since >= 300) resolve(); else setTimeout(tick, 50);
+    };
+    tick();
+  })));
   // No draft frame or button runs off the page, with the left column and Tutor open or closed.
   const clipped = () => page.evaluate(() => {
     const layer = document.querySelector(".glass-layer").getBoundingClientRect();
@@ -102,7 +115,7 @@ try {
     for (const column of [true, false]) for (const width of [900, 720]) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, 900]);
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
-      await page.waitForTimeout(1200);
+      await layoutRests();
       if ((await columnShown()) !== column) await page.keyboard.press("Control+Shift+L");
       await expect.poll(columnShown, { message: `left column at ${width}` }).toBe(column);
       await expect.poll(clipped, { message: `drafts at ${width}, column ${column}, tutor ${tutorOpen}`, timeout: 15_000 }).toEqual([]);
@@ -129,7 +142,7 @@ try {
     for (const column of [true, false]) for (const width of [720, 900, 1140, 1280, 1440]) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, 900]);
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
-      await page.waitForTimeout(1200);
+      await layoutRests();
       if ((await columnShown()) !== column) await page.keyboard.press("Control+Shift+L");
       await expect.poll(columnShown, { message: `left column at ${width}` }).toBe(column);
       await expect.poll(covering, { message: `Draw bar at ${width}, column ${column}, tutor ${tutorOpen}`, timeout: 10_000 })

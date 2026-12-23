@@ -164,6 +164,7 @@ for (const [language, fixture] of Object.entries(cases)) {
     await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, target);
     await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(() => readFile(target, "utf8").catch(() => "")).toContain("Home care");
+    await expect(page.locator(".document-title-text")).toContainText(path.basename(target, ".md"));
     await handout();
     await expect(care).toHaveValue("Typed before any save.");
   } finally { await closeElectron(app).catch(() => {}); }
