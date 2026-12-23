@@ -114,9 +114,10 @@ svg {
     var(--paper) var(--sidebar-room)
   );
 }
-/* An open menu panel reaches the bottom edge: it must paint and take clicks above the quick actions (z 30). */
+/* An open menu panel reaches the bottom edge: it must paint and take clicks above everything that floats over the page
+   (quick actions 30, Glass tray 40, Explode 42, boards 65, scratchpad 80). Dialogs (100 and up) cover the bar itself. */
 .toolbar:has(.menu-bar-panel) {
-  z-index: 31;
+  z-index: 90;
 }
 .sidebar-hidden .toolbar {
   background: var(--paper);

@@ -18,8 +18,10 @@ export function MenuBar({ command, rendered, disabled, context, checked = {} }: 
   useEffect(() => {
     if (open === null) return;
     const dismiss = (event: MouseEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(null); };
+    // Read on the way down: the key belongs to the open menu, not to the Explode view, board or tool under it.
     const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { if (root.current?.contains(document.activeElement)) trigger(open); setOpen(null); }
+      if (["Escape", "ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) event.stopPropagation();
+      if (event.key === "Escape") { event.preventDefault(); if (root.current?.contains(document.activeElement)) trigger(open); setOpen(null); }
       else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault(); keyboardOpen.current = true;
         setOpen(index => ((index ?? 0) + (event.key === "ArrowRight" ? 1 : menus.length - 1)) % menus.length);
@@ -29,8 +31,8 @@ export function MenuBar({ command, rendered, disabled, context, checked = {} }: 
         items[event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : index < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1) : (index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
       }
     };
-    document.addEventListener("mousedown", dismiss); document.addEventListener("keydown", keyboard);
-    return () => { document.removeEventListener("mousedown", dismiss); document.removeEventListener("keydown", keyboard); };
+    document.addEventListener("mousedown", dismiss); document.addEventListener("keydown", keyboard, true);
+    return () => { document.removeEventListener("mousedown", dismiss); document.removeEventListener("keydown", keyboard, true); };
   }, [open, trigger]);
   const saved = open === null ? {} : readWorkspaces();
   const slotOf = (item: CommandDefinition) => Number(/^workspace-(\d)$/.exec(item.action)?.[1] ?? 0);

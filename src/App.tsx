@@ -6,7 +6,8 @@ import { foldAutoRouteKey, foldRoute } from "../shared/fold-route.mjs";
 import { studyMemory, studySections } from "../shared/study-sections.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { useDocuments } from "./useDocuments";
-import { leaveBoards } from "./board/leave";
+import { boardsOpen, closeBoards, leaveBoards, watchBoards } from "./board/leave";
+import { boardCommand } from "./board/commands";
 import { agentSlot } from "./components/agent-slot";
 import { EncodingDialog, encodingNames } from "./components/EncodingDialog";
 import { Toolbar, type View, type ViewId } from "./components/Toolbar";
@@ -887,6 +888,18 @@ export default function App() {
     setCanvasRequest(next);
     return true;
   }
+  // A board lies over the page, below the top bar: what a menu or view button does to the page waits until the board is away.
+  const overBoard = useSyncExternalStore(watchBoards, boardsOpen) && sideTile !== "board";
+  async function leaveBoardFor(act: () => void) {
+    if (!await closeBoards()) return;
+    setCanvasRequest(null);
+    window.setTimeout(act);
+  }
+  function menuCommand(action: string) {
+    const answer = overBoard ? boardCommand(action) : "run";
+    if (answer === "run") commands.current({ action });
+    else if (answer === "leave") void leaveBoardFor(() => commands.current({ action }));
+  }
   const [boardDropped, setBoardDropped] = useState(0);
   useEffect(() => { if (boardDropped) void leaveBoards().then(left => { if (left) setCanvasRequest(null); }); }, [boardDropped]);
   async function swapSideTile() {
@@ -1665,7 +1678,9 @@ export default function App() {
         rendered={renderedView}
         setRendered={setRenderedView}
         sidebar={toggleSidebar}
-        command={(action) => commands.current({ action })}
+        command={menuCommand}
+        overBoard={overBoard}
+        leaveBoard={act => void leaveBoardFor(act)}
         disabled={!active}
         context={editor()?.context() || ""}
         views={views}
