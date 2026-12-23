@@ -34,7 +34,7 @@ import { QuickOpen } from "./components/QuickOpen";
 const HistoryPanel = lazy(() => import("./components/HistoryPanel").then(module => ({ default: module.HistoryPanel })));
 import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
 import { useSidebarGrip } from "./components/right-panel";
-import { Dialog } from "./components/Dialog";
+import { Dialog, trapTab } from "./components/Dialog";
 import { GlassExport } from "./components/GlassExport";
 import { ImageExport, type ImageChoice } from "./components/ImageExport";
 import { paintGlassPrint } from "./editor/glass-print";
@@ -146,6 +146,9 @@ function foldEditions(documents: DocumentRecord[], files: FileEntry[], activeId:
     },
   };
 }
+
+// Sliders, checkboxes and radios take no text, so shortcuts keep working on them.
+const typingField = 'input:not([type="range"],[type="checkbox"],[type="radio"]),textarea,select';
 
 export default function App() {
   const [painted, setPainted] = useState(false);
@@ -621,6 +624,14 @@ export default function App() {
     requestAnimationFrame(() => { if (!stale()) jumpTo(id, line, range); });
   }
   const activeEditorReady = active ? readyEditors[active.id] : undefined;
+  // A new note is there to be written in: its editor takes the caret as soon as it is ready.
+  const createdFrom = useRef<string>(undefined);
+  function createNote() { createdFrom.current = activeId; void session.create(); }
+  useEffect(() => {
+    if (createdFrom.current === undefined || createdFrom.current === activeId || !activeEditorReady) return;
+    createdFrom.current = undefined;
+    editors.current.get(activeId)?.focus();
+  }, [activeId, activeEditorReady]);
   const payloadSupported = !!window.desktop?.payloadRequest;
   const learningSaved = readingVisible && !!active.path && !!session.folder &&
     active.path.replaceAll("\\", "/").startsWith(session.folder.replaceAll("\\", "/").replace(/\/?$/, "/"));
@@ -1135,14 +1146,14 @@ export default function App() {
       session.setMessage(t("Learning mode is off so you can edit. Turn it back on to study."));
       return;
     }
-    if (context && !active) return;
-    if (["rich", "table"].includes(context || "") && !editor()?.richMode()) return;
+    if (context && !active) { session.setMessage(t("Open a note first.")); return; }
+    if (["rich", "table"].includes(context || "") && !editor()?.richMode()) { session.setMessage(t("This command works on the formatted page. Leave source mode to use it.")); return; }
     if (action === "notice") { if (message) session.setMessage(message); }
     else if (action === "omarchy-theme") void refreshOmarchy();
     else if (action === "open-note") { if (boardNote) setNoteLink({ note: boardNote, line: line || 1, stop: stop === "estudio" ? stop : STOPS.find(item => item === stop) }); }
     else if (action === "opened") {
       if (opened) void session.add(opened).then(record => { if (record && (anchor || line)) { const heading = anchor ? extractHeadings(record.content).find(heading => heading.id === anchor || heading.text === anchor) : undefined; jumpTo(record.id, line || heading?.line || 1); } });
-    } else if (["new", "newWindow", "newTab"].includes(action)) void session.create();
+    } else if (["new", "newWindow", "newTab"].includes(action)) createNote();
     else if (action === "open") void session.open();
     else if (action === "folder") void session.openFolder();
     else if (action === "showcase") void session.openShowcase();
@@ -1302,11 +1313,12 @@ export default function App() {
       // Pane, side tile and Scratchpad keys work from inside any box too: they are how you leave it.
       const anywhere = !imeKey(event) && commandForKey(event);
       if (anywhere && deskAnywhere.has(anywhere)) { event.preventDefault(); event.stopPropagation(); commands.current({ action: anywhere }); return; }
-      if (imeKey(event) || pluginContext.current.editor()?.composing() || document.querySelector(".utility-dialog") || (event.target as HTMLElement)?.closest('input,textarea,select,[role="dialog"]')) return;
-      if (event.key === "Escape") {
+      if (imeKey(event) || pluginContext.current.editor()?.composing() || document.querySelector(".utility-dialog") || (event.target as HTMLElement)?.closest(`${typingField},[role="dialog"]`)) return;
+      // One Escape closes one thing: an open menu or popup goes first.
+      if (event.key === "Escape" && !document.querySelector('.explode-view, .layers-selection, .help-pop, [role="menu"]')) {
         setFocus(false);
         setAbout(false);
-        if (!document.querySelector('.explode-view, .layers-selection, .help-pop, [role="menu"]') && document.querySelector(".app-shell.page-only")) {
+        if (document.querySelector(".app-shell.page-only")) {
           // This Escape is spent: it must not also reopen Fold.
           event.preventDefault();
           commands.current({ action: "page-only-leave" });
@@ -1315,7 +1327,7 @@ export default function App() {
       const action = commandForKey(event);
       const commandDef = action ? commandsByAction.get(action) : undefined;
       const printable = commandDef?.key;
-      if (printable && /^[A-Za-z]$/.test(printable) && event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+      if (printable && /^[A-Za-z]$/.test(printable) && event.target instanceof Element && event.target.closest(`${typingField},[contenteditable="true"]`)) return;
       if (action && document.querySelector(".fold-view, .explode-view") && (
         commandDef?.context === "rich" || commandDef?.context === "table" ||
         ["redo", "select-word", "delete-word", "select-line", "select-scope", "jump-selection",
@@ -1423,7 +1435,7 @@ export default function App() {
         foldCourse={session.folder && host.readNotes && host.courseRecall ? folder => {
           if (session.folder && !editor()?.composing()) setCourse({ vault: session.folder, folder });
         } : undefined}
-        create={() => void session.create()}
+        create={createNote}
         refresh={session.refresh}
         close={session.close}
         jump={(line) => editor()?.jump(line)}
@@ -1473,7 +1485,7 @@ export default function App() {
             <h1>Omarkie</h1>
             <p>{t("新建或打开 Markdown 文档。")}</p>
             <div>
-              <button onClick={() => void session.create()}>
+              <button onClick={createNote}>
                 <FilePlus2 size={18} />
                 {t("新建文档")}
               </button>
@@ -1701,7 +1713,7 @@ export default function App() {
         else editor()?.command(dialog, value);
         closeDialog();
       }} />}
-      {dialog === "statistics" && statistics && <Dialog title={t("字数统计")} close={() => setDialog(null)}><dl className="document-statistics"><dt>{t("范围")}</dt><dd>{statistics.selected ? t("选中文字") : t("全文")}</dd><dt>{t("单词")}</dt><dd>{statistics.words}</dd><dt>{t("字符（不含空白）")}</dt><dd>{statistics.compactCharacters}</dd><dt>{t("字符（含空白）")}</dt><dd>{statistics.characters}</dd><dt>{t("行数")}</dt><dd>{statistics.lines}</dd><dt>{t("预计阅读")}</dt><dd>{t("{{count}} 分钟", { count: statistics.minutes })}</dd></dl><label>{t("底部显示")}<select aria-label={t("底部显示")} value={countUnit} onChange={e => setCountUnit(e.target.value as typeof countUnit)}><option value="characters">{t("字符数")}</option><option value="words">{t("单词数")}</option></select></label><p className="dialog-note">{t("单词不计格式符号，中文按每字一词；字符包含源码符号。阅读速度按每分钟 {{count}} 词估算。", { count: preferences.readingSpeed })}</p></Dialog>}
+      {dialog === "statistics" && statistics && <Dialog title={t("字数统计")} close={closeDialog}><dl className="document-statistics"><dt>{t("范围")}</dt><dd>{statistics.selected ? t("选中文字") : t("全文")}</dd><dt>{t("单词")}</dt><dd>{statistics.words}</dd><dt>{t("字符（不含空白）")}</dt><dd>{statistics.compactCharacters}</dd><dt>{t("字符（含空白）")}</dt><dd>{statistics.characters}</dd><dt>{t("行数")}</dt><dd>{statistics.lines}</dd><dt>{t("预计阅读")}</dt><dd>{t("{{count}} 分钟", { count: statistics.minutes })}</dd></dl><label>{t("底部显示")}<select aria-label={t("底部显示")} value={countUnit} onChange={e => setCountUnit(e.target.value as typeof countUnit)}><option value="characters">{t("字符数")}</option><option value="words">{t("单词数")}</option></select></label><p className="dialog-note">{t("单词不计格式符号，中文按每字一词；字符包含源码符号。阅读速度按每分钟 {{count}} 词估算。", { count: preferences.readingSpeed })}</p></Dialog>}
       {about && (
         <div className="dialog-backdrop" onClick={closeAbout}>
           <section
@@ -1709,8 +1721,9 @@ export default function App() {
             role="dialog"
             aria-modal="true"
             aria-label={t("关于 Omarkie")}
+            tabIndex={-1}
             onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeAbout(); } }}
+            onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeAbout(); } else if (event.key === "Tab") trapTab(event.currentTarget, event.nativeEvent); }}
           >
             <button
               className="icon-button close-about"

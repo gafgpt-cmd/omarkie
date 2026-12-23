@@ -7,8 +7,8 @@ export type FileSort = "natural" | "name" | "modified" | "created";
 export function sortFiles(files: FileEntry[], sort: FileSort, descending: boolean, foldersFirst: boolean) {
   return [...files].sort((a, b) => {
     const folder = foldersFirst ? Number(b.isDirectory === "true") - Number(a.isDirectory === "true") : 0;
-    const value = ["modified", "created"].includes(sort) ? Number(a[sort as "modified"] || 0) - Number(b[sort as "modified"] || 0) : a.name.localeCompare(b.name, "zh-CN", { numeric: sort === "natural" });
-    return folder || (descending ? -1 : 1) * (value || a.name.localeCompare(b.name));
+    const value = ["modified", "created"].includes(sort) ? Number(a[sort as "modified"] || 0) - Number(b[sort as "modified"] || 0) : a.relative.localeCompare(b.relative, "zh-CN", { numeric: sort === "natural" });
+    return folder || (descending ? -1 : 1) * (value || a.relative.localeCompare(b.relative));
   });
 }
 export function FileTree({ files, folder, activePath, open, context, move, openNotes = [], close, sort, descending, foldersFirst }: { files: FileEntry[]; folder: string | null; activePath?: string | null; open(token: string): void; context(event: React.MouseEvent | React.KeyboardEvent, file: FileEntry): void; move(path: string, target: string): void; openNotes?: DocumentRecord[]; close?(id: string): void; sort: FileSort; descending: boolean; foldersFirst: boolean }) {

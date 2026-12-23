@@ -29,7 +29,7 @@ export function QuickOpen({ documents, files, recent, openRecent, select, open, 
       .map(command => ({ key: `command:${command.action}`, name: t(command.label), path: shortcutLabel(commandKey(command) ?? ""), opened: false, recent: recents.includes(command.action), action: command.action }))
       .filter(item => matches(item.name, item.action!))
       .sort((a, b) => (a.recent ? recents.indexOf(a.action!) : 99) - (b.recent ? recents.indexOf(b.action!) : 99));
-    return [...fileResults, ...commandResults].slice(0, 100);
+    return [...fileResults.slice(0, 100), ...commandResults];
   }, [documents, files, recent, query]);
   useEffect(() => { document.getElementById(`quick-result-${index}`)?.scrollIntoView({ block: "nearest" }); }, [index]);
   const choose = async (i: number) => {

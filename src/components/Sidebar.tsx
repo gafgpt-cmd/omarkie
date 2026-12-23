@@ -77,6 +77,8 @@ export function Sidebar(props: Props) {
   function operate(action: FileOperation["action"]) {
     const file = menu?.file, directory = file?.isDirectory === "true";
     const parent = directory ? file!.path : file?.path.slice(0, -file.name.length - 1) || props.folder || undefined;
+    // The dialog that may follow gives focus back to where it was, so put it back on the row first.
+    if (opener.current?.isConnected) opener.current.focus();
     props.operation({ action, path: ["new-file", "new-folder"].includes(action) ? parent : file?.path, name: action === "new-file" ? t("未命名.md") : action === "new-folder" ? t("新文件夹") : action === "duplicate" ? file?.name.replace(/(\.[^.]+)$/, ` ${t("副本")}$1`) : file?.name }); setMenu(null);
   }
   const [switcher, setSwitcher] = useState(false);
@@ -160,7 +162,7 @@ export function Sidebar(props: Props) {
                   <Plus size={16} />
                 </button>
                 {props.folder && <button ref={folderMenu} type="button" className="icon-button" aria-label={t("文件夹操作")} aria-haspopup="menu"
-                  aria-expanded={!!menu && !menu.file} onClick={event => context(event, null)}><MoreHorizontal size={16} /></button>}
+                  aria-expanded={!!menu && !menu.file} onClick={event => { if (menu && !menu.file) setMenu(null); else context(event, null); }}><MoreHorizontal size={16} /></button>}
                 {props.folder && (
                   <button
                     className="icon-button"

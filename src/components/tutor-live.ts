@@ -2,9 +2,12 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { TutorAgentOption, TutorReceipt } from "../types";
 import { host } from "../host";
 import { t } from "../i18n";
+import { getSetting, setSetting } from "../settings";
 import { tutorReply, type TutorDraft, type TutorReply } from "./tutor-verbs";
 
 type Pending = { id?: string; draft: TutorDraft; question: string; surface: "curtain" | "bubble"; quiet?: boolean; settle: (reply: TutorReply | undefined) => void };
+
+const agentKey = "omarkie-tutor-agent";
 
 export interface LiveTutor {
   send(draft: TutorDraft, question: string, surface?: "curtain" | "bubble", quiet?: boolean): Promise<TutorReply | undefined>;
@@ -12,6 +15,7 @@ export interface LiveTutor {
   managedAgent: TutorAgentOption | null;
   agents: TutorAgentOption[] | undefined;
   launchingAgent: string | null;
+  rememberedAgent: TutorAgentOption | undefined;
   launchAgent(agentId: string): Promise<boolean>;
   stopAgent(): Promise<void>;
   connectionVault: string | null | undefined;
@@ -29,6 +33,8 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
   const [managedAgent, setManagedAgent] = useState<TutorAgentOption | null>(null);
   const [agents, setAgents] = useState<TutorAgentOption[] | undefined>();
   const [launchingAgent, setLaunchingAgent] = useState<string | null>(null);
+  const [remembered, setRemembered] = useState(() => getSetting(agentKey) ?? "");
+  const rememberedAgent = agents?.find(agent => agent.id === remembered);
   const [reply, setReply] = useState<TutorReply>(), [problem, setProblem] = useState("");
   const [connectionVault, setConnectionVault] = useState<string | null>();
   const [connectionCli, setConnectionCli] = useState<string>();
@@ -124,6 +130,8 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
       if (lease.current !== active) return false;
       if (response?.owner) setOwner(response.owner);
       if (response?.agent) setManagedAgent(response.agent);
+      setSetting(agentKey, agentId);
+      setRemembered(agentId);
       return true;
     } catch (error) {
       if (lease.current === active) setProblem(t((error as Error).message));
@@ -139,6 +147,8 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
     setProblem("");
     try {
       await bridge(id, { action: "stop", lease: active });
+      setSetting(agentKey, "");
+      setRemembered("");
       if (lease.current === active) setManagedAgent(null);
     } catch (error) {
       if (lease.current === active) setProblem(t((error as Error).message));
@@ -154,6 +164,8 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
     const ask: Pending = { draft, question, surface, quiet, settle: resolve };
     pending.current = ask;
     setStatus("queued"); setReply(undefined); setProblem("");
+    // The agent chosen last starts with the first question, never on its own: an idle app must not spend its allowance.
+    if (!owner && !launchingAgent && rememberedAgent) void launchAgent(rememberedAgent.id);
     try {
       const response = await bridge(id, { action: "submit", lease: active, target: draft.anchor, question, verb: draft.verb,
         ...(draft.context ? { context: draft.context } : {}), ...(surface === "bubble" ? { origin: "bubble" as const } : {}) });
@@ -165,5 +177,5 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
     }
     return promise;
   }
-  return supported ? { send, owner, managedAgent, agents, launchingAgent, launchAgent, stopAgent, connectionVault, connectionCli, status, reply, problem } : undefined;
+  return supported ? { send, owner, managedAgent, agents, launchingAgent, rememberedAgent, launchAgent, stopAgent, connectionVault, connectionCli, status, reply, problem } : undefined;
 }
