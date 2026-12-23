@@ -576,6 +576,23 @@ await runMenuAudit(async () => {
     await expect(page.locator('.study-rail')).toBeHidden();
     pass(`reading-layers: ${route}`, 'Learning opens and the toolbar toggle closes it');
   }
+  for (const [action, view] of [['study-bar', 'study'], ['explode', 'explode'], ['tutor', 'tutor'], ['right-outline', 'outline']]) for (const route of ['menu', 'native']) {
+    const word = page.locator(`[data-view="${view}"]`), before = await word.getAttribute('aria-pressed'), after = before === 'true' ? 'false' : 'true';
+    await rich().focus(); await command(action, route);
+    await expect(word).toHaveAttribute('aria-pressed', after);
+    await word.click();
+    await expect(word).toHaveAttribute('aria-pressed', before);
+    pass(`${action}: ${route}`, 'The menu item turns the view over and its word in the top bar turns it back');
+  }
+  for (const route of ['menu', 'native']) {
+    await rich().focus(); await command('glass-flatten', route);
+    const preview = page.locator('[data-glass-flatten]');
+    await expect(preview).toBeVisible();
+    await preview.locator('[data-glass-flatten-close]').click();
+    await expect(preview).toBeHidden();
+    await expect(rich()).toHaveAttribute('contenteditable', 'true');
+    pass(`glass-flatten: ${route}`, 'The preview opens with every view closed, and closing it gives the editor back');
+  }
   const historyPanel = page.getByRole('complementary', { name: t('History'), exact: true });
   for (const route of ['menu', 'native', 'toolbar']) {
     await command('history-panel', route);

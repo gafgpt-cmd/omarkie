@@ -296,6 +296,7 @@ async function variantApplied(c, motion) {
   const seen = await page.evaluate(() => ({ appearance: document.documentElement.dataset.appearance, lang: document.documentElement.lang,
     reduced: matchMedia("(prefers-reduced-motion: reduce)").matches }));
   const column = await page.locator(".document-editor:not([hidden]) .rich-scroller").boundingBox();
+  await openView(page, "draw"); // the marks flow ends in Study, which puts Draw away
   const tray = await page.locator(".glass-tray").first().boundingBox();
   // Mean WCAG luminance of the note's title band and of the pencil case: a dark palette is dark where the reader looks.
   const page_ = await glass.luminance(page, { x: column.x, y: column.y, width: column.width, height: 96 });

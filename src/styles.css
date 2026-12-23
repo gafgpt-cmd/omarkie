@@ -656,9 +656,9 @@ svg {
   z-index: 100;
   font-size: 12px;
 }
-/* Nor the Draw or Fold bar's: they share the bottom edge, and a covered button stays dead until the toast goes. */
-body:has([data-glass-tray], .fold-bar) .toast {
-  bottom: max(55px, calc(var(--glass-tray-bottom, 0px) + var(--glass-tray-height, 0px) + var(--glass-popover-height, 0px) + 12px), calc(anchor(--fold-bar top, 0px) + 8px));
+/* Nor the Draw, Study or Fold bar's: they share the bottom edge, and a covered button stays dead until the toast goes. */
+body:has([data-glass-tray], .fold-bar, .study-bar) .toast {
+  bottom: max(55px, calc(var(--glass-tray-bottom, 0px) + var(--glass-tray-height, 0px) + var(--glass-popover-height, 0px) + 12px), calc(anchor(--fold-bar top, 0px) + 8px), calc(anchor(--study-bar top, 0px) + 8px));
 }
 /* A toast never covers the glass banner's buttons: it sits just above the banner while one shows. */
 body:has(.glass-banner) .toast {

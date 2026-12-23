@@ -7,7 +7,7 @@ import axe from "axe-core";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { zoom } from "./fold-hardening-desktop.mjs";
-import { closeView, openView, studyBar, viewWord } from "./shell-views.mjs";
+import { openView, studyBar, viewWord } from "./shell-views.mjs";
 import { closeFold, launch, learning, openFold, resize, rich, settle, stop, theme } from "./fold-desktop.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 

@@ -135,12 +135,12 @@ function measureStudyBar(bar: HTMLDivElement | null) {
   return () => { observer.disconnect(); area.style.removeProperty("--study-bar-height"); };
 }
 
-export default function LearningMode({ id, draftKey, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, looseMedia, remoteMedia, openBoard, tutorRequest, recallTutor, followReference }: {
+export default function LearningMode({ id, draftKey, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, looseMedia, remoteMedia, openBoard, tutorRequest, recallTutor, followReference }: {
   id: string; draftKey: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   followReference(url: string): void;
-  layersOpen: boolean; studyBar: { open: boolean; set(open: boolean): void }; explodeSoon: boolean; onExplode(open: boolean): void;
+  layersOpen: boolean; studyBar: { open: boolean; set(open: boolean): void }; explodeSoon: boolean; onExplode(open: boolean): void; flattenSoon: boolean; onFlatten(open: boolean): void;
   askPayload?(source: string): void;
   cleanVisible: boolean; pageOnly: { on: boolean; enter(): void; leave(): void }; cardsKind?: "cards" | "study"; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: (number | string)[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardRequest?: { note: string; magnet: string; at: number }; looseMedia?: boolean; remoteMedia?: boolean;
@@ -742,9 +742,9 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       if (parsed.text?.trim()) { event.preventDefault(); pullDroppedExcerpt(parsed.text.trim(), parsed.line); }
     } catch { /* not a fold payload */ }
   });
-  const onFlatten = useEffectEvent(() => { if (note && saved && glassSaved) setFlattenOpen(true); else setError(t("Save the note before flattening.")); });
+  const onFlattenPress = useEffectEvent(() => { if (note && saved && glassSaved) setFlattenOpen(true); else setError(t("Save the note before flattening.")); });
   useEffect(() => {
-    const press = () => onExplodePress(), flatten = () => onFlatten();
+    const press = () => onExplodePress(), flatten = () => onFlattenPress();
     window.addEventListener("omarkie:explode", press);
     window.addEventListener("omarkie:flatten", flatten);
     // Words dragged out of Fold land on the Explode word as an excerpt.
@@ -758,6 +758,14 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   useEffect(() => { if (explodeReady) onExplodePress(); }, [explodeReady]);
   const isExploded = exploded !== undefined, reportExplode = useEffectEvent((open: boolean) => onExplode(open));
   useEffect(() => { if (isExploded) { reportExplode(true); return () => reportExplode(false); } }, [isExploded]);
+  const flattenReady = flattenSoon && !!context;
+  useEffect(() => {
+    if (!flattenReady) return;
+    const frame = requestAnimationFrame(() => onFlattenPress());
+    return () => cancelAnimationFrame(frame);
+  }, [flattenReady]);
+  const reportFlatten = useEffectEvent((open: boolean) => onFlatten(open));
+  useEffect(() => { if (flattenOpen) { reportFlatten(true); return () => reportFlatten(false); } }, [flattenOpen]);
   function closeExplode(line?: number) {
     setExploded(undefined);
     if (line != null) editor()?.jump(line);

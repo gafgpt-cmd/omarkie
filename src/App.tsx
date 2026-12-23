@@ -260,8 +260,8 @@ export default function App() {
   // The page is read-only while a tool is over it. A tool opened from the top bar borrows that state without its column,
   // and hands the note back for editing when the last tool closes.
   const [borrowed, setBorrowed] = useState(() => getSetting("omarkie-layers") === "hidden");
-  const [studyBar, setStudyBar] = useState(false), [exploded, setExploded] = useState(false);
-  const [opening, setOpening] = useState<"explode" | "tutor" | null>(null);
+  const [studyBar, setStudyBar] = useState(false), [exploded, setExploded] = useState(false), [flattening, setFlattening] = useState(false);
+  const [opening, setOpening] = useState<"explode" | "flatten" | "tutor" | null>(null);
   const columnBefore = useRef<"files" | "hidden">("files");
   const [sheetsRoot, setSheetsRoot] = useState<HTMLDivElement | null>(null);
   const halfTile = useSyncExternalStore(subscribeHalfTile, getHalfTile);
@@ -355,8 +355,9 @@ export default function App() {
   const commands = useRef<(command: Command) => void>(() => {});
   const active = session.active;
   const [compare, setCompare] = useState<"disk" | "copy" | null>(null);
+  const activePath = active?.path;
   // Conflict copies exist only where the folder scan saw them; hosts without conflict tools skip the banners.
-  const conflictCopies = useMemo(() => active?.path && host.resolveConflict ? copiesOf(active.path, session.files) : [], [active?.path, session.files]);
+  const conflictCopies = useMemo(() => activePath && host.resolveConflict ? copiesOf(activePath, session.files) : [], [activePath, session.files]);
   // Versions set aside by the conflict the user just settled are still listed in Compare, but raise no banner.
   const [ownCopies, setOwnCopies] = useState<string[]>(() => { try { const value = JSON.parse(getSetting("omarkie-own-copies") ?? "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
   const activeCopy = active?.path && host.resolveConflict ? conflictCopy(active.name) : null;
@@ -646,7 +647,12 @@ export default function App() {
     if (sidebarRequired) setSidebar(true);
   }
   if (tutor && tutor !== tutorKey) setTutor(null);
-  if (opening === "tutor" && tutorKey) { setOpening(null); openTutor(); }
+  if (opening === "tutor" && tutorKey) {
+    setOpening(null);
+    setTutor(tutorKey);
+    setFlashcardPanel(null);
+    if (halfTile) setDrawer(false);
+  }
   function openTutor() {
     if (!tutorKey) return;
     leavePageOnly();
@@ -718,7 +724,7 @@ export default function App() {
   const layersVisible = sidebarVisible && readingVisible && !showFiles;
   const drawVisible = glassOn && readingVisible && !foldVisible && !pageOnly;
   const studyVisible = readingVisible && !pageOnly && (foldVisible || studyBar && !glassOn);
-  const toolOpen = readingVisible && (glassOn || studyBar || foldVisible || exploded || tutorOpen || opening !== null || !!flashcardPanel);
+  const toolOpen = readingVisible && (glassOn || studyBar || foldVisible || exploded || flattening || tutorOpen || opening !== null || !!flashcardPanel);
   const [toolWasOpen, setToolWasOpen] = useState(toolOpen);
   if (toolWasOpen !== toolOpen) {
     setToolWasOpen(toolOpen);
@@ -768,10 +774,10 @@ export default function App() {
   const requestNote = vaultRelative(session.folder, active?.path);
   const drawForRequest = useEffectEvent(() => { if (!drawVisible && (pinWaiting(requestNote) || playWaiting(requestNote))) pressDraw(); });
   useEffect(() => {
-    drawForRequest();
+    const frame = requestAnimationFrame(() => drawForRequest());
     window.addEventListener(glassPinEvent, drawForRequest);
     window.addEventListener(timelinePlayEvent, drawForRequest);
-    return () => { window.removeEventListener(glassPinEvent, drawForRequest); window.removeEventListener(timelinePlayEvent, drawForRequest); };
+    return () => { cancelAnimationFrame(frame); window.removeEventListener(glassPinEvent, drawForRequest); window.removeEventListener(timelinePlayEvent, drawForRequest); };
   }, [requestNote]);
   function pressStudy() {
     if (studyVisible) {
@@ -787,6 +793,12 @@ export default function App() {
     if (readingVisible && !pageOnly) { window.dispatchEvent(new CustomEvent("omarkie:explode")); return; }
     borrowReading();
     setOpening("explode");
+  }
+  function pressFlatten() {
+    if (readingVisible) { window.dispatchEvent(new CustomEvent("omarkie:flatten")); return; }
+    if (!active?.path || active.content !== active.savedContent) { session.setMessage(t("Save the note before flattening.")); return; }
+    borrowReading();
+    setOpening("flatten");
   }
   function pressTutor() {
     if (tutorOpen && !pageOnly) { closeTutor(); return; }
@@ -1377,7 +1389,7 @@ export default function App() {
     else if (action === "explode") pressExplode();
     else if (action === "right-outline") pressOutline();
     else if (action === "tutor") pressTutor();
-    else if (action === "glass-flatten") { if (!readingVisible) borrowReading(); window.setTimeout(() => window.dispatchEvent(new CustomEvent("omarkie:flatten")), readingVisible ? 0 : 400); }
+    else if (action === "glass-flatten") pressFlatten();
     else if (action === "fold") { leavePageOnly(); if (!pageOnly || !foldVisible) toggleFold(); }
     else if (action === "glass") pressDraw();
     else if (action === "workspace-1" && !learningNow()) commands.current({ action: "page-only" });
@@ -1777,7 +1789,7 @@ export default function App() {
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} draftKey={draftKey} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
               saved={learningSaved} cleanVisible={cleanVisible} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} layersOpen={layersVisible}
-              studyBar={{ open: studyVisible, set: setStudyBar }} explodeSoon={opening === "explode"} onExplode={open => { setOpening(null); setExploded(open); }} shared={sharedOn && sharedSupported}
+              studyBar={{ open: studyVisible, set: setStudyBar }} flattenSoon={opening === "flatten"} onFlatten={open => { setOpening(null); setFlattening(open); }} explodeSoon={opening === "explode"} onExplode={open => { setOpening(null); setExploded(open); }} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               followReference={url => {
                 if (/^(?:https?:|mailto:)/i.test(url)) void host.openLink(url).catch(error => session.setMessage(error.message));

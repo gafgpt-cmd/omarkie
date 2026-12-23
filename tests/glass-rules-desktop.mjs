@@ -225,17 +225,6 @@ async function language(lang, sink) {
       await glass.glassSaved(page);
       await stamp(`${kind}-undo-redo`);
     };
-    const redoBy = async (scope, back) => {
-      const returned = () => expect.poll(back, { timeout: 1_500 }).toBe(true).then(() => true, () => false);
-      for (const name of new Set([t("重做"), t("Redo")])) {
-        const button = scope.getByRole("button", { name, exact: true });
-        if (await button.count() && await button.first().isEnabled()) { await button.first().click(); if (await returned()) return true; }
-      }
-      await glass.blur(page);
-      for (const keys of ["Control+Shift+Z", "Control+Y"]) { await page.keyboard.press(keys); if (await returned()) return true; }
-      return false;
-    };
-
     // Highlights, one per colour (the mark kinds of Learning mode).
     for (const [colour, text] of [["blue", n.a], ["yellow", n.b], ["pink", n.d], ["green", n.f]]) {
       await glass.highlight(page, t, text, colour);

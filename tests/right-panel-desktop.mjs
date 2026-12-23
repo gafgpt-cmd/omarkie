@@ -37,7 +37,6 @@ try {
   const pageBox = () => box(page.locator(".document-editor:not([hidden])"));
 
   await page.getByRole("button", { name: "Layers", exact: true }).click();
-  const rail = page.getByRole("region", { name: "Layers", exact: true }).or(page.getByRole("group", { name: "Layers", exact: true }));
   await openCards(page);
   const column = page.locator('[data-right-panel="study"]');
   await expect(column.getByText(/Cards in this note:/)).toBeVisible();

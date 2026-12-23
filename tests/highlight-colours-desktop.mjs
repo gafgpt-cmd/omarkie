@@ -69,7 +69,7 @@ const painted = (page, name) => page.evaluate(name => [...(CSS.highlights.get(na
 const journalColours = async () => (await readFile(journal, "utf8")).split("\n").filter(Boolean).map(line => JSON.parse(line))
   .flatMap(row => [row, row.item, row.entry].filter(Boolean)).filter(entry => entry.type === "mark").map(entry => entry.colour);
 
-await session(async ({ page, rich, sheets }) => {
+await session(async ({ page, rich }) => {
   const actions = page.getByRole("group", { name: "Selection actions", exact: true });
   const select = async words => {
     await rich.getByText(words, { exact: true }).selectText();

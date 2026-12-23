@@ -8,7 +8,7 @@ import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { deckMagnet } from "../shared/deck-magnet.mjs";
 import { cardId, cockpitCards, parseStudyText, studySummary } from "../shared/srs-core.mjs";
-import { openCards as pressCards, openView, viewWord } from "./shell-views.mjs";
+import { openCards as pressCards, openView } from "./shell-views.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-flashcards-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "facts.md"), sidecar = path.join(vault, ".omarkie");

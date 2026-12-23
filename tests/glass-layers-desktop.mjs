@@ -370,6 +370,7 @@ try {
 
   // Clear layer is one Undo, however many marks it held.
   const clear = inkRow.locator('[data-glass-layer-clear="ink"]');
+  await openLayerMore(inkRow);
   await clear.click();
   await clear.click();
   await expect(clear).toHaveCount(0);

@@ -9,7 +9,7 @@ import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork }
 import { extractUnits } from "../shared/fold-units.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 import { escapeHandOff } from "./focus-hand-off.mjs";
-import { openView } from "./shell-views.mjs";
+import { closeView, openView } from "./shell-views.mjs";
 
 // OM-105: Fold view, level bar, keys, motion and scrub on local stops. Words keep their identity.
 const corpus = fileURLToPath(new URL("./fixtures/fold/", import.meta.url));
@@ -171,12 +171,14 @@ try {
   await closeFold(page);
   await expect(view).toBeHidden();
 
-  // Lifecycle: the fold closes with Learning and with focus mode, and leaving never touches another note.
+  // Lifecycle: the fold stays while the Layers list comes and goes, closes with Study and with focus mode, and leaving never touches another note.
   await openFold(page, t);
   for (let pass = 0; pass < 2; pass++) {
     await page.getByRole("button", { name: t("显示"), exact: true }).click();
     await page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true }).click();
+    await expect(view).toBeVisible();
   }
+  await closeView(page, "study");
   await expect(rich(page)).toHaveAttribute("contenteditable", "false");
   await expect(view).toBeHidden();
   await expect(rich(page)).toBeVisible();
