@@ -12,6 +12,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { openView } from "./shell-views.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g14-"));
@@ -62,7 +63,7 @@ async function openGlass(page) {
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   if (process.platform === "linux") {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
     if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
     await page.keyboard.press("Escape");
   }
@@ -143,6 +144,7 @@ async function waitDue(folder, env, count) {
     // A miss is a card: wrong grades Again and lands in the rail due count.
     await label.locator("[data-label-wrong]").click();
     await waitDue(vault, env, 1);
+    await openView(page, "study");
     await expect(page.locator("[data-srs-open]").first()).toHaveAttribute("data-srs-count", "1");
 
     // Review with the keyboard: Space reveals, 3 is Good, due count returns to zero.
@@ -161,6 +163,7 @@ async function waitDue(folder, env, count) {
     await expect(panel).toHaveCount(0);
 
     // Mark it, fold everything to a cue, reveal one by one, leave without changing due dates.
+    await openView(page, "draw");
     await page.locator("[data-labels-hide]").click();
     await expect(label.locator(".glass-label-name")).toBeVisible();
     await label.locator("[data-label-mark]").click();

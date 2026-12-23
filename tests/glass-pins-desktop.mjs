@@ -5,6 +5,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { launch, learning, resize, rich, settle } from "./fold-desktop.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { closeView } from "./shell-views.mjs";
 
 const top = "Intravenous furosemide relieves pulmonary congestion within thirty minutes of the first dose.";
 const listed = "Check potassium before the second dose";
@@ -219,10 +220,10 @@ try {
 
   // 6. Explode, close: pieces fly out and home; no new note, no new file.
   await page.keyboard.press("Escape");
-  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
   await expect(page.locator(".explode-view")).toHaveAttribute("data-ready", "true");
   await expect(page.locator('.explode-artefact[data-explode-kind="clip"]').first()).toBeVisible();
-  await page.locator("[data-explode-open]").filter({ visible: true }).first().click().catch(() => page.keyboard.press("Escape"));
+  await page.locator("[data-view=explode]").filter({ visible: true }).first().click().catch(() => page.keyboard.press("Escape"));
   await expect(page.locator(".explode-view")).toHaveCount(0);
   near(await pinRect(excerpt), await wordsRect("pulmonary congestion"), "excerpt home after Explode");
   assert.deepEqual(await files(), before, "Explode makes no note and no file");
@@ -270,8 +271,9 @@ try {
 
   // An edit before the pinned words moves them at the same width and font: the pin follows.
   await page.keyboard.press("Escape");
+  await closeView(page, "draw");
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
-  await page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true }).click();
   await expect(rich(page)).toHaveAttribute("contenteditable", "true");
   await rich(page).getByText(top, { exact: true }).click();
   await page.keyboard.press("Home");

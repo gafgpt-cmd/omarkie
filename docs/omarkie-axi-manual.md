@@ -105,8 +105,8 @@ Use these names when telling the user where to click. Same names as the menu bar
 
 | CLI result | Window entry |
 |---|---|
-| `glass --on` | **Display → Glass overlay**, or Learning mode → **Glass** (`G`) |
-| `glass layers …` | **Layers** panel (Learning mode rail) |
+| `glass --on` | **Display → Draw**, or top bar **Draw** (`G`) |
+| `glass layers …` | top bar **Layers** |
 | `propose`, `glass card add` (proposed) | Accept / Reject on the paragraph or card |
 | `glass add --draft\|--run` | Dashed frame with AI tag, ✓ / ✕ on the mark; **Layers** panel → **Drafts** row accepts per layer, per run or all |
 | `glass merge-down` | **Merge down** on the mark |

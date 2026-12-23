@@ -39,6 +39,7 @@
   .study-sheet-row:not(:hover, :focus-within) > .study-sheet-pencil:not([aria-pressed="true"]) { opacity: 0; }
 }
 .glass-layer-row[data-empty] > :is(.glass-layer-name, .glass-layer-eye) { color: var(--muted); }
+.glass-layer-row[data-empty] > .glass-layer-name { font-style: italic; }
 .glass-layer-settings { display: grid; gap: 1px; margin: 0 4px 6px 28px; font-size: 12px; }
 .glass-layer-settings[hidden] { display: none; }
 .glass-layer-settings > button {
@@ -119,7 +120,8 @@
 
 /* Below this width the bottom-left buttons share the line with the bar. */
 @media (max-width: 900px) { .study-bar { margin-bottom: 30px; } }
-@media (max-width: 900px) { .writing-area { --study-bar-height: 106px; } }
+/* In a narrow window the Fold bar is in the flow: room is kept under it, instead of lifting it over the text. */
+@media (max-width: 820px) { .writing-area:has(> .study-bar) .fold-bar { bottom: auto; margin-block-end: calc(max(0px, 32px - var(--bottom-strip, 0px)) + var(--study-bar-height, 42px) + 8px); } }
 @media print { .study-bar, .learning-notice { display: none !important; } }
 /* On a narrow window the Fold sign keeps only its button, so every view word stays reachable. */
 @media (max-width: 900px) { .toolbar-fold { padding: 0; font-size: 0; } .toolbar-fold button { font-size: 12px; } .toolbar:has(.toolbar-fold) .view-word { padding: 0 3px; } }

@@ -11,17 +11,19 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | --- | --- | --- |
 | Write / edit live | Click anywhere in page | — |
 | Toggle raw Markdown source | Bottom bar **View** → **Source code mode** | `Ctrl+/` (`Cmd+/`) |
-| Open Learning rail | Top-right **Learning mode** | `Ctrl+Shift+Y` |
-| Slide both side columns away / back | Top-right **Reader** | `F10` |
-| Pick a layer preset | Left rail top: **Reader** / **Study** / **Annotate**; press again to go back | — |
-| Show / hide one layer | Eye on its row (Alt-click = only this one) | `Alt+0`…`Alt+9` (Glass open) |
-| Open Glass annotation toolbar | Left rail **Glass** | `G` (outside text) |
-| Compress long note (Fold) | Left rail **Fold · Key** | `Ctrl+Shift+H` |
-| Spatial map (Explode) | Left rail **Explode the note** | `X` (outside text) |
-| Study cards & review | Left rail **Study cards** | — |
+| Show / hide the file list | Top bar **Files** | `Ctrl+Shift+L` |
+| See the layers over the note | Top bar **Layers** | `Ctrl+Shift+Y` |
+| Slide both side columns away / back | Top bar **Reader** | `F10` |
+| Set several layers in one go | **Display** → **Reader** / **Study** / **Draw** workspace; press again to go back | `Ctrl+Alt+1` / `2` / `3` |
+| Show / hide one layer | Eye on its row (Alt-click = only this one) | `Alt+0`…`Alt+9` (Draw on) |
+| Draw, stick notes, add pictures | Top bar **Draw** | `G` (outside text) |
+| Study tools, cards & review | Top bar **Study** | — |
+| Compress long note (Fold) | **Study** bar → **Fold** | `Ctrl+Shift+H` |
+| Spatial map (Explode) | Top bar **Explode** | `X` (outside text) |
+| Free board for this folder | Top bar **Canvas** | — |
 | Vault progress & Mastery map | Bottom bar **Study** → **Study plan** | — |
 | AI summary of the note | Bottom bar **Study** → **AI summary** | — |
-| Ask local AI Tutor | Top-right **Tutor** (in Learning mode) | `A` (on selection) |
+| Ask local AI Tutor | Top bar **Tutor** | `A` (on selection) |
 | Open this guide in-app | **Help → User guide** | `F1` |
 
 ---
@@ -39,7 +41,7 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | **History** | Bottom bar **View** → **History** or **Display → History** | Named list of every undo step, oldest first; current step marked, undone steps greyed. Click a step to jump there (same Undo/Redo as the keys). A new edit cuts the greyed steps. |
 | **Export** | **File → Export…** | PDF, HTML, DOCX, PNG image, or Anki `.apkg` deck. |
 | **Sync / Phone companion** | Bottom bar **Sync** | Desktop: syncs the vault folder with your git remote or a Google Drive folder ([folder sync](folder-sync.md#google-drive-rclone)). Browser: phone companion. |
-| **Clean converted text** | Learning rail → **Clean converted text…** | Preview and clean messy OCR/PDF conversions before baking into the note. |
+| **Clean converted text** | **File** → **Clean converted text…** | Preview and clean messy OCR/PDF conversions before baking into the note. |
 
 ---
 
@@ -63,88 +65,79 @@ Hover a button: tooltip = name + shortcut. A dimmed button cannot run yet; its t
 
 ---
 
-## 4. Layers
+## 4. The Words in the Top Bar
 
-Left rail = a stack of layers over the note.
-Bottom layer = **Original note** (L0): the text itself, always on, locked.
-Every other layer only draws over it. Your Markdown never changes.
-Launch = plain note: every layer off.
+**Files · Layers · Study · Draw · Explode · Canvas · Reader · Tutor · Outline**
 
-### Presets (top of the rail)
+One rule for all: press = open, press again = closed, and the page is as it was before.
+Launch = plain note: every study layer off.
 
-| Preset | What it turns on |
-| --- | --- |
-| **Reader** | Hides both side bars, the bottom row and every layer. In the top bar, with or without Learning mode, or `F10`. Press it again, or `Esc`, to bring back what was open. |
-| **Study** | Fold at **Key** + every study sheet. Same as the old Learning mode view. |
-| **Annotate** | Glass: tray, ink, notes and cards over the note. |
-| **Custom** | Shows by itself when you change any row by hand. |
+### Layers (`Ctrl+Shift+Y`)
 
-One click sets Fold, study sheets and Glass together.
-Each note keeps its own layer state.
-
-### Rows
+A list of what lies over the note. It takes the place of the file list on the left; **Files** brings that back.
+Bottom row = **Original note**: the text itself, always on, locked. Your Markdown never changes.
 
 | Row | Shows | Key |
 | --- | --- | --- |
 | **Board** | Cards on the board linked to this note | `Alt+0` |
-| **Glass layers** (`Ink`, `Notes & stickers`, `Media`, `AI cards`, `Comments`) | What you drew or added on Glass | `Alt+1`, `Alt+2`… top down |
+| **Drawn layers** (`Ink`, `Notes & stickers`, `Media`, `AI cards`, `Comments`) | What you drew or added with Draw; a row appears with its first item | `Alt+1`, `Alt+2`… top down |
 | **Exam blanks** | Hides the key facts; folds bubbles, cards and labels to a cue | next `Alt` digit |
 | **Landmarks** | Pins that mark where you are in a long note | next `Alt` digit |
-| **Learning: study sheets** | Every study sheet at once; open the row to see each sheet | Study preset |
-| **Fold** | A shorter note at the chosen level | `Ctrl+Shift+H` |
-| **Original note** | **Live Preview** eye; **Clean converted text** eye fixes PDF/OCR leftovers | `Ctrl+/` (Live Preview) |
+| **Study sheets** (`Notes`, `Highlights`, `Images`, `Tutor answers`, `Proposals`, `Doubts`, `Exam points`, `Glossary`) | Your study notes, one sheet per kind | — |
 
 Every row:
-- Eye = on / off.
-- Small number = how many items the layer holds.
-- **Alt-click** the eye = show only this layer. Alt-click again = all back.
-- `Alt+digit` = eye on / off. `Alt+Shift+digit` = show only this layer.
-- `Alt` keys work while Glass is open. Hover the eye to see its key.
+- Eye = on / off. Small number = how many items the layer holds.
+- Press the **name** = show this one alone, and new notes go there. Press again = all back.
+- **…** = opacity, lock, rename, clear or delete.
+- Drag a row, or `Alt+Up` / `Alt+Down`, to change the order.
+- `Alt+digit` = eye on / off. `Alt+Shift+digit` = show only this layer. These keys work while Draw is on; hover the eye to see its key.
+- Under the list: **New layer** and **Flatten**. Flatten is also in **Display**.
+- The eye at the top hides or shows every layer at once.
 
-### Fold as a layer
+### Study
 
-- Fold row: pick the level (Full, Key, …). The rail shows where the fold is written and if the source changed.
-- While Fold is on: **Marks** and **Hits** sit in the Fold row.
-  - **Marks** (`M`): keep only marked passages.
-  - **Hits** (`/`): keep only search hits.
-- Lines with a card on the note board stay through **Takeaway** (strip **Adjust** → **N board cards** box, on by default). A collapsed range shows **▦ N** on its seam: board cards folded in.
-- Editing and the Glass toolbar work on the full page. **Show full page** gets back to it.
+A bar over the page. It takes no room from the text.
+
+- **Quiz**: make → quiz → grade → review in one place.
+- **Cards**: create, edit, delete, generate and review flashcards for this note.
+- **Review**, with the number due: spaced-repetition review for the whole vault.
+- **Fold** (`Ctrl+Shift+H`): a shorter note at the chosen level (Full, Key, …). The bar shows where the fold is written and if the source changed.
+  - **Marks** (`M`): keep only marked passages. **Hits** (`/`): keep only search hits.
+  - Lines with a card on the note board stay through **Takeaway** (strip **Adjust** → **N board cards** box, on by default). A collapsed range shows **▦ N** on its seam: board cards folded in.
+  - Editing and drawing work on the full page. **Show full page** gets back to it.
+- **More**:
+  - **Search scraps**: search all margin notes, highlights and scraps across the vault.
+  - **Incremental reading**: extract passages to read and process over multiple sessions.
+  - **Export notes and cards**: write a Markdown summary of all study notes and cards.
+  - **Undo / Redo** of the last study change.
+  - **Understanding**: rate paragraph comprehension (Not rated / Lost / Shaky / Solid).
+
+### Workspaces (in **Display**)
+
+| Workspace | What it turns on | Key |
+| --- | --- | --- |
+| **Reader** | Hides both side columns, the bottom row and every layer. `Esc` also brings back what was open. | `Ctrl+Alt+1` or `F10` |
+| **Study** | Fold at **Key** + every study sheet | `Ctrl+Alt+2` |
+| **Draw** | The drawing tray, ink, notes and cards over the note | `Ctrl+Alt+3` |
+| Your own | **Save workspace…** keeps what is on now under a name | `Ctrl+Alt+4`…`9` |
+
+- Press the same one again: back to the view you had before.
+- Each note keeps its own layer state.
 
 ### Live Preview
 
-- Eye on the **Original note** row.
-- Press **Study** or **Annotate** a second time: back to the view you had before.
-- Off = Markdown source. On = rendered page.
-- Remembered per note.
+- **Display** → **Source code mode**, or `Ctrl+/`.
+- Source on = Markdown. Source off = rendered page. Remembered per note.
+- **File** → **Clean converted text…** fixes PDF/OCR leftovers.
 
 ---
 
-## 5. Learning Mode (Left Rail)
+## 5. Working on the Page
 
-Open with top-right **Learning mode** (`Ctrl+Shift+Y`). Organized into 3 groups:
-
-### Read
-- **Fold · Key** (`Ctrl+Shift+H`): enter Fold view to collapse/expand note detail.
-- **Glass** (`G`): show or hide the Glass overlay and bottom Pencil Case toolbar.
-- **Explode the note** (`X`): open the spatial exploded view of sections + glass marks.
 - **Page without study notes**: hold the backtick key (outside text) to hide them for a moment.
-- **L0 Source / Live Preview / Clean converted text…**: inspect or clean the base layer.
-- **Glass layers**: eye (hide/show), lock (prevent accidental drags/edits), opacity slider per layer (`Ink`, `Notes & stickers`, `Media`, `AI cards`, `Comments`). Layers appear automatically once you add an item.
-- **Study sheets**: color-coded margin scrap layers (`Notes`, `Highlights`, `Images`, `Tutor answers`, `Proposals`, `Doubts`, `Exam points`, `Glossary`). Click to toggle visibility; **Alt-click** to solo one sheet; click the pencil icon to set the active sheet for new notes.
-
-### Practice
-- **Study cards**: create, edit, delete, generate, and review flashcards for this note.
-- **Search scraps**: search all margin notes, highlights, and scraps across the vault.
-- **Incremental reading**: extract passages to read and process over multiple sessions.
-- **Canvas** (was Canvas board): open the free-form visual board for this folder.
-- **Export notes and cards**: write a Markdown summary of all study notes and cards.
-- **Understanding**: expand to rate paragraph comprehension (Not rated / Lost / Shaky / Solid).
-
-### Review
-- **Review N due**: launch FSRS spaced-repetition review for all due cards in the vault.
 
 ### Selection Menu (`Alt+Enter` on selected text)
-Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
+With **Layers**, **Study** or **Draw** on, select any text (press `Alt+Enter` if the popup is not open):
 - **Note** (`N`): attach a margin note.
 - **Doubt** (`D`): mark a question/confusion on the Doubts sheet.
 - **This is wrong** (`W`): draft an inline correction on the sheet (can ask Tutor to check).
@@ -160,11 +153,10 @@ Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
 
 ---
 
-## 6. Glass Toolbar (Bottom Pencil Case)
+## 6. Draw (Bottom Pencil Case)
 
 How to open:
-1. Enter **Learning mode** (`Ctrl+Shift+Y`).
-2. Click **Glass** in the Read controls, or press `G` when the cursor is outside text, or use **Display → Glass overlay**.
+- Top bar **Draw**, or `G` when the cursor is outside text, or **Display → Draw**.
 
 | Tool | Shortcut / Click | What it does |
 | --- | --- | --- |
@@ -194,7 +186,7 @@ How to open:
 Omarkie has two complementary card tools:
 
 ### A. Study Cards (Right Panel — Flashcards & FSRS)
-Open from **Practice → Study cards**:
+Open from **Study** → **Cards**:
 - **New card**: create a blank Question / Answer card manually.
 - **Edit / Delete**: expand any saved card in the list to edit its text or delete it.
 - **Make cards from highlights and notes**: auto-drafts cards from:
@@ -207,7 +199,7 @@ Open from **Practice → Study cards**:
   - **Spatial recall** (on by default, switch at the bottom of Test me): a card that is also on its note board shows a small map of the board, neighbours blurred, card as **?** in the middle. Reveal flies it to its place. Grades unchanged.
 
 ### B. Glass Cards (Pinned on the Page)
-Open from **Glass toolbar → Card**:
+Open from **Draw → Card**:
 - **Section**: live transclusion of `[[Note#Section]]` in the margin.
 - **AI**: ask one question and cache the Tutor answer right beside the paragraph.
 - **Menu**: expandable `Label | content` quick-reference drawer.
@@ -225,7 +217,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 
 ## 8. Fold View & Explode View
 
-### Fold View (`Ctrl+Shift+H` or **Fold · Key**)
+### Fold View (`Ctrl+Shift+H` or **Study** → **Fold**)
 - Switches between **Full**, **Key**, **Takeaway**, and **Topic**; each stop shows the share of this note it keeps.
 - Keeps cards and red-flag callouts visible (click **Adjust** at the top to toggle).
 - Fold bar, top row:
@@ -239,7 +231,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
   - **Markdown** / **Marp**: export the current level as Markdown or Marp slides (Marp: Key or Estudio only).
   - **Recall** (`Q`): memory fold. **Handout** (`P`): patient handout.
 
-### Explode View (`X` or **Explode the note**)
+### Explode View (`X` or top bar **Explode**)
 - Separates every heading, paragraph, callout, and table into spatial cards with Glass marks docked alongside by live tethers.
 - **Navigate**: `Arrow` keys or `Tab` step through elements; `+` `-` zoom between Note / Section / Element stops. Drag empty space or turn the wheel to move around, `Ctrl+wheel` to zoom, drag a card to place it.
 - **Dock dial (`D`)**: cycles docked artefacts between *by kind*, *all right*, and *all left* (or click the fling icon on one card to flip its side).
@@ -251,7 +243,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 
 ## 9. Tutor & Local Agent
 
-- Open **Tutor** from the top-right header (in Learning mode) or press `A` on selected text.
+- Open **Tutor** from the top bar or press `A` on selected text.
 - Connects locally over `omarkie-axi` (no cloud API required; your vault stays local).
 - Choose or set up the agent in **Preferences** → **Local agent**.
 - Supports cited vault answers (`[S1]` jumps straight to the source block), one-click **Make card**, and safe **Accept into Markdown** diff proposals.
@@ -265,11 +257,11 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 | --- | --- |
 | `F1` | Open User guide |
 | `Ctrl+/` | Toggle Live Preview / Source mode |
-| `Ctrl+Shift+Y` | Toggle Learning mode |
-| `G` (outside text) | Toggle Glass overlay & bottom toolbar |
+| `Ctrl+Shift+Y` | Layers on / off |
+| `G` (outside text) | Draw on / off |
 | `Ctrl+Shift+H` | Toggle Fold view |
-| `Alt+0`…`Alt+9` (Glass open) | Layer eye on / off: Board `0`, then the stack top down |
-| `Alt+Shift+0`…`Alt+Shift+9` (Glass open) | Show only that layer; again = all back |
+| `Alt+0`…`Alt+9` (Draw on) | Layer eye on / off: Board `0`, then the stack top down |
+| `Alt+Shift+0`…`Alt+Shift+9` (Draw on) | Show only that layer; again = all back |
 | `X` (outside text) | Toggle Explode view |
 | `Alt+Enter` | Open Selection actions menu |
 | `N` / `P` / `H` / `E` (in Glass) | Sticky / Pen / Highlighter / Eraser |

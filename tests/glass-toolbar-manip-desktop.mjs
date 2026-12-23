@@ -69,7 +69,7 @@ try {
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
 
   await page.getByRole("button", { name: "Display", exact: true }).click();
-  const learning = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+  const learning = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
   if ((await learning.getAttribute("aria-checked")) !== "true") await learning.click();
   await page.keyboard.press("Escape");
   await rich.click({ position: { x: 4, y: 4 } });

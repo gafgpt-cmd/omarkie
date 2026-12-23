@@ -93,8 +93,8 @@ async function openNote({ vault, service }, paragraphs, { offscreenLines = [], l
   const root = createRoot(window.document.getElementById("app"));
   await act(async () => root.render(createElement(Fragment, null,
     createElement(GlassLayer, { editor, root: page, nodes: context.nodes, groups: [], note, vault, saved: true, ...props }),
-    layersRail && createElement("section", { className: "layers-rail" }, createElement("h2", null, "Layers"),
-      createElement(GlassLayers, { note, vault, glassOn: true, saved: true, compact: false, studyCounts: {}, onNotice() {} })))));
+    layersRail && createElement("section", { className: "layers-rail" },
+      createElement(GlassLayers, { note, vault, glassOn: true, saved: true, studyCounts: {}, onNotice() {} })))));
   await settle();
   const body = window.document.body;
   return {
@@ -349,7 +349,7 @@ test("The Glass rail keeps its accessible region without a duplicate Layers head
   const view = await openNote(store, [heading, before_, last], { layersRail: true });
   t.after(() => view.close());
   assert.equal(view.count(".layers-rail h2"), 1);
-  assert.equal(view.count(".glass-layers h3"), 0, "there is only the parent rail heading");
+  assert.equal(view.count(".glass-layers h3"), 0, "the list has the only heading");
   assert.ok(view.find(".glass-layers").getAttribute("aria-label"));
   await view.click('[data-glass-layer-row="notes"] .glass-layer-lock');
   await view.click("[data-glass-undo]");

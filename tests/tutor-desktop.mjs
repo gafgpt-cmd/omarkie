@@ -50,7 +50,7 @@ try {
   page.on("request", request => loaded.push(request.url()));
   page.on("pageerror", error => errors.push(error.message));
   const button = (root, name) => root.getByRole("button", { name, exact: true });
-  const toggle = button(page, "Learning mode"), openTutor = button(page, "Tutor");
+  const toggle = button(page, "Layers"), openTutor = button(page, "Tutor");
   const sheets = page.getByRole("region", { name: "Layers", exact: true });
   const panel = page.getByRole("complementary", { name: "Tutor", exact: true });
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");

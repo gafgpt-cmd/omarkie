@@ -463,7 +463,7 @@ await runMenuAudit(async () => {
     const name = await card.locator("h3").textContent();
     const toggle = card.getByRole("checkbox"); await toggle.check();
     const commands = card.getByRole("button", { name: t("插件命令…"), exact: true });
-    if (name === t("Learning mode")) await expect(commands).toHaveCount(0);
+    if (name === t("Layers")) await expect(commands).toHaveCount(0);
     else await expect(commands).toBeEnabled();
     await expect(card.locator(".plugin-toggle")).toContainText(t("已启用"));
     await expect(card.getByRole("alert")).toHaveCount(0);

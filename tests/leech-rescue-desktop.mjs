@@ -11,6 +11,7 @@ import { parseStudyText } from "../shared/srs-core.mjs";
 import { extractUnits, sha256 } from "../shared/fold-units.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { learning, openFold, theme, resize, slider } from "./fold-desktop.mjs";
+import { openView } from "./shell-views.mjs";
 
 const shots = process.env.OMARKIE_QA_DIR;
 if (shots) await mkdir(shots, { recursive: true });
@@ -50,6 +51,7 @@ for (const language of ["en", "es"]) {
     await resize(app, page, 1100);
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
     await learning(page, t);
+    await openView(page, "study");
     const open = page.locator("[data-srs-open]").first();
     await expect(open).toHaveAttribute("data-srs-count", "1");
     await open.click();

@@ -11,6 +11,7 @@ import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { highlightPresets } from "../shared/highlight-colours.mjs";
 import { highlightFill } from "../src/highlight-style.ts";
 import { builtInThemes } from "../src/themes.ts";
+import { studyHistory } from "./shell-views.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-highlight-colours-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "colours.md");
@@ -41,11 +42,11 @@ async function session(steps) {
     // A restart may bring Learning mode back on by itself; turn it on only when it is off.
     if (process.platform === "linux") {
       await page.getByRole("button", { name: "Display", exact: true }).click();
-      const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+      const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
       if (await item.getAttribute("aria-checked") === "true") await page.keyboard.press("Escape");
       else await item.click();
     } else {
-      const toggle = page.getByRole("button", { name: "Learning mode", exact: true });
+      const toggle = page.getByRole("button", { name: "Layers", exact: true });
       if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
     }
     await expect(sheets).toBeVisible();
@@ -102,9 +103,9 @@ await session(async ({ page, rich, sheets }) => {
   assert.match(fill, /#12ab9f/i);
   await expect.poll(journalColours).toEqual(["yellow", "green", CUSTOM]);
   // Undo takes the custom mark away; redo brings it back in the same colour.
-  await sheets.getByRole("button", { name: "Undo", exact: true }).click();
+  await studyHistory(page, "Undo");
   await expect.poll(() => painted(page, "study-c12ab9f")).toEqual([]);
-  await sheets.getByRole("button", { name: "Redo", exact: true }).click();
+  await studyHistory(page, "Redo");
   await expect.poll(() => painted(page, "study-c12ab9f")).toEqual([third]);
   assert.deepEqual(await painted(page, "study-yellow"), [first]);
   assert.deepEqual(await painted(page, "study-green"), [second]);

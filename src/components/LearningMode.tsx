@@ -123,6 +123,17 @@ function defaultTutorTarget(context: ReadingContext | undefined) {
   return block && { ...block, quote: block.block.trim().slice(0, 240) };
 }
 
+// The Fold bar sits above the Study bar, whose rows wrap with the window: its real height, not a guess, keeps them apart.
+function measureStudyBar(bar: HTMLDivElement | null) {
+  const area = bar?.closest<HTMLElement>(".writing-area");
+  if (!bar || !area) return;
+  const measure = () => area.style.setProperty("--study-bar-height", `${bar.offsetHeight + (parseFloat(getComputedStyle(bar).marginBottom) || 0)}px`);
+  const observer = new ResizeObserver(measure);
+  observer.observe(bar);
+  measure();
+  return () => { observer.disconnect(); area.style.removeProperty("--study-bar-height"); };
+}
+
 export default function LearningMode({ id, draftKey, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, looseMedia, remoteMedia, openBoard, tutorRequest, recallTutor, followReference }: {
   id: string; draftKey: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
@@ -202,6 +213,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   }, [context]);
   // The read in flight, for a reader that must not work from the state before the reader's own last write.
   const studyRead = useRef<Promise<ReadingResults["study"] | undefined>>(undefined);
+  const [readRevision, setReadRevision] = useState(revision);
   useEffect(() => {
     studyRead.current = undefined;
     if (!saved || !ready) return;
@@ -212,7 +224,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     studyRead.current = read.catch(() => undefined);
     void read.then(result => {
       if (current) { studiedNodes.current = context.nodes; setStudy(result); }
-    }).catch(error => { if (current) setError(t(error.message)); });
+    }).catch(error => { if (current) setError(t(error.message)); }).finally(() => { if (current) setReadRevision(revision); });
     return () => { current = false; };
   }, [id, saved, ready, content, revision, store]);
 
@@ -610,7 +622,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   }
   // Exploded note: undefined closed, else the source line the reader was at when it opened.
   const [exploded, setExploded] = useState<number | null>();
-  const foldOpen = fold.open, foldGlass = foldOpen && glass && !!note, glassWanted = ((foldOpen && glass) || exploded !== undefined) && !!note;
+  // Fold carries the same layers the page shows: with Draw on, or with only the Layers list open.
+  const foldOpen = fold.open, foldGlass = foldOpen && (glass || layersOpen) && !!note, glassWanted = (foldGlass || exploded !== undefined) && !!note;
   const magnetNote = glassWanted ? note : undefined;
   const [loadedMagnets, setLoadedMagnets] = useState<{ note?: string; values?: GlassMagnet[] }>(() => ({ note: magnetNote }));
   if (loadedMagnets.note !== magnetNote) setLoadedMagnets({ note: magnetNote });
@@ -1269,6 +1282,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     setSolo(next.sheetSolo && sheets.some(sheet => sheet.id === next.sheetSolo) ? next.sheetSolo : undefined);
   }
   const startSavingWorkspace = () => setSavingWorkspace({ name: "", slot: workspaceSlots.find(slot => !workspaces[slot]) ?? workspaceSlots[0] });
+  const waitingWorkspace = useRef<string | null>(null);
+  const sheetsMoving = busy || saved && ready && readRevision !== revision;
   const onWorkspace = useEffectEvent((action: string) => {
     if (action === "workspace-save") {
       startSavingWorkspace();
@@ -1276,7 +1291,11 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     }
     const digit = Number(/^workspace-([1-9])$/.exec(action)?.[1]);
     // Reader only hides: it never waits for sheets still being saved.
-    if (!digit || (busy && digit !== 1)) return;
+    if (!digit) return;
+    // The last key pressed while a write is still under way runs once the sheets it changed are read back: before that,
+    // the view to return to would be remembered half changed.
+    waitingWorkspace.current = sheetsMoving && digit !== 1 ? action : null;
+    if (waitingWorkspace.current) return;
     if (digit <= 3) { pressPreset((["clean", "study", "annotate"] as const)[digit - 1]); return; }
     const chosen = workspaces[digit];
     if (chosen) pressWorkspace(digit, chosen);
@@ -1287,6 +1306,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     window.addEventListener("omarkie:workspace", listen);
     return () => window.removeEventListener("omarkie:workspace", listen);
   }, []);
+  useEffect(() => { if (!sheetsMoving && waitingWorkspace.current) onWorkspace(waitingWorkspace.current); }, [sheetsMoving]);
   const workspaceDialog = savingWorkspace && <Dialog title={t("Save workspace")} close={() => setSavingWorkspace(null)}>
     <form className="workspace-save" data-workspace-form onSubmit={event => {
       event.preventDefault();
@@ -1329,7 +1349,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
         onClick={() => void activateSheet(activeSheet === sheet.id && sheets.find(item => item.id === "notes") || sheet)}><PencilLine size={13} aria-hidden="true" /></button>
     </li>)}
     {(hiddenSheets > 0 || emptySheets) && <li className="study-sheets-empty"><button type="button" data-empty-sheets aria-expanded={emptySheets} onClick={() => setEmptySheets(open => !open)}>
-      {emptySheets ? t("Hide empty study sheets") : t("Empty study sheets ({{count}})", { count: hiddenSheets })}</button></li>}
+      {emptySheets ? t("Hide empty study sheets") : t("Empty study sheets ({{count}})", { count: hiddenSheets })}</button><HelpButton topic="sheets" /></li>}
   </>;
   // A cards sheet behind the Tutor or folded to its strip is not on screen: the button shows it instead of closing it.
   const cardsShown = tutor?.open || side.folded ? undefined : cardsKind;
@@ -1348,7 +1368,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     window.addEventListener("pointerdown", outside, true);
     return () => window.removeEventListener("pointerdown", outside, true);
   }, [more]);
-  const moreItem = (run: () => void) => () => { setMore(false); run(); };
+  // The list closes with the press: the window it opens gives focus back to More, which is still on screen.
+  const moreItem = (run: () => void) => () => { moreBox.current?.querySelector<HTMLElement>("[data-study-more]")?.focus(); setMore(false); run(); };
   const rate = useRef<(block: ReadingBlock, level: ConfidenceLevel) => void>(() => {});
   useLayoutEffect(() => {
     rate.current = (block, level) => {
@@ -1358,8 +1379,9 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   });
   const understanding = !!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} hidden={peek} />;
   const barOpen = studyBar.open;
-  const studyTools = barOpen && <div className="study-bar" data-study-bar data-fold={fold.open || undefined} onKeyDown={event => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
+  const studyTools = barOpen && <div ref={measureStudyBar} className="study-bar" data-study-bar data-fold={fold.open || undefined} onKeyDown={event => {
+    // React also hands over keys pressed in windows opened from the bar: those close themselves only.
+    if (event.key !== "Escape" || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
     event.preventDefault(); event.stopPropagation();
     if (more) setMore(false);
     else { if (fold.open) fold.toggle(); studyBar.set(false); }

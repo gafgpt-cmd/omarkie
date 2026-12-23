@@ -7,6 +7,7 @@ import sharp from "sharp";
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { studyHistory } from "./shell-views.mjs";
 
 const tmp = await mkdtemp(path.join(os.tmpdir(), "omarkie-images-"));
 const vault = path.join(tmp, "vault"), file = path.join(vault, "Field notes.md");
@@ -65,8 +66,9 @@ try {
   await resize(1440);
   await expect(paragraph(first)).toBeVisible();
   await assert.rejects(stat(sidecar), { code: "ENOENT" });
-  await button(page, "Learning mode").click();
-  await expect(button(sheets(), "Images")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Layers").click();
+  await sheets().locator("[data-empty-sheets]").click();
+  await expect(button(sheets(), "Hide Images layer")).toHaveAttribute("aria-pressed", "true");
   if (qa) {
     await page.keyboard.press("ControlOrMeta+,");
     const preferences = page.getByRole("dialog", { name: "Preferences", exact: true });
@@ -92,7 +94,7 @@ try {
   await expect(image(pasted)).toHaveAttribute("data-side", "right");
   await button(image(pasted), "Peel off").click();
   await expect(actualImage(pasted)).toHaveCount(0);
-  await button(sheets(), "Undo").click();
+  await studyHistory(page, "Undo");
   await expect(actualImage(pasted)).toBeVisible();
   await button(image(pasted), "Peel off").click();
   await expect(actualImage(pasted)).toHaveCount(0);
@@ -154,14 +156,14 @@ try {
   assert.equal(plugins.learning_mode.enabled, true);
   app = await launch(); page = await app.firstWindow(); observe();
   await resize(1440);
-  await expect(button(page, "Learning mode")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "Layers")).toHaveAttribute("aria-pressed", "true");
   await expect(paragraph(second).getByRole("img", { name: local, exact: true })).toBeVisible();
   await expect(image(local)).toHaveAttribute("data-side", "right");
   const compact = sheets().getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
   if (await compact.isVisible()) await compact.click();
-  await button(sheets(), "Images").click();
+  await button(sheets(), "Hide Images layer").click();
   await expect(actualImage(local)).toHaveCount(0);
-  await button(sheets(), "Images").click();
+  await button(sheets(), "Show Images layer").click();
   await expect(actualImage(local)).toBeVisible();
   await button(image(local), "Write into note…").click();
   assert.equal(await readFile(file, "utf8"), source);

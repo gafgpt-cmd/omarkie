@@ -15,6 +15,7 @@ import sharp from "sharp";
 import { decode } from "@toon-format/toon";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
+import { openLayerMore } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { encodeVoiceWav } from "../shared/voice.mjs";
@@ -96,7 +97,7 @@ async function open(extra = {}) {
   await expect(rich.getByRole("heading", { name: "Glass audit", exact: true })).toBeVisible({ timeout: 30_000 });
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   await page.getByRole("button", { name: extra.OMARKIE_LANGUAGE === "es" ? "Ver" : "Display", exact: true }).click();
-  const learning = page.getByRole("menuitemcheckbox", { name: extra.OMARKIE_LANGUAGE === "es" ? "Modo de aprendizaje" : "Learning mode", exact: true });
+  const learning = page.getByRole("menuitemcheckbox", { name: extra.OMARKIE_LANGUAGE === "es" ? "Capas" : "Layers", exact: true });
   if ((await learning.getAttribute("aria-checked")) !== "true") await learning.click();
   await page.keyboard.press("Escape");
   await expect(rich).toHaveAttribute("contenteditable", "false");
@@ -256,7 +257,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
 
     await check("GS-14 magnet wrappers and layer sliders share the 2 px accent ring", async () => {
       for (const selector of ['.glass-note[data-magnet="s-one"]', '.glass-card[data-card="c-ai"]', '.glass-clip[data-magnet="c-clip"]', ".glass-layer-opacity input"]) {
-        if (!await page.locator(selector).count()) { if (selector.includes("layer-opacity")) continue; throw new Error(`${selector} missing`); }
+        if (selector.includes("layer-opacity")) await openLayerMore(page.locator(".layers-rail li.glass-layer-row", { has: page.locator(".glass-layer-opacity") }).first());
+        if (!await page.locator(selector).count()) { throw new Error(`${selector} missing`); }
         await keyboardFocus(page, selector);
         const seen = await ring(page, selector);
         assert.equal(seen.style, "solid", `${selector} outline ${seen.style}`);
@@ -387,6 +389,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await expect(mine).toHaveCount(1);
       const id = await mine.getAttribute("data-glass-layer-row");
       try {
+        await openLayerMore(mine);
         await expect(mine.locator(".glass-layer-pencil")).toHaveAttribute("aria-pressed", "true");
         await mine.locator(".glass-layer-pencil").click();
         await expect(mine.locator(".glass-layer-pencil")).toHaveAttribute("aria-pressed", "false");
@@ -396,6 +399,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         await expect(mine.locator(".glass-layer-name")).toHaveText("Finals");
         await expect.poll(async () => (await saved()).stack.find(entry => entry.id === id)?.name).toBe("Finals");
 
+        await openLayerMore(mine);
         await mine.locator(".glass-layer-opacity input").fill("50");
         await mine.locator(".glass-layer-opacity input").blur();
         await expect.poll(async () => (await saved()).layers[id]?.opacity).toBe(50);
@@ -428,6 +432,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         await page.mouse.move(target.x + 20, target.y + 8); await page.mouse.down(); await page.mouse.move(target.x + 160, target.y + 10, { steps: 6 }); await page.mouse.up();
         await expect.poll(() => count(page, "ink")).toBeGreaterThan(0);
         await page.locator('[data-glass-tool="select"]').click();
+        await openLayerMore(rail.locator('[data-glass-layer-row="ink"]'));
         const clear = rail.locator('[data-glass-layer-clear="ink"]');
         await clear.click();
         await expect(clear).toHaveAttribute("data-confirm", "true");
@@ -437,6 +442,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         await page.locator('[data-glass-tool="select"]').click();
         const remove = mine.locator(".glass-layer-delete");
         if (await remove.count()) {
+          await openLayerMore(mine);
           await remove.click();
           await expect(remove).toHaveAttribute("data-confirm", "true");
           await remove.click();
@@ -599,6 +605,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     });
 
     await check("G14 a drag with a locked Ink layer says so and selects no text", async () => {
+      await openLayerMore(page.locator('.layers-rail [data-glass-layer-row="ink"]'));
       const lock = page.locator('.layers-rail .glass-layer-lock[aria-label$="Ink layer"]');
       if (!await lock.count()) {
         // The rail lists ink once there is some: draw one stroke first.

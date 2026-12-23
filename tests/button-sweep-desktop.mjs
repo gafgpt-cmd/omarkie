@@ -15,6 +15,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { expect as baseExpect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
+import { openView } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
@@ -387,14 +388,14 @@ async function tryControl(area, item) {
 
 // Learning mode through the toolbar switch; the Glass tray through its rail row.
 async function learning(on) {
-  const button = page.getByRole("button", { name: "Learning mode", exact: true }).first();
+  const button = page.getByRole("button", { name: "Layers", exact: true }).first();
   if ((await rich().getAttribute("contenteditable") === "false") !== on) await button.click();
   await expect(rich()).toHaveAttribute("contenteditable", String(!on));
 }
 async function glass(on) {
   await learning(true);
   if (await tray().isVisible().catch(() => false) === on) return;
-  if (on) await page.locator('[data-glass-toggle][aria-pressed="false"]:visible').first().click();
+  if (on) await page.locator('[data-view="draw"][aria-pressed="false"]:visible').first().click();
   else await page.keyboard.press("g");
   await expect(tray()).toBeVisible({ visible: on });
 }
@@ -461,15 +462,18 @@ const areas = [
   { name: "canvas", parent: "learning", open: async () => { await learning(true); await practice("Canvas"); } },
   { name: "fold", parent: "learning", open: async () => {
     await learning(true);
+    await openView(page, "study");
     const fold = page.locator(".fold-toggle").first();
     if (await fold.getAttribute("aria-pressed") !== "true") await fold.click();
     await expect(fold).toHaveAttribute("aria-pressed", "true");
     await page.waitForTimeout(500);
   } },
 ];
-// A Practice button in the learning sidebar, once: a second press would close what the first opened.
+// A button of the Study bar, once: a second press would close what the first opened.
 async function practice(name) {
-  const button = page.getByRole("region", { name: "Practice", exact: true }).getByRole("button", { name, exact: true });
+  if (name === "Canvas") { await openView(page, "canvas"); return; }
+  await openView(page, "study");
+  const button = page.locator(name === "Study cards" ? "[data-open-cards]" : "[data-study-open]");
   if (await button.getAttribute("aria-pressed") === "true" || await button.getAttribute("aria-expanded") === "true") return;
   if (page.sweepPractice === name && await page.evaluate(() => !!document.querySelector("[data-right-panel], [role=complementary]"))) return;
   await button.click();

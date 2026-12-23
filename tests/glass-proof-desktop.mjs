@@ -5,6 +5,7 @@ import { expect } from "playwright/test";
 import { rich, theme } from "./fold-desktop.mjs";
 import * as glass from "./glass-proof.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { openView, closeView } from "./shell-views.mjs";
 
 // Proof for the Glass moments (glass-fold-magic.md "Magic quality bar": "screen recording of the moment
 // (light + dark, ES + EN) + keyboard-only path + reduced-motion variant"). Six moments, four variants, one
@@ -59,14 +60,18 @@ const flows = {
     }, words);
     c.value("highlight-offset", off.toFixed(2), "px");
     assert.ok(off <= TOLERANCE, `the highlight covers its words (${off} px off)`);
-    const undo = glass.layersRail(page, t).getByRole("button", { name: t("撤销"), exact: true });
+    await openView(page, "study");
+    const more = page.locator("[data-study-more]"), undo = page.locator("[data-study-more-panel]").getByRole("button", { name: t("撤销"), exact: true });
     await glass.blur(page);
     await glass.keyboardOnly(page, "undo the highlight", async () => {
+      await glass.tabTo(page, more);
+      await page.keyboard.press("Enter");
       await glass.tabTo(page, undo);
       await c.control("highlight-undo", undo);
       await page.keyboard.press("Enter");
       await expect.poll(() => glass.highlightTexts(page, "yellow")).not.toContain(words);
     });
+    await closeView(page, "study");
   },
 
   // Ink: tools from the keyboard, a stroke with the pointer, undo and redo from the keyboard.

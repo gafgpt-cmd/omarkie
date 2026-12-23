@@ -12,6 +12,7 @@ import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeView } from "./shell-views.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-clips-live-"));
 const vault = path.join(home, "vault"), doc = "map.md", file = path.join(vault, doc);
@@ -37,7 +38,7 @@ async function axi(...args) {
   return decode(stdout);
 }
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
-const glassOf = page => page.locator(".glass-layer");
+const glassOf = page => page.locator(".glass-layer[data-glass='on']");
 async function ready(page) {
   await expect(richOf(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
@@ -55,15 +56,16 @@ async function flip(page, label, settled) {
 }
 async function learning(page, on) {
   if (process.platform !== "linux") {
-    const button = page.getByRole("button", { name: "Learning mode" });
+    const button = page.getByRole("button", { name: "Layers" });
     if ((await button.getAttribute("aria-pressed")) !== String(on)) await button.click();
     await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
     return;
   }
-  await flip(page, "Learning mode", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
+  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
 }
 async function glassOn(page) {
-  if (process.platform === "linux") await flip(page, "Glass overlay", async () => (await glassOf(page).count()) > 0);
+  if (process.platform === "linux") await flip(page, "Draw", async () => (await glassOf(page).count()) > 0);
   else {
     if ((await glassOf(page).count()) === 0) { await richOf(page).click({ position: { x: 4, y: 4 } }); await page.keyboard.press("g"); }
     await expect(glassOf(page)).toHaveCount(1);

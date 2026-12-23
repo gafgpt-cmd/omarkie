@@ -15,6 +15,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createTranslator } from "../shared/i18n.mjs";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeView, openView } from "./shell-views.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-marks-"));
@@ -70,7 +71,7 @@ async function launchApp() {
   return { app, page, errors };
 }
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
-const glassOf = page => page.locator(".glass-layer");
+const glassOf = page => page.locator(".glass-layer[data-glass='on']");
 const tray = page => page.locator(".glass-tray");
 async function ready(page) {
   await expect(richOf(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
@@ -88,12 +89,13 @@ async function flip(page, label, settled) {
 }
 async function learning(page, on) {
   if (process.platform !== "linux") {
-    const button = page.getByRole("button", { name: "Learning mode" });
+    const button = page.getByRole("button", { name: "Layers" });
     if ((await button.getAttribute("aria-pressed")) !== String(on)) await button.click();
     await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
     return;
   }
-  await flip(page, "Learning mode", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
+  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
 }
 async function glassMenu(page, on) {
   if (process.platform !== "linux") {
@@ -101,7 +103,7 @@ async function glassMenu(page, on) {
     await expect(glassOf(page)).toHaveCount(on ? 1 : 0);
     return;
   }
-  await flip(page, "Glass overlay", async () => ((await glassOf(page).count()) > 0) === on);
+  await flip(page, "Draw", async () => ((await glassOf(page).count()) > 0) === on);
 }
 async function sourceMode(page, on) {
   if (process.platform !== "linux") return;
@@ -391,6 +393,7 @@ try {
   await expect.poll(() => readFile(file, "utf8")).toMatch(/Inserted above/);
   await sourceMode(page, false);
   await learning(page, true);
+  await openView(page, "draw");
   await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
   await expect.poll(() => page.locator(".glass-arrow").count()).toBe(5);
   await expect.poll(async () => {

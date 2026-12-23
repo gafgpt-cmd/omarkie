@@ -90,7 +90,7 @@ try {
   page.on("request", request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
   page.on("pageerror", error => errors.push(error.message));
   const button = (root, name) => root.getByRole("button", { name, exact: true });
-  const toggle = button(page, "Learning mode"), panel = page.getByRole("complementary", { name: "Tutor" });
+  const toggle = button(page, "Layers"), panel = page.getByRole("complementary", { name: "Tutor" });
   const newQuestion = panel.getByRole("textbox", { name: "Ask one question about this text" });
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const place = endpoint(vault);
@@ -170,7 +170,7 @@ try {
   await button(panel, "Send: Study it up").click();
   await expect(panel.getByRole("alert")).toHaveText("Turn Glass on to study this note up.");
   await expect(studyPrompt).toHaveValue("Make two questions");
-  const glassToggle = page.getByRole("region", { name: "Layers", exact: true }).locator("[data-glass-toggle]");
+  const glassToggle = page.locator("[data-view=draw]");
   await glassToggle.click();
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
   await button(panel, "Send: Study it up").click();

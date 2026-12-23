@@ -10,6 +10,7 @@ import electron from "electron";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
+import { closeView } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
@@ -36,7 +37,7 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => localStorage.setItem("omarkie-glass-test", "1"));
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
-  const glass = page.locator(".glass-layer");
+  const glass = page.locator(".glass-layer[data-glass='on']");
   const debug = page.locator('.glass-debug[data-glass-object="fixture"]');
   const key = name => page.getByRole("button", { name, exact: true });
   const sourceSurface = page.locator(".document-editor:not([hidden]) .cm-content");
@@ -78,12 +79,13 @@ try {
     assert.equal(checked, !on, `${label} started ${checked ? "on" : "off"}`);
   }
   async function learning(on) {
-    if (process.platform === "linux") return setDisplay("Learning mode", on);
-    const button = key("Learning mode");
+    if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
+    if (process.platform === "linux") return setDisplay("Layers", on);
+    const button = key("Layers");
     if ((await button.getAttribute("aria-pressed")) !== String(on)) await button.click();
   }
   async function glassMenu(on, screenshot) {
-    if (process.platform === "linux") return setDisplay("Glass overlay", on, screenshot);
+    if (process.platform === "linux") return setDisplay("Draw", on, screenshot);
     if (((await glass.count()) > 0) !== on) await pressG();
   }
   async function pressG() {
@@ -122,7 +124,7 @@ try {
     item.click({}, window, window.webContents);
   });
   await expect.poll(nativeGlassChecked).toBe(false);
-  await expect(glass).toHaveCount(0);
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
   await capture("light-1440-off");
   assert.equal((await axi("glass", "--vault", vault)).glass, "off");
   await pressG();
@@ -155,9 +157,10 @@ try {
   await expect(sourceSurface).toBeVisible();
   await sourceSurface.click();
   await page.keyboard.press("Control+Home");
+  assert.equal((await axi("glass", "--vault", vault)).glass, "off", "editing the source starts with Draw off");
   await page.keyboard.type(`${added}\n\n`);
   await expect.poll(() => page.evaluate(() => document.querySelector(".cm-content")?.textContent?.startsWith("glass guard text."))).toBe(true);
-  assert.equal((await axi("glass", "--vault", vault)).glass, "on", "typing a bare g must not toggle the glass");
+  assert.equal((await axi("glass", "--vault", vault)).glass, "off", "typing a bare g must not toggle the glass");
   const editedSource = `${added}\r\n\r\n${source}`;
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => readFile(file, "utf8")).toBe(editedSource);

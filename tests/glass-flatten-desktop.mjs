@@ -12,6 +12,7 @@ import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { requestBridge } from "../electron/tutor-transport.mjs";
+import { closeView } from "./shell-views.mjs";
 
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-flatten-")));
 const vault = path.join(home, "vault"), doc = "salt.md", file = path.join(vault, doc);
@@ -35,7 +36,7 @@ async function axi(...args) {
 const text = () => readFile(file, "utf8");
 const magnets = async () => (await axi("glass", "list", "--note", doc)).magnets.map(magnet => magnet.id).sort();
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
-const glassOf = page => page.locator(".glass-layer");
+const glassOf = page => page.locator(".glass-layer[data-glass='on']");
 const anchor = block => ({ version: 2, landmarks: [{ kind: "block", block, headings: [heading] }] });
 
 async function ready(page) {
@@ -55,12 +56,13 @@ async function flip(page, label, settled) {
 }
 async function learning(page, on) {
   if (process.platform !== "linux") {
-    const button = page.getByRole("button", { name: "Learning mode" });
+    const button = page.getByRole("button", { name: "Layers" });
     if ((await button.getAttribute("aria-pressed")) !== String(on)) await button.click();
     await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
     return;
   }
-  await flip(page, "Learning mode", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
+  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
 }
 async function glassMenu(page, on) {
   if (process.platform !== "linux") {
@@ -68,7 +70,7 @@ async function glassMenu(page, on) {
     await expect(glassOf(page)).toHaveCount(on ? 1 : 0);
     return;
   }
-  await flip(page, "Glass overlay", async () => ((await glassOf(page).count()) > 0) === on);
+  await flip(page, "Draw", async () => ((await glassOf(page).count()) > 0) === on);
 }
 async function seed(page) {
   await page.evaluate(async ({ doc, first, last, heading, anchors }) => {

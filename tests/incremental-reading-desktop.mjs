@@ -8,6 +8,7 @@ import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { readWork, watchWork } from "./frame-cadence.mjs";
+import { openView } from "./shell-views.mjs";
 
 const shots = process.env.OMARKIE_INCREMENTAL_SHOTS;
 const excerpt = "A compass points north.", front = "A compass points […].";
@@ -37,6 +38,7 @@ async function journey(locale, theme, full) {
     const today = dialog.getByRole("textbox", { name: t("Today's passage") });
     const answer = dialog.getByRole("textbox", { name: t("Select the answer to hide") });
     const trigger = button(page, "Incremental reading").filter({ visible: true });
+    await openView(page, "study");
     const due = page.locator("[data-srs-open]:visible");
     const todayDone = dialog.getByText(t("Today's passage is complete. Come back tomorrow."));
     const scheduled = dialog.getByRole("list", { name: t("Scheduled clozes") });
@@ -53,7 +55,9 @@ async function journey(locale, theme, full) {
     if (await page.locator("html").getAttribute("data-appearance") !== theme) await page.locator(".quick-actions .theme-toggle").press("Enter");
     await expect(page.locator("html")).toHaveAttribute("data-appearance", theme);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await press(page, "Learning mode");
+    await press(page, "Layers");
+    await openView(page, "study");
+    await page.locator("[data-study-more]").press("Enter");
     await expect(trigger).toBeVisible();
     await trigger.press("Enter");
     await expect(today).toBeFocused();
@@ -114,7 +118,9 @@ async function journey(locale, theme, full) {
     await expect(todayDone).toBeVisible();
     await snap("tomorrow");
     await page.keyboard.press("Escape");
-    await expect(trigger).toBeFocused();
+    // The list it was opened from has closed: focus is back on More, which opens it again.
+    await expect(page.locator("[data-study-more]")).toBeFocused();
+    await page.keyboard.press("Enter");
     await trigger.press("Enter");
     await expect(todayDone).toBeVisible();
     await expect(dialog.getByRole("combobox", { name: t("Glass extracts") }).locator("option")).toHaveCount(2);

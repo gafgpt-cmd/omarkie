@@ -110,7 +110,7 @@ try {
   assert.equal(requests.length, 3);
   await panel.getByRole("button", { name: t("Close Payload") }).click();
   await page.locator(".source-toggle[aria-pressed=\"true\"]").click();
-  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
   await expect(button).toBeVisible();
   // A note opened on its own adopts its folder, so Learning mode offers the Tutor too.
   await expect(page.getByRole("button", { name: "Tutor", exact: true })).toBeVisible();
@@ -145,11 +145,7 @@ try {
   await expect(panel).toHaveCount(0);
   await expect(sidebar).toBeVisible();
   await drawer.click();
-  const layers = page.getByRole("group", { name: "Layers", exact: true });
-  await layers.getByRole("button", { name: "Layers", exact: true }).click();
-  const preview = layers.getByRole("button", { name: "Live Preview", exact: true });
-  await expect(preview).toHaveAttribute("aria-pressed", "true");
-  await preview.click();
+  await page.keyboard.press("ControlOrMeta+/");
   await expect(source).toBeVisible();
   await page.keyboard.press("ControlOrMeta+n");
   await expect(rich).toBeVisible();
@@ -157,7 +153,7 @@ try {
   await sidebar.getByRole("region", { name: "Layers", exact: true }).getByRole("button", { name: "Files", exact: true }).click();
   await sidebar.getByRole("button", { name: "synthetic.md", exact: true }).click();
   await expect(source).toContainText(selection);
-  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
   await expect(rich).toBeVisible();
   console.log("PASS: Payload opt-in and lazy load, origin allowance, explicit selection send, stateless questions and shared undo");
 } finally {

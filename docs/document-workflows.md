@@ -84,7 +84,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 
 ## Clean converted text
 
-- **File → Clean converted text** opens a read-only preview. In Learning mode, use the same action in the Sheets rail or compact controls. **Back to source** or `Esc` closes it without applying. See [preview media](#preview-media).
+- **File → Clean converted text** opens a read-only preview. **Back to source** or `Esc` closes it without applying. See [preview media](#preview-media).
 - Show changes compares the changed Markdown range. Bake into source applies one undoable edit. Save/Autosave writes it normally; Undo restores the original Markdown.
 - A change to the note or its disk revision requires a fresh preview.
 - Built in: conservative dehyphenation, page furniture at explicit page breaks, headings, lists, pipe tables, adjacent captions and missing frontmatter. Existing frontmatter is preserved.
@@ -92,22 +92,22 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - The hook runs the installed Stage 2 p01–p07 CLI on a private UTF-8 scratch copy: `source.md --passes 1,2,3,4,5,6,7 --report report.json`. No pipeline code is bundled or copied.
 - The hook receives no original path. Asset-dependent repairs cannot inspect the source folder. Failed hooks leave the document untouched; unset the hook to use the built-in cleanup alone.
 
-## Learning mode
+## Layers and Study
 
-- Toggle **Learning mode** in the title bar, **Display**, or **Plugin Manager**. Shortcut: `Ctrl+Shift+Y` (`⌘⇧Y` on macOS). Saving study items and using Tutor require a saved note inside an open vault.
-- Open **Sheets** in the left sidebar. The rail has three groups: **Read** (Fold view, Explode, Peek, base, Study sheets), **Practice** (study tools, Understanding), **Review** (due queue). At 820 px or less, sheet controls appear above the page as chips. Click a sheet to show or hide it, Alt-click to solo it, or click the pencil to make it active.
-- **Live Preview** in Sheets switches the current note between rendered view and source without changing the global preference. The base stays locked in Learning mode.
+- Toggle **Layers** in the title bar, **Display**, or **Plugin Manager** (listed there as Layers and study). Shortcut: `Ctrl+Shift+Y` (`⌘⇧Y` on macOS). Saving study items and using Tutor require a saved note inside an open vault.
+- **Layers** lists every layer and study sheet on the left. The eye shows or hides one; press its name to show it alone and send new notes there; **…** holds opacity, lock, rename and clear. **Study** in the title bar opens a floating bar: Quiz, Cards, Review, Fold and **More**.
+- **Display → Source code mode** (`Ctrl+/`) switches the current note between rendered view and source without changing the global preference. The base stays locked while Layers is on.
 - Tutor uses the right Payload slot. When Tutor is unavailable, including on a standalone note, enabled [Payload](#payload) still offers confirm-before-send questions. In a half tile, opening either right panel closes the Files drawer and vice versa.
 - `Alt+Enter` focuses the selection actions. `N` note, `D` doubt, `W` correction, `A` ask, `E` explain back, `Q` quiz, `C` card, `P` propose, `1`-`8` highlight colour.
-- **Understanding** (collapsed under Practice; click to open) cycles each paragraph through not rated, lost, shaky and solid. Quiz feedback can set the same rating. Ratings are stored with the anchor, not in Markdown.
+- **Understanding** (**Study → More**) cycles each paragraph through not rated, lost, shaky and solid. Quiz feedback can set the same rating. Ratings are stored with the anchor, not in Markdown.
 - **Search scraps** searches the whole vault. Electron and macOS match word prefixes across scrap text, questions, and anchor quotes in the current journal. Neither writes a separate index to disk.
 - Click a paper tab to fold or unfold a note. Drag its tab or header to another paragraph, onto a note to stack, or into **Loose scraps**. **Move** also lets you click a paragraph.
 - Drop a PNG, JPEG, GIF, or WebP onto the page, or paste a copied image. Drop to the left or right of the paragraph; text wraps around the picture.
 - Drag the picture or its grip to move it. Drag the resize handle on the inner edge. **Peel off** removes the scrap; **Undo** restores it.
 - **Write into note… → Accept** imports the image as a note asset and inserts `![label](path){width=240 float=right}`. Save the note as usual. Other Markdown apps can still render the image.
-- Hold **Peek** (Read group) to see the base page. Turn off Learning mode to edit Markdown.
-- **Incremental reading** (Learning rail): a bounded daily passage from a saved note: one section, past the frontmatter, shown without Markdown marks; its bookmark survives edits. **Extract to Glass** keeps exact text; pick an extract, select the answer, preview the cloze and **Schedule cloze** into the FSRS queue. Keys: arrows select a sentence, `Shift` extends, `Enter` extracts, `C` opens cloze. Undo restores the passage or extract; the note is never rewritten.
-- **Fold view** (`Ctrl+Shift+H`, `⌘⇧H` on macOS; also Display menu, toolbar overflow, Learning rail) replaces the page with a read-only fold and turns Learning mode on. Local stops: Full, Brief, Key, Takeaway, Topic; Brief hides when it keeps every word of Full. Estudio is model-written. Opens at Key; stop is session-only.
+- Hold the backtick key to see the base page. Turn off **Layers** to edit Markdown.
+- **Incremental reading** (**Study → More**): a bounded daily passage from a saved note: one section, past the frontmatter, shown without Markdown marks; its bookmark survives edits. **Extract to Glass** keeps exact text; pick an extract, select the answer, preview the cloze and **Schedule cloze** into the FSRS queue. Keys: arrows select a sentence, `Shift` extends, `Enter` extracts, `C` opens cloze. Undo restores the passage or extract; the note is never rewritten.
+- **Fold view** (`Ctrl+Shift+H`, `⌘⇧H` on macOS; also Display menu, toolbar overflow, Study bar) replaces the page with a read-only fold and turns Learning mode on. Local stops: Full, Brief, Key, Takeaway, Topic; Brief hides when it keeps every word of Full. Estudio is model-written. Opens at Key; stop is session-only.
   - Keys: `[` `]` (or `←` `→` on the page) step, `1`-`6` jump, `↑` `↓` move between lines and seams, `Esc` closes peek → Cómo creció → Corte → picked passage → fold mode → fold (leaves at the fold's top line).
   - Evidence peek: `Enter` or `Alt`+click a line. Shows the line's Full source + `Source · line N` + its role (red flag, else the model ladder's role when written). Stop never changes. `Esc` closes it at the same y.
   - Open in editor: `Shift+Enter` (or the peek button). Fold closes, source line lands at the same y, its block flashes 1.2 s. `Esc` or **Back to fold** reopens the fold there.
@@ -227,20 +227,20 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 
 ## Study cards
 
-- Open a folder and a saved note. Select **Learning mode → Study cards**.
+- Open a folder and a saved note. Select **Study → Cards**.
 - **Make cards from highlights and notes** drafts up to 10 per note from Markdown and study highlights, margin notes, and Glass sticky notes. Aim for 5–10; fewer distinct sources produce fewer cards. Nothing saves until you save.
   - Inline cards in plain Markdown merge first: multi-line `Q:` / `A:`, `front :: back`, and bidirectional `front ::: back` (skips frontmatter, fenced code, display math and table rows).
 - **Generate questions** builds deterministic offline drafts from the note: MCQs from Markdown tables (columns with ≥3 distinct values; distractors come only from sibling rows), clozes from `==highlights==`, `**bold**` or doses/measurements, and short-answer cards from `Term: definition` lines.
 - **Mimic exam** takes pasted past exam questions, matches their count (within the 10-card per-note limit), MCQ vs short/cloze ratio and keywords against the note, and drafts matching cards offline.
 - Edit the questions and answers. Save only the selected cards.
-- For a single card, select text in Learning mode and choose **Make it a card**. Opening the composer saves nothing.
+- For a single card, select text with Layers on and choose **Make it a card**. Opening the composer saves nothing.
 - **Capture** (selection actions): one object is the highlight, a Study card (question front, selected text back) and an FSRS review item. No copy. Deleting the highlight suspends its review. Captures do not count toward the 10-card limit.
 - One review queue: study cards join the FSRS queue that Repaso, the cockpit and Estudio cards use. Same due counts everywhere.
 - **Test me** starts that queue: due cards across the open folder. Recall before revealing: the page selection clears and the source is veiled. Grade `1`–`4` (Again, Hard, Good, Easy); the status line shows when that card returns. A Repaso popover closes when Test me starts.
 - **Again** repeats the card in the session.
 - Cards stay in `.omarkie/store.jsonl`; grades go to the FSRS study journal (on hosts without Glass, such as macOS, **Test me** falls back to SM-2 in `.omarkie/store.jsonl`). Source Markdown stays untouched.
 - Old 0–5 ratings migrate once, kept with their dates: 0–2 Again, 3 Hard, 4 Good, 5 Easy. Safe to rerun; nothing is written twice.
-- To save a Markdown copy, see [Learning mode](#learning-mode).
+- To save a Markdown copy, see [Layers and Study](#layers-and-study).
 - [Obsidian Spaced Repetition](https://stephenmwangi.com/obsidian-spaced-repetition/flashcards/reviewing/) (MIT): review UI ideas only; no code copied.
 
 ### Estudio cards and exam

@@ -3588,6 +3588,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       style.setProperty("--glass-pane-width", `${Math.round(box.width)}px`);
       style.setProperty("--glass-pane-height", `${Math.max(0, Math.round(box.height))}px`);
       document.documentElement.toggleAttribute("data-glass-short-pane", box.height < 300);
+      document.documentElement.toggleAttribute("data-glass-narrow-pane", box.width < 820);
     };
     publish();
     const sizes = new ResizeObserver(publish);
@@ -3600,7 +3601,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       sizes.disconnect(); layoutClasses?.disconnect(); window.removeEventListener("resize", publish);
       style.removeProperty("--glass-pane-start"); style.removeProperty("--glass-pane-end"); style.removeProperty("--glass-pane-height");
       style.removeProperty("--glass-pane-middle"); style.removeProperty("--glass-pane-width");
-      document.documentElement.removeAttribute("data-glass-short-pane");
+      document.documentElement.removeAttribute("data-glass-short-pane"); document.documentElement.removeAttribute("data-glass-narrow-pane");
     };
   }, [scroller]);
 

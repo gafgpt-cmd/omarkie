@@ -219,7 +219,7 @@ export const sha = async file => createHash("sha256").update(await readFile(file
 
 async function learningByMenu(page, t) {
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
-  const item = page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true });
+  const item = page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true });
   if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
   else await page.keyboard.press("Escape");
   await expect(rich(page)).toHaveAttribute("contenteditable", "false");

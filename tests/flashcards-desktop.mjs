@@ -8,6 +8,7 @@ import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { deckMagnet } from "../shared/deck-magnet.mjs";
 import { cardId, cockpitCards, parseStudyText, studySummary } from "../shared/srs-core.mjs";
+import { openCards as pressCards, openView, viewWord } from "./shell-views.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-flashcards-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "facts.md"), sidecar = path.join(vault, ".omarkie");
@@ -35,13 +36,11 @@ try {
   const closeCards = cards.getByRole("button", { name: "Close Study cards", exact: true });
   const journal = () => readFile(path.join(sidecar, "store.jsonl"), "utf8").then(text => text.trim().split("\n").map(row => JSON.parse(row).entry));
   async function openRail() {
-    await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+    await page.getByRole("button", { name: "Layers", exact: true }).click();
     await expect(rail).toBeVisible();
   }
   async function openCards() {
-    const compact = rail.getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
-    if (await compact.isVisible()) await compact.click();
-    await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+    await pressCards(page);
     await expect(cards.getByText(/Cards in this note:/)).toBeVisible();
   }
   await expect(rich.getByRole("heading", { name: "Facts" })).toBeVisible();
@@ -70,6 +69,7 @@ try {
   await cards.getByRole("checkbox", { name: "Card 6", exact: true }).uncheck();
   await cards.getByRole("button", { name: "Save selected cards", exact: true }).click();
   await expect(cards).toContainText("Cards in this note: 6 / 10");
+  await openView(page, "study");
   await expect(page.locator("[data-srs-open]:visible")).toHaveAttribute("data-srs-count", "6");
   const saved = await journal();
   assert.deepEqual(saved.map(entry => entry.back), [excerpt, "helium", "neon", "argon", "krypton", "xenon"]);
@@ -203,10 +203,10 @@ try {
   await typedQuestion.fill("A half-written question");
   await page.keyboard.press("Escape");
   await expect(cards).toHaveCount(0);
-  await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+  await pressCards(page);
   await expect(typedQuestion).toHaveValue("A half-written question");
   await closeCards.click();
-  await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+  await pressCards(page);
   await expect(typedQuestion).toHaveValue("A half-written question");
   await cards.getByRole("button", { name: "Cancel", exact: true }).click();
   const first = cards.locator("[data-card-edit]").first();
@@ -305,14 +305,12 @@ async function start() {
   page = await second.firstWindow();
   await second.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toBeVisible();
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   const panel = page.getByRole("complementary", { name: "Study cards", exact: true });
-  const mode = page.getByRole("button", { name: "Learning mode", exact: true });
-  if (await mode.getAttribute("aria-pressed") !== "true") await mode.click();
+  await openView(page, "layers");
   const layers = page.getByRole("region", { name: "Layers", exact: true }).or(page.getByRole("group", { name: "Layers", exact: true }));
   await expect(layers).toBeVisible();
-  const compact = layers.getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
-  if (await compact.isVisible()) await compact.click();
-  await layers.getByRole("button", { name: "Study cards", exact: true }).click();
+  await pressCards(page);
   await expect(panel).toBeVisible();
   return panel;
 }
@@ -337,7 +335,7 @@ try {
   }, kept);
   await expect.poll(onDisk).toContain("renamed.md");
   // A rename closes the panel: open it again.
-  if (!await panel.isVisible()) await page.getByRole("button", { name: "Study cards", exact: true }).click();
+  if (!await panel.isVisible()) await pressCards(page);
   await expect(typed()).toHaveValue("Typed before the app died");
   await closeElectron(second);
   panel = await start();

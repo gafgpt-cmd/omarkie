@@ -7,6 +7,7 @@ import { selectionCard, sendCard } from "../shared/board-links.mjs";
 import { emptyCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 import { checkShot, launch, learning, rich } from "./fold-desktop.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { openLayerMore } from "./shell-views.mjs";
 
 // OM-157 / OM-159: the Note board eye always shows something, the row count is a number (0 included),
 // showing the layer never writes a .canvas, Open board makes it; the three boards have one name each.
@@ -52,6 +53,7 @@ try {
   await expect(count).toHaveText("0");
   await expect(row).toHaveAttribute("aria-label", "Note board layer, 0 cards");
   await expect(row.locator(".glass-layer-name")).toHaveText("Note board");
+  await openLayerMore(row);
   for (const control of [eye, count, row.locator(".glass-layer-opacity"), row.locator("[data-board-spread]")])
     assert.ok((await control.getAttribute("title"))?.trim(), "every Note board control has a hover tooltip");
   assert.match(await eye.getAttribute("title"), /No cards yet/);

@@ -49,7 +49,7 @@ async function open() {
   await expect(rich.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   await page.getByRole("button", { name: "Display", exact: true }).click();
-  const learning = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+  const learning = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
   if ((await learning.getAttribute("aria-checked")) !== "true") await learning.click();
   await page.keyboard.press("Escape");
   await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));

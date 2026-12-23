@@ -8,11 +8,12 @@ let pending: LayerStep[] = [];
 
 const dispatch = (step: LayerStep) => window.dispatchEvent(new CustomEvent(event, { detail: step, cancelable: true }));
 
-// `mounting`: Learning mode is on, so a listener is coming; a key with Learning mode off is dropped as before.
+// `mounting`: Learning mode is on, so a listener is coming. False: no layer shows and the key did nothing, so the caller says why.
 export function stepLayer(step: LayerStep, mounting: boolean) {
   if (attached) dispatch(step);
   else if (mounting) pending.push(step);
-  else pending = [];
+  else { pending = []; return false; }
+  return true;
 }
 
 export function onLayerStep(listener: Listener) {

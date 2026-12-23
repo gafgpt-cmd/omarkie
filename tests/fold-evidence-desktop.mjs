@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { fold, laidOut, launch, learning, openFold, resize, rich, settle, shooter, theme, watchMotion } from "./fold-desktop.mjs";
+import { openView } from "./shell-views.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 
 // OM-106: evidence peek, editor reveal and the way back, Rayos X lens, Corte divider.
@@ -90,7 +91,8 @@ try {
   await expect(view).toHaveAttribute("data-stop", "key");
   await laidOut(page);
 
-  // NEW-1: the Layers hint names the share the slider shows for this note, never a fixed guess.
+  // NEW-1: the Study bar hint names the share the slider shows for this note, never a fixed guess.
+  await openView(page, "study");
   const share = await view.locator('.fold-stop[data-stop="key"] > small:not(.fold-ticks)').textContent();
   await expect.poll(() => page.locator(".rail-fold-hint").textContent().then(text => text.match(/\d+\s?%/g)), { timeout: 3_000 }).toEqual([share]);
 

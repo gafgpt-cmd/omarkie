@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { closeFold, fold, launch, learning, openFold, settle, slider, stop, theme } from "./fold-desktop.mjs";
+import { openCards, openView } from "./shell-views.mjs";
 import { readWork, watchWork } from "./frame-cadence.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 
@@ -98,8 +99,8 @@ for (const [language, mode] of variants) {
     await stop(page, "3", "key");
 
     await closeFold(page);
-    const rail = page.locator(".study-rail");
-    const dueEntry = rail.locator("[data-srs-open]");
+    await openView(page, "study");
+    const dueEntry = page.locator("[data-study-bar] [data-srs-open]");
     const prompts = language === "en" ? ["Which lamp is first?", "Where is the label?"] : ["¿Qué lámpara va primero?", "¿Dónde está la etiqueta?"];
     const answers = ["Back only A", "Back only B"];
     await page.evaluate(async ({ note, prompts, answers }) => {
@@ -138,7 +139,7 @@ for (const [language, mode] of variants) {
     await stopped(nextQuestion.pid);
 
     const cards = page.locator(".layers-cards");
-    await rail.getByRole("button", { name: t("学习卡片"), exact: true }).press("Enter");
+    await openCards(page);
     await cards.getByRole("button", { name: t("从高亮和笔记生成卡片"), exact: true }).press("Enter");
     const questions = cards.getByRole("textbox", { name: t("问题"), exact: true });
     await expect(questions).toHaveCount(2);

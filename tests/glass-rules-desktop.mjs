@@ -6,6 +6,7 @@ import { closeFold, openFold, resize, rich } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, realCompositor, stableHost, watchWork } from "./frame-cadence.mjs";
 import * as glass from "./glass-proof.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { studyHistory } from "./shell-views.mjs";
 
 // The Glass side of the cross-cutting rules (docs/fold-eval.md "Cross-cutting rules", quality bar in
 // glass-fold-magic.md): never writes the note, never loses, reversible, pinned, feels physical, offline first.
@@ -237,17 +238,18 @@ async function language(lang, sink) {
       await stamp(`highlight-${colour}`);
     }
     {
-      const rail = glass.layersRail(page, t), undo = rail.getByRole("button", { name: t("撤销"), exact: true });
       const there = async () => (await glass.highlightTexts(page, "green")).includes(n.f);
       // Reversible: Undo takes the newest highlight off its words.
       await g.check("reversible", `${lang}-highlight-undo`, async () => {
-        await undo.click();
+        await studyHistory(page, t("撤销"));
         await expect.poll(there, "the highlight leaves its words").toBe(false);
       });
       await stamp("highlight-undo");
       // Reversible: redo paints it again (a redo button, Ctrl+Shift+Z or Ctrl+Y).
-      await g.check("reversible", `${lang}-highlight-redo`, async () =>
-        assert.ok(await redoBy(rail, there), "an undone highlight comes back by redo (no Redo button; Ctrl+Shift+Z and Ctrl+Y do nothing)"));
+      await g.check("reversible", `${lang}-highlight-redo`, async () => {
+        await studyHistory(page, t("重做"));
+        await expect.poll(there, "an undone highlight comes back by redo").toBe(true);
+      });
       for (const object of objects.filter(object => object.mode === "text")) {
         if (!(await glass.highlightTexts(page, object.colour)).includes(object.text)) await glass.highlight(page, t, object.text, object.colour);
       }
@@ -430,7 +432,7 @@ async function language(lang, sink) {
       const on = await readingLines(page);
       await glass.blur(page);
       await page.keyboard.press("g");
-      await expect(page.locator(".glass-layer")).toHaveCount(0);
+      await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
       await glass.calm(page);
       const off = await readingLines(page);
       await page.keyboard.press("g");

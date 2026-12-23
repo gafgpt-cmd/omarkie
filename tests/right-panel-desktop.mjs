@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { openCards } from "./shell-views.mjs";
 
 // Right panels reflow the page, resize from their edge, fold to a strip, close, and keep their header on screen.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-right-panel-"));
@@ -35,9 +36,9 @@ try {
   const box = locator => locator.evaluate(node => { const r = node.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height }; });
   const pageBox = () => box(page.locator(".document-editor:not([hidden])"));
 
-  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
   const rail = page.getByRole("region", { name: "Layers", exact: true }).or(page.getByRole("group", { name: "Layers", exact: true }));
-  await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+  await openCards(page);
   const column = page.locator('[data-right-panel="study"]');
   await expect(column.getByText(/Cards in this note:/)).toBeVisible();
   const close = column.getByRole("button", { name: "Close panel", exact: true });
@@ -71,7 +72,7 @@ try {
   await expect(column.getByText(/Cards in this note:/)).toBeVisible();
   await page.reload();
   await expect(rich.getByRole("heading", { name: "Protocol" })).toBeVisible();
-  await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+  await openCards(page);
   await expect.poll(async () => Math.round((await box(column)).width)).toBe(240);
   await column.getByRole("button", { name: "Close panel", exact: true }).click();
   await expect(column).toHaveCount(0);
@@ -145,7 +146,7 @@ try {
   await size(900, 600);
   assert.ok((await pageBox()).width >= 360, `a wide column never squeezes the page: ${JSON.stringify(await pageBox())}`);
   await size(1440, 900);
-  await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+  await openCards(page);
   await expect(column.getByText(/Cards in this note:/)).toBeVisible();
   // Stacked under the page in a narrow window, the cards tray takes no width and stays open.
   await size(700, 600);

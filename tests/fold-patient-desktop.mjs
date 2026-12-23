@@ -108,7 +108,7 @@ for (const [language, fixture] of Object.entries(cases)) {
       await page.locator(".fold-document").focus();
       await page.keyboard.press("ControlOrMeta+Shift+H");
       await page.getByRole("button", { name: t("显示"), exact: true }).click();
-      await page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true }).click();
+      await page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true }).click();
       await expect(rich(page)).toHaveAttribute("contenteditable", "true");
       await rich(page).locator("p").filter({ hasText: "Utilize the written care plan" }).click();
       await page.keyboard.press("End");

@@ -51,7 +51,7 @@ try {
   await expect(rich.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 30_000 });
   if (process.platform === "linux") {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
     if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
     await page.keyboard.press("Escape");
   }

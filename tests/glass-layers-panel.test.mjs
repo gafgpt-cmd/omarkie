@@ -80,7 +80,7 @@ async function mount(t, props = {}) {
   const onHistory = event => history.push(event.detail);
   window.addEventListener("omarkie:glass-history", onHistory);
   const root = createRoot(document.getElementById("root"));
-  const all = { note, vault, glassOn: true, saved: true, compact: false, studyCounts: { cards: 2 }, onNotice: message => notices.push(message), openBoard: () => boards.push(1), ...props };
+  const all = { note, vault, glassOn: true, saved: true, studyCounts: { cards: 2 }, onNotice: message => notices.push(message), openBoard: () => boards.push(1), ...props };
   const render = next => root.render(createElement(GlassLayers, { ...all, ...next }));
   t.after(async () => { window.removeEventListener("omarkie:glass-history", onHistory); root.unmount(); store.forgetGlassLayers(); await turns(4); });
   render();
@@ -356,11 +356,17 @@ test("the board button opens the board, and an empty note explains where layers 
   assert.equal(panel.pick(".glass-layer-board-open").disabled, true);
 });
 
-test("the compact chips keep the eye, lock and opacity", async t => {
-  const panel = await mount(t, { compact: true });
-  assert.equal(panel.pick(".glass-layer-list"), null);
-  assert.deepEqual([...document.querySelectorAll(".glass-layer-chips li")].map(node => node.dataset.glassLayerRow), auto);
+test("a row shows its eye, name and count, and More opens its lock and opacity", async t => {
+  const panel = await mount(t);
+  assert.deepEqual([...document.querySelectorAll(".glass-layer-list > li")].map(node => node.dataset.glassLayerRow), auto);
+  const settings = () => panel.row("ink").querySelector(".glass-layer-settings");
   assert.equal(panel.row("ink").querySelector("small").textContent, "3");
+  assert.equal(settings().hidden, true);
+  click(panel.pick('[data-layer-more="ink"]'));
+  await turns();
+  assert.equal(settings().hidden, false);
+  assert.ok(settings().querySelector(".glass-layer-opacity input"));
+  assert.equal(document.querySelectorAll(".glass-layer-settings:not([hidden])").length, 1, "one row is open at a time");
   click(panel.row("ink").querySelector(".glass-layer-lock"));
   await turns();
   assert.deepEqual(panel.layerWrites().at(-1), { note, vault, action: "layer", layer: "ink", locked: true });
@@ -382,7 +388,7 @@ test("a layer name over the limit is never cut: it stays with the reason, comes 
   const reloaded = document.body.appendChild(document.createElement("div"));
   const root = createRoot(reloaded);
   t.after(async () => { root.unmount(); reloaded.remove(); window.localStorage.clear(); await turns(4); });
-  root.render(createElement(GlassLayers, { note, vault, glassOn: true, saved: true, compact: false, studyCounts: {}, onNotice() {} }));
+  root.render(createElement(GlassLayers, { note, vault, glassOn: true, saved: true, studyCounts: {}, onNotice() {} }));
   await turns();
   const input = reloaded.querySelector(".glass-layer-new input");
   assert.equal(input?.value, long);

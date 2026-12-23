@@ -13,6 +13,7 @@ import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop
 import { menuCommand } from "./menu-command.mjs";
 import { appReady } from "./app-readiness.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
+import { displayItem, openView, viewWord } from "./shell-views.mjs";
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-shell-regressions-desktop-"));
 process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
@@ -161,12 +162,10 @@ test("T5 Learning has one Layers title and its rows share one icon and one label
   await expect(sidebar.locator(".sidebar-switcher")).toHaveText(t("Layers"));
   const rail = sidebar.getByRole("region", { name: t("Layers") });
   await expect(rail.getByRole("heading", { name: t("Layers"), exact: true })).toHaveCount(0);
-  const lines = [];
-  for (const name of [t("即时渲染"), t("清理转换文本…")]) {
-    const button = rail.getByRole("button", { name, exact: true });
-    lines.push(await button.evaluate(element => [element.querySelector("svg"), element.querySelector(".rail-label")].map(part => Math.round(part.getBoundingClientRect().left))));
-  }
-  assert.deepEqual(lines[0], lines[1]);
+  const lines = await rail.locator("[data-glass-layer-row]").evaluateAll(rows => rows.map(row =>
+    [row.querySelector("svg"), row.querySelector(".glass-layer-name")].map(part => Math.round(part.getBoundingClientRect().left))));
+  assert.ok(lines.length > 1);
+  for (const line of lines) assert.deepEqual(line, lines[0]);
 });
 
 test("T5 Reader slides both columns away without Learning mode and brings them back", async () => {
@@ -550,24 +549,17 @@ test("D21 rendered, source and Clean surfaces have landmarks and reachable scrol
   assert.deepEqual(findings, []);
 });
 
-test("T12 compact Learning starts collapsed at 720 × 900", async () => {
+test("T12 Layers in half a window opens whole beside a readable page and one press closes it", async () => {
   await resize(720, 900);
+  const layers = page.getByRole("region", { name: "Layers", exact: true }), heading = rich().getByRole("heading", { name: "Find", exact: true });
   await page.keyboard.press("Control+Shift+Y");
-  const layers = page.getByRole("group", { name: "Layers", exact: true });
-  const toggle = layers.getByRole("button", { name: "Layers", exact: true });
-  const cards = layers.getByRole("button", { name: "Study cards", exact: true });
-  await expect(toggle).toBeVisible({ timeout: 2_000 });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(cards).toBeHidden();
-  const heading = rich().getByRole("heading", { name: "Find", exact: true });
-  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(layers).toBeVisible({ timeout: 2_000 });
   const box = await layers.boundingBox();
-  assert.ok(box.height <= 48, `collapsed controls take ${box.height}px`);
-  await toggle.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(cards).toBeVisible();
-  await toggle.press("Space");
-  await expect(cards).toBeHidden();
+  assert.ok(box.x >= 0 && box.x + box.width <= 720 * 0.6, `the layer list spans ${box.x} to ${box.x + box.width}`);
+  await expect(viewWord(page, "layers")).toBeInViewport({ ratio: 1 });
+  await viewWord(page, "layers").click();
+  await expect(layers).toHaveCount(0);
+  await expect(heading).toBeInViewport({ ratio: 1 });
 });
 
 test("D10 tables avoid unnecessary word breaks", async () => {
@@ -640,8 +632,10 @@ test("ES D13 table tools fit above the text column", async () => {
 
 test("ES D27 Glass and background preview use Spanish", async () => {
   // D27: Glass overlay and the background preview line are translated.
-  await page.locator(".menu-bar-item > button").nth(6).click();
-  await expect(page.locator(".menu-bar-panel").getByRole("menuitem", { name: es["Glass overlay"], exact: true }).or(page.locator(".menu-bar-panel").getByRole("menuitemcheckbox", { name: es["Glass overlay"], exact: true }))).toHaveCount(1);
+  const word = createTranslator("es"), draw = { name: word("Draw", { context: "view" }), exact: true }, menu = page.locator(".menu-bar-panel");
+  assert.notEqual(draw.name, "Draw");
+  await page.locator(".menu-bar").getByRole("button", { name: word("显示"), exact: true }).click();
+  await expect(menu.getByRole("menuitem", draw).or(menu.getByRole("menuitemcheckbox", draw))).toHaveCount(1);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+,");
   await expect(page.locator(".background-preview-text strong")).toHaveText(es["A quieter place to write."]);
@@ -678,12 +672,17 @@ test("L1 one interface: no level dial, the full menu for everyone, and Undo reve
 });
 
 test("L2 layer keys say how to show Glass, then step the front layer", async () => {
-  await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
-  // One press right as Learning mode turns on, before its lazy layer list mounts: the key must wait, not drop.
+  // With neither Layers nor Draw open no layer shows, so the key says how to show them.
   await page.keyboard.press("Alt+BracketRight");
-  await expect(page.getByRole("complementary", { name: t("文档侧栏") }).getByRole("alert")).toHaveText(t("Glass is off. Press G to show glass, then its layers."));
+  await expect(page.getByRole("alert").filter({ hasText: t("Glass is off. Press G to show glass, then its layers.") })).toBeVisible();
+  // One press right as Layers opens, before its lazy list mounts: the key must wait, not drop.
+  await page.keyboard.press("Control+Shift+Y");
+  await page.keyboard.press("Alt+BracketRight");
+  await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
+  await expect(page.locator("[data-front-layer]").first()).toBeVisible();
+  await page.keyboard.press("Alt+BracketLeft");
   const rail = page.getByRole("region", { name: t("Layers"), exact: true }), tray = page.locator("[data-glass-tray]");
-  await rail.locator("[data-glass-toggle]").click();
+  await viewWord(page, "draw").click();
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
   await tray.locator('[data-glass-tool="sticker"]').click();
   await page.locator('[data-glass-palette="sticker"] [data-sticker="star"]').click();
@@ -736,90 +735,71 @@ test("L4 Scratchpad key in Learning saves a doubt", async () => {
 
 test("L5 workspace keys switch presets and bring back a saved Custom mix", async () => {
   await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
-  const rail = page.getByRole("region", { name: t("Layers"), exact: true }), preset = name => rail.locator(`[data-preset="${name}"]`);
-  for (const [key, name] of [["3", "annotate"], ["2", "study"]]) {
-    await expect(preset(name)).toBeEnabled();
-    await page.keyboard.press(`Control+Alt+${key}`);
-    await expect(preset(name)).toHaveAttribute("aria-pressed", "true");
-  }
+  const draw = viewWord(page, "draw"), fold = page.locator(".fold-document");
+  const press = digit => page.keyboard.press(`Control+Alt+${digit}`);
+  const shows = async ({ folded, drawing }) => {
+    await expect(fold).toHaveCount(folded ? 1 : 0);
+    await expect(draw).toHaveAttribute("aria-pressed", String(drawing));
+  };
+  const annotate = { folded: false, drawing: true }, study = { folded: true, drawing: false }, both = { folded: true, drawing: false }, plain = { folded: false, drawing: false };
+  await expect(page.getByRole("region", { name: t("Layers"), exact: true })).toBeVisible();
+  await press(3); await shows(annotate);
+  await press(2); await shows(study);
   // Reader hides both bars and every layer; leaving it brings back exactly what was open.
   const pageOnly = page.locator(".app-shell.page-only"), sidebar = page.locator(".sidebar");
-  const leaves = [() => page.keyboard.press("Escape"), () => page.getByTestId("page-only-toggle").click(), () => page.keyboard.press("Control+Alt+1")];
+  const leaves = [() => page.keyboard.press("Escape"), () => page.getByTestId("page-only-toggle").click(), () => press(1)];
   for (const leave of leaves) {
-    await page.keyboard.press("Control+Alt+1");
-    await expect(pageOnly).toHaveCount(1); await expect(sidebar).toBeHidden(); await expect(page.locator(".fold-document")).toHaveCount(0);
+    await press(1);
+    await expect(pageOnly).toHaveCount(1); await expect(sidebar).toBeHidden(); await expect(fold).toHaveCount(0);
     await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toBeFocused();
     await leave();
     await expect(pageOnly).toHaveCount(0); await expect(sidebar).toBeVisible();
-    await expect(preset("study")).toHaveAttribute("aria-pressed", "true"); await expect(page.locator(".fold-document")).toBeVisible();
+    await shows(study); await expect(fold).toBeVisible();
   }
-  // A second press un-presses a preset and returns to the view before it.
-  for (const name of ["study", "annotate"]) {
-    if (await preset(name).getAttribute("aria-pressed") !== "true") await preset(name).click();
-    await expect(preset(name)).toHaveAttribute("aria-pressed", "true"); await expect(preset(name)).toBeEnabled();
-    await preset(name).click();
-    await expect(preset(name)).toHaveAttribute("aria-pressed", "false"); await expect(preset(name)).toBeEnabled();
-  }
-  await page.keyboard.press("Control+Alt+2");
-  await expect(preset("study")).toHaveAttribute("aria-pressed", "true");
-  await rail.locator("[data-glass-toggle]").click();
-  await expect(rail.locator("[data-glass-toggle]")).toHaveAttribute("aria-pressed", "true");
-  await expect(rail.locator("[data-preset-custom]")).toBeVisible();
-  await rail.locator("[data-workspace-save]").click();
+  // A second press takes a preset off and returns to the view before it.
+  await press(2); await shows(plain);
+  await press(3); await shows(annotate);
+  await press(3); await shows(plain);
+  // Fold covers Draw while it is open and hands it back when it closes: a mix keeps both.
+  const foldKey = () => page.keyboard.press("Control+Shift+H");
+  const byHand = async () => { await openView(page, "draw"); await foldKey(); await shows(both); };
+  const drawWaits = async () => { await foldKey(); await shows(annotate); await foldKey(); await shows(both); };
+  await byHand();
+  await (await displayItem(page, t, t("Save workspace…"))).click();
   const dialog = page.getByRole("dialog", { name: t("Save workspace"), exact: true });
   await dialog.locator("[data-workspace-name]").fill("Fold and Glass");
   await expect(dialog.locator("[data-workspace-slot]")).toHaveValue("4");
   await dialog.getByRole("button", { name: t("Save"), exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(rail.locator('[data-workspace="4"] .rail-label')).toHaveText("Fold and Glass");
-  await expect(preset("clean")).toBeEnabled();
-  await page.keyboard.press("Control+Alt+1");
+  await expect(await displayItem(page, t, `${t("Workspace 4")}: Fold and Glass`)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await press(1);
   await expect(pageOnly).toHaveCount(1);
-  await page.keyboard.press("Control+Alt+4");
-  // The saved mix lights its own row, so the unnamed Custom row is gone.
-  await expect(rail.locator('[data-workspace="4"]')).toHaveAttribute("aria-pressed", "true");
-  await expect(rail.locator("[data-preset-custom]")).toHaveCount(0);
-  await expect(rail.locator(".fold-toggle")).toHaveAttribute("aria-pressed", "true");
-  await expect(rail.locator("[data-glass-toggle]")).toHaveAttribute("aria-pressed", "true");
+  await press(4);
+  await expect(pageOnly).toHaveCount(0); await shows(both); await drawWaits();
   // A second press takes the saved mix off, also when it was put together by hand and there is no view before it.
-  const mix = rail.locator('[data-workspace="4"]'), glassToggle = rail.locator("[data-glass-toggle]"), foldToggle = rail.locator(".fold-toggle");
-  await expect(mix).toBeEnabled(); await mix.click();
-  await expect(mix).toHaveAttribute("aria-pressed", "false");
-  for (const toggle of [foldToggle, glassToggle]) if (await toggle.getAttribute("aria-pressed") !== "true") { await toggle.click(); await expect(toggle).toHaveAttribute("aria-pressed", "true"); }
-  await expect(mix).toHaveAttribute("aria-pressed", "true"); await expect(mix).toBeEnabled();
-  // Opening a note by hand shows the file list, so go back to Layers after it.
-  const visitNote = async name => {
-    await openNote(name);
-    await page.locator(".sidebar-switcher").click();
-    await page.getByRole("menuitemradio", { name: t("Layers"), exact: true }).click();
-    await expect(rail).toBeVisible();
-  };
+  await press(4);
+  await shows(plain);
+  await byHand();
+  const visitNote = async name => { await openNote(name); await openView(page, "layers"); };
   // A preset pressed on top of the mix gives the mix back, also after a visit to another note.
   for (const visit of [false, true]) {
-    await preset("annotate").click();
-    await expect(preset("annotate")).toHaveAttribute("aria-pressed", "true"); await expect(foldToggle).toHaveAttribute("aria-pressed", "false");
-    if (visit) { await visitNote("tables.md"); await visitNote("find.md"); await expect(preset("annotate")).toHaveAttribute("aria-pressed", "true"); }
-    await expect(preset("annotate")).toBeEnabled();
-    await preset("annotate").click();
-    await expect(mix).toHaveAttribute("aria-pressed", "true"); await expect(mix).toBeEnabled();
+    await press(3); await shows(annotate);
+    if (visit) { await visitNote("tables.md"); await visitNote("find.md"); await shows(annotate); }
+    await press(3); await shows(both); await drawWaits();
   }
-  await mix.click();
-  await expect(mix).toHaveAttribute("aria-pressed", "false");
-  await expect(foldToggle).toHaveAttribute("aria-pressed", "false"); await expect(glassToggle).toHaveAttribute("aria-pressed", "false");
-  await expect(rail.locator('[data-preset][aria-pressed="true"]')).toHaveCount(0);
+  await press(4); await shows(plain);
   // The mix also switches on and off on a note too short to fold, where its level cannot apply.
   await visitNote("study.md");
-  await expect(mix).toBeEnabled(); await mix.click();
-  await expect(mix).toHaveAttribute("aria-pressed", "true"); await expect(mix).toBeEnabled();
-  await mix.click();
-  await expect(mix).toHaveAttribute("aria-pressed", "false"); await expect(foldToggle).toHaveAttribute("aria-pressed", "false");
+  await press(4); await shows(both); await drawWaits();
+  await press(4); await shows(plain);
   // Saving over a taken slot says what it replaces.
-  await glassToggle.click();
-  await rail.locator("[data-workspace-save]").click();
+  await draw.click();
+  await (await displayItem(page, t, t("Save workspace…"))).click();
   await dialog.locator("[data-workspace-slot]").selectOption("4");
   await expect(dialog.getByRole("button", { name: t("Replace {{name}}", { name: "Fold and Glass" }), exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: t("取消"), exact: true }).click();
-  pass("L5 Ctrl+Alt+1-3 pick Reader, Study, Annotate, each comes off again; a Custom mix saved on 4 comes back on Ctrl+Alt+4");
+  pass("L5 Ctrl+Alt+1-3 pick Reader, Study, Annotate, each comes off again; a mix saved on 4 comes back on Ctrl+Alt+4");
 });
 
 test("Classic reading takes a second press back, and preference fields hold only what can be used", async () => {

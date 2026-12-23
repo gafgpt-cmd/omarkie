@@ -6,6 +6,7 @@ import { closeFold, launch, learning, openFold, stop } from "./fold-desktop.mjs"
 import { cardLink } from "../shared/board-links.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { openCards } from "./shell-views.mjs";
 
 // Phase E, the triangle: note, Glass and board reach each other. Real pointer and keyboard, one control at a time.
 function wav(seconds = 0.4, rate = 8_000) {
@@ -136,7 +137,7 @@ try {
   await page.locator('[data-glass-tool="select"]').click().catch(() => {});
 
   // The board: every card jumps back; the timestamp chip plays the note from its second, even with Glass off.
-  await page.locator("[data-glass-toggle]").first().click();
+  await page.locator("[data-view=draw]").first().click();
   await expect(page.locator(".glass-timeline audio")).toHaveCount(0);
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
   await page.getByRole("menuitem", { name: t("Note board"), exact: true }).click();
@@ -316,13 +317,10 @@ try {
     const reply = await window.desktop.glass({ action: "srs-card", note: "lecture.md", magnet: "m-comment", front: "Why does mixing help?", back: "Interleaving." });
     return reply?.ok ? [] : [reply?.error];
   }), []);
-  const rail = page.getByRole("region", { name: "Layers", exact: true }).or(page.getByRole("group", { name: "Layers", exact: true }));
   const cardsPanel = page.getByRole("complementary", { name: "Study cards", exact: true });
   const study = page.getByRole("complementary", { name: "Test me", exact: true });
   const testMe = async () => {
-    const compact = rail.getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
-    if (await compact.isVisible()) await compact.click();
-    await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+    await openCards(page);
     await cardsPanel.getByRole("button", { name: "Test me", exact: true }).click();
   };
   await testMe();

@@ -23,8 +23,8 @@ test("a layer key pressed while Learning mode mounts waits, then replays once an
 });
 
 test("a layer key with Learning mode off drops, as before, and clears a stale wait", async () => {
-  stepLayer("layer-next", true);
-  stepLayer("layer-previous", false);
+  assert.equal(stepLayer("layer-next", true), true);
+  assert.equal(stepLayer("layer-previous", false), false, "the caller says that no layer shows");
   const seen = [];
   const off = onLayerStep(event => seen.push(event.detail));
   await settle();

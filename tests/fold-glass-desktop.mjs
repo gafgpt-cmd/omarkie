@@ -236,7 +236,7 @@ try {
   await page.keyboard.press("Escape");
   await expect(view).toHaveCount(0);
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
-  await page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true }).click();
   await expect(rich(page)).toHaveAttribute("contenteditable", "true");
   await rich(page).focus();
   await rich(page).evaluate((element, text) => {

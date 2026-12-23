@@ -82,14 +82,14 @@ try {
   }
   async function learningMode(on) {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
     const checked = (await item.getAttribute("aria-checked")) === "true";
     if (checked !== on) await item.click();
     else await page.keyboard.press("Escape");
   }
   async function glassMenu(on) {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Glass overlay", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Draw", exact: true });
     const checked = (await item.getAttribute("aria-checked")) === "true";
     if (checked !== on) await item.click();
     else await page.keyboard.press("Escape");
@@ -151,7 +151,7 @@ try {
   // Board on by default: no setting to find, then drawn and persisted.
   await learningMode(true);
   await glassMenu(true);
-  await expect(page.locator(".glass-layer")).toHaveCount(1);
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
   await expect(page.locator("[data-glass-board]")).toHaveCount(1);
   network = [];
   await page.locator("[data-glass-board]").click();

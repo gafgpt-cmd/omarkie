@@ -87,19 +87,19 @@ async function resize(app, page, width) {
 const rich = page => page.locator(".document-editor:not([hidden]) .rich-document");
 // Glass on or off from the Display menu, so the open note stays open.
 async function glass(page, t, on) {
-  const item = page.getByRole("menuitemcheckbox", { name: t("Glass overlay"), exact: true });
-  for (let attempt = 0; attempt < 5 && ((await page.locator(".glass-layer").count()) > 0) !== on; attempt++) {
+  const item = page.getByRole("menuitemcheckbox", { name: t("Draw"), exact: true });
+  for (let attempt = 0; attempt < 5 && ((await page.locator(".glass-layer[data-glass='on']").count()) > 0) !== on; attempt++) {
     if (!(await item.isVisible().catch(() => false))) await page.getByRole("button", { name: t("显示"), exact: true }).click();
     await item.click();
     await page.waitForTimeout(150);
   }
   if (await item.isVisible().catch(() => false)) await page.keyboard.press("Escape");
-  await expect(page.locator(".glass-layer")).toHaveCount(on ? 1 : 0);
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(on ? 1 : 0);
 }
 const fold = (page, t) => page.getByRole("region", { name: t("Fold view"), exact: true });
 async function learning(page, t) {
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
-  const item = page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true });
+  const item = page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true });
   if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
   else await page.keyboard.press("Escape");
   await expect(rich(page)).toHaveAttribute("contenteditable", "false");

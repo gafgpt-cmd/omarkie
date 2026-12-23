@@ -9,6 +9,7 @@ import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { openView } from "./shell-views.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-review-budget-"));
@@ -49,10 +50,11 @@ for (const language of ["en", "es"]) {
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
     if (process.platform === "linux") {
       await page.getByRole("button", { name: t("显示"), exact: true }).click();
-      const mode = page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true });
+      const mode = page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true });
       if (await mode.getAttribute("aria-checked") !== "true") await mode.click();
       await page.keyboard.press("Escape");
     }
+    await openView(page, "study");
     const open = page.locator("[data-srs-open]").first();
     await expect(open).toHaveAttribute("data-srs-count", "5");
     for (const theme of ["light", "omarchy-dark"]) {

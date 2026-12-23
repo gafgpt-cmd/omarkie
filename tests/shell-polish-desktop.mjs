@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
+import { openView, viewWord } from "./shell-views.mjs";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { appReady } from "./app-readiness.mjs";
@@ -90,9 +91,12 @@ test("EN shell: T1 centered title, T2 sentence-case menus, T3 dialog spacing, T4
     assert.ok(Math.abs(title.y + title.height / 2 - heading.y - heading.height / 2) <= 1, "T1 heading is vertically centered");
     assert.ok(chevron.x >= title.x && chevron.x + chevron.width <= title.x + title.width, "T1 chevron is inside its button");
 
-    await page.getByTestId("learning-mode-toggle").focus();
-    await page.keyboard.press("Tab");
-    await expect(page.getByTestId("page-only-toggle")).toBeFocused();
+    // Tab walks the view words in the order they are read, then enters the left column.
+    await viewWord(page, "files").focus();
+    for (const id of ["layers", "study", "draw", "explode", "canvas", "reader", "tutor", "outline"]) {
+      await page.keyboard.press("Tab");
+      await expect(viewWord(page, id)).toBeFocused();
+    }
     await page.keyboard.press("Tab");
     await expect(switcher).toBeFocused();
     await page.locator(".sidebar-footer button").last().focus();
@@ -131,7 +135,9 @@ test("EN shell: T1 centered title, T2 sentence-case menus, T3 dialog spacing, T4
       assert.deepEqual([size.width, size.height], axis === "row" ? [8, 14] : [14, 8]);
     }
     await page.getByTestId("learning-mode-toggle").click();
-    await page.locator(".study-rail details.study-confidence > summary").click();
+    await openView(page, "study");
+    await page.locator("[data-study-more]").click();
+    await page.locator("details.study-confidence > summary").click();
     const dot = page.locator(".study-confidence:visible button").first();
     await dot.scrollIntoViewIfNeeded();
     await targets(dot);
@@ -183,7 +189,7 @@ test("ES shell at 720 CSS px: T3 Theme, T8 plugin actions, T9 dictionary names, 
     await page.keyboard.press("Escape");
     await (await menu("文件", "Grafo de la bóveda…")).press("Escape");
     await page.locator(".menu-bar").getByRole("button", { name: t("显示"), exact: true }).press("Enter");
-    await expect(page.getByRole("menuitemcheckbox", { name: "Capa de Glass", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitemcheckbox", { name: "Dibujar", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await (await menu("Omarkie", "Gestión de complementos…")).click();
     const plugins = page.getByRole("dialog", { name: t("插件管理"), exact: true });

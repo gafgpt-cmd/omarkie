@@ -9,6 +9,7 @@ import { GlassService } from "../electron/glass-service.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { fold, launch, learning, openFold, slider } from "./fold-desktop.mjs";
+import { openView } from "./shell-views.mjs";
 
 // Quick review: one press lists every question with its answer; normal recall keeps its no-peek backdrop and nothing is graded.
 const exact = name => ({ name, exact: true });
@@ -113,14 +114,17 @@ async function cardReview(language) {
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
     if (process.platform === "linux") {
       await page.getByRole("button", exact(t("显示"))).click();
-      const mode = page.getByRole("menuitemcheckbox", exact(t("Learning mode")));
+      const mode = page.getByRole("menuitemcheckbox", exact(t("Layers")));
       if (await mode.getAttribute("aria-checked") !== "true") await mode.click();
       await page.keyboard.press("Escape");
     }
+    await openView(page, "study");
     const open = page.locator("[data-srs-open]").first();
     await expect(open).toHaveAttribute("data-srs-count", "3");
     await page.locator(".document-editor:not([hidden]) .rich-document").click({ position: { x: 4, y: 4 } });
+    // Draw puts the Study bar away; the review runs with the drawing layer saved as shown.
     await openGlassFromSaved(page);
+    await openView(page, "study");
     await open.click();
     const panel = page.locator("[data-srs-panel]");
     await expect(panel.locator("[data-srs-wait]")).toBeVisible();

@@ -11,6 +11,7 @@ import sharp from "sharp";
 import { expect as baseExpect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeView, openLayerMore, openView } from "./shell-views.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 
 if (process.platform === "win32") process.exit(0);
@@ -91,14 +92,14 @@ const glassOn = async () => (await page.locator(".glass-layer[data-glass='on']")
 async function learningOn() {
   if ((await rich.getAttribute("contenteditable")) === "false") return;
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
-  const item = page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true });
+  const item = page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true });
   if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
   await page.keyboard.press("Escape");
   await expect(rich).toHaveAttribute("contenteditable", "false");
 }
 async function glass(on) {
   if (await glassOn() === on) return;
-  await rail.locator("[data-glass-toggle]").click();
+  await page.locator("[data-view=draw]").click();
   await expect.poll(glassOn).toBe(on);
 }
 const box = async locator => {
@@ -544,12 +545,12 @@ try {
     "pairs-2": { "layer hidden": { layer: "Hide", undo: "Show" }, "layer locked": { layer: "Lock", undo: "Unlock" } },
     "pairs-3": {
       "panel closed": { on: () => page.getByRole("button", { name: t("切换侧栏"), exact: true }).first().click(), off: () => page.getByRole("button", { name: t("切换侧栏"), exact: true }).first().click() },
-      "fold on": { on: () => rail.locator(".fold-toggle").click(), off: () => rail.locator(".fold-toggle").click(), glassOff: true },
+      "fold on": { on: () => page.keyboard.press("Control+Shift+H"), off: () => page.keyboard.press("Control+Shift+H"), glassOff: true },
     },
     "pairs-4": {
-      "preset clean": { on: () => rail.locator('[data-preset="clean"]').click(), off: () => page.getByTestId("page-only-toggle").click(), glassOff: true },
-      "preset study": { on: () => rail.locator('[data-preset="study"]').click(), off: () => rail.locator('[data-preset="annotate"]').click(), glassOff: true },
-      "preset annotate": { on: () => rail.locator('[data-preset="annotate"]').click(), off: async () => {} },
+      "preset clean": { on: () => page.keyboard.press("Control+Alt+1"), off: () => page.getByTestId("page-only-toggle").click(), glassOff: true },
+      "preset study": { on: () => page.keyboard.press("Control+Alt+2"), off: () => page.keyboard.press("Control+Alt+3"), glassOff: true },
+      "preset annotate": { on: () => page.keyboard.press("Control+Alt+3"), off: async () => {} },
     },
   };
   // A layer row exists only while it holds a mark: one fixture per layer, away from where the tools click.
@@ -574,6 +575,7 @@ try {
             const row = layerRow(name);
             const count = () => rail.locator(`li.glass-layer-row[data-glass-layer-row="${row}"] small`).textContent().then(text => Number(text) || 0);
             const marks = await count();
+            if (toggle.layer === "Lock") await openLayerMore(rail.locator(`li.glass-layer-row[data-glass-layer-row="${row}"]`));
             await layerButton(row, toggle.layer).click();
             try {
               // A hidden or locked layer may refuse the mark; it must never take one the page does not show.
@@ -586,12 +588,14 @@ try {
             }
             return;
           }
+          const held = total(await sig());
           await toggle.on();
           try {
             if (toggle.glassOff) {
               await expect(tray, "the pencil case steps aside while this mode hides the glass").toBeHidden();
               await toggle.off();
               await expect(tray).toBeVisible();
+              await expect.poll(async () => total(await sig()), { message: "the marks come back with the glass" }).toBe(held);
               await roundTrip(name);
             } else await roundTrip(name);
           } finally {
@@ -631,7 +635,8 @@ try {
         if (await save.isVisible()) await cards.getByRole("button", { name: t("取消"), exact: true }).click();
         return;
       }
-      await rail.getByRole("button", { name: t("学习卡片"), exact: true }).click();
+      await openView(page, "study");
+      await page.locator("[data-open-cards]").click();
       await expect(cards).toBeVisible();
     };
     await check("study", "New card", async () => {
@@ -726,12 +731,18 @@ try {
       await notStuck();
     });
     await check("study", "Fold on and off", async () => {
-      const fold = rail.locator(".fold-toggle");
+      const fold = page.locator(".fold-toggle");
+      await openView(page, "study");
       await fold.click();
       await expect(fold).toHaveAttribute("aria-pressed", "true");
       await fold.click();
       await expect(fold).toHaveAttribute("aria-pressed", "false");
-      // Glass was on when Fold opened, so Fold must hand it back when it closes.
+      await closeView(page, "study");
+      // By key, Glass was on when Fold opened, so Fold must hand it back when it closes.
+      await glass(true);
+      await page.keyboard.press("Control+Shift+H");
+      await expect(tray).toBeHidden();
+      await page.keyboard.press("Control+Shift+H");
       await expect(tray).toBeVisible();
       await glass(true);
       await notStuck();

@@ -48,7 +48,7 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
         if (!alive || turn !== revision) return;
         if (!match) { close(); return; }
         const claim = () => { if (focus && !opener.current && document.activeElement instanceof HTMLElement && !popup.current?.contains(document.activeElement)) opener.current = document.activeElement; };
-        if (current === match) { if (focus) { claim(); popup.current?.focus(); } return; }
+        if (current === match) { if (focus) { claim(); if (popup.current) popup.current.focus(); else keyboard.current = true; } return; }
         const value = await host.glass!<Pick<Card, "definitions" | "backlinks">>({ action: "concepts", term: match });
         if (!alive || turn !== revision || !value.definitions.length) return;
         claim(); current = match; keyboard.current = focus;

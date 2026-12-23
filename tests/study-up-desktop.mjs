@@ -45,11 +45,11 @@ try {
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   if (process.platform === "linux") {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
     if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
     else await page.keyboard.press("Escape");
   } else {
-    const toggle = page.getByRole("button", { name: "Learning mode", exact: true });
+    const toggle = page.getByRole("button", { name: "Layers", exact: true });
     if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
@@ -95,10 +95,10 @@ try {
     return [...document.querySelectorAll(".glass-draft, .glass-draft-bar")].map(piece => piece.getBoundingClientRect())
       .filter(box => box.width && (box.left < layer.left - 1 || box.right > Math.min(layer.right, innerWidth) + 1)).map(box => `${Math.round(box.left)}-${Math.round(box.right)}`);
   });
-  const tutor = page.locator(".tutor-toggle");
+  const tutor = page.locator("[data-view=tutor]");
   const columnShown = () => page.evaluate(() => document.querySelector(".glass-layer").getBoundingClientRect().left > 100);
   for (const tutorOpen of [false, true]) {
-    if ((await tutor.getAttribute("aria-expanded")) !== String(tutorOpen)) await tutor.click();
+    if ((await tutor.getAttribute("aria-pressed")) !== String(tutorOpen)) await tutor.click();
     for (const column of [true, false]) for (const width of [900, 720]) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, 900]);
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
@@ -125,7 +125,7 @@ try {
   });
   await page.locator('[data-glass-tool="sticker"]').click();
   for (const tutorOpen of [false, true]) {
-    if ((await tutor.getAttribute("aria-expanded")) !== String(tutorOpen)) await tutor.click();
+    if ((await tutor.getAttribute("aria-pressed")) !== String(tutorOpen)) await tutor.click();
     for (const column of [true, false]) for (const width of [720, 900, 1140, 1280, 1440]) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, 900]);
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
@@ -137,7 +137,7 @@ try {
     }
   }
   await page.locator('[data-glass-tool="select"]').click();
-  if ((await tutor.getAttribute("aria-expanded")) === "true") await tutor.click();
+  if ((await tutor.getAttribute("aria-pressed")) === "true") await tutor.click();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
 
   // One Undo takes the whole run back; the note on disk never changed.

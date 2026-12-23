@@ -99,7 +99,7 @@ export async function auditThemeSurface(page, { language, theme, surface, onChec
     if (validTokens.has("--on-accent") && contrast(token("--on-accent"), token("--accent")) < 4.5) fail("accent-fill-contrast", root, contrast(token("--on-accent"), token("--accent")), 4.5);
     const panels = [
       [".app-shell,.statusbar,.more-menu,.emoji-completion,.utility-dialog,.about-dialog,.table-tools,.table-size-picker,.empty-document,.clean-layer,.fold-view,.fold-topic,.fold-estudio-pane,.fold-pop,.fold-pick,.srs-panel,.exam-panel,.concept-card,.canvas-card,.canvas-toolbar,.canvas-preview,.board-shell,.board-picker,.grammar-fix", "--paper"],
-      [".sidebar,.file-context-menu,.rich-search,.cm-search,.layers-rail,.layers-right,.study-chips,.fold-strip-list,.fold-words-card,.fold-peek-card,.fold-send,.fold-recall-mask", "--sidebar"],
+      [".sidebar,.file-context-menu,.rich-search,.cm-search,.layers-rail,.layers-right,.study-bar,.fold-strip-list,.fold-words-card,.fold-peek-card,.fold-send,.fold-recall-mask", "--sidebar"],
     ];
     for (const [selector, background] of panels) for (const element of document.querySelectorAll(selector)) {
       if (!visible(element)) continue;

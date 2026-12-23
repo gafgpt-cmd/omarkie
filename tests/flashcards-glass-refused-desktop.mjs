@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { openCards } from "./shell-views.mjs";
 
 // Glass refuses notes in hidden folders; Make cards must still draft the Markdown highlights.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-flashcards-refused-"));
@@ -26,12 +27,10 @@ try {
   await expect(rich.getByRole("heading", { name: "Gases" })).toBeVisible();
   const refused = await page.evaluate(() => window.desktop.glass({ note: ".study/a.md", action: "show" }));
   assert.equal(refused?.ok, false, "Glass must refuse a hidden-folder note for this regression to mean anything");
-  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
   const rail = page.getByRole("region", { name: "Layers", exact: true }).or(page.getByRole("group", { name: "Layers", exact: true }));
   await expect(rail).toBeVisible();
-  const compact = rail.getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
-  if (await compact.isVisible()) await compact.click();
-  await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+  await openCards(page);
   const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
   await expect(cards.getByText(/Cards in this note:/)).toBeVisible();
   await cards.getByRole("button", { name: "Make cards from highlights and notes", exact: true }).click();

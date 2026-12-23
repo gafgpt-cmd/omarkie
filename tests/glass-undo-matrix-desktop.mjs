@@ -6,6 +6,7 @@ import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
+import { closeView, openLayerMore, openView } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Undo like a paint program: real keys and a real mouse on the built app.
@@ -31,7 +32,7 @@ const trayOf = page => page.locator(".glass-tray");
 
 async function learning(page, on) {
   await page.getByRole("button", { name: "Display", exact: true }).click();
-  const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+  const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
   if ((await item.getAttribute("aria-checked")) !== String(on)) await item.click();
   else await page.keyboard.press("Escape");
   await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
@@ -183,6 +184,7 @@ page.on("pageerror", error => errors.push(error.message));try {
     await rail.locator('[data-glass-layer-row="notes"]').getByRole("button", { name: "Hide Notes & stickers layer", exact: true }).click();
   });
   await step("layer opacity", async () => {
+    await openLayerMore(rail.locator('[data-glass-layer-row="ink"]'));
     const slider = rail.locator('[data-glass-layer-row="ink"]').getByRole("slider", { name: "Ink opacity", exact: true });
     const box = await slider.boundingBox();
     await page.mouse.click(box.x + box.width * 0.4, box.y + box.height / 2);
@@ -248,10 +250,9 @@ page.on("pageerror", error => errors.push(error.message));try {
   await expect(tray.locator("[data-glass-redo]")).toBeDisabled();
 
   // A preset switch is a view change: the stack and its next undo are untouched.
-  const presets = page.getByRole("group", { name: "Presets", exact: true });
   const beforePreset = await depth(page);
-  await presets.locator('[data-preset="clean"]').click();
-  await expect(page.locator(".glass-layer")).toHaveCount(0);
+  await page.keyboard.press("Control+Alt+1");
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.locator(".app-shell.page-only")).toHaveCount(0);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
@@ -263,6 +264,7 @@ page.on("pageerror", error => errors.push(error.message));try {
   assert.equal(await readFile(file, "utf8"), source, "Glass never wrote the page");
 
   // Text editing owns its own history: with the caret in the page, Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y act on the text.
+  await closeView(page, "draw");
   await learning(page, false);
   const tail = richOf(page).locator("p[data-cid]", { hasText: second });
   await tail.click();
@@ -290,11 +292,14 @@ page.on("pageerror", error => errors.push(error.message));try {
   await page.keyboard.type(" three", { delay: 15 });
   await page.waitForTimeout(1_200);
   await learning(page, true);
+  await openView(page, "draw");
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   const actions = page.getByRole("group", { name: "Selection actions", exact: true });
   const long = Array.from({ length: 12 }, (_, index) => `Point ${index + 1}: recall first, then check the source and note the gap.`).join(" ");
   // The annotate preset hid the study sheets: the side note needs its sheet shown.
-  const notesSheet = page.locator('.study-sheet-row[data-sheet="notes"] .study-sheet').first();
+  const emptySheets = page.locator("[data-empty-sheets]");
+  if (await emptySheets.count() && await emptySheets.getAttribute("aria-expanded") !== "true") await emptySheets.click();
+  const notesSheet = page.locator('.study-sheet-row[data-sheet="notes"] .study-sheet-eye').first();
   if (await notesSheet.getAttribute("aria-pressed") !== "true") await notesSheet.click();
   await expect(notesSheet).toHaveAttribute("aria-pressed", "true");
   await richOf(page).getByText(first, { exact: true }).selectText();

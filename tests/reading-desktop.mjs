@@ -244,12 +244,12 @@ try {
   }
   await expect(rightOutline).toBeVisible();
   await besidePanels("outline");
-  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
   await page.getByRole("button", { name: "Tutor", exact: true }).click();
   await expect(tutor).toBeVisible();
   await besidePanels("tutor");
   await page.screenshot({ path: path.join(evidence, "statusbar-panels.png") });
-  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
   passed.push("status bar with the width slider stays clear of the outline and the Tutor at every column width");
   for (const name of ["Callouts", "Image viewer", "Resize images", "Fold tables", "Editor width slider", "Slash commands", "Right outline"]) await toggle(name, false);
   await expect(page.locator(".reading-right-outline,.reading-width-slider,.reading-image-viewer,.reading-image-resize,.reading-slash-menu,.reading-fold,.reading-table-fold")).toHaveCount(0);

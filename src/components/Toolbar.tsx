@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import {
   PanelLeft,
   ScanLine,
@@ -31,6 +32,7 @@ interface Panel { open: boolean; show(): void; reason?: string; docked?: boolean
 // One word per view of the note: a press shows it, the next press takes it away.
 export type ViewId = "files" | "layers" | "study" | "draw" | "explode" | "canvas" | "reader" | "tutor" | "outline";
 export interface View { on: boolean; press(): void; reason?: string }
+// A press is applied at once, so the next one, however fast, reads the state it left.
 const viewWords: { id: ViewId; label: string; action?: string; hint?: string; testId: string; icon: typeof Layers }[] = [
   { id: "files", label: "Files", action: "files", testId: "files-toggle", icon: FolderOpen },
   { id: "layers", label: "Layers", action: "reading-layers", testId: "learning-mode-toggle", icon: Layers },
@@ -98,7 +100,7 @@ export function Toolbar(props: Props) {
             return <button key={id} type="button" className="view-word" data-view={id} data-testid={testId} aria-label={name}
               title={id === "reader" && view.on ? t("Show everything · Esc") : hint && !view.reason ? `${name} (${hint})` : tip(name, action, view.reason)}
               aria-pressed={view.on} aria-disabled={!!view.reason || undefined} aria-description={view.reason}
-              onClick={() => { if (!view.reason) view.press(); }}><Icon size={15} aria-hidden="true" /><span className="toolbar-label">{name}</span></button>;
+              onClick={() => { if (!view.reason) flushSync(() => view.press()); }}><Icon size={15} aria-hidden="true" /><span className="toolbar-label">{name}</span></button>;
           })}
         </div>
       </header>

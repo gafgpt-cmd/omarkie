@@ -396,14 +396,14 @@ try {
   }, lines[PITFALLS - 1].slice(0, 30))).toBe(true);
 
   // Esc closes it too when focus is not in the view, as after a click in a sidebar.
-  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press("Escape");
   await expect(view(page)).toHaveCount(0);
 
   // A double click on a part goes to it on the page.
-  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
   await view(page).press("Home");
   await landed(page);
@@ -420,7 +420,7 @@ try {
 
   // Reduced motion: the camera jumps straight to each frame.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
   const opened = await view(page).getAttribute("data-focus");
   await page.keyboard.press("ArrowRight");
@@ -433,7 +433,7 @@ try {
   await expect(view(page)).toHaveCount(0);
 
   // The free board holds the card's words and the drawing, never a kind's name.
-  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
   await page.locator("[data-explode-board]").click();
   const cards = () => readFile(path.join(folder, "ward.canvas"), "utf8").then(text => JSON.parse(text).nodes).catch(() => []);
@@ -450,7 +450,7 @@ try {
     shell.openExternal = async url => { globalThis.explodeOpened.push(url); };
   });
   const followed = () => app.evaluate(() => globalThis.explodeOpened);
-  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
   const home = async () => { await view(page).focus(); await page.keyboard.press("Home"); await landed(page); };
   await home();
@@ -483,7 +483,7 @@ try {
   // An empty note says so.
   await page.keyboard.press("Control+n");
   await expect(rich(page)).toContainText("Untitled");
-  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
   await expect(view(page)).toContainText(t("Nothing to explode yet"));
   assert.deepEqual(errors, []);
 } finally { await closeElectron(app); }

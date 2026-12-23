@@ -817,7 +817,7 @@ export default function App() {
     study: readingSupported ? { on: studyVisible, press: pressStudy, reason: needsNote } : undefined,
     draw: glassSupported && readingSupported ? { on: drawVisible, press: pressDraw, reason: needsNote } : undefined,
     explode: readingSupported ? { on: exploded && readingVisible, press: pressExplode, reason: needsNote } : undefined,
-    canvas: host.canvas ? { on: !!canvasRequest, press: () => { if (canvasRequest) void showCanvas(null); else openCanvas(); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined,
+    canvas: host.canvas ? { on: !!canvasRequest, press: () => { if (canvasRequest) void showCanvas(null); else openCanvas(undefined, true); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined,
     reader: { on: pageOnly, press: () => commands.current({ action: "page-only" }), reason: needsNote },
     tutor: payloadSupported && readingSupported ? { on: tutorOpen && !pageOnly, press: pressTutor, reason: needsNote ?? (noteOnDisk ? undefined : t("Save the note in the open folder first.")) } : undefined,
     outline: { on: outlineOn && !!active && !pageOnly, press: pressOutline, reason: needsNote },
@@ -1376,7 +1376,7 @@ export default function App() {
       const name = action === "scratchpad" ? "omarkie:scratchpad" : "omarkie:workspace";
       window.setTimeout(() => window.dispatchEvent(new CustomEvent(name, { detail: action })), wasOn ? 0 : 400);
     }
-    else if (action === "layer-next" || action === "layer-previous") stepLayer(action, readingVisible);
+    else if (action === "layer-next" || action === "layer-previous") { if (!stepLayer(action, readingVisible)) session.setMessage(t("Glass is off. Press G to show glass, then its layers.")); }
     else if (action === "pane-next" || action === "pane-previous") stepPane(action === "pane-next" ? 1 : -1);
     else if (action === "side-tile") swapSideTile();
     else if (action === "history-panel") toggleHistory();

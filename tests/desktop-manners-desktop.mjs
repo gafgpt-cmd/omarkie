@@ -10,8 +10,11 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeView, displayItem, openView, viewWord } from "./shell-views.mjs";
+import { createTranslator } from "../shared/i18n.mjs";
 import { speechWav } from "./lecture-audio.mjs";
 import groups from "../shared/commands.json" with { type: "json" };
+const t = createTranslator("en");
 const commands = groups.flatMap(group => group.items);
 
 if (process.platform !== "linux") process.exit(0);
@@ -74,7 +77,7 @@ const focusIn = () => page.evaluate(() => {
 });
 async function glassOn() {
   if (await page.locator(".glass-layer[data-glass='on']").count()) return;
-  await rail.locator("[data-glass-toggle]").click();
+  await page.locator("[data-view=draw]").click();
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
 }
 async function clickIn(locator, fx = 0.5, fy = 0.5) {
@@ -127,7 +130,7 @@ try {
   await expect(page.locator('[data-note-tab="second"]')).toHaveAttribute("aria-selected", "true");
   await page.locator('[data-note-tab="main"]').click();
   await page.keyboard.press("Control+p");
-  await quickInput.fill("learning mode");
+  await quickInput.fill("layers");
   const learningOption = quick.locator('[data-command="reading-layers"]');
   await expect(learningOption).toBeVisible();
   await expect(learningOption.locator("kbd")).not.toHaveText("");
@@ -226,46 +229,46 @@ try {
   const layerSolo = await rows.first().getAttribute("data-glass-layer-row");
   await page.keyboard.press("Alt+BracketRight");
   await expect(rail.locator(`li.glass-layer-row[data-glass-layer-row="${layerSolo}"]`)).toHaveAttribute("data-front");
-  const sheet = rail.locator(".study-sheet").first();
+  const sheet = rail.locator(".study-sheet-eye").first();
   const sheetId = await sheet.locator("xpath=..").getAttribute("data-sheet");
   if (await sheet.getAttribute("aria-pressed") === "true") await sheet.click();
-  await expect(rail.locator(`[data-sheet="${sheetId}"] .study-sheet`)).toHaveAttribute("aria-pressed", "false");
-  await expect(rail.locator("[data-preset-custom]")).toBeVisible();
-  await rail.locator("[data-workspace-save]").click();
+  await expect(rail.locator(`[data-sheet="${sheetId}"] .study-sheet-eye`)).toHaveAttribute("aria-pressed", "false");
+  await (await displayItem(page, t, "Save workspace…")).click();
   const saveDialog = page.getByRole("dialog", { name: "Save workspace", exact: true });
   await saveDialog.locator("[data-workspace-name]").fill("Exam week");
   await expect(saveDialog.locator("[data-workspace-slot]")).toHaveValue("4");
   await saveDialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(saveDialog).toHaveCount(0);
-  await expect(rail.locator('[data-workspace="4"] .rail-label')).toHaveText("Exam week");
+  await expect(await displayItem(page, t, "Workspace 4: Exam week")).toBeVisible();
+  await page.keyboard.press("Escape");
   // Change everything: all layers, every sheet, Fold on at another level.
   await page.keyboard.press("Alt+BracketLeft");
   await expect(rail.locator("li.glass-layer-row[data-front]")).toHaveCount(0);
-  await rail.locator(`[data-sheet="${sheetId}"] .study-sheet`).click();
-  await expect(rail.locator(`[data-sheet="${sheetId}"] .study-sheet`)).toHaveAttribute("aria-pressed", "true");
-  const fold = rail.locator(".fold-toggle");
+  await rail.locator(`[data-sheet="${sheetId}"] .study-sheet-eye`).click();
+  await expect(rail.locator(`[data-sheet="${sheetId}"] .study-sheet-eye`)).toHaveAttribute("aria-pressed", "true");
+  await openView(page, "study");
+  const fold = page.locator(".fold-toggle");
   await fold.click();
   await expect(fold).toHaveAttribute("aria-pressed", "true");
-  const level = rail.locator(".rail-fold-level select");
+  const level = page.locator(".study-bar-level select");
   if (await level.count()) await level.selectOption("topic");
   await rich.click({ position: { x: 20, y: 20 } }).catch(() => {});
   await page.keyboard.press("Control+Alt+4");
-  await expect(fold).toHaveAttribute("aria-pressed", "false");
-  await expect(rail.locator(`[data-sheet="${sheetId}"] .study-sheet`)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".fold-document")).toHaveCount(0);
+  await expect(rail.locator(`[data-sheet="${sheetId}"] .study-sheet-eye`)).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
   await expect(rail.locator(`li.glass-layer-row[data-glass-layer-row="${layerSolo}"]`)).toHaveAttribute("data-front");
-  await expect(rail.locator('[data-preset="clean"]')).toBeEnabled();
   await page.keyboard.press("Control+Alt+1");
   await expect(page.locator(".app-shell.page-only")).toHaveCount(1);
   await expect(page.locator(".sidebar")).toBeHidden();
   await page.keyboard.press("Control+Alt+1");
   await expect(page.locator(".app-shell.page-only")).toHaveCount(0);
-  await expect(rail.locator('[data-preset="study"]')).toBeEnabled();
   await page.keyboard.press("Control+Alt+2");
-  await expect(rail.locator('[data-preset="study"]')).toHaveAttribute("aria-pressed", "true");
-  await expect(rail.locator('[data-preset="annotate"]')).toBeEnabled();
+  await expect(page.locator(".fold-document")).toBeVisible();
+  await expect(viewWord(page, "study")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Control+Alt+3");
-  await expect(rail.locator('[data-preset="annotate"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(viewWord(page, "draw")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".fold-document")).toHaveCount(0);
   await page.keyboard.press("Control+Alt+4");
   await expect(rail.locator(`li.glass-layer-row[data-glass-layer-row="${layerSolo}"]`)).toHaveAttribute("data-front");
   await page.keyboard.press("Alt+BracketLeft");
@@ -306,7 +309,7 @@ try {
 
   // Focus ring: Ctrl+Alt+Right walks page, side tile, then the next pane; keys go to the ringed pane.
   await page.locator('[data-note-tab="main"]').click();
-  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  for (const view of ["draw", "study", "layers"]) await closeView(page, view); // each of them keeps the page read-only
   await expect(rich).toHaveAttribute("contenteditable", "true");
   await page.keyboard.press("Control+Alt+s");
   await expect(side).toHaveAttribute("data-side-tile", "note");

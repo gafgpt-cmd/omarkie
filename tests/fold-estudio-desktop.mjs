@@ -194,14 +194,14 @@ try {
       await expect(slidesButton).toBeEnabled();
       if (language === "en" || language === "es") {
         await theme(page, t, "omarchy-dark");
-        const layers = page.locator(".study-chips-toggle");
-        await expect(layers).toHaveAttribute("aria-expanded", "false");
-        await layers.press("Space");
-        await expect(layers).toHaveAttribute("aria-expanded", "true");
-        await expect.poll(() => layers.evaluate(node => node.parentElement.getBoundingClientRect().height / innerHeight),
-          "UiFoldStudy:D19 an expanded Layers panel leaves room for Estudio at 200%").toBeLessThanOrEqual(0.241);
-        await layers.press("Space");
-        await expect(layers).toHaveAttribute("aria-expanded", "false");
+        const more = page.locator("[data-study-more]");
+        await expect(more).toHaveAttribute("aria-expanded", "false");
+        await more.press("Space");
+        await expect(more).toHaveAttribute("aria-expanded", "true");
+        await expect.poll(() => more.evaluate(node => node.closest("[data-study-bar]").getBoundingClientRect().height / innerHeight),
+          "UiFoldStudy:D19 the Study bar with More open leaves room for Estudio at 200%").toBeLessThanOrEqual(0.241);
+        await more.press("Space");
+        await expect(more).toHaveAttribute("aria-expanded", "false");
         await expect(level, "UiFoldStudy:D20 stop 6 announces the active study surface").toHaveAttribute("aria-valuetext", /^Estudio(?: · \d+\/\d+)?$/u);
         await theme(page, t, "omarchy-light");
       }
@@ -234,15 +234,12 @@ try {
       }
       await zoom(app, page, 1);
       if (language === "es") {
-        const rail = page.locator(".study-rail");
-        await expect(rail).toBeVisible();
-        await expect.poll(() => rail.evaluate(node => {
-          const section = node.querySelector('[data-rail-group="read"]'), bounds = section.getBoundingClientRect();
-          const header = node.querySelector("header").getBoundingClientRect();
-          const next = section.nextElementSibling.getBoundingClientRect();
-          return node.scrollWidth === node.clientWidth && section.scrollWidth <= section.clientWidth &&
-            header.bottom <= bounds.top + 0.5 && bounds.bottom <= next.top + 0.5;
-        }), "UiFoldStudy:D20 the Spanish Fold rail neither overlaps adjacent sections nor scrolls sideways").toBe(true);
+        const bar = page.locator("[data-study-bar]");
+        await expect(bar).toBeVisible();
+        await expect.poll(() => bar.evaluate(node => {
+          const bounds = node.getBoundingClientRect(), area = node.closest(".writing-area").getBoundingClientRect(), above = document.querySelector(".fold-bar").getBoundingClientRect();
+          return node.scrollWidth <= node.clientWidth + 1 && area.left <= bounds.left && bounds.right <= area.right && bounds.bottom <= innerHeight && above.bottom <= bounds.top + 0.5;
+        }), "UiFoldStudy:D20 the Spanish Study bar neither overlaps the Fold bar nor scrolls sideways").toBe(true);
       }
       const count = study.getByRole("table", { name: d.numbers, exact: true });
       await expect(count.getByRole("columnheader"), "UiFoldStudy:T1 Numbers keeps distinct translated column labels and no repeated title").toHaveText([t("Label"), t("Value"), t("Consequence")]);

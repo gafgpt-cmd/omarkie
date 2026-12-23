@@ -15,6 +15,7 @@ import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 import { wavInfo } from "../shared/voice.mjs";
 import { speechWav } from "./lecture-audio.mjs";
+import { closeView } from "./shell-views.mjs";
 
 // Recording the screen needs a screen: headless ozone has none and delivers no frame. Without a test display, run again
 // under a virtual one, the way CI runs this suite.
@@ -114,12 +115,13 @@ async function flip(page, label, settled) {
   assert.ok(await settled(), `${label} did not settle`);
 }
 async function learning(page, on = true) {
-  await flip(page, "Learning mode", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
+  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
   await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
 }
 async function glass(page, on = true) {
-  await flip(page, "Glass overlay", async () => ((await page.locator(".glass-layer").count()) > 0) === on);
-  await expect(page.locator(".glass-layer")).toHaveCount(on ? 1 : 0);
+  await flip(page, "Draw", async () => ((await page.locator(".glass-layer[data-glass='on']").count()) > 0) === on);
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(on ? 1 : 0);
 }
 async function resize(app, page, width) {
   await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);

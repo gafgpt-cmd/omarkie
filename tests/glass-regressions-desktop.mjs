@@ -14,6 +14,7 @@ import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { lockDirectory, unlockDirectory } from "./readonly-dir.mjs";
+import { closeView, openView } from "./shell-views.mjs";
 
 // Real-app regressions for Glass fixes that node tests could not reach: element halo on tables,
 // portrait light copies, sticker turns, stored boards, the Glass switch of a vault whose store
@@ -100,7 +101,7 @@ async function launchApp() {
   return { app, page, errors };
 }
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
-const glassOf = page => page.locator(".glass-layer");
+const glassOf = page => page.locator(".glass-layer[data-glass='on']");
 async function ready(page, title) {
   await expect(richOf(page).getByRole("heading", { name: title, exact: true })).toBeVisible({ timeout: 120_000 });
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0, null, { timeout: 120_000 });
@@ -117,12 +118,13 @@ async function flip(page, label, settled) {
 }
 async function learning(page, on) {
   if (process.platform !== "linux") {
-    const button = page.getByRole("button", { name: "Learning mode" });
+    const button = page.getByRole("button", { name: "Layers" });
     if ((await button.getAttribute("aria-pressed")) !== String(on)) await button.click();
     await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
     return;
   }
-  await flip(page, "Learning mode", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
+  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
 }
 async function glassMenu(page, on) {
   if (process.platform !== "linux") {
@@ -130,7 +132,7 @@ async function glassMenu(page, on) {
     await expect(glassOf(page)).toHaveCount(on ? 1 : 0);
     return;
   }
-  await flip(page, "Glass overlay", async () => ((await glassOf(page).count()) > 0) === on);
+  await flip(page, "Draw", async () => ((await glassOf(page).count()) > 0) === on);
 }
 async function resize(app, page, width) {
   await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);
@@ -308,7 +310,7 @@ try {
     const boardMagnet = async () => (await axi(vault, "glass", "list", "--note", doc, "--vault", vault)).magnets.find(magnet => magnet.fields.kind === "board");
     await expect.poll(async () => (await boardMagnet())?.id ?? null, { timeout: 90_000 }).toBeTruthy();
     const board = await boardMagnet();
-    await page.locator(".layers-rail").getByRole("button", { name: "Files", exact: true }).click();
+    await openView(page, "files");
     await page.getByRole("navigation", { name: "Files", exact: true }).getByRole("button", { name: otherDoc, exact: true }).click();
     await ready(page, otherHeading);
     const opened = await axi(vault, "board", "open", "--note", doc, "--magnet", board.id, "--vault", vault);
@@ -363,7 +365,7 @@ try {
   // Timeline: two clips on the page ask which one; a clip with no transcript offers speech, which says how to set it up.
   await check("timeline: two clips ask which one and an untranscribed clip explains the speech setup", async () => {
     const files = page.getByRole("navigation", { name: "Files", exact: true });
-    if (!(await files.isVisible().catch(() => false))) await page.locator(".layers-rail").getByRole("button", { name: "Files", exact: true }).click();
+    if (!(await files.isVisible().catch(() => false))) await openView(page, "files");
     await files.getByRole("button", { name: lectureDoc, exact: true }).click();
     await ready(page, lectureHeading);
     const choice = page.locator("[data-glass-media-choice]");

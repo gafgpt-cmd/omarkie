@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { expect } from "playwright/test";
 import { closeElectron, openGlassFromSaved } from "./desktop-window.mjs";
+import { openView } from "./shell-views.mjs";
 import { launch, learning, rich } from "./fold-desktop.mjs";
 
 // OM-203: one Study flow, Make → Quiz → Grade → Review, on every face: the Study panel, Exam on the page, the cockpit.
@@ -14,6 +15,7 @@ const steps = scope => scope.locator("[data-study-steps]").first();
   try {
     await expect(rich(page).getByRole("heading", { name: "Facts", exact: true })).toBeVisible();
     await learning(page, t);
+    await openView(page, "study");
     const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
     const study = page.getByRole("complementary", { name: "Test me", exact: true });
     const door = page.locator("[data-study-open]:visible").first();
@@ -125,6 +127,7 @@ const steps = scope => scope.locator("[data-study-steps]").first();
   try {
     await expect(rich(page).getByRole("heading", { name: "Cells", exact: true })).toBeVisible();
     await learning(page, t);
+    await openView(page, "study");
     await page.locator("[data-study-open]:visible").first().press("Enter");
     const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
     const quiz = page.getByRole("complementary", { name: "Test me", exact: true });
@@ -166,6 +169,7 @@ const steps = scope => scope.locator("[data-study-steps]").first();
   try {
     await expect(rich(page).getByRole("heading", { name: "Blank", exact: true })).toBeVisible();
     await learning(page, t);
+    await openView(page, "study");
     await expect.poll(() => page.evaluate(() => window.desktop.glass({ action: "concepts" }).then(() => true, () => false)), { timeout: 20_000 }).toBe(true);
     await rich(page).click({ position: { x: 4, y: 4 } });
     await openGlassFromSaved(page);
