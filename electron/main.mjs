@@ -1327,8 +1327,8 @@ const handlers = {
   resolveConflict: async (_, id, request) => {
     const copy = ["drop-copy", "use-copy"].includes(request?.action) && store.fileTokens.get(request.token);
     const result = await store.resolve(id, request, file => shell.trashItem(file), moveExclusive);
-    // Git sync asks again about a copy that vanished without this.
-    if (copy && glassRuntime.root) await (await syncEngine()).chosen(copy);
+    // Git sync asks again about a copy that vanished without this. The choice is already on disk, so a miss here must not undo it on screen.
+    if (copy && glassRuntime.root) await syncEngine().then(engine => engine.chosen(copy)).catch(error => console.warn("Sync choice:", error.message));
     return result;
   },
   image: (_, id, bytes, name, options) => store.importImage(id, bytes, name, options),
