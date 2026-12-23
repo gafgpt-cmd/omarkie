@@ -113,7 +113,8 @@
 - [Dependency updates](../.github/workflows/renovate.yml) run [Renovate](../.github/renovate.json5) on a GitHub-hosted runner (`ubuntu-24.04`, free for this public repository), hourly from 00:17 to 03:17 UTC; mutation jobs never delay it.
   - It opens a fix PR for an npm advisory against a direct dependency, and a lock file refresh (npm `--before` 3 days), which also moves transitive dependencies to patched releases. Other version updates stay off.
   - Any pass builds the refresh when none is open and the lock file would change, so a pass that starts late, or a night's dropped first pass, postpones the refresh instead of skipping it.
-  - Its pushes start no `pull_request` run, so it dispatches `ci.yml` on each update branch (`scripts/renovate-ci.mjs`). That run tests everything, and its security gate judges the branch like a PR against its parent.
+  - GitHub holds the `pull_request` runs of its pushes for a person's approval, so it dispatches `ci.yml` on each update branch (`scripts/renovate-ci.mjs`). That run tests everything, and its security gate judges the branch like a PR against its parent.
+  - A dispatched run's checks never count toward main's required `checks`, so that run's `checks` job also posts its verdict as the commit status `checks` on the tested commit.
   - It squash-merges a PR on a later pass once every check on its head passed and the branch is current with main. A failed update stays open for a person.
   - A refresh that clears a counted advisory fails as `security.stale-suppression` until someone prunes the count.
 - `docs/spec-traceability.json` links original requirements to consumer assertions or explicit gaps.
