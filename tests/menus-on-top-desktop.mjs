@@ -77,6 +77,30 @@ try {
     if (await choice.isVisible()) await choice.click();
     await expect(card).toBeVisible();
   };
+  // A sketch is a board of its own: the same menus on top, and Undo and Redo work on the drawing.
+  await word("draw").click();
+  await page.locator("[data-glass-board]").click();
+  const sketch = page.locator(".board-shell"), paper = sketch.locator(".excalidraw__canvas.interactive").first();
+  await expect(paper).toBeVisible({ timeout: 30_000 });
+  const undo = sketch.getByTestId("button-undo"), redo = sketch.getByTestId("button-redo");
+  await paper.click({ position: { x: 600, y: 300 } });
+  await page.keyboard.press("r");
+  const area = await paper.boundingBox();
+  await page.mouse.move(area.x + 500, area.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 640, area.y + 380, { steps: 4 });
+  await page.mouse.up();
+  await expect(undo).toBeEnabled();
+  await pressEvery("sketch", sketch);
+  await item("Edit", "Undo");
+  await expect(redo).toBeEnabled();
+  await item("Edit", "Redo");
+  await expect(redo).toBeDisabled();
+  await expect(sketch).toBeVisible();
+  await sketch.locator(".board-close").click();
+  await expect(sketch).toHaveCount(0);
+  await word("draw").click();
+
   await openBoard();
   await pressEvery("canvas", board);
 
