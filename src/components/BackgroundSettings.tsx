@@ -7,7 +7,7 @@ export function BackgroundSettings({ asset, value, change, choose, clear }: { as
   const [busy,setBusy] = useState(false), [error,setError] = useState("");
   async function perform(action: () => Promise<void>) {
     setBusy(true); setError("");
-    try { await action(); } catch (error) { setError((error as Error).message); }
+    try { await action(); } catch (error) { setError(t((error as Error).message)); }
     finally { setBusy(false); }
   }
   return <fieldset className="background-settings"><legend>{t("背景图片")}</legend>

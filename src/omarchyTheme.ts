@@ -84,7 +84,8 @@ export const omarchyThemes = [
   omarchyTheme(rosePine, "omarchy-rose-pine", "Rosé Pine", "Omarchy · Rosé Pine"),
   omarchyTheme(rosePineDawn, "omarchy-rose-pine-dawn", "Rosé Pine Dawn", "Omarchy · Rosé Pine Dawn", "35%"),
 ];
-export function toggledTheme(id: string, liveDark = true) {
+export function toggledTheme(id: string, liveDark = true, last?: { from: string; to: string }) {
+  if (last?.to === id) return last.from;
   if (id === "omarchy-toypora") return liveDark ? "omarchy-light" : "omarchy-dark";
   if (id === "toypora-omarchy") return "toypora-night";
   if (id.startsWith("toyzetlr")) return id === "toyzetlr" ? "toyzetlr-night" : "toyzetlr";

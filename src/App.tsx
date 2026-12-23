@@ -75,7 +75,7 @@ import type { PluginRuntime } from "./plugins/runtime";
 import { t } from "./i18n";
 import { appHistory, forgetSteps, ownHistory, redoLast, undoLast } from "./app-history";
 import { afterDocumentPaint } from "./plugins/startup";
-import { bundledPlugins, learningPluginId, loadPluginPreferences, pluginPreferenceKey } from "./plugins/catalog";
+import { bundledPlugins, defaultPluginConfig, learningPluginId, loadPluginPreferences, pluginPreferenceKey } from "./plugins/catalog";
 import type { PluginDefinition, PluginState } from "./plugins/types";
 const PluginsDialog = lazy(() => import("./components/PluginsDialog").then(module => ({ default: module.PluginsDialog })));
 import { backgroundRevisionKey, backgroundStyle } from "./background";
@@ -336,6 +336,8 @@ export default function App() {
   const [compare, setCompare] = useState<"disk" | "copy" | null>(null);
   // Conflict copies exist only where the folder scan saw them; hosts without conflict tools skip the banners.
   const conflictCopies = useMemo(() => active?.path && host.resolveConflict ? copiesOf(active.path, session.files) : [], [active?.path, session.files]);
+  // Versions set aside by the conflict the user just settled are still listed in Compare, but raise no banner.
+  const [ownCopies, setOwnCopies] = useState<string[]>(() => { try { const value = JSON.parse(getSetting("omarkie-own-copies") ?? "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
   const activeCopy = active?.path && host.resolveConflict ? conflictCopy(active.name) : null;
   const activeBase = activeCopy && session.files.find(file => file.path === active!.path!.slice(0, -active!.name.length) + activeCopy.base);
   const readingSupported = !!window.desktop?.readingStore;
@@ -929,6 +931,15 @@ export default function App() {
   const [omarchy, setOmarchy] = useState<OmarchyPalette | null>(null), themeUnset = useRef(!getSetting("omarkie-theme-chosen"));
   // omarkie-theme also stores the automatic default; only a theme the user picked is kept over Omarchy.
   function chooseTheme(next: string | ((value: string) => string)) { setSetting("omarkie-theme-chosen", "true"); themeUnset.current = false; setTheme(next); }
+  function toggleTheme() {
+    let last: { from: string; to: string } | undefined;
+    try { last = JSON.parse(getSetting("omarkie-theme-toggled") ?? "null") ?? undefined; } catch { /* no earlier toggle to return to */ }
+    chooseTheme(value => {
+      const next = toggledTheme(value, omarchy?.mode !== "light", last);
+      setSetting("omarkie-theme-toggled", JSON.stringify({ from: value, to: next }));
+      return next;
+    });
+  }
   function refreshOmarchy() {
     return host.omarchyTheme().catch(() => null).then(palette => {
       setOmarchy(palette);
@@ -962,7 +973,7 @@ export default function App() {
     const request = ++backgroundRequest.current, asset = await host.background();
     if (request === backgroundRequest.current) setBackground(asset);
   }
-  useEffect(() => { void refreshBackground().catch(error => notify(error.message)); }, [notify]);
+  useEffect(() => { void refreshBackground().catch(error => notify(t(error.message))); }, [notify]);
   async function chooseBackground() {
     const asset = await host.chooseBackground(); if (!asset) return;
     ++backgroundRequest.current; setBackground(asset); localStorage.setItem(backgroundRevisionKey,crypto.randomUUID());
@@ -970,10 +981,15 @@ export default function App() {
   async function clearBackground() {
     await host.clearBackground(); ++backgroundRequest.current; setBackground(null); localStorage.setItem(backgroundRevisionKey,crypto.randomUUID());
   }
+  // The app's own refusals arrive translated; system and tool errors carry a code or a command line and are not for reading.
+  function fileError(error: unknown, plain: string) {
+    const { code, message } = error as Error & { code?: unknown };
+    return code || /^Command failed/.test(message) ? plain : message;
+  }
   async function installTheme() { const selected = await host.installTheme(); if (selected) { await refreshThemes(); chooseTheme("custom:" + selected); } }
   async function importDocument() {
     try { const imported = await host.importDocument(); if (!imported) return; const content = imported.markdown ?? (await import("./editor/clipboard")).htmlToMarkdown(imported.html || ""), record = { id: crypto.randomUUID(), path: null, name: imported.name, content, savedContent: "", diskHash: null, lineEnding: "\n" }; await host.registerDraft(record); await session.add(record); }
-    catch (e) { session.setMessage((e as Error).message); }
+    catch (e) { session.setMessage(fileError(e, t("This file could not be read."))); }
   }
   const flashcardsVisible = !!flashcardPanel && flashcardPanel.id === active?.id
     && flashcardPanel.path === active.path && flashcardPanel.folder === session.folder;
@@ -1107,7 +1123,7 @@ export default function App() {
       if (kind === "png") for (const remote of printDocument.current.querySelectorAll<HTMLImageElement>('img[src^="http:" i],img[src^="https:" i]')) remote.replaceWith(remote.alt);
       const result = kind === "png" ? await (host.exportImage ? host.exportImage(active.name, imagePage(await portableHtml(printDocument.current, active.name, image?.light ? builtInThemes.find(theme => theme.id === "light") : undefined)), { scale: image?.scale ?? 1 }) : Promise.reject(new Error(t("Image export needs the desktop app.")))) : options ? await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name), options) : kind === "pdf" ? await host.exportPdf(exportHtml(printDocument.current), { paper: preferences.pdfPaper, margin: preferences.pdfMargin, header: preferences.pdfHeader, footer: preferences.pdfFooter, title: active.name }) : kind === "html" ? await host.exportHtml(active.name, await portableHtml(printDocument.current, active.name)) : await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name));
       if (result) session.setMessage(t("{{format}} 已导出。", { format: kind.toUpperCase() }));
-    } catch (error) { session.setMessage((error as Error).message); }
+    } catch (error) { session.setMessage(fileError(error, t("This file could not be written."))); }
     finally { document.body.classList.remove("printing", "printing-handout"); exportingRef.current = false; setExporting(false); }
   }
   useEffect(() => {
@@ -1227,7 +1243,7 @@ export default function App() {
       openFilesRail();
       setTab(action === "file-tree" ? "tree" : action);
     } else if (action === "theme")
-      chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"));
+      toggleTheme();
     else if (action === "focus") setFocus((value) => !value);
     else if (action === "page-only") { if (pageOnly) leavePageOnly(); else enterPageOnly(); }
     else if (action === "page-only-leave") leavePageOnly();
@@ -1403,7 +1419,7 @@ export default function App() {
         context={editor()?.context() || ""}
         learning={readingSupported ? learningEnabled : undefined}
         theme={theme}
-        toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
+        toggleTheme={toggleTheme}
         cockpit={window.desktop?.glass ? { open: cockpitOpen && !pageOnly, docked: true, show: () => { if (pageOnly) leavePageOnly(); else if (cockpitOpen) { closeCockpit(); return; } openCockpit(); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
         history={{ open: historyOpen && !pageOnly, docked: true, show: toggleHistory }}
         sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
@@ -1460,7 +1476,7 @@ export default function App() {
             <button onClick={() => void session.save(true)}>{t("另存副本")}</button>
           </div>
         )}
-        {active && !active.conflict && conflictCopies.length > 0 && (
+        {active && !active.conflict && conflictCopies.some(copy => !ownCopies.includes(copy.path)) && (
           <div className="conflict-banner sync-banner" role="status">
             <Files size={17} aria-hidden="true" />
             <span>{t("A sync app kept another version of this note.")}</span>
@@ -1690,7 +1706,11 @@ export default function App() {
       <Suspense fallback={null}>{syncOpen && (window.desktop ? <SyncDialog close={() => setSyncOpen(false)} notify={session.setMessage} />
         : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={conflictCopies} close={() => setCompare(null)}
-        resolve={request => session.resolveConflict(active.id, request)} notify={session.setMessage} />}</Suspense>
+        resolve={async request => {
+          const result = await session.resolveConflict(active.id, request);
+          if (result?.copy) { const next = [...ownCopies, result.copy].slice(-200); setOwnCopies(next); setSetting("omarkie-own-copies", JSON.stringify(next)); }
+          return result;
+        }} notify={session.setMessage} />}</Suspense>
       <Suspense fallback={null}>{canvasRequest && session.folder && host.canvas && <CanvasView key={session.folder} vault={session.folder} request={canvasRequest}
         close={() => {
           setCanvasRequest(null);
@@ -1706,7 +1726,7 @@ export default function App() {
       <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog} agentSlot={readingSupported ? setAgentSlot : undefined}
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}
       </Suspense>
-      <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
+      <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} defaults={id => ({ ...[...bundledPlugins, ...installedPlugins].find(item => item.id === id)?.config, ...defaultPluginConfig(id) })} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
       {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} close={closeDialog} />}
       <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen} relative={baseOpen} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {

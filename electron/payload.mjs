@@ -8,7 +8,7 @@ let credential;
 let pending = false;
 
 export function setPayloadKey(baseUrl, value) {
-  if (value === "") { credential = undefined; return; }
+  if (value === "") { const had = !!credential; credential = undefined; return had; }
   const endpoint = payloadEndpoint(baseUrl);
   if (!endpoint || typeof value !== "string" || !/^[\x21-\x7e]{1,2048}$/.test(value)) throw new Error(t("Invalid Payload endpoint or API key."));
   credential = { origin: endpoint.origin, value };

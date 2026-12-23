@@ -16,9 +16,9 @@ export function GlassExport({ note, close, pdf }: {
   note: string; close(): void;
   pdf(scope: "page" | "flat" | "handout"): Promise<void>;
 }) {
-  const [mode, setMode] = useState<Mode>("flat"), [format, setFormat] = useState<"markdown" | "pdf">("markdown");
+  const [chosen, setMode] = useState<Mode>(), [format, setFormat] = useState<"markdown" | "pdf">("markdown");
   const [target, setTarget] = useState<"github" | "obsidian">("github");
-  const [magnets, setMagnets] = useState<Magnet[]>([]), [order, setOrder] = useState<string[]>([]);
+  const [magnets, setMagnets] = useState<Magnet[] | null>(null), [order, setOrder] = useState<string[]>([]);
   const [included, setIncluded] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false), [feedback, setMessage] = useState("");
   const [drag, setDrag] = useState<number | null>(null);
@@ -36,7 +36,9 @@ export function GlassExport({ note, close, pdf }: {
     }, error => { if (live) setMessage(t((error as Error).message)); });
     return () => { live = false; };
   }, [note]);
-  const byId = useMemo(() => new Map(magnets.map(magnet => [magnet.id, magnet])), [magnets]);
+  const byId = useMemo(() => new Map(magnets?.map(magnet => [magnet.id, magnet])), [magnets]);
+  // Glass modes need glass; without any, only the page can be exported.
+  const mode: Mode = chosen ?? (magnets?.length ? "flat" : "page");
   const canPdf = mode !== "cheatsheet" && mode !== "bundle";
   const ordered = order.flatMap(id => byId.get(id) ?? []);
   function reorder(from: number, to: number) {
@@ -59,8 +61,9 @@ export function GlassExport({ note, close, pdf }: {
   }
   return <Dialog title={t("导出选项")} close={close}>
     <fieldset className="glass-export-modes" aria-label={t("导出选项")}>
-      {modes.map(value => <label key={value}><input type="radio" name="glass-export-mode" checked={mode === value} onChange={() => { setMode(value); if (value === "cheatsheet" || value === "bundle") setFormat("markdown"); }} />{t(modeLabel[value])}</label>)}
+      {modes.map(value => <label key={value}><input type="radio" name="glass-export-mode" disabled={value !== "page" && !magnets?.length} checked={mode === value} onChange={() => { setMode(value); if (value === "cheatsheet" || value === "bundle") setFormat("markdown"); }} />{t(modeLabel[value])}</label>)}
     </fieldset>
+    {magnets && !magnets.length && <p className="glass-export-note">{t("This note has no glass yet: only the page can be exported.")}</p>}
     <div className="glass-export-format">
       <label>{t("格式")}<select value={format} onChange={event => setFormat(event.target.value as typeof format)} disabled={!canPdf}>
         <option value="markdown">{t("Markdown + 资源")}</option>

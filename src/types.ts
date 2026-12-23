@@ -266,7 +266,7 @@ export interface Host {
   onGlassStorage?(callback: (status: { bring?: { count: number; notes?: { path: string; title?: string }[] } | null; index?: { studyRevision?: number } | null } | null) => void): () => void;
   onCommand(callback: (command: Command) => void): () => void;
   payloadRequest?(request: PayloadRequest): Promise<string>;
-  payloadKey?(baseUrl: string, value: string): Promise<void>;
+  payloadKey?(baseUrl: string, value: string): Promise<boolean | void>;
 }
 /** Main-process reply to one preload IPC call (electron/main.mjs). */
 export type DesktopReply<Value = unknown> =

@@ -45,6 +45,12 @@ test("Payload binds consent and the session key to an exact origin; requests are
   } finally { setPayloadKey(baseUrl, ""); }
 });
 
+test("Payload says whether clearing the session key removed one", () => {
+  setPayloadKey(baseUrl, "fixture-only");
+  assert.equal(setPayloadKey(baseUrl, ""), true);
+  assert.equal(setPayloadKey(baseUrl, ""), false);
+});
+
 test("Payload refuses overlapping requests, oversized responses and provider error bodies", async context => {
   const { promise, resolve } = Promise.withResolvers();
   const fetch = context.mock.method(globalThis, "fetch", () => promise);

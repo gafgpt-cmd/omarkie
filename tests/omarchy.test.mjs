@@ -38,6 +38,9 @@ test("Omarchy theme follows palette mode and toggles within the family", () => {
   assert.equal(toggledTheme("omarchy-rose-pine"), "omarchy-rose-pine-dawn");
   assert.equal(toggledTheme("omarchy-rose-pine-dawn"), "omarchy-rose-pine");
   assert.equal(toggledTheme("light"), "dark");
+  // A second press returns to the theme that was left, even outside the family's own pair.
+  assert.equal(toggledTheme("omarchy-light", true, { from: "omarchy", to: "omarchy-light" }), "omarchy");
+  assert.equal(toggledTheme("dark", true, { from: "omarchy", to: "omarchy-light" }), "light");
 });
 
 test("Hyprland look parses Lua and conf borders, gaps and corners, and only lets hex and small numbers out", () => {

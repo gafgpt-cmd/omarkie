@@ -4,6 +4,7 @@ import test, { beforeEach, afterEach } from "node:test";
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -813,5 +814,87 @@ test("L5 workspace keys switch presets and bring back a saved Custom mix", async
   await expect(mix).toHaveAttribute("aria-pressed", "true"); await expect(mix).toBeEnabled();
   await mix.click();
   await expect(mix).toHaveAttribute("aria-pressed", "false"); await expect(foldToggle).toHaveAttribute("aria-pressed", "false");
+  // Saving over a taken slot says what it replaces.
+  await glassToggle.click();
+  await rail.locator("[data-workspace-save]").click();
+  await dialog.locator("[data-workspace-slot]").selectOption("4");
+  await expect(dialog.getByRole("button", { name: t("Replace {{name}}", { name: "Fold and Glass" }), exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: t("取消"), exact: true }).click();
   pass("L5 Ctrl+Alt+1-3 pick Reader, Study, Annotate, each comes off again; a Custom mix saved on 4 comes back on Ctrl+Alt+4");
+});
+
+test("Classic reading takes a second press back, and preference fields hold only what can be used", async () => {
+  await theme("dark");
+  await page.keyboard.press("Control+,");
+  const preferences = page.getByRole("dialog", { name: t("偏好设置"), exact: true }), root = page.locator("html");
+  await preferences.getByRole("button", { name: t("恢复 Toypora 经典阅读"), exact: true }).click();
+  await expect(root).toHaveAttribute("data-theme", "toypora");
+  await preferences.getByRole("button", { name: t("Back to my previous look"), exact: true }).click();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await expect(preferences.getByRole("button", { name: t("恢复 Toypora 经典阅读"), exact: true })).toBeVisible();
+  await expect(preferences.getByLabel(t("PDF 页眉"), { exact: true })).toHaveAttribute("maxlength", "500");
+  const margin = preferences.getByLabel(t("PDF 页边距"), { exact: true });
+  await margin.fill("5"); await margin.press("Enter");
+  await expect(margin).toHaveValue("18");
+  await preferences.getByLabel(t("PicGo Server 地址"), { exact: true }).fill("not a url");
+  await expect(preferences.getByText(t("Use an address that starts with http:// or https://."), { exact: true })).toBeVisible();
+  await application.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, findFile);
+  await preferences.getByRole("button", { name: t("安装 CSS 主题…"), exact: true }).click();
+  // The refusal shows beside the theme picker, not at the far end of the dialog.
+  await expect(preferences.locator(".theme-settings + [role=alert]")).toContainText("CSS");
+});
+
+test("Plugin settings refuse a wrong kind of value and reset both ways", async () => {
+  await page.keyboard.press("Control+,");
+  await page.getByRole("button", { name: t("管理插件…"), exact: true }).click();
+  const readonly = page.locator('[data-plugin-id="read_only"]');
+  await readonly.locator("summary").click();
+  const field = readonly.locator("textarea"), apply = readonly.getByRole("button", { name: t("应用设置"), exact: true });
+  await field.fill('{"SHOW_TEXT":5}'); await apply.click();
+  await expect(readonly.getByRole("alert")).toHaveText(t("{{key}} has the wrong kind of value. Reset to defaults shows the expected one.", { key: "SHOW_TEXT" }));
+  await field.fill("{"); await apply.click();
+  await expect(readonly.getByRole("alert")).toHaveText(t("This is not valid JSON. Check the commas and quotes, or use Reset to defaults."));
+  await readonly.getByRole("button", { name: t("Reset to defaults"), exact: true }).click();
+  assert.equal(typeof JSON.parse(await field.inputValue()).SHOW_TEXT, "string");
+  await readonly.getByRole("button", { name: t("Undo reset"), exact: true }).click();
+  await expect(field).toHaveValue("{");
+});
+
+test("A file that cannot be read or written is said in one plain sentence", async () => {
+  // A path below a file can be neither read nor created.
+  const missing = path.join(findFile, "missing.docx");
+  const run = id => application.evaluate(({ Menu, BrowserWindow }, id) => { const window = BrowserWindow.getAllWindows()[0]; Menu.getApplicationMenu().getMenuItemById(id).click({}, window, window.webContents); }, id);
+  await application.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
+  }, missing);
+  await run("import");
+  await expect(page.locator(".toast")).toHaveText(t("This file could not be read."));
+  await run("html");
+  await expect(page.locator(".toast")).toHaveText(t("This file could not be written."));
+});
+
+test("Night reading keeps links underlined and the dark plugin does not invert a dark theme", async () => {
+  await theme("toypora-night");
+  await openNote("contrast.md");
+  await expect(rich().getByRole("link", { name: "A reference" })).toHaveCSS("text-decoration-line", "underline");
+  await page.evaluate(() => document.documentElement.classList.add("plugin-dark"));
+  await expect(page.locator("html")).toHaveCSS("filter", "none");
+  await application.evaluate(({ Menu, BrowserWindow }) => { const window = BrowserWindow.getAllWindows()[0]; Menu.getApplicationMenu().getMenuItemById("keyboard-modifiers").click({}, window, window.webContents); });
+  await expect(page.locator("[data-modifier]").first()).toBeVisible();
+  await expect(page.locator("[data-modifier] .user-guide-open")).toHaveCount(0);
+});
+
+test("ES sync setup speaks the person's language and warns what the first upload takes", async () => {
+  const spanish = createTranslator("es");
+  execFileSync("git", ["init", "-q"], { cwd: folder });
+  await page.locator(`.quick-actions [role="group"][aria-label="${spanish("Sync")}"] button`).first().click();
+  const dialog = page.getByRole("dialog", { name: spanish("Sync"), exact: true });
+  await expect(dialog).toContainText(spanish("The first sync uploads every file in this folder to the remote."));
+  await dialog.getByLabel(spanish("HTTPS git remote"), { exact: true }).fill("git@example.invalid:me/notes.git");
+  await dialog.getByRole("button", { name: spanish("Save remote"), exact: true }).click();
+  await expect(dialog.getByRole("alert").filter({ hasText: spanish("Use the repository address that starts with https://.") })).toBeVisible();
+  await dialog.getByLabel(spanish("HTTPS git remote"), { exact: true }).fill("https://example.invalid/me/notes.git");
+  await dialog.getByRole("button", { name: spanish("Save remote"), exact: true }).click();
+  await expect(dialog).toContainText(spanish("Remote saved."));
 });
