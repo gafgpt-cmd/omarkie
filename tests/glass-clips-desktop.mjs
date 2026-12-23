@@ -193,6 +193,16 @@ try {
   await expect(sheet).toBeVisible();
   await expect(sheet).toHaveAttribute("data-paper", "grid");
   await sheet.locator("[data-sheet-text]").fill("Extra: interval 10 m.");
+  // Text past the page's limit is neither cut nor lost: it stays, says why, survives a restart of the page, and
+  // saves once shortened.
+  const long = "x".repeat(20_001);
+  await sheet.locator("[data-sheet-text]").fill(long);
+  await sheet.locator("[data-sheet-text]").blur();
+  await expect(sheet.getByRole("alert")).toContainText("Too long to save");
+  await page.reload();
+  await expect(sheet.locator("[data-sheet-text]")).toHaveValue(long, { timeout: 30_000 });
+  await sheet.locator("[data-sheet-text]").fill("Extra: interval 10 m.");
+  await expect(sheet.getByRole("alert")).toHaveCount(0);
   await sheet.locator("[data-sheet-ink-toggle]").click();
   const inkBox = await sheet.locator(".glass-sheet-ink").boundingBox();
   assert.ok(inkBox);

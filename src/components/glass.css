@@ -1115,6 +1115,9 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 .glass-sheet-ink-toggle { position: absolute; right: 5px; bottom: 5px; opacity: 0.55; }
 .glass-sheet-ink-toggle[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--accent, #326eaa) 16%, transparent); color: var(--accent, #326eaa); }
 .glass-sheet-note-path { position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 44px); overflow: hidden; color: var(--muted, #777); font: 10px/1.2 var(--interface-font, system-ui, sans-serif); text-overflow: ellipsis; white-space: nowrap; }
+.glass-sheet-text:has(~ .glass-sheet-over) { height: calc(100% - 78px); }
+.glass-sheet-over { position: absolute; z-index: 1; left: 8px; right: 30px; bottom: 4px; max-height: 66px; margin: 0; overflow-y: auto; color: var(--error, #b3261e); font: 11px/1.3 var(--interface-font, system-ui, sans-serif); }
+.glass-sheet-over ~ .glass-sheet-note-path { display: none; }
 .glass-sheet-grip { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, color-mix(in srgb, var(--ink, #333) 18%, transparent) 55% 62%, transparent 62% 72%, color-mix(in srgb, var(--ink, #333) 18%, transparent) 72%); }
 .glass-sheet-grip-bottom { right: 14px; width: 18px; height: 8px; cursor: ns-resize; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink, #333) 22%, transparent) 0 2px, transparent 2px 4px); }
 
