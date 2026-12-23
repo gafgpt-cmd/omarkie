@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Excalidraw, exportToSvg, loadFromBlob } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { Loader2, Save, X } from "lucide-react";
+import { answered, boardsChanged, guardBoard } from "../board/leave";
+import { idle } from "../board/idle";
 import { host } from "../host";
 import { language, t } from "../i18n";
 import "./board.css";
@@ -40,12 +42,6 @@ async function sceneOfPicture(svg: string): Promise<Scene> {
 }
 const boardLanguages: Record<string, string> = { en: "en", es: "es-ES", ro: "ro-RO", zh: "zh-CN" };
 
-// Nothing for Escape to undo inside the board: the selection tool with nothing picked, typed, cropped or open.
-const idle = (state: Record<string, unknown>) =>
-  ((state.activeTool as { type?: string } | undefined)?.type ?? "selection") === "selection"
-  && !Object.values((state.selectedElementIds as Record<string, boolean> | undefined) ?? {}).some(Boolean)
-  && ["editingTextElement", "newElement", "croppingElementId", "openMenu", "openPopup", "openDialog", "openSidebar", "contextMenu", "editingGroupId", "activeEmbeddable"].every(key => !state[key]);
-
 export default function BoardView({ note, magnet, name, close }: { note: string; magnet: string; name: string; close(): void }) {
   const [scene, setScene] = useState<Scene | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "saving" | "saved" | "error">("loading");
@@ -60,6 +56,9 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
   const persisted = useRef("");
   const canvasHost = useRef<HTMLDivElement>(null);
   const boardState = useRef<Record<string, unknown>>({});
+  const failed = useRef(false);
+  const leaving = useRef<Promise<boolean> | null>(null);
+  const [held, setHeld] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.add("board-open");
@@ -97,34 +96,49 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
     const payload = latest.current;
     dirty.current = false;
     setStatus("saving");
-    let failed = false;
     const job = pictureOf(payload).catch(() => undefined).then(svg => host.glass!({ action: "board", mode: "save", note, magnet, scene: payload, ...(svg ? { svg } : {}) })).then(() => {
+      failed.current = false;
       if (closed.current) return;
       setStatus(dirty.current ? "ready" : "saved");
       setError("");
+      setHeld(false);
     }).catch(error => {
-      failed = true;
+      failed.current = true;
       dirty.current = true;
       if (!closed.current) { setStatus("error"); setError((error as Error).message); }
-    }).finally(() => { saving.current = null; });
+    }).finally(() => { saving.current = null; boardsChanged(); });
     saving.current = job;
     await job;
     // Only edits made during a save that worked follow it at once: a failed save waits for the next edit or for closing.
-    if (dirty.current && !failed && !closed.current) await save();
+    if (dirty.current && !failed.current && !closed.current) await save();
   }, [note, magnet]);
 
   const schedule = useCallback(() => {
     dirty.current = true;
+    boardsChanged();
     if (timer.current) return;
     timer.current = setTimeout(() => { timer.current = undefined; void save(); }, 700);
   }, [save]);
 
-  const dismiss = useCallback(() => {
-    closed.current = true;
+  const leave = useCallback(() => leaving.current ??= (async () => {
     clearTimeout(timer.current);
-    if (dirty.current) void save();
+    timer.current = undefined;
+    const stuck = failed.current;
+    if (saving.current) await answered(saving.current);
+    if (dirty.current && !saving.current) await answered(save());
+    if (!dirty.current && !saving.current) return true;
+    if (stuck) return window.confirm(t("Close and discard your unsaved board edits?"));
+    failed.current = true;
+    setHeld(true);
+    return false;
+  })().finally(() => { leaving.current = null; }), [save]);
+  useEffect(() => guardBoard({ unsaved: () => dirty.current || !!saving.current, leave }), [leave]);
+
+  const dismiss = useCallback(async () => {
+    if (!await leave() || closed.current) return;
+    closed.current = true;
     close();
-  }, [close, save]);
+  }, [close, leave]);
 
   // Decided before Excalidraw sees the key: afterwards its state is already the one the key left behind.
   useEffect(() => {
@@ -134,7 +148,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
       if (document.querySelector(".help-pop, .excalidraw .Modal, .excalidraw-modal-container .Modal, [data-radix-popper-content-wrapper], .excalidraw .dropdown-menu")) return;
       event.preventDefault();
       event.stopPropagation();
-      dismiss();
+      void dismiss();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -171,10 +185,11 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
           {status === "saved" && <Save size={14} />}
           <span>{status === "loading" ? t("Loading board…") : status === "saving" ? t("Saving…") : status === "error" ? t("Not saved") : t("Saved locally")}</span>
         </div>
-        <button type="button" className="board-close" aria-label={t("Close board")} onClick={dismiss}><X size={18} /></button>
+        <button type="button" className="board-close" aria-label={t("Close board")} onClick={() => void dismiss()}><X size={18} /></button>
       </header>
       {warning && <p className="board-warning" role="alert">{warning}</p>}
       {error && <p className="board-warning" role="alert">{error}</p>}
+      {held && <p className="board-warning" role="alert" data-board-held>{t("Your board changes are not saved yet. Close again to discard them.")}</p>}
       <div className="board-canvas" ref={canvasHost}>
         {!initial && status !== "error" && <div className="board-loading" role="status"><Loader2 size={22} className="board-spin" />{t("Loading board…")}</div>}
         {initial && <Excalidraw initialData={initial as never} theme={appearance} langCode={boardLanguages[language]}

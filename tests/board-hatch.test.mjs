@@ -71,3 +71,20 @@ test("OM-154: re-opening after a typo fix updates the same card in place and kee
   assert.equal(canvasNodes(third.canvas).length, 3);
   assert.equal(canvasEdges(third.canvas).length, 1);
 });
+
+test("a paragraph changed in the note never overwrites a card rewritten on the board", () => {
+  const heading = { line: 1, kind: "heading", source: "# Ward Guide" };
+  const layout = source => layoutExplode([heading, { line: 3, kind: "text", source }], [], "kind");
+  const first = explodeToCanvas(layout("Give furosemide."), "ward.md");
+  const mine = "My own summary: watch the potassium.";
+  const edited = { ...first.canvas, nodes: canvasNodes(first.canvas).map(node => node.id === first.focusMap["p:3"] ? { ...node, text: mine } : node) };
+  const second = explodeToCanvas(layout("Give torasemide."), "ward.md", edited);
+  const card = canvasNodes(second.canvas).find(node => node.id === first.focusMap["p:3"]);
+  assert.equal(card.text, mine);
+  const added = canvasNodes(second.canvas).find(node => node.id === second.focusMap["p:3"]);
+  assert.equal(added.text, "Give torasemide.");
+  assert.ok(added.y >= card.y + card.height, "the new card does not cover the rewritten one");
+  const third = explodeToCanvas(layout("Give bumetanide."), "ward.md", second.canvas);
+  assert.equal(canvasNodes(third.canvas).length, 3);
+  assert.equal(third.focusMap["p:3"], second.focusMap["p:3"]);
+});

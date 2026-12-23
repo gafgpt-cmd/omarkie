@@ -8,6 +8,8 @@ import {
 import "@xyflow/react/dist/style.css";
 import { ArrowUpRight, BookOpen, Eye, EyeOff, ExternalLink, FileText, Footprints, GitFork, Group, Image as ImageIcon, Link2, ListTree, Loader2, Network, PenLine, Pin, Play, Printer, Redo2, Save, Scale, Search, Shapes, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
 import { boardChangedEvent, cardWords, pinInNote, playInNote } from "../board/note-board";
+import { answered, boardsChanged, guardBoard } from "../board/leave";
+import type { SketchHandle } from "./SketchCard";
 import { formatTime } from "../glass/timeline-model";
 import {
   addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
@@ -474,7 +476,11 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
   const fresh = useRef<string | null>(null);
   const drag = useRef<{ start: Map<string, { x: number; y: number }>; followers: Map<string, string[]> } | null>(null);
   const resizing = useRef(false);
-  const saving = useRef(false), queued = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const saving = useRef<Promise<void> | null>(null), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const failed = useRef(false), leaving = useRef<Promise<boolean> | null>(null), inking = useRef<Promise<void> | null>(null);
+  const sketchHandle = useRef<SketchHandle | null>(null);
+  // Set when leaving was refused: the changes are still only here.
+  const [held, setHeld] = useState(false);
   const conflictRef = useRef(false);
   useLayoutEffect(() => { conflictRef.current = conflict; }, [conflict]);
   const closed = useRef(false);
@@ -572,27 +578,28 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
 
   const save = useCallback(async function saveBoard() {
     clearTimeout(timer.current); timer.current = undefined;
+    while (saving.current) await saving.current;
     if (readOnly || conflictRef.current) return;
-    if (saving.current) { queued.current = true; return; }
     const target = historyRef.current.canvas;
     if (target === saved.current) { setStatus("saved"); return; }
-    saving.current = true;
+    failed.current = false;
     setStatus("saving");
-    try {
-      const result = await host.canvas!({ action: "save", ...where, file: metaRef.current.file, text: serializeCanvas(target), base: metaRef.current.hash });
-      saved.current = target;
-      metaRef.current = { ...metaRef.current, hash: result.hash };
-      if (initial.note && metaRef.current.file === initial.file) window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note: initial.note } }));
-      if (!closed.current) { setLastSaved(target); setMeta(metaRef.current); setError(""); setStatus(historyRef.current.canvas === target ? "saved" : "ready"); }
-    } catch (failure) {
-      if (closed.current) return;
-      if ((failure as { code?: string }).code === "EXTERNAL_CHANGE") setConflict(true);
-      else setError(errorText(failure));
-      setStatus("error");
-    } finally {
-      saving.current = false;
-      if (queued.current) { queued.current = false; void saveBoard(); }
-    }
+    const job = (async () => {
+      try {
+        const result = await host.canvas!({ action: "save", ...where, file: metaRef.current.file, text: serializeCanvas(target), base: metaRef.current.hash });
+        saved.current = target;
+        metaRef.current = { ...metaRef.current, hash: result.hash };
+        if (initial.note && metaRef.current.file === initial.file) window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note: initial.note } }));
+        if (!closed.current) { setLastSaved(target); setMeta(metaRef.current); setError(""); setHeld(false); setStatus(historyRef.current.canvas === target ? "saved" : "ready"); }
+      } catch (failure) {
+        failed.current = true;
+        if ((failure as { code?: string }).code === "EXTERNAL_CHANGE") { conflictRef.current = true; setConflict(true); }
+        else setError(errorText(failure));
+        setStatus("error");
+      }
+    })().finally(() => { saving.current = null; });
+    saving.current = job;
+    await job;
   }, [readOnly, where, initial.note, initial.file]);
 
   const schedule = useCallback(() => {
@@ -684,6 +691,8 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
     setIssues(next.issues);
     metaRef.current = { file: board.file, name: board.name, hash: board.hash };
     setMeta(metaRef.current);
+    failed.current = false;
+    setHeld(false);
     setConflict(false);
     setStatus("saved");
   }, []);
@@ -730,19 +739,35 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
       metaRef.current = { file: copy.file, name: copy.name, hash: result.hash };
       setMeta(metaRef.current);
       if (!initial.home) localStorage.setItem(lastBoardKey(vault), copy.file);
+      failed.current = false;
+      setHeld(false);
       setConflict(false);
       setStatus("saved");
       setNotice(t("Saved your edits as {{name}}.", { name: copy.name }));
     } catch (failure) { setError(errorText(failure)); }
   };
 
-  const dismiss = useCallback(() => {
-    if (conflictRef.current && dirty() && !window.confirm(t("Close and discard your unsaved board edits?"))) return false;
-    if (timer.current || (dirty() && !conflictRef.current)) void save();
+  // Commits the open text box, finishes a sketch and writes the board. False keeps the board on screen; once a save
+  // has failed, the next try asks whether to discard.
+  const leave = useCallback(() => leaving.current ??= (async () => {
+    for (const field of shell.current?.querySelectorAll<HTMLElement>(".canvas-editor") ?? []) { field.focus(); field.blur(); }
+    if (sketchHandle.current && !await sketchHandle.current.flush()) return false;
+    await inking.current;
+    const stuck = conflictRef.current || failed.current;
+    const flush = async () => { do await save(); while (!conflictRef.current && !failed.current && dirty()); };
+    if (!readOnly && !await answered(flush())) failed.current = true;
+    if (readOnly || !dirty()) return true;
+    if (stuck) return window.confirm(t("Close and discard your unsaved board edits?"));
+    setHeld(true);
+    return false;
+  })().finally(() => { leaving.current = null; }), [readOnly, save]);
+  const dismiss = useCallback(async () => {
+    if (!await leave() || closed.current) return false;
     closed.current = true;
     close();
     return true;
-  }, [close, save]);
+  }, [close, leave]);
+  const leaveFor = useCallback((then: () => void) => void dismiss().then(ok => { if (ok) then(); }), [dismiss]);
 
   const savedViewport = useMemo(() => {
     try {
@@ -869,6 +894,11 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
     labelingRef.current = { id, x: clientX - box.left, y: clientY - box.top };
     setLabeling(labelingRef.current);
   }, []);
+  useEffect(() => guardBoard({
+    unsaved: () => !readOnly && (dirty() || !!inking.current || !!editing || !!labeling || !!sketch),
+    leave,
+  }), [leave, readOnly, editing, labeling, sketch]);
+  useEffect(boardsChanged, [history.canvas, lastSaved]);
   // Enter or Escape ends the edit once; the blur that follows finds nothing left to finish.
   const finishLabel = (text: string | null) => {
     const target = labelingRef.current;
@@ -930,28 +960,34 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
   }, [place, where]);
 
   // A stroke is saved as its own small SVG beside the board and drawn as a file card where the pen went.
-  const saveInk = useCallback(async (points: number[][], arrow: boolean) => {
+  const saveInk = useCallback((points: number[][], arrow: boolean) => {
     const shape = inkSvg(points, { arrow, size: 4 });
     if (!shape) return;
-    try {
-      const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: arrow ? "arrow" : "ink", extension: "svg", text: shape.svg });
-      place((id, spot) => ({ id, type: "file", file: saved.file, [kindKey]: "ink", ...spot }), { width: shape.width, height: shape.height }, { x: shape.x, y: shape.y }, true);
-    } catch (failure) { setNotice(errorText(failure)); }
+    const before = inking.current;
+    inking.current = (async () => {
+      await before;
+      try {
+        const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: arrow ? "arrow" : "ink", extension: "svg", text: shape.svg });
+        place((id, spot) => ({ id, type: "file", file: saved.file, [kindKey]: "ink", ...spot }), { width: shape.width, height: shape.height }, { x: shape.x, y: shape.y }, true);
+      } catch (failure) { setNotice(errorText(failure)); }
+    })();
+    boardsChanged();
   }, [place, where]);
 
+  // The sketch stays open until its picture is on disk; a failure is shown inside it.
   const saveSketch = useCallback(async (svg: string) => {
     const target = sketch;
-    setSketch(null);
-    shell.current?.focus({ preventScroll: true });
     if (!target) return;
     const node = target.id ? canvasNodes(historyRef.current.canvas).find(item => item.id === target.id) : undefined;
-    try {
-      const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: "sketch", extension: "svg", text: svg, ...(node ? { replace: String(node.file) } : {}) });
-      if (node) { loadPictures([saved.file], true); return; }
+    const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: "sketch", extension: "svg", text: svg, ...(node ? { replace: String(node.file) } : {}) });
+    if (node) loadPictures([saved.file], true);
+    else {
       const size = /viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/.exec(svg);
       const width = Math.min(600, Math.max(120, Math.round(Number(size?.[1]) || 320))), height = Math.min(600, Math.max(80, Math.round(Number(size?.[2]) || 240)));
       place((id, spot) => ({ id, type: "file", file: saved.file, [kindKey]: "sketch", ...spot }), { width, height });
-    } catch (failure) { setNotice(errorText(failure)); }
+    }
+    setSketch(null);
+    shell.current?.focus({ preventScroll: true });
   }, [loadPictures, place, sketch, where]);
 
   const editSketch = useCallback((id: string) => {
@@ -1065,38 +1101,37 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
       const text = notes[file]?.text;
       const found = text === undefined ? null : locateSubpath(text, subpath);
       if (subpath && !found) { setNotice(t("Heading not found in note")); return; }
-      if (!dismiss()) return;
-      openNote(file, (found?.start ?? 0) + 1);
+      leaveFor(() => openNote(file, (found?.start ?? 0) + 1));
     },
-    openStudySource: file => { if (dismiss()) openNote(file, 1); },
+    openStudySource: file => leaveFor(() => openNote(file, 1)),
     openSource: node => {
       const source = clipSource(node);
       if (!source) return;
       const text = notes[source.file]?.text;
       const line = text === undefined ? null : quoteLine(text, source);
       if (line === null) { setNotice(t("The source passage moved or changed. The snapshot is kept as clipped.")); return; }
-      if (!dismiss()) return;
-      openNote(source.file, line);
+      leaveFor(() => openNote(source.file, line));
     },
     openLink: node => {
       const link = cardLink(node);
-      if (!link || !dismiss()) return;
-      openNote(link.file, link.line, goneNow.has(node.id) ? undefined : link.id);
+      if (link) leaveFor(() => openNote(link.file, link.line, goneNow.has(node.id) ? undefined : link.id));
     },
     playLink: node => {
       const link = cardLink(node);
-      if (!link?.timeline || link.time === undefined || !dismiss()) return;
-      openNote(link.file, link.line);
-      playInNote({ note: link.file, timeline: link.timeline, time: link.time });
+      if (link?.timeline && link.time !== undefined) leaveFor(() => {
+        openNote(link.file, link.line);
+        playInNote({ note: link.file, timeline: link.timeline!, time: link.time! });
+      });
     },
     pinLink: node => {
       const link = cardLink(node);
-      if (!link || !dismiss()) return;
-      openNote(link.file, link.line);
-      pinInNote({ note: link.file, line: link.line, text: cardWords({ node, link }), board: meta.file, card: node.id });
+      if (link) leaveFor(() => {
+        openNote(link.file, link.line);
+        pinInNote({ note: link.file, line: link.line, text: cardWords({ node, link }), board: meta.file, card: node.id });
+      });
     },
     gone: goneNow,
-  }), [readOnly, editing, notes, commit, dismiss, openNote, schedule, goneNow, pictures, editSketch, togglePin, ledgerOpen, unsourced, meta.file]);
+  }), [readOnly, editing, notes, commit, leaveFor, openNote, schedule, goneNow, pictures, editSketch, togglePin, ledgerOpen, unsourced, meta.file]);
 
   const clipText = useMemo(() => {
     const byId = new Map(canvasNodes(canvas).map(node => [node.id, node]));
@@ -1120,7 +1155,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
   };
 
   const onKeyDown = (event: ReactKeyboardEvent) => {
-    if (editable(event.target)) return;
+    if (editable(event.target) || sketch) return;
     const mod = event.metaKey || event.ctrlKey, key = event.key.toLowerCase(), plain = !mod && !event.altKey;
     if (mod && key === "f") { event.preventDefault(); search.current?.focus(); search.current?.select(); }
     else if (plain && key === "p" && !readOnly && selection.current.length) { event.preventDefault(); togglePin(); }
@@ -1201,6 +1236,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
         <button type="button" onClick={() => void saveCopy()}>{t("Save mine as a copy")}</button>
       </div>}
       {error && <p className="board-warning" role="alert">{error}</p>}
+      {held && <p className="board-warning" role="alert" data-board-held>{t("Your board changes are not saved yet. Close again to discard them.")}</p>}
       {notice && <p className="canvas-notice" role="status" onAnimationEnd={() => setNotice("")}>{notice}</p>}
       <Cards.Provider value={cards}>
         <div className="board-canvas canvas-flow">
@@ -1211,7 +1247,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
             onEdgeDoubleClick={(event, edge) => { if (!readOnly) labelEdge(edge.id, event.clientX, event.clientY); }} onConnectEnd={onConnectEnd}
             onSelectionChange={onSelectionChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete} isValidConnection={connection => connection.source !== connection.target}
             connectionMode={ConnectionMode.Loose} snapToGrid snapGrid={[canvasLimits.grid, canvasLimits.grid]} elevateNodesOnSelect={false} elevateEdgesOnSelect
-            nodesDraggable={!readOnly} nodesConnectable={!readOnly} edgesReconnectable={false} deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
+            nodesDraggable={!readOnly} nodesConnectable={!readOnly} edgesReconnectable={false} deleteKeyCode={readOnly || sketch ? null : ["Backspace", "Delete"]}
             multiSelectionKeyCode={["Shift", "Meta", "Control"]} zoomOnDoubleClick={false} minZoom={0.1} maxZoom={4}
             defaultViewport={focusTarget ? undefined : savedViewport} fitView={!!focusTarget || (!savedViewport && !!canvasNodes(opening.history.canvas).length)}
             fitViewOptions={{ padding: fitPadding, maxZoom: 1, ...(focusTarget ? { nodes: [{ id: focusTarget }], duration: 240 } : {}) }}
@@ -1271,7 +1307,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
               </span>}
             </Panel>}
           </ReactFlow>
-          {drawing && <InkOverlay arrow={drawing === "arrow"} toFlow={point => flow.screenToFlowPosition(point)} done={(points, arrow) => void saveInk(points, arrow)} />}
+          {drawing && <InkOverlay arrow={drawing === "arrow"} toFlow={point => flow.screenToFlowPosition(point)} done={saveInk} />}
           {nodes.length === 0 && !readOnly && <div className="canvas-empty" data-canvas-empty>
             <div className="canvas-empty-card">
               <strong>{t("Blank canvas board")}</strong>
@@ -1313,7 +1349,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
           : <p className="board-hint">{t("Every claim card cites a source.")}</p>}
       </aside>}
       {sketch && <Suspense fallback={<div className="canvas-sketch" role="status"><Loader2 size={22} className="board-spin" /></div>}>
-        <SketchCard svg={sketch.svg} done={svg => void saveSketch(svg)} cancel={() => { setSketch(null); shell.current?.focus({ preventScroll: true }); }} />
+        <SketchCard svg={sketch.svg} handle={sketchHandle} done={saveSketch} cancel={() => { setSketch(null); shell.current?.focus({ preventScroll: true }); }} />
       </Suspense>}
       {preview !== null && <div className="canvas-preview" role="dialog" aria-modal="true" aria-label={t("Context sent to Tutor")}>
         <h3>{t("Context sent to Tutor")}</h3>
@@ -1321,7 +1357,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
         <pre>{preview}</pre>
         <div className="canvas-preview-actions">
           <button type="button" onClick={() => setPreview(null)}>{t("Cancel")}</button>
-          <button type="button" className="canvas-primary" autoFocus onClick={() => { const text = preview; if (!dismiss()) return; setPreview(null); askTutor?.(text); }}>{t("Open in Tutor")}</button>
+          <button type="button" className="canvas-primary" autoFocus onClick={() => { const text = preview; leaveFor(() => { setPreview(null); askTutor?.(text); }); }}>{t("Open in Tutor")}</button>
         </div>
       </div>}
     </section>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
@@ -420,5 +420,144 @@ await run("en", async ({ page, L, dialog, node, disk, pickMapa, display, vault }
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
+});
+// Nothing typed on a board is lost, whichever way the board is left.
+await run("en", async ({ app, page, L, dialog, disk, pickMapa, vault, boardPath }) => {
+  const rail = page.getByRole("button", { name: "Canvas", exact: true });
+  const editor = dialog.getByRole("textbox", { name: L("Card text") });
+  const close = dialog.getByRole("button", { name: L("Close board"), exact: true });
+  const has = async text => (await disk()).nodes.some(item => item.text === text);
+  // A card left in its open text box: nothing has committed or saved it yet.
+  const type = async text => {
+    await dialog.getByRole("button", { name: L("Text card"), exact: true }).click();
+    await editor.fill(text);
+  };
+  // Electron draws window.confirm itself, out of the test's reach: stand in for it and record what was asked.
+  await page.evaluate(() => { window.asked = []; window.answer = false; window.confirm = message => { window.asked.push(message); return window.answer; }; });
+  const asked = () => page.evaluate(() => window.asked);
+  const answer = value => page.evaluate(next => { window.answer = next; }, value);
+
+  await rail.click();
+  await pickMapa();
+
+  // A drawn sketch is only dropped after asking, and Escape never takes the board with it.
+  await dialog.locator('[data-board-tool="sketch"]').click();
+  const sketch = page.getByRole("dialog", { name: L("Sketch card"), exact: true });
+  await expect(sketch.locator(".excalidraw canvas").first()).toBeVisible({ timeout: 20_000 });
+  const area = await sketch.locator(".canvas-sketch-area").boundingBox();
+  await sketch.getByRole("radio", { name: "Rectangle" }).check({ force: true });
+  await page.mouse.move(area.x + area.width * 0.4, area.y + area.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width * 0.6, area.y + area.height * 0.6, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => { await page.keyboard.press("Escape"); return (await asked()).length; }).toBe(1);
+  assert.equal((await asked())[0], L("Discard this sketch?"));
+  await expect(sketch).toBeVisible();
+  await answer(true);
+  await sketch.getByRole("button", { name: L("Cancel"), exact: true }).click();
+  await expect(sketch).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+
+  // The first save refused is the one closing makes: the board stays and says why, and only the next close asks.
+  // A new card saves by itself; what is then typed into it is not written until the board is left.
+  const held = dialog.locator("[data-board-held]");
+  const count = async () => (await asked()).length;
+  const boardFolder = path.dirname(boardPath);
+  const refusedOnClose = async (text, disturb) => {
+    const cards = (await disk()).nodes.length;
+    await dialog.getByRole("button", { name: L("Text card"), exact: true }).click();
+    await expect.poll(async () => (await disk()).nodes.length).toBe(cards + 1);
+    await editor.fill(text);
+    await disturb();
+    await answer(false);
+    const before = await count();
+    await close.click();
+    await expect(held).toHaveText(L("Your board changes are not saved yet. Close again to discard them."));
+    assert.equal(await count(), before);
+    await close.click();
+    await expect.poll(count).toBe(before + 1);
+    await expect(dialog).toBeVisible();
+    return before;
+  };
+
+  // The board file renamed, then changed, by someone else.
+  for (const [text, disturb] of [
+    ["Renamed away", () => rename(boardPath, `${boardPath}.moved`)],
+    ["Changed outside", async () => writeFile(boardPath, `${JSON.stringify({ ...await disk(), edges: [] }, null, "\t")}\n`)],
+  ]) {
+    const before = await refusedOnClose(text, disturb);
+    await expect(dialog.locator(".canvas-conflict")).toBeVisible();
+    await answer(true);
+    await close.click();
+    await expect(dialog).toBeHidden();
+    assert.equal(await count(), before + 2);
+    if (text === "Renamed away") await rename(`${boardPath}.moved`, boardPath);
+    await rail.click();
+    await expect(dialog).toBeVisible();
+  }
+
+  // A disk that refuses the write; once it can write again, closing saves without asking.
+  try {
+    const before = await refusedOnClose("Refused by the disk", () => chmod(boardFolder, 0o500));
+    await chmod(boardFolder, 0o700);
+    await close.click();
+    await expect(dialog).toBeHidden();
+    assert.equal(await count(), before + 1);
+    assert.equal(await has("Refused by the disk"), true);
+
+    // A save that had already failed by itself: the first close asks at once, and refusing keeps the board.
+    await rail.click();
+    await expect(dialog).toBeVisible();
+    await chmod(boardFolder, 0o500);
+    await answer(false);
+    await dialog.getByRole("button", { name: L("Text card"), exact: true }).click();
+    await expect(dialog.locator(".board-warning")).toContainText("EACCES");
+    await editor.fill("Typed after the refusal");
+    await close.click();
+    await expect.poll(count).toBe(before + 2);
+    await expect(dialog).toBeVisible();
+    await expect(held).toHaveCount(0);
+  } finally { await chmod(boardFolder, 0o700); }
+  await close.click();
+  await expect(dialog).toBeHidden();
+
+  // Closing the side tile writes the card being typed first.
+  const side = page.locator("aside[data-side-tile]");
+  await expect.poll(async () => {
+    if (await side.getAttribute("data-side-tile", { timeout: 500 }).catch(() => null) !== "board") await page.keyboard.press("Control+Alt+s");
+    return side.getAttribute("data-side-tile", { timeout: 500 }).catch(() => null);
+  }).toBe("board");
+  // The side tile holds the note's own board.
+  const own = page.getByRole("dialog", { name: "Mòdul 3.canvas", exact: true });
+  await expect(own).toBeVisible();
+  await own.getByRole("button", { name: L("Text card"), exact: true }).click();
+  await own.getByRole("textbox", { name: L("Card text") }).fill("Typed in the side tile");
+  await side.getByRole("button", { name: L("Close side tile"), exact: true }).click();
+  await expect(side).toHaveCount(0);
+  await expect.poll(async () => JSON.parse(await readFile(path.join(vault, "Cursos", "Mòdul 3.canvas"), "utf8")).nodes.some(item => item.text === "Typed in the side tile")).toBe(true);
+
+  // Opening another folder writes it too.
+  const other = path.join(path.dirname(vault), "other");
+  await mkdir(other);
+  await app.evaluate(({ dialog: native }, folder) => { native.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, other);
+  await rail.click();
+  await expect(dialog).toBeVisible();
+  await type("Typed before the folder switch");
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "folder" }));
+  await expect.poll(() => has("Typed before the folder switch")).toBe(true);
+  await expect(dialog).toBeHidden();
+
+  // Quitting writes it before the window goes. A board of the folder now open.
+  const picker = page.getByRole("dialog", { name: "Canvas", exact: true });
+  await expect.poll(async () => { if (!await picker.isVisible()) await rail.click({ timeout: 1000 }).catch(() => {}); return picker.isVisible(); }).toBe(true);
+  await picker.getByRole("textbox", { name: L("New board name"), exact: true }).fill("Last");
+  await picker.getByRole("button", { name: L("New board"), exact: true }).click();
+  const last = page.getByRole("dialog", { name: "Last.canvas", exact: true });
+  await last.getByRole("button", { name: L("Text card"), exact: true }).click();
+  await last.getByRole("textbox", { name: L("Card text") }).fill("Typed just before quitting");
+  const gone = page.waitForEvent("close");
+  await app.evaluate(({ BrowserWindow }) => { setImmediate(() => BrowserWindow.getAllWindows()[0].close()); });
+  await gone;
+  assert.ok(JSON.parse(await readFile(path.join(other, "Last.canvas"), "utf8")).nodes.some(item => item.text === "Typed just before quitting"), "the card typed as the window closed is on disk");
 });
 console.log("PASS: canvas boards and Papercut clips stayed local in EN and ES");
