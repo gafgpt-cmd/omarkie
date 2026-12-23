@@ -20,7 +20,6 @@
   "Generate questions from this note: offline, saved as cards, then the Quiz starts. Undo removes them.": "从这篇笔记生成问题：离线生成并保存为卡片，然后开始提问。撤销会删除它们。",
   "No new questions: this note's questions are already cards.": "没有新问题：这篇笔记的问题都已是卡片。",
   "No questions found in this note. Add some text, a highlight or a Q:/A: line first.": "这篇笔记里没有找到问题。请先添加正文、高亮或 Q:/A: 行。",
-  "{{total}} questions made from this note.": "已从这篇笔记生成 {{total}} 个问题。",
   "Undo: remove the questions just made": "撤销：删除刚生成的问题",
   "Graded just now": "刚刚评分",
   "Make questions": "制作问题",

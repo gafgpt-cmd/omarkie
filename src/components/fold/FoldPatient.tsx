@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { patientDraft, patientHandoutHtml, type PatientSection } from "../../../shared/fold-patient.mjs";
 import type { DocumentUnit } from "../../../shared/fold-units.mjs";
 import { host } from "../../host";
+import { useKept } from "../../kept-drafts";
 import { language, t } from "../../i18n";
 
 const names = {
@@ -11,8 +12,11 @@ const names = {
 };
 const keys = Object.keys(names) as PatientSection[];
 
-export function FoldPatient({ content, units, close }: { content: string; units: readonly DocumentUnit[]; close(): void }) {
-  const [source, setSource] = useState(content), [draft, setDraft] = useState(() => patientDraft(units));
+export function FoldPatient({ memory, content, units, close }: { memory: string; content: string; units: readonly DocumentUnit[]; close(): void }) {
+  const [fresh, setFresh] = useState(() => ({ source: content, draft: patientDraft(units) }));
+  // Kept only once typed in: an untouched draft follows the note.
+  const [typed, setTyped] = useKept<typeof fresh | null>(`${memory}\nfold:patient`, null);
+  const { source, draft } = typed ?? fresh;
   const [showSource, setShowSource] = useState(false), [preview, setPreview] = useState(false), [reviewed, setReviewed] = useState(false);
   const [saving, setSaving] = useState(false), [error, setError] = useState(false), [saved, setSaved] = useState(false);
   const modal = useRef<HTMLDialogElement>(null), heading = useRef<HTMLElement>(null), busy = useRef(false);
@@ -54,7 +58,7 @@ export function FoldPatient({ content, units, close }: { content: string; units:
     <p id={introId} className="fold-patient-intro">{t("Local draft. Check the original, add missing instructions, and remove private details before sharing.")}</p>
     {stale ? <>
       <p role="alert">{t("The note changed. Rebuild the draft from the current note before sharing.")}</p>
-      <div className="exam-actions"><button type="button" onClick={() => { setDraft(patientDraft(units)); setSource(content); edit(); }}>{t("Replace draft from note")}</button></div>
+      <div className="exam-actions"><button type="button" onClick={() => { setFresh({ source: content, draft: patientDraft(units) }); setTyped(null); edit(); }}>{t("Replace draft from note")}</button></div>
     </> : preview ? <>
       <article className="fold-patient-sheet" aria-label={title}>
         <h2>{title}</h2>
@@ -79,7 +83,7 @@ export function FoldPatient({ content, units, close }: { content: string; units:
       <div className="fold-patient-fields">
         {keys.map(key => <label key={key} data-section={key}>{names[key]}
           <textarea rows={Math.min(5, Math.max(2, Math.ceil(draft[key].length / 80)))} dir="auto" value={draft[key]}
-            onChange={event => { const value = event.target.value; setDraft(previous => ({ ...previous, [key]: value })); }} />
+            onChange={event => { const value = event.target.value; setTyped(previous => ({ source, draft: { ...(previous?.draft ?? draft), [key]: value } })); }} />
         </label>)}
       </div>
       <div className="exam-actions fold-patient-actions">

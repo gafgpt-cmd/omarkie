@@ -20,7 +20,6 @@
   "Generate questions from this note: offline, saved as cards, then the Quiz starts. Undo removes them.": "Generate questions from this note: offline, saved as cards, then the Quiz starts. Undo removes them.",
   "No new questions: this note's questions are already cards.": "No new questions: this note's questions are already cards.",
   "No questions found in this note. Add some text, a highlight or a Q:/A: line first.": "No questions found in this note. Add some text, a highlight or a Q:/A: line first.",
-  "{{total}} questions made from this note.": "{{total}} questions made from this note.",
   "Undo: remove the questions just made": "Undo: remove the questions just made",
   "Graded just now": "Graded just now",
   "Make questions": "Make questions",

@@ -3,6 +3,7 @@ import { Mic, Square } from "lucide-react";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { speechText } from "../../editor/markdown";
 import { t } from "../../i18n";
+import { useKept } from "../../kept-drafts";
 import { teachBackSections, type TeachBackGrade } from "./recall";
 import { stopLabel } from "./stops";
 import { useFoldDictation } from "./useFoldDictation";
@@ -11,9 +12,10 @@ const answerLimit = 4000;
 // Display only: the grader gets the Markdown source.
 const plain = (text: string) => speechText(text) || text;
 
-export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; title: string }) {
+export function FoldTeachBack({ memory, ladder, title }: { memory: string; ladder: FoldDocumentLadder; title: string }) {
   const sections = useMemo(() => teachBackSections(ladder, title), [ladder, title]);
-  const [topic, setTopic] = useState(0), [answer, setAnswer] = useState("");
+  const [chosen, setTopic] = useKept(`${memory}\nfold:teach-topic`, 0), [answer, setAnswer] = useKept(`${memory}\nfold:teach`, "");
+  const topic = chosen < sections.length ? chosen : 0;
   const [result, setResult] = useState<TeachBackGrade>(), [error, setError] = useState(""), [checking, setChecking] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null), report = useRef<HTMLHeadingElement>(null), worker = useRef<Worker>(null);
   const voice = useFoldDictation(input, text => setAnswer(current => [current.trim(), text].filter(Boolean).join(" ").slice(0, answerLimit)), setError, true);

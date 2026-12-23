@@ -275,7 +275,7 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
                   aria-current={here(JSON.stringify([mapNote, sec.key]))} onClick={() => void jump({ note: mapNote!, section: sec.key }, JSON.stringify([mapNote, sec.key]), sec.text || t("Before the first heading"))}>
                   <span className="cockpit-mastery-dot" aria-hidden="true" />
                   <strong>{sec.text || t("Before the first heading")}</strong>
-                  <small>{sec.cards ? t("{{cards}} cards · {{days}}d", { cards: sec.cards, days: sec.stability }) : t("Unseen")}</small>
+                  <small>{sec.cards ? t("{{count}} cards · {{days}}d", { count: sec.cards, days: sec.stability }) : t("Unseen")}</small>
                 </button>
               </li>)}
             </ul>

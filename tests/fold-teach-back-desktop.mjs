@@ -151,6 +151,26 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
       await expect(recallOpen).toBeFocused();
       if (withVoice) await writeFile(failure, "ok");
     }
+    // Typed text survives leaving: Quick review, Escape and reopening, in Teach-back and in Memory fold.
+    const fold1 = page.getByRole("dialog", exact(t("Memory fold"))), answer = fold1.getByRole("textbox", exact(t("Your answer")));
+    const toTeachBack = () => fold1.getByRole("button", exact(t("Teach-back"))).press("Enter");
+    await memory.press("Enter");
+    await answer.fill("half an answer");
+    await page.keyboard.press("Escape");
+    await expect(fold1).toHaveCount(0);
+    await memory.press("Enter");
+    await expect(answer).toHaveValue("half an answer");
+    await toTeachBack();
+    await input.fill("half an explanation");
+    await button("Quick review").press("Enter");
+    await page.getByRole("dialog", exact(t("Quick review"))).getByRole("button", exact(t("Teach-back"))).press("Enter");
+    await expect(input).toHaveValue("half an explanation");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await memory.press("Enter");
+    await toTeachBack();
+    await expect(input).toHaveValue("half an explanation");
+    await page.keyboard.press("Escape");
     assert.equal(await readFile(file, "utf8"), source);
     assert.deepEqual(errors, []);
     console.log(`${language} Teach-back ${withVoice ? "microphone" : "keyboard without STT"}: pass`);

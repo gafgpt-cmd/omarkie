@@ -50,7 +50,8 @@ for (const [language, fixture] of Object.entries(cases)) {
       await expect(modal).toBeVisible();
       const top = (await modal.boundingBox()).y;
       const care = modal.getByRole("textbox", { name: t("Home care"), exact: true });
-      await expect(care).toHaveValue(fixture.care);
+      // The second pass reopens what the first one typed: closing the handout keeps it.
+      await expect(care).toHaveValue(scheme === "light" ? fixture.care : fixture.edit);
       await checkWork(page, `${language} ${scheme} handout draft`);
       if (language === "en" && scheme === "dark") {
         await page.evaluate(axe.source);

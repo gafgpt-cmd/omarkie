@@ -46,7 +46,7 @@ export function FoldExtras({ index, disabled, cut, toggleCut, growing, toggleGro
       aria-label={t("Export {{level}} as Marp slides", { level })}
       title={slidesReason ? tip(t("Export {{level}} as Marp slides", { level }), slidesReason) : `${t("Export {{level}} as Marp slides", { level })} · Enter`}
       onClick={() => { if (exportSlides && !exportSlides.disabled) exportSlides.run(); }}>
-      <Presentation size={15} aria-hidden="true" /><span>{t("Marp")}</span>
+      <Presentation size={15} aria-hidden="true" /><span>{t("Slides")}</span>
     </button>}
     {recall}
     {patient}

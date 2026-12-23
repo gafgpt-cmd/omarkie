@@ -121,12 +121,13 @@ try {
   await page.keyboard.press("4");
   await expect(reveal).toBeFocused();
   await expect(study).toContainText("Rated: 0 ·");
-  const firstGrade = study.getByRole("button", { name: "1 · Again", exact: true });
+  const goodGrade = study.getByRole("button", { name: "3 · Good", exact: true });
   await page.keyboard.press("Enter");
   await expect(study).toContainText(saved[0].back);
   await expect.poll(veil).toBe("none");
   // One queue: Test me grades the deck in FSRS, the queue Repaso and the cockpit count. Keys 1-4 grade; 0 and 5 do nothing.
-  await expect(firstGrade).toBeFocused();
+  // Space twice must not record "Again": after the reveal it lands on Good, as in the Review queue.
+  await expect(goodGrade).toBeFocused();
   for (const key of ["0", "5"]) await page.keyboard.press(key);
   await expect(study).toContainText("Rated: 0 ·");
   await page.keyboard.press("1");
@@ -195,6 +196,62 @@ try {
   await makeCards.click();
   await expect(answerBoxes).toHaveCount(2);
   assert.deepEqual(await draftAnswers(), ["radon", stickyAnswers[1]]);
+  // Typed text survives Escape, the panel's x and a tab switch; only Cancel or Save clears it.
+  await cards.getByRole("button", { name: "Cancel", exact: true }).click();
+  const typedQuestion = cards.getByRole("textbox", { name: "Question", exact: true });
+  await cards.getByRole("button", { name: "New card", exact: true }).click();
+  await typedQuestion.fill("A half-written question");
+  await page.keyboard.press("Escape");
+  await expect(cards).toHaveCount(0);
+  await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+  await expect(typedQuestion).toHaveValue("A half-written question");
+  await closeCards.click();
+  await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+  await expect(typedQuestion).toHaveValue("A half-written question");
+  await cards.getByRole("button", { name: "Cancel", exact: true }).click();
+  const first = cards.locator("[data-card-edit]").first();
+  await first.evaluate(button => button.closest("details").open = true);
+  await first.click();
+  await editForm.getByRole("textbox", { name: "Question", exact: true }).fill("A half-finished edit");
+  await cards.getByRole("button", { name: "Mimic exam", exact: true }).click();
+  const exam = cards.getByRole("textbox", { name: "Paste past exam questions", exact: true });
+  await exam.fill("1. A pasted exam question");
+  await exam.press("Escape");
+  await expect(cards).toHaveCount(0);
+  await openCards();
+  await expect(editForm.getByRole("textbox", { name: "Question", exact: true })).toHaveValue("A half-finished edit");
+  await expect(exam).toHaveValue("1. A pasted exam question");
+  await cards.locator(".mimic-exam-form").getByRole("button", { name: "Cancel", exact: true }).click();
+  await editForm.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  // Delete and Delete all can be undone, and the same cards come back.
+  const ids = () => cards.locator("[data-card-remove]").evaluateAll(buttons => buttons.map(button => button.dataset.cardRemove));
+  const before = await ids(), deleted = cards.locator("[data-study-removed]"), undo = cards.locator("[data-study-restore]");
+  const remove = cards.locator(`[data-card-remove="${before[0]}"]`);
+  await remove.evaluate(button => button.closest("details").open = true);
+  await remove.click();
+  await expect(deleted).toContainText("1 card deleted.");
+  await undo.click();
+  await expect(deleted).toHaveCount(0);
+  assert.deepEqual(await ids(), before);
+  const removeAll = cards.locator("[data-delete-all-cards]");
+  await removeAll.click();
+  await removeAll.click();
+  await expect(deleted).toContainText(`${before.length} cards deleted.`);
+  await expect(cards.locator("[data-card-remove]")).toHaveCount(0);
+  await undo.click();
+  await expect(cards.locator("[data-card-remove]")).toHaveCount(before.length);
+  assert.deepEqual(await ids(), before);
+
+  // A card scheduled by Recall is counted here, with the way to it.
+  await page.evaluate(async () => {
+    const reply = await window.desktop.glass({ action: "srs-card", note: "facts.md", magnet: "recall-fixture", front: "Which gas?", back: "helium", source: "estudio:recall" });
+    if (!reply.ok) throw new Error(reply.error);
+    window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+  });
+  await expect(cards.locator("[data-study-scheduled]")).toContainText("Plus 1 scheduled card from Incremental reading or Recall.");
+  await cards.getByRole("button", { name: "Open Review", exact: true }).click();
+  await expect(repaso).toBeVisible();
   assert.equal(await readFile(file, "utf8"), source);
   assert.deepEqual(errors, []);
   console.log("PASS: lazy flashcards, Study and Glass drafts, one FSRS queue, durable grades, unchanged Markdown");

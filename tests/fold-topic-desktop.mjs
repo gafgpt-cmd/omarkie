@@ -300,4 +300,33 @@ try {
   await shots(app, page, t, "es");
   assert.deepEqual(errors, []);
 } finally { await closeElectron(app); }
+// Opened straight at Topic, the covered page holds no place of its own: closing keeps the reader's.
+({ app, page, errors, t } = await launch("en"));
+try {
+  await learning(page, t);
+  const heading = rich(page).locator("h2").nth(3), top = () => heading.evaluate(node => node.getBoundingClientRect().top);
+  const leave = async target => {
+    await page.locator(target).first().focus();
+    await page.keyboard.press("Escape");
+    await expect(fold(page, t)).toBeHidden();
+  };
+  await openFold(page, t);
+  await stop(page, "5", "topic");
+  await leave(".fold-card");
+  await heading.evaluate(node => node.scrollIntoView());
+  const place = await top();
+  for (const lower of [false, true]) {
+    await rich(page).evaluate(node => node.focus({ preventScroll: true }));
+    await page.keyboard.press("Control+Shift+H");
+    await foldReady(page);
+    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "topic");
+    if (lower) {
+      await page.locator(".fold-card").first().focus();
+      await stop(page, "1", "full");
+    }
+    await leave(lower ? ".fold-document" : ".fold-card");
+    await expect.poll(async () => Math.abs(await top() - place), `closing ${lower ? "after picking Full" : "at Topic"} keeps the place`).toBeLessThan(80);
+  }
+  assert.deepEqual(errors, []);
+} finally { await closeElectron(app); }
 console.log("PASS: Topic cards and map from one model, arrow and tree keys, view toggle remembered, card and node open Key anchored, Ctrl+wheel and Esc, EN/ES baselines.");
