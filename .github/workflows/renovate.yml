@@ -19,9 +19,9 @@ concurrency:
 
 jobs:
   renovate:
-    # Only the project's self-hosted runner labelled `mutation` takes it: no hosted or paid fallback, so a run with that
-    # runner offline waits in the queue.
-    runs-on: [self-hosted, mutation]
+    # A literal GitHub-hosted image, free for a public repository, so a pass never waits behind mutation shards and the
+    # write token lives only on an ephemeral VM. Never a CI_ROUTE_* variable: its fallback can be a paid runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       # Push update branches and merge them.
