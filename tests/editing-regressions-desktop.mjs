@@ -103,6 +103,16 @@ await session(editing, async ({ rich, source, prose, cdp, mode, open }) => {
     assert.equal(await readFile(file, "utf8"), after);
   });
 
+  await check("source mode: a formatting key says it works in the normal view", async () => {
+    await open("source-format.md", "Audit text\n");
+    await mode("source");
+    await source.locator(".cm-line").first().click();
+    await page.keyboard.press(mod + "+B");
+    await expect(page.getByText("格式功能仅在普通视图中可用。")).toBeVisible();
+    await expect(source.locator(".cm-line").first()).toHaveText("Audit text");
+    await mode("rich");
+  });
+
   await check("rich mode: Code Block from the menu fences only the selected word", async () => {
     const before = "# Fence\n\nalpha beta gamma\n\nSecond paragraph stays prose.\n", file = await open("code-block.md", before);
     await mode("rich");
