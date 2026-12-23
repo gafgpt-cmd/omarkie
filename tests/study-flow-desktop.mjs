@@ -119,6 +119,46 @@ const steps = scope => scope.locator("[data-study-steps]").first();
   }
 }
 
+// An ordinary note with nothing marked: Make, Quiz, Grade and Review all work, in the note's own words.
+{
+  const { app, page, t, errors } = await launch("en", { "plain.md": "# Cells\n\nCells are the smallest living units.\n\n## Division\n\nOne cell splits into two equal cells.\n\n## Written\n\nQ: What splits?\nA: A cell.\n" });
+  try {
+    await expect(rich(page).getByRole("heading", { name: "Cells", exact: true })).toBeVisible();
+    await learning(page, t);
+    await page.locator("[data-study-open]:visible").first().press("Enter");
+    const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
+    const quiz = page.getByRole("complementary", { name: "Test me", exact: true });
+    // The one main button reads as a button, and each "?" stays a small circle.
+    const look = await cards.locator("[data-study-generate]").evaluate(button => {
+      const style = getComputedStyle(button);
+      return { filled: style.backgroundColor !== getComputedStyle(button.parentElement).backgroundColor, border: style.borderTopStyle, cursor: style.cursor };
+    });
+    assert.deepEqual(look, { filled: true, border: "solid", cursor: "pointer" });
+    const circles = await cards.locator(".dialog-actions .help-button").evaluateAll(buttons => buttons.map(button => [button.offsetWidth, button.offsetHeight]));
+    assert.deepEqual(circles, [[18, 18], [18, 18]]);
+    await cards.locator("[data-study-generate]").click();
+    await expect(quiz.locator("[data-study-made]")).toHaveAttribute("data-study-made", "3");
+    const answers = [];
+    for (let at = 0; at < 3; at++) {
+      await quiz.getByRole("button", { name: t("显示答案"), exact: true }).click();
+      answers.push(await quiz.locator(".recall-back p").innerText());
+      await quiz.locator(".recall-grades button").nth(2).click();
+    }
+    assert.deepEqual(answers.sort(), ["A cell.", "Cells are the smallest living units.", "One cell splits into two equal cells."]);
+    await expect(quiz.locator(".study-graded li")).toHaveCount(3);
+    await quiz.getByRole("button", { name: t("返回卡片"), exact: true }).click();
+    await cards.locator("[data-generate-questions]").click();
+    await expect(cards.getByRole("alert")).toHaveText("No new questions: this note's questions are already cards.");
+    // Nothing left to make: the page says so and offers no Save.
+    await cards.getByRole("button", { name: t("从高亮和笔记生成卡片"), exact: true }).click();
+    await expect(cards.getByText(t("没有可用的新高亮或页边笔记。"), { exact: true })).toBeVisible();
+    await expect(cards.locator(".flashcard-draft-actions button")).toHaveCount(1);
+    assert.deepEqual(errors, []);
+  } finally {
+    await closeElectron(app);
+  }
+}
+
 // Exam on an empty page says what it needs and makes it in one click: the Study panel opens and Make runs.
 {
   const { app, page, t, errors } = await launch("en", { "blank.md": "# Blank\n" });

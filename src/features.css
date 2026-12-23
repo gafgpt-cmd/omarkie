@@ -8,8 +8,8 @@
 .utility-dialog input:focus-visible,.utility-dialog select:focus-visible,.utility-dialog textarea:focus-visible,.utility-dialog button:focus-visible,.more-menu button:focus-visible,.statusbar button:focus-visible,.rich-search input:focus-visible,.cm-search :is(input,button):focus-visible,.workspace-field input:focus-visible,.canvas-picker input:focus-visible,.canvas-editor:focus-visible{outline:var(--focus-ring);outline-offset:2px}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
-.dialog-actions button,.payload-body :is(.primary-button,#payload-send-notice button){font:inherit;border:1px solid var(--border);border-radius:4px;padding:7px 18px;background:var(--paper);color:var(--ink);cursor:pointer}
-.dialog-actions .primary-button,.payload-body .primary-button:not(:disabled){border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.dialog-actions button:where(:not(.help-button)),.study-empty button,.payload-body :is(.primary-button,#payload-send-notice button){font:inherit;border:1px solid var(--border);border-radius:4px;padding:7px 18px;background:var(--paper);color:var(--ink);cursor:pointer}
+.dialog-actions .primary-button,.study-empty .primary-button,.payload-body .primary-button:not(:disabled){border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
 .payload-body .primary-button:disabled{color:var(--muted);cursor:default}
 .tree-folder{display:flex;align-items:center;gap:6px;width:100%;padding:7px 14px;color:var(--muted);font-size:13px;text-align:left}
 .tree-chevron-open{transform:rotate(90deg)}

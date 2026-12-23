@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
-  asCard, cardsPerNote, fallbackQuestion, freshImports, plainHighlights, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
+  asCard, cardsPerNote, fallbackQuestion, freshImports, sectionQuestion, plainHighlights, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
   type CardDraft, type ReviewSession,
 } from "../flashcards";
 import { stickyFromMagnet, type GlassMagnet } from "../glass/glass-model";
@@ -209,16 +209,21 @@ export default function Flashcards({ id, note, content, panel, close }: {
   }
 
   function generateOfflineQuestions() {
-    const produced = generateQuestions(content, { limit: cardsPerNote + cards.length, placeholder: t("[…]") });
+    const produced = generateQuestions(content, { limit: cardsPerNote + cards.length, placeholder: t("[…]"), ask: sectionQuestion });
     const { fresh } = freshImports(cards, produced.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
-    setImportNote(fresh.length ? t("Offline generator: {{total}} questions ready to review.", { total: fresh.length }) : "");
+    if (!fresh.length) throw new Error(cards.length ? t("No new questions: this note's questions are already cards.") : t("No questions found in this note. Add some text, a highlight or a Q:/A: line first."));
+    setImportNote(t("Offline generator: {{total}} questions ready to review.", { total: fresh.length }));
     setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
   }
 
   // One click from an empty note: offline questions are saved as cards and the Quiz opens on them. Undo removes the batch.
   async function quickStart() {
     if (!store) throw new Error(t("Study storage is not available here."));
-    const produced = generateQuestions(content, { limit: cardsPerNote + cards.length, placeholder: t("[…]") });
+    const inline = parseInlineCards(content);
+    // A written Q:/A: pair is asked as written, not blanked a second time.
+    const written = new Set(inline.flatMap(item => item.anchor.block.split("\n").map((_, at) => item.anchor.line + at)));
+    const produced = [...inline, ...generateQuestions(content, { limit: cardsPerNote + cards.length, placeholder: t("[…]"), ask: sectionQuestion })
+      .filter(question => !written.has(question.anchor.line))];
     const { fresh } = freshImports(cards, produced.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
     const picked = fresh.filter(draft => draft.front.trim() && draft.back.trim()).slice(0, Math.max(0, cardsPerNote - manualCards));
     if (!picked.length) throw new Error(t("No questions found in this note. Add some text, a highlight or a Q:/A: line first."));
@@ -249,7 +254,7 @@ export default function Flashcards({ id, note, content, panel, close }: {
 
   function buildMimicExam() {
     const remaining = Math.max(0, cardsPerNote - manualCards);
-    const { profile, questions } = mimicExam(content, pastExam, { limit: cardsPerNote + cards.length, placeholder: t("[…]") });
+    const { profile, questions } = mimicExam(content, pastExam, { limit: cardsPerNote + cards.length, placeholder: t("[…]"), ask: sectionQuestion });
     const target = profile.count > 0 ? Math.min(profile.count, remaining) : remaining;
     const { fresh } = freshImports(cards, questions.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
     const drafted = fresh.slice(0, target);
@@ -441,7 +446,7 @@ export default function Flashcards({ id, note, content, panel, close }: {
           </>}
         </fieldset>)}
         <div className="dialog-actions flashcard-draft-actions"><button type="button" disabled={busy} onClick={() => setDrafts(null)}>{t("取消")}</button>
-          <button type="submit" className="primary-button" disabled={busy || !selected.length || selected.some(draft => !draft.front.trim() || !draft.back.trim())}>{t("保存选中卡片")}</button></div>
+          {drafts.length > 0 && <button type="submit" className="primary-button" disabled={busy || !selected.length || selected.some(draft => !draft.front.trim() || !draft.back.trim())}>{t("保存选中卡片")}</button>}</div>
       </form> : !loading && entries && <>
         <p className="dialog-note">
           {t("本笔记卡片：{{total}} / {{limit}}", { total: manualCards, limit: cardsPerNote })}
