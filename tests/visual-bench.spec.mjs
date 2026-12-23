@@ -895,26 +895,39 @@ test("sketch", async ({}, info) => twice(info, async () => {
     await expect(canvas).toBeVisible();
     await expect(board.locator(".board-status")).toContainText(t("Saved locally"));
     await capture("surface");
+    // A click changes the selection, which saves 700 ms later: a picture waits until no save has run for longer than that.
+    const settled = () => page.evaluate(() => new Promise(resolve => {
+      let since = performance.now();
+      const look = setInterval(() => {
+        if (document.querySelector(".board-status .board-spin")) since = performance.now();
+        else if (performance.now() - since > 1200) { clearInterval(look); resolve(); }
+      }, 40);
+    }));
     await canvas.click();
     await page.keyboard.press("r");
     await expect(board.getByTestId("toolbar-rectangle")).toBeChecked();
+    await settled();
     await capture("rectangle-tool");
     await board.locator(".properties-trigger").first().click();
     await expect(board.locator(".color-picker-input").first()).toBeVisible();
+    await settled();
     await capture("stroke-picker");
     await page.keyboard.press("Escape");
     await canvas.click();
     await page.keyboard.press("t");
     await expect(board.getByTestId("toolbar-text")).toBeChecked();
+    await settled();
     await capture("text-tool");
     await board.getByTestId("font-family-show-fonts").click();
     await expect(board.getByTestId("font-family-show-fonts")).toHaveAttribute("aria-expanded", "true");
+    await settled();
     await capture("font-picker");
     await page.keyboard.press("Escape");
     await expect(board.locator('.App-menu_top .dropdown-menu-button[data-testid="main-menu-trigger"]')).toBeHidden();
     await page.keyboard.press("Escape");
     await page.keyboard.press("?");
     await expect(page.locator(".HelpDialog")).toBeVisible();
+    await settled();
     await capture("help");
     await page.keyboard.press("Escape");
     await page.getByRole("button", exact(t("Close board"))).click();
