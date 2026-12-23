@@ -15,6 +15,8 @@ await writeFile(file, original, "utf8");
 await writeFile(path.join(directory, "session.json"), JSON.stringify({ version: 1, activeId: "note", documents: [{ id: "note", path: file, name: "note.md", content: original, savedContent: original, diskHash: createHash("sha256").update(original).digest("hex"), bom: false, lineEnding: "\n" }] }), "utf8");
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: directory, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: "0" });
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
+// A temporary home keeps the real system Trash call away from the user's own Trash.
+env.HOME = directory;
 let application, page;
 async function launch() {
   application = await electron.launch({ args: [process.cwd(), ...headlessArguments], env }); page = await application.firstWindow();
@@ -39,15 +41,14 @@ try {
   await page.waitForTimeout(3000);
   assert.equal(await readFile(file, "utf8"), original);
 
-  // An installed theme asks before it is replaced, and leaves through the Trash. Stand-ins answer the native dialogs.
+  // An installed theme asks before it is replaced, and leaves through the system Trash. Stand-ins answer the native dialogs.
   const source = path.join(directory, "mine.css"), installed = path.join(directory, "themes", "mine.css");
   await writeFile(source, "body { outline-color: red }");
-  await application.evaluate(({ dialog, shell }, { source, bin }) => {
+  await application.evaluate(({ dialog }, source) => {
     globalThis.asked = []; globalThis.answer = 0;
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [source] });
     dialog.showMessageBox = async (window, options) => { globalThis.asked.push(options.message); return { response: globalThis.answer }; };
-    shell.trashItem = async item => process.mainModule.require("node:fs").renameSync(item, bin);
-  }, { source, bin: path.join(directory, "trashed.css") });
+  }, source);
   await page.keyboard.press("ControlOrMeta+,");
   const preferences = page.getByRole("dialog", { name: "Preferences", exact: true });
   const picker = preferences.getByRole("combobox", { name: "Theme", exact: true });
@@ -67,6 +68,6 @@ try {
   await remove.click();
   await expect(picker).toHaveValue("light");
   await expect(remove).toHaveCount(0);
-  assert.equal(await readFile(path.join(directory, "trashed.css"), "utf8"), "body { outline-color: blue }");
+  assert.equal(await readFile(path.join(env.XDG_DATA_HOME, "Trash", "files", "mine.css"), "utf8"), "body { outline-color: blue }");
   console.log(JSON.stringify({ passed: ["auto-save off survives an abrupt kill; a later edit is not written to disk", "an installed theme is replaced only on confirmation and removed to the Trash"] }));
 } finally { if (application) await closeElectron(application).catch(() => {}); }
