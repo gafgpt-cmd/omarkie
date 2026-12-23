@@ -14,7 +14,7 @@ import { readingClipId } from "../../shared/incremental-reading.mjs";
 import { host } from "../host";
 import { t } from "../i18n";
 import { useOneStep } from "../app-history";
-import { useKept } from "../kept-drafts";
+import { submitKept, useKept } from "../kept-drafts";
 import { QuestionSpeech } from "./QuestionSpeech";
 import { QuickReview } from "./QuickReview";
 import SpatialRecall from "./SpatialRecall";
@@ -79,6 +79,7 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
   });
   const manualCards = cards.filter(item => !item.capture).length;
   const capturedCards = cards.length - manualCards;
+  const overLimit = t("A note holds at most {{limit}} cards; this one has {{total}}. Untick or delete some first.", { limit: cardsPerNote, total: manualCards });
   const card = session?.queue[0];
   const cardSource = !session ? "" : session.mode === "glass"
     ? (session.queue[0]?.note ?? "")
@@ -290,12 +291,15 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
     const { fresh } = freshImports(cards, questions.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
     const drafted = fresh.slice(0, target);
     setMimicOpen(false);
+    if (drafted.length) submitKept(`${memory}\ncards:exam`);
     setImportNote(t("Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).", { total: drafted.length, mcq: Math.round(profile.mcqRatio * 100) }));
     offer(drafted);
   }
 
   async function saveCards() {
     if (!store) throw new Error(t("Study storage is not available here."));
+    // Undo may take a note past the limit; nothing new goes in until there is room.
+    if (manualCards + selected.length > cardsPerNote) throw new Error(overLimit);
     let saved = false;
     try {
       for (const draft of selected) {
@@ -532,7 +536,7 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
               </div>
             </details>}
           </li>)}</ul>)}
-        {manualCards >= cardsPerNote && <p>{t("此笔记已达到卡片上限。")}</p>}
+        {manualCards >= cardsPerNote && <p>{manualCards > cardsPerNote ? overLimit : t("此笔记已达到卡片上限。")}</p>}
         {mimicOpen && <form className="mimic-exam-form" onSubmit={event => { event.preventDefault(); buildMimicExam(); }}>
           <label>{t("Paste past exam questions")}
             <textarea value={pastExam} rows={4} placeholder={t("1. Question...\nA) Option 1\nB) Option 2")} onChange={event => setPastExam(event.target.value)} />
@@ -542,15 +546,15 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
             <button type="submit" className="primary-button" disabled={!pastExam.trim() || manualCards >= cardsPerNote}>{t("Build mimic exam")}</button>
           </div>
         </form>}
-        <div className="dialog-actions">
+        <div className="dialog-actions flashcard-actions">
           <button type="button" data-new-card disabled={busy || manualCards >= cardsPerNote} onClick={startNewCard}>{t("New card")}</button>
           {cards.length > 1 && <button type="button" data-delete-all-cards data-confirm={confirmClearAll || undefined} disabled={busy}
             onBlur={() => setConfirmClearAll(false)}
             onClick={() => void run(deleteAllCards)}>{confirmClearAll ? t("Confirm delete all ({{total}})", { total: cards.length }) : t("Delete all")}</button>}
           <button type="button" className="quick-review-toggle" aria-pressed={quick} disabled={busy || !cards.length} onClick={() => setQuick(!quick)}>{t("Quick review")}</button>
           <button type="button" disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generate)}>{t("从高亮和笔记生成卡片")}</button>
-          <button type="button" data-generate-questions disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generateOfflineQuestions)}>{t("Generate questions")}</button><HelpButton topic="generate" />
-          <button type="button" data-mimic-exam aria-pressed={mimicOpen} disabled={busy || manualCards >= cardsPerNote} onClick={() => setMimicOpen(open => !open)}>{t("Mimic exam")}</button><HelpButton topic="mimic" />
+          <span><button type="button" data-generate-questions disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generateOfflineQuestions)}>{t("Generate questions")}</button><HelpButton topic="generate" /></span>
+          <span><button type="button" data-mimic-exam aria-pressed={mimicOpen} disabled={busy || manualCards >= cardsPerNote} onClick={() => setMimicOpen(open => !open)}>{t("Mimic exam")}</button><HelpButton topic="mimic" /></span>
           <button type="button" className="primary-button" disabled={busy} onClick={() => void run(review)}>{t("考考我")}</button>
         </div>
       </>}

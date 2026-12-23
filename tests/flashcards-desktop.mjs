@@ -243,6 +243,42 @@ try {
   await expect(cards.locator("[data-card-remove]")).toHaveCount(before.length);
   assert.deepEqual(await ids(), before);
 
+  // Undo always gives the card back, even past the limit; the next card is then refused, with the reason.
+  const count = () => cards.locator("[data-card-remove]").count();
+  const newCard = cards.getByRole("button", { name: "New card", exact: true });
+  const saveDrafts = cards.getByRole("button", { name: "Save selected cards", exact: true });
+  async function addCard(text) {
+    await newCard.click();
+    await typedQuestion.fill(text);
+    await cards.getByRole("textbox", { name: "Answer", exact: true }).fill(text);
+  }
+  async function deleteOne() {
+    const button = cards.locator("[data-card-remove]").first();
+    await button.evaluate(button => button.closest("details").open = true);
+    await button.click();
+    await expect(deleted).toBeVisible();
+  }
+  for (let next = before.length + 1; next <= 10; next++) {
+    await addCard(`Filler ${next}`);
+    await saveDrafts.click();
+    await expect.poll(count).toBe(next);
+  }
+  await deleteOne();
+  await addCard("One too many");
+  await undo.click();
+  await saveDrafts.click();
+  await expect(cards.getByRole("alert")).toHaveText("A note holds at most 10 cards; this one has 10. Untick or delete some first.");
+  await expect(typedQuestion).toHaveValue("One too many");
+  await cards.getByRole("button", { name: "Cancel", exact: true }).click();
+  await deleteOne();
+  await addCard("Takes the free place");
+  await saveDrafts.click();
+  await expect.poll(count).toBe(10);
+  await undo.click();
+  await expect.poll(count).toBe(11);
+  await expect(cards.getByText("A note holds at most 10 cards; this one has 11. Untick or delete some first.", { exact: true })).toBeVisible();
+  await expect(newCard).toBeDisabled();
+
   // A card scheduled by Recall is counted here, with the way to it.
   await page.evaluate(async () => {
     const reply = await window.desktop.glass({ action: "srs-card", note: "facts.md", magnet: "recall-fixture", front: "Which gas?", back: "helium", source: "estudio:recall" });
@@ -256,3 +292,61 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS: lazy flashcards, Study and Glass drafts, one FSRS queue, durable grades, unchanged Markdown");
 } finally { await closeElectron(app); }
+
+// Typed study text survives a killed app and follows a rename, until Cancel.
+const fresh = await mkdtemp(path.join(os.tmpdir(), "omarkie-flashcards-kept-")), notes = path.join(fresh, "vault"), kept = path.join(notes, "kept.md");
+await mkdir(notes);
+await writeFile(kept, "# Kept\n\nSome text.\n");
+await writeFile(path.join(fresh, "session.json"), JSON.stringify({ version: 1, activeId: "kept", folder: notes, documents: [{ id: "kept", path: kept, name: "kept.md", content: "# Kept\n\nSome text.\n", savedContent: "# Kept\n\nSome text.\n", diskHash: createHash("sha256").update("# Kept\n\nSome text.\n").digest("hex"), lineEnding: "\n" }] }));
+const freshEnv = { ...env, OMARKIE_DATA_DIR: fresh };
+let second, page;
+async function start() {
+  second = await electron.launch({ args: [process.cwd(), ...headlessArguments], env: freshEnv });
+  page = await second.firstWindow();
+  await second.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
+  await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "Study cards", exact: true });
+  const mode = page.getByRole("button", { name: "Learning mode", exact: true });
+  if (await mode.getAttribute("aria-pressed") !== "true") await mode.click();
+  const layers = page.getByRole("region", { name: "Layers", exact: true }).or(page.getByRole("group", { name: "Layers", exact: true }));
+  await expect(layers).toBeVisible();
+  const compact = layers.getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
+  if (await compact.isVisible()) await compact.click();
+  await layers.getByRole("button", { name: "Study cards", exact: true }).click();
+  await expect(panel).toBeVisible();
+  return panel;
+}
+const onDisk = () => readFile(path.join(fresh, "kept-drafts.json"), "utf8").catch(() => "");
+async function kill(text) {
+  await expect.poll(onDisk).toContain(text);
+  const exited = new Promise(resolve => second.process().once("exit", resolve));
+  second.process().kill("SIGKILL");
+  await exited;
+}
+try {
+  let panel = await start();
+  const typed = () => panel.getByRole("textbox", { name: "Question", exact: true });
+  await panel.getByRole("button", { name: "New card", exact: true }).click();
+  await typed().fill("Typed before the app died");
+  await kill("Typed before the app died");
+  panel = await start();
+  await expect(typed()).toHaveValue("Typed before the app died");
+  await page.evaluate(async file => {
+    const reply = await window.desktop.fileOperation({ action: "rename", path: file, name: "renamed.md" });
+    if (!reply.ok) throw new Error(reply.error);
+  }, kept);
+  await expect.poll(onDisk).toContain("renamed.md");
+  // A rename closes the panel: open it again.
+  if (!await panel.isVisible()) await page.getByRole("button", { name: "Study cards", exact: true }).click();
+  await expect(typed()).toHaveValue("Typed before the app died");
+  await closeElectron(second);
+  panel = await start();
+  await expect(typed()).toHaveValue("Typed before the app died");
+  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect.poll(onDisk).not.toContain("Typed before the app died");
+  await closeElectron(second);
+  panel = await start();
+  await expect(panel.getByText(/Cards in this note:/)).toBeVisible();
+  await expect(typed()).toHaveCount(0);
+  console.log("PASS: typed study text survives a killed app and a rename; Cancel drops it");
+} finally { await closeElectron(second).catch(() => {}); }
