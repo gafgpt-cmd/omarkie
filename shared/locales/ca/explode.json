@@ -4,6 +4,13 @@
   "Dock: by kind": "Costat: per tipus",
   "Dock: all right": "Costat: tot a la dreta",
   "Dock: all left": "Costat: tot a l'esquerra",
-  "Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page": "Les fletxes o Tab avancen, D acobla, la roda salta entre parades, Esc torna a la pàgina",
+  "Drag the background or a card, wheel scrolls, Ctrl+wheel zooms, arrows or Tab step, D docks, Esc returns to the page": "Arrossega el fons o una targeta, la roda desplaça, Ctrl+roda amplia, les fletxes o Tab avancen, D acobla, Esc torna a la pàgina",
+  "Ink under “{{words}}”": "Tinta sota «{{words}}»",
+  "Ink on “{{words}}”": "Tinta sobre «{{words}}»",
+  "Ink beside “{{words}}”": "Tinta al costat de «{{words}}»",
+  "{{kind}} in “{{place}}”": "{{kind}} a «{{place}}»",
+  "Voice note": "Nota de veu",
+  "Show each stroke on its own (G)": "Mostra cada traç per separat (G)",
+  "Group these strokes again (G)": "Torna a agrupar aquests traços (G)",
   "Back to the page": "Tornar a la pàgina"
 }

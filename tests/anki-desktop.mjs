@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
+import { openView } from "./shell-views.mjs";
 import { readAnkiPackage } from "../electron/anki-package.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { parseStudyText } from "../shared/srs-core.mjs";
@@ -38,6 +39,7 @@ for (const language of ["en", "es"]) {
     await resize(app, page, 1100);
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
     await learning(page, t);
+    await openView(page, "study");
     const open = page.locator("[data-srs-open]").first(), panel = page.locator("[data-srs-panel]");
     const bring = panel.getByRole("button", { name: t("Import from Anki…"), exact: true }), send = panel.getByRole("button", { name: t("Export to Anki…"), exact: true });
     const note = panel.locator("[data-anki-note]"), front = panel.locator("[data-srs-front]");
@@ -85,6 +87,7 @@ for (const language of ["en", "es"]) {
     for (const value of ["omarchy-light", "omarchy-dark"]) {
       await page.keyboard.press("Escape");
       await theme(page, t, value);
+      await openView(page, "study");
       await open.click();
       await picture();
       await send.click();

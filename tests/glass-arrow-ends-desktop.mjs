@@ -59,14 +59,14 @@ async function flip(page, label, settled) {
 }
 async function glassOn(page) {
   if (process.platform === "linux") {
-    await flip(page, "Learning mode", async () => (await rich(page).getAttribute("contenteditable")) === "false");
-    await flip(page, "Glass overlay", async () => (await page.locator(".glass-layer").count()) > 0);
+    await flip(page, "Layers", async () => (await rich(page).getAttribute("contenteditable")) === "false");
+    await flip(page, "Draw", async () => (await page.locator(".glass-layer[data-glass='on']").count()) > 0);
   } else {
-    const button = page.getByRole("button", { name: "Learning mode" });
+    const button = page.getByRole("button", { name: "Layers" });
     if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
-    if (!(await page.locator(".glass-layer").count())) await rich(page).click({ position: { x: 4, y: 4 } }), await page.keyboard.press("g");
+    if (!(await page.locator(".glass-layer[data-glass='on']").count())) await rich(page).click({ position: { x: 4, y: 4 } }), await page.keyboard.press("g");
   }
-  await expect(page.locator(".glass-layer")).toHaveCount(1);
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
 }
 async function scroller(page, top) {
   return page.evaluate(top => {

@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { launch, learning, openFold, rich, theme } from "./fold-desktop.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { openView } from "./shell-views.mjs";
 
 // The small promises of the interface: one thin scroll bar, see-through toolbars, a second press or Escape that undoes
 // the first, and controls that leave the reader where they were. Parts run alone: node tests/interface-polish-desktop.mjs [part].
@@ -56,6 +57,7 @@ const parts = {
     await learning(page, t);
     await rich(page).getByRole("heading", { name: "Section 14", exact: true }).evaluate(node => node.scrollIntoView({ block: "start" }));
     await expect.poll(heading).toBe("Section 14");
+    await openView(page, "study");
     const toggle = page.locator(".fold-toggle:visible").first();
     await toggle.click();
     await expect(page.locator(".fold-view")).toHaveAttribute("data-ready", "true");
@@ -65,6 +67,7 @@ const parts = {
   },
   async study({ page, t }) {
     await learning(page, t);
+    await openView(page, "study");
     const cards = page.locator("[data-open-cards]:visible").first(), panel = page.locator('[data-right-panel="study"]');
     await expect(cards).toHaveAttribute("aria-pressed", "false");
     await cards.click();
@@ -86,7 +89,7 @@ const parts = {
     await expect(menu).toHaveCount(0);
 
     // Layer names start on one line.
-    const names = await page.locator(".glass-layer-row:visible > :nth-child(4)").evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().left)));
+    const names = await page.locator(".glass-layer-row:visible .glass-layer-name").evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().left)));
     assert.equal(new Set(names).size, Math.min(1, names.length), `layer names line up: ${names}`);
     await shot(page, "study-column");
   },

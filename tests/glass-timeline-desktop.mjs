@@ -48,7 +48,7 @@ async function open() {
   await expect(rich.getByRole("heading", { name: "Lecture", exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
-  const learning = page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true });
+  const learning = page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true });
   if ((await learning.getAttribute("aria-checked")) !== "true") await learning.click();
   await page.keyboard.press("Escape");
   await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));

@@ -37,8 +37,7 @@ try {
   const cancelled = (input, count) => page.waitForFunction(([selector, count]) => window.fileCancels.filter(cancel => cancel.input.matches(selector)).length >= count,
     [input, count], { timeout: 10_000 }).catch(error => { throw new Error(`${input}: chooser ${count} was not answered cancel${exited ? `; Electron exited ${JSON.stringify(exited)}` : ""} (${error.message.split("\n")[0]})`); });
 
-  await click("[data-testid=learning-mode-toggle]");
-  await click('[data-glass-toggle][aria-pressed="false"]:visible');
+  await click('[data-view="draw"][aria-pressed="false"]');
   await click('[data-glass-tray] [data-glass-tool="image"]');
   await cancelled("[data-glass-file]", 1);
   console.log("PASS: Glass Image: the harness answers the chooser cancel");

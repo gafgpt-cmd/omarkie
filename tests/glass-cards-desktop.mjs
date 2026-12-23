@@ -82,7 +82,7 @@ async function openGlass(page, name = heading) {
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   if (process.platform === "linux") {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
     if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
     await page.keyboard.press("Escape");
   }
@@ -328,7 +328,7 @@ async function foldState(page, kind, open) {
     await resize(app, page, 1440);
     // Same proof as the sticky budget: toggle the glass off and time the mount to first committed layout.
     const toggleBudget = async () => {
-      const layer = page.locator(".glass-layer");
+      const layer = page.locator(".glass-layer[data-glass='on']");
       // A keypress can land while the editor is still settling; give the shortcut a few tries.
       for (let attempt = 0; attempt < 4 && await layer.count(); attempt += 1) {
         await rich.click({ position: { x: 4, y: 4 } });
@@ -353,7 +353,7 @@ async function foldState(page, kind, open) {
     // Writes happen with the layer down, so the journal does not reload 200 times.
     await rich.click({ position: { x: 4, y: 4 } });
     await page.keyboard.press("g");
-    await expect(page.locator(".glass-layer")).toHaveCount(0);
+    await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
     const anchor = await page.evaluate(text => ({ version: 2, landmarks: [{ kind: "block", block: text, headings: ["Bench"] }] }), sourceText);
     const rejected = await page.evaluate(async ({ anchor }) => {
       const failures = [];

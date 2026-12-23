@@ -76,8 +76,8 @@ try {
   await board.page.evaluate(async request => { const reply = await window.desktop.glass(request); if (!reply?.ok) throw new Error(reply?.error ?? "seed failed"); }, sticky("Check potassium"));
   const explode = board.page.locator(".explode-view");
   // X only listens once Learning mode has its reading context after the reload; the explode button is
-  // enabled by that same context, so it says when one press is enough. The Layers chips hold it, shown or not.
-  await expect(board.page.locator(".study-chips [data-explode-open]")).toBeEnabled();
+  // enabled by that same context, so it says when one press is enough.
+  await expect(board.page.locator("[data-view=explode]")).toBeEnabled();
   await board.page.locator(".document-editor:not([hidden]) .rich-scroller:not([hidden])").click({ position: { x: 5, y: 5 } });
   await board.page.keyboard.press("x");
   await expect(explode).toHaveAttribute("data-ready", "true");

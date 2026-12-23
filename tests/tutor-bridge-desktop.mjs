@@ -11,6 +11,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as playwright } from "./desktop-launch.mjs";
 import electron from "electron";
 import { endpoint } from "../electron/tutor-transport.mjs";
+import { closeView, openView } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
@@ -90,7 +91,7 @@ try {
   page.on("request", request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
   page.on("pageerror", error => errors.push(error.message));
   const button = (root, name) => root.getByRole("button", { name, exact: true });
-  const toggle = button(page, "Learning mode"), panel = page.getByRole("complementary", { name: "Tutor" });
+  const toggle = button(page, "Layers"), panel = page.getByRole("complementary", { name: "Tutor" });
   const newQuestion = panel.getByRole("textbox", { name: "Ask one question about this text" });
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const place = endpoint(vault);
@@ -167,10 +168,11 @@ try {
   await button(panel, "Study it up").click();
   const studyPrompt = panel.getByRole("textbox", { name: "One sentence: what to make (optional)" });
   await studyPrompt.fill("Make two questions");
+  await closeView(page, "layers"); // an open layer list shows Glass too
   await button(panel, "Send: Study it up").click();
   await expect(panel.getByRole("alert")).toHaveText("Turn Glass on to study this note up.");
   await expect(studyPrompt).toHaveValue("Make two questions");
-  const glassToggle = page.getByRole("region", { name: "Layers", exact: true }).locator("[data-glass-toggle]");
+  const glassToggle = page.locator("[data-view=draw]");
   await glassToggle.click();
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
   await button(panel, "Send: Study it up").click();
@@ -179,6 +181,7 @@ try {
   await expect(panel.getByRole("alert")).toHaveCount(0);
   await glassToggle.click();
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
+  await openView(page, "layers");
   await button(panel, "Answer").click();
   await expect(panel.getByText(offlineEdit, { exact: true })).toBeVisible();
   await expect(panel.getByText("Clarify spacing", { exact: true })).toBeVisible();
@@ -330,6 +333,7 @@ try {
   await closeSetup();
   await expect(panel).toContainText("No local agent is connected yet.");
   await toggle.click();
+  await closeView(page, "tutor");
   await expect(panel).toHaveCount(0);
   const otherPlace = endpoint(other);
   await expect.poll(() => lstat(otherPlace.discovery).then(() => true, () => false)).toBe(false);

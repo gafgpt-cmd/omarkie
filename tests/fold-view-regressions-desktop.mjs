@@ -7,6 +7,7 @@ import axe from "axe-core";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { zoom } from "./fold-hardening-desktop.mjs";
+import { openView, studyBar, viewWord } from "./shell-views.mjs";
 import { closeFold, launch, learning, openFold, resize, rich, settle, stop, theme } from "./fold-desktop.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 
@@ -100,18 +101,21 @@ const keyStop = async (page, key, name) => {
 };
 
 async function railCheck(page, subject) {
-  await page.locator('.layers-rail > [data-rail-group="read"]').waitFor({ state: "visible", timeout: 5_000 }).catch(() => {});
+  const opened = await viewWord(page, "study").getAttribute("aria-pressed") !== "true";
+  if (opened) await viewWord(page, "study").press("Enter"); // by key: a mouse press would hide the focus rings checked next
+  await studyBar(page).waitFor({ state: "visible", timeout: 5_000 }).catch(() => {});
+  await settle(page);
   const boxes = await page.evaluate(() => {
-    const rail = document.querySelector('.layers-rail > [data-rail-group="read"]');
-    const toggle = rail?.querySelector(".fold-toggle");
-    if (!rail || !toggle) return null;
-    const parent = rail.parentElement;
-    const box = rail.getBoundingClientRect(), button = toggle.getBoundingClientRect(), edge = parent.getBoundingClientRect().left + parent.clientWidth;
-    const before = [...parent.querySelectorAll(":scope > header")].map(node => node.getBoundingClientRect().bottom);
-    return { top: box.top, previous: Math.max(...before), over: button.right - edge, clipped: toggle.scrollWidth - toggle.clientWidth };
+    const bar = document.querySelector("[data-study-bar]"), toggle = bar?.querySelector(".fold-toggle");
+    if (!bar || !toggle) return null;
+    const box = bar.getBoundingClientRect(), area = bar.closest(".writing-area").getBoundingClientRect(), fold = document.querySelector(".fold-bar")?.getBoundingClientRect();
+    const reach = [...bar.querySelectorAll("button")].map(node => node.getBoundingClientRect()).filter(item => item.width);
+    return { left: box.left - area.left, right: area.right - box.right, bottom: innerHeight - box.bottom, over: Math.max(...reach.map(item => item.right)) - box.right,
+      clipped: toggle.scrollWidth - toggle.clientWidth, foldGap: fold ? box.top - fold.bottom : null };
   });
-  gate(Boolean(boxes && Number.isFinite(boxes.previous) && boxes.top >= boxes.previous - 0.5 && boxes.over <= 1 && boxes.clipped <= 1),
-    `F01 ${subject}: Fold rail below header/Layers with toggle in bounds: ${JSON.stringify(boxes)}`);
+  gate(Boolean(boxes && boxes.left >= 0 && boxes.right >= 0 && boxes.bottom >= 0 && boxes.over <= 1 && boxes.clipped <= 1 && (boxes.foldGap === null || boxes.foldGap >= 0)),
+    `F01 ${subject}: Study bar inside the page, its buttons in bounds, clear of the Fold bar: ${JSON.stringify(boxes)}`);
+  if (opened) await viewWord(page, "study").press("Enter");
 }
 
 async function peekCheck(page, t, language, line) {
@@ -165,9 +169,8 @@ async function compactReading(page, app, t, language) {
   const evidence = process.env.OMARKIE_QA_DIR;
   if (evidence) await mkdir(evidence, { recursive: true });
   await zoom(app, page, 2);
-  const layers = page.locator(".study-chips-toggle"), adjust = page.locator(".fold-strip-adjust");
-  if (await layers.getAttribute("aria-expanded") === "false") await layers.press("Enter");
-  await expect(layers).toHaveAttribute("aria-expanded", "true");
+  const adjust = page.locator(".fold-strip-adjust");
+  await openView(page, "study");
   for (const value of ["omarchy-light", "omarchy-dark"]) {
     await theme(page, t, value);
     await keyStop(page, "1", "full");
@@ -180,14 +183,14 @@ async function compactReading(page, app, t, language) {
         const rect = selector => query(selector).getBoundingClientRect();
         const pane = rect(stopName === "topic" ? ".fold-topic" : ".fold-scroller");
         const bar = rect(".fold-bar"), status = rect(".statusbar");
-        const layers = query(".study-chips"), strip = query(".fold-strip-list");
-        return { height: pane.height, viewport: innerHeight, layers: layers.clientHeight,
+        const bar200 = query("[data-study-bar]"), strip = query(".fold-strip-list");
+        return { height: pane.height, viewport: innerHeight, study: bar200.clientHeight,
           strip: stopName === "key" ? strip?.getBoundingClientRect().height : null, pane: pane.bottom, bar: bar.top, status: status.top, end: bar.bottom };
       }, stopName);
-      gate(boxes.height >= boxes.viewport / 2 && boxes.layers <= boxes.viewport * 0.211 &&
+      gate(boxes.height >= boxes.viewport / 2 && boxes.study <= boxes.viewport * 0.211 &&
         (stopName === "topic" || boxes.strip > 0 && boxes.strip <= boxes.viewport * 0.281) &&
         boxes.pane <= boxes.bar + 1 && boxes.end <= boxes.status + 1,
-      `F22 ${language}/${value}/${stopName}: expanded Layers and Fold at real 200%; ${JSON.stringify(boxes)}`);
+      `F22 ${language}/${value}/${stopName}: Study bar and Fold at real 200%; ${JSON.stringify(boxes)}`);
       const bounds = await page.locator(".fold-extras").evaluate(panel => {
         const rect = panel.getBoundingClientRect();
         return { visible: rect.width > 0 && rect.height > 0, left: rect.left, top: rect.top, right: innerWidth - rect.right, bottom: innerHeight - rect.bottom };

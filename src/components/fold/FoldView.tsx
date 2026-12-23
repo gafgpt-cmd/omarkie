@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Brain, Download, FileText, GripVertical, Presentation, Square, Volume2 } from "lucide-react";
+import { Brain, FileText, GripVertical, Square, Volume2 } from "lucide-react";
 import { foldLineAnswer } from "../../../shared/fold-ask.mjs";
 import { growthAt, growthCounts } from "../../../shared/fold-growth.mjs";
 import { unitKeys } from "../../../shared/fold-personal.mjs";
@@ -79,12 +79,6 @@ interface Grip { unit: FoldUnitView; top: number; left: number }
 interface Menu { from: HTMLElement; payload: FoldPayload; x: number; y: number; targets: FoldTarget[] }
 type Growth = GrowthScrub & { items: GrowthData["items"] };
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
-const findRowExtras = () => document.querySelector<HTMLElement>("[data-fold-extras]");
-function watchRowExtras(changed: () => void) {
-  const observer = new MutationObserver(changed);
-  observer.observe(document.body, { childList: true, subtree: true });
-  return () => observer.disconnect();
-}
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
 // A level with a few words on it never reads as none.
@@ -184,8 +178,6 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
   const [tiles] = useState(readGlassTiles);
   const [recall, setRecall] = useState<{ ladder: FoldDocumentLadder; content: string } | null>(null);
   const extrasGroup = useRef<HTMLDivElement>(null), [patient, setPatient] = useState(false);
-  // The Fold row in the Layers panel carries Cut, Growth, Edition and the exports too.
-  const rowExtras = useSyncExternalStore(watchRowExtras, findRowExtras);
   const openPatient = () => { player.current?.pause(); setPatient(true); };
   const openRecall = () => { player.current?.pause(); setRecall({ ladder, content }); };
   // The strip rides inside the page, above the first fold line; it outlives rebuilds so its focus does too.
@@ -1132,7 +1124,7 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
       // With tiles on, a line dropped on another unit's tile pins its card to that tile.
       const tile = tiles ? engine.current?.unitOf(event.target as Element) : undefined;
       if (page && payload) void send(source.root, tile ? { ...page, at: { line: tile.unit.line, endLine: tile.unit.endLine } } : page, payload);
-      else setNotice({ message: t("Open a saved note in Learning mode to keep this line."), error: true });
+      else setNotice({ message: t("Open Layers on a saved note to keep this line."), error: true });
     }}
     onCopy={event => {
       const unit = engine.current?.unitOf(document.activeElement), selection = getSelection();
@@ -1264,23 +1256,6 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
     </div>}
     {toast && <div className="fold-toast" role="status">{t("Highlight added")}
       {feed.canUndo && <button type="button" onClick={undo}>{t("Undo")}</button>}</div>}
-    {rowExtras && createPortal(<>
-      <button type="button" className="rail-fold-extra" aria-pressed={cut} disabled={(short && !editing) || editing || estudioShown || index === 0 || index === STOPS.length - 1}
-        aria-label={`${t("Fold view")}: ${t("Corte")}`} title={t("Compare with Full · C")} onClick={toggleCut}>{t("Corte")}</button>
-      <button type="button" className="rail-fold-extra" aria-pressed={!!growth} disabled={(short && !editing) || editing || estudioShown}
-        aria-label={`${t("Fold view")}: ${t("Growth")}`} title={t("How it grew · T")} onClick={() => void toggleGrowth()}>{t("Growth")}</button>
-      <button type="button" className="rail-fold-extra" aria-pressed={editing} disabled={!editions || estudioShown}
-        aria-label={`${t("Fold view")}: ${t("Edition")}`} title={t("Compare with an earlier edition · E")} onClick={toggleEdition}>{t("Edition")}</button>
-      {window.desktop?.exportGlass && <button type="button" className="rail-fold-extra" aria-disabled={exportDisabled || undefined}
-        aria-label={`${t("Fold view")}: ${t("Export {{level}} as Markdown", { level: stopLabel(exportLevel) })}`}
-        title={t("Export {{level}} as Markdown", { level: stopLabel(exportLevel) })} onClick={() => { if (!exportDisabled) void exportStop("fold"); }}>
-        <Download size={13} aria-hidden="true" />{t("Markdown")}</button>}
-      {window.desktop?.exportGlass && (exportLevel === "key" || exportLevel === "estudio") && <button type="button" className="rail-fold-extra" aria-disabled={exportDisabled || short || undefined}
-        aria-label={`${t("Fold view")}: ${t("Export {{level}} as Marp slides", { level: stopLabel(exportLevel) })}`}
-        title={t("Export {{level}} as Marp slides", { level: stopLabel(exportLevel) })} onClick={() => { if (!exportDisabled && !short) void exportStop("slides"); }}>
-        <Presentation size={13} aria-hidden="true" />{t("Slides")}</button>}
-      {squeezed.buttons(editing || estudioShown || !!growth, true)}
-    </>, rowExtras)}
     <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick} close={close}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
       modes={squeezed.buttons(editing || estudioShown || !!growth)} player={lecture && <FoldAudio audio={player} />}

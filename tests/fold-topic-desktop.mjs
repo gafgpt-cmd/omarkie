@@ -63,7 +63,7 @@ const focused = page => page.evaluate(() => {
 });
 async function learning(page, t) {
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
-  const item = page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true });
+  const item = page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true });
   if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
   else await page.keyboard.press("Escape");
   await expect(rich(page)).toHaveAttribute("contenteditable", "false");
@@ -102,8 +102,11 @@ async function topicView(page, t, name) {
 // Opens the card or node and checks the Key stop lands its unit at the same height, focused.
 async function landsAt(page, target, expectedUnit) {
   await target.scrollIntoViewIfNeeded();
-  const top = await target.evaluate(element => element.getBoundingClientRect().top);
+  // Read as the press happens: the click may first scroll a target out from under the floating bars.
+  await target.evaluate(element => window.addEventListener("pointerdown", () => { window.__pressedTop = element.getBoundingClientRect().top; }, { capture: true, once: true }));
   await target.click();
+  // A card taller than the page starts above it: its line lands at the top of the page, in sight.
+  const top = await page.evaluate(() => Math.max(window.__pressedTop, document.querySelector(".fold-scroller").getBoundingClientRect().top));
   await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "key");
   await expect(page.locator(".fold-topic")).toHaveCount(0);
   await expect.poll(async () => (await focused(page)).unit).toBe(expectedUnit);

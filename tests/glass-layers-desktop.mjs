@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
+import { openLayerMore, openView } from "./shell-views.mjs";
 import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
 
@@ -69,11 +70,11 @@ async function ready(page) {
 async function learning(page) {
   if (process.platform === "linux") {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
     if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
     else await page.keyboard.press("Escape");
   } else {
-    const button = page.getByRole("button", { name: "Learning mode", exact: true });
+    const button = page.getByRole("button", { name: "Layers", exact: true });
     if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
   }
   await expect(richOf(page)).toHaveAttribute("contenteditable", "false");
@@ -130,7 +131,8 @@ try {
     await expect(row).toContainText(name);
     await expect(row.locator("small")).toHaveText(count);
   }
-  await expect(rail.getByRole("button", { name: "Study sheets", exact: true })).toBeVisible();
+  await rail.locator("[data-empty-sheets]").click();
+  await expect(rail.locator("[data-sheet]").first()).toBeVisible();
 
   // Eye: the notes layer disappears, then comes back.
   const note = page.locator(".glass-note").first();
@@ -141,6 +143,7 @@ try {
   await expect(note).toBeVisible();
 
   // Opacity: 40% reaches the magnet without re-rendering it.
+  await openLayerMore(rail.locator('[data-glass-layer-row="notes"]'));
   const slider = rail.locator('[data-glass-layer-row="notes"]').getByRole("slider", { name: "Notes & stickers opacity", exact: true });
   await slider.focus();
   // One input change, not forty keystrokes: a dropped keypress under load would skew the value.
@@ -164,15 +167,15 @@ try {
   await expect(note).not.toHaveAttribute("data-editing", "true");
   assert.equal(await page.evaluate(() => { const element = document.querySelector(".glass-note"); element.focus(); return document.activeElement === element; }), false);
 
-  // An empty shelf looks empty without a hover: its edge and name differ from a shelf that holds marks.
+  // An empty shelf looks empty without a hover: its name differs from a shelf that holds marks.
   const shelves = await page.evaluate(() => [...document.querySelectorAll(".layers-rail .glass-layer-row")].map(row => {
-    const name = row.querySelector(".glass-layer-name"), style = getComputedStyle(row), words = getComputedStyle(name);
-    return { id: row.dataset.glassLayerRow, empty: row.hasAttribute("data-empty"), edge: style.borderTopStyle, fill: style.backgroundColor, ink: words.color, slant: words.fontStyle };
+    const name = row.querySelector(".glass-layer-name"), words = getComputedStyle(name);
+    return { id: row.dataset.glassLayerRow, empty: row.hasAttribute("data-empty"), ink: words.color, slant: words.fontStyle };
   }));
   const used = shelves.find(shelf => !shelf.empty), empty = shelves.find(shelf => shelf.empty);
   assert.ok(used && empty, `the rail shows a used and an empty shelf (${JSON.stringify(shelves)})`);
   for (const shelf of shelves.filter(item => item.empty))
-    assert.ok(shelf.edge !== used.edge && shelf.fill !== used.fill && shelf.ink !== used.ink && shelf.slant !== used.slant, `${shelf.id}: an empty shelf looks empty (${JSON.stringify({ shelf, used })})`);
+    assert.ok(shelf.ink !== used.ink && shelf.slant !== used.slant, `${shelf.id}: an empty shelf looks empty (${JSON.stringify({ shelf, used })})`);
   await capture(page, "layers-light-1440");
   await theme(page, "omarchy-dark");
   await capture(page, "layers-dark-1440");
@@ -185,31 +188,29 @@ try {
   await actions.getByRole("button", { name: "Note", exact: true }).click();
   await actions.getByRole("textbox", { name: "Note", exact: true }).fill("Spacing beats cramming.");
   await actions.getByRole("button", { name: "Pin note", exact: true }).click();
-  const sheet = rail.locator(".study-sheet").filter({ hasText: "Notes" }).first();
-  await expect(sheet).toContainText("1");
+  const sheetRow = rail.locator('[data-sheet="notes"]'), sheet = sheetRow.locator(".study-sheet-eye");
+  await expect(sheetRow).toContainText("1");
   await expect(rail.locator('[data-glass-layer-row="notes"]').locator("small")).toHaveText("2");
   await sheet.click();
   await expect(sheet).toHaveAttribute("aria-pressed", "false");
   await sheet.click();
   await expect(sheet).toHaveAttribute("aria-pressed", "true");
   // A sheet name too long for its row wraps: no row cuts its name.
-  const sheetRows = await page.evaluate(() => [...document.querySelectorAll(".layers-rail .study-sheet-list .study-sheet")].map(button => ({
+  const sheetRows = await page.evaluate(() => [...document.querySelectorAll(".layers-rail .study-sheet")].map(button => ({
     text: button.textContent, cut: [button, ...button.querySelectorAll(".study-sheet-name")].some(element => element.scrollWidth > element.clientWidth + 1) })));
   assert.ok(sheetRows.length && sheetRows.every(row => !row.cut), `every sheet name is whole (${JSON.stringify(sheetRows)})`);
 
   await theme(page, "omarchy-light");
   await resize(app, page, 720);
-  const chips = page.getByRole("group", { name: "Layers", exact: true });
-  const compactToggle = chips.getByRole("button", { name: "Layers", exact: true });
-  await expect(compactToggle).toHaveAttribute("aria-expanded", "false");
-  await compactToggle.click();
-  await expect(chips.locator("[data-glass-layer-row]")).toHaveCount(5);
-  await expect(chips.getByRole("button", { name: "Hide Notes & stickers layer", exact: true })).toBeVisible();
+  // A narrow window keeps the same list, in the same place.
+  await openView(page, "layers");
+  await expect(rail.locator("[data-glass-layer-row]")).toHaveCount(5);
+  await expect(rail.getByRole("button", { name: "Hide Notes & stickers layer", exact: true })).toBeVisible();
   await capture(page, "layers-light-720");
   await theme(page, "omarchy-dark");
   await capture(page, "layers-dark-720");
   await theme(page, "omarchy-light");
-  await chips.getByRole("button", { name: "Hide Notes & stickers layer", exact: true }).click();
+  await rail.getByRole("button", { name: "Hide Notes & stickers layer", exact: true }).click();
   await expect(page.locator(".glass-note").first()).toBeHidden();
   assert.deepEqual(errors, []);
 } finally { await closeElectron(app); }
@@ -225,6 +226,7 @@ try {
   const rail = railOf(page);
   const notes = rail.locator('[data-glass-layer-row="notes"]');
   await expect(notes.locator("small")).toHaveText("2");
+  await openLayerMore(notes);
   await expect(notes.getByRole("button", { name: "Unlock Notes & stickers layer", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(notes.getByRole("slider", { name: "Notes & stickers opacity", exact: true })).toHaveValue("40");
   await expect(notes.getByRole("button", { name: "Show Notes & stickers layer", exact: true })).toBeVisible();
@@ -241,6 +243,7 @@ try {
   const mine = rail.locator(".glass-layer-row[data-manual]");
   await expect(mine).toHaveCount(1);
   await expect(mine.locator(".glass-layer-name")).toHaveText("Exam");
+  await openLayerMore(mine);
   await expect(mine.getByRole("button", { name: "Draw on Exam", exact: true })).toHaveAttribute("aria-pressed", "true");
   await mine.locator(".glass-layer-name").dblclick();
   await rail.getByRole("textbox", { name: "New name for this layer", exact: true }).fill("Exam prep");
@@ -284,6 +287,7 @@ try {
     .toEqual(["ink", "mine", "notes", "media", "cards", "comments"]);
   await expect(mine.locator("small")).toHaveText("1");
   await expect(mine.getByRole("button", { name: "Show Exam prep layer", exact: true })).toBeVisible();
+  await openLayerMore(mine);
   await expect(mine.getByRole("button", { name: "Unlock Exam prep layer", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".glass-note").first()).toBeHidden();
   await mine.getByRole("button", { name: "Unlock Exam prep layer", exact: true }).click();
@@ -366,6 +370,7 @@ try {
 
   // Clear layer is one Undo, however many marks it held.
   const clear = inkRow.locator('[data-glass-layer-clear="ink"]');
+  await openLayerMore(inkRow);
   await clear.click();
   await clear.click();
   await expect(clear).toHaveCount(0);

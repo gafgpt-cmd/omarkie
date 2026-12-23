@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, ChevronDown, ChevronRight, Download, Expand, Eye, EyeOff, FileText, FoldVertical, FolderOpen, GraduationCap, Heading, HelpCircle, Highlighter, Layers2, LayoutDashboard, Send, Undo2, LockKeyhole, MessageSquare, PencilLine, PenTool, Redo2, Scissors, Search, Sparkles, SquareStack, StickyNote, WandSparkles, X } from "lucide-react";
+import { BookOpen, ChevronDown, Download, Ellipsis, Expand, Eye, EyeOff, FoldVertical, GraduationCap, Heading, HelpCircle, Highlighter, Layers2, LayoutDashboard, LockKeyhole, MessageSquare, PenTool, PencilLine, Redo2, Scissors, Search, Send, Sparkles, SquareStack, StickyNote, Undo2, X } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { studySheetLayer, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import type { ConfidenceLevel, ReadingAnchor, ReadingBlock, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
@@ -32,11 +32,12 @@ import StudyQueue from "./StudyQueue";
 import type { StudySearchMatch, TutorSource } from "../types";
 import type { FlashcardPanel } from "./Flashcards";
 import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
-import { canvasNodes, parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
+import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { linkKey, selectionCard } from "../../shared/board-links.mjs";
 import { cardTitle } from "../../shared/board-outline.mjs";
-import { glassPinEvent, openBoardCardEvent, pinWaiting, playWaiting, sendToBoard, timelinePlayEvent, unsendFromBoard, useLinkedCards } from "../board/note-board";
+import { sendToBoard, unsendFromBoard, useLinkedCards } from "../board/note-board";
+import { openBoardCardEvent } from "../board/note-requests";
 import BoardRow from "../board/BoardRow";
 import { registerLayerRow } from "../glass/layer-rows";
 import BoardCards from "./BoardCards";
@@ -45,7 +46,7 @@ import { foldRowState } from "../../shared/fold-row.mjs";
 import { commandKey, commandsByAction, shortcutLabel } from "../commands";
 import type { LadderState } from "./fold/useLadder";
 import { artefactFrom, inkShape, partKind, type ExplodeLayout, type InkLinkInput } from "./explode/explode-model";
-import { explodeIdKey, explodeToCanvas } from "./explode/explode-canvas";
+import { boardMarks, explodeToCanvas, withNewInk } from "./explode/explode-canvas";
 import { arrowFromMagnet } from "../glass/arrow-model";
 import { tileFromMagnet } from "../glass/tile-model";
 import type { ArrowEnd } from "../../shared/glass-marks.mjs";
@@ -62,6 +63,7 @@ import { foldDragType, foldWikiLink, type FoldOut, type FoldPayload, type FoldSe
 import { cardAnchor, newCardId } from "../glass/card-model";
 import { useRightPanel } from "./right-panel";
 import { HelpButton } from "./HelpButton";
+import { helpTopic } from "../help/help-topics";
 import Scratchpad, { type ScratchKind } from "./Scratchpad";
 import { queueLayerRestore, readViewBefore, readWorkspaces, saveViewBefore, saveWorkspace, workspaceSlots, type ViewBefore, type Workspace } from "./workspaces";
 import { glassScope, readGlassLayers } from "../glass/layers";
@@ -69,6 +71,7 @@ import { didStep, forgetSteps, kept, ownHistory, redidStep, undidStep, useOneSte
 import { studyStepName } from "../history-names";
 import "./reading-layers.css";
 import "./rail.css";
+import "./calm-shell.css";
 
 const IncrementalReading = lazy(() => import("./IncrementalReading"));
 const ExplodeView = lazy(() => import("./explode/ExplodeView"));
@@ -121,14 +124,25 @@ function defaultTutorTarget(context: ReadingContext | undefined) {
   return block && { ...block, quote: block.block.trim().slice(0, 240) };
 }
 
-export default function LearningMode({ id, draftKey, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, pageOnly, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, looseMedia, remoteMedia, openBoard, tutorRequest, recallTutor, followReference }: {
+// The Fold bar sits above the Study bar, whose rows wrap with the window: its real height, not a guess, keeps them apart.
+function measureStudyBar(bar: HTMLDivElement | null) {
+  const area = bar?.closest<HTMLElement>(".writing-area");
+  if (!bar || !area) return;
+  const measure = () => area.style.setProperty("--study-bar-height", `${bar.offsetHeight + (parseFloat(getComputedStyle(bar).marginBottom) || 0)}px`);
+  const observer = new ResizeObserver(measure);
+  observer.observe(bar);
+  measure();
+  return () => { observer.disconnect(); area.style.removeProperty("--study-bar-height"); };
+}
+
+export default function LearningMode({ id, draftKey, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, looseMedia, remoteMedia, openBoard, tutorRequest, recallTutor, followReference }: {
   id: string; draftKey: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
-  sheetsRoot: HTMLElement | null; canWrite: boolean; openFiles(): void; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
+  sheetsRoot: HTMLElement | null; canWrite: boolean; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   followReference(url: string): void;
-  preview: boolean; togglePreview(): void;
+  layersOpen: boolean; studyBar: { open: boolean; set(open: boolean): void }; explodeSoon: boolean; onExplode(open: boolean): void; flattenSoon: boolean; onFlatten(open: boolean): void;
   askPayload?(source: string): void;
-  cleanVisible: boolean; toggleClean(): void; pageOnly: { on: boolean; enter(): void; leave(): void }; cardsKind?: "cards" | "study"; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: (number | string)[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
+  cleanVisible: boolean; pageOnly: { on: boolean; enter(): void; leave(): void }; cardsKind?: "cards" | "study"; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: (number | string)[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardRequest?: { note: string; magnet: string; at: number }; looseMedia?: boolean; remoteMedia?: boolean;
   openBoard?(clips?: CanvasNode[], options?: { file?: string; note?: string; focusId?: string }): void; tutorRequest?: { text: string; at: number };
   recallTutor: RefObject<LiveTutor["send"] | null>;
@@ -142,8 +156,6 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   const [activeSheet, setActiveSheet] = useState<string>();
   const [solo, setSolo] = useState<string>();
   const [searching, setSearching] = useState(false);
-  const [chipsExpanded, setChipsExpanded] = useState(false);
-  const [learningOpen, setLearningOpen] = useState(true);
   const [dailyReading, setDailyReading] = useState<ReadingContext>();
   const [dragging, setDragging] = useState<string>();
   const bare = peek || pageOnly.on;
@@ -202,8 +214,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   }, [context]);
   // The read in flight, for a reader that must not work from the state before the reader's own last write.
   const studyRead = useRef<Promise<ReadingResults["study"] | undefined>>(undefined);
-  // The write revision the shown study state was read at: behind `revision`, the rows still show the state before the last write.
-  const [readAt, setReadAt] = useState(revision);
+  const [readRevision, setReadRevision] = useState(revision);
   useEffect(() => {
     studyRead.current = undefined;
     if (!saved || !ready) return;
@@ -214,7 +225,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     studyRead.current = read.catch(() => undefined);
     void read.then(result => {
       if (current) { studiedNodes.current = context.nodes; setStudy(result); }
-    }).catch(error => { if (current) setError(t(error.message)); }).finally(() => { if (current) setReadAt(revision); });
+    }).catch(error => { if (current) setError(t(error.message)); }).finally(() => { if (current) setReadRevision(revision); });
     return () => { current = false; };
   }, [id, saved, ready, content, revision, store]);
 
@@ -280,18 +291,14 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   useLayoutEffect(() => { openBoardRef.current = openBoard; });
   useEffect(() => registerLayerRow("board", context => context.note && context.saved && host.canvas
     ? <BoardRow note={context.note} vault={context.vault} shortcut={context.shortcut} onSpread={() => openBoardRef.current?.(undefined, { note: context.note })} /> : null), []);
-  // OM-169: a card pinned from the board needs Glass on to land; a pinned sticky opens its card on the board.
-  const glassOnForPin = useEffectEvent(() => { if (!glass && (pinWaiting(note) || playWaiting(note))) toggleGlass?.(); });
+  // OM-169: a pinned sticky opens its card on the board.
   useEffect(() => {
-    glassOnForPin();
     const open = (event: Event) => {
       const detail = (event as CustomEvent<{ note?: string; card?: string }>).detail;
       if (detail?.note && detail.note === note) openBoardRef.current?.(undefined, { note: detail.note, focusId: detail.card });
     };
-    window.addEventListener(glassPinEvent, glassOnForPin);
-    window.addEventListener(timelinePlayEvent, glassOnForPin);
     window.addEventListener(openBoardCardEvent, open);
-    return () => { window.removeEventListener(glassPinEvent, glassOnForPin); window.removeEventListener(timelinePlayEvent, glassOnForPin); window.removeEventListener(openBoardCardEvent, open); };
+    return () => window.removeEventListener(openBoardCardEvent, open);
   }, [note]);
   // Send to board: the card lands on this note's own board and shows beside the passage on the Board layer.
   function sendSelection(heading: boolean) {
@@ -612,7 +619,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   }
   // Exploded note: undefined closed, else the source line the reader was at when it opened.
   const [exploded, setExploded] = useState<number | null>();
-  const foldOpen = fold.open, foldGlass = foldOpen && glass && !!note, glassWanted = ((foldOpen && glass) || exploded !== undefined) && !!note;
+  // Fold carries the same layers the page shows: with Draw on, or with only the Layers list open.
+  const foldOpen = fold.open, foldGlass = foldOpen && (glass || layersOpen) && !!note, glassWanted = (foldGlass || exploded !== undefined) && !!note;
   const magnetNote = glassWanted ? note : undefined;
   const [loadedMagnets, setLoadedMagnets] = useState<{ note?: string; values?: GlassMagnet[] }>(() => ({ note: magnetNote }));
   if (loadedMagnets.note !== magnetNote) setLoadedMagnets({ note: magnetNote });
@@ -685,7 +693,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       .flatMap(row => { const tile = tiles.find(item => item.id === row.id); return row.state === "tray" || row.line == null || !tile ? [] : [[row.line, { dx: tile.dx, dy: tile.dy }] as const]; }) : []);
     return context.nodes.flatMap(node => {
       const kind = partKind(node.kind, node.source), float = floats.get(node.line);
-      return kind ? [{ line: node.line, kind, source: node.source, ...(float ? { float } : {}) }] : [];
+      return kind ? [{ cid: node.id, line: node.line, kind, source: node.source, ...(float ? { float } : {}) }] : [];
     });
   }, [exploded, context, magnets]);
   const explodeMarks: FoldMark[] = [];
@@ -724,6 +732,40 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     const block = scroller && [...scroller.querySelectorAll<HTMLElement>(".rich-document > [data-cid]")].find(element => element.getBoundingClientRect().bottom > top + 8);
     setExploded(context?.nodes.find(node => node.id === block?.dataset.cid)?.line ?? null);
   }
+  const onExplodePress = useEffectEvent(() => { if (exploded === undefined) { if (context) openExplode(); } else closeExplode(); });
+  const onExplodeWord = (event: DragEvent) => event.target instanceof Element && !!event.target.closest('[data-view="explode"]');
+  const onExcerptDrop = useEffectEvent((event: DragEvent) => {
+    const raw = event.dataTransfer?.getData(foldDragType);
+    if (!raw || !saved || !note || !window.desktop?.glass) return;
+    try {
+      const parsed = JSON.parse(raw) as { text?: string; line?: number };
+      if (parsed.text?.trim()) { event.preventDefault(); pullDroppedExcerpt(parsed.text.trim(), parsed.line); }
+    } catch { /* not a fold payload */ }
+  });
+  const onFlattenPress = useEffectEvent(() => { if (note && saved && glassSaved) setFlattenOpen(true); else setError(t("Save the note before flattening.")); });
+  useEffect(() => {
+    const press = () => onExplodePress(), flatten = () => onFlattenPress();
+    window.addEventListener("omarkie:explode", press);
+    window.addEventListener("omarkie:flatten", flatten);
+    // Words dragged out of Fold land on the Explode word as an excerpt.
+    const over = (event: DragEvent) => { if (onExplodeWord(event) && event.dataTransfer?.types.includes(foldDragType)) event.preventDefault(); };
+    const drop = (event: DragEvent) => { if (onExplodeWord(event)) onExcerptDrop(event); };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); window.removeEventListener("omarkie:explode", press); window.removeEventListener("omarkie:flatten", flatten); };
+  }, []);
+  const explodeReady = explodeSoon && !!context;
+  useEffect(() => { if (explodeReady) onExplodePress(); }, [explodeReady]);
+  const isExploded = exploded !== undefined, reportExplode = useEffectEvent((open: boolean) => onExplode(open));
+  useEffect(() => { if (isExploded) { reportExplode(true); return () => reportExplode(false); } }, [isExploded]);
+  const flattenReady = flattenSoon && !!context;
+  useEffect(() => {
+    if (!flattenReady) return;
+    const frame = requestAnimationFrame(() => onFlattenPress());
+    return () => cancelAnimationFrame(frame);
+  }, [flattenReady]);
+  const reportFlatten = useEffectEvent((open: boolean) => onFlatten(open));
+  useEffect(() => { if (flattenOpen) { reportFlatten(true); return () => reportFlatten(false); } }, [flattenOpen]);
   function closeExplode(line?: number) {
     setExploded(undefined);
     if (line != null) editor()?.jump(line);
@@ -774,7 +816,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     if (block) void pullExcerpt({ ...block, quote: quote.trim().slice(0, 240) }, true);
   }
   // OM-154: Explode spreads onto the note's own board (the Board layer) and flies to the focused card.
-  async function openExplodeBoard(layout: ExplodeLayout, focusId?: string) {
+  async function openExplodeBoard(pages: ExplodeLayout, focusId?: string) {
     if (!note || !host.canvas || !openBoard) return;
     try {
       const board = await host.canvas({ action: "pair", note });
@@ -784,8 +826,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
         openBoard(undefined, { note });
         return;
       }
+      const carded = boardMarks(parsed.canvas), layout = withNewInk(pages, carded);
       const drawings = new Map<string, { file: string; width: number; height: number }>(), parts = new Map(layout.parts.map(part => [part.id, part]));
-      const carded = new Set(canvasNodes(parsed.canvas).map(node => node[explodeIdKey]));
       for (const artefact of layout.artefacts) {
         const shape = carded.has(artefact.id) ? null : inkShape(artefact, parts.get(artefact.part)!);
         if (!shape) continue;
@@ -889,7 +931,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     return block ? { ...block, quote: block.block.trim().slice(0, 240) } : null;
   }
   const sendFold = useEffectEvent(async (payload: FoldPayload, target: FoldTarget): Promise<FoldSent> => {
-    if (!saved || payload.note !== (note ?? "")) throw new Error(t("Open a saved note in Learning mode to keep this line."));
+    if (!saved || payload.note !== (note ?? "")) throw new Error(t("Open Layers on a saved note to keep this line."));
     const anchor = foldAnchor(target.kind === "page" && target.at ? { ...payload, ...target.at } : payload);
     if (target.kind !== "tray" && !anchor) throw new Error(t("This line has no paragraph to pin to."));
     const api = window.desktop?.glass;
@@ -1107,17 +1149,10 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   const studyCounts: Partial<Record<GlassLayerId, number>> = {};
   for (const [sheet, count] of counts) { const layer = studySheetLayer(sheet); studyCounts[layer] = (studyCounts[layer] ?? 0) + count; }
   const keyOf = (action: string) => { const command = commandsByAction.get(action); return command ? shortcutLabel(commandKey(command)) : ""; };
-  const previewButton = <button type="button" className="study-layer-view rail-row" aria-pressed={preview} onClick={togglePreview}
-    title={`${t("Live Preview: show the note formatted. Off shows the Markdown source.")} (${keyOf("source")})`}>
-    {preview ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}<span className="rail-label">{t("即时渲染")}</span></button>;
-  const previewHelp = <HelpButton topic="live-render" />;
-  const cleanButton = <button type="button" className="study-layer-view rail-row" aria-pressed={cleanVisible} onClick={toggleClean}
-    title={t("Clean converted text: fix broken lines and leftovers from PDF or OCR conversion.")}>
-    <WandSparkles size={14} aria-hidden="true" /><span className="rail-label">{t("清理转换文本…")}</span></button>;
   const shownStop = fold.open ? fold.stop : fold.nextStop;
   const foldLabel = shownStop === null ? t("Too short to fold") : stopLabel(shownStop);
-  const foldButton = <button type="button" className="fold-toggle rail-row" aria-pressed={fold.open} onClick={fold.toggle}
-    aria-label={`${t("Fold view")}: ${foldLabel}`} title={`${t("Fold: show a shorter version of the note at the chosen level.")} (${keyOf("fold")})`}><FoldVertical size={14} aria-hidden="true" /><span className="rail-label">{shownStop === null ? foldLabel : t("Fold: shorten the note")}</span></button>;
+  const foldButton = <button type="button" className="fold-toggle" aria-pressed={fold.open} onClick={fold.toggle}
+    aria-label={`${t("Fold view")}: ${foldLabel}`} title={`${t("Fold: show a shorter version of the note at the chosen level.")} (${keyOf("fold")})`}><FoldVertical size={14} aria-hidden="true" /><span>{shownStop === null ? foldLabel : t("Shorten")}</span></button>;
   const foldHints: Record<Stop, string> = {
     full: "Every line, as written.",
     brief: "Every line, in fewer words.",
@@ -1126,9 +1161,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     topic: "One line per topic.",
   };
   const levelStop = shownStop && shownStop !== "estudio" ? shownStop : undefined;
-  const foldLevel = fold.setStop && levelStop && <label className="rail-fold-level" title={t("The level Fold opens at and shows now.")}>
-    <span>{t("Shorten to")}</span>
-    <select value={levelStop} onChange={event => fold.setStop?.(event.target.value as Stop)}>
+  const foldLevel = fold.setStop && levelStop && <label className="study-bar-level" title={t("The level Fold opens at and shows now.")}>
+    <select aria-label={t("Shorten to")} value={levelStop} onChange={event => fold.setStop?.(event.target.value as Stop)}>
       {STOPS.map(stop => <option key={stop} value={stop}>{stopLabel(stop)}</option>)}
     </select>
   </label>;
@@ -1143,35 +1177,9 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     <span className="rail-fold-age" role="img" title={row.age === "stale" ? t("Source changed") : t("Up to date")} aria-label={row.age === "stale" ? t("Source changed") : t("Up to date")} />
     <span className="rail-fold-state">{stateText}</span>
   </span>;
-  const foldRow = <div className="rail-layer-row rail-fold-row" data-layer-row="fold">
-    {foldButton}<HelpButton topic="fold" />{foldLevel}
-    {foldStatus}
-    {levelStop && <small className="rail-fold-hint">{t(foldHints[levelStop])}
-      {fold.percents && <> <span data-fold-hint-percent>{t("{{percent}}% of the words.", { percent: fold.percents[STOPS.indexOf(levelStop)] })}</span></>}</small>}
-    {fold.open && <div className="rail-fold-extras" data-fold-extras role="group" aria-label={t("Fold tools")} />}
-  </div>;
-  const glassButton = toggleGlass && <button type="button" className="glass-toggle rail-row" data-glass-toggle aria-pressed={glass} onClick={toggleGlass}
-    title={`${t("Glass: write notes, ink and cards over the note.")} (${keyOf("glass")})`}><PenTool size={14} aria-hidden="true" /><span className="rail-label">{t("Glass")}</span><kbd aria-hidden="true">{keyOf("glass")}</kbd></button>;
-  // Fold is a layer over the page: while it is on, the editing and Glass toolbars wait on the full page, and say so.
-  const foldNote = fold.open && <p className="rail-fold-note" role="status">{t("Fold layer on: editing and the Glass toolbar work on the full page.")}
-    <button type="button" onClick={fold.toggle}>{t("Show full page")}</button></p>;
-  const baseLayer = <span className="layers-canvas rail-row" title={t("Original note: the text itself, always on and locked. Live Preview or Source only change how it shows.")}>
-    <LockKeyhole size={14} aria-hidden="true" /><span className="rail-label">{t("Original note")}</span><small>L0</small></span>;
-  const explodeButton = <button type="button" className="explode-toggle rail-row" aria-pressed={exploded !== undefined} disabled={!context} data-explode-open
-    onClick={() => exploded === undefined ? openExplode() : closeExplode()}
-    onDragOver={event => { if (saved && note && window.desktop?.glass && event.dataTransfer.types.includes(foldDragType)) event.preventDefault(); }}
-    onDrop={event => {
-      const raw = event.dataTransfer.getData(foldDragType);
-      if (!raw) return;
-      try {
-        const parsed = JSON.parse(raw) as { text?: string; line?: number };
-        if (parsed.text?.trim()) { event.preventDefault(); pullDroppedExcerpt(parsed.text.trim(), parsed.line); }
-      } catch { /* not a fold payload */ }
-    }}
-    title={`${t("Explode the note: spread every part into cards you can move.")} (X)`}><Expand size={14} aria-hidden="true" /><span className="rail-label">{t("Explode the note")}</span><kbd aria-hidden="true">X</kbd></button>;
-  const flattenButton = glass && saved && note && window.desktop?.glass && <button type="button" className="explode-toggle rail-row" aria-pressed={flattenOpen} data-glass-flatten-open
+  const flattenButton = saved && note && window.desktop?.glass && <button type="button" className="layers-flatten" aria-pressed={flattenOpen} data-glass-flatten-open
     disabled={!glassSaved} onClick={() => setFlattenOpen(value => !value)}
-    title={t(glassSaved ? "Flatten: write the Glass marks into the Markdown as one reviewed diff." : "Save the note before flattening.")}><Layers2 size={14} aria-hidden="true" /><span className="rail-label">{t("Flatten")}</span></button>;
+    title={t(glassSaved ? "Flatten: write the Glass marks into the Markdown as one reviewed diff." : "Save the note before flattening.")}><Layers2 size={13} aria-hidden="true" /><span>{t("Flatten")}</span></button>;
   const writingArea = exploded !== undefined ? document.querySelector<HTMLElement>(".writing-area") : null;
   async function activateSheet(sheet: Sheet) {
     if (!sheet.visible && !await write({ ...sheet, visible: true }, sheet)) return;
@@ -1192,8 +1200,6 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     if (!fold.open && !sheetsShown && glass) return "annotate";
     return null;
   };
-  const preset = pageOnly.on ? "clean" : layerPreset();
-  const plainView = !fold.open && !glass && !solo && (!sheetsShown || sheets.every(sheet => sheet.visible));
   const viewScope = glassScope(vault, note);
   const [initialBefore] = useState(() => viewScope ? readViewBefore(viewScope) : null);
   const beforePreset = useRef<ViewBefore | null>(initialBefore);
@@ -1239,7 +1245,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   function applyPreset(next: "study" | "annotate") {
     const wantFold = next === "study";
     if (wantFold && !fold.open) fold.toggle();
-    if (wantFold) fold.setStop?.("key");
+    if (wantFold) { fold.setStop?.("key"); studyBar.set(true); }
     if (!wantFold && fold.open) fold.toggle();
     if (glass !== (next === "annotate")) toggleGlass?.();
     if (saved && sheetsShown !== wantFold) void showSheets(wantFold);
@@ -1281,6 +1287,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     setSolo(next.sheetSolo && sheets.some(sheet => sheet.id === next.sheetSolo) ? next.sheetSolo : undefined);
   }
   const startSavingWorkspace = () => setSavingWorkspace({ name: "", slot: workspaceSlots.find(slot => !workspaces[slot]) ?? workspaceSlots[0] });
+  const waitingWorkspace = useRef<string | null>(null);
+  const sheetsMoving = busy || saved && ready && readRevision !== revision;
   const onWorkspace = useEffectEvent((action: string) => {
     if (action === "workspace-save") {
       startSavingWorkspace();
@@ -1288,7 +1296,11 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     }
     const digit = Number(/^workspace-([1-9])$/.exec(action)?.[1]);
     // Reader only hides: it never waits for sheets still being saved.
-    if (!digit || (busy && digit !== 1)) return;
+    if (!digit) return;
+    // The last key pressed while a write is still under way runs once the sheets it changed are read back: before that,
+    // the view to return to would be remembered half changed.
+    waitingWorkspace.current = sheetsMoving && digit !== 1 ? action : null;
+    if (waitingWorkspace.current) return;
     if (digit <= 3) { pressPreset((["clean", "study", "annotate"] as const)[digit - 1]); return; }
     const chosen = workspaces[digit];
     if (chosen) pressWorkspace(digit, chosen);
@@ -1299,6 +1311,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     window.addEventListener("omarkie:workspace", listen);
     return () => window.removeEventListener("omarkie:workspace", listen);
   }, []);
+  useEffect(() => { if (!sheetsMoving && waitingWorkspace.current) onWorkspace(waitingWorkspace.current); }, [sheetsMoving]);
   const workspaceDialog = savingWorkspace && <Dialog title={t("Save workspace")} close={() => setSavingWorkspace(null)}>
     <form className="workspace-save" data-workspace-form onSubmit={event => {
       event.preventDefault();
@@ -1317,30 +1330,32 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
         <button type="submit" disabled={!savingWorkspace.name.trim()}>{workspaces[savingWorkspace.slot] ? t("Replace {{name}}", { name: workspaces[savingWorkspace.slot]!.name }) : t("Save")}</button></div>
     </form>
   </Dialog>;
-  const presetHints: Record<Preset, string> = {
-    clean: "Reader: hide both side bars and every layer. Press Esc to bring them back.",
-    study: "Study: Fold at Key with your study sheets.",
-    annotate: "Annotate: Glass on to write over the note.",
-  };
-  const presetNames: Record<Preset, string> = { clean: "Reader", study: "Study", annotate: "Annotate" };
-  const presetIcons = { clean: <FileText size={16} aria-hidden="true" />, study: <GraduationCap size={16} aria-hidden="true" />, annotate: <Highlighter size={16} aria-hidden="true" /> };
-  const presetBar = <div className="rail-presets" role="group" aria-label={t("Presets")}>
-    <div className="rail-preset-row">{(["clean", "study", "annotate"] as const).map(name => <button key={name} type="button" data-preset={name} aria-pressed={preset === name}
-      disabled={name !== "clean" && (busy || (saved && ready && readAt !== revision) || (name === "annotate" && !toggleGlass))} title={t(presetHints[name])} onClick={() => pressPreset(name)}>{presetIcons[name]}<span>{t(presetNames[name])}</span></button>)}</div>
-    {!preset && !plainView && !workspaceSlots.some(slot => workspaceOn(workspaces[slot])) && <span className="rail-preset-custom" data-preset-custom><span title={t("Custom: your own mix of layers.")}>{t("Custom")}</span>
-      <button type="button" className="rail-workspace-save" data-workspace-save title={t("Save this mix as a workspace on a digit key.")}
-        onClick={startSavingWorkspace}>{t("Save workspace…")}</button></span>}
-    {workspaceSlots.filter(slot => workspaces[slot]).map(slot => <button key={slot} type="button" className="rail-row" data-workspace={slot} aria-pressed={!pageOnly.on && workspaceOn(workspaces[slot])} disabled={busy}
-      title={`${workspaces[slot]!.name} · ${shortcutLabel(`Mod-Alt-${slot}`)}`} onClick={() => pressWorkspace(slot, workspaces[slot]!)}><LayoutDashboard size={14} aria-hidden="true" /><span className="rail-label">{workspaces[slot]!.name}</span><kbd aria-hidden="true">{shortcutLabel(`Mod-Alt-${slot}`)}</kbd></button>)}
-  </div>;
-  const sheetButtons = sheets.map(sheet => {
-    const count = counts.get(sheet.id) ?? 0;
-    return <li key={sheet.id} className="study-sheet-row" data-fold-drop="sheet" data-sheet={sheet.id}><button type="button" className="study-sheet" data-colour={sheet.colour}
-      aria-pressed={visibleSheet(sheet.id)} data-solo={solo === sheet.id || undefined} disabled={busy} title={t("Show or hide this sheet. Alt-click: show only this sheet.")} onClick={event => {
-        if (event.altKey) { setSolo(value => value === sheet.id ? undefined : sheet.id); return; }
-        setSolo(undefined); void write({ ...sheet, visible: !sheet.visible }, sheet);
-      }}><span className="study-swatch" /><span className="study-sheet-name">{t(sheet.name)}</span><small aria-hidden="true">{count || ""}</small></button><button type="button" className="study-sheet-pencil" aria-label={`${t("当前图层")}: ${t(sheet.name)}`} aria-pressed={(activeSheet ?? "notes") === sheet.id} disabled={busy} title={t("Pencil: new study notes go on this sheet.")} onClick={() => void activateSheet(activeSheet === sheet.id && sheets.find(item => item.id === "notes") || sheet)}><PencilLine size={14} /></button></li>;
-  });
+  // An empty sheet stays out of the list until it is asked for, or new notes go to it.
+  const [emptySheets, setEmptySheets] = useState(false);
+  const currentSheet = activeSheet ?? "notes";
+  const listed = sheets.filter(sheet => emptySheets || counts.get(sheet.id) || currentSheet === sheet.id && activeSheet);
+  const hiddenSheets = sheets.length - listed.length;
+  function pickSheet(sheet: Sheet) {
+    if (solo === sheet.id) { setSolo(undefined); setActiveSheet("notes"); return; }
+    void activateSheet(sheet).then(() => setSolo(sheet.id));
+  }
+  const sheetRows = saved && <>
+    {listed.map(sheet => <li key={sheet.id} className="study-sheet-row" data-fold-drop="sheet" data-sheet={sheet.id} data-colour={sheet.colour} data-empty={!counts.get(sheet.id) || undefined} data-front={solo === sheet.id || undefined}>
+      <button type="button" className="study-sheet-eye" aria-pressed={visibleSheet(sheet.id)} data-solo={solo === sheet.id || undefined} disabled={busy}
+        aria-label={t(visibleSheet(sheet.id) ? "Hide {{layer}} layer" : "Show {{layer}} layer", { layer: t(sheet.name) })} title={t("Show or hide this sheet. Alt-click: show only this sheet.")}
+        onClick={event => {
+          if (event.altKey) { setSolo(value => value === sheet.id ? undefined : sheet.id); return; }
+          setSolo(undefined); void write({ ...sheet, visible: !sheet.visible }, sheet);
+        }}>{visibleSheet(sheet.id) ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}</button>
+      <button type="button" className="study-sheet" aria-pressed={solo === sheet.id} disabled={busy} title={t("Show only this layer; new notes go here. Press again to show all.")} onClick={() => pickSheet(sheet)}>
+        <span className="study-swatch" /><span className="study-sheet-name">{t(sheet.name)}</span></button>
+      <small aria-hidden="true">{counts.get(sheet.id) || ""}</small>
+      <button type="button" className="study-sheet-pencil" aria-label={`${t("当前图层")}: ${t(sheet.name)}`} aria-pressed={currentSheet === sheet.id} disabled={busy} title={t("Pencil: new study notes go on this sheet.")}
+        onClick={() => void activateSheet(activeSheet === sheet.id && sheets.find(item => item.id === "notes") || sheet)}><PencilLine size={13} aria-hidden="true" /></button>
+    </li>)}
+    {(hiddenSheets > 0 || emptySheets) && <li className="study-sheets-empty"><button type="button" data-empty-sheets aria-expanded={emptySheets} onClick={() => setEmptySheets(open => !open)}>
+      {emptySheets ? t("Hide empty study sheets") : t("Empty study sheets ({{count}})", { count: hiddenSheets })}</button><HelpButton topic="sheets" /></li>}
+  </>;
   // A cards sheet behind the Tutor or folded to its strip is not on screen: the button shows it instead of closing it.
   const cardsShown = tutor?.open || side.folded ? undefined : cardsKind;
   function pressCards(kind: "study" | "cards") {
@@ -1350,20 +1365,16 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     if (kind === "study") window.dispatchEvent(new CustomEvent("omarkie:study-open", { detail: { start: "auto" } }));
     else openCard();
   }
-  const practiceButtons = <>
-    <button type="button" className="rail-row rail-study" data-study-open aria-pressed={cardsShown === "study"} title={t("Study: Make → Quiz → Grade → Review in one place. Starts the quiz when this note has cards.")}
-      onClick={() => pressCards("study")}><GraduationCap size={14} aria-hidden="true" /><span className="rail-label">{t("Study session")}</span></button>
-    <button type="button" className="rail-row" data-open-cards aria-pressed={cardsShown === "cards"} onClick={() => pressCards("cards")}><SquareStack size={14} aria-hidden="true" /><span className="rail-label">{t("学习卡片")}</span></button>
-    <button type="button" className="rail-row" aria-haspopup="dialog" onClick={() => setSearching(true)}><Search size={14} aria-hidden="true" /><span className="rail-label">{t("Search scraps")}</span></button>
-    {note && ready && window.desktop?.glass && <button type="button" className="study-reading rail-row" onClick={() => setDailyReading(editor()?.readingContext())}
-      aria-label={t("Incremental reading")} title={t("Incremental reading")} aria-haspopup="dialog"><BookOpen size={14} aria-hidden="true" /><span className="rail-label">{t("Incremental reading")}</span></button>}
-    {openBoard && <button type="button" className="study-board rail-row" aria-label={t("Canvas")} onClick={() => openBoard()} title={t("Canvas: open the free board used last in this folder")}><LayoutDashboard size={14} aria-hidden="true" /><span className="rail-label">{t("Canvas")}</span></button>}
-    <button type="button" className="rail-row" disabled={busy} onClick={() => { setError(""); void store(id, { action: "export" }).catch(err => setError(t(err.message))); }}><Download size={14} aria-hidden="true" /><span className="rail-label">{t("导出笔记和卡片")}</span></button>
-    {history && <button type="button" className="rail-row" disabled={busy} onClick={() => void replayHistory(history.direction)}>{history.direction === "undo" ? <Undo2 size={14} aria-hidden="true" /> : <Redo2 size={14} aria-hidden="true" />}<span className="rail-label">{t(history.direction === "undo" ? "撤销" : "重做")}</span></button>}
-  </>;
-  const practiceTools = <div className="study-actions study-tools">{practiceButtons}</div>;
-  const reviewTools = <div className="study-actions study-review-tools"><StudyQueue note={note} openSource={openStudySource} /></div>;
-  const tools = <div className="study-actions study-tools">{practiceButtons}<StudyQueue note={note} openSource={openStudySource} /></div>;
+  const [more, setMore] = useState(false);
+  const moreBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    const outside = (event: PointerEvent) => { if (event.target instanceof Node && !moreBox.current?.contains(event.target) && !(event.target instanceof Element && event.target.closest(".help-pop"))) setMore(false); };
+    window.addEventListener("pointerdown", outside, true);
+    return () => window.removeEventListener("pointerdown", outside, true);
+  }, [more]);
+  // The list closes with the press: the window it opens gives focus back to More, which is still on screen.
+  const moreItem = (run: () => void) => () => { moreBox.current?.querySelector<HTMLElement>("[data-study-more]")?.focus(); setMore(false); run(); };
   const rate = useRef<(block: ReadingBlock, level: ConfidenceLevel) => void>(() => {});
   useLayoutEffect(() => {
     rate.current = (block, level) => {
@@ -1372,58 +1383,60 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     };
   });
   const understanding = !!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} hidden={peek} />;
-  return <>
-    {sheetsRoot && createPortal(<section className="layers-rail study-rail" aria-label={t("Layers")}>
-      <header><button type="button" className="rail-row" onClick={openFiles}><FolderOpen size={14} aria-hidden="true" /><span className="rail-label">{t("文件", { context: "sidebar" })}</span></button></header>
-      {presetBar}
-      <section className="rail-group" data-rail-group="read" aria-label={t("Read")}>
-        <div className="rail-head"><h3 className="rail-word" data-rail-word="read">{t("Read")}</h3><HelpButton topic="learning" /></div>
-        <div className="rail-read-controls">{glassButton}{explodeButton}{flattenButton}</div>
-        <GlassLayers note={note} vault={vault} glassOn={glass} openBoard={note && saved ? openBoard : undefined} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
-        {saved ? <div className="rail-learning-group" data-layer-row="learning">
-          <div className="rail-layer-row rail-learning-row">
-            <button type="button" className="rail-learning-open" aria-expanded={learningOpen} onClick={() => setLearningOpen(value => !value)}
-              title={t("Learning: your study sheets, one layer each. Open to see them.")}>
-              {learningOpen ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}<span className="rail-label">{t("Study sheets")}</span>
-            </button>
-            <button type="button" className="glass-layer-eye" aria-pressed={sheetsShown} disabled={busy}
-              aria-label={t(sheetsShown ? "Hide all study sheets" : "Show all study sheets")} title={t("Show or hide every study sheet at once.")}
-              onClick={() => void showSheets(!sheetsShown)}>{sheetsShown ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}</button>
-            <HelpButton topic="sheets" />
-          </div>
-          {learningOpen && <ul className="study-sheet-list">{sheetButtons}</ul>}
-          {picking && <div className="study-move" role="status"><p>{t("Choose a paragraph, another scrap, or the loose tray.")}</p><button type="button" onClick={() => setPicking(undefined)}>{t("取消")}</button></div>}
-        </div> : <p>{t("请先打开文件夹并保存文档。")}</p>}
-        {foldRow}
-        {foldNote}
-        <div className="rail-layer-row rail-source-row" data-layer-row="original">{baseLayer}{previewButton}{previewHelp}{cleanButton}</div>
-      </section>
+  const barOpen = studyBar.open;
+  const studyTools = barOpen && <div ref={measureStudyBar} className="study-bar" data-study-bar data-fold={fold.open || undefined} onKeyDown={event => {
+    // React also hands over keys pressed in windows opened from the bar: those close themselves only.
+    if (event.key !== "Escape" || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
+    event.preventDefault(); event.stopPropagation();
+    if (more) setMore(false);
+    else { if (fold.open) fold.toggle(); studyBar.set(false); }
+  }}>
+    {fold.open && <div className="study-bar-fold">{foldStatus}
+      {levelStop && <small className="rail-fold-hint">{t(foldHints[levelStop])}
+        {fold.percents && <> <span data-fold-hint-percent>{t("{{percent}}% of the words.", { percent: fold.percents[STOPS.indexOf(levelStop)] })}</span></>}</small>}
+    </div>}
+    <div className="study-bar-row" role="toolbar" aria-label={t("Study")}>
       {saved && <>
-        <section className="rail-group" data-rail-group="practice" aria-label={t("Practice")}>
-          <div className="rail-head"><h3 className="rail-word" data-rail-word="practice">{t("Practice")}</h3><HelpButton topic="incremental" /></div>
-          {practiceTools}
-          {understanding}
-        </section>
-        <section className="rail-group" data-rail-group="review" aria-label={t("Review", { context: "rail" })}>
-          <div className="rail-head"><h3 className="rail-word" data-rail-word="review">{t("Review", { context: "rail" })}</h3><HelpButton topic="test-me" /></div>
-          {reviewTools}
-        </section>
+        <button type="button" data-study-open aria-pressed={cardsShown === "study"} title={t("Study: Make → Quiz → Grade → Review in one place. Starts the quiz when this note has cards.")}
+          onClick={() => pressCards("study")}><GraduationCap size={15} aria-hidden="true" /><span>{t("Quiz", { context: "view" })}</span></button>
+        <button type="button" data-open-cards aria-pressed={cardsShown === "cards"} onClick={() => pressCards("cards")}><SquareStack size={15} aria-hidden="true" /><span>{t("Cards")}</span></button>
+        <StudyQueue note={note} openSource={openStudySource} />
+        <span className="study-bar-gap" aria-hidden="true" />
       </>}
-      {error && !tutorOpen && <p role="alert">{error}</p>}
-    </section>, sheetsRoot)}
-    <div className="study-chips" role="group" aria-label={t("Layers")} data-expanded={chipsExpanded || undefined} data-fold={fold.open || undefined}>
-      <button type="button" className="study-chips-toggle" aria-expanded={chipsExpanded} onClick={() => setChipsExpanded(value => !value)}>{t("Layers")}</button>
-      {presetBar}
-      <div className="study-chip-row">{baseLayer}{previewButton}{previewHelp}{cleanButton}{foldButton}{glassButton}{explodeButton}{flattenButton}{saved && <ul>{sheetButtons}</ul>}</div>
-      {foldNote}
-      <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
-      {saved && <>{tools}{!!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} hidden={peek} compact />}</>}
-      {error && !tutorOpen && <p role="alert">{error}</p>}
+      {foldButton}{foldLevel}<HelpButton topic="fold" />
+      {saved && <div className="study-bar-more" ref={moreBox}>
+        <button type="button" data-study-more aria-expanded={more} onClick={() => setMore(open => !open)}><Ellipsis size={15} aria-hidden="true" /><span>{t("More")}</span></button>
+        <div className="study-more" data-study-more-panel hidden={!more}>
+          <button type="button" className="study-more-row" aria-haspopup="dialog" onClick={moreItem(() => setSearching(true))}><Search size={14} aria-hidden="true" /><span>{t("Search scraps")}</span></button>
+          {note && ready && window.desktop?.glass && <button type="button" className="study-reading study-more-row" onClick={moreItem(() => setDailyReading(editor()?.readingContext()))}
+            aria-label={t("Incremental reading")} aria-haspopup="dialog"><BookOpen size={14} aria-hidden="true" /><span>{t("Incremental reading")}</span></button>}
+          <button type="button" className="study-more-row" disabled={busy} onClick={moreItem(() => { setError(""); void store(id, { action: "export" }).catch(err => setError(t(err.message))); })}><Download size={14} aria-hidden="true" /><span>{t("导出笔记和卡片")}</span></button>
+          {history && <button type="button" className="study-more-row" disabled={busy} onClick={() => void replayHistory(history.direction)}>{history.direction === "undo" ? <Undo2 size={14} aria-hidden="true" /> : <Redo2 size={14} aria-hidden="true" />}<span>{t(history.direction === "undo" ? "撤销" : "重做")}</span></button>}
+          {understanding}
+          <div className="study-more-help" role="group" aria-label={t("帮助")}>{["learning", "incremental", "test-me", "live-render"].map(topic => <div key={topic}><span>{helpTopic(topic)?.feature}</span><HelpButton topic={topic} /></div>)}</div>
+        </div>
+      </div>}
     </div>
+  </div>;
+  const layerList = <GlassLayers note={note} vault={vault} glassOn={glass || layersOpen} openBoard={note && saved ? openBoard : undefined} saved={saved} studyCounts={studyCounts} onNotice={setError}
+    sheets={sheetRows} flatten={flattenButton} sheetsShown={saved ? sheetsShown : undefined} showSheets={visible => void showSheets(visible)} />;
+  return <>
+    {sheetsRoot ? createPortal(<section className="layers-rail study-rail" aria-label={t("Layers")}>
+      {layerList}
+      {!saved && <p>{t("请先打开文件夹并保存文档。")}</p>}
+      <div className="layers-base" data-layer-row="original" title={t("Original note: the text itself, always on and locked. Live Preview or Source only change how it shows.")}>
+        <LockKeyhole size={13} aria-hidden="true" /><span>{t("Original note")}</span></div>
+      {error && !tutorOpen && layersOpen && <p role="alert">{error}</p>}
+    </section>, sheetsRoot) : <div hidden>{layerList}</div>}
+    {studyTools}
+    {((error && !tutorOpen && !layersOpen) || picking) && <div className="learning-notice">
+      {error && !tutorOpen && !layersOpen && <><p role="alert">{error}</p><button type="button" className="icon-button" aria-label={t("Dismiss")} onClick={() => setError("")}><X size={14} aria-hidden="true" /></button></>}
+      {picking && <div className="study-move" role="status"><p>{t("Choose a paragraph, another scrap, or the loose tray.")}</p><button type="button" onClick={() => setPicking(undefined)}>{t("取消")}</button></div>}
+    </div>}
     {searching && <LearningSearch id={id} open={openSearchHit} close={() => setSearching(false)} />}
     {dailyReading && note && <Suspense fallback={null}><IncrementalReading note={note} snapshot={dailyReading} saved={glassSaved}
       currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
-    {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} links={explodeLinks} documentId={id}
+    {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} links={explodeLinks} documentId={id} page={root} note={note} magnets={magnets}
       start={exploded ?? undefined} onPullExcerpt={saved && note && window.desktop?.glass ? pullDroppedExcerpt : undefined}
       onOpenBoard={note && host.canvas && openBoard ? (layout, focusId) => void openExplodeBoard(layout, focusId) : undefined}
       onAskPiece={tutor ? (text, line) => {
@@ -1437,15 +1450,15 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       onFollow={followFromExplode} onClose={closeExplode} /></Suspense>, writingArea)}
     {root && !pageOnly.on && note && host.canvas && <BoardCards key={`board:${id}:${note}`} root={root} editor={editor} note={note} vault={vault} spread={openBoard ? spreadBoard : undefined} />}
     {root && !pageOnly.on && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
-    {root && context && !pageOnly.on && (glass
-      ? <><GlassLayer key={id} documentId={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved}
-          live={live} setupAi={tutor && (() => void goTo(agentSetup))} reloadNote={reloadNote} boardRequest={boardRequest} looseMedia={looseMedia} remoteMedia={remoteMedia} />
-        <ElementHalo key={`halo:${id}`} root={root} editor={editor} /></>
+    {root && context && !pageOnly.on && (glass || layersOpen
+      ? <><GlassLayer key={`${id}:${glass}`} documentId={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved} view={!glass}
+          live={live} setupAi={tutor && (() => void goTo(agentSetup))} reloadNote={reloadNote} boardRequest={glass ? boardRequest : undefined} looseMedia={looseMedia} remoteMedia={remoteMedia} />
+        {glass && <ElementHalo key={`halo:${id}`} root={root} editor={editor} />}</>
       : groups.length > 0 && <LearningOverlays root={root} nodes={context.nodes} groups={groups} />)}
     {root && floats.length > 0 && <FloatImages root={root} images={floats} />}
     {tutorView}
     {live && <AgentSettings live={live} />}
-    {flattenOpen && note && glass && <Suspense fallback={null}><GlassFlatten note={note} vault={vault} live={live} highlights={flattenHighlights}
+    {flattenOpen && note && <Suspense fallback={null}><GlassFlatten note={note} vault={vault} live={live} highlights={flattenHighlights}
       targetAt={paragraphTarget} reloadNote={reloadNote} onFlattened={dropHighlights} onUndone={restoreHighlights} close={() => setFlattenOpen(false)} /></Suspense>}
     {saved && !peek && !tutor?.open && (loose.length > 0 || looseInk.length > 0 || picking || dragging || cards) && (cards || sideClosedAt !== sideState) && <div className="layers-right study-right" data-drop-only={!!dragging && !loose.length && !looseInk.length && !cards || undefined} {...side.attributes}>
       {side.edge}

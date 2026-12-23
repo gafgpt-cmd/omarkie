@@ -14,9 +14,13 @@ const find = (selector: string) => [...document.querySelectorAll(selector)].find
 export async function goTo(target: HelpGoto) {
   if (target.command) window.dispatchEvent(new CustomEvent(commandEvent, { detail: target.command }));
   const clicked = new Set<number>();
-  for (let tries = 0; tries < 40; tries++) {
+  // Each step gets its own time: a panel opened for the first time loads its files first.
+  let until = performance.now() + 4000;
+  while (performance.now() < until) {
     await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 25)));
     const last = find(target.path[target.path.length - 1]);
+    // A panel that is still loading cannot take focus on its button yet.
+    if (last?.matches(":disabled") && performance.now() < until - 100) continue;
     if (last) {
       last.scrollIntoView({ block: "nearest" });
       last.focus({ preventScroll: true });
@@ -28,6 +32,7 @@ export async function goTo(target: HelpGoto) {
       const element = find(target.path[step]);
       if (!element || clicked.has(step)) continue;
       clicked.add(step);
+      until = performance.now() + 4000;
       if (element.getAttribute("aria-expanded") !== "true" && element.getAttribute("aria-pressed") !== "true") element.click();
       break;
     }

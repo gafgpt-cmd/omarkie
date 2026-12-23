@@ -38387,7 +38387,7 @@
       "case": "The Glass rail keeps its accessible region without a duplicate Layers heading",
       "assertions": [
         "assert.equal(view.count(\".layers-rail h2\"), 1)",
-        "assert.equal(view.count(\".glass-layers h3\"), 0, \"there is only the parent rail heading\")",
+        "assert.equal(view.count(\".glass-layers h3\"), 0, \"the list has the only heading\")",
         "assert.ok(view.find(\".glass-layers\").getAttribute(\"aria-label\"))",
         "assert.equal(view.find('[data-glass-layer-row=\"notes\"] .glass-layer-lock').getAttribute(\"aria-pressed\"), \"false\", \"layer controls join the same stack\")"
       ]

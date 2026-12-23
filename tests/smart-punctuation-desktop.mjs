@@ -43,7 +43,7 @@ async function launch(language) {
 async function run(language, style, full) {
   const { application, page, errors, requests, directory, file, t } = await launch(language);
   const rich = page.locator(".document-editor:not([hidden]) .rich-document"), smart = rich.locator(".md-smart");
-  const learning = page.getByRole("button", { name: t("Learning mode"), exact: true });
+  const learning = page.getByRole("button", { name: t("Layers"), exact: true });
   const shown = () => smart.evaluateAll(elements => elements.map(element => element.dataset.smart).join(""));
   async function theme(name) {
     await page.evaluate(name => localStorage.setItem("omarkie-theme", name), name); await page.reload();

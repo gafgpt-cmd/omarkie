@@ -15,6 +15,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
+import { closeView } from "./shell-views.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-snap-"));
@@ -81,7 +82,7 @@ async function launchApp() {
   return { app, page, errors };
 }
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
-const glassOf = page => page.locator(".glass-layer");
+const glassOf = page => page.locator(".glass-layer[data-glass='on']");
 const tray = page => page.locator(".glass-tray");
 const guides = page => page.locator(".glass-guides");
 async function ready(page) {
@@ -100,12 +101,13 @@ async function flip(page, label, settled) {
 }
 async function learning(page, on) {
   if (process.platform !== "linux") {
-    const button = page.getByRole("button", { name: "Learning mode" });
+    const button = page.getByRole("button", { name: "Layers" });
     if ((await button.getAttribute("aria-pressed")) !== String(on)) await button.click();
     await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
     return;
   }
-  await flip(page, "Learning mode", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
+  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
 }
 async function glassMenu(page, on) {
   if (process.platform !== "linux") {
@@ -113,7 +115,7 @@ async function glassMenu(page, on) {
     await expect(glassOf(page)).toHaveCount(on ? 1 : 0);
     return;
   }
-  await flip(page, "Glass overlay", async () => ((await glassOf(page).count()) > 0) === on);
+  await flip(page, "Draw", async () => ((await glassOf(page).count()) > 0) === on);
 }
 async function resize(app, page, width) {
   await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);

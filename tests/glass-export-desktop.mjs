@@ -87,8 +87,8 @@ try {
     if (checked === on) await page.keyboard.press("Escape");
   }
   async function learning(on) {
-    if (process.platform === "linux") return display("Learning mode", on);
-    const button = key("Learning mode");
+    if (process.platform === "linux") return display("Layers", on);
+    const button = key("Layers");
     if ((await button.getAttribute("aria-pressed")) !== String(on)) await button.click();
   }
   async function openExport() {

@@ -39,7 +39,7 @@ async function open() {
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0, undefined, { timeout: 60_000 });
   // Glass draws on the reading surface: turn on Learning mode, then the persisted glass state.
   await page.getByRole("button", { name: "Display", exact: true }).click();
-  const learning = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+  const learning = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
   if ((await learning.getAttribute("aria-checked")) !== "true") await learning.click();
   await page.keyboard.press("Escape");
   await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));
@@ -219,7 +219,7 @@ let cold;
     await page.emulateMedia({ forcedColors: "none" });
 
     await page.evaluate(() => window.desktop.glassState({ action: "write", visible: false }));
-    await expect(page.locator(".glass-layer")).toHaveCount(0);
+    await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
     await seed(page, 1_800, 200);
     assert.deepEqual(errors, []);
   } finally { await closeElectron(app); }

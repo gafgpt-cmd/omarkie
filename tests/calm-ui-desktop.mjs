@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
+import { closeView, openView, studyBar } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // OM-147 B4 calm UI: Q12 hover-only Fold underline, Q13 3-word reading rail, Q14 labeled Glass dock (no stray 0), Q15 selection menu icons + shortcuts.
@@ -30,12 +31,14 @@ try {
   const rail = page.locator(".study-rail");
   await expect(rail).toBeVisible();
 
-  // Q13: rail regrouped into 3 big words (Leer / Practicar / Repasar), no dangling local badge, Understanding folded by default.
-  assert.deepEqual(await rail.locator("[data-rail-word]").allTextContents(), ["Leer", "Practicar", "Repasar"]);
-  await expect(rail.locator(".fold-route")).toHaveCount(0);
-  const understanding = rail.locator("details.study-confidence");
+  // Q13: one short Study bar (Test, Tarjetas, Repasar…), no dangling local badge, Understanding folded by default.
+  await openView(page, "study");
+  await expect(studyBar(page).locator(".fold-route")).toHaveCount(0);
+  await studyBar(page).locator("[data-study-more]").click();
+  const understanding = studyBar(page).locator("details.study-confidence");
   await expect(understanding).toBeVisible();
   assert.equal(await understanding.evaluate(el => el.open), false, "Understanding dot wall starts collapsed");
+  await closeView(page, "study");
 
   // Q15: selection menu has consistent icons and visible shortcut hints (N, D, W, C).
   await rich.getByText(passage, { exact: true }).selectText();
@@ -63,7 +66,8 @@ try {
   assert.equal(trashZeroHidden, true, "empty trash count 0 is hidden visually");
 
   // Q12: Fold underline is hidden at rest and appears on hover.
-  await rail.locator(".fold-toggle").click();
+  await openView(page, "study");
+  await page.locator(".fold-toggle").click();
   await expect(page.locator(".fold-view")).toHaveAttribute("data-ready", "true");
   const restDeco = await page.evaluate(() => {
     const w = [...document.querySelectorAll(".fold-document .fold-w:not(.fold-added, .fold-atom)")].find(el => el.getClientRects().length > 0);

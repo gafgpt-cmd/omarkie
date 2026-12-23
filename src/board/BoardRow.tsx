@@ -1,4 +1,4 @@
-import { Eye, EyeOff, LayoutDashboard, Maximize2 } from "lucide-react";
+import { Ellipsis, Eye, EyeOff, Maximize2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { glassScope, soloGlassLayer, useGlassLayerSnapshot } from "../glass/layers";
@@ -11,6 +11,7 @@ export default function BoardRow({ note, vault, shortcut, onSpread }: { note: st
   const scope = glassScope(vault, note);
   const { solo } = useGlassLayerSnapshot(scope);
   const [draft, setDraft] = useState<number>();
+  const [open, setOpen] = useState(false);
   const [count, setCount] = useState<{ note: string; cards: number }>();
   // Counted whether shown or not: a peek never makes the board file.
   useEffect(() => {
@@ -39,17 +40,21 @@ export default function BoardRow({ note, vault, shortcut, onSpread }: { note: st
       }}>
       {layer.visible ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
     </button>
-    <LayoutDashboard size={13} aria-hidden="true" className="glass-layer-lock" />
-    <label className="glass-layer-opacity" title={t("How see-through this layer is.")}>
-      <input type="range" min="10" max="100" step="1" value={draft ?? layer.opacity} aria-label={t("{{layer}} opacity", { layer: name })}
-        onChange={event => setDraft(Number(event.target.value))}
-        onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
-    </label>
     <span className="glass-layer-name">{name}</span>
     <small aria-hidden="true" data-board-count={cards} title={t("Cards sent from this note: {{number}}", { number: cards })}>{cards}</small>
     {onSpread && <button type="button" className="glass-layer-spread" data-board-spread onClick={onSpread}
       aria-label={t("Spread board")} title={t("Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)")}>
       <Maximize2 size={13} aria-hidden="true" />
     </button>}
+    <button type="button" className="glass-layer-more" data-layer-more="board" aria-expanded={open} aria-label={t("More for {{layer}}", { layer: name })} title={t("Opacity")}
+      onClick={() => setOpen(value => !value)}><Ellipsis size={14} aria-hidden="true" /></button>
+    <div className="glass-layer-settings" hidden={!open}>
+      <label className="glass-layer-opacity" title={t("How see-through this layer is.")}>
+        <span>{t("Opacity")}</span>
+        <input type="range" min="10" max="100" step="1" value={draft ?? layer.opacity} aria-label={t("{{layer}} opacity", { layer: name })}
+          onChange={event => setDraft(Number(event.target.value))}
+          onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+      </label>
+    </div>
   </div>;
 }

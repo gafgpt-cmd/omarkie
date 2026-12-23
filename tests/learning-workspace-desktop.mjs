@@ -7,6 +7,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { readingStore } from "../electron/reading-store.mjs";
 import { requestBridge } from "../electron/tutor-transport.mjs";
+import { openView, studyHistory } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
@@ -42,8 +43,8 @@ try {
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const reply = panel.getByRole("region", { name: "Tutor answer" });
   const selection = page.getByRole("group", { name: "Selection actions" });
-  const look = page.getByRole("group", { name: "Layers", exact: true });
-  const tutor = button(page, "Tutor"), toggle = button(page, "Learning mode"), toggleSidebar = button(page, "Show/hide sidebar");
+  const bar = page.getByRole("toolbar", { name: "Study", exact: true });
+  const tutor = button(page, "Tutor"), toggle = button(page, "Layers"), toggleSidebar = button(page, "Show/hide sidebar");
   const qa = process.env.OMARKIE_QA_DIR;
   async function screenshot(name) { if (qa) await page.screenshot({ path: path.join(qa, `learning-workspace-${name}.png`) }); }
   async function resize(width) {
@@ -75,13 +76,12 @@ try {
   await button(selection, "Highlight: yellow").press("Enter");
   await expect.poll(marked).toEqual([paragraph]);
   const mark = (await rows()).find(item => item?.type === "mark");
-  const undo = button(rail, "Undo"), redo = button(rail, "Redo");
-  await undo.press("Enter");
+  await studyHistory(page, "Undo");
   await expect.poll(marked).toEqual([]);
   const removed = (await rows()).at(-1);
   assert.equal(removed.id, mark.id);
   assert.equal(removed.deleted, true);
-  await redo.press("Enter");
+  await studyHistory(page, "Redo");
   await expect.poll(marked).toEqual([paragraph]);
   const { at: redoTime, ...replayed } = (await rows()).at(-1);
   const { at: markTime, ...original } = mark;
@@ -110,14 +110,16 @@ try {
   const options = page.getByRole("dialog", { name: "Preferences" });
   if (process.platform === "linux") {
     await options.getByRole("combobox", { name: "Theme", exact: true }).selectOption("omarchy");
-    await expect.poll(() => button(rail, "Notes").evaluate(el => getComputedStyle(el).getPropertyValue("--accent").trim())).toBe("#89b7ee");
+    await expect.poll(() => rail.evaluate(el => getComputedStyle(el).getPropertyValue("--accent").trim())).toBe("#89b7ee");
     await writeFile(path.join(theme, "colors.toml"), palette("#b5a1e5"));
     await writeFile(path.join(state, "theme.name"), "fixture2\n");
-    await expect.poll(() => button(rail, "Notes").evaluate(el => getComputedStyle(el).getPropertyValue("--accent").trim())).toBe("#b5a1e5");
+    await expect.poll(() => rail.evaluate(el => getComputedStyle(el).getPropertyValue("--accent").trim())).toBe("#b5a1e5");
   }
   await button(options, "Done").press("Enter");
-  const confidence = (name, where = rail) => where.getByRole("button", { name: `Paragraph 3: ${name}`, exact: true });
-  await rail.locator("details.study-confidence > summary").click();
+  const confidence = name => page.getByRole("button", { name: `Paragraph 3: ${name}`, exact: true });
+  await openView(page, "study");
+  await button(bar, "More").click();
+  await page.locator("details.study-confidence > summary").click();
   await confidence("Not rated").press("Enter");
   await expect(confidence("Lost")).toBeVisible();
   await choose("d");
@@ -181,17 +183,16 @@ try {
   await panel.press("Escape");
 
   await resize(720);
-  await expect(look).toBeVisible(); await expect(rail).toBeHidden();
-  await button(look, "Layers").click();
-  await expect(confidence("Solid", look)).toBeVisible();
+  await expect(bar).toBeVisible(); await expect(rail).toBeHidden();
+  if (await button(bar, "More").getAttribute("aria-expanded") !== "true") await button(bar, "More").click();
+  await expect(confidence("Solid")).toBeVisible();
   await tutor.press("Enter"); await expect(panel).toBeVisible(); await screenshot("720-tutor");
   await toggleSidebar.press("Enter"); await expect(rail).toBeVisible(); await expect(panel).toHaveCount(0);
   assert.ok((await rail.boundingBox()).x + (await rail.boundingBox()).width <= (await rich.boundingBox()).x);
   await screenshot("720-sheets");
-  const doubts = button(rail, "Doubts");
-  await doubts.click();
+  const doubts = rail.locator("button.study-sheet").filter({ hasText: "Doubts" });
   await expect(doubts).toHaveAttribute("aria-pressed", "false");
-  await button(rail, "Active layer: Doubts").click();
+  await doubts.click();
   await expect(doubts).toHaveAttribute("aria-pressed", "true");
   await rich.getByText(paragraph, { exact: true }).selectText();
   await page.keyboard.press("Alt+Enter");
@@ -203,7 +204,8 @@ try {
   await expect.poll(async () => (await rows()).find(item => item?.body === "A note on the chosen sheet.")?.sheet).toBe("doubts");
   await tutor.press("Enter"); await expect(panel).toBeVisible(); await expect(rail).toBeHidden();
   await panel.press("Escape"); await expect(panel).toHaveCount(0);
-  await button(look, "Search scraps").press("Enter");
+  if (await button(bar, "More").getAttribute("aria-expanded") !== "true") await button(bar, "More").click();
+  await button(page, "Search scraps").press("Enter");
   const search = page.getByRole("dialog", { name: "Search scraps" }), query = search.getByRole("searchbox");
   await query.fill('"meander" OR'); await query.press("Enter"); await expect(search.getByRole("status")).toHaveText("No scraps found.");
   await query.fill("meander upstream"); await query.press("Enter");

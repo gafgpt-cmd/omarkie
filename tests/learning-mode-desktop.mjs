@@ -7,6 +7,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { openView, studyHistory } from "./shell-views.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-sheets-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "practice.md");
@@ -31,14 +32,17 @@ try {
   const page = await app.firstWindow(), requests = [], errors = [];
   page.on("request", request => requests.push(request.url()));
   page.on("pageerror", error => errors.push(error.message));
-  const toggle = page.getByRole("button", { name: "Learning mode", exact: true });
+  const toggle = page.getByRole("button", { name: "Layers", exact: true });
   const sheets = page.getByRole("region", { name: "Layers", exact: true });
-  const sheetChips = page.getByRole("group", { name: "Layers", exact: true });
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const tray = page.getByRole("complementary", { name: "Loose scraps", exact: true });
   const journal = path.join(vault, ".omarkie", "store.jsonl");
   const actions = page.getByRole("group", { name: "Selection actions", exact: true });
-  const saveCopy = sheets.getByRole("button", { name: "Export notes and cards", exact: true });
+  const saveCopy = async () => {
+    await openView(page, "study");
+    await page.locator("[data-study-more]").click();
+    await page.locator("[data-study-more-panel]").getByRole("button", { name: "Export notes and cards", exact: true }).click();
+  };
   const scrap = name => page.getByRole("article", { name, exact: true });
   const tab = name => page.getByRole("button", { name: `Fold or unfold: ${name}`, exact: true });
   const key = name => page.getByRole("button", { name, exact: true });
@@ -70,7 +74,7 @@ try {
   await assert.rejects(stat(path.dirname(journal)), { code: "ENOENT" });
   if (process.platform === "linux") {
     await key("Display").click();
-    await page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Layers", exact: true }).click();
   } else await toggle.click();
   await expect(sheets).toBeVisible();
   await expect(rich).toHaveAttribute("contenteditable", "false");
@@ -112,7 +116,7 @@ try {
   const nested = scrap(one).getByRole("article", { name: two, exact: true });
   await nested.getByRole("button", { name: "Peel off", exact: true }).click();
   await expect(scrap(two)).toHaveCount(0);
-  await sheets.getByRole("button", { name: "Undo", exact: true }).click();
+  await studyHistory(page, "Undo");
   await expect(nested).toBeVisible();
   await scrap(three).getByRole("button", { name: "Move", exact: true }).click();
   await tray.getByRole("button", { name: "Move to tray", exact: true }).click();
@@ -120,38 +124,38 @@ try {
   const order = await Promise.all([sheets, rich, tray].map(locator => locator.boundingBox()));
   assert.ok(order[0].x + order[0].width < order[1].x + 1 && order[1].x + order[1].width <= order[2].x);
   if (qa) await capture("1440");
-  await key("Notes").focus();
+  await key("Hide Notes layer").focus();
   await page.keyboard.down("Backquote");
   await expect(tab(one)).toHaveCount(0);
   assert.equal(await page.evaluate(() => CSS.highlights.has("study-yellow")), false);
   await page.keyboard.up("Backquote");
   await expect(tab(one)).toBeVisible();
-  await key("Notes").click();
+  await key("Hide Notes layer").click();
   await expect(tab(one)).toHaveCount(0);
-  await key("Notes").click();
+  await key("Show Notes layer").click();
   await expect(tab(one)).toBeVisible();
   await resize(720);
-  await expect(sheets).toBeHidden();
-  await sheetChips.getByRole("button", { name: "Layers", exact: true }).click();
-  await expect(sheetChips.getByRole("button", { name: "Notes", pressed: true, exact: true })).toBeVisible();
-  const [chips, pageBox, outline] = await Promise.all([sheetChips.boundingBox(), rich.boundingBox(), page.getByRole("complementary", { name: "Right outline", exact: true }).boundingBox()]);
-  assert.ok(chips.y + chips.height <= pageBox.y && chips.width > 600 - outline.width);
+  // In half a window the list is the same drawer, whole and inside the window.
+  if (!await sheets.isVisible()) await openView(page, "layers");
+  await expect(key("Hide Notes layer")).toBeInViewport({ ratio: 1 });
+  const drawer = await sheets.boundingBox();
+  assert.ok(drawer.x >= 0 && drawer.x + drawer.width <= 720, `layers drawer spans ${drawer.x} to ${drawer.x + drawer.width}`);
   if (qa) await capture("720");
   await resize(1440);
   const output = path.join(home, "export.md");
   await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, output);
-  await saveCopy.click();
+  await saveCopy();
   await expect.poll(() => readFile(output, "utf8").catch(() => "")).toContain(one);
   await expect.poll(() => readFile(output, "utf8").catch(() => "")).toContain(three);
   // The open note is never a destination; a file the save dialog agreed to replace is.
   await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, file);
-  await saveCopy.click();
+  await saveCopy();
   const refused = page.getByText("That file is an open note. Choose a different name.", { exact: true });
   await expect(refused.first()).toBeVisible();
   assert.equal(await readFile(file, "utf8"), documentText);
   await writeFile(output, "older export");
   await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, output);
-  await saveCopy.click();
+  await saveCopy();
   await expect.poll(() => readFile(output, "utf8")).toContain(three);
   await expect(refused).toHaveCount(0);
   await page.reload();

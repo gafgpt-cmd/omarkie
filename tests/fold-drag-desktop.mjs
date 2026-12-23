@@ -68,6 +68,7 @@ let { app, page, errors, t } = await launch("en", { "ward.md": ward });
 try {
   await expect(rich(page).getByRole("heading").first()).toBeVisible();
   await learning(page, t);
+  await page.locator("[data-empty-sheets]").click();
   await openFold(page, t);
   await expect(unit(page, DEFINITION)).toBeVisible();
   // Renderer main-thread tasks while the menu, sends and drags run, gated on each task's CPU.
@@ -103,7 +104,7 @@ try {
   menu = await menuFor(page, t, ASSESSMENT);
   const doubts = menu.locator('[data-fold-target="sheet"][data-sheet="doubts"]');
   // The sheet's row count is the store's settled state.
-  const doubtsCount = page.locator('.study-sheet-row[data-sheet="doubts"] .study-sheet small').first();
+  const doubtsCount = page.locator('.study-sheet-row[data-sheet="doubts"] small').first();
   const doubtsBefore = await doubtsCount.textContent();
   await doubts.focus();
   await page.keyboard.press("Enter");
@@ -167,7 +168,7 @@ try {
 
   // A linked excerpt pasted into a note lands as its own quoted block with the way back.
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
-  await page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true }).click();
   await expect(rich(page)).toHaveAttribute("contenteditable", "true");
   await rich(page).getByText(definition, { exact: true }).click();
   await page.keyboard.press("End");

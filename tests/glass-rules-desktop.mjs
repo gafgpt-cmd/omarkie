@@ -6,6 +6,7 @@ import { closeFold, openFold, resize, rich } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, realCompositor, stableHost, watchWork } from "./frame-cadence.mjs";
 import * as glass from "./glass-proof.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { studyHistory } from "./shell-views.mjs";
 
 // The Glass side of the cross-cutting rules (docs/fold-eval.md "Cross-cutting rules", quality bar in
 // glass-fold-magic.md): never writes the note, never loses, reversible, pinned, feels physical, offline first.
@@ -196,9 +197,14 @@ async function language(lang, sink) {
 
     // Trash and restore are the documented undo of every magnet (docs/glass-storage.md: "`op: delete` is a
     // tombstone with `op: restore` as its undo"): the object leaves the page, then returns where it was.
+    // Measured on the page, not the window: an open palette gives the page more room to scroll.
+    const onPage = async node => {
+      const [box, sheet] = [await node.boundingBox(), await page.locator(".document-editor:not([hidden]) .rich-document").boundingBox()];
+      return { x: box.x - sheet.x, y: box.y - sheet.y };
+    };
     const trashCycle = async (kind, id, node, remove) => {
       await node.scrollIntoViewIfNeeded();
-      const before = await node.boundingBox();
+      const before = await onPage(node);
       await remove();
       // Reversible: an undone action is gone from the page and its way back is offered.
       await g.check("reversible", `${lang}-${kind}-undo`, async () => {
@@ -211,7 +217,7 @@ async function language(lang, sink) {
         await glass.restore(page, id);
         await expect(node).toHaveCount(1);
         await node.scrollIntoViewIfNeeded();
-        const after = await node.boundingBox(), moved = Math.max(Math.abs(after.x - before.x), Math.abs(after.y - before.y));
+        const after = await onPage(node), moved = Math.max(Math.abs(after.x - before.x), Math.abs(after.y - before.y));
         g.value("reversible", `${lang}-${kind}-redo`, "drift", moved.toFixed(2), "px");
         assert.ok(moved <= TOLERANCE, `redo puts the object back where it was (${moved.toFixed(2)} px away)`);
       });
@@ -219,17 +225,6 @@ async function language(lang, sink) {
       await glass.glassSaved(page);
       await stamp(`${kind}-undo-redo`);
     };
-    const redoBy = async (scope, back) => {
-      const returned = () => expect.poll(back, { timeout: 1_500 }).toBe(true).then(() => true, () => false);
-      for (const name of new Set([t("重做"), t("Redo")])) {
-        const button = scope.getByRole("button", { name, exact: true });
-        if (await button.count() && await button.first().isEnabled()) { await button.first().click(); if (await returned()) return true; }
-      }
-      await glass.blur(page);
-      for (const keys of ["Control+Shift+Z", "Control+Y"]) { await page.keyboard.press(keys); if (await returned()) return true; }
-      return false;
-    };
-
     // Highlights, one per colour (the mark kinds of Learning mode).
     for (const [colour, text] of [["blue", n.a], ["yellow", n.b], ["pink", n.d], ["green", n.f]]) {
       await glass.highlight(page, t, text, colour);
@@ -237,17 +232,18 @@ async function language(lang, sink) {
       await stamp(`highlight-${colour}`);
     }
     {
-      const rail = glass.layersRail(page, t), undo = rail.getByRole("button", { name: t("撤销"), exact: true });
       const there = async () => (await glass.highlightTexts(page, "green")).includes(n.f);
       // Reversible: Undo takes the newest highlight off its words.
       await g.check("reversible", `${lang}-highlight-undo`, async () => {
-        await undo.click();
+        await studyHistory(page, t("撤销"));
         await expect.poll(there, "the highlight leaves its words").toBe(false);
       });
       await stamp("highlight-undo");
       // Reversible: redo paints it again (a redo button, Ctrl+Shift+Z or Ctrl+Y).
-      await g.check("reversible", `${lang}-highlight-redo`, async () =>
-        assert.ok(await redoBy(rail, there), "an undone highlight comes back by redo (no Redo button; Ctrl+Shift+Z and Ctrl+Y do nothing)"));
+      await g.check("reversible", `${lang}-highlight-redo`, async () => {
+        await studyHistory(page, t("重做"));
+        await expect.poll(there, "an undone highlight comes back by redo").toBe(true);
+      });
       for (const object of objects.filter(object => object.mode === "text")) {
         if (!(await glass.highlightTexts(page, object.colour)).includes(object.text)) await glass.highlight(page, t, object.text, object.colour);
       }
@@ -430,7 +426,7 @@ async function language(lang, sink) {
       const on = await readingLines(page);
       await glass.blur(page);
       await page.keyboard.press("g");
-      await expect(page.locator(".glass-layer")).toHaveCount(0);
+      await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
       await glass.calm(page);
       const off = await readingLines(page);
       await page.keyboard.press("g");

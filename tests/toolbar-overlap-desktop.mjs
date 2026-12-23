@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
+import { openView } from "./shell-views.mjs";
 import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // The title bar holds the menus, the document title and the right-hand buttons on one row.
@@ -38,7 +39,7 @@ try {
   const measure = () => page.evaluate(() => {
     const box = node => { const rect = node.getBoundingClientRect(); return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width }; };
     const menus = [...document.querySelectorAll(".menu-bar-item > button")].map(box);
-    const right = [...document.querySelectorAll(".study-toolbar .reading-layers-toggle")].map(box);
+    const right = [...document.querySelectorAll(".view-words .view-word")].map(box);
     const title = box(document.querySelector(".document-title"));
     const overlaps = [];
     const all = [...menus.map((rect, index) => ({ name: `menu-${index}`, rect })), ...right.map((rect, index) => ({ name: `button-${index}`, rect })), { name: "title", rect: title }];
@@ -105,8 +106,9 @@ try {
   // Fold on: its pill shares the row, so the title shows a word or goes; never one letter beside the pill.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await settle(1440);
-  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
-  await page.locator(".fold-toggle:visible").first().click();
+  await openView(page, "layers");
+  await openView(page, "study");
+  await page.locator(".fold-toggle").click();
   await expect(page.locator(".toolbar-fold")).toBeVisible();
   for (const width of [901, 960, 1024, 1100, 1180, 1440]) {
     await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size, 900), width);

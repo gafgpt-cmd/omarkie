@@ -79,7 +79,8 @@ import { elementNode } from "../glass/element-node";
 import { wordAt, wordRect } from "../glass/arrow-words";
 import { elementKindName } from "../glass/element-label";
 import { elementCard, type BoardLayerId } from "../../shared/board-links.mjs";
-import { glassPinEvent, openBoardCardEvent, pinWaiting, playWaiting, sendToBoard, takePin, takePlay, timelinePlayEvent, unsendFromBoard } from "../board/note-board";
+import { sendToBoard, unsendFromBoard } from "../board/note-board";
+import { glassPinEvent, openBoardCardEvent, pinWaiting, playWaiting, takePin, takePlay, timelinePlayEvent } from "../board/note-requests";
 import { host } from "../host";
 import { snapBox, snapDefaults, snapSetting, type SnapBox, type SnapColumn, type SnapGuide, type SnapLine } from "../../shared/glass-snap.mjs";
 import { compareDirection, measurePrecisions, measureUnits, scaleFromLine, type MeasurePrecision, type MeasureUnit, type Point2, type TraceTool } from "../../shared/glass-visual.mjs";
@@ -420,9 +421,11 @@ function MergeDiff({ rows, stamp }: { rows: MergeRow[]; stamp: string }) {
 
 const focusTray = () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]')?.focus();
 
-export default function GlassLayer({ documentId, editor, root, nodes, groups, note, vault, saved: documentSaved, live, setupAi, reloadNote, boardRequest, looseMedia, remoteMedia = false }: {
+export default function GlassLayer({ documentId, editor, root, nodes, groups, note, vault, saved: documentSaved, live, setupAi, reloadNote, boardRequest, looseMedia, remoteMedia = false, view = false }: {
   documentId?: string; editor(): EditorHandle | undefined; root: HTMLElement; nodes: ReadingContext["nodes"]; groups: StudyOverlay[]; note?: string; vault: string | null; saved: boolean;
   live?: LiveTutor; setupAi?(): void; reloadNote?(): void | Promise<unknown>; boardRequest?: { note: string; magnet: string; at: number }; looseMedia?: boolean; remoteMedia?: boolean;
+  // Draw is off and the Layers list is open: the marks show and their eyes work, with no pens and no keys.
+  view?: boolean;
 }) {
   const scroller = root.parentElement!;
   // Stored x runs from the inline start; RTL notes mirror it at paint time, never in the journal.
@@ -2530,7 +2533,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [send]);
 
   useEffect(() => {
-    if (!note) return;
+    if (!note || view) return;
     const images = (data: DataTransfer | null) => imageFiles(data);
     // Text, code or a link dragged in from outside sticks to the tile it lands on; page drags stay page drags.
     let inside = false;
@@ -2589,7 +2592,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       document.removeEventListener("dragend", landed, true);
       document.removeEventListener("drop", landed);
     };
-  }, [addImages, note, scroller, stickText]);
+  }, [addImages, note, scroller, stickText, view]);
 
   const imageDrop = useCallback((image: GlassImage, drop: { dx: number; dy: number; clientX: number; clientY: number }) => {
     if (image.wrap === "left" || image.wrap === "right") {
@@ -3265,6 +3268,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   // Hold Alt: a clear circle follows the pointer and hides the glass inside it. Alt while
   // dragging still means "no snap", so the lens waits for a free pointer.
   useEffect(() => {
+    if (view) return;
     const down = (event: KeyboardEvent) => {
       if (event.key !== "Alt" || event.repeat || latest.current.tool !== "select" || dragging.current) return;
       // Fold view hides the page; its own Rayos X lens owns Alt there.
@@ -3288,7 +3292,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       window.removeEventListener("keyup", up, true);
       window.removeEventListener("blur", blur);
     };
-  }, [root]);
+  }, [root, view]);
 
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
@@ -3329,6 +3333,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   // Alt+? anywhere on the page asks about that spot; the pencil-case button asks at the pointer.
   useEffect(() => {
+    if (view) return;
     const onKey = (event: KeyboardEvent) => {
       if (!event.altKey || event.defaultPrevented) return;
       const question = event.key === "?" || (event.code === "Slash" && event.shiftKey);
@@ -3340,7 +3345,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [askHere]);
+  }, [askHere, view]);
 
   if (!note && chip) setChip(null);
 
@@ -3467,6 +3472,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [mergeDone]);
 
   useEffect(() => {
+    if (view) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       const target = event.target instanceof Element ? event.target : null;
@@ -3518,7 +3524,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [stepHistory, chooseInk, createAtCenter, createSheet, editing, editor, openTrash, removeMark, scroller, selected, selectedArrow, stickers]);
+  }, [stepHistory, chooseInk, createAtCenter, createSheet, editing, editor, openTrash, removeMark, scroller, selected, selectedArrow, stickers, view]);
 
   // A check row that leaves passes focus to the next row, else back to the pencil case.
   const focusAfter = useCallback((from: Element) => {
@@ -3587,6 +3593,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       style.setProperty("--glass-pane-width", `${Math.round(box.width)}px`);
       style.setProperty("--glass-pane-height", `${Math.max(0, Math.round(box.height))}px`);
       document.documentElement.toggleAttribute("data-glass-short-pane", box.height < 300);
+      document.documentElement.toggleAttribute("data-glass-narrow-pane", box.width < 820);
     };
     publish();
     const sizes = new ResizeObserver(publish);
@@ -3599,7 +3606,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       sizes.disconnect(); layoutClasses?.disconnect(); window.removeEventListener("resize", publish);
       style.removeProperty("--glass-pane-start"); style.removeProperty("--glass-pane-end"); style.removeProperty("--glass-pane-height");
       style.removeProperty("--glass-pane-middle"); style.removeProperty("--glass-pane-width");
-      document.documentElement.removeAttribute("data-glass-short-pane");
+      document.documentElement.removeAttribute("data-glass-short-pane"); document.documentElement.removeAttribute("data-glass-narrow-pane");
     };
   }, [scroller]);
 
@@ -3792,7 +3799,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   // Hold the configured key to talk; a quick tap keeps recording until the next tap.
   useEffect(() => {
-    if (!voice.configured) return;
+    if (view || !voice.configured) return;
     let downAt = 0, holding = false;
     const down = (event: KeyboardEvent) => {
       if (!voiceKeyMatches(event, voice.key) || event.repeat || event.isComposing) return;
@@ -3823,7 +3830,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       window.removeEventListener("keyup", up, true);
       window.removeEventListener("keydown", escape, true);
     };
-  }, [voice.configured, voice.key, voice.language]);
+  }, [voice.configured, voice.key, voice.language, view]);
 
   const createBoard = useCallback(async () => {
     if (!latest.current.note) { setNotice("Save this note first"); return; }
@@ -4409,14 +4416,14 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
               : <polyline points={cutDrag.points.map(([x, y]) => `${x},${y}`).join(" ")} />}
           </svg> : null}
     </div>}
-    {note && offscreen.length > 0 && <nav className="glass-sr-marks" aria-label={t("Glass magnets off screen")} data-glass-offscreen-list>
+    {note && !view && offscreen.length > 0 && <nav className="glass-sr-marks" aria-label={t("Glass magnets off screen")} data-glass-offscreen-list>
       <button type="button" data-glass-offscreen-toggle aria-expanded={offscreenOpen}
         aria-label={t(offscreenOpen ? "{{count}} magnets off screen" : "{{count}} magnets off screen; open the list", { count: offscreen.length })}
         onClick={() => setOffscreenOpen(open => !open)}>{offscreenOpen ? t("Hide") : t("{{count}} off screen", { count: offscreen.length })}</button>
       {offscreenOpen && offscreen.map(mark => <button key={mark.id} type="button" data-glass-offscreen={mark.id}
         onClick={() => { setSelected(mark.id); setFocusedMagnet(mark.id); }}>{plainMarkName(mark)}</button>)}
     </nav>}
-    <div className="glass-layer" ref={attachLayer} role="region" aria-label={t("Glass")} data-glass="on" data-grid={grid.on ? grid.size : "off"}
+    <div className="glass-layer" ref={attachLayer} role="region" aria-label={t("Glass")} data-glass={view ? "view" : "on"} inert={view} data-grid={grid.on ? grid.size : "off"}
       data-mounted={glassMounts.mounted.size} data-glass-total={glassMounts.total} data-glass-culled={glassMounts.culled}
       onFocusCapture={event => {
         const id = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-magnet]")?.dataset.magnet : undefined;
@@ -4627,7 +4634,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     {study.exam && examOpen && <ExamPanel items={examItems} revealed={revealed} index={examIndex} markedOnly={examMarkedOnly}
       onIndex={setExamIndex} onReveal={revealItem} onMarkedOnly={setExamMarkedOnly} onGrade={previewGrade}
       onClose={() => { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); }} />}
-    {!scrub && createPortal(<div role="complementary" aria-label={t("Pencil case")}>{panel}</div>, document.body)}
+    {!scrub && !view && createPortal(<div role="complementary" aria-label={t("Pencil case")}>{panel}</div>, document.body)}
     {swapTarget && note && vault && <GlassSwapPanel key={`${swapTarget.id}:${swapOpen}`} note={note} vault={vault} element={swapTarget} live={live}
       onClose={() => setSwapTarget(undefined)}
       onApplied={async markdownChanged => { if (markdownChanged) await reloadNote?.(); await reloadAfterMutation(); }} />}

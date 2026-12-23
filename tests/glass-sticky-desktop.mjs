@@ -14,6 +14,7 @@ import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { createTranslator } from "../shared/i18n.mjs";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeView, openView } from "./shell-views.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-sticky-"));
@@ -67,7 +68,7 @@ async function launchApp() {
 }
 
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
-const glassOf = page => page.locator(".glass-layer");
+const glassOf = page => page.locator(".glass-layer[data-glass='on']");
 const noteOf = (page, id) => page.locator(`.glass-note[data-magnet="${id}"]`);
 async function ready(page) {
   await expect(richOf(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
@@ -86,12 +87,13 @@ async function flip(page, label, settled) {
 }
 async function learning(page, on) {
   if (process.platform !== "linux") {
-    const button = page.getByRole("button", { name: "Learning mode" });
+    const button = page.getByRole("button", { name: "Layers" });
     if ((await button.getAttribute("aria-pressed")) !== String(on)) await button.click();
     await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
     return;
   }
-  await flip(page, "Learning mode", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
+  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
 }
 async function glassMenu(page, on) {
   if (process.platform !== "linux") {
@@ -99,7 +101,7 @@ async function glassMenu(page, on) {
     await expect(glassOf(page)).toHaveCount(on ? 1 : 0);
     return;
   }
-  await flip(page, "Glass overlay", async () => ((await glassOf(page).count()) > 0) === on);
+  await flip(page, "Draw", async () => ((await glassOf(page).count()) > 0) === on);
 }
 async function sourceMode(page, on) {
   if (process.platform !== "linux") return;
@@ -441,8 +443,10 @@ try {
     await expect(glassOf(page)).toHaveCount(0);
     await page.keyboard.press("g");
     await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
-    await learning(page, false);
-    await learning(page, true);
+    // Draw does not depend on the Layers list: closing and opening the list leaves it on.
+    await closeView(page, "layers");
+    await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
+    await openView(page, "layers");
     await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
     await page.evaluate(() => window.desktop.glass({ action: "status" }));
     const whileHeld = await app.evaluate(() => globalThis.glassRequests);
@@ -505,6 +509,7 @@ try {
   await expect.poll(() => readFile(file, "utf8")).toMatch(/Glass guard text\./);
   await sourceMode(page, false);
   await learning(page, true);
+  await openView(page, "draw");
   await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
   await expect.poll(() => pinned()).not.toBeNull();
   const pinnedAfter = await pinned();
@@ -613,6 +618,7 @@ try {
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => readFile(file, "utf8")).not.toContain(second);
   await learning(page, true);
+  await openView(page, "draw");
   await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
   // Emptying the paragraph leaves the anchors without their words: both notes ask where they belong,
   // with the old quote beside the new paragraph instead of silently moving.

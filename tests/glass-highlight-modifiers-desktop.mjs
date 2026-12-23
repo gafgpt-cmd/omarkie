@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { studyHistory } from "./shell-views.mjs";
 
 // Highlighting with a real mouse: the text Highlight follows text rows; the pen highlighter is freehand,
 // Shift draws it straight (45° steps); the shared modifier map shows in the tooltip and in Help.
@@ -32,7 +33,7 @@ function verdict(cell, ok, detail) {
 
 async function learning(page, on) {
   await page.getByRole("button", { name: "Display", exact: true }).click();
-  const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+  const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
   if ((await item.getAttribute("aria-checked")) !== String(on)) await item.click();
   else await page.keyboard.press("Escape");
   await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
@@ -118,8 +119,7 @@ try {
     const tall = made?.rects.some(rect => rect.height > 40);
     verdict(`text highlight ${name}: marks "${wanted}" on its text rows`, made?.text === wanted.replace(/\s+/g, " ") && lineRows >= 1 && !tall,
       made ? `text "${made.text}", rows ${lineRows}` : "no mark");
-    const undo = page.locator("button:not([data-glass-undo])", { hasText: /^Undo$/ });
-    if (await undo.count()) await undo.first().click();
+    await studyHistory(page, "Undo");
     try {
       await expect.poll(async () => (await studyMarks(page)).length, { timeout: 15_000 }).toBe(before.length);
       verdict(`text highlight ${name}: Undo takes it back`, true);

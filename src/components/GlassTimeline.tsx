@@ -5,7 +5,7 @@ import { useMediaClock, type MediaLike } from "../voice/use-media-clock";
 import { YouTubePlayer } from "../voice/youtube-player";
 import { youtubeEmbed, youtubeId } from "../../shared/youtube.mjs";
 import { HelpButton } from "./HelpButton";
-import { takePlay, timelinePlayEvent } from "../board/note-board";
+import { takePlay, timelinePlayEvent } from "../board/note-requests";
 
 export interface TimelinePlace { x: number; y: number; width: number; height: number }
 // OM-162: Transcribe on the card. `hint` is set when no speech engine is ready.

@@ -8,6 +8,7 @@ import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { languages } from "../shared/languages.mjs";
 import { learningLabels, localeOrder } from "./fixtures/learning-labels.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand, withoutSystemVoice } from "./desktop-window.mjs";
+import { closeView, openView, studyBar } from "./shell-views.mjs";
 
 const origin = "http://127.0.0.1:11434";
 const pendingNotice = {
@@ -61,16 +62,18 @@ for (const [language] of languages) {
     await expect(clean.getByRole("heading", { name: label("清理前"), exact: true })).toBeVisible();
     await expect(button(clean, "应用到源文档")).toBeEnabled();
     await button(clean, "返回源文档").click();
-    await button(page, "Learning mode").click();
+    await button(page, "Layers").click();
     const rail = page.getByRole("region", { name: label("Layers"), exact: true })
       .or(page.getByRole("group", { name: label("Layers"), exact: true }));
     await expect(rail).toBeVisible();
-    const compact = button(rail, "Layers").and(page.locator('[aria-expanded="false"]'));
-    if (await compact.isVisible()) await compact.click();
-    await expect(button(rail, "导出笔记和卡片")).toBeVisible();
-    await expect(rail.getByRole("group", { name: label("Understanding"), exact: true })).toBeVisible();
-    await expect(button(rail, "Search scraps")).toBeEnabled();
-    await button(rail, "学习卡片").click();
+    await openView(page, "study");
+    const bar = studyBar(page), more = bar.locator("[data-study-more-panel]");
+    await bar.locator("[data-study-more]").click();
+    await expect(button(more, "导出笔记和卡片")).toBeVisible();
+    await expect(more.getByRole("group", { name: label("Understanding"), exact: true })).toBeVisible();
+    await expect(button(more, "Search scraps")).toBeEnabled();
+    await bar.locator("[data-study-more]").click();
+    await bar.locator("[data-open-cards]").click();
     const cards = page.getByRole("complementary", { name: label("学习卡片"), exact: true });
     await expect(cards).toContainText(label("本笔记卡片：{{total}} / {{limit}}", { total: 0, limit: 10 }));
     await button(cards, "从高亮和笔记生成卡片").click();
@@ -84,7 +87,7 @@ for (const [language] of languages) {
     await expect(cards.getByRole("alert")).toHaveText(pendingNotice[language]);
     await cards.focus();
     await page.keyboard.press("Escape");
-    await button(rail, "学习卡片").click();
+    await bar.locator("[data-open-cards]").click();
     // The refused draft is still there after closing; Cancel drops it.
     await expect(cards.getByRole("textbox", { name: label("答案"), exact: true })).toHaveValue("Highlight fixture");
     await button(cards, "取消").click();
@@ -103,7 +106,9 @@ for (const [language] of languages) {
     const tutor = page.getByRole("complementary", { name: label("Tutor"), exact: true });
     await expect(tutor.getByRole("textbox", { name: label("Your explanation"), exact: true })).toBeVisible();
     await tutor.press("Escape");
-    await button(page, "Learning mode").click();
+    await button(page, "Layers").click();
+    await closeView(page, "study");
+    await closeView(page, "draw");
     await rich.getByText(excerpt, { exact: true }).click();
     await page.keyboard.press("ControlOrMeta+,");
     const preferences = page.getByRole("dialog");

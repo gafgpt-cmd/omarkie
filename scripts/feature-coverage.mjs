@@ -52,7 +52,7 @@ export const ipc = {
   onGlass: { internal: "Glass change events" },
   tutorBridge: { ui: "Toolbar > Tutor", anchor: 'aria-label={t("Tutor")}' },
   onTutor: { ui: "Toolbar > Tutor", anchor: 'aria-label={t("Tutor")}' },
-  learningSearch: { ui: "Learning mode > Practice > Search scraps", anchor: 't("Search scraps")' },
+  learningSearch: { ui: "Study > More > Search scraps", anchor: 't("Search scraps")' },
   glass: { command: "glass" },
   canvas: { command: "canvas-boards" },
   canvasDrop: { command: "canvas-boards" },
@@ -63,7 +63,7 @@ export const ipc = {
   glassOcr: { ui: "Glass toolbar > cutout tool", anchor: '"cutout"' },
   exportGlass: { command: "glass-export" },
   importGlass: { command: "glass-export" },
-  anki: { ui: "Learning mode > Export notes and cards > Anki", anchor: 't("Export to Anki…")' },
+  anki: { ui: "Study > More > Export notes and cards > Anki", anchor: 't("Export to Anki…")' },
   sharedGlass: { command: "shared-glass" },
   sharedGlassState: { internal: "loads shared Glass for the note" },
   onGlassChanged: { internal: "Glass change events" },
@@ -109,7 +109,7 @@ export const ipc = {
 };
 
 // Bottom-bar and toolbar buttons that run a menu command too: the same feature, one name.
-export const buttons = { "global-search": "Sidebar > Navigate", recent: "Sidebar > Navigate", folder: "Sidebar > Navigate", sidebar: "Bottom bar > View", source: "Bottom bar > View", focus: "Bottom bar > View", theme: "Bottom bar > View", "history-panel": "Bottom bar > View", "reading-layers": "Toolbar > Learning mode", "page-only": "Toolbar > Reader" };
+export const buttons = { "global-search": "Sidebar > Navigate", recent: "Sidebar > Navigate", folder: "Sidebar > Navigate", sidebar: "Bottom bar > View", source: "Bottom bar > View", focus: "Bottom bar > View", theme: "Bottom bar > View", "history-panel": "Bottom bar > View", "reading-layers": "Toolbar > Layers", "study-bar": "Toolbar > Study", glass: "Toolbar > Draw", explode: "Toolbar > Explode", "canvas-boards": "Toolbar > Canvas", files: "Toolbar > Files", tutor: "Toolbar > Tutor", "right-outline": "Toolbar > Outline", "page-only": "Toolbar > Reader" };
 
 const json = async file => JSON.parse(await readFile(path.join(root, file), "utf8"));
 async function english() {

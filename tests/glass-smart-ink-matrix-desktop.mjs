@@ -29,7 +29,7 @@ const wandOf = page => trayOf(page).locator("[data-glass-magic]");
 
 async function learning(page, on) {
   await page.getByRole("button", { name: "Display", exact: true }).click();
-  const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+  const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
   if ((await item.getAttribute("aria-checked")) !== String(on)) await item.click();
   else await page.keyboard.press("Escape");
   await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));

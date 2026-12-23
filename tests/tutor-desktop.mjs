@@ -50,7 +50,7 @@ try {
   page.on("request", request => loaded.push(request.url()));
   page.on("pageerror", error => errors.push(error.message));
   const button = (root, name) => root.getByRole("button", { name, exact: true });
-  const toggle = button(page, "Learning mode"), openTutor = button(page, "Tutor");
+  const toggle = button(page, "Layers"), openTutor = button(page, "Tutor");
   const sheets = page.getByRole("region", { name: "Layers", exact: true });
   const panel = page.getByRole("complementary", { name: "Tutor", exact: true });
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
@@ -89,7 +89,7 @@ try {
   }
   await resize(1440);
   await expect(rich.getByRole("heading", { name: "Reading a contour map" })).toBeVisible();
-  await expect(openTutor).toHaveCount(0);
+  await expect(openTutor).toHaveAttribute("aria-pressed", "false");
   assert.ok(!loaded.some(url => /LearningMode-|PayloadPanel-|payload-controls/.test(url)));
   const fileMenu = button(page.locator(".menu-bar"), "File");
   const autosave = page.getByRole("menuitemcheckbox", { name: "Auto-save existing files", exact: true });
@@ -171,6 +171,7 @@ try {
   await page.keyboard.insertText(changed);
   await expect(rich.getByText(paragraph, { exact: true })).toBeVisible();
   await toggle.click();
+  await openTutor.click(); // the page stays read-only while the Tutor is open
   await expect(rich).toHaveAttribute("contenteditable", "true");
   await rich.getByText(paragraph, { exact: true }).selectText();
   await page.keyboard.insertText(changed);

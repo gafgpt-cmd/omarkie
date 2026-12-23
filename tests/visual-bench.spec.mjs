@@ -6,6 +6,7 @@ import axe from "axe-core";
 import { command, emitRegression, estudioServer, fixtureTime, glass, launchBench, launches, learning, openFold, rich, selectWords, sidebar, stop, syntheticAgent } from "./bench-ui.mjs";
 import { appReady } from "./app-readiness.mjs";
 import visualRuntime from "./visual-runtime.json" with { type: "json" };
+import { closeView, openLayerMore, openView } from "./shell-views.mjs";
 
 const exact = name => ({ name, exact: true });
 // Stability check: a pixel-compared journey runs twice, each from a fresh launch, and launchBench fails any view of the
@@ -28,12 +29,6 @@ const pickTool = async (page, tool) => {
   await page.locator("[data-glass-media]").click();
   await page.locator(`[data-glass-media-menu] [data-glass-tool="${tool}"]`).click();
 };
-// Under 821 px the rail is a closed drawer and Review sits in the Layers chips, collapsed until a person opens them.
-const layers = async (page, expanded) => {
-  const toggle = page.locator(".study-chips-toggle");
-  if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") !== String(expanded)) await toggle.click();
-};
-
 test("shell", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "shell");
   try {
@@ -207,6 +202,7 @@ test("glass", async ({}, info) => twice(info, async () => {
     await expect(sticky).toBeHidden();
     await capture("layer-hidden");
     await layer.locator(".glass-layer-eye").click();
+    await openLayerMore(layer);
     await layer.locator(".glass-layer-lock").click();
     await expect(layer.locator(".glass-layer-lock")).toHaveAttribute("aria-pressed", "true");
     await capture("layer-locked");
@@ -444,7 +440,7 @@ test("estudio", async ({}, info) => twice(info, async () => {
     await study.getByRole("button", exact(t("Accept all {{count}}", { count: 2 }))).click();
     await expect(page.locator("[data-srs-open]").first()).toHaveAttribute("data-srs-total", "3");
     await capture("accepted-cards");
-    await layers(page, true);
+    await openView(page, "study");
     await page.locator("[data-srs-open]:visible").click();
     const srs = page.locator("[data-srs-panel]");
     await expect(srs.locator("[data-srs-front]")).toBeVisible();
@@ -453,7 +449,6 @@ test("estudio", async ({}, info) => twice(info, async () => {
     await expect(srs.locator("[data-srs-back]")).toBeVisible();
     await capture("srs-answer");
     await escape(page, "[data-srs-panel]");
-    await layers(page, false);
     await stop(page, "key", "3");
     await stop(page, "estudio", "6");
     await expect(table).toBeVisible();
@@ -466,7 +461,7 @@ test("estudio", async ({}, info) => twice(info, async () => {
       await page.locator(".fold-document").focus();
       await page.keyboard.press("Escape");
       await page.getByRole("button", exact(t("显示"))).click();
-      await page.getByRole("menuitemcheckbox", exact(t("Learning mode"))).click();
+      await page.getByRole("menuitemcheckbox", exact(t("Layers"))).click();
       await expect(rich(page)).toHaveAttribute("contenteditable", "true");
       // End only reaches the visual line end; at 360 CSS px the lead wraps and the suffix would split its quoted sentence.
       await rich(page).locator("p").filter({ hasText: d.lead }).first().evaluate(paragraph => {
@@ -571,7 +566,7 @@ test("study", async ({}, info) => twice(info, async () => {
     await expect(page.getByRole("complementary", exact(t("Study cockpit")))).toBeVisible();
     await capture("cockpit");
     await page.keyboard.press("Escape");
-    await layers(page, true);
+    await openView(page, "study");
     await page.locator("[data-srs-open]:visible").click();
     const srs = page.locator("[data-srs-panel]");
     await expect(srs.locator("[data-srs-front]")).toBeVisible();
@@ -585,9 +580,9 @@ test("study", async ({}, info) => twice(info, async () => {
     await capture("leech-rescue");
     await escape(page, "[data-leech-rescue]");
     await escape(page, "[data-srs-panel]");
-    await layers(page, false);
-    await sidebar(page);
-    await page.getByRole("button", exact(t("Study cards"))).click();
+    await closeView(page, "study");
+    await openView(page, "study");
+    await page.locator("[data-open-cards]").click();
     const cards = page.getByRole("complementary", exact(t("Study cards")));
     await expect(cards).toBeVisible();
     await capture("study-cards-empty");

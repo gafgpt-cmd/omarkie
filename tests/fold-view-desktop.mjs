@@ -9,6 +9,7 @@ import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork }
 import { extractUnits } from "../shared/fold-units.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 import { escapeHandOff } from "./focus-hand-off.mjs";
+import { closeView, openView } from "./shell-views.mjs";
 
 // OM-105: Fold view, level bar, keys, motion and scrub on local stops. Words keep their identity.
 const corpus = fileURLToPath(new URL("./fixtures/fold/", import.meta.url));
@@ -50,7 +51,8 @@ let { app, page, errors, t } = await launch("en");
 try {
   await expect(rich(page).getByRole("heading").first()).toBeVisible();
   await learning(page, t);
-  const toggle = page.locator('[data-rail-group="read"]').getByRole("button", { name: `${t("Fold view")}: ${t("Key")}`, exact: true });
+  await openView(page, "study");
+  const toggle = page.locator('[data-study-bar]').getByRole("button", { name: `${t("Fold view")}: ${t("Key")}`, exact: true });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await openFold(page, t);
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -169,12 +171,14 @@ try {
   await closeFold(page);
   await expect(view).toBeHidden();
 
-  // Lifecycle: the fold closes with Learning and with focus mode, and leaving never touches another note.
+  // Lifecycle: the fold stays while the Layers list comes and goes, closes with Study and with focus mode, and leaving never touches another note.
   await openFold(page, t);
   for (let pass = 0; pass < 2; pass++) {
     await page.getByRole("button", { name: t("显示"), exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true }).click();
+    await expect(view).toBeVisible();
   }
+  await closeView(page, "study");
   await expect(rich(page)).toHaveAttribute("contenteditable", "false");
   await expect(view).toBeHidden();
   await expect(rich(page)).toBeVisible();

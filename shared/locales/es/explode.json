@@ -4,6 +4,13 @@
   "Dock: by kind": "Lado: por tipo",
   "Dock: all right": "Lado: todo a la derecha",
   "Dock: all left": "Lado: todo a la izquierda",
-  "Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page": "Flechas o Tab avanzan, D acopla, la rueda salta entre paradas, Esc vuelve a la página",
+  "Drag the background or a card, wheel scrolls, Ctrl+wheel zooms, arrows or Tab step, D docks, Esc returns to the page": "Arrastra el fondo o una tarjeta, la rueda desplaza, Ctrl+rueda amplía, flechas o Tab avanzan, D acopla, Esc vuelve a la página",
+  "Ink under “{{words}}”": "Tinta bajo «{{words}}»",
+  "Ink on “{{words}}”": "Tinta sobre «{{words}}»",
+  "Ink beside “{{words}}”": "Tinta junto a «{{words}}»",
+  "{{kind}} in “{{place}}”": "{{kind}} en «{{place}}»",
+  "Voice note": "Nota de voz",
+  "Show each stroke on its own (G)": "Mostrar cada trazo por separado (G)",
+  "Group these strokes again (G)": "Volver a agrupar estos trazos (G)",
   "Back to the page": "Volver a la página"
 }

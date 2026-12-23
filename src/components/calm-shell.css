@@ -1,0 +1,127 @@
+/* Layers: one line each. The dots open what a layer needs once in a while. */
+.layers-rail { padding: 2px 8px 42px; }
+.layers-head { display: flex; align-items: center; gap: 2px; margin-bottom: 4px; }
+.layers-head h2 { flex: 1; margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.layers-rail .help-button { width: 18px; height: 18px; margin: 0 4px; border-color: transparent; background: none; }
+.layers-rail .help-button:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: currentcolor; }
+.glass-layers { margin: 0; }
+.glass-layer-list { display: block; }
+.layers-rail :is(.glass-layer-row, .study-sheet-row, .layers-base) {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto 26px; align-items: center; min-height: 30px; border: 0; border-radius: 4px; padding: 0; margin: 0;
+}
+.layers-rail :is(.glass-layer-row, .study-sheet-row):hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.layers-rail :is(.glass-layer-row, .study-sheet-row)[data-front] { background: var(--selected); }
+.glass-layer-row[data-pulse] { box-shadow: inset 0 0 0 1px var(--accent); }
+.glass-layer-row[data-dragging] { opacity: .5; }
+.glass-layer-row > :is(.glass-layer-name, .glass-layer-rename) { grid-column: 2; }
+.glass-layer-row > .glass-layer-locked { grid-column: 3; color: var(--muted); }
+.glass-layer-row > .glass-layer-spread { grid-column: 3; }
+.glass-layer-row > .help-button { grid-column: 5; justify-self: center; margin: 0; }
+.glass-layer-row > small, .study-sheet-row > small { grid-column: 4; min-width: 1ch; padding-inline-end: 4px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; text-align: end; }
+.glass-layer-row > .glass-layer-more, .study-sheet-row > .study-sheet-pencil { grid-column: 5; }
+.glass-layer-row > :is(.glass-layer-settings, .glass-sheet-over) { grid-column: 1 / -1; }
+.glass-layer-row > :not(.glass-layer-settings, .glass-sheet-over), .study-sheet-row > * { grid-row: 1; }
+:is(.glass-layer-name, .study-sheet) {
+  display: flex; align-items: center; gap: 7px; min-width: 0; height: 30px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start;
+}
+.glass-layer-name { display: block; line-height: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.study-sheet-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.study-swatch { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--study-colour); }
+.layers-rail :is(.glass-layer-eye, .study-sheet-eye, .glass-layer-more, .glass-layer-spread, .study-sheet-pencil) {
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); opacity: 1;
+}
+.layers-rail :is(.glass-layer-eye, .study-sheet-eye, .glass-layer-more, .glass-layer-spread, .study-sheet-pencil):hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.layers-rail :is(.glass-layer-eye, .study-sheet-eye)[data-solo], .layers-rail .study-sheet-pencil[aria-pressed="true"] { color: var(--accent); }
+.layers-rail :is(.glass-layer-row, .study-sheet-row):has(> :is(.glass-layer-eye, .study-sheet-eye)[aria-pressed="false"]) > :is(.glass-layer-name, .study-sheet) { color: var(--muted); }
+/* Quiet until the row is under the pointer, holds focus or is open. A touch screen has no hover and always shows them. */
+@media (hover: hover) {
+  .glass-layer-row:not(:hover, :focus-within) > .glass-layer-more:not([aria-expanded="true"]),
+  .study-sheet-row:not(:hover, :focus-within) > .study-sheet-pencil:not([aria-pressed="true"]) { opacity: 0; }
+}
+.glass-layer-row[data-empty] > :is(.glass-layer-name, .glass-layer-eye) { color: var(--muted); }
+.glass-layer-row[data-empty] > .glass-layer-name { font-style: italic; }
+.glass-layer-settings { display: grid; gap: 1px; margin: 0 4px 6px 28px; font-size: 12px; }
+.glass-layer-settings[hidden] { display: none; }
+.glass-layer-settings > button {
+  display: flex; align-items: center; gap: 7px; min-height: 26px; padding: 2px 6px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: start;
+}
+.glass-layer-settings > button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.glass-layer-settings > button:disabled { opacity: .5; }
+.glass-layer-settings > button > svg { flex: none; color: var(--muted); }
+.glass-layer-settings > button[aria-pressed="true"] > svg { color: var(--accent); }
+.glass-layer-settings > button[data-confirm] { color: var(--paper); background: var(--error, #bf566f); }
+.glass-layer-settings > button[data-confirm] > svg { color: inherit; }
+.glass-layer-opacity { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 6px; }
+.glass-layer-opacity input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.glass-layer-rename { min-width: 0; padding: 2px 5px; border: 1px solid var(--accent); border-radius: 4px; background: var(--paper); color: var(--ink); font: inherit; }
+.study-sheets-empty > button { padding: 5px 6px 5px 28px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; text-align: start; }
+.study-sheets-empty > button:hover { color: var(--ink); }
+.layers-rail .layers-base { grid-template-columns: 28px minmax(0, 1fr); margin-top: 8px; border-top: 1px solid var(--border); border-radius: 0; padding-top: 4px; color: var(--muted); }
+.layers-base > svg { justify-self: center; }
+.glass-layer-new { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 4px 0 8px; }
+.glass-layer-new > .glass-layer-rename { flex: 1; }
+.glass-layer-new > button, .glass-layer-new > .layers-flatten {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 2px 7px; border: 0; border-radius: 4px; background: none; color: var(--muted); font: inherit; font-size: 12px;
+}
+.glass-layer-new > button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.glass-layer-new > button:disabled { opacity: .5; }
+.glass-layer-board-open { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 30px; padding: 0 7px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: start; }
+.glass-layer-board-open:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.glass-layer-board-open:disabled { opacity: .55; }
+
+/* Study bar: floats over the page like the Draw bar, so the text keeps its width. */
+.study-bar {
+  anchor-name: --study-bar; position: absolute; z-index: 29; left: 50%; bottom: calc(max(8px, 32px - var(--bottom-strip, 0px)) + var(--glass-tray-height, 0px));
+  display: grid; justify-items: center; gap: 4px; width: max-content; max-width: calc(100% - 24px); padding: 5px 7px;
+  border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--paper) var(--toolbar-opacity, 92%), transparent);
+  backdrop-filter: blur(10px); box-shadow: 0 2px 4px #0000001a, 0 14px 26px -18px #0000008c;
+  color: var(--ink); font: 13px/1.3 var(--interface-font); transform: translateX(-50%);
+}
+.study-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; }
+.study-bar-row button:not(.help-button, .study-more button), .study-bar-level select {
+  display: inline-flex; align-items: center; gap: 6px; width: auto; min-height: 28px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; white-space: nowrap;
+}
+.study-bar-row button:not(.help-button):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.study-bar-row button:is([aria-pressed="true"], [aria-expanded="true"]):not(.help-button) { background: var(--selected); }
+.study-bar-row button:is(:disabled, [aria-disabled="true"]) { opacity: .55; }
+.study-bar-row button > svg { flex: none; color: var(--muted); }
+.study-bar-row button[aria-pressed="true"] > svg { color: var(--accent); }
+.study-bar-row kbd { display: none; }
+.study-due-count { min-width: 1.4em; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); font-size: 11px; font-weight: 600; line-height: 1.5; text-align: center; }
+.study-due[data-due-ready] .study-due-count { background: var(--accent); color: var(--paper); }
+.study-bar-gap { width: 1px; height: 18px; margin: 0 4px; background: var(--border); }
+.study-bar-fold { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; font-size: 12px; }
+/* While Fold is open its own bar shows levels and percents: here the status shares the row, the hint is read aloud only. */
+.study-bar[data-fold] { display: flex; flex-wrap: wrap; justify-content: center; }
+.study-bar[data-fold] .study-bar-fold { order: 1; padding-inline: 6px; }
+.study-bar-fold .rail-fold-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.study-bar-more { position: relative; }
+.study-more {
+  position: absolute; z-index: 1; inset-inline-end: 0; bottom: calc(100% + 10px); display: grid; width: 250px; max-height: min(60dvh, 420px); overflow: auto; padding: 5px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--paper); box-shadow: 0 8px 26px #0000002e;
+}
+.study-more[hidden] { display: none; }
+.study-bar-row .study-more .study-more-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; }
+.study-more .study-confidence { margin: 2px 0; padding: 0 9px; color: inherit; font-size: 13px; }
+.study-more .study-confidence > summary { min-height: 28px; }
+.study-more-help { display: grid; gap: 2px; margin-top: 4px; padding: 6px 9px 2px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.study-more-help > div { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
+.writing-area:has(> .study-bar) .rich-document:not(.fold-document) { padding-bottom: calc(var(--glass-tray-height, 0px) + 96px); }
+.writing-area:has(> .study-bar) .fold-bar { bottom: calc(max(8px, 32px - var(--bottom-strip, 0px)) + var(--glass-tray-height, 0px) + var(--study-bar-height, 42px) + 8px); }
+.learning-notice {
+  position: absolute; z-index: 30; left: 50%; top: 10px; max-width: min(520px, calc(100% - 24px)); padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--paper); box-shadow: 0 6px 20px #0002; color: var(--ink); font-size: 13px; transform: translateX(-50%);
+}
+.learning-notice > p { display: inline; margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .study-bar { transition: opacity .16s ease-out, translate .16s ease-out; }
+  @starting-style { .study-bar { opacity: 0; translate: 0 14px; } }
+}
+
+/* Below this width the bottom-left buttons share the line with the bar. */
+@media (max-width: 900px) { .study-bar { margin-bottom: 30px; } }
+/* In a narrow window the Fold bar is in the flow: room is kept under it, instead of lifting it over the text. */
+@media (max-width: 820px) { .writing-area:has(> .study-bar) .fold-bar { bottom: auto; margin-block-end: calc(max(0px, 32px - var(--bottom-strip, 0px)) + var(--study-bar-height, 42px) + 8px); } }
+@media print { .study-bar, .learning-notice { display: none !important; } }
+/* On a narrow window the Fold sign keeps only its button, so every view word stays reachable. */
+@media (max-width: 900px) { .toolbar-fold { padding: 0; font-size: 0; } .toolbar-fold button { font-size: 12px; } .toolbar:has(.toolbar-fold) .view-word { padding: 0 3px; } }

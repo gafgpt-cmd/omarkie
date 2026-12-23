@@ -64,7 +64,7 @@ async function openGlass(page) {
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   if (process.platform === "linux") {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
     if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
     await page.keyboard.press("Escape");
   }
@@ -110,7 +110,7 @@ async function reload(page, app, width, height, theme) {
   await expect(rich.getByRole("heading").first()).toBeVisible({ timeout: 30_000 });
   if (process.platform === "linux") {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
     if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
     await page.keyboard.press("Escape");
   }

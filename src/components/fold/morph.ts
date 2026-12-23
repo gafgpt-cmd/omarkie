@@ -593,7 +593,8 @@ export class FoldEngine {
     if (!target) return null;
     // As scrollToLine: units above at placeholder height would resize after the scroll and move the target.
     for (const unit of this.units) { showWords(unit); unit.root.classList.add("fold-near"); if (unit === target) break; }
-    this.scroller.scrollTop += target.root.getBoundingClientRect().top - top;
+    // A card taller than the page has its top above it; the line still lands in sight.
+    this.scroller.scrollTop += target.root.getBoundingClientRect().top - Math.max(top, this.scroller.getBoundingClientRect().top);
     this.layScreen();
     this.container.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-out" });
     return target.root;

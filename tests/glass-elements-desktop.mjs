@@ -11,6 +11,7 @@ import sharp from "sharp";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
+import { closeView, openView } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
@@ -102,8 +103,8 @@ try {
     await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, 900]);
   }
   await resize(1440);
-  if (process.platform === "linux") await display("Learning mode", true);
-  else if ((await key("Learning mode").getAttribute("aria-pressed")) !== "true") await key("Learning mode").click();
+  if (process.platform === "linux") await display("Layers", true);
+  else if ((await key("Layers").getAttribute("aria-pressed")) !== "true") await key("Layers").click();
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
   await rich.click({ position: { x: 4, y: 4 } });
@@ -261,7 +262,8 @@ try {
   assert.equal(await readFile(file, "utf8"), before, "walking elements never types into the note");
 
   // Editing still works with glass on: leave reading view, type in the source surface, undo.
-  await display("Learning mode", false);
+  await closeView(page, "draw");
+  await display("Layers", false);
   await expect(rich).toHaveAttribute("contenteditable", "true");
   await display(sourceModeLabel, true);
   const sourceSurface = page.locator(".document-editor:not([hidden]) .cm-content");
@@ -273,7 +275,8 @@ try {
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => page.evaluate(() => document.querySelector(".cm-content")?.textContent?.startsWith("# Element boxes"))).toBe(true);
   await display(sourceModeLabel, false);
-  await display("Learning mode", true);
+  await display("Layers", true);
+  await openView(page, "draw");
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await expect(page.locator(".element-halo")).toHaveAttribute("data-element-halo", "on");
   assert.equal(await readFile(file, "utf8"), before, "the note on disk is unchanged until save");
@@ -281,7 +284,7 @@ try {
   // Glass off removes the halo and its listeners entirely.
   await rich.click({ position: { x: 4, y: 4 } });
   await page.keyboard.press("g");
-  await expect(page.locator(".glass-layer")).toHaveCount(0);
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
   await expect(page.locator(".element-halo")).toHaveCount(0);
   await page.mouse.move(paragraphBox.x + 30, paragraphBox.y + 10);
   await expect(page.locator(".element-halo-box")).toHaveCount(0);
@@ -311,10 +314,10 @@ try {
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   if (process.platform === "linux") {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
     if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
     await page.keyboard.press("Escape");
-  } else if ((await page.getByRole("button", { name: "Learning mode", exact: true }).getAttribute("aria-pressed")) !== "true") await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  } else if ((await page.getByRole("button", { name: "Layers", exact: true }).getAttribute("aria-pressed")) !== "true") await page.getByRole("button", { name: "Layers", exact: true }).click();
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await rich.click({ position: { x: 4, y: 4 } });
   await page.keyboard.press("g");

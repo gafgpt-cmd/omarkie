@@ -463,7 +463,7 @@ await runMenuAudit(async () => {
     const name = await card.locator("h3").textContent();
     const toggle = card.getByRole("checkbox"); await toggle.check();
     const commands = card.getByRole("button", { name: t("插件命令…"), exact: true });
-    if (name === t("Learning mode")) await expect(commands).toHaveCount(0);
+    if (name === t("Layers and study")) await expect(commands).toHaveCount(0);
     else await expect(commands).toBeEnabled();
     await expect(card.locator(".plugin-toggle")).toContainText(t("已启用"));
     await expect(card.getByRole("alert")).toHaveCount(0);
@@ -576,6 +576,23 @@ await runMenuAudit(async () => {
     await expect(page.locator('.study-rail')).toBeHidden();
     pass(`reading-layers: ${route}`, 'Learning opens and the toolbar toggle closes it');
   }
+  for (const [action, view] of [['study-bar', 'study'], ['explode', 'explode'], ['tutor', 'tutor'], ['right-outline', 'outline']]) for (const route of ['menu', 'native']) {
+    const word = page.locator(`[data-view="${view}"]`), before = await word.getAttribute('aria-pressed'), after = before === 'true' ? 'false' : 'true';
+    await rich().focus(); await command(action, route);
+    await expect(word).toHaveAttribute('aria-pressed', after);
+    await word.click();
+    await expect(word).toHaveAttribute('aria-pressed', before);
+    pass(`${action}: ${route}`, 'The menu item turns the view over and its word in the top bar turns it back');
+  }
+  for (const route of ['menu', 'native']) {
+    await rich().focus(); await command('glass-flatten', route);
+    const preview = page.locator('[data-glass-flatten]');
+    await expect(preview).toBeVisible();
+    await preview.locator('[data-glass-flatten-close]').click();
+    await expect(preview).toBeHidden();
+    await expect(rich()).toHaveAttribute('contenteditable', 'true');
+    pass(`glass-flatten: ${route}`, 'The preview opens with every view closed, and closing it gives the editor back');
+  }
   const historyPanel = page.getByRole('complementary', { name: t('History'), exact: true });
   for (const route of ['menu', 'native', 'toolbar']) {
     await command('history-panel', route);
@@ -605,14 +622,15 @@ await runMenuAudit(async () => {
     await rich().focus();
     await command('fold', route);
     await expect(foldView).toBeVisible();
-    await expect(learningToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-view="study"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('.fold-document').focus();
     await page.keyboard.press('Escape');
     await expect(foldView).toBeHidden();
     await expect(rich()).toBeVisible();
-    await learningToggle.click();
-    await expect(learningToggle).toHaveAttribute('aria-pressed', 'false');
-    pass(`fold: ${route}`, 'Fold view opens with Learning mode and Esc gives the editor back');
+    const studyWord = page.locator('[data-view="study"]');
+    if (await studyWord.getAttribute('aria-pressed') === 'true') await studyWord.click();
+    await expect(studyWord).toHaveAttribute('aria-pressed', 'false');
+    pass(`fold: ${route}`, 'Fold view opens with Study and Esc gives the editor back');
   }
   for (const route of ['menu', 'native', 'toolbar', 'shortcut']) for (const action of ['text-larger', 'text-smaller', 'text-reset']) {
     await rich().focus(); const before = await rich().evaluate(element => parseFloat(getComputedStyle(element).fontSize));

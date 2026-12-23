@@ -1,12 +1,12 @@
 /* Reader: both bars, the bottom row and every panel step aside. Its own button stays put; the rest of the top bar comes back under the pointer. */
-.page-only :is(.payload-panel, .layers-right, .study-chips, .quick-actions, .statusbar), .page-only [data-side-tile-body] { display: none; }
+.page-only :is(.payload-panel, .layers-right, .study-bar, .quick-actions, .statusbar), .page-only [data-side-tile-body] { display: none; }
 .page-only .writing-area { --bottom-strip: 0px; padding-right: 0; }
 .page-only .reading-right-outline { visibility: hidden; transform: translateX(100%); }
 /* :focus-within, not :has(:focus-visible): that rechecked the whole page on every change, 50 ms each, Reader on or off. */
-.page-only .toolbar:not(:hover, :focus-within) > :not(.page-only-toggle) { opacity: 0; }
-.page-only .toolbar:not(:hover) > .page-only-toggle:not(:focus-visible) { border-color: transparent; background: none; color: var(--muted); }
+.page-only .toolbar:not(:hover, :focus-within) > :not(.view-words), .page-only .toolbar:not(:hover, :focus-within) .view-word:not([data-view="reader"]) { opacity: 0; }
+.page-only .toolbar:not(:hover) .view-word[data-view="reader"]:not(:focus-visible) { box-shadow: none; color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) {
-  .page-only .toolbar > * { transition: opacity 0.15s; }
+  .page-only .toolbar :is(.view-word, .menu-bar, .document-title) { transition: opacity 0.15s; }
   .page-sliding { transition: grid-template-columns 0.2s ease-out; overflow: hidden; }
   .page-sliding > .sidebar { width: var(--sidebar-room); justify-self: end; transition: visibility 0.2s; }
   .page-sliding .writing-area { transition: padding-right 0.2s ease-out; }

@@ -105,9 +105,9 @@ async function open() {
     await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, 900]);
   }
   await resize(1440);
-  if (process.platform === "linux") await display("Learning mode", true);
+  if (process.platform === "linux") await display("Layers", true);
   else {
-    const button = key("Learning mode");
+    const button = key("Layers");
     if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");

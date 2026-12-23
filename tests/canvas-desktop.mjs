@@ -90,7 +90,7 @@ async function run(language, steps) {
       },
       async settle() { await expect(ui.dialog.locator(".board-status")).toHaveText(L("Saved"), { timeout: 10_000 }); },
     };
-    await ui.display("Learning mode", "menuitemcheckbox");
+    await ui.display("Layers", "menuitemcheckbox");
     await steps(ui);
     assert.deepEqual(network, [], `canvas stays offline, saw ${network.join(", ")}`);
     assert.deepEqual(errors, [], `renderer errors: ${errors.join(" | ")}`);

@@ -11,6 +11,7 @@ import { createTranslator } from "../shared/i18n.mjs";
 import { parseStudyText } from "../shared/srs-core.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { learning } from "./fold-desktop.mjs";
+import { openView } from "./shell-views.mjs";
 
 // Study panels (SRS sheet, leech rescue, exam, flashcards, canvas board): keys, focus, fit, copy. Synthetic notes only.
 const shots = process.env.OMARKIE_QA_DIR;
@@ -61,6 +62,7 @@ beforeEach(async context => {
   const language = context.name.startsWith("ES ") ? "es" : "en"; t = createTranslator(language);
   ({ app, page, errors, home, vault, file, ids, journal } = await boot(language));
   await learning(page, t);
+  await openView(page, "study");
   open = page.locator("[data-srs-open]").first(); panel = page.locator("[data-srs-panel]"); front = panel.locator("[data-srs-front]");
   await expect(open).toHaveAttribute("data-srs-count", "2");
 });
@@ -119,7 +121,7 @@ test("GS03 Enter grades the focused card and leaves unrelated buttons alone", as
     const display = page.getByRole("button", { name: t("显示"), exact: true });
     await display.focus();
     await page.keyboard.press("Enter");
-    await soft(() => expect(page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true })).toBeVisible({ timeout: 3000 }), "GS-03: Enter on the Display button did not open its menu");
+    await soft(() => expect(page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true })).toBeVisible({ timeout: 3000 }), "GS-03: Enter on the Display button did not open its menu");
     check(await panel.locator("[data-srs-back]").count() === 0, "GS-03: Enter on another button revealed the card");
     await page.keyboard.press("Escape");
     for (let tries = 0; tries < 3 && await panel.count(); tries++) await page.keyboard.press("Escape");
@@ -193,9 +195,9 @@ test("GS07 SRS sheet fits at 200 percent zoom", async () => {
 
 test("GS11 flashcards restore focus to Study cards", async () => {
     // GS-11: flashcards hand focus back to Study cards on Escape. GS-27: no raw == marks on the card.
-    const rail = page.getByRole("region", { name: "Layers", exact: true });
     const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
-    const studyCards = rail.getByRole("button", { name: "Study cards", exact: true });
+    const studyCards = page.locator("[data-open-cards]");
+    await openView(page, "study");
     await expect(studyCards).toBeVisible();
     await studyCards.click();
     await expect(cards.getByText(/Cards in this note:/)).toBeVisible();
@@ -208,9 +210,9 @@ test("GS11 flashcards restore focus to Study cards", async () => {
 
 test("GS27 flashcards render highlights as words and preserve source marks", async () => {
     // GS-11: flashcards hand focus back to Study cards on Escape. GS-27: no raw == marks on the card.
-    const rail = page.getByRole("region", { name: "Layers", exact: true });
     const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
-    const studyCards = rail.getByRole("button", { name: "Study cards", exact: true });
+    const studyCards = page.locator("[data-open-cards]");
+    await openView(page, "study");
     await expect(studyCards).toBeVisible();
     await studyCards.click();
     await cards.getByRole("button", { name: "Make cards from highlights and notes", exact: true }).click();
@@ -251,7 +253,7 @@ test("GS12 GS11 exam takes and restores focus", async () => {
     await expect(exam).toHaveCount(0);
     check(await focused(page, "[data-exam-toggle]"), "GS-11: Escape from the exam did not return focus to its toggle");
     await page.keyboard.press("g");
-    await expect(page.locator(".glass-layer")).toHaveCount(0);
+    await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
 });
 
 test("GS21 GS11 board picker traps Tab and restores focus", async () => {
@@ -330,6 +332,7 @@ test("GS20 first board card fits at natural size", async () => {
 });
 
 test("ES GS25 rail count uses the correct Spanish verb", async () => {
-    const text = (await open.innerText()).replace(/\s+/g, " ");
-    check(/\b2 vencen\b/.test(text), `GS-25: rail reads "${text}"`);
+    const text = await open.getAttribute("title");
+    check(/\b2 vencen\b/.test(text), `GS-25: Review reads "${text}"`);
+    await expect(open.locator(".study-due-count")).toHaveText("2");
 });

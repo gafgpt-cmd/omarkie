@@ -34,11 +34,11 @@ async function ready(page) {
 async function learning(page) {
   if (process.platform === "linux") {
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+    const item = page.getByRole("menuitemcheckbox", { name: "Layers", exact: true });
     if ((await item.getAttribute("aria-checked")) !== "true") await item.click();
     else await page.keyboard.press("Escape");
   } else {
-    const button = page.getByRole("button", { name: "Learning mode", exact: true });
+    const button = page.getByRole("button", { name: "Layers", exact: true });
     if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
   }
   await expect(richOf(page)).toHaveAttribute("contenteditable", "false");

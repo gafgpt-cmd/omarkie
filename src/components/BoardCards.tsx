@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { glassLayerIds, glassLayerNames, type GlassLayerId } from "../../shared/glass-layers.mjs";
-import { boardChangedEvent, boardSolo, cardWords, noteBoardCards, playInNote, reanchorCard, useBoardLayer, type LinkedCard } from "../board/note-board";
+import { boardChangedEvent, boardSolo, cardWords, noteBoardCards, reanchorCard, useBoardLayer, type LinkedCard } from "../board/note-board";
+import { playInNote } from "../board/note-requests";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { glassScope, useGlassLayerSnapshot } from "../glass/layers";
 import { t } from "../i18n";

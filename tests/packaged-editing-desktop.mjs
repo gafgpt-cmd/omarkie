@@ -4,6 +4,7 @@
 // Profiles: "folder" opens a folder; "loose" opens one note on its own; "home" and "downloads" open a note sitting directly in Home or Downloads.
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
+import { openView, viewWord } from "./shell-views.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, stat, truncate, writeFile } from "node:fs/promises";
@@ -24,7 +25,7 @@ const pass = (name, detail) => console.log(`ok ${profile} ${name}: ${detail}`);
 const shot = name => shots ? page.screenshot({ path: path.join(shots, `${profile}-${name}.png`) }) : undefined;
 const rich = () => page.locator(".rich-document:visible").first();
 const learning = () => page.getByTestId("learning-mode-toggle");
-const livePreview = () => page.locator(".study-rail .rail-source-row").getByRole("button", { name: "Live Preview", exact: true });
+const sourceToggle = () => page.locator(".source-toggle");
 const paragraph = index => rich().locator("p").nth(index);
 async function launch() {
   application = await electron.launch({ executablePath, args, env, timeout: 60000 });
@@ -103,7 +104,8 @@ async function editing(kind, folderOf) {
   // Learning mode on: the note gets its layers however it was opened, and an edit command acts.
   await learning().click();
   await expect(learning()).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".study-rail .rail-learning-open")).toBeVisible();
+  await page.locator("[data-empty-sheets]").click();
+  await expect(page.locator(".study-rail [data-sheet]").first()).toBeVisible();
   await expect(page.getByText(/open a folder/i)).toHaveCount(0);
   pass("layers", "Learning rail shows the study sheets; no folder prompt anywhere");
   await paragraph(0).getByText("heart", { exact: false }).dblclick();
@@ -117,7 +119,7 @@ async function editing(kind, folderOf) {
   // Glass from its own rail button; the highlighter inks and the selection menu clears the tray.
   await learning().click();
   await expect(learning()).toHaveAttribute("aria-pressed", "true");
-  const glass = page.locator("[data-glass-toggle]:visible").first();
+  const glass = page.locator("[data-view=draw]:visible").first();
   await glass.click();
   await expect(glass).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-glass-tray]")).toBeVisible();
@@ -138,11 +140,11 @@ async function editing(kind, folderOf) {
   await page.keyboard.press("Escape");
   await expect.poll(() => page.evaluate(async () => (await window.desktop.glass({ action: "status" })).value?.pending)).toBe(0);
   // Live Preview is a per-note layer, stored for this note; on again before the restart.
-  await livePreview().click();
-  await expect(livePreview()).toHaveAttribute("aria-pressed", "false");
+  await sourceToggle().click();
+  await expect(sourceToggle()).toHaveAttribute("aria-pressed", "true");
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("omarkie:live-preview:")).map(key => [key.endsWith("note.md"), localStorage.getItem(key)])), [[true, "0"]]);
-  await livePreview().click();
-  await expect(livePreview()).toHaveAttribute("aria-pressed", "true");
+  await sourceToggle().click();
+  await expect(sourceToggle()).toHaveAttribute("aria-pressed", "false");
   await closeElectron(application);
 
   // Glass survives a restart, even when the rebuildable index is torn; Learning mode comes back as it was left.
@@ -154,7 +156,7 @@ async function editing(kind, folderOf) {
   await launch();
   await wide();
   await expect(learning()).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("[data-glass-toggle]:visible").first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-view=draw]:visible").first()).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".glass-ink path")).toHaveCount(1, { timeout: 30000 });
   await expect.poll(() => page.evaluate(async () => (await window.desktop.glass({ action: "status" })).value?.index?.scanComplete), { timeout: 30000 }).toBe(true);
   pass("restart", "Glass and the highlight persist; a torn index rebuilds");
@@ -192,8 +194,7 @@ async function editing(kind, folderOf) {
   pass("layer rows", "Alt+digit toggles and solos a row; Exam blanks and Landmarks rows switch their overlays");
 
   // Presets: one click sets Fold, study sheets and Glass together; each changes the page.
-  const preset = name => rail.locator(`[data-preset="${name}"]`);
-  await preset("clean").click();
+  await page.keyboard.press("Control+Alt+1");
   await expect(page.locator(".app-shell.page-only")).toHaveCount(1);
   await expect(page.locator(".sidebar")).toBeHidden();
   await expect(page.locator("[data-glass-tray]")).toHaveCount(0);
@@ -203,12 +204,13 @@ async function editing(kind, folderOf) {
   await page.getByTestId("page-only-toggle").click();
   await expect(page.locator(".app-shell.page-only")).toHaveCount(0);
   await expect(page.locator(".sidebar")).toBeVisible();
-  await preset("study").click();
+  await page.keyboard.press("Control+Alt+2");
   await expect(page.locator(".toolbar .toolbar-fold")).toBeVisible();
-  await expect(preset("clean")).toHaveAttribute("aria-pressed", "false");
+  await expect(viewWord(page, "study")).toHaveAttribute("aria-pressed", "true");
+  await expect(viewWord(page, "reader")).toHaveAttribute("aria-pressed", "false");
   await shot("preset-study");
-  await preset("annotate").click();
-  await expect(preset("annotate")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Control+Alt+3");
+  await expect(viewWord(page, "draw")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".toolbar .toolbar-fold")).toHaveCount(0);
   await expect(page.locator("[data-glass-tray]")).toBeVisible();
   await expect(page.locator(".glass-ink path:visible")).toHaveCount(1);
@@ -231,14 +233,13 @@ async function editing(kind, folderOf) {
     observer.disconnect();
     resolve(line.getBoundingClientRect().toJSON());
   }).observe(document.body, { childList: true, subtree: true })));
-  await page.locator(".rail-fold-row .fold-toggle:visible").first().click();
+  await page.keyboard.press("Control+Shift+H");
   await lostAltKeyup(await firstSeen, ".fold-lens-ring");
   pass("lenses", "no Glass or Fold circle follows the pointer once Alt is no longer held");
 
-  // Fold is a layer: while it is on, the rail says where editing and the Glass toolbar went, and one click brings them back.
-  const foldNote = page.locator(".rail-fold-note:visible");
-  await expect(foldNote).toContainText("Glass toolbar");
-  const foldStatus = page.locator(".rail-fold-row:visible .rail-fold-status");
+  // Fold is a layer: while it is on, the top bar says so, and one click brings them back.
+  const foldNote = page.locator(".toolbar .toolbar-fold");
+  const foldStatus = page.locator("[data-study-bar] .rail-fold-status");
   await expect(foldStatus).toHaveAttribute("data-fold-stop", /^(full|brief|key|takeaway|topic|none)$/);
   await expect(foldStatus).toHaveAttribute("data-fold-route", "local");
   await expect(foldStatus).toHaveAttribute("data-fold-age", "fresh");
@@ -255,7 +256,8 @@ async function editing(kind, folderOf) {
   pass("fold layer", "Fold on names the paused toolbars; Show full page brings the Glass toolbar back");
 
   // The right panel: Study cards open beside the page.
-  await page.locator(".study-rail").getByRole("button", { name: "Study cards", exact: true }).click();
+  await openView(page, "study");
+  await page.locator("[data-open-cards]").click();
   await expect(page.locator(".layers-right .layers-cards h2")).toHaveText("Study cards");
   await shot("right-panel");
   pass("right panel", "Study cards open in the right panel");

@@ -50,7 +50,7 @@ export function NoteTabs({ documents, activeId, select, close }: {
     if (ids.length) close(ids, choice === "close" || choice === "all" ? undefined : id);
   };
   return <span className="note-tabs-bar">
-    <div ref={strip} className="note-tabs" role="tablist" aria-label={t("Open notes")}>
+    <div ref={strip} className="note-tabs" role="tablist" aria-label={t("Open notes", { context: "list" })}>
       {documents.map(doc => <span key={doc.id} className="note-tab" role="presentation" data-active={doc.id === activeId || undefined}>
         <button type="button" role="tab" data-note-tab={doc.id} aria-selected={doc.id === activeId}
           title={doc.name} aria-label={doc.name} data-tab-label={doc.id === activeId ? undefined : doc.name} onClick={() => select(doc.id)}
@@ -77,7 +77,7 @@ export function NoteTabs({ documents, activeId, select, close }: {
         const box = event.currentTarget.getBoundingClientRect();
         setMenu(menu?.id === null ? null : { id: null, x: Math.max(0, Math.min(box.left, window.innerWidth - 260)), y: box.bottom });
       }}><List size={14} aria-hidden="true" /></button>
-    {menu && createPortal(<div ref={menuRoot} className="file-context-menu note-tab-menu" role="menu" aria-label={menu.id === null ? t("Open notes") : t("Tab actions")} style={{ left: menu.x, top: menu.y }}
+    {menu && createPortal(<div ref={menuRoot} className="file-context-menu note-tab-menu" role="menu" aria-label={menu.id === null ? t("Open notes", { context: "list" }) : t("Tab actions")} style={{ left: menu.x, top: menu.y }}
       onKeyDown={event => {
         const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)")], index = items.indexOf(document.activeElement as HTMLButtonElement);
         if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); event.stopPropagation(); dismiss(menu.id); return; }

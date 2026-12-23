@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import {
   PanelLeft,
   ScanLine,
@@ -11,17 +12,38 @@ import {
   Moon,
   Sun,
   History,
-  FoldHorizontal,
-  UnfoldHorizontal,
+  BookOpenText,
+  Expand,
+  FolderOpen,
+  GraduationCap,
+  LayoutDashboard,
+  ListTree,
+  PenTool,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { commandKey, commandsByAction, shortcutLabel } from "../commands";
 import { MenuBar } from "./MenuBar";
 import { t } from "../i18n";
 import "./page-only.css";
+import "./view-words.css";
 // A bottom-bar panel: `reason` keeps the button visible but inert and says why it cannot open.
 // A docked panel sits beside the page, so its button toggles it rather than opening a dialog.
 interface Panel { open: boolean; show(): void; reason?: string; docked?: boolean }
+// One word per view of the note: a press shows it, the next press takes it away.
+export type ViewId = "files" | "layers" | "study" | "draw" | "explode" | "canvas" | "reader" | "tutor" | "outline";
+export interface View { on: boolean; press(): void; reason?: string }
+// A press is applied at once, so the next one, however fast, reads the state it left.
+const viewWords: { id: ViewId; label: string; action?: string; hint?: string; testId: string; icon: typeof Layers }[] = [
+  { id: "files", label: "Files", action: "files", testId: "files-toggle", icon: FolderOpen },
+  { id: "layers", label: "Layers", action: "reading-layers", testId: "learning-mode-toggle", icon: Layers },
+  { id: "study", label: "Study", action: "study-bar", testId: "study-toggle", icon: GraduationCap },
+  { id: "draw", label: "Draw", action: "glass", testId: "draw-toggle", icon: PenTool },
+  { id: "explode", label: "Explode", hint: "X", testId: "explode-toggle", icon: Expand },
+  { id: "canvas", label: "Canvas", action: "canvas-boards", testId: "canvas-toggle", icon: LayoutDashboard },
+  { id: "reader", label: "Reader", action: "page-only", testId: "page-only-toggle", icon: BookOpenText },
+  { id: "tutor", label: "Tutor", testId: "tutor-toggle", icon: Sparkles },
+  { id: "outline", label: "Outline", testId: "outline-toggle", icon: ListTree },
+];
 interface Props {
   name: string;
   // Two or more notes open: tabs replace the title.
@@ -34,10 +56,9 @@ interface Props {
   disabled: boolean;
   context: string;
   checked?: Record<string, boolean>;
-  learning?: boolean;
   theme: string;
   toggleTheme(): void;
-  tutor?: { open: boolean; show(): void };
+  views: Partial<Record<ViewId, View>>;
   // Fold on: the page shows a shorter version, so editing waits on the full page.
   fold?: { stop: string; close(): void };
   payload?: Panel;
@@ -58,7 +79,7 @@ function PanelButton({ panel, label, icon, testId }: { panel: Panel; label: stri
     onClick={() => { if (!panel.reason) panel.show(); }}>{icon}</button>;
 }
 export function Toolbar(props: Props) {
-  const view = props.disabled ? t("Open a note first.") : undefined;
+  const noNote = props.disabled ? t("Open a note first.") : undefined;
   const syncLabel = props.sync?.companion ? t("Phone companion") : t("Sync");
   return (
     <>
@@ -71,21 +92,17 @@ export function Toolbar(props: Props) {
         </span></span>
         {props.fold && <span className="toolbar-fold">{t("Fold on · {{stop}}", { stop: props.fold.stop })}
           <button type="button" onClick={props.fold.close}>{t("Show full page")}</button></span>}
-        {props.learning !== undefined && <div className="study-toolbar">
-          {props.tutor && <button type="button" className="reading-layers-toggle tutor-toggle"
-            aria-label={t("Tutor")} title={t("Tutor")} aria-expanded={props.tutor.open} onClick={props.tutor.show}><Sparkles size={14} /><span className="toolbar-label">{t("Tutor")}</span></button>}
-          <button type="button" className="reading-layers-toggle" data-testid="learning-mode-toggle"
-            aria-label={t("Learning mode")}
-            title={tip(t("Learning mode"), "reading-layers")}
-            aria-pressed={props.learning} onClick={() => props.command("reading-layers")}>
-            <Layers size={15} /><span className="toolbar-label">{t("Learning mode")}</span>
-          </button>
-        </div>}
-        <button type="button" className="reading-layers-toggle page-only-toggle" data-testid="page-only-toggle" aria-label={t("Reader")}
-          title={props.checked?.["page-only"] ? t("Show everything · Esc") : tip(t("Reader"), "page-only", view)}
-          aria-pressed={!!props.checked?.["page-only"]} aria-disabled={props.disabled || undefined} aria-description={view}
-          onClick={() => { if (!props.disabled) props.command("page-only"); }}>
-          {props.checked?.["page-only"] ? <FoldHorizontal size={15} /> : <UnfoldHorizontal size={15} />}<span className="toolbar-label">{t("Reader")}</span></button>
+        <div className="view-words" role="group" aria-label={t("View")}>
+          {viewWords.map(({ id, label, action, hint, testId, icon: Icon }) => {
+            const view = props.views[id];
+            if (!view) return null;
+            const name = t(label, { context: "view" });
+            return <button key={id} type="button" className="view-word" data-view={id} data-testid={testId} aria-label={name}
+              title={id === "reader" && view.on ? t("Show everything · Esc") : hint && !view.reason ? `${name} (${hint})` : tip(name, action, view.reason)}
+              aria-pressed={view.on} aria-disabled={!!view.reason || undefined} aria-description={view.reason}
+              onClick={() => { if (!view.reason) flushSync(() => view.press()); }}><Icon size={15} aria-hidden="true" /><span className="toolbar-label">{name}</span></button>;
+          })}
+        </div>
       </header>
       {props.children}
       {/* One job per button, grouped by purpose. Every command lives in the menu bar; this bar never repeats it as a menu. */}
@@ -93,11 +110,11 @@ export function Toolbar(props: Props) {
         <div role="group" className="quick-group" aria-label={t("View")}>
           <button type="button" className="icon-button sidebar-toggle" title={tip(t("切换侧栏"), "sidebar")} aria-label={t("切换侧栏")}
             onClick={props.sidebar}><PanelLeft size={17} /></button>
-          <button type="button" className="icon-button source-toggle" aria-label={t("源码模式")} title={tip(t("源码模式"), "source", view)}
-            aria-pressed={!props.rendered} aria-disabled={props.disabled || undefined} aria-description={view}
+          <button type="button" className="icon-button source-toggle" aria-label={t("源码模式")} title={tip(t("源码模式"), "source", noNote)}
+            aria-pressed={!props.rendered} aria-disabled={props.disabled || undefined} aria-description={noNote}
             onClick={() => { if (!props.disabled) props.setRendered(!props.rendered); }}><Code2 size={16} /></button>
-          <button type="button" className="icon-button focus-toggle" aria-label={t("专注模式")} title={tip(t("专注模式"), "focus", view)}
-            aria-pressed={!!props.checked?.focus} aria-disabled={props.disabled || undefined} aria-description={view}
+          <button type="button" className="icon-button focus-toggle" aria-label={t("专注模式")} title={tip(t("专注模式"), "focus", noNote)}
+            aria-pressed={!!props.checked?.focus} aria-disabled={props.disabled || undefined} aria-description={noNote}
             onClick={() => { if (!props.disabled) props.command("focus"); }}><ScanLine size={16} /></button>
           <button type="button" className="icon-button theme-toggle" aria-label={t("切换明暗主题")} title={tip(t("切换明暗主题"), "theme")}
             onClick={props.toggleTheme}>{props.theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}</button>

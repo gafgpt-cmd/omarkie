@@ -83,7 +83,10 @@ test("every help topic has a ? in the app and every jump target exists in the co
   const tools = new Set(["select", "sticky", "ink", "pen", "tile", "card", "image", "text"].map(glassToolTopic));
   const orphan = helpTopics().map(topic => topic.id).filter(id => !tools.has(id) && !new RegExp(`["'\`]${id}["'\`]`).test(code));
   assert.deepEqual(orphan, []);
-  assert.ok((code.match(/<HelpButton /g) ?? []).length >= 25);
+  // The Study bar's More panel draws one ? per topic of its list.
+  const listed = JSON.parse(code.match(/className="study-more-help"[^>]*>\{(\[[^\]]+\])\.map/)[1]);
+  assert.deepEqual(listed, ["learning", "incremental", "test-me", "live-render"]);
+  assert.ok((code.match(/<HelpButton topic=(?!\{topic\})/g) ?? []).length + listed.length >= 27);
   for (const topic of helpTopics()) for (const selector of topic.goto?.path ?? []) {
     const hook = selector.match(/\[(data-[\w-]+)|\.([\w-]+)/);
     assert.ok(hook, `${topic.id}: ${selector}`);

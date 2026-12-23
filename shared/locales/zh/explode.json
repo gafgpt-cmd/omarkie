@@ -4,6 +4,13 @@
   "Dock: by kind": "停靠：按类型",
   "Dock: all right": "停靠：全部靠右",
   "Dock: all left": "停靠：全部靠左",
-  "Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page": "方向键或 Tab 逐个切换，D 切换停靠，滚轮在停靠点之间缩放，Esc 返回页面",
+  "Drag the background or a card, wheel scrolls, Ctrl+wheel zooms, arrows or Tab step, D docks, Esc returns to the page": "拖动背景或卡片，滚轮滚动，Ctrl+滚轮缩放，方向键或 Tab 逐个切换，D 切换停靠，Esc 返回页面",
+  "Ink under “{{words}}”": "“{{words}}”下方的笔迹",
+  "Ink on “{{words}}”": "“{{words}}”上的笔迹",
+  "Ink beside “{{words}}”": "“{{words}}”旁的笔迹",
+  "{{kind}} in “{{place}}”": "“{{place}}”中的{{kind}}",
+  "Voice note": "语音笔记",
+  "Show each stroke on its own (G)": "单独显示每一笔 (G)",
+  "Group these strokes again (G)": "重新合并这些笔迹 (G)",
   "Back to the page": "返回页面"
 }

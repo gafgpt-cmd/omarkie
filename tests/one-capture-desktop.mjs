@@ -8,6 +8,7 @@ import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { deckMagnet } from "../shared/deck-magnet.mjs";
 import { parseStudyText } from "../shared/srs-core.mjs";
+import { openCards } from "./shell-views.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-one-capture-"));
 const vault = path.join(home, "vault");
@@ -44,7 +45,7 @@ try {
 
   await page.reload();
   await expect(rich.getByRole("heading", { name: "Anesthesia" })).toBeVisible();
-  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
   await expect(rail).toBeVisible();
 
   // Select text and trigger 1-click Capture (OM-151: highlight + card + FSRS item, same object, no copy).
@@ -69,9 +70,7 @@ try {
   assert.ok(marks[0].front, "capture mark carries its question front");
 
   // 3) Study cards shows the same object (flippable Q front / source back).
-  const compact = rail.getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
-  if (await compact.isVisible()) await compact.click();
-  await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+  await openCards(page);
   await expect(cards).toContainText("Cards in this note: 0 / 10");
   const captureItem = cards.locator('li[data-one-capture="true"]');
   await expect(captureItem).toHaveCount(1);

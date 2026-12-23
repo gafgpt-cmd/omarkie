@@ -415,6 +415,10 @@
 body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-focus) { bottom: calc(var(--glass-tray-bottom, 14px) + var(--glass-tray-height, 38px) + 6px); }
 .glass-tray [aria-expanded="true"] { border-color: var(--accent, #326eaa); }
 @media (max-width: 1180px) { .glass-tray [data-glass-media] { width: auto; min-width: 28px; padding: 0 6px; gap: 3px; } .glass-tray [data-glass-media] .glass-tray-label { display: inline; } }
+/* A wide window with both side columns open leaves a narrow page: the same icon-only bar as in a narrow window. */
+:root[data-glass-narrow-pane] .glass-tray-label { display: none; }
+:root[data-glass-narrow-pane] .glass-tray button:not([data-glass-trash], [data-glass-board], [data-glass-media]) { width: 28px; padding: 0; gap: 0; }
+:root[data-glass-narrow-pane] .glass-tray [data-glass-media] .glass-tray-label { display: inline; }
 .glass-media-menu {
   position: fixed;
   z-index: 41;

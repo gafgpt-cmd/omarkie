@@ -200,6 +200,8 @@ async function pregunta(context) {
   await gate("keyboard-only", () => keyboardOnly(async () => {
     await intoFold(context);
     await arrowToLine(page, DEFINITION);
+    // With room under the line, the card has no need to scroll it.
+    await unit(page, DEFINITION).evaluate(node => { node.scrollIntoView({ block: "start", behavior: "instant" }); node.closest(".fold-scroller").scrollBy({ top: -120, behavior: "instant" }); });
     const y0 = (await unit(page, DEFINITION).boundingBox()).y;
     await armAsk(page, "keydown", "?");
     await sampled(context, "reduced-motion", async () => {
