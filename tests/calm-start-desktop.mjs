@@ -15,8 +15,8 @@ process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 test("a first start shows the page alone, and the left column comes back as it was left", async () => {
-  const data = path.join(scratch, "data"), folder = path.join(scratch, "vault"), file = path.join(folder, "note.md"), content = "# Note\n\nText.\n";
-  await mkdir(folder); await mkdir(data);
+  const data = path.join(scratch, "data"), folder = path.join(scratch, "vault"), second = path.join(scratch, "second-vault"), file = path.join(folder, "note.md"), content = "# Note\n\nText.\n";
+  await mkdir(folder); await mkdir(second); await mkdir(data);
   await writeFile(file, content);
   await writeFile(path.join(data, "session.json"), JSON.stringify({ version: 1, activeId: "note", folder, documents: [{ id: "note", path: file, name: "note.md", content, savedContent: content, diskHash: null, lineEnding: "\n" }] }));
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: data, OMARKIE_LANGUAGE: "en" }, { filesClosed: true });
@@ -51,10 +51,17 @@ test("a first start shows the page alone, and the left column comes back as it w
     await pressed("files", true); await column(true);
     await view("files").click(); await pressed("files", false); await column(false);
   });
-  await start(async ({ app, page, pressed, column }) => {
+  await start(async ({ app, page, view, pressed, column }) => {
     await pressed("files", false); await column(false);
     await app.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, folder);
     await menuCommand(page, /^Open folder/, app);
     await pressed("files", true); await column(true);
+    // With Layers showing, a folder leaves the list in place, so the next press still closes it.
+    await view("layers").click(); await pressed("layers", true);
+    await app.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, second);
+    await menuCommand(page, /^Open folder/, app);
+    await expect.poll(() => page.evaluate(async () => JSON.stringify(await window.desktop.recent()))).toContain("second-vault");
+    await pressed("layers", true);
+    await view("layers").click(); await pressed("layers", false);
   });
 });

@@ -965,7 +965,9 @@ export default function App() {
     setShowFiles(true);
     openSidebar();
   }
-  async function openFolder() { if (await session.openFolder()) openFilesRail(); }
+  // A new folder opens a closed column on its files; a list already showing stays, so its button still closes it.
+  function showFolder() { if (!sidebarVisible) openFilesRail(); }
+  async function openFolder() { if (await session.openFolder()) showFolder(); }
   if (payload && !activePayload) setPayload(null);
   // At 760 px or less the sidebar is an overlay drawer: it and a right panel never share the window.
   function drawerTile() { return window.matchMedia("(max-width: 760px)").matches; }
@@ -1942,7 +1944,7 @@ export default function App() {
       {dialog === "user-guide" && <Suspense fallback={null}><UserGuideDialog close={closeDialog} /></Suspense>}
       {dialog === "keyboard-modifiers" && <Suspense fallback={null}><KeyboardModifiersDialog close={closeDialog} /></Suspense>}
       <Suspense fallback={null}>{syncOpen && (window.desktop ? <SyncDialog close={() => setSyncOpen(false)} notify={session.setMessage} compare={(relative, copy) => void openSyncConflict(relative, copy)} />
-        : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} showFiles={openFilesRail} />)}</Suspense>
+        : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} showFolder={showFolder} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={[...conflictCopies].sort((a, b) => Number(b.name === compareSynced.copy) - Number(a.name === compareSynced.copy))} close={() => { setCompare(null); setCompareSynced({ id: "", copy: "" }); }}
         resolve={async request => {
           const result = await session.resolveConflict(active.id, request);
