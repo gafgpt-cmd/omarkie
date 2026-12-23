@@ -139,7 +139,7 @@
     {"label":"Layers","action":"reading-layers","key":"Mod-Shift-Y","divider":true},
     {"label":"Study","action":"study-bar","context":"document"},
     {"label":"Draw","action":"glass","key":"G"},
-    {"label":"Explode","action":"explode","context":"document"},
+    {"label":"Explode","action":"explode","key":"X","context":"document"},
     {"label":"Canvas…","action":"canvas-boards"},
     {"label":"Reader","action":"page-only","key":"F10","context":"document"},
     {"label":"Tutor","action":"tutor","context":"document"},

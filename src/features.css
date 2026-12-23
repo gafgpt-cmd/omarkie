@@ -118,3 +118,10 @@ mark,.rich-document mark,.print-document mark{background:var(--selected);color:v
 .base-card dt{color:var(--muted);font-size:12px}.base-card dd{margin:0;overflow-wrap:anywhere}.base-card dd.base-number{text-align:left;font-variant-numeric:tabular-nums}
 .base-embed{font-family:var(--interface-font);overflow-x:auto}.base-embed .base-notice:first-child,.base-embed>:first-child{margin-top:0}
 .base-embed .base-table{font-size:.85em}.base-embed .base-count{margin-top:6px}
+.settings-nav{position:sticky;top:44px;z-index:3;display:flex;gap:4px;margin:0 -8px 16px;padding:4px 0 8px;background:var(--paper);border-bottom:1px solid var(--border)}
+.settings-nav button{border:0;border-radius:5px;padding:5px 9px;background:transparent;color:inherit;font:inherit;font-size:13px;white-space:nowrap}
+.settings-nav button:hover{background:var(--hover,color-mix(in srgb,var(--ink) 7%,transparent))}
+.settings-group{scroll-margin-top:118px;margin-bottom:28px}
+.settings-group:focus{outline:none}
+.settings-group>h3{margin:0 0 14px;font-size:16px;font-weight:600}
+@media(max-width:760px){.settings-nav{flex-wrap:wrap}}

@@ -787,6 +787,28 @@ export default function App() {
     if (pageOnly) { leavePageOnly(); if (outlineOn) return; }
     setPluginPreferences(previous => ({ ...previous, right_outline: { ...previous.right_outline, enabled: !outlineOn } }));
   }
+  // The views close one per Escape, the last one opened first. Draw stays: there Escape puts the tool down.
+  const lastView = useRef<"study" | "tutor">("study");
+  const tutorVisible = tutorOpen && !pageOnly;
+  useEffect(() => { if (studyVisible) lastView.current = "study"; }, [studyVisible]);
+  useEffect(() => { if (tutorVisible) lastView.current = "tutor"; }, [tutorVisible]);
+  const escapeView = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || drawVisible || foldVisible || pageOnly) return;
+    if (event.target instanceof Element && event.target.closest(`${typingField},[contenteditable="true"],[role="dialog"],[role="menu"]`)) return;
+    const tutorFirst = tutorVisible && (lastView.current === "tutor" || !studyVisible);
+    if (!tutorFirst && !studyVisible) return;
+    event.preventDefault();
+    if (tutorFirst) pressTutor(); else pressStudy();
+  });
+  useEffect(() => {
+    // Read before anyone answers the key: a menu this same Escape closes is already gone when the key gets back here.
+    let covered = false;
+    const look = () => { covered = !!document.querySelector('.explode-view, .layers-selection, .help-pop, [role="menu"], [role="dialog"], dialog[open]'); };
+    const close = (event: KeyboardEvent) => { if (!covered) escapeView(event); };
+    window.addEventListener("keydown", look, true);
+    window.addEventListener("keydown", close);
+    return () => { window.removeEventListener("keydown", look, true); window.removeEventListener("keydown", close); };
+  }, []);
   const noteOnDisk = !!active?.path && !!session.folder;
   const needsNote = active ? undefined : t("Open a note first.");
   const views: Partial<Record<ViewId, View>> = {
@@ -1293,7 +1315,7 @@ export default function App() {
     // Learning mode reads the note: an edit command turns it off and then runs, instead of doing nothing.
     if (learningNow() && active && !editor()?.composing() && (((context === "rich" || context === "table") && (!selectionActions.has(action) || action === "delete-word")) || ["cut", "paste", "paste-plain", "image", "table", "link", "reference-link", "footnote"].includes(action))) {
       toggleReading({ action });
-      session.setMessage(t("Learning mode is off so you can edit. Turn it back on to study."));
+      session.setMessage(t("Layers are closed so you can edit. Open them again to study."));
       return;
     }
     if (context && !active) { session.setMessage(t("Open a note first.")); return; }
@@ -1484,6 +1506,7 @@ export default function App() {
       if (imeKey(event) || pluginContext.current.editor()?.composing() || document.querySelector(".utility-dialog") || (event.target as HTMLElement)?.closest(`${typingField},[role="dialog"]`)) return;
       // One Escape closes one thing: an open menu or popup goes first.
       if (event.key === "Escape" && !document.querySelector('.explode-view, .layers-selection, .help-pop, [role="menu"]')) {
+        if (document.querySelector(".app-shell.focus-mode")) event.preventDefault();
         setFocus(false);
         setAbout(false);
         if (document.querySelector(".app-shell.page-only")) {
@@ -1495,6 +1518,8 @@ export default function App() {
       const action = commandForKey(event);
       const commandDef = action ? commandsByAction.get(action) : undefined;
       const printable = commandDef?.key;
+      // With the layers open, X belongs to them: it also closes Explode and yields to a selection or a dialog.
+      if (action === "explode" && document.querySelector(".app-shell.learning-mode, .app-shell.page-only")) return;
       if (printable && /^[A-Za-z]$/.test(printable) && event.target instanceof Element && event.target.closest(`${typingField},[contenteditable="true"]`)) return;
       if (action && document.querySelector(".fold-view, .explode-view") && (
         commandDef?.context === "rich" || commandDef?.context === "table" ||

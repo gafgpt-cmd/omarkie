@@ -238,7 +238,7 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
           {current && <section className="cockpit-note" aria-label={t("This note")} data-cockpit-note={current}>
             <h3>{t("This note")} <small>{current}</small></h3>
             <ul>
-              {noteCount("layers", onNote?.layers ?? 0, t("Layers"), t("Glass layers holding something. Opens Learning mode: layers and presets."), "learning")}
+              {noteCount("layers", onNote?.layers ?? 0, t("Layers"), t("Layers holding something. Opens the Layers list."), "learning")}
               {noteCount("fold", snapshot.unread.filter(row => row.note === current).length, t("Unread in Fold"), t("Sections not read yet. Opens Fold."), "fold")}
               {noteCount("drafts", onNote?.drafts ?? 0, t("AI drafts"), t("Study-up cards drafted by AI, waiting for your yes. Opens Glass."), "glass")}
               {noteCount("media", onNote?.media ?? 0, t("Media and timeline"), t("Voice, images, timestamps and timeline marks. Opens Glass."), "glass")}

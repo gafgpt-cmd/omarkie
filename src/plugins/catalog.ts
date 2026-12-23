@@ -14,7 +14,7 @@ const numberingLayouts = [
 ];
 export const learningPluginId = "learning_mode";
 export const bundledPlugins: PluginDefinition[] = [
-  { id: learningPluginId, name: "Learning mode", description: t("Study with sheets and scraps without changing Markdown."), config: {}, renderer: true },
+  { id: learningPluginId, name: "Layers and study", description: t("Study with sheets and scraps without changing Markdown."), config: {}, renderer: true },
   { id: "callouts", name: "Callouts", description: t("Custom callout titles and folding without changing Markdown."), load: () => import("./reading/callouts.ts").then(module => module.default), config: {} },
   { id: "image_viewer", name: "Image viewer", description: t("Click an image to zoom and pan its original. Escape closes."), load: () => import("./reading/imageViewer.ts").then(module => module.default), config: {} },
   { id: "resize_image", name: "Resize images", description: t("Drag the image corner to save an undoable size change."), load: () => import("./reading/resizeImage.ts").then(module => module.default), config: {} },

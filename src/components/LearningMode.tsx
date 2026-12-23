@@ -913,7 +913,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     return block ? { ...block, quote: block.block.trim().slice(0, 240) } : null;
   }
   const sendFold = useEffectEvent(async (payload: FoldPayload, target: FoldTarget): Promise<FoldSent> => {
-    if (!saved || payload.note !== (note ?? "")) throw new Error(t("Open a saved note in Learning mode to keep this line."));
+    if (!saved || payload.note !== (note ?? "")) throw new Error(t("Open Layers on a saved note to keep this line."));
     const anchor = foldAnchor(target.kind === "page" && target.at ? { ...payload, ...target.at } : payload);
     if (target.kind !== "tray" && !anchor) throw new Error(t("This line has no paragraph to pin to."));
     const api = window.desktop?.glass;

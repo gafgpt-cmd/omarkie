@@ -1124,7 +1124,7 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
       // With tiles on, a line dropped on another unit's tile pins its card to that tile.
       const tile = tiles ? engine.current?.unitOf(event.target as Element) : undefined;
       if (page && payload) void send(source.root, tile ? { ...page, at: { line: tile.unit.line, endLine: tile.unit.endLine } } : page, payload);
-      else setNotice({ message: t("Open a saved note in Learning mode to keep this line."), error: true });
+      else setNotice({ message: t("Open Layers on a saved note to keep this line."), error: true });
     }}
     onCopy={event => {
       const unit = engine.current?.unitOf(document.activeElement), selection = getSelection();
