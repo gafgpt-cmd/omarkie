@@ -9,3 +9,5 @@
 .utility-dialog:has(.workflow-tabs) dd { overflow-wrap: anywhere; }
 .utility-dialog:has(.workflow-tabs) svg g[role="button"] { cursor: pointer; }
 .utility-dialog:has(.workflow-tabs) svg g:focus { outline: 2px solid currentColor; }
+.vault-graph-crowded text { opacity: 0; paint-order: stroke; stroke: Canvas; stroke-width: 3px; pointer-events: none; }
+.vault-graph-crowded g:is(:hover, :focus) text { opacity: 1; }
