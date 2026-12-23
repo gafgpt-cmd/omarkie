@@ -8,6 +8,12 @@ import { t } from "./i18n.mjs";
 // Regex matching runs under a time budget so a catastrophic user pattern cannot freeze the main process.
 const scan = new vm.Script("(() => { const found = []; outer: for (let line = 0; line < lines.length; line++) for (const match of lines[line].matchAll(expression)) { found.push([line, match.index, match[0].length]); if (found.length >= limit) break outer; } return found; })()");
 const under = (base, file) => file === base || file.startsWith(base + path.sep);
+// A note the folder list cannot show looks deleted: a new, renamed or copied note always keeps a listed extension.
+async function noteName(name, source) {
+  const family = source && [/\.(md|markdown|mdown)$/i, /\.base$/i].find(pattern => pattern.test(source));
+  if (source && (!family || !(await stat(source)).isFile())) return name;
+  return (family || /\.(md|markdown|mdown)$/i).test(name) ? name : name + (source ? path.extname(source) : ".md");
+}
 export class Workspace {
   constructor(directory) { this.directory = directory; this.undo = null; this.writes = Promise.resolve(); }
   // The recent list is bookkeeping: opening a file never waits on its fsync, but a read waits for queued writes.
@@ -38,10 +44,10 @@ export class Workspace {
     if (action === "trash") { if (!trash) throw new Error(t("当前宿主未提供废纸篓。")); await trash(source); this.undo = null; return { removedPath: source }; }
     let destination;
     if (action === "move") destination = path.join(await this.authorize(operation.target, store, true), path.basename(source));
-    else { const name = operation.name; if (!name || name.startsWith(".") || /[/\\:\0]/.test(name) || Buffer.byteLength(name) > 240) throw new Error(t("文件名称无效。")); destination = path.join(["new-file", "new-folder"].includes(action) ? source : path.dirname(source), name); }
+    else { let name = operation.name; if (name && ["new-file", "rename", "duplicate"].includes(action)) name = await noteName(name, action === "new-file" ? null : source); if (!name || name.startsWith(".") || /[/\\:\0]/.test(name) || Buffer.byteLength(name) > 240) throw new Error(t("文件名称无效。")); destination = path.join(["new-file", "new-folder"].includes(action) ? source : path.dirname(source), name); }
     await this.absent(destination); if (under(source, destination) && !["new-file", "new-folder"].includes(action)) throw new Error(t("目标位于自身内部。"));
     if (action === "new-folder") await mkdir(destination);
-    else if (action === "new-file") { if (!/\.(md|markdown|mdown)$/i.test(destination)) throw new Error(t("需要 Markdown 扩展名。")); const handle = await open(destination, "wx", 0o600); try { await handle.writeFile(newNote(path.basename(destination)), "utf8"); } finally { await handle.close(); } }
+    else if (action === "new-file") { const handle = await open(destination, "wx", 0o600); try { await handle.writeFile(newNote(path.basename(destination)), "utf8"); } finally { await handle.close(); } }
     else if (action === "duplicate") { const record = [...store.records.values()].find(item => item.path === source), bytes = record && encodeText(record.content, record.encoding, record.bom); await copyFile(source, destination, 1); if (bytes) await atomicWrite(destination, bytes); }
     else if (["move", "rename"].includes(action)) { await move(source, destination); this.undo = { from: destination, to: source, folder: store.folder }; return { fromPath: source, toPath: destination }; }
     else throw new Error(t("文件操作无效。"));

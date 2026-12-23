@@ -35,6 +35,21 @@ test("workspace rename/move/undo preserves a dirty BOM draft and refuses overwri
   const first = await store.scan(), second = await store.scan(); assert.deepEqual(first.files.map(file => file.token), second.files.map(file => file.token));
   assert.ok(first.files.some(file => file.relative === "empty" && file.isDirectory === "true"));
 });
+test("a new, renamed or copied note never loses the extension that keeps it listed", async () => {
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-names-"))), file = path.join(directory, "b.markdown");
+  await writeFile(file, "body"); await writeFile(path.join(directory, "photo.png"), "x"); await mkdir(path.join(directory, "folder.md"));
+  const store = new DocumentStore(path.join(directory, "data")), workspace = new Workspace(store.dataDir); await store.scan(directory);
+  const run = async (action, source, name) => { const change = await workspace.execute({ action, path: source, name }, store); return path.basename(change.newPath || change.toPath); };
+  assert.equal(await run("new-file", directory, "plain"), "plain.md");
+  assert.equal(await run("new-file", directory, "dose v1.2"), "dose v1.2.md");
+  assert.equal(await run("duplicate", file, "copy"), "copy.markdown");
+  assert.equal(await run("rename", file, "bee2"), "bee2.markdown");
+  assert.equal(await run("rename", path.join(directory, "bee2.markdown"), "bee3.md"), "bee3.md");
+  assert.equal(await run("rename", path.join(directory, "photo.png"), "picture"), "picture");
+  assert.equal(await run("rename", path.join(directory, "folder.md"), "folder"), "folder");
+  const listed = (await store.scan()).files.map(entry => entry.relative);
+  for (const name of ["plain.md", "dose v1.2.md", "copy.markdown", "bee3.md"]) assert.ok(listed.includes(name), name);
+});
 test("recent pins persist and global search returns real line positions", async () => {
   const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-search-"))), file = path.join(directory, "search.md"); await writeFile(file, "Title\nNeedle 12\nneedle 34\n"); await writeFile(path.join(directory, "second.md"), "needle 56\n");
   const store = new DocumentStore(path.join(directory, "data")), workspace = new Workspace(store.dataDir);
