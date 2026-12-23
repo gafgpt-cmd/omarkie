@@ -85,6 +85,9 @@ for (const [language] of languages) {
     await cards.focus();
     await page.keyboard.press("Escape");
     await button(rail, "学习卡片").click();
+    // The refused draft is still there after closing; Cancel drops it.
+    await expect(cards.getByRole("textbox", { name: label("答案"), exact: true })).toHaveValue("Highlight fixture");
+    await button(cards, "取消").click();
     await button(cards, "考考我").click();
     const review = page.getByRole("complementary", { name: label("考考我"), exact: true });
     await expect(review).toContainText(label("资料库没有到期的新卡或复习卡。"));

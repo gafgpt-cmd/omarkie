@@ -97,6 +97,7 @@ try {
     if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
+  await expect(page.locator("html")).toHaveAttribute("data-study-selection", "ready");
   await rich.getByText("Drain the abscess", { exact: false }).selectText();
   await page.keyboard.press("Alt+Enter");
   await page.getByRole("group", { name: "Selection actions" }).getByRole("button", { name: "Ask Tutor", exact: true }).click();
