@@ -170,7 +170,7 @@ try {
   await studyPrompt.fill("Make two questions");
   await closeView(page, "layers"); // an open layer list shows Glass too
   await button(panel, "Send: Study it up").click();
-  await expect(panel.getByRole("alert")).toHaveText("Turn Glass on to study this note up.");
+  await expect(panel.getByRole("alert")).toHaveText("Press Draw to study this note up.");
   await expect(studyPrompt).toHaveValue("Make two questions");
   const glassToggle = page.locator("[data-view=draw]");
   await glassToggle.click();
