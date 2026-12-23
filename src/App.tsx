@@ -1272,8 +1272,6 @@ export default function App() {
     else if (action === "bold") editor()?.wrap("**", "**");
     else if (action === "italic") editor()?.wrap("*", "*");
     else if (action === "underline") editor()?.wrap("<u>", "</u>");
-    // The source view takes only the marker wraps and Insert Link; say so instead of doing nothing.
-    else if (active && (context === "rich" || context === "table") && !selectionActions.has(action) && !["comment", "strike", "inline-code", "highlight", "superscript", "subscript", "link"].includes(action) && editor()?.richMode() === false) session.setMessage(t("Formatting works in the normal view."));
     else if (action === "comment") editor()?.wrap("<!-- ", " -->");
     else if (action === "strike") editor()?.wrap("~~", "~~");
     else if (action === "inline-code") editor()?.wrap("`", "`");

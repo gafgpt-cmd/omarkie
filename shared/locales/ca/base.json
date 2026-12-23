@@ -2109,7 +2109,6 @@
   "，{{count}} 个文件或子目录因大小或读取问题跳过_many": ", {{count}} fitxers o subcarpetes omesos per mida o problemes de lectura",
   "，{{count}} 个文件或子目录因大小或读取问题跳过_one": ", {{count}} fitxer o subcarpeta omès per mida o problemes de lectura",
   "，{{count}} 个文件或子目录因大小或读取问题跳过_other": ", {{count}} fitxers o subcarpetes omesos per mida o problemes de lectura",
-  "Formatting works in the normal view.": "El format funciona a la vista normal.",
   "No matching commands.": "No hi ha cap ordre que coincideixi.",
   "A file in the trash is restored from the system trash.": "Un fitxer enviat a la paperera es recupera des de la paperera del sistema."
 }

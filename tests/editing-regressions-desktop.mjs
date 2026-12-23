@@ -141,19 +141,9 @@ await session(editing, async ({ rich, source, prose, cdp, mode, open }) => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("链接地址").fill("www.example.org");
     await dialog.getByLabel("显示文字").fill("site");
-    await dialog.getByRole("button", { name: "插入" }).click();
+    await dialog.getByRole("button", { name: "插入", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await saved(app, file, "Start[site](https://www.example.org)\n", () => page.keyboard.press(mod + "+S"));
-  });
-
-  await check("source mode: a formatting key says it works in the normal view", async () => {
-    await open("source-format.md", "Audit text\n");
-    await mode("source");
-    await source.locator(".cm-line").first().click();
-    await page.keyboard.press(mod + "+B");
-    await expect(page.getByText("格式功能仅在普通视图中可用。")).toBeVisible();
-    await expect(source.locator(".cm-line").first()).toHaveText("Audit text");
-    await mode("rich");
   });
 
   await check("rich mode: Code Block from the menu fences only the selected word", async () => {
