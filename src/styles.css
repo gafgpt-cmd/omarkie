@@ -90,7 +90,7 @@ svg {
   position: relative;
   display: grid;
   grid-template-columns: var(--sidebar-room) minmax(0, 1fr);
-  grid-template-rows: 28px minmax(0, 1fr);
+  grid-template-rows: var(--top-bar-height, 28px) minmax(0, 1fr);
   height: 100dvh;
   color: var(--ink);
   background: var(--paper);
@@ -98,7 +98,7 @@ svg {
 .toolbar {
   grid-column: 1 / -1;
   grid-row: 1;
-  height: 28px;
+  height: var(--top-bar-height, 28px);
   position: relative;
   z-index: 20;
   /* Menus, title and the right-hand buttons share one row: flex keeps them apart at every width. */
@@ -909,7 +909,7 @@ body:has(.glass-banner) .toast {
   .app-shell:not(.sidebar-hidden) .sidebar {
     visibility: visible;
     position: absolute;
-    top: 28px;
+    top: 0;
     left: 0;
     bottom: 0;
     width: 270px;

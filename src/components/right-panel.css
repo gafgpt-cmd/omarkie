@@ -13,7 +13,7 @@
 .sidebar-edge {
   position: fixed;
   z-index: 6;
-  inset-block: 28px 0;
+  inset-block: var(--top-bar-height, 28px) 0;
   inset-inline-start: calc(var(--sidebar-room) - 4px);
   width: 7px;
   cursor: col-resize;

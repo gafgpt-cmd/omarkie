@@ -1,0 +1,4 @@
+{
+  "command": "node tests/narrow-top-bar-desktop.mjs",
+  "seconds": 8
+}

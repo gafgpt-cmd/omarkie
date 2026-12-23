@@ -14,12 +14,30 @@
   .view-word > svg { display: block; }
   .view-word > .toolbar-label { display: none; }
 }
+/* Menus and view words no longer fit one line: the words take a second one. Past the edge, focusing a word would slide the whole page. */
+@media screen and (max-width: 719px) {
+  :root { --top-bar-height: 56px; }
+  .toolbar { flex-wrap: wrap; gap: 0; }
+  .toolbar > .menu-bar { flex-basis: 100%; }
+  .toolbar > .view-words { height: 28px; margin-left: auto; }
+}
+/* A menu opened far right would run off the window: the panels share the left edge. */
+@media (max-width: 719px) {
+  .toolbar > .menu-bar { position: relative; }
+  .toolbar .menu-bar-item { position: static; }
+  .toolbar .menu-bar-item > button { padding: 3px 4px; }
+  .toolbar .more-menu.menu-bar-panel { left: 6px; right: auto; max-width: calc(100vw - 12px); }
+}
+@media (max-width: 420px) {
+  .toolbar > .menu-bar { padding-left: 2px; font-size: 12px; }
+  .toolbar .menu-bar-item > button { padding: 3px; }
+}
 
 /* The outline keeps the far right: whatever else opens on that side stands on its left. */
 .app-shell { --outline-width: clamp(160px, 24vw, 260px); }
 .app-shell.payload-open:has(.reading-has-outline) > .payload-panel { margin-inline-end: var(--outline-width); }
 .app-shell.payload-open .reading-has-outline { padding-right: 0; }
-.app-shell.payload-open .reading-right-outline { position: fixed; top: 28px; }
+.app-shell.payload-open .reading-right-outline { position: fixed; top: var(--top-bar-height, 28px); }
 @media (prefers-reduced-motion: no-preference) {
   .reading-right-outline { transition: translate .2s ease-out; }
   @starting-style { .reading-right-outline { translate: 100% 0; } }
