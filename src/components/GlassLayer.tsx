@@ -4366,7 +4366,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           onSelect={() => { setSelected(clip.id); setSelectedArrow(undefined); }}
           onText={text => patchClip(clip.id, { text })}
           onFold={() => patchClip(clip.id, { folded: !clip.folded })}
-          onStrokes={strokes => patchClip(clip.id, { strokes })}
+          onStrokes={strokes => patchClip(clip.id, { strokes })} onInkFull={() => setNotice("This page has no room for more ink. That stroke was not kept.")}
           onSave={() => void saveClip(clip.id)}
           onJump={() => jumpWithBack(clip.id, anchorLine(clip.anchor), clip.title || t("Clip"))}
           onDelete={() => removeMark(clip.id)} />; })}
@@ -4375,7 +4375,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           inkColor={sheetInkColors[1]} inkSize={inkSize}
           onSelect={() => { setSelected(page.id); setSelectedArrow(undefined); }}
           onText={text => patchPage(page.id, { text })}
-          onStrokes={strokes => patchPage(page.id, { strokes })}
+          onStrokes={strokes => patchPage(page.id, { strokes })} onInkFull={() => setNotice("This page has no room for more ink. That stroke was not kept.")}
           onJump={() => jumpWithBack(page.id, anchorLine(page.anchor), page.title || t("Extra page"))}
           onDelete={() => removeMark(page.id)} />; })}
       {cutouts.map(cutout => { const place = layout.places[cutout.id]; if (place?.status !== "resolved") return null;

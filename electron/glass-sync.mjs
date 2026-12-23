@@ -37,7 +37,7 @@ async function coarseFilesystem(root) {
 
 // One index, one watcher and one mover per open vault.
 export class GlassSync {
-  constructor({ service, cacheDir, appData, watcherFactory = createWatcher, indexFactory = GlassIndex, trace = () => {}, only = () => null }) {
+  constructor({ service, cacheDir, appData, watcherFactory = createWatcher, indexFactory = GlassIndex, trace = () => {}, only = () => null, onMoved = () => {} }) {
     if (!service?.root || !cacheDir || !appData) throw new Error("Glass sync needs a service, a cache folder and app data.");
     this.service = service;
     this.root = service.root;
@@ -46,6 +46,8 @@ export class GlassSync {
     this.indexFactory = indexFactory;
     // only(): the notes a broad folder lists (home, Downloads); null walks the whole folder.
     this.only = only;
+    // onMoved(paths): notes whose journals now answer to these paths; a window that loaded earlier reads again.
+    this.onMoved = onMoved;
     // trace(step, ms): startup step durations for the app's debug log.
     this.trace = trace;
     this.finder = new GlassFinder({ file: path.join(appData, "glass-finder.jsonl") });
@@ -341,6 +343,24 @@ export class GlassSync {
     return this.status();
   }
 
+  // The app's own rename or move names both ends, so the journals follow before the window reads the new path;
+  // waiting for the watcher would let a new mark start a second record there.
+  async moved(from, to) {
+    if (this.closed || this.service.readOnly) return;
+    const [source, target] = [from, to].map(file => path.relative(this.root, file).split(path.sep).join("/"));
+    await this.rebuildNoteKeys();
+    const note = this.noteFor(source);
+    if (note) {
+      if (!isNotePath(target)) return;
+      await this.service.recordMove(note, target);
+    } else if (this.service.currentNotes().some(item => item.path.startsWith(`${source}/`))) {
+      await this.service.recordFolder(source, target);
+    } else return;
+    await this.rebuildNoteKeys();
+    await this.publishNotes();
+    await this.publishMagnets();
+  }
+
   async applyCaseOnly(pairs, readingsByPath) {
     for (const { note, match } of pairs) {
       readingsByPath.delete(match.path);
@@ -348,7 +368,10 @@ export class GlassSync {
       await this.service.recordMove(note, match.path, { fingerprint: { hash: match.hash, size: match.size, shape: match.shape } })
         .catch(error => { this.error = error.message; });
     }
-    if (pairs.length) await this.rebuildNoteKeys();
+    if (pairs.length) {
+      await this.rebuildNoteKeys();
+      this.onMoved(pairs.map(pair => pair.match.path));
+    }
   }
 
   async applyPlan(plan, readingsByPath) {
@@ -372,7 +395,12 @@ export class GlassSync {
       applied.push({ id: move.id, from: move.from, to: move.to, confidence: move.confidence });
       changed = true;
     }
-    if (changed) await this.rebuildNoteKeys();
+    if (changed) {
+      await this.rebuildNoteKeys();
+      const paths = this.service.currentNotes().map(note => note.path)
+        .filter(file => applied.some(move => move.to === file) || plan.folders.some(folder => file.startsWith(`${folder.to}/`)));
+      if (!this.service.readOnly && paths.length) this.onMoved(paths);
+    }
     this.lastPlan = { folders: plan.folders, moves: applied, lost: plan.lost.length, unmatched: plan.unmatched.length };
     return this.lastPlan;
   }
