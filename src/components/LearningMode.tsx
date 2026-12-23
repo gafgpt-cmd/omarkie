@@ -32,7 +32,7 @@ import StudyQueue from "./StudyQueue";
 import type { StudySearchMatch, TutorSource } from "../types";
 import type { FlashcardPanel } from "./Flashcards";
 import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
-import { canvasNodes, parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
+import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { linkKey, selectionCard } from "../../shared/board-links.mjs";
 import { cardTitle } from "../../shared/board-outline.mjs";
@@ -45,7 +45,7 @@ import { foldRowState } from "../../shared/fold-row.mjs";
 import { commandKey, commandsByAction, shortcutLabel } from "../commands";
 import type { LadderState } from "./fold/useLadder";
 import { artefactFrom, inkShape, partKind, type ExplodeLayout, type InkLinkInput } from "./explode/explode-model";
-import { explodeIdKey, explodeToCanvas } from "./explode/explode-canvas";
+import { boardMarks, explodeToCanvas, withNewInk } from "./explode/explode-canvas";
 import { arrowFromMagnet } from "../glass/arrow-model";
 import { tileFromMagnet } from "../glass/tile-model";
 import type { ArrowEnd } from "../../shared/glass-marks.mjs";
@@ -683,7 +683,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       .flatMap(row => { const tile = tiles.find(item => item.id === row.id); return row.state === "tray" || row.line == null || !tile ? [] : [[row.line, { dx: tile.dx, dy: tile.dy }] as const]; }) : []);
     return context.nodes.flatMap(node => {
       const kind = partKind(node.kind, node.source), float = floats.get(node.line);
-      return kind ? [{ line: node.line, kind, source: node.source, ...(float ? { float } : {}) }] : [];
+      return kind ? [{ cid: node.id, line: node.line, kind, source: node.source, ...(float ? { float } : {}) }] : [];
     });
   }, [exploded, context, magnets]);
   const explodeMarks: FoldMark[] = [];
@@ -798,7 +798,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     if (block) void pullExcerpt({ ...block, quote: quote.trim().slice(0, 240) }, true);
   }
   // OM-154: Explode spreads onto the note's own board (the Board layer) and flies to the focused card.
-  async function openExplodeBoard(layout: ExplodeLayout, focusId?: string) {
+  async function openExplodeBoard(pages: ExplodeLayout, focusId?: string) {
     if (!note || !host.canvas || !openBoard) return;
     try {
       const board = await host.canvas({ action: "pair", note });
@@ -808,8 +808,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
         openBoard(undefined, { note });
         return;
       }
+      const carded = boardMarks(parsed.canvas), layout = withNewInk(pages, carded);
       const drawings = new Map<string, { file: string; width: number; height: number }>(), parts = new Map(layout.parts.map(part => [part.id, part]));
-      const carded = new Set(canvasNodes(parsed.canvas).map(node => node[explodeIdKey]));
       for (const artefact of layout.artefacts) {
         const shape = carded.has(artefact.id) ? null : inkShape(artefact, parts.get(artefact.part)!);
         if (!shape) continue;
@@ -1409,7 +1409,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     {searching && <LearningSearch id={id} open={openSearchHit} close={() => setSearching(false)} />}
     {dailyReading && note && <Suspense fallback={null}><IncrementalReading note={note} snapshot={dailyReading} saved={glassSaved}
       currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
-    {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} links={explodeLinks} documentId={id}
+    {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} links={explodeLinks} documentId={id} page={root} note={note} magnets={magnets}
       start={exploded ?? undefined} onPullExcerpt={saved && note && window.desktop?.glass ? pullDroppedExcerpt : undefined}
       onOpenBoard={note && host.canvas && openBoard ? (layout, focusId) => void openExplodeBoard(layout, focusId) : undefined}
       onAskPiece={tutor ? (text, line) => {

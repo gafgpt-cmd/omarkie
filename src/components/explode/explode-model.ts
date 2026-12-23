@@ -1,8 +1,10 @@
 // Exploded note: the page pulled apart into its parts (one column, reading order), Glass artefacts docked
-// beside the part they ride, by kind. The camera only ever rests framed on one thing (a part, an artefact,
-// a section or the whole note) at the zoom that thing reads best at; the world is bounded to the note.
+// beside the part they ride, by kind. Keys and clicks frame one thing (a part, an artefact, a section or the
+// whole note) at the zoom that thing reads best at; the mouse pans, zooms and moves cards freely in between.
 import { inkSvg } from "../../../shared/board-powers.mjs";
+import { inkPath } from "../../../shared/ink-core.mjs";
 import { imageAttributes } from "../../../shared/document-syntax.mjs";
+import type { InkBoxRef } from "../../../shared/ink-core.mjs";
 
 export type PartKind = "heading" | "text" | "list" | "callout" | "code" | "table" | "image";
 export type ArtefactKind = "highlight" | "ink" | "card" | "note" | "question" | "clip" | "drawing" | "label";
@@ -26,12 +28,18 @@ export interface Viewport { x: number; y: number; zoom: number }
 export interface Size { w: number; h: number }
 
 // float: a block the reader floated on the page (Glass tile offset); Explode starts from that place.
-export interface PartInput { line: number; kind: PartKind; source: string; level?: number; float?: { dx: number; dy: number } }
-export interface ArtefactWords { text?: string; question?: string; answer?: string; points?: [number, number, number][]; size?: number; colour?: string }
-export interface ArtefactInput extends ArtefactWords { id: string; line: number; kind: ArtefactKind }
+export interface PartInput { cid?: string; line: number; kind: PartKind; source: string; level?: number; float?: { dx: number; dy: number } }
+type InkPoints = [number, number, number][];
+export interface InkStrokeInput { id: string; points: InkPoints; size?: number; colour?: string; tool?: string }
+export interface InkMarked { how: "under" | "on" | "beside"; words: string }
+// label: what a card with no words of its own is called. strokes: ink in page pixels, several when they make one mark
+// (`marked` words); group: the mark a stroke shown on its own came from.
+export interface ArtefactWords { text?: string; question?: string; answer?: string; label?: string; points?: InkPoints; size?: number; colour?: string; tool?: string; strokes?: InkStrokeInput[]; group?: string }
+export interface ArtefactInput extends ArtefactWords { id: string; line: number; kind: ArtefactKind; box?: InkBoxRef; marked?: InkMarked }
 export interface InkLinkInput { id: string; from: string; to: string; label?: string; color?: string }
 
-export interface Placed extends Rect { id: string; kind: ExplodeKind; line: number; section: number }
+// moved: the reader dragged it to where it is.
+export interface Placed extends Rect { id: string; kind: ExplodeKind; line: number; section: number; moved?: boolean }
 export interface PlacedPart extends Placed { kind: PartKind; source: string }
 export interface PlacedArtefact extends Placed, ArtefactWords { kind: ArtefactKind; side: Side; part: string }
 export interface Section extends Rect { index: number; title: string; line: number }
@@ -99,7 +107,7 @@ export function partKind(kind: string, source: string): PartKind | undefined {
 }
 
 // A Fold mark (study highlight, Glass magnet, ink part) as an artefact; a mark no paragraph holds stays in its tray.
-export interface MarkInput { id: string; kind: string; line: number | null; type?: string; text?: string; quote?: string; question?: string; answer?: string; colour?: string; ink?: { color?: string; size?: number; part?: { points: [number, number, number][] } } }
+export interface MarkInput { id: string; kind: string; line: number | null; type?: string; text?: string; quote?: string; question?: string; answer?: string; colour?: string; ink?: { color?: string; size?: number; tool?: string; part?: { points: InkPoints; box?: InkBoxRef } } }
 const magnetKinds: Readonly<Record<string, ArtefactKind>> = {
   clip: "clip", card: "card", image: "drawing", question: "question", label: "label", arrow: "label", comment: "note", voice: "note", other: "label",
 };
@@ -114,11 +122,23 @@ export function artefactFrom(mark: MarkInput): ArtefactInput | undefined {
   if (question && question.replace(/\s+/gu, " ").slice(0, 120) === text) text = "";
   const colour = mark.ink?.color || mark.colour;
   return { id: mark.id, line: mark.line, kind, ...(text ? { text } : {}), ...(question ? { question } : {}), ...(answer ? { answer } : {}),
-    ...(points?.length ? { points, size } : {}), ...(colour ? { colour } : {}) };
+    ...(points?.length ? { points, size } : {}), ...(mark.ink?.tool ? { tool: mark.ink.tool } : {}), ...(mark.ink?.part?.box ? { box: mark.ink.part.box } : {}), ...(colour ? { colour } : {}) };
+}
+
+// Every stroke of a mark, as the page draws them together.
+function strokesSvg(strokes: readonly InkStrokeInput[]) {
+  const reach = strokes.map(({ points, size = 4 }) => ({ left: Math.min(...points.map(point => point[0])) - size * 2, right: Math.max(...points.map(point => point[0])) + size * 2,
+    top: Math.min(...points.map(point => point[1])) - size * 2, bottom: Math.max(...points.map(point => point[1])) + size * 2 }));
+  const x = Math.floor(Math.min(...reach.map(box => box.left))), y = Math.floor(Math.min(...reach.map(box => box.top)));
+  const width = Math.max(40, Math.ceil(Math.max(...reach.map(box => box.right)) - x)), height = Math.max(24, Math.ceil(Math.max(...reach.map(box => box.bottom)) - y));
+  const body = strokes.map(({ points, size = 4, colour = "#b42318", tool = "pen" }) =>
+    `<path d="${inkPath(points.map(([px, py, pressure]) => [px - x, py - y, pressure]), { tool, size })}" fill="${colour}"${tool === "highlighter" ? ' fill-opacity="0.42"' : ""}/>`).join("");
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}</svg>\n`, x, y, width, height };
 }
 
 // Ink points are fractions of the paragraph they were drawn on; drawn at that part's size.
 export function inkShape(artefact: ArtefactWords, part: Size) {
+  if (artefact.strokes?.length) return strokesSvg(artefact.strokes);
   return artefact.points ? inkSvg(artefact.points.map(([x, y, pressure]) => [x * part.w, y * part.h, pressure]), { color: artefact.colour, size: artefact.size }) : null;
 }
 
@@ -136,10 +156,10 @@ const title = (source: string) => source.replace(/^#+\s*/u, "").trim();
 // Parts stack in reading order, a wider gap before each heading; artefacts stack beside their part in
 // document order on their side, so leaders never cross. `sizes` holds measured sizes by id.
 export function layoutExplode(parts: readonly PartInput[], artefacts: readonly ArtefactInput[], mode: SideMode, sizes: ReadonlyMap<string, Size> = new Map(), overrides?: Readonly<Record<string, Side>>): ExplodeLayout {
-  const { column, dock, dockGap, partGap, sectionGap, stackGap, margin } = explodeSizes;
+  const { column, dock, dockGap, partGap, sectionGap, stackGap } = explodeSizes;
   const sorted = [...parts].sort((left, right) => left.line - right.line);
   const placedParts: PlacedPart[] = [], placedArtefacts: PlacedArtefact[] = [], order: string[] = [];
-  const sectionsAt: { title: string; line: number; members: Rect[] }[] = [];
+  const sectionsAt: { title: string; line: number }[] = [];
   const byPart = new Map<number, ArtefactInput[]>();
   for (const artefact of artefacts) {
     // An artefact rides the last part at or above its line.
@@ -152,32 +172,53 @@ export function layoutExplode(parts: readonly PartInput[], artefacts: readonly A
   for (const part of sorted) {
     if (part.kind === "heading" || !sectionsAt.length) {
       if (placedParts.length) y += sectionGap - partGap;
-      sectionsAt.push({ title: part.kind === "heading" ? title(part.source) : "", line: part.line, members: [] });
+      sectionsAt.push({ title: part.kind === "heading" ? title(part.source) : "", line: part.line });
     }
     const section = sectionsAt.length - 1, id = `p:${part.line}`, size = sizes.get(id) ?? estimate(part);
     const placed: PlacedPart = { id, kind: part.kind, line: part.line, source: part.source, section, x: part.float?.dx ?? 0, y: y + (part.float?.dy ?? 0), w: column, h: size.h };
     placedParts.push(placed);
-    sectionsAt[section].members.push(placed);
     order.push(id);
     for (const artefact of byPart.get(part.line) ?? []) {
       const side = overrides?.[artefact.id] ?? sideFor(artefact.kind, mode), artefactId = `a:${artefact.id}`, box = sizes.get(artefactId) ?? { w: dock, h: 96 };
       const top = Math.max(y, bottom[side] + stackGap);
       const item: PlacedArtefact = { id: artefactId, kind: artefact.kind, line: artefact.line, section, side, part: id,
         x: side === "right" ? column + dockGap : -dockGap - dock, y: top, w: dock, h: box.h,
-        text: artefact.text, question: artefact.question, answer: artefact.answer, points: artefact.points, size: artefact.size, colour: artefact.colour };
+        text: artefact.text, question: artefact.question, answer: artefact.answer, label: artefact.label, points: artefact.points, size: artefact.size, colour: artefact.colour,
+        strokes: artefact.strokes, group: artefact.group };
       bottom[side] = top + box.h;
       placedArtefacts.push(item);
-      sectionsAt[section].members.push(item);
       order.push(artefactId);
     }
     y += size.h + partGap;
   }
-  const sections = sectionsAt.map((section, index) => ({ index, title: section.title, line: section.line, ...union(section.members) }));
+  return bounded(placedParts, placedArtefacts, sectionsAt, order);
+}
+
+// Each section holds its members where they are; the world holds them all.
+function bounded(parts: PlacedPart[], artefacts: PlacedArtefact[], heads: readonly { title: string; line: number }[], order: string[]): ExplodeLayout {
+  const { column, dock, dockGap, margin } = explodeSizes;
+  const members: Rect[][] = heads.map(() => []);
+  for (const item of [...parts, ...artefacts]) members[item.section].push(item);
+  const sections = heads.map((head, index) => ({ index, title: head.title, line: head.line, ...union(members[index]) }));
   const content = sections.length ? union(sections) : { x: 0, y: 0, w: column, h: 0 };
   // The world always holds both dock lanes, so a side switch never moves the page itself.
   const left = Math.min(content.x, -dockGap - dock), right = Math.max(content.x + content.w, column + dockGap + dock);
   const world = { x: left - margin, y: content.y - margin, w: right - left + margin * 2, h: content.h + margin * 2 };
-  return { parts: placedParts, artefacts: placedArtefacts, sections, world, order };
+  return { parts, artefacts, sections, world, order };
+}
+
+export interface Spot { x: number; y: number }
+// Cards the reader dragged stay where they were dropped; a card's side follows the side of its part it is on now.
+export function placeMoved(layout: ExplodeLayout, moved: ReadonlyMap<string, Spot>): ExplodeLayout {
+  if (!moved.size) return layout;
+  const put = <Item extends Placed>(item: Item): Item => { const spot = moved.get(item.id); return spot ? { ...item, ...spot, moved: true } : item; };
+  const parts = layout.parts.map(put), byId = new Map(parts.map(part => [part.id, part]));
+  const artefacts = layout.artefacts.map(item => {
+    const next = put(item), part = byId.get(item.part)!;
+    if (!next.moved && !part.moved) return next;
+    return { ...next, side: next.x + next.w / 2 >= part.x + part.w / 2 ? "right" as const : "left" as const };
+  });
+  return bounded(parts, artefacts, layout.sections, layout.order);
 }
 
 const fitZoom = (rect: Rect, view: View, pad: number) =>
@@ -194,6 +235,23 @@ export function clampViewport(viewport: Viewport, world: Rect, view: View): View
     return Math.min(-start * viewport.zoom, Math.max(screen - (start + length) * viewport.zoom, offset));
   };
   return { zoom: viewport.zoom, x: axis(viewport.x, world.x, world.w, view.w), y: axis(viewport.y, world.y, world.h, view.h) };
+}
+
+// The mouse may leave the frame, not the note: some of it always stays in view.
+const inSight = 96;
+export function keepInSight(viewport: Viewport, layout: ExplodeLayout, view: View): Viewport {
+  if (!layout.sections.length) return viewport;
+  const content = union(layout.sections);
+  const axis = (offset: number, start: number, length: number, screen: number) => {
+    const edge = Math.min(inSight, screen / 4, length * viewport.zoom);
+    return Math.max(edge - (start + length) * viewport.zoom, Math.min(screen - edge - start * viewport.zoom, offset));
+  };
+  return { zoom: viewport.zoom, x: axis(viewport.x, content.x, content.w, view.w), y: axis(viewport.y, content.y, content.h, view.h) };
+}
+// Zoom by `factor`, never out past `floor`, with the world point under the pointer held still.
+export function zoomAt(viewport: Viewport, pointer: Spot, factor: number, floor: number): Viewport {
+  const zoom = Math.min(explodeSizes.maxZoom, Math.max(floor, viewport.zoom * factor)), by = zoom / viewport.zoom;
+  return { zoom, x: pointer.x - (pointer.x - viewport.x) * by, y: pointer.y - (pointer.y - viewport.y) * by };
 }
 
 // Pictures may shrink to fit; anything holding text never drops below the zoom it reads at.
@@ -278,7 +336,7 @@ export function stepFocus(layout: ExplodeLayout, focus: Focus, by: 1 | -1, view:
   return last > 0 ? { level: "element", id: target.id, page: last } : { level: "element", id: target.id };
 }
 
-// Wheel out: element → its section → the whole note. Wheel in: back down the same path.
+// Out: element → its section → the whole note. In: back down the same path.
 export function zoomFocus(layout: ExplodeLayout, focus: Focus, out: boolean): Focus {
   const element = focus.id ? elementOf(layout, focus.id) : undefined;
   const section = focus.section ?? element?.section ?? 0;

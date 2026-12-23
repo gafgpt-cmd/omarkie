@@ -12,8 +12,8 @@
 .explode-bar button:last-child { margin-inline-start: auto; }
 .explode-hint { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .explode-view .react-flow { flex: 1; min-height: 0; --xy-background-color: transparent; --xy-background-pattern-dots-color: color-mix(in srgb, var(--ink) 16%, transparent); --xy-edge-stroke: color-mix(in srgb, var(--ink) 32%, transparent); font: inherit; }
-.explode-view .react-flow__node { padding: 0; border: 0; background: none; cursor: pointer; }
-.explode-view .react-flow__node-section { cursor: zoom-in; }
+.explode-view .react-flow__node { padding: 0; border: 0; background: none; cursor: grab; }
+.explode-view :is(.react-flow__node.dragging, .react-flow__pane.dragging .react-flow__node) { cursor: grabbing; }
 .explode-handle { width: 7px; height: 7px; border: 1.5px solid var(--paper); background: color-mix(in srgb, var(--accent) 55%, var(--muted)); opacity: 0.45; pointer-events: none; transition: opacity 160ms ease, transform 160ms ease, background 160ms ease; }
 :is(.explode-part, .explode-artefact):is(:hover, [data-focused], [data-tether-active], [data-peeking]) .explode-handle { opacity: 1; background: var(--accent); transform: scale(1.25); }
 .explode-leader path { stroke-width: 1.75; stroke-dasharray: 5 4; transition: stroke 180ms ease, stroke-width 180ms ease, opacity 180ms ease; }
@@ -60,6 +60,10 @@
 }
 .explode-artefact:hover { box-shadow: 0 4px 12px #0002, 0 14px 28px -14px #0004; }
 .explode-artefact small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.explode-label { min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.explode-picture { display: block; max-width: 100%; max-height: 260px; margin-inline: auto; border-radius: 6px; }
+.explode-sticker { display: block; width: 72px; height: 72px; margin-inline: auto; }
+.explode-sticker :is(span, svg, img) { display: block; width: 100%; height: 100%; object-fit: contain; }
 .explode-artefact p { margin: 0; overflow-wrap: anywhere; }
 .explode-artefact[data-explode-kind="highlight"] p { background: color-mix(in srgb, var(--explode-mark) 35%, transparent); border-radius: 3px; padding: 0 3px; }
 .explode-swatch { display: block; height: 10px; border-radius: 5px; background: var(--explode-mark); }
@@ -71,7 +75,7 @@
 :is(.explode-part, .explode-artefact)[data-focused] { box-shadow: 0 0 0 2px var(--accent), 0 4px 18px #0003; }
 .explode-part { position: relative; }
 .explode-artefact-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.explode-artefact-actions { display: inline-flex; align-items: center; gap: 4px; }
+.explode-artefact-actions { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; }
 .explode-fling {
   display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
   border: 1px solid var(--border); border-radius: 5px; background: var(--paper); color: var(--muted); cursor: pointer;
@@ -105,5 +109,5 @@
   .explode-part { transition: none; }
 }
 .explode-empty { position: absolute; inset: 45% 1rem auto; z-index: 1; margin: 0; text-align: center; }
-.explode-ink { display: block; max-width: 100%; height: auto; }
+.explode-ink { display: block; max-width: 100%; max-height: 260px; width: auto; height: auto; margin-inline: auto; }
 .explode-answer { opacity: .75; }
