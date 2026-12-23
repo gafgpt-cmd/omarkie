@@ -1,5 +1,5 @@
 // Payload-loss checker for `omarkie/fold` v1 (fold-design.md §4.4).
-// Pure, deterministic checks on model lines vs evidence quotes across 7 ES/EN payload classes
+// Pure, deterministic checks on model lines vs evidence quotes across 7 ES/EN/CA payload classes
 // plus Glass pins, size-ladder monotonicity, and format/injection stripping.
 
 import {
@@ -67,7 +67,7 @@ function collectMatches(text, regex) {
   return results;
 }
 
-// --- 1. Negation lexicons (ES + EN) ---
+// --- 1. Negation lexicons (ES + EN + CA) ---
 const NEGATION_PLAIN = [
   // Multi-word English first
   "do not", "does not", "did not", "must not", "should not", "will not", "would not", "could not", "can not", "may not",
@@ -79,18 +79,29 @@ const NEGATION_PLAIN = [
   // ES
   "nunca", "jamás", "ningún", "ninguno", "ninguna", "ningunos", "ningunas", "tampoco", "sin",
   "evitar", "evite", "evítese", "prohibido", "prohibida", "prohibidos", "prohibidas", "prohíbe", "ausencia", "ni",
+  // CA
+  "mai", "ningú", "tampoc", "enlloc", "eviteu", "eviti", "prohibits", "prohibides", "prohibeix", "absència",
 ];
 const NEGATION_EXCEPTION = [
   "salvo", "excepto", "excluyendo", "exceptuando",
   "except", "excluding",
+  "excepte", "llevat de", "llevat del", "llevat dels", "tret de", "tret del", "tret dels", "exceptuant", "excloent",
 ];
+// Catalan "sense" (without) is also an English noun and verb: it negates only with words after it and no English
+// word beside it ("sense dolor", never "a sense of", "makes sense", "in this sense, the").
+const SENSE_CA = "(?<!(?<![\\p{L}])(?:a|an|the|this|that|any|some|common|no|of|in|makes?|made|making|to|can|could|may|patients?|they|you|we|clinical)\\s+)"
+  + "sense(?=\\s+[\\p{L}\\p{N}\"'«“])(?!\\s+(?:of|that|the|and|or|in|is|was|it|to|for|when|as|by|with|this|an)(?![\\p{L}]))";
+// Catalan "cap" (no, none) is also "head", so it needs a clinical noun, "dels/de les" or a set phrase, and it adds
+// nothing to a clause already negated ("no hi ha cap risc" is one negation).
+const CAP_CA = "(?<!(?<![\\p{L}])(?:no|sense|mai|ni)(?![\\p{L}])[^.;:!?\\n]{0,60})"
+  + "cap\\s+(?:dels|de\\s+les|cas|manera|moment|pacients?|persona|contra-?indicaci[oó]|evid[eè]ncia|difer[eè]ncia|risc|efecte|benefici|tractament|f[aà]rmac|medicament|estudi|assaig|dosi|canvi|signe|s[ií]mptoma|prova|motiu|altr[ea]|d['’]ells|d['’]elles)";
 const NEGATION_PLAIN_RE = new RegExp(
-  `${BOUND_L}(?:${phraseAlt(NEGATION_PLAIN)}|non-[\\p{L}]+)${BOUND_R}`,
+  `${BOUND_L}(?:${phraseAlt(NEGATION_PLAIN)}|non-[\\p{L}]+|${SENSE_CA}|${CAP_CA})${BOUND_R}`,
   "giu",
 );
 const NEGATION_EXCEPTION_RE = wordRegex(NEGATION_EXCEPTION);
 const CONTRAINDICATION_RE = new RegExp(
-  `${BOUND_L}(?:contra-?indicad[\\p{L}]*|contra-?indicaci[oó]n(?:es)?|contra-?indicat[\\p{L}]*|contraindican?)${BOUND_R}`,
+  `${BOUND_L}(?:contra-?indicad[\\p{L}]*|contra-?indicaci[oó](?:n|ns|nes)?|contra-?indicat[\\p{L}]*|contraindi(?:can?|quen))${BOUND_R}`,
   "giu",
 );
 
@@ -113,19 +124,21 @@ function extractNegation(text, suppressedSpans = []) {
   return out.map(({ raw, kind }) => ({ raw, kind }));
 }
 
-// --- 2. Restriction lexicons (ES + EN) ---
+// --- 2. Restriction lexicons (ES + EN + CA) ---
 const RESTRICTION_EXCLUSIVITY = [
   "tan solo", "tan sólo", "únicamente", "exclusivamente", "solamente", "solo", "sólo", "estrictamente",
   "exclusively", "solely", "only", "strictly",
+  "només", "tan sols", "únicament", "exclusivament", "solament", "estrictament",
 ];
 const RESTRICTION_UNIVERSALITY = [
   "en todos los casos", "invariablemente", "obligatoriamente",
   "in all cases", "every time", "invariably", "mandatory", "always",
+  "en tots els casos", "invariablement", "obligatòriament",
 ];
 const RESTRICTION_EXCL_RE = wordRegex(RESTRICTION_EXCLUSIVITY);
-// Exclude "siempre que" / "siempre y cuando" (those are conditionals, not universality).
+// Exclude "siempre que" / "siempre y cuando" and "sempre que" / "sempre i quan" (conditionals, not universality).
 const RESTRICTION_UNIV_RE = new RegExp(
-  `${BOUND_L}(?:${phraseAlt(RESTRICTION_UNIVERSALITY)}|siempre(?!\\s+(?:que|y\\s+cuando)${BOUND_R}))${BOUND_R}`,
+  `${BOUND_L}(?:${phraseAlt(RESTRICTION_UNIVERSALITY)}|siempre(?!\\s+(?:que|y\\s+cuando)${BOUND_R})|sempre(?!\\s+(?:que|i\\s+quan)${BOUND_R}))${BOUND_R}`,
   "giu",
 );
 
@@ -141,19 +154,21 @@ function extractRestriction(text) {
   return out.map(({ raw, kind }) => ({ raw, kind }));
 }
 
-// --- 3. Condition lexicons (ES + EN) ---
+// --- 3. Condition lexicons (ES + EN + CA) ---
 const CONDITION_NEGATIVE = [
   "a menos que", "salvo que", "salvo si", "salvo cuando", "excepto si", "excepto cuando", "en ausencia de", "si no",
   "in the absence of", "except if", "except when", "if not", "unless",
+  "a menys que", "llevat que", "tret que", "llevat si", "tret si", "excepte si", "excepte quan", "en absència",
 ];
 const CONDITION_POSITIVE = [
   "siempre y cuando", "siempre que", "en caso de que", "en caso de", "con tal de que", "en presencia de", "cuando", "mientras", "si",
   "in the presence of", "provided that", "as long as", "in case of", "in case", "whenever", "only if", "even if", "when", "if",
+  "sempre i quan", "sempre que", "en cas", "amb la condició que", "en presència", "quan", "mentre",
 ];
 const CONDITION_NEG_RE = wordRegex(CONDITION_NEGATIVE);
 const CONDITION_POS_RE = wordRegex(CONDITION_POSITIVE);
-const TEMPORAL_BEFORE_RE = wordRegex(["before", "prior to", "antes", "antes de", "antes del", "previo a", "previo al", "previa a", "previa al", "previos a", "previos al", "previas a", "previas al"]);
-const TEMPORAL_AFTER_RE = wordRegex(["after", "después", "despues", "después de", "después del", "despues de", "despues del", "posterior a", "posterior al", "posteriores a", "posteriores al", "luego de", "luego del", "tras"]);
+const TEMPORAL_BEFORE_RE = wordRegex(["before", "prior to", "antes", "antes de", "antes del", "previo a", "previo al", "previa a", "previa al", "previos a", "previos al", "previas a", "previas al", "abans", "previ a", "previ al", "prèvia a", "prèvia al", "previs a", "previs al", "prèvies a", "prèvies al"]);
+const TEMPORAL_AFTER_RE = wordRegex(["after", "después", "despues", "después de", "después del", "despues de", "despues del", "posterior a", "posterior al", "posteriores a", "posteriores al", "luego de", "luego del", "tras", "després", "posteriors a", "posteriors al"]);
 
 // Questions ask for a condition rather than asserting one. Existing condition leads must open their clause.
 const CLAUSE_OPEN_RE = /(?:^|[.;:!?¿(\n])\s*$/u;
@@ -175,11 +190,13 @@ function extractConditionWithSpans(text) {
   return out;
 }
 
-// --- 4. Uncertainty / frequency lexicons (ES + EN) ---
+// --- 4. Uncertainty / frequency lexicons (ES + EN + CA) ---
 const UNCERTAINTY_LOW = [
   "poco frecuente", "en ocasiones", "a veces", "excepcionalmente", "excepcional", "raramente", "infrecuentes", "infrecuente",
   "ocasionalmente", "ocasionales", "ocasional", "improbable", "raros", "raras", "raro", "rara",
   "infrequently", "infrequent", "occasionally", "occasional", "sometimes", "uncommon", "unlikely", "rarely", "rare", "seldom",
+  "poc freqüents", "poc freqüent", "poques vegades", "de vegades", "a vegades", "en ocasions", "excepcionalment", "rarament",
+  "infreqüents", "infreqüent", "ocasionalment", "ocasionals", "rars", "és rar", "molt rar", "rares",
 ];
 const UNCERTAINTY_MID = [
   "aproximadamente", "potencialmente", "posiblemente", "posibilidad", "posibles", "posible", "potenciales", "potencial",
@@ -187,6 +204,8 @@ const UNCERTAINTY_MID = [
   "orienta", "sospechoso", "sospecha", "aprox",
   "approximately", "potentially", "possibly", "possible", "potential", "suspected", "suggests", "suggest",
   "supports", "support", "roughly", "perhaps", "approx", "might", "could", "maybe", "may", "can",
+  "aproximadament", "potencialment", "possiblement", "possibilitat", "possibles", "potencials", "podrien", "podria", "poden", "pot",
+  "potser", "suggereixen", "suggereix", "recolzen", "recolza", "sospitós", "sospitosa", "sospita",
 ];
 const UNCERTAINTY_HIGH = [
   "por lo general", "en general", "frecuentemente", "habitualmente", "probablemente", "generalmente", "típicamente",
@@ -194,21 +213,26 @@ const UNCERTAINTY_HIGH = [
   "comunes", "común", "típico", "típica", "suelen", "suele",
   "frequently", "frequent", "commonly", "common", "usually", "typically", "generally", "probably", "probable",
   "likely", "often", "tends", "tend",
+  // Bare "sol" is left out: it is also the sun.
+  "per regla general", "generalment", "freqüentment", "habitualment", "probablement", "típicament", "comunament", "sovint",
+  "freqüents", "freqüent", "habituals", "comuns", "comú", "comuna", "típic", "solen", "sol ser", "se sol", "es sol",
 ];
 const UNCERTAINTY_CERTAINTY = [
   "con seguridad", "con certeza", "definitivamente", "invariablemente", "inevitablemente", "seguramente",
   "confirman", "confirma", "demuestran", "demuestra", "garantizan", "garantiza", "inevitable",
   "definitely", "invariably", "inevitably", "certainly", "guarantees", "guarantee", "confirms", "confirm",
   "proves", "prove", "always", "inevitable",
+  "amb seguretat", "amb certesa", "definitivament", "invariablement", "inevitablement", "confirmen", "demostren", "demostra",
+  "garanteixen", "garanteix",
 ];
 const UNCERTAINTY_LOW_RE = wordRegex(UNCERTAINTY_LOW);
 const UNCERTAINTY_MID_RE = wordRegex(UNCERTAINTY_MID);
 const UNCERTAINTY_HIGH_RE = wordRegex(UNCERTAINTY_HIGH);
 const UNCERTAINTY_CERT_RE = new RegExp(
-  `${BOUND_L}(?:${phraseAlt(UNCERTAINTY_CERTAINTY)}|siempre(?!\\s+(?:que|y\\s+cuando)${BOUND_R}))${BOUND_R}`,
+  `${BOUND_L}(?:${phraseAlt(UNCERTAINTY_CERTAINTY)}|siempre(?!\\s+(?:que|y\\s+cuando)${BOUND_R})|sempre(?!\\s+(?:que|i\\s+quan)${BOUND_R}))${BOUND_R}`,
   "giu",
 );
-const NEGATED_MODAL_PREFIX_RE = new RegExp(`${BOUND_L}(?:no|not|nunca|never|jamás)\\s+$`, "iu");
+const NEGATED_MODAL_PREFIX_RE = new RegExp(`${BOUND_L}(?:no|not|nunca|never|jamás|mai)\\s+$`, "iu");
 
 function extractUncertainty(text) {
   const out = [];
@@ -242,7 +266,7 @@ function extractUncertainty(text) {
   return out.map(({ raw, tier }) => ({ raw, tier }));
 }
 
-// --- 5. Number + unit + direction extraction (ES + EN) ---
+// --- 5. Number + unit + direction extraction (ES + EN + CA) ---
 const UNIT_CANONICAL = new Map([
   // Pressure / vitals
   ["mmhg", "mmHg"],
@@ -568,6 +592,32 @@ const VERBAL_DIRECTIONS = [
   ["menos de", "<"],
   ["below", "<"],
   ["under", "<"],
+  // CA (shared spellings such as "superior a", "inferior a" and "no superior a" are above)
+  ["no més gran o igual que", "<"],
+  ["no més petit o igual que", ">"],
+  ["no per sota de", "≥"],
+  ["no menys de", "≥"],
+  ["no per sobre de", "≤"],
+  ["no més de", "≤"],
+  ["no més gran de", "≤"],
+  ["més gran o igual que", "≥"],
+  ["major o igual que", "≥"],
+  ["com a mínim", "≥"],
+  ["almenys", "≥"],
+  ["si més no", "≥"],
+  ["més petit o igual que", "≤"],
+  ["com a màxim", "≤"],
+  ["fins a", "≤"],
+  ["per sobre de", ">"],
+  ["més gran que", ">"],
+  ["més gran de", ">"],
+  ["major de", ">"],
+  ["major que", ">"],
+  ["més de", ">"],
+  ["per sota de", "<"],
+  ["més petit que", "<"],
+  ["més petit de", "<"],
+  ["menys de", "<"],
 ];
 
 const VERBAL_DIRECTIONS_SORTED = [...VERBAL_DIRECTIONS].sort((a, b) => b[0].length - a[0].length);
@@ -577,7 +627,7 @@ const VERBAL_DIR_RE = new RegExp(
 );
 const VERBAL_DIR_MAP = new Map(VERBAL_DIRECTIONS.map(([phrase, dir]) => [phrase.replace(/\s+/g, " "), dir]));
 
-const TRAILING_DIR_RE = new RegExp(`^\\s+(?:(max|máx|máximo|maximum)|(min|mín|mínimo|minimum))${BOUND_R}`, "iu");
+const TRAILING_DIR_RE = new RegExp(`^\\s+(?:(max|máx|máximo|maximum|màx|màxim)|(min|mín|mínimo|minimum|mínim))${BOUND_R}`, "iu");
 
 function normalizeSymDirection(sym) {
   if (!sym) return null;
@@ -618,7 +668,7 @@ const NUMBER_RE = new RegExp(
   "giu",
 );
 const ES_RANGE_A_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:de|desde|durante|cada)\s+$/iu;
-const VERSION_PREFIX_RE = new RegExp(`${BOUND_L}(?:version|versión|edition|edición)\\s+$`, "iu");
+const VERSION_PREFIX_RE = new RegExp(`${BOUND_L}(?:version|versión|versió|edition|edición|edició)\\s+$`, "iu");
 const BETWEEN_RANGE_RE = new RegExp(
   `${BOUND_L}(?:entre|between)\\s+(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)\\s+(?:y|and)\\s+(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)(?:\\s*(${UNIT_ALT}))?`,
   "giu",
@@ -630,6 +680,8 @@ const SPELLED_NUMBERS = new Map([
   ["once", 11], ["doce", 12], ["quince", 15], ["veinte", 20], ["treinta", 30], ["cuarenta", 40],
   ["one", 1], ["first", 1], ["two", 2], ["three", 3], ["four", 4], ["five", 5], ["six", 6], ["seven", 7], ["eight", 8], ["nine", 9], ["ten", 10],
   ["eleven", 11], ["twelve", 12], ["fifteen", 15], ["twenty", 20], ["thirty", 30], ["forty", 40],
+  ["dues", 2], ["quatre", 4], ["cinc", 5], ["sis", 6], ["vuit", 8], ["nou", 9], ["deu", 10],
+  ["onze", 11], ["dotze", 12], ["vint", 20], ["trenta", 30], ["quaranta", 40],
 ]);
 const SPELLED_UNIT_RE = new RegExp(
   `(?<![-−])${BOUND_L}(?:(minus|negative|menos)\\s+)?(${phraseAlt([...SPELLED_NUMBERS.keys()])})\\s+(${UNIT_ALT})`,
@@ -820,34 +872,34 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
   return tokens;
 }
 
-// --- 6. Scope lexicons (ES + EN) ---
+// --- 6. Scope lexicons (ES + EN + CA) ---
 const SCOPE_GROUPS = [
   // Population / clinical subgroups
-  { kind: "population", canonical: "pregnancy", terms: ["embarazo", "embarazada", "embarazadas", "gestación", "gestante", "gestantes", "pregnancy", "pregnant", "gestation", "gestational"] },
-  { kind: "population", canonical: "lactation", terms: ["lactancia", "lactation", "breastfeeding"] },
-  { kind: "population", canonical: "pediatric", terms: ["pediatría", "pediátrico", "pediátrica", "pediátricos", "pediátricas", "niños", "niño", "niña", "niñas", "infantil", "infantiles", "pediatrics", "pediatric", "paediatrics", "paediatric", "children", "child"] },
-  { kind: "population", canonical: "neonatal", terms: ["neonatos", "neonato", "neonatal", "lactantes", "lactante", "neonates", "neonate", "infants", "infant"] },
-  { kind: "population", canonical: "elderly", terms: ["adultos mayores", "adulto mayor", "geriátrico", "geriátrica", "ancianos", "anciano", "ancianas", "anciana", "older adults", "elderly", "geriatric"] },
-  { kind: "population", canonical: "renal", terms: ["insuficiencia renal", "enfermedad renal crónica", "enfermedad renal", "hemodiálisis", "diálisis", "nefrópatas", "nefrópata", "renal", "hemodialysis", "dialysis", "kidney"] },
-  { kind: "population", canonical: "hepatic", terms: ["insuficiencia hepática", "hepáticos", "hepáticas", "hepático", "hepática", "cirrosis", "liver failure", "cirrhosis", "hepatic", "liver"] },
-  { kind: "population", canonical: "immunocompromised", terms: ["inmunocomprometidos", "inmunocomprometido", "inmunodeprimidos", "inmunodeprimido", "immunocompromised", "immunosuppressed"] },
-  { kind: "population", canonical: "obesity", terms: ["obesidad", "obesos", "obeso", "obesa", "obesity", "obese"] },
-  { kind: "population", canonical: "diabetic", terms: ["diabéticos", "diabético", "diabética", "diabetes", "diabetic"] },
-  { kind: "population", canonical: "adult", terms: ["adultos", "adulto", "adults", "adult"] },
+  { kind: "population", canonical: "pregnancy", terms: ["embarazo", "embarazada", "embarazadas", "gestación", "gestante", "gestantes", "pregnancy", "pregnant", "gestation", "gestational", "embaràs", "embarassada", "embarassades", "gestació"] },
+  { kind: "population", canonical: "lactation", terms: ["lactancia", "lactation", "breastfeeding", "lactància", "alletament"] },
+  { kind: "population", canonical: "pediatric", terms: ["pediatría", "pediátrico", "pediátrica", "pediátricos", "pediátricas", "niños", "niño", "niña", "niñas", "infantil", "infantiles", "pediatrics", "pediatric", "paediatrics", "paediatric", "children", "child", "pediatria", "pediàtric", "pediàtrica", "pediàtrics", "pediàtriques", "nens", "nen", "nena", "nenes"] },
+  { kind: "population", canonical: "neonatal", terms: ["neonatos", "neonato", "neonatal", "lactantes", "lactante", "neonates", "neonate", "infants", "infant", "nounats", "nounat", "neonats", "neonat", "lactants", "lactant"] },
+  { kind: "population", canonical: "elderly", terms: ["adultos mayores", "adulto mayor", "geriátrico", "geriátrica", "ancianos", "anciano", "ancianas", "anciana", "older adults", "elderly", "geriatric", "gent gran", "persones grans", "geriàtric", "geriàtrica", "ancians", "ancià", "ancianes"] },
+  { kind: "population", canonical: "renal", terms: ["insuficiencia renal", "enfermedad renal crónica", "enfermedad renal", "hemodiálisis", "diálisis", "nefrópatas", "nefrópata", "renal", "hemodialysis", "dialysis", "kidney", "insuficiència renal", "malaltia renal crònica", "malaltia renal", "hemodiàlisi", "diàlisi"] },
+  { kind: "population", canonical: "hepatic", terms: ["insuficiencia hepática", "hepáticos", "hepáticas", "hepático", "hepática", "cirrosis", "liver failure", "cirrhosis", "hepatic", "liver", "insuficiència hepàtica", "hepàtics", "hepàtiques", "hepàtic", "hepàtica", "cirrosi"] },
+  { kind: "population", canonical: "immunocompromised", terms: ["inmunocomprometidos", "inmunocomprometido", "inmunodeprimidos", "inmunodeprimido", "immunocompromised", "immunosuppressed", "immunodeprimits", "immunodeprimit", "immunodeprimida", "immunocompromesos", "immunocompromès"] },
+  { kind: "population", canonical: "obesity", terms: ["obesidad", "obesos", "obeso", "obesa", "obesity", "obese", "obesitat", "obès"] },
+  { kind: "population", canonical: "diabetic", terms: ["diabéticos", "diabético", "diabética", "diabetes", "diabetic", "diabètics", "diabètic", "diabètica"] },
+  { kind: "population", canonical: "adult", terms: ["adultos", "adulto", "adults", "adult", "adulta"] },
   // Legal / contract parties
-  { kind: "party", canonical: "tenant", terms: ["arrendatario", "arrendataria", "inquilino", "inquilina", "tenant", "lessee"] },
-  { kind: "party", canonical: "landlord", terms: ["arrendador", "arrendadora", "propietario", "propietaria", "landlord", "lessor"] },
-  { kind: "party", canonical: "buyer", terms: ["comprador", "compradora", "buyer", "purchaser"] },
-  { kind: "party", canonical: "seller", terms: ["vendedor", "vendedora", "seller", "vendor"] },
-  { kind: "party", canonical: "employer", terms: ["empleador", "empleadora", "employer"] },
-  { kind: "party", canonical: "employee", terms: ["trabajador", "trabajadora", "empleado", "empleada", "employee"] },
-  { kind: "party", canonical: "borrower", terms: ["deudor", "deudora", "prestatario", "borrower"] },
-  { kind: "party", canonical: "lender", terms: ["acreedor", "acreedora", "prestamista", "lender"] },
+  { kind: "party", canonical: "tenant", terms: ["arrendatario", "arrendataria", "inquilino", "inquilina", "tenant", "lessee", "arrendatària", "llogater", "llogatera"] },
+  { kind: "party", canonical: "landlord", terms: ["arrendador", "arrendadora", "propietario", "propietaria", "landlord", "lessor", "propietari", "propietària"] },
+  { kind: "party", canonical: "buyer", terms: ["comprador", "compradora", "buyer", "purchaser", "adquirent"] },
+  { kind: "party", canonical: "seller", terms: ["vendedor", "vendedora", "seller", "vendor", "venedor", "venedora"] },
+  { kind: "party", canonical: "employer", terms: ["empleador", "empleadora", "employer", "empresari", "empresària"] },
+  { kind: "party", canonical: "employee", terms: ["trabajador", "trabajadora", "empleado", "empleada", "employee", "treballador", "treballadora", "empleat"] },
+  { kind: "party", canonical: "borrower", terms: ["deudor", "deudora", "prestatario", "borrower", "prestatari"] },
+  { kind: "party", canonical: "lender", terms: ["acreedor", "acreedora", "prestamista", "lender", "creditor", "creditora"] },
   // Jurisdictions & platforms (case-insensitive safe names)
-  { kind: "jurisdiction", canonical: "spain", terms: ["españa", "spain"] },
-  { kind: "jurisdiction", canonical: "eu", terms: ["unión europea", "european union", "europeo", "europea", "european"] },
-  { kind: "jurisdiction", canonical: "us", terms: ["estados unidos", "united states", "ee.uu.", "eeuu", "u.s.a.", "u.s.", "usa"] },
-  { kind: "jurisdiction", canonical: "uk", terms: ["reino unido", "united kingdom"] },
+  { kind: "jurisdiction", canonical: "spain", terms: ["españa", "spain", "espanya"] },
+  { kind: "jurisdiction", canonical: "eu", terms: ["unión europea", "european union", "europeo", "europea", "european", "unió europea", "europeu"] },
+  { kind: "jurisdiction", canonical: "us", terms: ["estados unidos", "united states", "ee.uu.", "eeuu", "u.s.a.", "u.s.", "usa", "estats units"] },
+  { kind: "jurisdiction", canonical: "uk", terms: ["reino unido", "united kingdom", "regne unit"] },
   { kind: "jurisdiction", canonical: "linux", terms: ["linux"] },
   { kind: "jurisdiction", canonical: "macos", terms: ["macos"] },
   { kind: "jurisdiction", canonical: "windows", terms: ["windows"] },
@@ -868,7 +920,7 @@ const SCOPE_COMPILED = [
   ...SCOPE_ACRONYMS.map(g => ({ ...g, re: wordRegex(g.terms, "gu") })),
 ];
 const VERSION_SCOPE_RE = new RegExp(
-  `${BOUND_L}(?:v(\\d+(?:\\.\\d+)*)|(?:version|versión|edition|edición)\\s+(\\d+(?:\\.\\d+)*))${BOUND_R}`,
+  `${BOUND_L}(?:v(\\d+(?:\\.\\d+)*)|(?:version|versión|versió|edition|edición|edició)\\s+(\\d+(?:\\.\\d+)*))${BOUND_R}`,
   "giu",
 );
 
@@ -901,7 +953,7 @@ function extractScope(text) {
   return out.map(({ raw, canonical, kind }) => ({ raw, canonical, kind }));
 }
 
-// --- 7. Attribution lexicons (ES + EN) ---
+// --- 7. Attribution lexicons (ES + EN + CA) ---
 const GUIDELINE_BODIES = [
   "AHA/ACC", "ACC/AHA", "ESC/ESAIC", "ADA/EASD", "ATS/ERS",
   "ESC", "AHA", "ACC", "ESAIC", "ASA", "NICE", "WHO", "OMS", "CDC", "FDA", "EMA", "AEMPS",
@@ -928,8 +980,13 @@ const ATTRIBUTION_CUES = [
   "de acuerdo con", "conforme a", "reportado por", "descrito por", "propuesto por", "citado por",
   "según", "afirma", "sostiene", "opina",
   "according to", "reported by", "described by", "proposed by", "cited by", "as per", "claims", "argues",
+  "d'acord amb", "d’acord amb", "descrit per", "proposat per", "citat per", "sosté",
 ];
-const ATTRIBUTION_CUE_RE = wordRegex(ATTRIBUTION_CUES, "giu");
+// Catalan "segons" is also "seconds": it attributes only before an article or a name, never after a number.
+const ATTRIBUTION_CUE_RE = new RegExp(
+  `${BOUND_L}(?:${phraseAlt(ATTRIBUTION_CUES)}|(?<!\\p{N}\\s*)segons(?=\\s+(?:el|la|els|les|un|una)\\s|\\s+l['’]))${BOUND_R}`,
+  "giu",
+);
 // Match "per <guideline/protocol/author/...>" but NEVER "per kg", "per day", "per hour", "per cent".
 const PER_ATTRIBUTION_RE = new RegExp(
   `${BOUND_L}(?:[Pp]er|PER)\\s+(?:(?:[Tt]he|THE)\\s+)?(?:[Gg]uidelines?|[Pp]rotocol|[Pp]olicy|[Aa]uthors?|[Ss]tudy|[Tt]rial|[Mm]anufacturer|[Cc]onsensus|[A-Z]{2,})${BOUND_R}`,
@@ -1017,14 +1074,15 @@ export function extractPolarity(text) {
 // Red flags: negations a reader must never lose. Bare "no", "not" and "without" are too common to flag
 // unless they forbid an action ("no administrar", "not be given"); "do not" only as a command.
 const RED_FLAG_WORDS = new Set(["must not", "should not", "shall not", "mustn't", "shouldn't", "never", "avoid", "prohibited", "forbidden",
-  "nunca", "jamás", "evitar", "evite", "evítese", "prohibido", "prohibida", "prohibidos", "prohibidas"]);
+  "nunca", "jamás", "evitar", "evite", "evítese", "prohibido", "prohibida", "prohibidos", "prohibidas",
+  "mai", "eviteu", "eviti", "prohibit", "prohibits", "prohibides"]);
 const RED_FLAG_COMMAND = /^[\s>*_\-+•\d.)]*(?:do\s+not|don't|don’t)(?![\p{L}])(?!\s+(?:worry|panic|hesitate)(?![\p{L}]))/iu;
-const RED_FLAG_FORBIDS = /(?:^|[^\p{L}])(?:no\s+(?:se\s+)?(?:deb(?:e|en|es|ería|erían|erá|erán)(?![\p{L}])(?!\s+a(?![\p{L}]))|(?:administr|utiliz|us|combin|retir|inici|emple|asoci|mezcl)(?:ar|e|en)(?:se)?|suspend(?:er|a|an)(?:se)?|prescrib(?:ir|a|an)(?:se)?|recomiend\p{L}*|recomend\p{L}*|dar|dé)(?![\p{L}])|not\s+(?:be\s+)?(?:given|used|recommended|administered|combined)(?![\p{L}]))/iu;
+const RED_FLAG_FORBIDS = /(?:^|[^\p{L}])(?:no\s+(?:se\s+)?(?:deb(?:e|en|es|ería|erían|erá|erán)(?![\p{L}])(?!\s+a(?![\p{L}]))|(?:administr|utiliz|us|combin|retir|inici|emple|asoci|mezcl)(?:ar|e|en)(?:se)?|suspend(?:er|a|an)(?:se)?|prescrib(?:ir|a|an)(?:se)?|recomiend\p{L}*|recomend\p{L}*|dar|dé)(?![\p{L}])|no\s+(?:es\s+|s['’])?(?:han?\s+(?:de(?![\p{L}])|d['’])|(?:administr|utilitz|us|combin|retir|inici|associ|barreg)(?:ar|eu|i|in)(?![\p{L}])|(?:suspen(?:dre|gueu|gui)|prescri(?:ure|viu|gueu|gui)|recoman\p{L}*)(?![\p{L}])|(?:donar|doneu)(?![\p{L}]))|not\s+(?:be\s+)?(?:given|used|recommended|administered|combined)(?![\p{L}]))/iu;
 // Dose limits, do-not-use and boxed warnings anywhere in the sentence; "early warning" names a score, not a warning.
-const RED_FLAG_LIMITS = /(?:^|[^\p{L}])(?:do\s+not\s+use|don['’]t\s+use|not\s+(?:to\s+be\s+used|for\s+use)|max(?:imum)?\s+(?:daily\s+)?doses?|dosis\s+m[aá]ximas?|m[aá]x(?:\.|imo|ima|imum)?\s*(?:(?:daily\s+)?doses?\s+|de\s+)?\d|(?:not|never)\s+(?:to\s+)?exceed|(?:no|sin)\s+(?:se\s+deben?\s+)?(?:superar|exceder|sobrepasar)|black[\s-]+box|boxed\s+warning|recuadro\s+negro|(?<!early\s)warnings?|advertencias?)(?![\p{L}])/iu;
+const RED_FLAG_LIMITS = /(?:^|[^\p{L}])(?:do\s+not\s+use|don['’]t\s+use|not\s+(?:to\s+be\s+used|for\s+use)|max(?:imum)?\s+(?:daily\s+)?doses?|dosis\s+m[aá]ximas?|dosis?\s+m[aà]xim(?:a|es)|m[aá]x(?:\.|imo|ima|imum)?\s*(?:(?:daily\s+)?doses?\s+|de\s+)?\d|(?:not|never)\s+(?:to\s+)?exceed|(?:no|sin)\s+(?:se\s+deben?\s+)?(?:superar|exceder|sobrepasar|superi|supereu|excedir|sobrepassar)|black[\s-]+box|boxed\s+warning|recuadro\s+negro|requadre\s+negre|advert[eè]nci(?:a|es)|(?<!early\s)warnings?|advertencias?)(?![\p{L}])/iu;
 // "No contraindications", "not contraindicated", "sin contraindicaciones": descriptive, not a flag. Only function
 // words may sit between: "no cardioselectivos contraindicados" is a contraindication.
-const NEGATED_BEFORE = /(?:^|[^\p{L}])(?:no|not|without|sin|ningun[ao]?|ningún|never|nunca)(?:\s+(?:hay|existe|existen|es|son|está|están|estar|tiene|tienen|is|are|be|been|any|known|una|un|la|las|el|los|absolute|absoluta|absoluto|absolutas|absolutos))*\s*$/iu;
+const NEGATED_BEFORE = /(?:^|[^\p{L}])(?:no|not|without|sin|sense|cap|ningun[ao]?|ningún|never|nunca|mai)(?:\s+(?:hi\s+ha|cap|és|són|està|estan|té|tenen|hay|existe|existen|es|son|está|están|estar|tiene|tienen|is|are|be|been|any|known|una|un|la|las|el|los|absolute|absoluta|absoluto|absolutas|absolutos))*\s*$/iu;
 
 /** Whether a sentence carries a red flag: a contraindication, dose limit, warning, never, avoid, must not, or a command not to act. */
 export function isRedFlag(text) {
@@ -1437,6 +1495,8 @@ function compareAttribution(lineTokens, evTokens, action, lineStr = "") {
 const STOPWORDS = new Set([
   // ES
   "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "al", "a", "en", "por", "para", "con", "que", "es", "son", "se", "su", "sus", "y", "o", "u", "como", "lo", "le", "les",
+  // CA
+  "els", "dels", "als", "amb", "com",
   // EN
   "the", "a", "an", "of", "to", "in", "for", "on", "at", "by", "with", "that", "this", "is", "are", "was", "were", "be", "been", "being", "as", "and", "or", "it", "its", "from",
 ]);
@@ -1458,7 +1518,7 @@ function pinQuote(pin) {
 
 const CLAUSE_SPLIT_RE = /(?:[;!?\n]+|(?<!\bal)\.(?=\s|$))/u;
 const SUBCLAUSE_INTRO_RE = new RegExp(
-  `${BOUND_L}(?:a\\s+menos\\s+que|salvo\\s+que|salvo\\s+si|salvo\\s+cuando|excepto\\s+si|excepto\\s+cuando|except\\s+if|except\\s+when|unless|salvo|excepto|except)${BOUND_R}`,
+  `${BOUND_L}(?:a\\s+menos\\s+que|salvo\\s+que|salvo\\s+si|salvo\\s+cuando|excepto\\s+si|excepto\\s+cuando|a\\s+menys\\s+que|llevat|tret\\s+(?:de|dels?|que|si)|excepte|except\\s+if|except\\s+when|unless|salvo|excepto|except)${BOUND_R}`,
   "iu",
 );
 
