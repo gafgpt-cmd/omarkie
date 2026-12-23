@@ -1710,7 +1710,7 @@ export default function App() {
       {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} close={closeDialog} />}
       <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen} relative={baseOpen} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {
-        if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "链接").replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);
+        if (dialog === "link") editor()?.insert(`[${(value.label || value.value).replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);
         else editor()?.command(dialog, value);
         closeDialog();
       }} />}

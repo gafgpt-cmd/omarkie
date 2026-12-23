@@ -210,6 +210,10 @@ export function renderNode(
     const id = leaf(node.source); html = `<p><span data-leaf="${id}" class="md-fence-opening">${escapeHtml(node.source)}</span></p>`;
   } else if (node.kind === "blockquote_open" && /^\s*(?:>\s*)+$/.test(node.source)) {
     const id = leaf("", [0, 1]); html = `<blockquote><p><span data-leaf="${id}"><br /></span></p></blockquote>`;
+  } else if (node.kind === "html_block" && /^\s*<!--(?:(?!-->)[\s\S])*-->\s*$/.test(node.source)) {
+    // Drawn like a comment inside a paragraph, so the words stay on the page and the caret can reach them.
+    const id = leaf(node.source);
+    html = `<p><span data-leaf="${id}"><span class="md-inline" data-mark="comment" data-inline-from="0" data-inline-to="${node.source.length}"><span class="md-object-source">${escapeHtml(node.source)}</span><span class="md-view" contenteditable="false"><span class="md-comment-view">${escapeHtml(node.source.trim().slice(4, -3).trim()) || t("注释")}</span></span></span></span></p>`;
   } else if (["html_preview", "html_block"].includes(node.kind)) {
     const { id, raw } = fenceLeaf();
     html = `<div class="md-fence md-html" contenteditable="false" data-fence="${id}"><div class="fence-preview">${renderMarkdown(node.source, documentId, { standalone: true })}</div><pre class="fence-body"><code>${escapeHtml(raw)}</code></pre><span class="fence-language">html</span></div>`;
