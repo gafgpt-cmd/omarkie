@@ -13,8 +13,6 @@ contextBridge.exposeInMainWorld("desktop", {
   reloadWindow: () => ipcRenderer.send("app:reload-window"),
   loadPluginPreferences: () => ipcRenderer.sendSync("app:plugin-preferences"),
   savePluginPreferences: value => ipcRenderer.sendSync("app:plugin-preferences", value),
-  loadScratchDrafts: () => ipcRenderer.sendSync("app:scratch-drafts"),
-  saveScratchDrafts: value => ipcRenderer.sendSync("app:scratch-drafts", value),
   loadSettings: () => ipcRenderer.sendSync("app:settings"),
   saveSettings: value => ipcRenderer.sendSync("app:settings", value),
   loadKept: () => ipcRenderer.sendSync("app:kept"),
