@@ -18,6 +18,7 @@
   "Study quizzes only what is made on this note. Make questions first.": "Studiul întreabă doar ce e creat în această notă. Creează întâi întrebări.",
   "Generate questions from this note": "Generează întrebări din această notă",
   "Generate questions from this note: offline, saved as cards, then the Quiz starts. Undo removes them.": "Generează întrebări din această notă: offline, salvate ca fișe, apoi încep întrebările. Anulează le elimină.",
+  "No new questions: this note's questions are already cards.": "Nicio întrebare nouă: cele din această notă sunt deja fișe.",
   "No questions found in this note. Add some text, a highlight or a Q:/A: line first.": "Nu s-au găsit întrebări în această notă. Adaugă întâi text, o evidențiere sau un rând Q:/A:.",
   "{{total}} questions made from this note.": "{{total}} întrebări create din această notă.",
   "Undo: remove the questions just made": "Anulează: elimină întrebările tocmai create",
