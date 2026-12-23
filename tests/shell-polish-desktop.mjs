@@ -153,6 +153,13 @@ test("EN shell: T1 centered title, T2 sentence-case menus, T3 dialog spacing, T4
       await page.keyboard.press("Escape");
       await expect(scroll).toHaveCount(0);
     }
+    // A frame-late focus hand-off from Clean once sent the next key, the File menu's Enter, into the editor.
+    await (await menu("文件", "Clean converted text…")).click();
+    assert.equal(await page.locator(".clean-layer-scroll").evaluate(async scroll => {
+      scroll.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await Promise.resolve(); await Promise.resolve();
+      return !!document.activeElement?.closest(".document-editor");
+    }), true, "closing Clean hands focus to the editor before the next key");
   });
 });
 

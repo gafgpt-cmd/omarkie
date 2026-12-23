@@ -395,14 +395,20 @@ export default function App() {
   cleanIdRef.current = cleanId;
   const foldIdRef = useRef(foldId);
   foldIdRef.current = foldId;
+  // Closing Clean hands focus to the editor in the commit that shows it again. A frame-delayed
+  // hand-off could land after the next key reached another control and send it into the editor instead.
+  const cleanClosedFocus = useRef<string | null>(null);
   function closeClean() {
+    cleanClosedFocus.current = cleanId;
     viewActor.send({ type: "CLOSE_CLEAN" });
-    const id = cleanId;
-    if (id) requestAnimationFrame(() => {
-      if (activeIdRef.current !== id || cleanIdRef.current === id || foldIdRef.current === id) return;
-      editors.current.get(id)?.focus();
-    });
   }
+  useLayoutEffect(() => {
+    const id = cleanClosedFocus.current;
+    if (!id || cleanId === id) return;
+    cleanClosedFocus.current = null;
+    if (active?.id !== id || foldId === id) return;
+    editors.current.get(id)?.focus();
+  }, [cleanId, foldId, active?.id]);
   function openClean() {
     if (active && !editor()?.composing()) viewActor.send({ type: "OPEN_CLEAN", doc: active.id });
   }
