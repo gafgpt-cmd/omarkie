@@ -25,16 +25,17 @@ export function tabsToClose(documents: readonly { id: string }[], anchor: string
 const tabChoices = [["close", "Close"], ["others", "Close others"], ["right", "Close to the right"], ["all", "Close all"]] as const;
 
 // Only the active tab carries text, so the toolbar title still reads as the active note; the others draw their name in CSS.
-export function NoteTabs({ documents, activeId, select, close, showList }: {
-  documents: readonly OpenNote[]; activeId: string | null; select(id: string): void; close(ids: string[], keep?: string): void; showList(): void;
+export function NoteTabs({ documents, activeId, select, close }: {
+  documents: readonly OpenNote[]; activeId: string | null; select(id: string): void; close(ids: string[], keep?: string): void;
 }) {
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
-  const strip = useRef<HTMLDivElement>(null), menuRoot = useRef<HTMLDivElement>(null);
+  // A menu without an id is the list of open notes under its button.
+  const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
+  const strip = useRef<HTMLDivElement>(null), menuRoot = useRef<HTMLDivElement>(null), listButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { strip.current?.querySelector<HTMLElement>(`[data-note-tab="${CSS.escape(activeId ?? "")}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [activeId, documents.length]);
   useEffect(() => {
     if (!menu) return;
-    menuRoot.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-    const away = (event: PointerEvent) => { if (!menuRoot.current?.contains(event.target as Node)) setMenu(null); };
+    (menuRoot.current?.querySelector<HTMLElement>("[aria-current]") || menuRoot.current?.querySelector<HTMLElement>("[role=menuitem]"))?.focus();
+    const away = (event: PointerEvent) => { if (!menuRoot.current?.contains(event.target as Node) && !(menu.id === null && listButton.current?.contains(event.target as Node))) setMenu(null); };
     const leave = () => setMenu(null);
     document.addEventListener("pointerdown", away, true);
     window.addEventListener("blur", leave);
@@ -42,7 +43,7 @@ export function NoteTabs({ documents, activeId, select, close, showList }: {
   }, [menu]);
   if (documents.length < 2) return null;
   const tabFor = (id: string) => strip.current?.querySelector<HTMLElement>(`[data-note-tab="${CSS.escape(id)}"]`);
-  const dismiss = (id: string) => { setMenu(null); tabFor(id)?.focus(); };
+  const dismiss = (id: string | null) => { setMenu(null); (id === null ? listButton.current : tabFor(id))?.focus(); };
   const choose = (id: string, choice: (typeof tabChoices)[number][0]) => {
     setMenu(null);
     const ids = tabsToClose(documents, id, choice);
@@ -71,8 +72,12 @@ export function NoteTabs({ documents, activeId, select, close, showList }: {
           onMouseDown={event => event.preventDefault()} onClick={() => close([doc.id])}><X size={12} aria-hidden="true" /></button>
       </span>)}
     </div>
-    <button type="button" className="note-tabs-list" aria-label={t("Show open notes")} title={t("Show open notes")} onClick={showList}><List size={14} aria-hidden="true" /></button>
-    {menu && createPortal(<div ref={menuRoot} className="file-context-menu note-tab-menu" role="menu" aria-label={t("Tab actions")} style={{ left: menu.x, top: menu.y }}
+    <button ref={listButton} type="button" className="note-tabs-list" aria-haspopup="menu" aria-expanded={menu?.id === null} aria-label={t("Show open notes")} title={t("Show open notes")}
+      onClick={event => {
+        const box = event.currentTarget.getBoundingClientRect();
+        setMenu(menu?.id === null ? null : { id: null, x: Math.max(0, Math.min(box.left, window.innerWidth - 260)), y: box.bottom });
+      }}><List size={14} aria-hidden="true" /></button>
+    {menu && createPortal(<div ref={menuRoot} className="file-context-menu note-tab-menu" role="menu" aria-label={menu.id === null ? t("Open notes") : t("Tab actions")} style={{ left: menu.x, top: menu.y }}
       onKeyDown={event => {
         const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)")], index = items.indexOf(document.activeElement as HTMLButtonElement);
         if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); event.stopPropagation(); dismiss(menu.id); return; }
@@ -80,8 +85,11 @@ export function NoteTabs({ documents, activeId, select, close, showList }: {
         event.preventDefault();
         items[event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
       }}>
-      {tabChoices.map(([choice, label]) => <button key={choice} type="button" role="menuitem" data-tab-choice={choice}
-        disabled={!tabsToClose(documents, menu.id, choice).length} onClick={() => choose(menu.id, choice)}>{t(label)}</button>)}
+      {menu.id === null
+        ? documents.map(doc => <button key={doc.id} type="button" role="menuitem" data-open-note={doc.id} aria-current={doc.id === activeId || undefined}
+          onClick={() => { setMenu(null); select(doc.id); }}>{doc.name}</button>)
+        : tabChoices.map(([choice, label]) => <button key={choice} type="button" role="menuitem" data-tab-choice={choice}
+          disabled={!tabsToClose(documents, menu.id!, choice).length} onClick={() => choose(menu.id!, choice)}>{t(label)}</button>)}
     </div>, document.body)}
   </span>;
 }

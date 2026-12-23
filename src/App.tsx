@@ -1390,10 +1390,7 @@ export default function App() {
         checked={checked}
         name={active?.name || ""}
         tabs={session.documents.length > 1 ? <NoteTabs documents={session.documents} activeId={session.activeId} select={session.setActiveId}
-          close={(ids, keep) => void session.closeMany(ids, keep)} showList={() => {
-            commands.current({ action: "files" });
-            requestAnimationFrame(() => document.querySelector<HTMLElement>(".sidebar .file-row.selected .file-select")?.focus());
-          }} /> : undefined}
+          close={(ids, keep) => void session.closeMany(ids, keep)} /> : undefined}
         edited={!!active && active.content !== active.savedContent}
         rendered={renderedView}
         setRendered={setRenderedView}
