@@ -560,4 +560,50 @@ await run("en", async ({ app, page, L, dialog, disk, pickMapa, vault, boardPath 
   await gone;
   assert.ok(JSON.parse(await readFile(path.join(other, "Last.canvas"), "utf8")).nodes.some(item => item.text === "Typed just before quitting"), "the card typed as the window closed is on disk");
 });
+// Cards that show what they hold and lead somewhere, and a board that follows its note.
+await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, vault, boardPath, notePath }) => {
+  const gif = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+  await writeFile(path.join(vault, "Cursos", "scan.gif"), gif);
+  await writeFile(path.join(vault, "Cursos", "guia.pdf"), "%PDF-1.4\n%%EOF\n");
+  await writeFile(path.join(vault, "Otra.md"), "# Otra\n\nReplacement text.\n");
+  await writeFile(boardPath, JSON.stringify({ nodes: [
+    { id: "shot", type: "text", x: 0, y: 0, width: 260, height: 160, text: "A scan ![a scan](scan.gif)", [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "A scan", line: 1 } },
+    { id: "gone", type: "file", x: 320, y: 0, width: 300, height: 200, file: "Gone.md" },
+    { id: "pdf", type: "file", x: 0, y: 220, width: 300, height: 160, file: "Cursos/guia.pdf" },
+  ], edges: [] }));
+  await app.evaluate(({ dialog: native, shell }, picked) => {
+    native.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] });
+    globalThis.opened = [];
+    shell.openPath = async file => { globalThis.opened.push(file); return ""; };
+  }, path.join(vault, "Otra.md"));
+  const rail = page.getByRole("button", { name: "Canvas", exact: true });
+  await rail.click();
+  await pickMapa();
+  await expect.poll(() => node("shot").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
+  await node("pdf").getByRole("button", { name: L("Open file"), exact: true }).click();
+  await expect.poll(() => app.evaluate(() => globalThis.opened.map(file => file.split(/[/\\]/).pop()))).toEqual(["guia.pdf"]);
+  await node("gone").getByRole("button", { name: L("Choose file"), exact: true }).click();
+  await expect(node("gone")).toContainText("Replacement text.");
+  await expect.poll(async () => (await disk()).nodes.find(item => item.id === "gone").file).toBe("Otra.md");
+
+  // Delete, then Ctrl+Z straight away: the board still has the keyboard.
+  await node("pdf").click({ position: { x: 12, y: 8 } });
+  await page.keyboard.press("Delete");
+  await expect(node("pdf")).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(node("pdf")).toHaveCount(1);
+
+  await dialog.getByRole("button", { name: L("All boards"), exact: true }).click();
+  await pickMapa();
+  await dialog.getByRole("button", { name: L("Close board"), exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(rail).toBeFocused();
+
+  // Renaming the note takes its own board along and keeps cards on it.
+  const own = path.join(vault, "Cursos", "Mòdul 3.canvas");
+  await writeFile(own, JSON.stringify({ nodes: [{ id: "self", type: "file", x: 0, y: 0, width: 300, height: 200, file: "Cursos/Mòdul 3.md" }], edges: [] }));
+  const reply = await page.evaluate(file => window.desktop.fileOperation({ action: "rename", path: file, name: "Renamed.md" }), notePath);
+  assert.equal(reply.ok, true, reply.error);
+  await expect.poll(async () => readFile(path.join(vault, "Cursos", "Renamed.canvas"), "utf8").then(text => JSON.parse(text).nodes[0].file).catch(() => "")).toBe("Cursos/Renamed.md");
+});
 console.log("PASS: canvas boards and Papercut clips stayed local in EN and ES");

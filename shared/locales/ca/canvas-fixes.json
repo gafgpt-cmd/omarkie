@@ -1,4 +1,9 @@
 {
   "Your board changes are not saved yet. Close again to discard them.": "Els canvis del tauler encara no s'han desat. Torna a tancar per descartar-los.",
-  "Discard this sketch?": "Vols descartar aquest esbós?"
+  "Discard this sketch?": "Vols descartar aquest esbós?",
+  "All boards": "Tots els taulers",
+  "Nothing to explode yet": "Encara no hi ha res per desplegar",
+  "Choose file": "Tria un fitxer",
+  "Open file": "Obre el fitxer",
+  "Choose a file inside the notes folder.": "Tria un fitxer dins la carpeta de notes."
 }

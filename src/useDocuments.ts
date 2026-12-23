@@ -349,6 +349,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       closing.current = true; setFileOperationBusy(true);
       let ok = false;
       try {
+        if (!await leaveBoards()) return false;
         await Promise.allSettled([...inFlight.current.values()]);
         for (const record of current.current.documents) {
           if (!change.removedPath || !record.path || !inside(change.removedPath, record.path) || record.content === record.savedContent) continue;

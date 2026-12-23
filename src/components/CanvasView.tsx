@@ -74,10 +74,21 @@ export const lastBoardKey = (vault: string) => `omarkie-canvas-last:${vault}`;
 const compactHeight = 100;
 const finite = (node: CanvasNode) => [node.x, node.y, node.width, node.height].every(Number.isFinite);
 
-// Card bodies render through the note renderer, then lose every media element: a board never fetches.
-function cardHtml(markdown: string) {
-  const body = new DOMParser().parseFromString(renderMarkdown(markdown), "text/html").body;
-  for (const element of body.querySelectorAll("img")) element.replaceWith(document.createTextNode(element.getAttribute("alt") || ""));
+const localImage = "omarkie-asset://local/board/";
+const noPictures: Record<string, string> = {};
+
+// Card bodies render through the note renderer, then lose every media element: a board never fetches. Pictures of
+// the notes folder come back as the data URLs the host read; until then, and for any other, their words stand in.
+function cardHtml(markdown: string, pictures = noPictures, wanted?: Set<string>) {
+  const body = new DOMParser().parseFromString(renderMarkdown(markdown, "board"), "text/html").body;
+  for (const element of body.querySelectorAll("img")) {
+    const src = element.getAttribute("src") ?? "";
+    let source = "";
+    try { if (src.startsWith(localImage)) source = decodeURIComponent(decodeURIComponent(src.slice(localImage.length))); } catch { source = ""; }
+    if (source) wanted?.add(source);
+    if (source && pictures[source]) element.setAttribute("src", pictures[source]);
+    else element.replaceWith(document.createTextNode(element.getAttribute("alt") || ""));
+  }
   for (const element of body.querySelectorAll("iframe,video,audio,source,object,embed,link,style,script")) element.remove();
   return body.innerHTML;
 }
@@ -159,6 +170,8 @@ interface CardContext {
   // Picture previews by vault path, read once through the host as data URLs.
   pictures: Record<string, { url?: string; missing?: boolean; error?: string }>;
   editSketch(id: string): void;
+  relink(id: string): void;
+  openOutside(file: string): void;
   togglePin(id: string): void;
   // Claim cards with nothing to back them, while the ledger is open.
   unsourced: ReadonlySet<string>;
@@ -211,8 +224,26 @@ function Editor({ id, value, field, multiline }: { id: string; value: string; fi
 
 const inert = (event: ReactMouseEvent) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); };
 
-function Markdown({ text, study }: { text: string; study?: boolean }) {
-  const html = useMemo(() => cardHtml(text), [text]);
+// A picture is named from the note's own folder, or from the notes folder.
+async function notePicture(source: string, note: string | undefined) {
+  for (const base of [note?.split("/").slice(0, -1) ?? [], []]) {
+    const parts = [...base];
+    for (const part of source.split("/")) if (part === "..") parts.pop(); else if (part && part !== ".") parts.push(part);
+    const reply = await host.canvas!({ action: "picture", file: parts.join("/") }).catch(() => undefined);
+    if (reply?.url) return reply.url;
+  }
+}
+
+function Markdown({ text, note, study }: { text: string; note?: string; study?: boolean }) {
+  const [pictures, setPictures] = useState(noPictures);
+  const { html, wanted } = useMemo(() => {
+    const found = new Set<string>();
+    return { html: cardHtml(text, pictures, found), wanted: [...found].join("\n") };
+  }, [text, pictures]);
+  useEffect(() => {
+    for (const source of wanted ? wanted.split("\n") : [])
+      void notePicture(source, note).then(url => { if (url) setPictures(current => ({ ...current, [source]: url })); });
+  }, [wanted, note]);
   // Only a body that scrolls keeps the wheel; over any other card the wheel zooms the board.
   const body = useRef<HTMLElement>(null), [scrolls, setScrolls] = useState(false);
   useLayoutEffect(() => {
@@ -266,7 +297,7 @@ const TextCard = memo(function TextCard({ id, data, selected }: NodeProps<Card>)
       <button type="button" className="canvas-card-action nodrag" aria-label={t("Open note")} title={t("Open note")}
         onClick={() => cards.openStudySource(sheet)}><BookOpen size={13} /></button>
     </div>}
-    {cards.editing === id ? <Editor id={id} value={node.text} field="text" multiline /> : <Markdown text={node.text} study={!!sheet} />}
+    {cards.editing === id ? <Editor id={id} value={node.text} field="text" multiline /> : <Markdown text={node.text} note={link?.file ?? source?.file} study={!!sheet} />}
     <Handles />
   </div>;
 });
@@ -292,12 +323,13 @@ const FileCard = memo(function FileCard({ id, data, selected }: NodeProps<Card>)
       <span className="canvas-chip">{t("Live")}</span>
       {markdown && !note?.missing && <button type="button" className="canvas-card-action nodrag" onClick={() => cards.openFile(node.file, node.subpath)} aria-label={t("Open note")} title={t("Open note")}><ExternalLink size={13} /></button>}
     </div>
-    {!markdown ? <p className="canvas-card-state">{t("Preview not available for this file.")}</p>
+    {!markdown ? <div className="canvas-card-state">{t("Preview not available for this file.")}
+        {/\.pdf$/i.test(node.file) && <button type="button" className="canvas-card-button nodrag" onClick={() => cards.openOutside(node.file)}>{t("Open file")}</button>}</div>
       : !note || note.loading ? <p className="canvas-card-state"><Loader2 size={13} className="board-spin" /> {t("Loading note…")}</p>
-      : note.missing ? <p className="canvas-card-state canvas-card-warning" role="status">{t("Note not found")}</p>
+      : note.missing ? <div className="canvas-card-state canvas-card-warning" role="status">{t("Note not found")}<Relink id={id} /></div>
       : note.error ? <p className="canvas-card-state canvas-card-warning">{t(note.error)}</p>
       : section === null ? <p className="canvas-card-state canvas-card-warning" role="status">{t("Heading not found in note")}</p>
-      : <Markdown text={section ?? ""} />}
+      : <Markdown text={section ?? ""} note={node.file} />}
     <Handles />
   </div>;
 });
@@ -315,6 +347,11 @@ const LinkCard = memo(function LinkCard({ id, data, selected }: NodeProps<Card>)
     <Handles />
   </div>;
 });
+
+function Relink({ id }: { id: string }) {
+  const cards = useCards();
+  return cards.readOnly ? null : <button type="button" className="canvas-card-button nodrag" onClick={() => cards.relink(id)}>{t("Choose file")}</button>;
+}
 
 // A pinned card shows its pin; pressing the pin lets the card go again.
 function PinHead({ node }: { node: CanvasNode }) {
@@ -336,7 +373,7 @@ const PictureCard = memo(function PictureCard({ id, data, selected }: NodeProps<
     <PinHead node={node} />
     <div className="canvas-picture-frame">
       {picture?.url ? <img src={picture.url} alt={caption || node.file.split("/").pop()} draggable={false} />
-        : picture?.missing ? <p className="canvas-card-state canvas-card-warning" role="status">{t("Picture not found")}</p>
+        : picture?.missing ? <div className="canvas-card-state canvas-card-warning" role="status">{t("Picture not found")}<Relink id={id} /></div>
         : picture?.error ? <p className="canvas-card-state canvas-card-warning">{t(picture.error)}</p>
         : <p className="canvas-card-state"><Loader2 size={13} className="board-spin" /></p>}
     </div>
@@ -424,7 +461,7 @@ function InkOverlay({ arrow, toFlow, done }: { arrow: boolean; toFlow(point: { x
   </div>;
 }
 
-function Board({board: initial, parsed, vault, clips, study, focusId, close, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
+function Board({board: initial, parsed, vault, clips, study, focusId, close, showAll, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; showAll(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
   // A note board in the store home is read and saved there; a copy of it lands there too.
   const where = useMemo(() => initial.home ? { home: true } : {}, [initial.home]);
   const flow = useReactFlow(), backdrop = useRef<HTMLDivElement>(null), shell = useRef<HTMLElement>(null);
@@ -845,6 +882,8 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
     selection.current = selection.current.filter(id => !nodeIds.includes(id));
     const linked = canvasNodes(historyRef.current.canvas).some(node => nodeIds.includes(node.id) && cardLink(node)?.id);
     commit(current => removeItems(current, nodeIds, edgeIds));
+    // The focused card or Delete button is gone: the board keeps the keyboard, so Undo still works.
+    shell.current?.focus({ preventScroll: true });
     if (linked) setNotice(t("Removed from the board only. The note keeps it."));
   }, [commit]);
 
@@ -958,6 +997,19 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
       if (picked) place((id, spot) => ({ id, type: "file", file: picked.file, [kindKey]: "photo", ...spot }), { width: 260, height: 260 });
     } catch (failure) { setNotice(errorText(failure)); }
   }, [place, where]);
+
+  // A card whose note or picture is gone is pointed at the file the reader chooses.
+  const relink = useCallback(async (id: string) => {
+    const node = canvasNodes(historyRef.current.canvas).find(item => item.id === id);
+    if (node?.type !== "file") return;
+    const isPicture = imageFile.test(String(node.file));
+    try {
+      const picked = await host.canvas!(isPicture ? { action: "photo", ...where, board: metaRef.current.file } : { action: "relink" });
+      if (!picked) return;
+      commit(current => updateNode(current, id, { file: picked.file, subpath: undefined }));
+      if (isPicture) loadPictures([picked.file], true); else loadNotes([picked.file], true);
+    } catch (failure) { setNotice(errorText(failure)); }
+  }, [commit, loadNotes, loadPictures, where]);
 
   // A stroke is saved as its own small SVG beside the board and drawn as a file card where the pen went.
   const saveInk = useCallback((points: number[][], arrow: boolean) => {
@@ -1097,6 +1149,8 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
       resizing.current = false;
       commit(current => setGeometry(current, { [id]: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.max(canvasLimits.minSize, snapToGrid(rect.width)), height: Math.max(canvasLimits.minSize, snapToGrid(rect.height)) } }));
     },
+    relink: id => void relink(id),
+    openOutside: file => void host.canvas!({ action: "open", file }).catch(failure => setNotice(errorText(failure))),
     openFile: (file, subpath) => {
       const text = notes[file]?.text;
       const found = text === undefined ? null : locateSubpath(text, subpath);
@@ -1131,7 +1185,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
       });
     },
     gone: goneNow,
-  }), [readOnly, editing, notes, commit, leaveFor, openNote, schedule, goneNow, pictures, editSketch, togglePin, ledgerOpen, unsourced, meta.file]);
+  }), [readOnly, editing, notes, commit, leaveFor, openNote, schedule, goneNow, pictures, editSketch, togglePin, ledgerOpen, unsourced, meta.file, relink]);
 
   const clipText = useMemo(() => {
     const byId = new Map(canvasNodes(canvas).map(node => [node.id, node]));
@@ -1225,6 +1279,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
           {status === "saved" && <Save size={14} />}
           <span>{readOnly ? t("Read-only") : status === "saving" ? t("Saving…") : status === "error" ? t("Not saved") : status !== "saved" && canvas !== lastSaved ? t("Unsaved changes") : t("Saved")}</span>
         </div>
+        <button type="button" className="board-all" onClick={() => void leave().then(ok => { if (ok) showAll(); })}>{t("All boards")}</button>
         <button type="button" className="board-close" aria-label={t("Close board")} onClick={dismiss} autoFocus={!!study}><X size={18} /></button>
       </header>
       {readOnly && <p className="board-warning" role="alert">{t("This board has cards Omarkie cannot edit. It is open read-only so nothing is lost.")}</p>}
@@ -1458,11 +1513,12 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
     setOpened({ key: value.file, board: value, parsed: parseCanvas(value.text) });
     localStorage.setItem(lastBoardKey(vault), value.file); setError(""); setFile(value.file);
   };
+  const showAll = () => { setOpened(null); setError(""); setFile(undefined); };
   if (!file) return <Picker vault={vault} close={close} open={open} problem={error} study={request.study} />;
   if (opened?.key !== file) return <div className="board-picker-backdrop" role="status" aria-label={t("Opening the board… Esc closes")} data-board-opening
     onClick={event => { if (event.target === event.currentTarget) close(); }}><Loader2 size={22} className="board-spin" /></div>;
   return <ReactFlowProvider>
     <Board key={`${opened.board.file}:${opened.board.hash}:${request.study ? request.at : ""}:${request.focusId ?? ""}`} board={opened.board} parsed={opened.parsed} vault={vault} clips={request.clips}
-      study={request.study} focusId={request.focusId} close={close} openNote={openNote} askTutor={askTutor} />
+      study={request.study} focusId={request.focusId} close={close} showAll={showAll} openNote={openNote} askTutor={askTutor} />
   </ReactFlowProvider>;
 }

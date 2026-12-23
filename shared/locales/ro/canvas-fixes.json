@@ -1,4 +1,9 @@
 {
   "Your board changes are not saved yet. Close again to discard them.": "Modificările planșei nu sunt încă salvate. Închide din nou pentru a renunța la ele.",
-  "Discard this sketch?": "Renunți la această schiță?"
+  "Discard this sketch?": "Renunți la această schiță?",
+  "All boards": "Toate panourile",
+  "Nothing to explode yet": "Încă nu există nimic de desfășurat",
+  "Choose file": "Alege fișierul",
+  "Open file": "Deschide fișierul",
+  "Choose a file inside the notes folder.": "Alege un fișier din dosarul de note."
 }

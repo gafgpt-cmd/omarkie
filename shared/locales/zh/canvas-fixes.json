@@ -1,4 +1,9 @@
 {
   "Your board changes are not saved yet. Close again to discard them.": "白板修改尚未保存。再次关闭将放弃这些修改。",
-  "Discard this sketch?": "要放弃这张草图吗？"
+  "Discard this sketch?": "要放弃这张草图吗？",
+  "All boards": "所有画板",
+  "Nothing to explode yet": "还没有可展开的内容",
+  "Choose file": "选择文件",
+  "Open file": "打开文件",
+  "Choose a file inside the notes folder.": "请选择笔记文件夹内的文件。"
 }
