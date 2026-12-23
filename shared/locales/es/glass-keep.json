@@ -1,0 +1,18 @@
+{
+  "This page has no room for more ink. That stroke was not kept.": "Esta página no admite más tinta. Ese trazo no se ha guardado.",
+  "{{layer}} layer shown again.": "La capa {{layer}} vuelve a mostrarse.",
+  "That picture is locked. Unlock it to delete it.": "Esa imagen está bloqueada. Desbloquéala para eliminarla.",
+  "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "La voz necesita un programa de reconocimiento. Elige voxtype en Omarchy Setup > Defaults > Dictation, o instala whisper-cli con un modelo.",
+  "Reading ink needs a text recognition program, and none is set up on this computer.": "Para leer la tinta hace falta un programa de reconocimiento de texto y en este ordenador no hay ninguno configurado.",
+  "Restore": "Restaurar",
+  "Hide": "Ocultar",
+  "{{count}} off screen_one": "{{count}} fuera de pantalla",
+  "{{count}} off screen_many": "{{count}} fuera de pantalla",
+  "{{count}} off screen_other": "{{count}} fuera de pantalla",
+  "{{count}} magnets off screen_one": "{{count}} marca fuera de pantalla",
+  "{{count}} magnets off screen_many": "{{count}} marcas fuera de pantalla",
+  "{{count}} magnets off screen_other": "{{count}} marcas fuera de pantalla",
+  "{{count}} magnets off screen; open the list_one": "{{count}} marca fuera de pantalla; abrir la lista",
+  "{{count}} magnets off screen; open the list_many": "{{count}} marcas fuera de pantalla; abrir la lista",
+  "{{count}} magnets off screen; open the list_other": "{{count}} marcas fuera de pantalla; abrir la lista"
+}

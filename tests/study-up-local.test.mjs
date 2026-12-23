@@ -43,6 +43,7 @@ test("local study-up turns the note's own words into questions, highlights, take
   assert.ok(!gaps.some(text => /: Lactate\./.test(text)), "a Term: definition line defines the term");
   const takeaway = pieces.find(piece => piece.type === "takeaway");
   assert.equal(takeaway.fields.link, "[[sepsis#Recognition]]");
+  assert.equal(takeaway.fields.folded, true, "a takeaway arrives folded, so the cards do not cover the page");
   assert.match(pieces.find(piece => piece.type === "outline").fields.text, /- Recognition\n {2}- Treatment|- Sepsis\n {2}- Recognition/);
   // Every quoted word is really in the note: nothing invented.
   for (const quote of highlights) assert.ok(note.includes(quote), quote);

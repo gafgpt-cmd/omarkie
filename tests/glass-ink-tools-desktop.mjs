@@ -204,6 +204,8 @@ try {
   assert.ok(clipPath.startsWith("polygon("), `lasso cutout clip-path was ${clipPath}`);
 
   // Wide thin single-line rectangle cutout (aspect > 20) clamps cleanly instead of failing.
+  // A cut puts the tool down once it is stored; pressing before that would put it down by hand.
+  await expect(tray.locator('[data-glass-tool="cutout"]')).toHaveAttribute("aria-pressed", "false", { timeout: 10_000 });
   await tray.locator('[data-glass-tool="cutout"]').click();
   await page.locator('[data-cutout-mode="rect"]').click();
   await page.mouse.move(p1Box.x + 10, p1Box.y + 4);
@@ -215,6 +217,8 @@ try {
   // Inline image rectangle cutout uses the image element box for a lossless crop.
   const inlineImgBox = await page.locator(".rich-document img").first().boundingBox();
   assert.ok(inlineImgBox);
+  // A cut puts the tool down once it is stored; pressing before that would put it down by hand.
+  await expect(tray.locator('[data-glass-tool="cutout"]')).toHaveAttribute("aria-pressed", "false", { timeout: 10_000 });
   await tray.locator('[data-glass-tool="cutout"]').click();
   await page.locator('[data-cutout-mode="rect"]').click();
   await page.mouse.move(inlineImgBox.x + inlineImgBox.width * 0.3, inlineImgBox.y + inlineImgBox.height * 0.2);

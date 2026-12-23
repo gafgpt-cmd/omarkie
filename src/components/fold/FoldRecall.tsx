@@ -137,9 +137,9 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
           <button type="button" disabled={voice.phase !== "idle"} onClick={() => submit("")}>{t("I don’t know")}</button>
           <button type="button" aria-label={t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
             aria-disabled={!voice.ready || voice.phase === "starting" || voice.phase === "transcribing" || undefined}
-            aria-description={voice.ready ? undefined : t("Set OMARKIE_STT to use voice.")}
-            title={voice.ready ? t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer") : `${t("Speak your answer")}: ${t("Set OMARKIE_STT to use voice.")}`}
-            onClick={() => { if (voice.ready) void voice.toggle(); else setError(t("Set OMARKIE_STT to use voice.")); }}>
+            aria-description={voice.ready ? undefined : t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")}
+            title={voice.ready ? t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer") : `${t("Speak your answer")}: ${t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")}`}
+            onClick={() => { if (voice.ready) void voice.toggle(); else setError(t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.")); }}>
             {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
           </button>
           {voice.status && <span role="status">{voice.status}</span>}

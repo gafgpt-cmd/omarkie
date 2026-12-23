@@ -81,8 +81,16 @@ export function localStudyUp(markdown, options = {}) {
     if (sentence.length < 12) continue;
     const heading = block.headings.at(-1)?.replace(/[[\]|#^]+/g, " ").replace(/\s+/g, " ").trim();
     pieces.push({ type: "takeaway", fields: { kind: "card", card: "fold", title: "", question: sentence.slice(0, 2000), answer: plain(block.text).slice(0, 2000),
-      stop: "takeaway", ...(note && heading ? { link: `[[${note}#${heading}]]` } : {}), anchor: anchorOf(block), x: 0, y: 0, w: 300, folded: false } });
+      stop: "takeaway", ...(note && heading ? { link: `[[${note}#${heading}]]` } : {}), anchor: anchorOf(block), x: 0, y: 0, w: 300, folded: true } });
   }
+
+  // Proposed stickies share one column beside the text, stacked in 120px rows per paragraph so none covers another.
+  const stack = new Map();
+  const nextRow = (line, rows) => {
+    const row = stack.get(line) ?? 0;
+    stack.set(line, row + rows);
+    return 120 * row;
+  };
 
   // Never-do list: every rule the note states as a prohibition, word for word, gathered on one sticky by the first.
   const rules = [];
@@ -90,7 +98,7 @@ export function localStudyUp(markdown, options = {}) {
     if (rules.length < limits.traps && sentence.length <= 320 && neverRe.test(sentence) && !softRe.test(sentence) && !rules.some(rule => rule.text === sentence)) rules.push({ text: sentence, block });
   }
   if (rules.length >= 2) {
-    pieces.push({ type: "traps", fields: { kind: "sticky", text: `${labels.traps}\n${rules.map(rule => `- ${rule.text}`).join("\n")}`.slice(0, 4000), color: "rose", anchor: anchorOf(rules[0].block), x: 800, y: 0, w: 260, h: 200, folded: false } });
+    pieces.push({ type: "traps", fields: { kind: "sticky", text: `${labels.traps}\n${rules.map(rule => `- ${rule.text}`).join("\n")}`.slice(0, 4000), color: "rose", anchor: anchorOf(rules[0].block), x: 560, y: nextRow(rules[0].block.line, 2), w: 260, h: 200, folded: false } });
   }
 
   // Heading tree: one sticky at the top with the note's outline.
@@ -101,12 +109,11 @@ export function localStudyUp(markdown, options = {}) {
   }
   if (tree.length >= 2 && prose[0]) {
     const lines = tree.slice(0, 30).map(item => `${"  ".repeat(Math.max(0, item.depth - 1))}- ${item.text}`);
-    pieces.push({ type: "outline", fields: { kind: "sticky", text: `${labels.outline}\n${lines.join("\n")}`.slice(0, 4000), color: "blue", anchor: anchorOf(prose[0]), x: 560, y: 0, w: 220, h: 168, folded: false } });
+    pieces.push({ type: "outline", fields: { kind: "sticky", text: `${labels.outline}\n${lines.join("\n")}`.slice(0, 4000), color: "blue", anchor: anchorOf(prose[0]), x: 560, y: nextRow(prose[0].line, 2), w: 220, h: 168, folded: false } });
   }
 
   // Gaps: bold terms and acronyms the note uses but never defines, pinned at first use.
-  const texts = blocks.map(block => plain(block.raw)), asked = new Set(), stack = new Map();
-  if (pieces.some(piece => piece.type === "outline")) stack.set(prose[0].line, 2);
+  const texts = blocks.map(block => plain(block.raw)), asked = new Set();
   for (const block of prose) {
     const terms = boldTerms(block.text, 40).concat([...plain(block.text).matchAll(acronymRe)].map(match => match[0]).filter(term => !/^[IVXL]+$/.test(term)));
     for (const term of terms) {
@@ -114,9 +121,7 @@ export function localStudyUp(markdown, options = {}) {
       const key = term.toLowerCase();
       if (asked.has(key) || defined(term, texts)) continue;
       asked.add(key);
-      const row = stack.get(block.line) ?? 0;
-      stack.set(block.line, row + 1);
-      pieces.push({ type: "gap", fields: { kind: "sticky", text: fill(labels.gap, { term }), color: "rose", gap: term.slice(0, 120), anchor: anchorOf(block), x: 560, y: 120 * row, w: 200, h: 110, folded: false } });
+      pieces.push({ type: "gap", fields: { kind: "sticky", text: fill(labels.gap, { term }), color: "rose", gap: term.slice(0, 120), anchor: anchorOf(block), x: 560, y: nextRow(block.line, 1), w: 200, h: 110, folded: false } });
     }
   }
   return pieces;

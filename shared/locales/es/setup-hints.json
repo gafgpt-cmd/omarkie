@@ -1,4 +1,3 @@
 {
-  "Set OMARKIE_OCR to read ink.": "Configura OMARKIE_OCR para leer la tinta.",
   "Set the Payload base URL and model above, and allow a remote endpoint.": "Indica arriba la URL base y el modelo del resumen IA, y autoriza un servidor remoto."
 }

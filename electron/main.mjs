@@ -270,6 +270,7 @@ async function fileOperationNow(operation) {
       const { followRename } = await import("./canvas-store.mjs");
       await followRename(folder, change.fromPath, change.toPath, folder === store.folder ? await canvasHome() : undefined).catch(error => console.error(`Omarkie could not move the boards: ${error.message}`));
     }
+    if (change.fromPath) await glassRuntime.sync?.moved(change.fromPath, change.toPath).catch(error => debugLog("glass move", error.message));
     if (movedDeck) markDeck();
     await prepareOperation("commit", change); return change;
   } finally {
@@ -462,7 +463,8 @@ async function syncGlassNow(folder) {
     service.subscribe(status => window?.webContents.send("glass:storage", status));
     let sync = null;
     try {
-      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), only: () => store.pinned });
+      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), only: () => store.pinned,
+        onMoved: paths => { for (const note of paths) window?.webContents.send("glass:changed", { note, action: "move" }); } });
       service.sync = sync;
       glassRuntime.sync = sync;
       await sync.start();

@@ -87,7 +87,7 @@ export default function GlassLabelView({ label, box, hidden, revealed, exam, edi
               onClick={event => { event.stopPropagation(); onGrade("again"); }}>✗</button>
           </>}
           <button type="button" data-label-delete={label.id} aria-label={t("Delete label")} title={t("Delete label")}
-            onClick={event => { event.stopPropagation(); onDelete(); }}>⌫</button>
+            onClick={event => { event.stopPropagation(); onDelete(); }}>×</button>
         </span>
       </span>)}
   </div>;

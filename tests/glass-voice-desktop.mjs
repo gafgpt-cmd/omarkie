@@ -322,7 +322,7 @@ try {
   await glass(barePage);
   const tray = trayOf(barePage);
   await expect(tray).toBeVisible();
-  const setup = "Set OMARKIE_STT to use voice.";
+  const setup = "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.";
   for (const id of ["voice", "memo", "lecture"]) {
     const button = tray.locator(`[data-glass-tool="${id}"]`);
     await expect(button).toBeVisible();
