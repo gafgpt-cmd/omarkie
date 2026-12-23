@@ -5,24 +5,13 @@ import type { GlassPlacement } from "../glass/anchor-map";
 import { glassAsset } from "../glass/glass-assets";
 import { clipDefaults, extraPageDefaults, validSheetStrokes, type SheetStroke } from "../../shared/glass-clips.mjs";
 import type { ClipPage, Cutout, ExtraPage } from "../glass/clip-model";
+import { heldText, holdText, OverLimit } from "./GlassHeld";
 
 interface Place { x: number; y: number; width: number; height: number }
 
 const clipPathOf = (lasso: Cutout["lasso"]) => lasso?.length
   ? `polygon(${lasso.map(([x, y]) => `${x}% ${y}%`).join(", ")})`
   : undefined;
-
-// Text past the store's limit is never cut or thrown away: it waits here, across folds and restarts, until it fits.
-const heldKey = (id: string) => `omarkie-glass-unsaved-${id}`;
-function heldText(id: string) {
-  try { return localStorage.getItem(heldKey(id)); } catch { return null; }
-}
-function holdText(id: string, value: string | null) {
-  try {
-    if (value === null) localStorage.removeItem(heldKey(id));
-    else localStorage.setItem(heldKey(id), value);
-  } catch { /* storage refused: the page still holds it while it is open */ }
-}
 
 // Ink lives in 0-1000 sheet units, so a resized page keeps the drawing.
 function SheetInk({ strokes, color, size, active, onChange, onFull, label }: {
@@ -111,8 +100,7 @@ function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onTex
     <textarea className="glass-sheet-text" data-sheet-text={id} aria-label={textLabel} value={draft}
       placeholder={placeholder} spellCheck onChange={event => setDraft(event.target.value)} onBlur={flush}
       onPointerDown={event => ink && event.stopPropagation()} />
-    {draft.length > limit && <p className="glass-sheet-over" role="alert">{t("Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.",
-      { size: draft.length.toLocaleString(), limit: limit.toLocaleString() })}</p>}
+    <OverLimit text={draft} limit={limit} />
     <SheetInk strokes={strokes} color={color} size={size} active={ink} onChange={onStrokes} onFull={onInkFull} label={textLabel} />
     {note && <span className="glass-sheet-note-path" data-sheet-saved={note}>{note}</span>}
     <button type="button" className="glass-sheet-ink-toggle" data-sheet-ink-toggle={id} aria-pressed={ink}

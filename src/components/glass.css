@@ -1120,6 +1120,11 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 .glass-sheet-text:has(~ .glass-sheet-over) { height: calc(100% - 78px); }
 .glass-sheet-over { position: absolute; z-index: 1; left: 8px; right: 30px; bottom: 4px; max-height: 66px; margin: 0; overflow-y: auto; color: var(--error, #b3261e); font: 11px/1.3 var(--interface-font, system-ui, sans-serif); }
 .glass-sheet-over ~ .glass-sheet-note-path { display: none; }
+:is(.glass-note, .glass-card-new, .glass-card-head, .glass-palette, .glass-layers) .glass-sheet-over { position: static; flex: none; max-height: 48px; margin: 2px 8px; padding: 2px 4px; border-radius: 4px; background: var(--paper, #fff); }
+.glass-card-head:has(.glass-sheet-over) { flex-wrap: wrap; }
+.glass-card-head .glass-sheet-over { order: 1; width: 100%; }
+.glass-layers .glass-layer-row .glass-sheet-over { grid-column: 1 / -1; }
+.glass-label .glass-sheet-over { left: 20px; right: auto; bottom: auto; top: 14px; width: 220px; background: var(--paper, #fff); padding: 2px 4px; }
 .glass-sheet-grip { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, color-mix(in srgb, var(--ink, #333) 18%, transparent) 55% 62%, transparent 62% 72%, color-mix(in srgb, var(--ink, #333) 18%, transparent) 72%); }
 .glass-sheet-grip-bottom { right: 14px; width: 18px; height: 8px; cursor: ns-resize; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink, #333) 22%, transparent) 0 2px, transparent 2px 4px); }
 

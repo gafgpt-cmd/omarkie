@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect
 import { createPortal } from "react-dom";
 import interact from "interactjs";
 import { ArrowDownToLine, ArrowUpRight, AudioLines, BookOpenCheck, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, Magnet, MessageCircle, MessageSquarePlus, Mic, MonitorUp, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Video, Wand2 } from "lucide-react";
-import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
+import { labelDefaults, magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import { youtubeId } from "../../shared/youtube.mjs";
 import type { PageElement } from "../../shared/element-model.mjs";
@@ -50,6 +50,7 @@ import { labelCue, labelFieldsOf, labelFromMagnet, labelPoint, newLabelId, type 
 import type { SrsGrade, StudyState } from "../glass/srs-model";
 import GlassImageFrame from "./GlassImage";
 import { ClipView, CutoutView, ExtraPageView } from "./GlassClippings";
+import { heldText, holdText, OverLimit, useHeld } from "./GlassHeld";
 import { PinView } from "./GlassPins";
 import { pinGeometry, type PinGeometry } from "../glass/pin-model";
 import {
@@ -348,16 +349,17 @@ function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, 
   onText(text: string): void; onFold(folded: boolean): void; onColor(color: StickyNote["color"]): void; onDelete(): void;
   onMerge(): void; onJump?(): void; onBoard?(): void; onNudge(dx: number, dy: number): void; onLayer(layer: string): void;
 }) {
-  const [draft, setDraft] = useState(note.text);
-  const committed = useRef(note.text), latest = useRef(note.text), text = useRef<HTMLTextAreaElement>(null);
+  const [draft, setDraft] = useState(() => heldText(note.id) ?? note.text);
+  const committed = useRef(note.text), latest = useRef(draft), text = useRef<HTMLTextAreaElement>(null);
   const writeText = useRef(onText);
   useLayoutEffect(() => { writeText.current = onText; latest.current = draft; }, [onText, draft]);
   const flush = useCallback(() => {
-    if (latest.current === committed.current) return;
+    if (latest.current === committed.current || latest.current.length > stickyDefaults.textLimit) return;
     committed.current = latest.current;
     writeText.current(latest.current);
   }, []);
   useEffect(() => flush, [flush]);
+  useEffect(() => { holdText(note.id, draft.length > stickyDefaults.textLimit ? draft : null); }, [note.id, draft]);
   useEffect(() => {
     if (draft === committed.current) return;
     const timer = setTimeout(flush, 400);
@@ -388,9 +390,10 @@ function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, 
     {note.folded ? <button type="button" className="glass-note-dot" aria-label={t("Unfold note")} title={t("Unfold note")} onClick={() => onFold(false)} /> : <>
       <span className="glass-note-head" aria-hidden="true" />
       <span className="glass-note-mark" aria-hidden="true" />
-      <textarea ref={text} className="glass-note-text" aria-label={t("Sticky note text")} value={draft} maxLength={stickyDefaults.textLimit} placeholder={t("Write a note")}
+      <textarea ref={text} className="glass-note-text" aria-label={t("Sticky note text")} value={draft} placeholder={t("Write a note")}
         onChange={event => setDraft(event.target.value)} onBlur={flush} onFocus={() => onEdit(true)}
         onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); } }} />
+      <OverLimit text={draft} limit={stickyDefaults.textLimit} />
       <div className="glass-note-tools" role="group" aria-label={t("Sticky note")}>
         {stickyColors.map(colour => <button type="button" key={colour} className="glass-note-colour" data-colour={colour}
           aria-label={t("{{color}} note", { color: t(colour) })} aria-pressed={note.color === colour} onClick={() => onColor(colour)} />)}
@@ -569,7 +572,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const [traceColor, setTraceColor] = useState(inkDefaults("pen").color);
   const [traceSize, setTraceSize] = useState(inkDefaults("pen").size);
   const [labelMode, setLabelMode] = useState(false);
-  const [labelText, setLabelText] = useState("");
+  const [labelText, setLabelText] = useHeld("sheet-label", labelDefaults.textLimit);
   const [measureMode, setMeasureMode] = useState<MeasureMode | undefined>();
   const [calibration, setCalibration] = useState<{ image: string; line: [Point2, Point2]; frame: [number, number] } | undefined>();
   const [compareOpen, setCompareOpen] = useState(false);
@@ -1848,6 +1851,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         id: newStickyId(), text: request.text.slice(0, stickyDefaults.textLimit), color: stickyColors[0], anchor: anchorOf(block),
         x: 24, y: 0, w: stickyDefaults.w, h: stickyDefaults.h, folded: false, board: { file: request.board, card: request.card },
       };
+      if (request.text.length > stickyDefaults.textLimit) holdText(stickie.id, request.text);
       setMagnets(current => [...current, stickie]);
       setSelected(stickie.id);
       setNotice("Pinned to the note. Undo takes it off.");
@@ -3675,7 +3679,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         sheets: image.sheets, activeSheet: image.activeSheet,
         traces: traces.filter(trace => trace.image === image.id), labels: sheetLabels.filter(label => label.image === image.id),
         measures: measures.filter(measure => measure.image === image.id), scale: image.scale,
-        sheetsOpen: !!sheetsOpen[image.id], tracing: tool === "trace", traceTool, traceColor, traceSize, labelMode, labelText: labelText.trim() || t("Label"),
+        sheetsOpen: !!sheetsOpen[image.id], tracing: tool === "trace", traceTool, traceColor, traceSize, labelMode, labelText: (labelText.length <= labelDefaults.textLimit && labelText.trim()) || t("Label"),
         measuring: tool === "measure" ? measureMode ?? null : null,
         onActiveSheet: id => patchImage(image.id, { activeSheet: id }, true),
         onTrace: fields => addTrace(fields), onLabel: fields => addSheetLabel(fields),
@@ -4196,9 +4200,10 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       <span className="glass-tray-rule" aria-hidden="true" />
       <button type="button" data-trace-label-mode aria-pressed={labelMode} title={t("Click the picture to pin a label")}
         onClick={() => setLabelMode(current => !current)}>{t("Label")}</button>
-      <input className="glass-label-input" data-trace-label-text aria-label={t("Sheet label text")} placeholder={t("Label")} value={labelText} maxLength={200}
+      <input className="glass-label-input" data-trace-label-text aria-label={t("Sheet label text")} placeholder={t("Label")} value={labelText}
         onChange={event => setLabelText(event.target.value)} />
     </div>
+    <OverLimit text={labelText} limit={labelDefaults.textLimit} />
     <div className="glass-palette-row">
       {inkColors[traceTool].map(colour => <button type="button" key={colour} className="glass-palette-colour" data-trace-colour={colour}
         aria-label={t("Tracing ink {{color}}", { color: t(inkColourNames[colour]) })} title={t(inkColourNames[colour])} aria-pressed={traceColor === colour} style={{ background: colour }} onClick={() => setTraceColor(colour)} />)}

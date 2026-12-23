@@ -1,6 +1,8 @@
 import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import type { GlassLabel } from "../glass/label-model";
+import { labelDefaults } from "../../shared/glass-labels.mjs";
+import { heldText, holdText, OverLimit } from "./GlassHeld";
 
 // One image label: pin, leader line, text. Hidden means the pin stays and the text is the answer.
 export default function GlassLabelView({ label, box, hidden, revealed, exam, editing, selected, onSelect, onReveal, onEdit, onText, onMove, onMark, onGrade, onDelete }: {
@@ -10,8 +12,15 @@ export default function GlassLabelView({ label, box, hidden, revealed, exam, edi
   onMove(dx: number, dy: number): void; onMark(marked: boolean): void;
   onGrade(grade: "good" | "again"): void; onDelete(): void;
 }) {
-  const [draft, setDraft] = useState<string>();
-  if (!editing && draft !== undefined) setDraft(undefined);
+  const held = `label-${label.id}`;
+  const [draft, setDraft] = useState<string | undefined>(() => heldText(held) ?? undefined);
+  // A name too long to save keeps its field open until it fits or Escape drops it.
+  const over = (draft?.length ?? 0) > labelDefaults.textLimit;
+  // Stays open after it fits again, or the shortened name would be dropped before it is saved.
+  const [kept, setKept] = useState(() => draft !== undefined);
+  if (over && !kept) setKept(true);
+  if (!editing && !kept && draft !== undefined) setDraft(undefined);
+  useEffect(() => { holdText(held, over ? draft! : null); }, [held, over, draft]);
   const drag = useRef<{ x: number; y: number; dx: number; dy: number; moved: boolean } | undefined>(undefined);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (editing) { input.current?.focus(); input.current?.select(); } }, [editing]);
@@ -20,6 +29,8 @@ export default function GlassLabelView({ label, box, hidden, revealed, exam, edi
   const textShown = !hidden || revealed;
   const commit = () => {
     const text = (draft ?? label.text).trim();
+    if (over) return;
+    setKept(false);
     if (!text) { onDelete(); return; }
     if (text !== label.text) onText(text);
     onEdit(false);
@@ -59,13 +70,14 @@ export default function GlassLabelView({ label, box, hidden, revealed, exam, edi
       onClick={event => { event.stopPropagation(); if (!textShown) onReveal(); }}>
       {textShown ? "" : "?"}
     </button>
-    {textShown && (editing
-      ? <input ref={input} className="glass-label-input" data-label-input={label.id} aria-label={t("Label text")} value={draft ?? label.text}
-          maxLength={240} onChange={event => setDraft(event.target.value)} onBlur={commit}
+    {textShown && (editing || kept
+      ? <><input ref={input} className="glass-label-input" data-label-input={label.id} aria-label={t("Label text")} value={draft ?? label.text}
+          onChange={event => setDraft(event.target.value)} onBlur={commit}
           onKeyDown={event => {
             if (event.key === "Enter") { event.preventDefault(); commit(); }
-            else if (event.key === "Escape") { event.preventDefault(); setDraft(undefined); onEdit(false); }
+            else if (event.key === "Escape") { event.preventDefault(); setDraft(undefined); setKept(false); onEdit(false); }
           }} />
+        <OverLimit text={draft ?? ""} limit={labelDefaults.textLimit} /></>
       : <span className="glass-label-text" data-label-text={label.id}
           style={{ left: `${label.dx}px`, top: `${label.dy}px`, transform: label.dx < 0 ? "translateX(-100%)" : undefined }}
           title={t("Drag to move; double-click to edit")}

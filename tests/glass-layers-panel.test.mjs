@@ -365,3 +365,29 @@ test("the compact chips keep the eye, lock and opacity", async t => {
   await turns();
   assert.deepEqual(panel.layerWrites().at(-1), { note, vault, action: "layer", layer: "ink", locked: true });
 });
+
+test("a layer name over the limit is never cut: it stays with the reason, comes back after a reload and saves once shortened", async t => {
+  const long = "Upper limb ".repeat(8).trim();
+  const { createRoot } = await import("react-dom/client");
+  const first = await mount(t);
+  click(first.pick("[data-layer-new]"));
+  await turns(2);
+  type(first.pick(".glass-layer-new input"), long);
+  key(first.pick(".glass-layer-new input"), { key: "Enter" });
+  await turns(20);
+  assert.equal(first.layerWrites().length, 0, "nothing is written cut");
+  assert.equal(first.pick(".glass-layer-new input").value, long);
+  assert.match(first.pick(".glass-layer-new [role=alert]").textContent, /Too long to save/);
+
+  const reloaded = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(reloaded);
+  t.after(async () => { root.unmount(); reloaded.remove(); window.localStorage.clear(); await turns(4); });
+  root.render(createElement(GlassLayers, { note, vault, glassOn: true, saved: true, compact: false, studyCounts: {}, onNotice() {} }));
+  await turns();
+  const input = reloaded.querySelector(".glass-layer-new input");
+  assert.equal(input?.value, long);
+  type(input, "Upper limb");
+  key(input, { key: "Enter" });
+  await turns(20);
+  assert.equal(first.layerWrites().at(-1).name, "Upper limb");
+});
