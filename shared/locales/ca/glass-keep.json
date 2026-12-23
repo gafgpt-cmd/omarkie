@@ -15,5 +15,8 @@
   "{{count}} magnets off screen_other": "{{count}} marques fora de pantalla",
   "{{count}} magnets off screen; open the list_one": "{{count}} marca fora de pantalla; obre la llista",
   "{{count}} magnets off screen; open the list_many": "{{count}} marques fora de pantalla; obre la llista",
-  "{{count}} magnets off screen; open the list_other": "{{count}} marques fora de pantalla; obre la llista"
+  "{{count}} magnets off screen; open the list_other": "{{count}} marques fora de pantalla; obre la llista",
+  "No picture is arriving. Recording sound only.": "No arriba cap imatge. Només s'enregistra el so.",
+  "Saved {{note}} with sound only: no picture arrived.": "S'ha desat {{note}} només amb so: no ha arribat cap imatge.",
+  "Saved {{note}} with the words only: no recording could be kept.": "S'ha desat {{note}} només amb el text: no s'ha pogut conservar l'enregistrament."
 }

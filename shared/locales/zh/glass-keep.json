@@ -9,5 +9,8 @@
   "Hide": "隐藏",
   "{{count}} off screen_other": "{{count}} 个在屏幕外",
   "{{count}} magnets off screen_other": "{{count}} 个标记在屏幕外",
-  "{{count}} magnets off screen; open the list_other": "{{count}} 个标记在屏幕外；打开列表"
+  "{{count}} magnets off screen; open the list_other": "{{count}} 个标记在屏幕外；打开列表",
+  "No picture is arriving. Recording sound only.": "没有画面传入。仅录制声音。",
+  "Saved {{note}} with sound only: no picture arrived.": "已保存 {{note}}，仅含声音：没有收到画面。",
+  "Saved {{note}} with the words only: no recording could be kept.": "已保存 {{note}}，仅含文字：录音无法保留。"
 }

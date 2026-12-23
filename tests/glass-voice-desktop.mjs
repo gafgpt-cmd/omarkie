@@ -305,6 +305,27 @@ try {
     await page.locator("[data-glass-redo]").click();
     await expect(timelines).toHaveCount(cards + 1);
   }
+  // A share that delivers no picture (a canvas nothing is drawn on) is said while recording, and the sound is kept.
+  {
+    const before = await noteList(), cards = await timelines.count();
+    await page.evaluate(() => {
+      const media = navigator.mediaDevices, real = media.getDisplayMedia;
+      media.getDisplayMedia = () => { media.getDisplayMedia = real; return Promise.resolve(document.createElement("canvas").captureStream()); };
+    });
+    await page.locator("[data-glass-media]").click();
+    await page.locator('[data-glass-media-menu] [data-glass-tool="lecture-screen"]').click();
+    await clickBlock(page, first);
+    await expect(page.locator(".voice-pill-warning")).toHaveText("No picture is arriving. Recording sound only.", { timeout: 20_000 });
+    await page.locator('[data-voice-stop="save"]').click();
+    await expect(page.locator(".glass-notice")).toContainText("with sound only: no picture arrived", { timeout: 20_000 });
+    await expect.poll(noteList, { timeout: 15_000 }).toHaveLength(before.length + 1);
+    const made = path.join(vault, String((await noteList()).find(name => !before.includes(name))));
+    const title = path.basename(made, ".md"), audio = path.join(path.dirname(made), `${title}.m4a`);
+    assert.ok((await readFile(made, "utf8")).includes(`![[${title}.m4a]]`), "the lecture embeds its sound");
+    assert.ok((await stat(audio)).size > 0, "the sound sits beside the note");
+    assert.equal(await streamBytes(), 0);
+    await expect(timelines).toHaveCount(cards + 1);
+  }
   // Escape during a camera lecture throws the recording away: no note, no video, no part file left behind.
   {
     const before = await noteList();

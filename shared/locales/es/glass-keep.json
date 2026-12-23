@@ -15,5 +15,8 @@
   "{{count}} magnets off screen_other": "{{count}} marcas fuera de pantalla",
   "{{count}} magnets off screen; open the list_one": "{{count}} marca fuera de pantalla; abrir la lista",
   "{{count}} magnets off screen; open the list_many": "{{count}} marcas fuera de pantalla; abrir la lista",
-  "{{count}} magnets off screen; open the list_other": "{{count}} marcas fuera de pantalla; abrir la lista"
+  "{{count}} magnets off screen; open the list_other": "{{count}} marcas fuera de pantalla; abrir la lista",
+  "No picture is arriving. Recording sound only.": "No llega imagen. Solo se graba el sonido.",
+  "Saved {{note}} with sound only: no picture arrived.": "Guardado {{note}} solo con sonido: no llegó imagen.",
+  "Saved {{note}} with the words only: no recording could be kept.": "Guardado {{note}} solo con el texto: no se pudo conservar la grabación."
 }

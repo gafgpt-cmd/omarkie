@@ -156,6 +156,7 @@ interface VoiceRun {
   segments: { startMs: number; endMs: number; text: string }[];
   marks: { atMs: number; label?: string }[];
   pending: number;
+  noPicture?: boolean;
   elapsed?: number;
 }
 interface MergePreview {
@@ -1893,7 +1894,10 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const next: VoiceRun = { id: crypto.randomUUID(), mode, phase: "recording", block,
       offset: offsetOf(block, point, rtlNow()), segments: [], marks: [], pending: 0 };
     const kind = lectureKind;
-    const capture = mode === "lecture" ? new LectureRecorder(utterance => queueUtterance(next.id, utterance), kind) : new VoiceRecorder();
+    const capture = mode === "lecture" ? new LectureRecorder(utterance => queueUtterance(next.id, utterance), kind, () => {
+      const current = runRef.current;
+      if (current?.id === next.id) setVoiceRun({ ...current, noPicture: true });
+    }) : new VoiceRecorder();
     voiceStarting.current = true;
     try { await capture.start(); }
     catch (failure) { capture.cancel(); if (alive.current) setNotice((failure as Error).message); return; }
@@ -1990,7 +1994,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     capture.recorder.drop();
     if (runRef.current?.id !== current.id) return;
     setVoiceRun(undefined); leaveVoiceTool();
-    setNotice(value?.note ? t("Saved {{note}}", { note: String(value.note) }) : t("The lecture was not saved."));
+    const saved = !audio ? "Saved {{note}} with the words only: no recording could be kept."
+      : capture.recorder.soundOnly ? "Saved {{note}} with sound only: no picture arrived." : "Saved {{note}}";
+    setNotice(value?.note ? t(saved, { note: String(value.note) }) : t("The lecture was not saved."));
     // OM-164: the recording also lands as a Timeline at the paragraph it started on, its sections read from the new note
     // saved beside this one.
     if (!value?.audio || !documentId) return;
@@ -1998,7 +2004,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const found = await mediaCues(src);
     // The same paragraph by element, not by line: lines above it may have moved while recording.
     const block = blocks.current.find(item => !!item.element && item.element === done.block.element) ?? done.block;
-    await addTimeline({ src, title: String(value.title ?? "Lecture"), media: capture.kind === "audio" ? "audio" : "video", duration: 0,
+    await addTimeline({ src, title: String(value.title ?? "Lecture"), media: capture.kind === "audio" || capture.recorder.soundOnly ? "audio" : "video", duration: 0,
       transcript: found?.transcript ?? [], sections: found?.sections ?? [] }, block);
   }
 
@@ -4224,6 +4230,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <Mic size={13} aria-hidden="true" />
     <span className="voice-pill-state">{t(run.phase === "recording" ? run.mode === "memo" ? "Memo" : run.mode === "lecture" ? "Lecture" : "Dictation" : run.phase === "saving" ? "Saving" : "Transcribing")}</span>
     {run.phase === "recording" && <time data-voice-clock>{timestampLabel(run.elapsed ?? 0)}</time>}
+    {run.noPicture && <span className="voice-pill-warning" role="alert">{t("No picture is arriving. Recording sound only.")}</span>}
     {run.mode === "lecture" && run.pending > 0 && <span className="voice-pill-pending" data-voice-pending={run.pending}
       title={t("Sentences still being transcribed")}>{run.pending}</span>}
     {run.mode === "lecture" && run.phase === "recording" && <button type="button" data-voice-mark onClick={markMoment}>{t("Mark")}{run.marks.length ? ` (${run.marks.length})` : ""}</button>}

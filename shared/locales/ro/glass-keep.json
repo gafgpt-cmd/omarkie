@@ -15,5 +15,8 @@
   "{{count}} magnets off screen_other": "{{count}} de marcaje în afara ecranului",
   "{{count}} magnets off screen; open the list_one": "{{count}} marcaj în afara ecranului; deschide lista",
   "{{count}} magnets off screen; open the list_few": "{{count}} marcaje în afara ecranului; deschide lista",
-  "{{count}} magnets off screen; open the list_other": "{{count}} de marcaje în afara ecranului; deschide lista"
+  "{{count}} magnets off screen; open the list_other": "{{count}} de marcaje în afara ecranului; deschide lista",
+  "No picture is arriving. Recording sound only.": "Nu sosește nicio imagine. Se înregistrează doar sunetul.",
+  "Saved {{note}} with sound only: no picture arrived.": "{{note}} salvat doar cu sunet: nu a sosit nicio imagine.",
+  "Saved {{note}} with the words only: no recording could be kept.": "{{note}} salvat doar cu textul: înregistrarea nu a putut fi păstrată."
 }
