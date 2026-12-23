@@ -37,7 +37,8 @@ export default defineConfig({
   metadata: { purpose: proofOnly ? "measurement-only; no visual-regression pass" : "visual-regression", canonicalRuntime: "tests/visual-runtime.json" },
   snapshotPathTemplate: `${references}/{projectName}/{arg}{ext}`,
   updateSnapshots: updating ? "all" : "none",
-  fullyParallel: false,
+  // Playwright shards whole serial groups; with one approved variant that is one group, so shard 1 ran every flow. Flows are independent launches, and workers: 1 keeps them sequential inside a shard.
+  fullyParallel: true,
   workers: 1,
   retries: 0,
   forbidOnly: true,
