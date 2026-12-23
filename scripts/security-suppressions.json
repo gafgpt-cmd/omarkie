@@ -2,10 +2,6 @@
   "electron/anki-format.mjs": {
     "semgrep.partial-parsing": 1
   },
-  "package-lock.json": {
-    "npm.advisory.1253785": 1,
-    "npm.audit.transitive": 11
-  },
   "shared/fold-units.mjs": {
     "semgrep.partial-parsing": 1
   },

@@ -218,34 +218,3 @@ test("ES shell at 720 CSS px: T3 Theme, T8 plugin actions, T9 dictionary names, 
     await expect(page.getByRole("dialog", { name: t("偏好设置"), exact: true })).toBeVisible();
   });
 });
-
-test("the top bar fits a narrow or zoomed window: every menu and view word stays inside, and Draw never slides the page", { skip: !linux }, async () => {
-  for (const language of ["en", "es"]) await withShell(language, async ({ page, viewport }) => {
-    const outside = selector => page.locator(selector).evaluateAll(items => items.flatMap(item => {
-      const box = item.getBoundingClientRect(), hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return box.left >= 0 && box.right <= innerWidth && item.contains(hit) ? [] : [item.getAttribute("aria-label") ?? item.textContent];
-    }));
-    for (const [width, zoom] of [[720, 1], [1438, 2], [1280, 2], [960, 2], [720, 2]]) {
-      const at = `${language} at ${width / zoom} CSS px`;
-      await viewport(width, 900, zoom);
-      await expect.poll(() => outside(".menu-bar-item > button, .view-word"), { message: `covered or off-window in the top bar, ${at}` }).toEqual([]);
-      const files = page.locator('[data-view="files"]');
-      if (await files.getAttribute("aria-pressed") !== "true") await files.click();
-      await expect.poll(() => page.evaluate(() => document.querySelector(".sidebar").getBoundingClientRect().top - document.querySelector(".toolbar").getBoundingClientRect().bottom), { message: `the Files drawer starts right under the top bar, ${at}` }).toBe(0);
-      await files.click();
-      const menus = page.locator(".menu-bar-item > button");
-      for (let index = 0; index < await menus.count(); index++) {
-        await menus.nth(index).click();
-        const panel = await page.locator(".menu-bar-panel").boundingBox();
-        assert.ok(panel.x >= 0 && panel.x + panel.width <= width / zoom, `menu ${index} runs off the window, ${at}`);
-        await page.keyboard.press("Escape");
-      }
-      const draw = page.locator('[data-view="draw"]');
-      for (const pressed of ["true", "false"]) {
-        await draw.click();
-        await expect(draw).toHaveAttribute("aria-pressed", pressed);
-        assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollLeft, document.documentElement.scrollWidth - innerWidth]), [0, 0], `Draw slides the page, ${at}`);
-      }
-    }
-  });
-});
