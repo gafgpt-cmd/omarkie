@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld("desktop", {
   saveScratchDrafts: value => ipcRenderer.sendSync("app:scratch-drafts", value),
   loadSettings: () => ipcRenderer.sendSync("app:settings"),
   saveSettings: value => ipcRenderer.sendSync("app:settings", value),
+  loadKept: () => ipcRenderer.sendSync("app:kept"),
+  saveKept: value => ipcRenderer.send("app:kept", value),
   payloadRequest: request => call("payloadRequest", request),
   payloadKey: (baseUrl, value) => call("payloadKey", baseUrl, value),
   readResource: (address, project) => call("readResource", address, project),

@@ -7,5 +7,6 @@
   "Plus {{count}} scheduled cards from Incremental reading or Recall._other": "另有来自渐进式阅读或回忆的 {{count}} 张已排期卡片。",
   "{{count}} cards · {{days}}d": "{{count}} 张卡 · {{days}}天",
   "{{count}} cards · {{days}}d_other": "{{count}} 张卡 · {{days}}天",
-  "Open Review": "打开复习"
+  "Open Review": "打开复习",
+  "A note holds at most {{limit}} cards; this one has {{total}}. Untick or delete some first.": "每篇笔记最多 {{limit}} 张卡片；本笔记已有 {{total}} 张。请先取消勾选或删除一些。"
 }

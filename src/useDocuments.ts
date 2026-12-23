@@ -5,6 +5,7 @@ import { host } from "./host";
 import { getSetting, setSetting } from "./settings";
 import { newNote } from "../shared/new-note.mjs";
 import { t } from "./i18n";
+import { moveKept } from "./kept-drafts";
 import type { ConflictRequest, DocumentRecord, FileEntry, FolderResult, PathChange, RecentEntry, FileOperation } from "./types";
 // File operations name native paths: Windows separates them with "\", and only POSIX starts an absolute path with "/".
 const separator = (path: string) => path.startsWith("/") ? "/" : "\\";
@@ -33,6 +34,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const closed = useRef<{ id: string; name: string }[]>([]);
   // The ref moves now, not at the next render: the disk check reads it between a save and that render.
   const update = (id: string, patch: Partial<DocumentRecord>) => {
+    // A first save names the note: its unfinished text moves from the id to the path. Save As leaves it with the original.
+    if (patch.path && current.current.documents.some(record => record.id === id && !record.path)) moveKept(id, patch.path);
     current.current = { ...current.current, documents: current.current.documents.map(record => record.id === id ? { ...record, ...patch } : record) };
     setDocuments((records) => {
       const next = records.map(record => record.id === id ? { ...record, ...patch } : record);
@@ -369,6 +372,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       }
     }
     if (phase === "commit") {
+      if (change.fromPath && change.toPath) moveKept(change.fromPath, change.toPath);
       const records = current.current.documents.filter(record => !change.removedPath || !record.path || !inside(change.removedPath, record.path)).map(record => {
         if (change.fromPath && change.toPath && record.path && inside(change.fromPath, record.path)) {
           const path = change.toPath + record.path.slice(change.fromPath.length); return { ...record, path, name: path.slice(path.lastIndexOf(separator(path)) + 1) };

@@ -90,12 +90,13 @@ function watchRowExtras(changed: () => void) {
 // A level with a few words on it never reads as none.
 const share = (shown: number, total: number) => Math.round(shown / total * 100) || (shown ? "<1" : 0);
 
-export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, reportTooShort, reportPercents, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, ladderModel, searchQuery }: {
+export default function FoldView({ id, title, name, memory, draftKey = memory, content, askNote, saved, stop, setStop, reportTooShort, reportPercents, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, ladderModel, searchQuery }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
   // The note's name for what the reader chose to keep (its vault path, else its id).
   memory: string;
+  draftKey?: string;
   // The note's file name: the edition picker ranks look-alike names first.
   name: string;
   content: string;
@@ -1312,10 +1313,10 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         || (!edition && !short && !estudioShown && ladderModel.state?.route.route !== "local" && ladderModel.supported &&
         (ladderModel.state || ladderModel.error) ? <FoldLadder ladder={ladderModel} /> : undefined)}
     </FoldBar>
-    {recall && <FoldRecall memory={memory} ladder={recall.ladder} title={title} note={note} judge={recallJudge}
+    {recall && <FoldRecall memory={draftKey} ladder={recall.ladder} title={title} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
       close={() => { setRecall(null); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-recall-open")?.focus({ preventScroll: true })); }} />}
-    {patient && <FoldPatient memory={memory} content={content} units={units}
+    {patient && <FoldPatient memory={draftKey} content={content} units={units}
       close={() => { setPatient(false); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-patient-open")?.focus({ preventScroll: true })); }} />}
     {lectureSrc && <audio ref={player} preload="metadata" src={lectureSrc} onLoadedMetadata={event => {
       const position = resumeLecture.current;

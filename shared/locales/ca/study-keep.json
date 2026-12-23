@@ -15,5 +15,6 @@
   "{{count}} cards · {{days}}d_one": "{{count}} targeta · {{days}} d",
   "{{count}} cards · {{days}}d_many": "{{count}} de targetes · {{days}} d",
   "{{count}} cards · {{days}}d_other": "{{count}} targetes · {{days}} d",
-  "Open Review": "Obre Repàs"
+  "Open Review": "Obre Repàs",
+  "A note holds at most {{limit}} cards; this one has {{total}}. Untick or delete some first.": "Una nota admet com a màxim {{limit}} targetes; aquesta en té {{total}}. Desmarca'n o esborra'n algunes primer."
 }

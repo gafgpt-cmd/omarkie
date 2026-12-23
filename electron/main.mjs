@@ -1432,6 +1432,36 @@ app
         try { atomicWriteSync(file, pending); saved = pending; } catch (error) { showError(error); }
       });
     }));
+    // Unfinished typed text. Written as it is typed, off the input path: newer text waits for the write in flight,
+    // and quitting waits for the last one.
+    const keptFile = path.join(store.dataDir, "kept-drafts.json");
+    let keptSaved = await readFile(keptFile, "utf8").catch(error => {
+      if (error.code !== "ENOENT") console.error(error);
+      return null;
+    });
+    let keptPending = keptSaved, keptWriting = null;
+    ipcMain.on("app:kept", (event, update) => {
+      const trusted = event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame;
+      if (update === undefined) { event.returnValue = trusted ? keptPending : null; return; }
+      if (!trusted || typeof update !== "string" || update.length > 64 * 1024 * 1024) return;
+      try {
+        const value = JSON.parse(update);
+        if (!value || typeof value !== "object" || Array.isArray(value)) return;
+      } catch { return; }
+      keptPending = update;
+      keptWriting ??= (async () => {
+        while (keptPending !== keptSaved) {
+          const next = keptPending;
+          await atomicWrite(keptFile, next);
+          keptSaved = next;
+        }
+      })().catch(showError).finally(() => { keptWriting = null; });
+    });
+    app.on("will-quit", event => {
+      if (!keptWriting) return;
+      event.preventDefault();
+      void keptWriting.then(() => app.quit());
+    });
     // Glass records append asynchronously; a quit right after a click must not drop the last ones.
     // Every quit attempt waits while Glass is open, starting or closing. The second quit of a normal exit
     // (window-all-closed, right after app:close) arrives while the first one's close runs and the runtime

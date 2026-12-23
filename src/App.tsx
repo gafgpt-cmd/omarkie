@@ -448,6 +448,7 @@ export default function App() {
   // ◌ Tu pliegue: sections resting READ_DWELL on the rich page count as opened, as they do in the fold. Local only.
   const readNote = vaultRelative(session.folder, active?.path);
   const readMemory = active ? (session.folder && readNote ? studyMemory(session.folder, readNote) : active.id) : null;
+  const draftKey = active ? active.path || active.id : "";
   const recordPageRead = useEffectEvent((memory: string) => {
     const scroller = document.querySelector<HTMLElement>(foldScroller), headings = editor()?.readingContext()?.headings;
     if (!scroller || !headings || document.hidden) return;
@@ -1627,7 +1628,7 @@ export default function App() {
               canBake={!readOnly && !active.conflict && !session.fileOperationBusy} close={closeClean}
             /></Suspense>}
             {foldShown && <Suspense fallback={null}><FoldView
-              key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
+              key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} draftKey={draftKey} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
               reportTooShort={setFoldTooShort} reportPercents={setFoldPercents}
               ladderModel={ladderModel}
               askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
@@ -1673,7 +1674,7 @@ export default function App() {
               }}
               closeCards={closeFlashcards} cardsKind={!flashcardsVisible || !flashcardPanel ? undefined : flashcardPanel.start ? "study" : "cards"}
               cards={flashcardsVisible && flashcardPanel && <Suspense fallback={null}><Flashcards
-                id={active.id} memory={readMemory!} note={vaultRelative(session.folder, active.path)} content={active.content} panel={flashcardPanel} close={closeFlashcards}
+                id={active.id} memory={draftKey} note={vaultRelative(session.folder, active.path)} content={active.content} panel={flashcardPanel} close={closeFlashcards}
               /></Suspense>}
             /></Suspense>}
             <article

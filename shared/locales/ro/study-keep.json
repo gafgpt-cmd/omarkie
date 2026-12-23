@@ -15,5 +15,6 @@
   "{{count}} cards · {{days}}d_one": "{{count}} card · {{days}}z",
   "{{count}} cards · {{days}}d_few": "{{count}} carduri · {{days}}z",
   "{{count}} cards · {{days}}d_other": "{{count}} de carduri · {{days}}z",
-  "Open Review": "Deschide Recapitulare"
+  "Open Review": "Deschide Recapitulare",
+  "A note holds at most {{limit}} cards; this one has {{total}}. Untick or delete some first.": "O notă poate avea cel mult {{limit}} fișe; aceasta are {{total}}. Debifează sau șterge câteva mai întâi."
 }
