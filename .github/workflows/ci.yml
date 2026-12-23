@@ -267,6 +267,11 @@ jobs:
           TOTAL: ${{ strategy.job-total }}
           NODE_OPTIONS: --max-old-space-size=1024
           OMARKIE_BENCH_DIR: /artifacts
+          # Playwright cuts the flow list into contiguous runs sized by these weights. Flow durations in spec order
+          # (s): shell 53 glass 74 fold 75 | estudio 54 balance 14 study 31 live-cards 34 media 55 timeline 15 | the
+          # other nine 205, so 3/6/9 flows give each shard about a third of the time. A new flow shifts the cut and
+          # only unbalances the shards; none is dropped.
+          PWTEST_SHARD_WEIGHTS: "3:6:9"
         run: xvfb-run -a --server-args="-screen 0 1440x900x24 -dpi 96" npm run test:visual -- --shard="$SHARD/$TOTAL"
       - uses: actions/upload-artifact@v4
         if: always()
