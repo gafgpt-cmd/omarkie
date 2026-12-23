@@ -20,7 +20,7 @@ import { LearningOverlays, type StudyMark, type StudyOverlay } from "./learning-
 import { noteHead, readingBlocks, readingSelection, type StudySelection } from "./reading-selection";
 import type { Preferences } from "../preferences";
 import { safeProposal, speechText } from "../editor/markdown";
-import { TutorConnection } from "./TutorConnection";
+import { AgentSettings } from "./TutorConnection";
 import { goTo } from "./HelpButton";
 import { agentSetup } from "../help/help-topics";
 import TutorCurtain, { ProposalDiff } from "./TutorCurtain";
@@ -121,13 +121,13 @@ function defaultTutorTarget(context: ReadingContext | undefined) {
   return block && { ...block, quote: block.block.trim().slice(0, 240) };
 }
 
-export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, pageOnly, cardsKind, agentSlot, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, looseMedia, remoteMedia, openBoard, tutorRequest, recallTutor }: {
+export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, pageOnly, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, looseMedia, remoteMedia, openBoard, tutorRequest, recallTutor }: {
   id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openFiles(): void; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   preview: boolean; togglePreview(): void;
   askPayload?(source: string): void;
-  cleanVisible: boolean; toggleClean(): void; pageOnly: { on: boolean; enter(): void; leave(): void }; cardsKind?: "cards" | "study"; agentSlot?: HTMLElement | null; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: number[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
+  cleanVisible: boolean; toggleClean(): void; pageOnly: { on: boolean; enter(): void; leave(): void }; cardsKind?: "cards" | "study"; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: number[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardRequest?: { note: string; magnet: string; at: number }; looseMedia?: boolean; remoteMedia?: boolean;
   openBoard?(clips?: CanvasNode[], options?: { file?: string; note?: string; focusId?: string }): void; tutorRequest?: { text: string; at: number };
   recallTutor: RefObject<LiveTutor["send"] | null>;
@@ -1420,7 +1420,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       : groups.length > 0 && <LearningOverlays root={root} nodes={context.nodes} groups={groups} />)}
     {root && floats.length > 0 && <FloatImages root={root} images={floats} />}
     {tutorView}
-    {agentSlot && live && createPortal(<TutorConnection live={live} />, agentSlot)}
+    {live && <AgentSettings live={live} />}
     {flattenOpen && note && glass && <Suspense fallback={null}><GlassFlatten note={note} vault={vault} live={live} highlights={flattenHighlights}
       targetAt={paragraphTarget} reloadNote={reloadNote} onFlattened={dropHighlights} onUndone={restoreHighlights} close={() => setFlattenOpen(false)} /></Suspense>}
     {saved && !peek && !tutor?.open && (loose.length > 0 || looseInk.length > 0 || picking || dragging || cards) && (cards || sideClosedAt !== sideState) && <div className="layers-right study-right" data-drop-only={!!dragging && !loose.length && !looseInk.length && !cards || undefined} {...side.attributes}>

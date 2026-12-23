@@ -749,6 +749,7 @@ test("L5 workspace keys switch presets and bring back a saved Custom mix", async
   for (const leave of leaves) {
     await page.keyboard.press("Control+Alt+1");
     await expect(pageOnly).toHaveCount(1); await expect(sidebar).toBeHidden(); await expect(page.locator(".fold-document")).toHaveCount(0);
+    await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toBeFocused();
     await leave();
     await expect(pageOnly).toHaveCount(0); await expect(sidebar).toBeVisible();
     await expect(preset("study")).toHaveAttribute("aria-pressed", "true"); await expect(page.locator(".fold-document")).toBeVisible();

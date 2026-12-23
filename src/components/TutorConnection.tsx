@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { agentSlot } from "./agent-slot";
 import { host } from "../host";
 import { t } from "../i18n";
 import type { TutorReceipt } from "../types";
@@ -7,7 +9,7 @@ import { goTo } from "./HelpButton";
 import { agentSetup } from "../help/help-topics";
 import "./tutor-connection.css";
 
-export function TutorConnection({ live }: { live: LiveTutor }) {
+function TutorConnection({ live }: { live: LiveTutor }) {
   const { connectionVault: vault, connectionCli, owner, managedAgent, agents, launchingAgent, launchAgent, stopAgent } = live;
   const [feedback, setFeedback] = useState("");
   const [stopping, setStopping] = useState(false);
@@ -65,6 +67,12 @@ export function TutorConnection({ live }: { live: LiveTutor }) {
       <span aria-live="polite">{feedback}</span>
     </div>}
   </>;
+}
+
+/** The agent controls shown in Preferences, run by the Learning session that owns the connection. */
+export function AgentSettings({ live }: { live: LiveTutor }) {
+  const slot = useSyncExternalStore(agentSlot.subscribe, agentSlot.current);
+  return slot && createPortal(<TutorConnection live={live} />, slot);
 }
 
 function AgentState({ live: { connectionVault: vault, owner, rememberedAgent } }: { live: LiveTutor }) {
