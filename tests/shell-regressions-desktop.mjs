@@ -339,6 +339,7 @@ test("Preferences opens on the dialog: Page Down scrolls it and keeps the interf
   await page.keyboard.press("Control+,");
   const preferences = page.getByRole("dialog", { name: t("偏好设置"), exact: true }), language = preferences.getByLabel(t("界面语言"), { exact: true });
   await expect(language).toHaveValue("en");
+  await expect(preferences, "Preferences takes the focus, not its first field").toBeFocused();
   await page.keyboard.press("PageDown");
   await expect.poll(() => preferences.evaluate(dialog => dialog.scrollTop), { message: "Page Down scrolls Preferences" }).toBeGreaterThan(0);
   await expect(language).toHaveValue("en");

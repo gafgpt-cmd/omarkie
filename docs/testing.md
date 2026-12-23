@@ -85,6 +85,7 @@
 - Survivors (shared/ and src/) need an exact source fingerprint and an equivalence rationale.
 - `npm run test:regressions`: named consumer assertions must fail on the real pre-fix parent and pass after the fix.
 - Every fix in `tests/regression-manifest.json` names commits that are in main, or adds `"pr": <number>` for the pull request whose head keeps them after a squash merge. `node scripts/regression-proof.mjs --check-refs` checks this offline and reports `degraded` for what the checkout cannot prove; `--check-refs --remote` checks against GitHub; `--fetch-refs` fetches the named history before a run.
+- A fix whose parent is older than a window redesign adds `"casesFrom": <full SHA in main>`, the last commit whose cases drive the old window. The parent runs those; the fixed app always runs the current cases.
 - `npm run test:flakes`: five consecutive executions; any inconsistent result fails.
 - `node tests/monkey-desktop.mjs`: seeded monkey, fast-check actions played by Playwright, one fresh app per mode (rich, source, focus, learning).
   - Edits on `oracle.md` first (typing, Markdown chars, Enter, paste, undo/redo, mode switch), then chaos (clicks, keys, Shift+wheel, Learning 2-4 presses fast, fast tab close).

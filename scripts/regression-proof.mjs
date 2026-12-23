@@ -147,6 +147,9 @@ export async function inventory(file = manifestPath, ids, includeControls = fals
     assert.match(fix.parent ?? "", /^[a-f0-9]{40}$/, `${id}: actual parent SHA required`);
     assert.ok(fix.commit === null || /^[a-f0-9]{40}$/.test(fix.commit), `${id}: commit must be SHA or null for working changes`);
     assert.ok(fix.pr === undefined || (Number.isSafeInteger(fix.pr) && fix.pr > 0), `${id}: pr must be the number of the pull request whose head keeps the fix commits`);
+    assert.ok(fix.casesFrom === undefined || /^[a-f0-9]{40}$/.test(fix.casesFrom), `${id}: casesFrom must be the full SHA the parent takes its cases from`);
+    const other = Object.entries(manifest.fixes).find(([, entry]) => entry.parent === fix.parent && entry.casesFrom !== fix.casesFrom);
+    assert.ok(!other, `${id}: ${other?.[0]} shares its parent, so both need the same casesFrom`);
   }
   for (const id of ids ?? []) assert.ok(seen.has(id), `unknown regression case ${id}`);
   const selected = ids?.length ? manifest.cases.filter(entry => ids.includes(entry.id)) : manifest.cases;
@@ -219,6 +222,7 @@ async function resolveFixes(fixes, repo = root) {
       const actual = (await query("rev-parse", "--verify", "--quiet", `${fix.commit}^`)).stdout;
       if (actual !== fix.parent) found.push(["declared", actual || !shallow ? { failed: `parent differs from Git (${actual || "none"})` } : { unverified: `parent cannot be read (${blind})` }]);
     }
+    if (fix.casesFrom) found.push(["casesFrom", await locate(fix.casesFrom)]);
     const failed = found.filter(([, where]) => where.failed).map(([role, where]) => `${role} ${where.failed}`);
     const unverified = found.filter(([, where]) => where.unverified).map(([role, where]) => `${role} ${where.unverified}`);
     results.push({ id, commit: commit.via ?? "unresolved", parent: parent.via ?? "unresolved",
@@ -509,7 +513,7 @@ export async function prepare(manifest, scratch, baselines) {
     await mkdir(path.dirname(path.join(fixed, name)), { recursive: true });
     await writeFile(path.join(fixed, name), bytes, { mode: info.mode });
   }
-  const snapshots = new Map([["fixed", fixed]]), launcherOverlays = [], importedSupport = [];
+  const snapshots = new Map([["fixed", fixed]]), launcherOverlays = [], importedSupport = [], caseTrees = new Map();
   if (baselines) for (const id of new Set(manifest.cases.map(entry => entry.fix))) {
     const fix = manifest.fixes[id];
     const parent = fix.commit ? await git(["rev-parse", `${fix.commit}^`], directory, `${id}-parent`) : fix.parent;
@@ -522,14 +526,19 @@ export async function prepare(manifest, scratch, baselines) {
         ...(entry.support ?? []), ...(manifest.fixes[entry.fix].support ?? []),
       ]));
       for (const name of support) assert.ok(!parentPaths.has(name), `${name}: support cannot replace pre-existing parent implementation`);
+      // The current cases press the current window's buttons. A parent older than a window redesign lacks them and would fail for that
+      // reason, so its fix names the last commit whose cases drive the old window; the fixed app always runs the current cases.
+      const { casesFrom } = manifest.fixes[id], written = casesFrom && path.join(directory, `cases-${casesFrom}`);
+      if (written && !caseTrees.has(casesFrom)) caseTrees.set(casesFrom, await exportCommit(casesFrom, written, `cases-${casesFrom}`));
+      const sourceOf = name => path.join(caseTrees.get(casesFrom)?.has(name) ? written : fixed, name);
       // Preserve parent harness/chaos code; only cases, their declared support and the new test modules those import cross over.
       const declared = [...new Set([...entries.map(entry => entry.file), ...support])];
-      const imported = await newTestImports(declared, parentPaths, name => readFile(path.join(fixed, name), "utf8")
+      const imported = await newTestImports(declared, parentPaths, name => readFile(sourceOf(name), "utf8")
         .catch(error => { if (error.code === "ENOENT") return null; throw error; }));
       const crossed = [...declared, ...imported.map(entry => entry.file)];
       for (const name of crossed) {
         await mkdir(path.dirname(path.join(target, name)), { recursive: true });
-        await copyFile(path.join(fixed, name), path.join(target, name));
+        await copyFile(sourceOf(name), path.join(target, name));
       }
       importedSupport.push(...imported.map(entry => ({ parent, ...entry })));
       if (process.env.OMARKIE_VISUAL_CONTAINER === "1") {
@@ -769,8 +778,9 @@ for (const name of ['first metric', 'second metric'])
     landed: { commit: landed, parent: base }, kept: { commit: secondFix, parent: firstFix, pr: 7 }, working: { commit: null, parent: firstFix, pr: 7 },
     squashed: { commit: secondFix, parent: firstFix }, workingSquashed: { commit: null, parent: firstFix }, elsewhere: { commit: secondFix, parent: firstFix, pr: 8 },
     wrongParent: { commit: secondFix, parent: landed, pr: 7 }, unknown: { commit: "0".repeat(40), parent: base }, unfetched: { commit: secondFix, parent: firstFix, pr: 9 },
+    oldCases: { commit: landed, parent: base, casesFrom: landed }, lostCases: { commit: landed, parent: base, casesFrom: secondFix },
   }), { landed: "verified", kept: "verified", working: "verified", squashed: "failed", workingSquashed: "failed", elsewhere: "failed",
-    wrongParent: "failed", unknown: "failed", unfetched: "unverified" });
+    wrongParent: "failed", unknown: "failed", unfetched: "unverified", oldCases: "verified", lostCases: "failed" });
   await plumb("update-ref", "-d", `refs/remotes/${remote}/${mainBranch}`);
   assert.deepEqual(await statuses({ landed: { commit: landed, parent: base }, kept: { commit: secondFix, parent: firstFix, pr: 7 } }), { landed: "unverified", kept: "verified" });
   console.log(`self_test: pass\nevidence: ${JSON.stringify(directory)}`);

@@ -3,11 +3,13 @@
   "fixes": {
     "dd6c58d": {
       "commit": "dd6c58de81c82faef1327e5afcadb1c1c2efc883",
+      "casesFrom": "bdee5467f8f5a1b9a893b639328d97aeeff8f98c",
       "parent": "c0fc1562c934650bed3770e4e9f0127765ce9ce2",
       "pr": 118
     },
     "764f73d": {
       "commit": "764f73d53045c447bd607729d6274170a57f73c1",
+      "casesFrom": "bdee5467f8f5a1b9a893b639328d97aeeff8f98c",
       "parent": "dd6c58de81c82faef1327e5afcadb1c1c2efc883",
       "pr": 118
     },
@@ -24,17 +26,20 @@
     },
     "d0ae21f": {
       "commit": "d0ae21f7d35c8a077e6fc3314defd0f8918f43c2",
+      "casesFrom": "bdee5467f8f5a1b9a893b639328d97aeeff8f98c",
       "parent": "32e0b18696d7a13b07886abf21ce645d4c1248d5",
       "pr": 118,
       "support": ["tests/menu-command.mjs"]
     },
     "562f30c": {
       "commit": "562f30c78057ed090aac5a5dc094d29e12105d8c",
+      "casesFrom": "bdee5467f8f5a1b9a893b639328d97aeeff8f98c",
       "parent": "d0ae21f7d35c8a077e6fc3314defd0f8918f43c2",
       "pr": 118
     },
     "current-ui": {
       "commit": null,
+      "casesFrom": "bdee5467f8f5a1b9a893b639328d97aeeff8f98c",
       "parent": "562f30c78057ed090aac5a5dc094d29e12105d8c",
       "pr": 118,
       "support": ["shared/locales/es/shell.json", "tests/menu-command.mjs"]
@@ -1195,7 +1200,7 @@
       "fix": "d0ae21f",
       "runner": "node",
       "file": "tests/board-save-failure.test.mjs",
-      "name": "closing a board whose save failed tries once more",
+      "name": "closing a board whose save failed keeps it open, then asks before dropping the edits",
       "build": "locales"
     },
     {
