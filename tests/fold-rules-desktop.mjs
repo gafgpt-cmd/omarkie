@@ -1099,7 +1099,7 @@ async function feelsPhysical(language, fx) {
       window.rulesSwitch = () => {
         const scroller = document.querySelector(".fold-scroller"), view = document.querySelector(".fold-view"), frame = scroller.getBoundingClientRect();
         const onScreen = [...scroller.querySelectorAll(".fold-unit:not(.fold-off)")].filter(unit => { const box = unit.getBoundingClientRect(); return box.height > 0 && box.bottom > frame.top + 1 && box.top < frame.bottom; });
-        const run = { before: onScreen.map(unit => ({ line: unit.dataset.line, top: unit.getBoundingClientRect().top - frame.top })), height: scroller.scrollHeight, frames: [], gaps: [], key: null, committed: null, painted: null };
+        const run = { before: onScreen.map(unit => ({ line: unit.dataset.line, top: unit.getBoundingClientRect().top - frame.top })), height: scroller.scrollHeight, frames: [], shown: [], gaps: [], key: null, committed: null, painted: null };
         const stopBefore = view.dataset.stop;
         addEventListener("keydown", event => { run.key = event.timeStamp; }, { capture: true, once: true });
         new MutationObserver((_, observer) => { if (view.dataset.stop !== stopBefore && run.committed === null) { run.committed = performance.now(); observer.disconnect(); requestAnimationFrame(now => { run.painted = Math.max(now, run.committed); }); } }).observe(view, { attributes: true, attributeFilter: ["data-stop"] });
@@ -1107,8 +1107,14 @@ async function feelsPhysical(language, fx) {
         const tick = now => {
           if (last !== null) run.gaps.push(now - last);
           last = now;
-          const base = scroller.getBoundingClientRect().top;
-          run.frames.push(onScreen.map(unit => unit.classList.contains("fold-off") || !unit.getClientRects().length ? null : unit.getBoundingClientRect().top - base));
+          const read = () => {
+            const base = scroller.getBoundingClientRect().top;
+            return onScreen.map(unit => unit.classList.contains("fold-off") || !unit.getClientRects().length ? null : unit.getBoundingClientRect().top - base);
+          };
+          const slot = run.frames.push(read()) - 1, { port1, port2 } = new MessageChannel();
+          // The app corrects its place again after layout: the same frame read once it has painted, printed when the rule fails.
+          port1.onmessage = () => { run.shown[slot] = read(); port1.close(); };
+          port2.postMessage(null);
           still = run.committed !== null && !document.getAnimations().length ? still + 1 : 0;
           if (still < 3 && run.frames.length < 240) requestAnimationFrame(tick); else {
             const port = scroller.getBoundingClientRect();
@@ -1146,8 +1152,9 @@ async function feelsPhysical(language, fx) {
       const places = held.map(line => `${run.before[line].line}: ${run.before[line].top.toFixed(0)}→${last[line].toFixed(0)}`).join(", ");
       // Rule (fold-design §2, stop switch): the unit keeps its y under the reading line: no layout jump at rest.
       gate(end <= ANCHOR_SHIFT, `${name} ${subject}: no line held its place: the steadiest (source line ${run.before[at].line}) moved ${end.toFixed(2)}px; the page grew by ${run.after - run.height}px (line: y before→after, px: ${places})`);
+      const off = frame => !frame || frame[at] === null ? "-" : (frame[at] - start).toFixed(1);
       // Rule: nor during the glide: the line under the eye never leaves its place by more than a pixel in any frame.
-      gate(during <= ANCHOR_SHIFT, `${name} ${subject}: the reading line (source line ${run.before[at].line}) was ${during.toFixed(2)}px off its place in the worst frame of the glide`);
+      gate(during <= ANCHOR_SHIFT, `${name} ${subject}: the reading line (source line ${run.before[at].line}) was ${during.toFixed(2)}px off its place in the worst frame of the glide (px off, frame by frame: ${run.frames.map(off).join(" ")}; after each paint: ${run.shown.map(off).join(" ")})`);
       // Rule (commit ≤ 50 ms): key press to the frame that shows the new stop. Wall time: strict on a stable host, a loose bound on a loaded one.
       const budget = stableHost() ? COMMIT_BUDGET : 500;
       gate(frame <= budget, `${name} ${subject}: key to committed frame took ${frame.toFixed(1)}ms (budget ${budget}ms${stableHost() ? "" : ", loose: loaded host"})`);
