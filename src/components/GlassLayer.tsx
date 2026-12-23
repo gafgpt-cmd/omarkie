@@ -4202,7 +4202,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         ? "Start once. Every pause closes a sentence that is transcribed locally; Save writes one note with its audio and the marked moments."
         : "Click a paragraph, or hold {{key}}. A quick tap keeps recording until the next tap.", { key: voice.key })}</p>
     <p className="glass-palette-hint" data-voice-language>{t("Language: {{language}}", { language: voice.language === "auto" ? t("auto (ES/EN)") : voice.language })}</p>
-    {!voice.valid && <p className="glass-palette-hint" role="alert">{t("OMARKIE_STT is not readable. Check the setting value.")}</p>}
+    {!voice.valid && <p className="glass-palette-hint" role="alert">{t("Your own speech program cannot be read. Check how it was set up.")}</p>}
   </div> : null;
   const voicePill = run ? <div className="voice-pill" data-voice-pill={run.phase} data-voice-mode={run.mode} role="status">
     <Mic size={13} aria-hidden="true" />

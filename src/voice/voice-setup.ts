@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import type { VoiceInfo } from "./voice-client";
 
 export function voiceEngineLabel(info: Pick<VoiceInfo, "engine" | "source">) {
-  if (info.source === "env") return "OMARKIE_STT";
+  if (info.source === "env") return t("Your own speech program");
   if (info.source === "file") return t("Speech command saved in app data");
   if (info.source === "omarchy") return t("{{engine}} (Omarchy dictation default)", { engine: info.engine ?? "" });
   if (info.source === "path") return t("{{engine}} (found on this computer)", { engine: info.engine ?? "" });
@@ -22,6 +22,6 @@ export function voiceSkipped(notes: VoiceInfo["notes"]) {
 export function voiceSetupHint(info: Pick<VoiceInfo, "configured" | "notes">) {
   if (info.configured) return "";
   const why = voiceSkipped(info.notes);
-  return [t("Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, install whisper-cli with a model, or set OMARKIE_STT."),
+  return [t("Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model."),
     ...(why ? [why] : []), t("Voxtype's default model is English only; Spanish needs a multilingual model.")].join(" ");
 }
