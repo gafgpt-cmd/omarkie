@@ -4,7 +4,7 @@ import { Mic, Square } from "lucide-react";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { speechText } from "../../editor/markdown";
 import { t } from "../../i18n";
-import { useKept } from "../../kept-drafts";
+import { submitKept, useKept } from "../../kept-drafts";
 import type { LiveTutor } from "../tutor-live";
 import type { FoldStudyCard } from "./estudio-study";
 import { FoldTeachBack } from "./FoldTeachBack";
@@ -79,6 +79,7 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
   function submit(response: string) {
     if (!question || result || voice.busy()) return;
     setError(""); setResult(gradeRecall(question.hidden, response, question.cue));
+    submitKept(`${memory}\nfold:recall`);
   }
   async function accept() {
     if (!proposal || !canAccept || !window.desktop?.glass || saving.current) return;
