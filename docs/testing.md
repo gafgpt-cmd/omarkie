@@ -111,7 +111,8 @@
   - PR CI audits the base too, from its `package.json`, `package-lock.json`, `.npmrc` and suppressions, and fails only on findings the PR adds. An advisory published against what main already locks fails main's runs, not every open PR.
   - A base that cannot be audited adds `npm.base-audit-error`, and the PR is judged on its own findings.
 - [Dependency updates](../.github/workflows/renovate.yml) run [Renovate](../.github/renovate.json5) on a GitHub-hosted runner (`ubuntu-24.04`, free for this public repository), hourly from 00:17 to 03:17 UTC; mutation jobs never delay it.
-  - It opens a fix PR for an npm advisory against a direct dependency, and one lock file refresh a night (npm `--before` 3 days), which also moves transitive dependencies to patched releases. Other version updates stay off.
+  - It opens a fix PR for an npm advisory against a direct dependency, and a lock file refresh (npm `--before` 3 days), which also moves transitive dependencies to patched releases. Other version updates stay off.
+  - Any pass builds the refresh when none is open and the lock file would change, so a pass that starts late, or a night's dropped first pass, postpones the refresh instead of skipping it.
   - Its pushes start no `pull_request` run, so it dispatches `ci.yml` on each update branch (`scripts/renovate-ci.mjs`). That run tests everything, and its security gate judges the branch like a PR against its parent.
   - It squash-merges a PR on a later pass once every check on its head passed and the branch is current with main. A failed update stays open for a person.
   - A refresh that clears a counted advisory fails as `security.stale-suppression` until someone prunes the count.
