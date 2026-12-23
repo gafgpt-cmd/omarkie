@@ -93,5 +93,9 @@
   "Changed here, deleted on the other device. To keep it, rename it; to drop it, move it to the Trash. Then sync again.": "Canviat aquí i suprimit a l'altre equip. Per conservar-lo, canvieu-ne el nom; per descartar-lo, moveu-lo a la Paperera. Després torneu a sincronitzar.",
   "Compare versions of {{name}}": "Compara les versions de {{name}}",
   "From the other device, {{when}}": "De l'altre equip, {{when}}",
-  "Save your changes first, then choose a version.": "Deseu primer els canvis i després trieu una versió."
+  "Save your changes first, then choose a version.": "Deseu primer els canvis i després trieu una versió.",
+  "The theme name is not valid.": "El nom del tema no és vàlid.",
+  "A theme named {{name}} is already installed.": "Ja hi ha instal·lat un tema anomenat {{name}}.",
+  "Replacing it overwrites the installed theme.": "En substituir-lo se sobreescriu el tema instal·lat.",
+  "Remove theme": "Elimina el tema"
 }

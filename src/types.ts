@@ -187,6 +187,7 @@ export interface Host {
   imageSizes(id: string, sources: string[]): Promise<Record<string, [number, number]>>;
   themes(): Promise<{ id: string; name: string; css: string }[]>;
   installTheme(): Promise<string | null>;
+  removeTheme(id: string): Promise<void>;
   omarchyTheme(): Promise<import("./themes").OmarchyPalette | null>;
   spellcheckLanguages(languages?: string[]): Promise<string[]>;
   spelling?(request: { words: string[] } | { suggest: string } | { learn: string }): Promise<unknown>;

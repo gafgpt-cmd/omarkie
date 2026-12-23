@@ -79,7 +79,7 @@ const browser: Host = {
   async windowAction() { return false; },
   async imageAction() { throw new Error(t("图片文件操作请使用桌面应用。")); },
   async imageSizes() { return {}; },
-  async themes() { return []; }, async omarchyTheme() { return null; }, async setRemoteImages() {}, async installTheme() { throw new Error(t("安装主题请使用桌面应用。")); },
+  async themes() { return []; }, async omarchyTheme() { return null; }, async setRemoteImages() {}, async installTheme() { throw new Error(t("安装主题请使用桌面应用。")); }, async removeTheme() {},
   background: () => browserBackground(), chooseBackground: chooseBrowserBackground,
   clearBackground: () => browserBackground(null),
   async plugins() { return []; }, async installPlugin() { throw new Error(t("安装本地插件请使用桌面应用。")); },

@@ -93,5 +93,9 @@
   "Changed here, deleted on the other device. To keep it, rename it; to drop it, move it to the Trash. Then sync again.": "此处有改动，另一台设备上已删除。要保留请重命名；要放弃请移到废纸篓。然后再次同步。",
   "Compare versions of {{name}}": "比较 {{name}} 的版本",
   "From the other device, {{when}}": "来自另一台设备，{{when}}",
-  "Save your changes first, then choose a version.": "请先保存改动，然后选择版本。"
+  "Save your changes first, then choose a version.": "请先保存改动，然后选择版本。",
+  "The theme name is not valid.": "主题名称无效。",
+  "A theme named {{name}} is already installed.": "已安装名为 {{name}} 的主题。",
+  "Replacing it overwrites the installed theme.": "替换将覆盖已安装的主题。",
+  "Remove theme": "移除主题"
 }

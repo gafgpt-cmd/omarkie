@@ -38,5 +38,35 @@ try {
   await expect.poll(async () => JSON.parse(await readFile(path.join(directory, "session.json"), "utf8")).documents[0].content).toContain("Unsaved edit.");
   await page.waitForTimeout(3000);
   assert.equal(await readFile(file, "utf8"), original);
-  console.log(JSON.stringify({ passed: ["auto-save off survives an abrupt kill; a later edit is not written to disk"] }));
+
+  // An installed theme asks before it is replaced, and leaves through the Trash. Stand-ins answer the native dialogs.
+  const source = path.join(directory, "mine.css"), installed = path.join(directory, "themes", "mine.css");
+  await writeFile(source, "body { outline-color: red }");
+  await application.evaluate(({ dialog, shell }, { source, bin }) => {
+    globalThis.asked = []; globalThis.answer = 0;
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [source] });
+    dialog.showMessageBox = async (window, options) => { globalThis.asked.push(options.message); return { response: globalThis.answer }; };
+    shell.trashItem = async item => process.mainModule.require("node:fs").renameSync(item, bin);
+  }, { source, bin: path.join(directory, "trashed.css") });
+  await page.keyboard.press("ControlOrMeta+,");
+  const preferences = page.getByRole("dialog", { name: "Preferences", exact: true });
+  const picker = preferences.getByRole("combobox", { name: "Theme", exact: true });
+  const install = preferences.getByRole("button", { name: "Install CSS Theme…", exact: true });
+  const remove = preferences.getByRole("button", { name: "Remove theme", exact: true });
+  await expect(picker).toBeVisible();
+  await expect(remove).toHaveCount(0);
+  await install.click();
+  await expect(picker).toHaveValue("custom:mine.css");
+  await writeFile(source, "body { outline-color: blue }");
+  await install.click();
+  await expect.poll(() => application.evaluate(() => globalThis.asked)).toEqual(["A theme named mine is already installed."]);
+  assert.equal(await readFile(installed, "utf8"), "body { outline-color: red }");
+  await application.evaluate(() => { globalThis.answer = 1; });
+  await install.click();
+  await expect.poll(() => readFile(installed, "utf8")).toBe("body { outline-color: blue }");
+  await remove.click();
+  await expect(picker).toHaveValue("light");
+  await expect(remove).toHaveCount(0);
+  assert.equal(await readFile(path.join(directory, "trashed.css"), "utf8"), "body { outline-color: blue }");
+  console.log(JSON.stringify({ passed: ["auto-save off survives an abrupt kill; a later edit is not written to disk", "an installed theme is replaced only on confirmation and removed to the Trash"] }));
 } finally { if (application) await closeElectron(application).catch(() => {}); }

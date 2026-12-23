@@ -93,5 +93,9 @@
   "Changed here, deleted on the other device. To keep it, rename it; to drop it, move it to the Trash. Then sync again.": "Cambiado aquí y borrado en el otro equipo. Para conservarlo, cámbiele el nombre; para descartarlo, muévalo a la Papelera. Después sincronice de nuevo.",
   "Compare versions of {{name}}": "Comparar versiones de {{name}}",
   "From the other device, {{when}}": "Del otro equipo, {{when}}",
-  "Save your changes first, then choose a version.": "Guarde primero sus cambios y después elija una versión."
+  "Save your changes first, then choose a version.": "Guarde primero sus cambios y después elija una versión.",
+  "The theme name is not valid.": "El nombre del tema no es válido.",
+  "A theme named {{name}} is already installed.": "Ya hay instalado un tema llamado {{name}}.",
+  "Replacing it overwrites the installed theme.": "Al reemplazarlo se sobrescribe el tema instalado.",
+  "Remove theme": "Quitar tema"
 }

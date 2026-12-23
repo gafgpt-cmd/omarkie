@@ -93,5 +93,9 @@
   "Changed here, deleted on the other device. To keep it, rename it; to drop it, move it to the Trash. Then sync again.": "Changed here, deleted on the other device. To keep it, rename it; to drop it, move it to the Trash. Then sync again.",
   "Compare versions of {{name}}": "Compare versions of {{name}}",
   "From the other device, {{when}}": "From the other device, {{when}}",
-  "Save your changes first, then choose a version.": "Save your changes first, then choose a version."
+  "Save your changes first, then choose a version.": "Save your changes first, then choose a version.",
+  "The theme name is not valid.": "The theme name is not valid.",
+  "A theme named {{name}} is already installed.": "A theme named {{name}} is already installed.",
+  "Replacing it overwrites the installed theme.": "Replacing it overwrites the installed theme.",
+  "Remove theme": "Remove theme"
 }

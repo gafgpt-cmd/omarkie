@@ -93,5 +93,9 @@
   "Changed here, deleted on the other device. To keep it, rename it; to drop it, move it to the Trash. Then sync again.": "Modificat aici, șters pe celălalt dispozitiv. Pentru a-l păstra, redenumiți-l; pentru a renunța la el, mutați-l în Coșul de gunoi. Apoi sincronizați din nou.",
   "Compare versions of {{name}}": "Compară versiunile pentru {{name}}",
   "From the other device, {{when}}": "De pe celălalt dispozitiv, {{when}}",
-  "Save your changes first, then choose a version.": "Salvați mai întâi modificările, apoi alegeți o versiune."
+  "Save your changes first, then choose a version.": "Salvați mai întâi modificările, apoi alegeți o versiune.",
+  "The theme name is not valid.": "Numele temei nu este valid.",
+  "A theme named {{name}} is already installed.": "Există deja o temă instalată numită {{name}}.",
+  "Replacing it overwrites the installed theme.": "Înlocuirea suprascrie tema instalată.",
+  "Remove theme": "Elimină tema"
 }
