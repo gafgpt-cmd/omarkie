@@ -231,7 +231,11 @@ export default function App() {
   }
   const [view, viewActor] = useMachineActor(() => readingViewMachine);
   const { clean: cleanId, fold: foldId } = view.context;
-  const openFold = (doc: string) => viewActor.send({ type: "OPEN_FOLD", doc }), closeFold = () => viewActor.send({ type: "CLOSE_FOLD" });
+  const openFold = (doc: string) => {
+    // Where the list lies over the page it would cover the fold.
+    if (window.matchMedia("(max-width: 559px)").matches) setDrawer(false);
+    viewActor.send({ type: "OPEN_FOLD", doc });
+  }, closeFold = () => viewActor.send({ type: "CLOSE_FOLD" });
   const [foldStop, setFoldStop] = useState<FoldStop>(preferences.foldDefaultStop), foldStart = useRef<FoldStart>({ line: 1 });
   const [nextFoldDefault, setNextFoldDefault] = useState<FoldStop | null>(null);
   const [foldTooShort, setFoldTooShort] = useState(false);

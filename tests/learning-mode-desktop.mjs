@@ -136,7 +136,8 @@ try {
   await expect(tab(one)).toBeVisible();
   await resize(720);
   // In half a window the list is the same drawer, whole and inside the window.
-  if (!await sheets.isVisible()) await openView(page, "layers");
+  await expect(sheets).toBeHidden();
+  await openView(page, "layers");
   await expect(key("Hide Notes layer")).toBeInViewport({ ratio: 1 });
   const drawer = await sheets.boundingBox();
   assert.ok(drawer.x >= 0 && drawer.x + drawer.width <= 720, `layers drawer spans ${drawer.x} to ${drawer.x + drawer.width}`);

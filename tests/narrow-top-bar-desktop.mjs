@@ -61,6 +61,15 @@ for (const language of ["en", "es"]) {
           assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollLeft, document.documentElement.scrollWidth - innerWidth]), [0, 0], `Draw slides the page, ${at}`);
         }
       }
+      // The Layers list once stood beside the page here and left a fold no room.
+      const pageWidth = () => page.evaluate(() => Math.round(document.querySelector(".writing-area").getBoundingClientRect().width));
+      await page.locator('[data-view="layers"]').click();
+      await expect(page.locator(".sidebar")).toBeVisible();
+      assert.equal(await pageWidth(), 360, "the Layers list lies over the page, 360 CSS px");
+      await page.keyboard.press("Control+Shift+H");
+      await expect(page.locator(".sidebar")).toBeHidden();
+      await expect(page.locator(".fold-unit").first()).toBeVisible();
+      assert.equal(await pageWidth(), 360, "the fold has the whole window, 360 CSS px");
       assert.deepEqual(errors, [], "renderer errors");
     } finally {
       await closeElectron(app);
