@@ -312,9 +312,14 @@ async function tokenStore() {
   syncTokens ??= new SyncTokenStore({ file: path.join(app.getPath("userData"), "sync-tokens.json"), safeStorage });
   return syncTokens;
 }
+// The window shows a note before its folder has finished opening; a sync request made then waits for it.
+async function openedFolder() {
+  if (!glassRuntime.root) await syncGlass();
+  if (!glassRuntime.root) throw new Error("Open a note folder before syncing.");
+}
 // Git sync and the Glass service load on first use, not during main-module evaluation (tests/perf-desktop.mjs launch stages).
 async function syncEngine() {
-  if (!glassRuntime.root) throw new Error("Open a note folder before syncing.");
+  await openedFolder();
   const runtime = glassRuntime, [{ GitSync }, tokens] = await Promise.all([import("./git-sync.mjs"), tokenStore()]);
   if (runtime !== glassRuntime) throw new Error("Open a note folder before syncing.");
   glassRuntime.syncEngine ??= new GitSync({ root: glassRuntime.root, appData: app.getPath("userData"), service: glassRuntime.service, store, tokenStore: tokens });
@@ -322,7 +327,7 @@ async function syncEngine() {
 }
 // Drive sync through rclone: loads only when the Sync dialog asks for it.
 async function driveEngine() {
-  if (!glassRuntime.root) throw new Error("Open a note folder before syncing.");
+  await openedFolder();
   const runtime = glassRuntime, { DriveSync } = await import("./drive-sync.mjs");
   if (runtime !== glassRuntime) throw new Error("Open a note folder before syncing.");
   glassRuntime.driveEngine ??= new DriveSync({ root: glassRuntime.root, appData: app.getPath("userData"), service: glassRuntime.service, store });
