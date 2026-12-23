@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, constants } from "node:fs";
-import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
@@ -84,6 +84,51 @@ try {
   await expect(syncNow).toBeEnabled({ timeout: 20_000 });
   await syncNow.click();
   await expect(gitLast).toHaveAttribute("data-state", "ok", { timeout: 30_000 });
+
+  // The same note changes on another device and here: it is settled in the compare dialog, then sync completes.
+  const other = path.join(home, "other");
+  git(home, "clone", path.join(home, "remote.git"), other);
+  await writeFile(path.join(other, "Plan.md"), "# Plan\n\nPack the stethoscope.\n");
+  git(other, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-am", "other device");
+  git(other, "push", "origin", "HEAD:main");
+  await writeFile(path.join(vault, "Plan.md"), "# Plan\n\nPack the gloves.\n");
+  await syncNow.click();
+  await expect(gitLast).toHaveAttribute("data-state", "conflict", { timeout: 30_000 });
+  // The copy removed by hand is not a choice: Compare brings it back.
+  const copy = (await readdir(vault)).find(name => name.includes(".omarkie-conflict-"));
+  await rename(path.join(vault, copy), path.join(home, "removed-by-hand.md"));
+  await dialog.getByRole("button", { name: "Compare versions of Plan.md" }).click();
+  const compare = page.getByRole("dialog", { name: "Compare versions", exact: true });
+  await expect(compare).toContainText("From the other device");
+  await expect(compare).toContainText("Pack the stethoscope.");
+  await expect(compare).toContainText("Pack the gloves.");
+  await compare.getByRole("button", { name: "Use other version" }).click();
+  await expect(compare).toBeHidden();
+  assert.equal(await readFile(path.join(vault, "Plan.md"), "utf8"), "# Plan\n\nPack the stethoscope.\n");
+  await page.locator('[data-testid="sync-button"]').click();
+  await expect(dialog).toContainText("Chosen. Choose Sync now to finish.");
+  await syncNow.click();
+  await expect(gitLast).toHaveAttribute("data-state", "ok", { timeout: 30_000 });
+  assert.equal(git(path.join(home, "remote.git"), "show", "main:Plan.md"), "# Plan\n\nPack the stethoscope.\n");
+
+  // "Keep this note" leaves the note as it was, so only the recorded choice lets the next sync send it.
+  git(other, "pull", "-q");
+  await writeFile(path.join(other, "Plan.md"), "# Plan\n\nPack the torch.\n");
+  git(other, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-am", "other device again");
+  git(other, "push", "-q", "origin", "HEAD:main");
+  await writeFile(path.join(vault, "Plan.md"), "# Plan\n\nPack the pens.\n");
+  await syncNow.click();
+  await expect(gitLast).toHaveAttribute("data-state", "conflict", { timeout: 30_000 });
+  await dialog.getByRole("button", { name: "Compare versions of Plan.md" }).click();
+  await expect(compare).toContainText("Pack the torch.");
+  await compare.getByRole("button", { name: "Keep this note" }).click();
+  await expect(compare).toBeHidden();
+  await page.locator('[data-testid="sync-button"]').click();
+  await expect(dialog).toContainText("Chosen. Choose Sync now to finish.");
+  await syncNow.click();
+  await expect(gitLast).toHaveAttribute("data-state", "ok", { timeout: 30_000 });
+  assert.equal(git(path.join(home, "remote.git"), "show", "main:Plan.md"), "# Plan\n\nPack the pens.\n");
+
   await writeFile(path.join(vault, "Plan.md"), `${source}\nBook the room.\n`);
   await server.close();
   serverOpen = false;

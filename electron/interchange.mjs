@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { readFile, writeFile, mkdir, mkdtemp, rm, access, readdir, realpath, stat } from "node:fs/promises";
+import { readFile, writeFile, mkdir, mkdtemp, rm, access, readdir, realpath, stat, lstat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { atomicWrite } from "./store.mjs";
@@ -181,7 +181,17 @@ export async function convertImport(file, directory) {
   } finally { await rm(temporary,{recursive:true,force:true}); if (!success) await rm(media,{recursive:true,force:true}); }
 }
 export async function themes(directory) { const root = path.join(directory, "themes"); await mkdir(root, { recursive: true }); return Promise.all((await readdir(root)).filter(name => name.endsWith(".css")).map(async id => ({ id, name: id.slice(0, -4), css: await readFile(path.join(root, id), "utf8") }))); }
-export async function installTheme(file, directory) {
+// A theme is one .css file directly inside the themes folder; a name can never reach outside it.
+function themeFile(id, directory) {
+  if (typeof id !== "string" || id !== path.basename(id) || id.includes("\\") || !id.endsWith(".css")) throw new Error(t("The theme name is not valid."));
+  return path.join(directory, "themes", id);
+}
+const present = file => lstat(file).then(() => true, error => { if (error.code === "ENOENT") return false; throw error; });
+export async function removeTheme(id, directory, trash) {
+  const file = themeFile(id, directory);
+  if (await present(file)) await trash(file);
+}
+export async function installTheme(file, directory, replace) {
   if (path.extname(file).toLowerCase() !== ".css") throw new Error(t("请选择 CSS 主题。"));
   const base = await realpath(path.dirname(file)), seen = new Set(); let total = 0;
   const inside = target => { const relative = path.relative(base, target); return relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative); };
@@ -205,6 +215,7 @@ export async function installTheme(file, directory) {
     }
     seen.delete(file); return css;
   }
-  const css = await embed(await realpath(file)), id = path.basename(file);
-  await atomicWrite(path.join(directory, "themes", id), css); return id;
+  const css = await embed(await realpath(file)), id = path.basename(file).slice(0, -4) + ".css", target = themeFile(id, directory);
+  if (await present(target) && !await replace?.(id.slice(0, -4))) return null;
+  await atomicWrite(target, css); return id;
 }

@@ -725,7 +725,6 @@
   "Resize image": "Redimensiona la imatge",
   "Resize images": "Redimensiona imatges",
   "Resolve the pending reading move before editing reading history.": "Resol el trasllat pendent abans d’editar l’historial de lectura.",
-  "Resolve them in git, commit, then sync again. Journals merge by reader rules; notes and other files wait for a person.": "Resol-los a git, fes commit i torna a sincronitzar. Els diaris es fusionen per regles de lectura; les notes i altres fitxers esperen una persona.",
   "Restart case": "Reinicia el cas",
   "Restore as “{{name}}”": "Restaura com a “{{name}}”",
   "Restore file": "Restaura el fitxer",
