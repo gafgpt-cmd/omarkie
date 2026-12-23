@@ -3,7 +3,7 @@
 // isomorphic-git talks HTTP only; tokens come from the OS keychain and never enter files or results.
 
 import nodeFs from "node:fs";
-import { lstat, mkdir, readdir, readFile, readlink, rename, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, readlink, realpath, rename, unlink, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import git from "isomorphic-git";
@@ -176,12 +176,42 @@ export class GitSync {
     }
   }
 
-  // A conflict is settled once its copy left the folder through the compare dialog.
+  // Only a choice made in the compare dialog ends a conflict. A copy that merely vanished is written again.
+  async chosen(file) {
+    const folder = await realpath(path.dirname(file));
+    const copy = path.relative(this.root, path.join(folder, path.basename(file))).split(path.sep).join("/");
+    await this.#withWrites(async () => {
+      const pending = (await this.#state())?.pending ?? {};
+      const held = Object.values(pending).find(item => item.copy === copy);
+      if (!held) return;
+      held.chosen = true;
+      await this.#saveState({ pending });
+    });
+  }
+
+  async #copyFor(filepath, held, bytes) {
+    return held && await this.#exists(held.copy) ? held.copy : this.#holdCopy(filepath, bytes);
+  }
+
   async #lastOutcome() {
     const last = (await this.#state())?.last ?? null;
-    if (!last?.conflicts?.length) return last;
-    const conflicts = await Promise.all(last.conflicts.map(async item => item.copy ? { ...item, settled: !await this.#exists(item.copy) } : item));
-    return { ...last, conflicts };
+    if (!last?.conflicts?.some(item => item.copy)) return last;
+    return this.#withWrites(async () => {
+      const pending = (await this.#state())?.pending ?? {};
+      const conflicts = [];
+      for (const item of last.conflicts) {
+        const held = item.copy && pending[item.path];
+        if (!held) { conflicts.push(item); continue; }
+        if (held.chosen) { conflicts.push({ ...item, settled: true }); continue; }
+        const note = await readFile(path.join(this.root, ...item.path.split("/"))).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+        if (!note) { conflicts.push({ path: item.path, reason: "deleted locally, changed remotely" }); continue; }
+        if ((await git.hashBlob({ object: note })).oid === held.oid) { conflicts.push({ ...item, settled: true }); continue; }
+        const copy = await this.#copyFor(item.path, held, await this.#readBlob(held.oid));
+        if (copy !== held.copy) { held.copy = copy; await this.#saveState({ pending }); }
+        conflicts.push({ ...item, copy, settled: false });
+      }
+      return { ...last, conflicts };
+    });
   }
 
   async #repo() {
@@ -486,13 +516,12 @@ export class GitSync {
       conflicts.push(conflict);
       if (!comparable(filepath, [l, r], [await this.#readBlob(l.oid), theirs])) continue;
       // The person already chose against this exact remote version, so what this machine holds is the answer.
-      const held = pending[filepath];
-      if (held?.oid === r.oid && !await this.#exists(held.copy)) { conflicts.pop(); kept += 1; continue; }
-      notes.push({ conflict, oid: r.oid, bytes: theirs });
+      const held = pending[filepath]?.oid === r.oid ? pending[filepath] : null;
+      if (held?.chosen) { conflicts.pop(); kept += 1; continue; }
+      notes.push({ conflict, oid: r.oid, bytes: theirs, held });
     }
-    // The copy is on disk before it is recorded: a recorded copy that is missing counts as settled.
-    for (const { conflict, oid, bytes } of notes) {
-      conflict.copy = await this.#holdCopy(conflict.path, bytes);
+    for (const { conflict, oid, bytes, held } of notes) {
+      conflict.copy = await this.#copyFor(conflict.path, held, bytes);
       pending[conflict.path] = { oid, copy: conflict.copy };
       await this.#saveState({ pending });
     }
@@ -698,7 +727,8 @@ export class GitSync {
       at: this.now().toISOString(),
       // Internal error text is never kept as the outcome a person reads.
       message: error?.code && !/^(SYNC|TOKEN)_/.test(error.code) ? "Sync failed." : error?.message ?? "Sync failed.",
-      conflicts: error?.conflicts ?? [],
+      // A failure such as being offline settles nothing: what was waiting stays listed.
+      conflicts: error?.conflicts ?? (await this.#state())?.last?.conflicts ?? [],
       pulled: 0,
       journals: 0,
       pushed: false,

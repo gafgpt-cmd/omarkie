@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, constants } from "node:fs";
-import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
@@ -92,6 +92,9 @@ try {
   await writeFile(path.join(vault, "Plan.md"), "# Plan\n\nPack the gloves.\n");
   await syncNow.click();
   await expect(gitLast).toHaveAttribute("data-state", "conflict", { timeout: 30_000 });
+  // The copy removed by hand is not a choice: Compare brings it back.
+  const copy = (await readdir(vault)).find(name => name.includes(".omarkie-conflict-"));
+  await rename(path.join(vault, copy), path.join(home, "removed-by-hand.md"));
   await dialog.getByRole("button", { name: "Compare versions of Plan.md" }).click();
   const compare = page.getByRole("dialog", { name: "Compare versions", exact: true });
   await expect(compare).toContainText("From the other device");

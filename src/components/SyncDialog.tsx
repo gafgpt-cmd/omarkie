@@ -27,7 +27,7 @@ function advice(item: Conflict) {
   return syncText(item.reason);
 }
 
-export default function SyncDialog({ close, notify, compare }: { close(): void; notify(message: string): void; compare(path: string): void }) {
+export default function SyncDialog({ close, notify, compare }: { close(): void; notify(message: string): void; compare(path: string, copy: string): void }) {
   // Toasts sit behind this dialog, so what it saved is also said inside it.
   const [notice, setNotice] = useState("");
   const [status, setStatus] = useState<SyncStatus | null>(null);
@@ -74,6 +74,11 @@ export default function SyncDialog({ close, notify, compare }: { close(): void; 
     }
   }, [notify, refresh]);
 
+  // Asking again first puts back a copy that was deleted or renamed while this dialog was open.
+  const review = (file: string) => refresh().then(next => {
+    const copy = next.last?.conflicts?.find(item => item.path === file)?.copy;
+    if (copy) compare(file, copy);
+  }).catch(error => setError((error as Error).message));
   const saveRemote = () => act("configure", { remote, branch: branch.trim() || null }, "remote").then(value => {
     if (value) setNotice(t("Remote saved."));
   });
@@ -125,7 +130,7 @@ export default function SyncDialog({ close, notify, compare }: { close(): void; 
     {conflicts.length > 0 && <div className="sync-conflicts" role="alert">
       <strong>{t("Conflicts")}</strong>
       <ul>{conflicts.map(item => <li key={item.path}><code>{item.path}</code> — {advice(item)}
-        {item.copy && !item.settled && <> <button type="button" aria-label={t("Compare versions of {{name}}", { name: item.path })} disabled={!!busy} onClick={() => compare(item.path)}>{t("Compare versions")}</button></>}
+        {item.copy && !item.settled && <> <button type="button" aria-label={t("Compare versions of {{name}}", { name: item.path })} disabled={!!busy} onClick={() => void review(item.path)}>{t("Compare versions")}</button></>}
       </li>)}</ul>
     </div>}
 

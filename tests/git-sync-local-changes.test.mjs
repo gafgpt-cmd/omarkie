@@ -134,14 +134,16 @@ test("notes changed on both machines are settled one after another without losin
   assert.equal((await copies()).length, 2, "an unsettled conflict reuses its copy");
 
   const [keep, take] = ["keep.md", "take.md"].map(name => first.conflicts.find(item => item.path === name).copy);
-  // The compare dialog's "Keep this note": the copy leaves the folder.
+  // The compare dialog's "Keep this note": the copy leaves the folder and the choice is recorded.
   await rename(path.join(b.vault, keep), path.join(b.vault, "..", "trashed-copy"));
+  await b.sync.chosen(path.join(b.vault, keep));
   assert.deepEqual((await b.sync.status()).last.conflicts.map(item => [item.path, item.settled]).sort(), [["keep.md", true], ["take.md", false]]);
   const second = await b.sync.syncNow();
   assert.deepEqual(second.conflicts.map(item => item.path), ["take.md"]);
 
   // "Use other version": the copy takes the note's place.
   await rename(path.join(b.vault, take), path.join(b.vault, "take.md"));
+  await b.sync.chosen(path.join(b.vault, take));
   const third = await b.sync.syncNow();
 
   assert.equal(third.state, "ok");
@@ -165,6 +167,7 @@ test("a copy written just before a quit is reused, and a newer remote version as
   assert.deepEqual(await copies(), [copy]);
 
   await rename(path.join(b.vault, copy), path.join(b.vault, "..", "trashed-copy"));
+  await b.sync.chosen(path.join(b.vault, copy));
   await writeFile(path.join(a.vault, "note.md"), "from A again\n");
   await a.sync.syncNow();
   const result = await b.sync.syncNow();
@@ -184,4 +187,92 @@ test("files the compare dialog cannot open are reported without a copy", async t
   assert.ok(result.conflicts.every(item => !item.copy));
   assert.deepEqual(await copies(), []);
   assert.equal(await text("table.csv"), "from B: table.csv\n");
+});
+
+test("a copy deleted or renamed by hand leaves the conflict open with both versions", async t => {
+  const { b, pushed, copies, text } = await diverged(t, ["note.md"]);
+  await b.sync.syncNow();
+  const [copy] = await copies();
+
+  await rename(path.join(b.vault, copy), path.join(b.vault, "theirs.md"));
+  const renamed = (await b.sync.status()).last.conflicts[0];
+  assert.ok(!renamed.settled);
+  assert.equal(await text(renamed.copy), "from A: note.md\n");
+
+  await rm(path.join(b.vault, renamed.copy));
+  const result = await b.sync.syncNow();
+
+  assert.equal(result.state, "conflict");
+  assert.equal(await text(result.conflicts[0].copy), "from A: note.md\n");
+  assert.equal(await text("note.md"), "from B: note.md\n");
+  assert.equal(pushed("note.md"), "from A: note.md\n");
+});
+
+test("offline then back keeps a waiting conflict, and edits made meanwhile are what Keep this note sends", async t => {
+  const { b, pushed, copies, text } = await diverged(t, ["note.md"]);
+  await b.sync.syncNow();
+  const [copy] = await copies();
+  const url = git(b.vault, "remote", "get-url", "origin").trim();
+  git(b.vault, "remote", "set-url", "origin", "http://127.0.0.1:1/remote.git");
+  await writeFile(path.join(b.vault, "note.md"), "written offline\n");
+  await assert.rejects(b.sync.syncNow(), { code: "SYNC_OFFLINE" });
+
+  const waiting = (await b.sync.status()).last;
+  assert.equal(waiting.state, "error");
+  assert.deepEqual(waiting.conflicts.map(item => item.copy), [copy]);
+  assert.equal(await text(copy), "from A: note.md\n");
+
+  git(b.vault, "remote", "set-url", "origin", url);
+  assert.equal((await b.sync.syncNow()).state, "conflict");
+  await rename(path.join(b.vault, copy), path.join(b.vault, "..", "trashed-copy"));
+  await b.sync.chosen(path.join(b.vault, copy));
+  assert.equal((await b.sync.syncNow()).state, "ok");
+  assert.equal(pushed("note.md"), "written offline\n");
+});
+
+test("a note deleted or renamed on one machine and edited on the other stops without losing either", async t => {
+  const { machine, pushed } = await remote(t);
+  const a = await machine({ "gone.md": "start\n", "moved.md": "start\n", "kept.md": "start\n", "here.md": "start\n" });
+  await a.sync.syncNow();
+  const b = await machine();
+  await b.sync.syncNow();
+  const text = name => readFile(path.join(b.vault, name), "utf8");
+  const reasons = result => result.conflicts.map(item => [item.path, item.reason]).sort();
+  // A deletes and renames what B edits, and the other way round.
+  await rm(path.join(a.vault, "gone.md"));
+  await rename(path.join(a.vault, "moved.md"), path.join(a.vault, "moved-on-A.md"));
+  await writeFile(path.join(a.vault, "kept.md"), "A edit of kept\n");
+  await writeFile(path.join(a.vault, "here.md"), "A edit of here\n");
+  await a.sync.syncNow();
+  await writeFile(path.join(b.vault, "gone.md"), "B edit of gone\n");
+  await writeFile(path.join(b.vault, "moved.md"), "B edit of moved\n");
+  await rm(path.join(b.vault, "kept.md"));
+  await rename(path.join(b.vault, "here.md"), path.join(b.vault, "here-on-B.md"));
+  const first = await b.sync.syncNow();
+
+  assert.deepEqual(reasons(first), [["gone.md", "changed locally, deleted remotely"], ["here.md", "deleted locally, changed remotely"],
+    ["kept.md", "deleted locally, changed remotely"], ["moved.md", "changed locally, deleted remotely"]]);
+  assert.equal(await text("gone.md"), "B edit of gone\n");
+  assert.equal(await text("moved.md"), "B edit of moved\n");
+  assert.equal(pushed("here.md"), "A edit of here\n");
+  assert.equal(pushed("moved-on-A.md"), "start\n");
+
+  // What the dialog says to do: keep by renaming, or drop; for a note gone here, make it again and compare.
+  await rename(path.join(b.vault, "gone.md"), path.join(b.vault, "gone-kept.md"));
+  await rename(path.join(b.vault, "moved.md"), path.join(b.vault, "moved-kept.md"));
+  await writeFile(path.join(b.vault, "here.md"), "new note under the same name\n");
+  await writeFile(path.join(b.vault, "kept.md"), "start\n");
+  const second = await b.sync.syncNow();
+
+  assert.deepEqual(reasons(second), [["here.md", "changed on both sides"]]);
+  const [{ copy }] = second.conflicts;
+  assert.equal(await text(copy), "A edit of here\n");
+  await rename(path.join(b.vault, copy), path.join(b.vault, "here.md"));
+  await b.sync.chosen(path.join(b.vault, copy));
+  assert.equal((await b.sync.syncNow()).state, "ok");
+  for (const [name, content] of [["gone-kept.md", "B edit of gone\n"], ["moved-kept.md", "B edit of moved\n"], ["moved-on-A.md", "start\n"],
+    ["here-on-B.md", "start\n"], ["here.md", "A edit of here\n"], ["kept.md", "A edit of kept\n"]]) {
+    assert.equal(pushed(name), content, name);
+    assert.equal(await text(name), content, name);
+  }
 });

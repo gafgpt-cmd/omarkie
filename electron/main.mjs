@@ -1324,7 +1324,13 @@ const handlers = {
     return store.acceptDisk(id, content, hash, disk.bom, disk.encoding);
   },
   peek: (_, token) => store.peek(token),
-  resolveConflict: (_, id, request) => store.resolve(id, request, file => shell.trashItem(file), moveExclusive),
+  resolveConflict: async (_, id, request) => {
+    const copy = ["drop-copy", "use-copy"].includes(request?.action) && store.fileTokens.get(request.token);
+    const result = await store.resolve(id, request, file => shell.trashItem(file), moveExclusive);
+    // Git sync asks again about a copy that vanished without this.
+    if (copy && glassRuntime.root) await (await syncEngine()).chosen(copy);
+    return result;
+  },
   image: (_, id, bytes, name, options) => store.importImage(id, bytes, name, options),
   pdf: async (_, options = {}) => {
     const title = typeof options.title === "string" && options.title ? options.title : t("文档");
