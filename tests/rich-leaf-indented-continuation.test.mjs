@@ -30,3 +30,15 @@ test("a tab-indented line in a list item maps its text to its own bytes and stay
     }
   }
 });
+
+// markdown-it keeps a leading no-break space, or the box of an empty task, in the token text. The caret slots skipped it and ran past the document end.
+test("a line that keeps its no-break space or task box maps its text to its own bytes", () => {
+  for (const source of ["\u00a0a", "Before\n\n\u00a0\u00a0two words", "\u00a0a\n\u00a0a", "\u00a0a   ", "- [ ] ", "Before\n\n- [x] ", "- [ ] a\n- [ ] ", "#  \u00a01. # ", "- [ ] a\n\t ", "Before\n\n\u00a0a\n\nAfter"]) {
+    const model = new MarkdownDocument(source), leaves = new Map();
+    for (const node of model.nodes) renderNode(node, "space", leaves, model.environment);
+    for (const leaf of leaves.values()) {
+      assert.ok(leaf.positions.every((position, index) => position >= (leaf.positions[index - 1] ?? 0) && position <= source.length), `${JSON.stringify(source)}: ${leaf.positions}`);
+      [...leaf.raw].forEach((char, index) => { if (char.trim()) assert.equal(source[leaf.positions[index]], char, `${JSON.stringify(source)}: slot ${index}`); });
+    }
+  }
+});

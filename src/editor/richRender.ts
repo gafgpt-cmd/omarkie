@@ -146,6 +146,7 @@ export function renderNode(
       const lineStart = lineIndex
         ? node.source.lastIndexOf("\n", search - 1) + 1
         : start;
+      let kept = -1;
       if (map && kind !== "fence") {
         const actual = node.source.slice(lineStart).split("\n")[0];
         const task = /^\s*(?:[-+*]|\d+[.)])\s+\[[ xX]\]/.exec(actual);
@@ -154,9 +155,12 @@ export function renderNode(
           /^\s*(?:>\s*)*(?:#{1,6}\s+|[-+*]\s+|\d+[.)]\s+)?/.exec(actual);
         const container = /^\s*(?:>\s*)*/.exec(actual)![0].length;
         search = lineStart + (lineIndex && node.source.startsWith(line, lineStart + container) ? container : prefix?.[0].length || 0);
+        // A line can keep the indent or marker that the prefix skipped; it still sits inside its own source line.
+        const first = node.source.indexOf(line, search), own = actual.lastIndexOf(line);
+        if ((first < 0 || first + line.length > lineStart + actual.length) && own >= 0) kept = lineStart + own;
       }
       // A continuation line keeps its indent in the token text, so it starts before the prefix skip.
-      let found = node.source.indexOf(line, search);
+      let found = kept >= 0 ? kept : node.source.indexOf(line, search);
       if (found < 0 && lineIndex) {
         const back = node.source.lastIndexOf(line, search);
         if (back >= lineStart) found = back;
@@ -172,9 +176,9 @@ export function renderNode(
           line.length;
       if (lineIndex)
         positions.push(
-          node.from + Math.max(0, node.source.lastIndexOf("\n", (text >= 0 ? text : at) - 1)),
+          node.from + Math.max(0, node.source.lastIndexOf("\n", Math.max(lineStart, text >= 0 ? text : at) - 1)),
         );
-      for (let c = 0; c < line.length; c++) positions.push(node.from + (text >= 0 && c < pad ? Math.max(lineStart, at + c) : at + c));
+      for (let c = 0; c < line.length; c++) positions.push(node.from + Math.max(lineStart, at + c));
       search = at + line.length + 1;
     }
     positions.push(node.from + Math.max(start, search - 1));
