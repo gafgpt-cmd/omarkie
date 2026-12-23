@@ -63,7 +63,7 @@ import { cardAnchor, newCardId } from "../glass/card-model";
 import { useRightPanel } from "./right-panel";
 import { HelpButton } from "./HelpButton";
 import Scratchpad, { type ScratchKind } from "./Scratchpad";
-import { queueLayerRestore, readWorkspaces, saveWorkspace, workspaceSlots, type Workspace } from "./workspaces";
+import { queueLayerRestore, readViewBefore, readWorkspaces, saveViewBefore, saveWorkspace, workspaceSlots, type ViewBefore, type Workspace } from "./workspaces";
 import { glassScope, readGlassLayers } from "../glass/layers";
 import { didStep, forgetSteps, kept, ownHistory, redidStep, undidStep, useOneStep } from "../app-history";
 import { studyStepName } from "../history-names";
@@ -1159,7 +1159,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     for (const sheet of sheets) if (sheet.visible !== visible && !await write({ ...sheet, visible }, sheet, false, true)) return;
   }
   // One click sets Fold, study sheets and Glass together; a second click goes back to the view before it.
-  // Page only is the exception: it hides everything and changes nothing.
+  // Reader is the exception: it hides everything and changes nothing.
   type Preset = "clean" | "study" | "annotate";
   const layerPreset = (): Preset | null => {
     // A note too short to fold has no level: Study still counts as on there.
@@ -1169,13 +1169,22 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   };
   const preset = pageOnly.on ? "clean" : layerPreset();
   const plainView = !fold.open && !glass && !solo && (!sheetsShown || sheets.every(sheet => sheet.visible));
-  const beforePreset = useRef<{ workspace: Workspace; stop: FoldStop } | null>(null);
-  const rememberView = () => {
-    if (!layerPreset() && !workspaceSlots.some(slot => workspaceOn(workspaces[slot]))) beforePreset.current = { workspace: captureWorkspace(""), stop: fold.nextStop };
-  };
+  const viewScope = glassScope(vault, note);
+  const [initialBefore] = useState(() => viewScope ? readViewBefore(viewScope) : null);
+  const beforePreset = useRef<ViewBefore | null>(initialBefore);
+  function keepViewBefore(next: ViewBefore | null) {
+    beforePreset.current = next;
+    if (viewScope) saveViewBefore(viewScope, next);
+  }
+  // Going from one preset or mix straight to another keeps the view the first one started from.
+  function rememberView(by: ViewBefore["by"]) {
+    const before = beforePreset.current;
+    const chained = before && (typeof before.by === "number" ? workspaceOn(workspaces[before.by]) : layerPreset() === before.by);
+    keepViewBefore(chained ? { ...before, by } : { workspace: captureWorkspace(""), stop: fold.nextStop, by });
+  }
   function restoreView() {
     const before = beforePreset.current;
-    beforePreset.current = null;
+    keepViewBefore(null);
     if (!before) {
       if (fold.open) fold.toggle();
       if (glass) toggleGlass?.();
@@ -1194,12 +1203,12 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       return;
     }
     pageOnly.leave();
-    if (layerPreset() !== next) { rememberView(); applyPreset(next); return; }
+    if (layerPreset() !== next) { rememberView(next); applyPreset(next); return; }
     if (!pageOnly.on) restoreView();
   }
-  function pressWorkspace(chosen: Workspace) {
+  function pressWorkspace(slot: number, chosen: Workspace) {
     pageOnly.leave();
-    if (!workspaceOn(chosen)) { rememberView(); void applyWorkspace(chosen); }
+    if (!workspaceOn(chosen)) { rememberView(slot); void applyWorkspace(chosen); }
     else if (!pageOnly.on) restoreView();
   }
   function applyPreset(next: "study" | "annotate") {
@@ -1228,7 +1237,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }
   function workspaceOn(workspace: Workspace | undefined) {
     if (!workspace || workspace.fold.open !== fold.open || workspace.glass !== !!glass || workspace.sheetSolo !== solo) return false;
-    if (fold.open && workspace.fold.stop !== fold.stop) return false;
+    // A level that applying the mix cannot set (short note, Study cases) does not count against it.
+    if (fold.open && fold.stop && workspace.fold.stop && workspace.fold.stop !== "estudio" && workspace.fold.stop !== fold.stop) return false;
     if (sheets.some(sheet => (workspace.sheets[sheet.id] ?? sheet.visible) !== sheet.visible)) return false;
     if (!glass) return true;
     const { visible, solo: layerSolo } = captureWorkspace("").layers;
@@ -1255,7 +1265,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (!digit || busy) return;
     if (digit <= 3) { pressPreset((["clean", "study", "annotate"] as const)[digit - 1]); return; }
     const chosen = workspaces[digit];
-    if (chosen) pressWorkspace(chosen);
+    if (chosen) pressWorkspace(digit, chosen);
     else setError(t("No workspace on {{digit}} yet. Save one first.", { digit }));
   });
   useEffect(() => {
@@ -1282,11 +1292,11 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     </form>
   </Dialog>;
   const presetHints: Record<Preset, string> = {
-    clean: "Page only: hide both side bars and every layer. Press Esc to bring them back.",
+    clean: "Reader: hide both side bars and every layer. Press Esc to bring them back.",
     study: "Study: Fold at Key with your study sheets.",
     annotate: "Annotate: Glass on to write over the note.",
   };
-  const presetNames: Record<Preset, string> = { clean: "Page only", study: "Study", annotate: "Annotate" };
+  const presetNames: Record<Preset, string> = { clean: "Reader", study: "Study", annotate: "Annotate" };
   const presetIcons = { clean: <FileText size={16} aria-hidden="true" />, study: <GraduationCap size={16} aria-hidden="true" />, annotate: <Highlighter size={16} aria-hidden="true" /> };
   const presetBar = <div className="rail-presets" role="group" aria-label={t("Presets")}>
     <div className="rail-preset-row">{(["clean", "study", "annotate"] as const).map(name => <button key={name} type="button" data-preset={name} aria-pressed={preset === name}
@@ -1295,7 +1305,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <button type="button" className="rail-workspace-save" data-workspace-save title={t("Save this mix as a workspace on a digit key.")}
         onClick={startSavingWorkspace}>{t("Save workspace…")}</button></span>}
     {workspaceSlots.filter(slot => workspaces[slot]).map(slot => <button key={slot} type="button" className="rail-row" data-workspace={slot} aria-pressed={!pageOnly.on && workspaceOn(workspaces[slot])} disabled={busy}
-      title={`${workspaces[slot]!.name} · ${shortcutLabel(`Mod-Alt-${slot}`)}`} onClick={() => pressWorkspace(workspaces[slot]!)}><LayoutDashboard size={14} aria-hidden="true" /><span className="rail-label">{workspaces[slot]!.name}</span><kbd aria-hidden="true">{shortcutLabel(`Mod-Alt-${slot}`)}</kbd></button>)}
+      title={`${workspaces[slot]!.name} · ${shortcutLabel(`Mod-Alt-${slot}`)}`} onClick={() => pressWorkspace(slot, workspaces[slot]!)}><LayoutDashboard size={14} aria-hidden="true" /><span className="rail-label">{workspaces[slot]!.name}</span><kbd aria-hidden="true">{shortcutLabel(`Mod-Alt-${slot}`)}</kbd></button>)}
   </div>;
   const sheetButtons = sheets.map(sheet => {
     const count = counts.get(sheet.id) ?? 0;

@@ -70,6 +70,15 @@ await runMenuAudit(async () => {
       pass(`${action}: ${route}`, "Sidebar opens chosen view and native checkmark agrees");
     }
   }
+  for (const route of ["menu", "toolbar", "native", "shortcut"]) {
+    for (const on of [true, false]) {
+      await rich().focus(); await command("page-only", route);
+      await expect(page.locator(".app-shell.page-only")).toHaveCount(on ? 1 : 0);
+      await expect(page.locator(".sidebar")).toBeVisible({ visible: !on });
+      await expect.poll(() => application.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("page-only").checked)).toBe(on);
+    }
+    pass(`page-only: ${route}`, "Side bars hide and come back, and the native checkmark agrees");
+  }
   for (const action of ["table", "link", "reference-link", "footnote"]) {
     const definition = groups.flatMap(group => group.items).find(item => item.action === action);
     for (const route of ["menu", "toolbar", "native", ...((definition.pcKey ?? definition.key) ? ["shortcut"] : [])]) {

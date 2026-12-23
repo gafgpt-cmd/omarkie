@@ -529,7 +529,7 @@ export default function App() {
     openFold(foldReturn.id);
   }
   const escapeToFold = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || foldVisible) return;
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || foldVisible || pageOnly) return;
     if (event.target instanceof Element && event.target.closest('input,textarea,select,[role="dialog"],[role="menu"]')) return;
     event.preventDefault();
     returnToFold();
@@ -647,7 +647,7 @@ export default function App() {
     if (halfTile) setDrawer(false);
   }
   function closeTutor() { setTutor(null); editor()?.focus(); }
-  // Page only hides both bars and every layer without changing them, so leaving shows the same view again.
+  // Reader hides both bars and every layer without changing them, so leaving shows the same view again.
   // It holds what was open when it began: a panel, Fold or Glass opened since then needs its place, and ends it.
   const pageDoors = [tutor, payload, sideTile, cockpitVault, historyOpen, flashcardPanel, foldVisible, glassOn];
   const [pageOnlySince, setPageOnlySince] = useState<unknown[] | null>(null);
@@ -1178,6 +1178,7 @@ export default function App() {
     else if (action === "reading-layers") toggleReading();
     else if (action === "fold") { leavePageOnly(); if (!pageOnly || !foldVisible) toggleFold(); }
     else if (action === "glass") { leavePageOnly(); if (!pageOnly || !glassOn) toggleGlass(); }
+    else if (action === "workspace-1" && !learningNow()) commands.current({ action: "page-only" });
     else if ((action === "scratchpad" || action.startsWith("workspace-")) && active) {
       // Both live in Learning mode: turn it on first, then hand the key over once the rail has mounted.
       const wasOn = learningNow();
@@ -1305,7 +1306,11 @@ export default function App() {
       if (event.key === "Escape") {
         setFocus(false);
         setAbout(false);
-        if (!document.querySelector('.explode-view, .layers-selection, .help-pop, [role="menu"]')) commands.current({ action: "page-only-leave" });
+        if (!document.querySelector('.explode-view, .layers-selection, .help-pop, [role="menu"]') && document.querySelector(".app-shell.page-only")) {
+          // This Escape is spent: it must not also reopen Fold.
+          event.preventDefault();
+          commands.current({ action: "page-only-leave" });
+        }
       }
       const action = commandForKey(event);
       const commandDef = action ? commandsByAction.get(action) : undefined;

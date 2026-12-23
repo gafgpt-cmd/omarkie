@@ -1,4 +1,4 @@
-/* Page only: both bars, the bottom row and every panel step aside. Its own button stays put; the rest of the top bar comes back under the pointer. */
+/* Reader: both bars, the bottom row and every panel step aside. Its own button stays put; the rest of the top bar comes back under the pointer. */
 .page-only :is(.payload-panel, .layers-right, .study-chips, .quick-actions, .statusbar), .page-only [data-side-tile-body] { display: none; }
 .page-only .writing-area { --bottom-strip: 0px; }
 .page-only .toolbar:not(:hover, :has(:focus-visible), :has(.menu-bar-panel)) > :not(.page-only-toggle) { opacity: 0; }

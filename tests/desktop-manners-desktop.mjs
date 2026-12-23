@@ -269,7 +269,7 @@ try {
   await page.keyboard.press("Control+Alt+4");
   await expect(rail.locator(`li.glass-layer-row[data-glass-layer-row="${layerSolo}"]`)).toHaveAttribute("data-front");
   await page.keyboard.press("Alt+BracketLeft");
-  passed.push("workspace \"Exam week\" on 4 restores Fold, sheets, layers and Glass; Page only, Study, Annotate stay on 1 to 3");
+  passed.push("workspace \"Exam week\" on 4 restores Fold, sheets, layers and Glass; Reader, Study, Annotate stay on 1 to 3");
 
   // Side tile: one tile beside the page swaps second note, board, Tutor and timeline by key, and sizes by key.
   await tray.locator("[data-glass-media]").click();

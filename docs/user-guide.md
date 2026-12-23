@@ -12,8 +12,8 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | Write / edit live | Click anywhere in page | — |
 | Toggle raw Markdown source | Bottom bar **View** → **Source code mode** | `Ctrl+/` (`Cmd+/`) |
 | Open Learning rail | Top-right **Learning mode** | `Ctrl+Shift+Y` |
-| Slide both side columns away / back | Top-right **Page only** | `F10` |
-| Pick a layer preset | Left rail top: **Page only** / **Study** / **Annotate**; press again to go back | — |
+| Slide both side columns away / back | Top-right **Reader** | `F10` |
+| Pick a layer preset | Left rail top: **Reader** / **Study** / **Annotate**; press again to go back | — |
 | Show / hide one layer | Eye on its row (Alt-click = only this one) | `Alt+0`…`Alt+9` (Glass open) |
 | Open Glass annotation toolbar | Left rail **Glass** | `G` (outside text) |
 | Compress long note (Fold) | Left rail **Fold · Key** | `Ctrl+Shift+H` |
@@ -74,7 +74,7 @@ Launch = plain note: every layer off.
 
 | Preset | What it turns on |
 | --- | --- |
-| **Page only** | Hides both side bars, the bottom row and every layer. In the top bar, with or without Learning mode, or `F10`. Press it again, or `Esc`, to bring back what was open. |
+| **Reader** | Hides both side bars, the bottom row and every layer. In the top bar, with or without Learning mode, or `F10`. Press it again, or `Esc`, to bring back what was open. |
 | **Study** | Fold at **Key** + every study sheet. Same as the old Learning mode view. |
 | **Annotate** | Glass: tray, ink, notes and cards over the note. |
 | **Custom** | Shows by itself when you change any row by hand. |

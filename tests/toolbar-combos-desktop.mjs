@@ -721,8 +721,8 @@ try {
       await expect(fold).toHaveAttribute("aria-pressed", "true");
       await fold.click();
       await expect(fold).toHaveAttribute("aria-pressed", "false");
-      // Fold hands the glass back when it closes; wait for that before asking for it.
-      await expect(tray.or(page.locator("[data-glass-toggle]")).first()).toBeVisible();
+      // Glass was on when Fold opened, so Fold must hand it back when it closes.
+      await expect(tray).toBeVisible();
       await glass(true);
       await notStuck();
     });

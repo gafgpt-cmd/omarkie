@@ -81,11 +81,11 @@ export function Toolbar(props: Props) {
             <Layers size={15} /><span className="toolbar-label">{t("Learning mode")}</span>
           </button>
         </div>}
-        <button type="button" className="reading-layers-toggle page-only-toggle" data-testid="page-only-toggle" aria-label={t("Page only")}
-          title={props.checked?.["page-only"] ? t("Show everything · Esc") : tip(t("Page only"), "page-only", view)}
+        <button type="button" className="reading-layers-toggle page-only-toggle" data-testid="page-only-toggle" aria-label={t("Reader")}
+          title={props.checked?.["page-only"] ? t("Show everything · Esc") : tip(t("Reader"), "page-only", view)}
           aria-pressed={!!props.checked?.["page-only"]} aria-disabled={props.disabled || undefined} aria-description={view}
           onClick={() => { if (!props.disabled) props.command("page-only"); }}>
-          {props.checked?.["page-only"] ? <FoldHorizontal size={15} /> : <UnfoldHorizontal size={15} />}<span className="toolbar-label">{t("Page only")}</span></button>
+          {props.checked?.["page-only"] ? <FoldHorizontal size={15} /> : <UnfoldHorizontal size={15} />}<span className="toolbar-label">{t("Reader")}</span></button>
       </header>
       {props.children}
       {/* One job per button, grouped by purpose. Every command lives in the menu bar; this bar never repeats it as a menu. */}

@@ -194,6 +194,14 @@ try {
   const back = page.getByRole("button", { name: t("Back to fold · Esc"), exact: true });
   await expect(back).toBeVisible();
   await expect(flash).toHaveCount(0, { timeout: 2500 });
+  // One Esc leaves Reader and nothing more; the next one is for Fold.
+  const reader = page.locator(".app-shell.page-only");
+  await page.keyboard.press("F10");
+  await expect(reader).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(reader).toHaveCount(0);
+  await expect(back).toBeVisible();
+  await expect(view).toBeHidden();
   // Esc returns to the same line at the same y, focused, at the same stop.
   await page.keyboard.press("Escape");
   await expect(view).toBeVisible();

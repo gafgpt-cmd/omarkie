@@ -213,7 +213,7 @@ async function editing(kind, folderOf) {
   await expect(page.locator("[data-glass-tray]")).toBeVisible();
   await expect(page.locator(".glass-ink path:visible")).toHaveCount(1);
   await shot("preset-annotate");
-  pass("presets", "Page only hides both bars, Fold and Glass, Study folds the note, Annotate brings the Glass tray and ink back");
+  pass("presets", "Reader hides both bars, Fold and Glass, Study folds the note, Annotate brings the Glass tray and ink back");
 
   // Alt-held lenses: the menu bar or the compositor can swallow Alt's keyup, so a circle must not outlive the held key.
   const lostAltKeyup = async (at, ring) => {
