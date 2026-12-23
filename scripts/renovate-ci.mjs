@@ -1,7 +1,8 @@
 // Starts CI (ci.yml) on the head commit of each open Renovate pull request that has no CI run yet.
-// Renovate pushes with the workflow token (.github/workflows/renovate.yml), and GitHub starts no pull_request run for
-// such a push. It does start a workflow_dispatch run, whose checks show on the pull request's head commit, which is
-// what Renovate waits for before it merges.
+// Renovate pushes with the workflow token (.github/workflows/renovate.yml), and GitHub holds the pull_request runs of
+// such a push until a person approves them. A workflow_dispatch run starts at once. Renovate waits for its check runs
+// before it merges; main's ruleset never counts a dispatched run's checks, so ci.yml's checks job also posts its
+// verdict as the commit status `checks`, which the ruleset requires.
 import { fileURLToPath } from "node:url";
 
 const WORKFLOW = "ci.yml";

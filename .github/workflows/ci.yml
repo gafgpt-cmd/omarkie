@@ -291,6 +291,8 @@ jobs:
     permissions:
       contents: read
       actions: read
+      # The commit status below; GitHub keeps a fork pull request's token read-only.
+      statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -310,6 +312,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Verdict
+        id: verdict
         run: |
           printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
           soft=()
@@ -321,6 +324,18 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+      # A dependency update branch gets its CI by dispatch (scripts/renovate-ci.mjs), and GitHub never counts a
+      # dispatched run's checks toward a pull request's required checks, so main's ruleset would wait for `checks`
+      # forever. A commit status counts, so the verdict is also posted as the status `checks` on the tested commit.
+      # Anything short of a passing verdict, a skipped one included, posts failure.
+      - name: Report the verdict to the dependency update pull request
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/renovate/') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ steps.verdict.outcome == 'success' && 'success' || 'failure' }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$STATE" -f context=checks \
+            -f description="CI on this dependency update branch" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   monkey-report:
     # A monkey crash on a main push or the nightly opens one issue labelled monkey-crash, linking its saved input

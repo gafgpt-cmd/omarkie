@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { startMissingCi } from "../scripts/renovate-ci.mjs";
 
-// Intent: a pull request Renovate opens merges only after the normal CI checks pass on it. Renovate's pushes start no
-// pull_request run, so the nightly workflow starts CI on each Renovate head commit that has none.
+// Intent: a pull request Renovate opens merges only after the normal CI checks pass on it. GitHub holds the
+// pull_request runs of Renovate's pushes for a person's approval, so the nightly workflow starts CI on each Renovate
+// head commit that has none.
 const repository = "example/omarkie";
 const pull = (ref, sha, owner = repository) => ({ head: { ref, sha, repo: { full_name: owner } } });
 
