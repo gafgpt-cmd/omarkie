@@ -336,6 +336,8 @@ test("D26 preference action buttons have matching borders", async () => {
 test("Preferences opens on the dialog: Page Down scrolls it and keeps the interface language", async () => {
   // Seeded monkey run (focus mode, seed 1503951642): one arrow key in freshly opened Preferences changed the
   // focused Interface Language select, and the language switch reloaded the window under the run.
+  // A hidden window scrolls without a frame that reports it: scrollTop stays 0 although the dialog moved.
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].showInactive());
   await page.keyboard.press("Control+,");
   const preferences = page.getByRole("dialog", { name: t("偏好设置"), exact: true }), language = preferences.getByLabel(t("界面语言"), { exact: true });
   await expect(language).toHaveValue("en");

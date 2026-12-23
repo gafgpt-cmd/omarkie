@@ -33,7 +33,7 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | Feature | How to use | Notes |
 | --- | --- | --- |
 | **Live Preview / Source** | Bottom bar **View** → **Source code mode** or `Ctrl+/` | Lossless round-trip; raw Markdown stays clean. |
-| **Sidebar (Files / Tree / Outline)** | Bottom bar **View** → **Show/hide sidebar** or `Ctrl+Shift+L` | Switch tabs: Outline (`Ctrl+Shift+1`), Files (`Ctrl+Shift+2`), Tree (`Ctrl+Shift+3`). |
+| **Sidebar (Files / Tree / Outline)** | Bottom bar **View** → **Show/hide sidebar** or `Ctrl+Shift+L` | Switch tabs: Outline (`Ctrl+Shift+1`), Files (`Ctrl+Shift+2`), Tree (`Ctrl+Shift+3`). Closed on the first start, then it stays as you left it. |
 | **Quick open** | `Ctrl+P` | Jump to any note in the folder. |
 | **Search in note / folder** | `Ctrl+F` (note) / Sidebar **Navigate** → **Search folder contents** or `Ctrl+Shift+F` | Includes replace inside the active note. |
 | **Focus / Typewriter** | Bottom bar **View** → **Focus mode** or `F8` (Focus) / `F9` (Typewriter) | Focus picker (bottom right, rich view): **Line** / **Sentence** / **Paragraph** stays bright; remembered. `Esc` exits Focus mode. |

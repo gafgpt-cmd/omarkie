@@ -57,7 +57,15 @@ export async function seedPluginsOff(directory) {
   await writeFile(path.join(directory, "plugin-preferences.json"), pluginsOff, { flag: "wx" }).catch(error => { if (error.code !== "EEXIST") throw error; });
 }
 const fontconfigFile = fileURLToPath(new URL("./fontconfig/fonts.conf", import.meta.url));
-export async function isolatedEnvironment(environment, { pluginDefaults = false } = {}) {
+// The app starts with its left column closed. Suites drive that column, so their profile remembers it open; suites about the
+// first start pass { filesClosed: true }.
+const filesOpen = JSON.stringify({ sequence: 1, values: { "omarkie-files-column": "shown" } });
+async function seedFilesOpen(directory) {
+  await mkdir(directory, { recursive: true });
+  await writeFile(path.join(directory, "settings.json"), filesOpen, { flag: "wx" }).catch(error => { if (error.code !== "EEXIST") throw error; });
+}
+export async function isolatedEnvironment(environment, { pluginDefaults = false, filesClosed = false } = {}) {
+  if (!filesClosed && environment.OMARKIE_DATA_DIR) await seedFilesOpen(environment.OMARKIE_DATA_DIR);
   if (!pluginDefaults && environment.OMARKIE_DATA_DIR) await seedPluginsOff(environment.OMARKIE_DATA_DIR);
   if (process.platform !== "linux") return environment;
   const directory = environment.OMARKIE_DATA_DIR;

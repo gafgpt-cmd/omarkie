@@ -1,0 +1,4 @@
+{
+  "command": "node tests/calm-start-desktop.mjs",
+  "seconds": 10
+}
