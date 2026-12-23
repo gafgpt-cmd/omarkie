@@ -160,6 +160,7 @@ function foldEditions(documents: DocumentRecord[], files: FileEntry[], activeId:
 // Sliders, checkboxes and radios take no text, so shortcuts keep working on them.
 const typingField = 'input:not([type="range"],[type="checkbox"],[type="radio"]),textarea,select';
 
+const filesColumnKey = "omarkie-files-column", filesKept = () => getSetting(filesColumnKey) === "shown";
 export default function App() {
   const [painted, setPainted] = useState(false);
   const [readyEditors, setReadyEditors] = useState<Record<string, "rich" | "source">>({});
@@ -342,7 +343,7 @@ export default function App() {
   const exportingRef = useRef(false);
   const imageRange = useRef<{ from: number; to: number } | null>(null);
   const [rendered, setRendered] = useState(true),
-    [sidebar, setSidebar] = useState(() => window.innerWidth > 760),
+    [sidebar, setSidebar] = useState(() => filesKept() && window.innerWidth > 760),
     [focus, setFocus] = useState(false);
   const [tab, setTab] = useState<"files" | "outline" | "tree">("files"),
     [theme, setTheme] = useState(
@@ -960,9 +961,11 @@ export default function App() {
     setCompareSynced({ id: record.id, copy: copy.split("/").at(-1)! });
   }
   function openFilesRail() {
+    keepFiles(true);
     setShowFiles(true);
     openSidebar();
   }
+  async function openFolder() { if (await session.openFolder()) openFilesRail(); }
   if (payload && !activePayload) setPayload(null);
   // At 760 px or less the sidebar is an overlay drawer: it and a right panel never share the window.
   function drawerTile() { return window.matchMedia("(max-width: 760px)").matches; }
@@ -1276,6 +1279,7 @@ export default function App() {
     setShowFiles(false);
     setDrawer(false);
     if (wasOn) {
+      if (!showFiles) setSidebar(filesKept() && !drawerTile());
       closeFlashcards();
       setTutor(null);
       learningOffFocus.current = document.activeElement;
@@ -1284,13 +1288,13 @@ export default function App() {
       setFocus(false);
     }
   }
-  // Tiling window managers map the window small, then grow it: show the sidebar once it fits, unless the user chose.
+  // Tiling window managers map the window small, then grow it: a sidebar left open comes back once it fits, unless the user chose.
   // The grow can land between the first render, which read the narrow width, and this effect, so its change event
   // goes unheard; a sidebar that started narrow is checked again once the listener is on.
   const sidebarChosen = useRef(false), startedNarrow = useRef(!sidebar);
   useEffect(() => {
     const narrow = window.matchMedia("(max-width: 760px)");
-    const grown = () => { if (narrow.matches || sidebarChosen.current) return; sidebarChosen.current = true; setSidebar(true); };
+    const grown = () => { if (narrow.matches || sidebarChosen.current || !filesKept()) return; sidebarChosen.current = true; setSidebar(true); };
     narrow.addEventListener("change", grown);
     if (startedNarrow.current) grown();
     return () => narrow.removeEventListener("change", grown);
@@ -1302,8 +1306,13 @@ export default function App() {
       setTutor(null); setPayload(null); closeFlashcards(); setDrawer(true);
     } else { if (drawerTile()) setPayload(null); setSidebar(true); }
   }
+  // The page starts alone: the files column opens on request and the next start remembers it. The layers list never counts as that request.
+  function keepFiles(shown: boolean) {
+    if (!drawerTile() && !(readingVisible && halfTile)) setSetting(filesColumnKey, shown ? "shown" : "hidden");
+  }
   function toggleSidebar() {
     sidebarChosen.current = true;
+    if (!readingVisible || showFiles) keepFiles(pageOnly || !sidebar);
     if (pageOnly) { leavePageOnly(); if (!sidebarOpen) openSidebar(); return; }
     if (readingVisible && halfTile) {
       if (sidebarVisible) setDrawer(false);
@@ -1390,7 +1399,7 @@ export default function App() {
       if (opened) void session.add(opened).then(record => { if (record && (anchor || line)) { const heading = anchor ? extractHeadings(record.content).find(heading => heading.id === anchor || heading.text === anchor) : undefined; jumpTo(record.id, line || heading?.line || 1); } });
     } else if (["new", "newWindow", "newTab"].includes(action)) createNote();
     else if (action === "open") void session.open();
-    else if (action === "folder") void session.openFolder();
+    else if (action === "folder") void openFolder();
     else if (action === "showcase") void session.openShowcase();
     else if (action === "save") void session.save();
     else if (["document-tools", "properties", "backlinks", "graph"].includes(action) && active) setTools({ tab: action === "document-tools" ? "okf" : action as ToolTab, id: active.id });
@@ -1683,7 +1692,7 @@ export default function App() {
         sheets={readingVisible ? { selected: !showFiles, show: () => setShowFiles(false), mount: setSheetsRoot } : undefined}
         select={session.setActiveId}
         openToken={token => void openListed(token)}
-        openFolder={session.openFolder}
+        openFolder={() => void openFolder()}
         foldCourse={session.folder && host.readNotes && host.courseRecall ? folder => {
           if (session.folder && !editor()?.composing()) setCourse({ vault: session.folder, folder });
         } : undefined}
@@ -1933,7 +1942,7 @@ export default function App() {
       {dialog === "user-guide" && <Suspense fallback={null}><UserGuideDialog close={closeDialog} /></Suspense>}
       {dialog === "keyboard-modifiers" && <Suspense fallback={null}><KeyboardModifiersDialog close={closeDialog} /></Suspense>}
       <Suspense fallback={null}>{syncOpen && (window.desktop ? <SyncDialog close={() => setSyncOpen(false)} notify={session.setMessage} compare={(relative, copy) => void openSyncConflict(relative, copy)} />
-        : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} />)}</Suspense>
+        : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} showFiles={openFilesRail} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={[...conflictCopies].sort((a, b) => Number(b.name === compareSynced.copy) - Number(a.name === compareSynced.copy))} close={() => { setCompare(null); setCompareSynced({ id: "", copy: "" }); }}
         resolve={async request => {
           const result = await session.resolveConflict(active.id, request);

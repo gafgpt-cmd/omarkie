@@ -305,10 +305,12 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
         setFolder(result.folder);
         setRecent(await host.recent());
         reportFolderScan(result);
+        return true;
       }
     } catch (error) {
       notify(error);
     }
+    return false;
   }
   async function openShowcase() {
     try {

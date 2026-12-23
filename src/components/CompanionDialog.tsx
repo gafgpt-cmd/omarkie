@@ -7,7 +7,7 @@ import "./sync.css";
 
 type Pending = "folder" | "zip" | "forget" | null;
 
-export default function CompanionDialog({ close, notify, mounted }: { close(): void; notify(message: string): void; mounted(): Promise<void> }) {
+export default function CompanionDialog({ close, notify, mounted, showFiles }: { close(): void; notify(message: string): void; mounted(): Promise<void>; showFiles(): void }) {
   const [state, setState] = useState<companion.CompanionStatus | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -33,8 +33,10 @@ export default function CompanionDialog({ close, notify, mounted }: { close(): v
     setPending(null);
     (kind === "folder" ? folderInput : zipInput).current?.click();
   }
-  const imported = (count: { notes: number; images: number; skipped: number }) =>
-    t("Import finished: notes {{notes}}, photos {{images}}, other files skipped {{skipped}}.", count);
+  function imported(count: { notes: number; images: number; skipped: number }) {
+    showFiles();
+    return t("Import finished: notes {{notes}}, photos {{images}}, other files skipped {{skipped}}.", count);
+  }
   async function exportChanges() {
     await run(async () => {
       const result = await companion.exportChanges();
