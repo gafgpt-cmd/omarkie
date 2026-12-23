@@ -391,10 +391,6 @@ export default function App() {
   const learningNow = () => readingSupported && learningActor.getSnapshot().matches("on");
   const readingVisible = learningEnabled && !!active && !focus && painted;
   const cleanVisible = !!active && cleanId === active.id;
-  const cleanIdRef = useRef(cleanId);
-  cleanIdRef.current = cleanId;
-  const foldIdRef = useRef(foldId);
-  foldIdRef.current = foldId;
   // Closing Clean hands focus to the editor in the commit that shows it again. A frame-delayed
   // hand-off could land after the next key reached another control and send it into the editor instead.
   const cleanClosedFocus = useRef<string | null>(null);
@@ -450,8 +446,6 @@ export default function App() {
     document.addEventListener("scroll", settle, true);
     return () => { window.clearTimeout(timer); document.removeEventListener("scroll", settle, true); };
   }, [readMemory, foldVisible]);
-  const activeIdRef = useRef(active?.id);
-  activeIdRef.current = active?.id;
   const [previousActive, setPreviousActive] = useState(activeId);
   if (previousActive !== activeId) {
     setPreviousActive(activeId);
@@ -488,44 +482,13 @@ export default function App() {
   }
   // Back on the page at the fold's top line. Learning mode keeps the page read-only, so focus returns to the fold toggle.
   // After an editor reveal the source line lands at the y the fold line had, and its block flashes.
+  // The fold's unmount records the leave; the page takes it in the commit that shows it again. A frame-delayed
+  // hand-off could land after the next key reached another control and take focus back from it.
+  const foldLeft = useRef<{ id: string; line: number; focused: boolean; reveal: typeof foldReveal.current } | null>(null);
   function leaveFold(id: string, line: number, focused: boolean) {
     const reveal = foldReveal.current?.id === id ? foldReveal.current : null;
     foldReveal.current = null;
-    requestAnimationFrame(() => {
-      if (activeIdRef.current !== id || foldIdRef.current === id || cleanIdRef.current === id) return;
-      const handle = editors.current.get(id);
-      if (reveal?.range) {
-        handle?.jump(reveal.line, reveal.range);
-        setFoldReturn(reveal);
-        return;
-      }
-      const top = handle?.topOfLine(reveal ? reveal.line : line), scroller = document.querySelector<HTMLElement>(foldScroller);
-      if (scroller && top !== null && top !== undefined) scroller.scrollTop = reveal ? top - (reveal.y - scroller.getBoundingClientRect().top) : top;
-      if (reveal) {
-        if (reveal.audio && scroller) {
-          for (const audio of scroller.querySelectorAll<HTMLAudioElement>("audio[src]")) {
-            if (audio.getAttribute("src") !== reveal.audio.src) continue;
-            audio.currentTime = reveal.audio.time;
-            break;
-          }
-        }
-        const node = handle?.readingContext()?.nodes.findLast(item => item.line <= reveal.line);
-        const block = node && scroller?.querySelector<HTMLElement>(`[data-cid="${CSS.escape(node.id)}"]`);
-        if (block) {
-          block.classList.remove("fold-reveal-flash");
-          void block.offsetWidth;
-          block.classList.add("fold-reveal-flash");
-          block.tabIndex = -1;
-          block.focus({ preventScroll: true });
-          window.setTimeout(() => block.classList.remove("fold-reveal-flash"), 1200);
-        }
-        setFoldReturn(reveal);
-        return;
-      }
-      if (!focused) return;
-      const toggle = [...document.querySelectorAll<HTMLElement>(".fold-toggle")].find(element => element.getClientRects().length > 0);
-      if (toggle) toggle.focus({ preventScroll: true }); else handle?.focus();
-    });
+    foldLeft.current = { id, line, focused, reveal };
   }
   // Reopen the fold at the same stop, the revealed line back at its y and focused.
   function returnToFold() {
@@ -661,6 +624,48 @@ export default function App() {
     setPageOnlySince(pageDoors.some((door, index) => door && door !== pageOnlySince[index]) ? null : pageDoors);
   }
   const pageOnly = !!pageOnlySince && !!active;
+  // The fold unmounts only when foldShown turns false or its key (note, memory) changes, so a leave is settled in the commit
+  // that recorded it, or in the next one when Learning or Focus mode hid the fold: its CLOSE_FOLD commits right after.
+  const foldShown = foldVisible && !pageOnly;
+  useLayoutEffect(() => {
+    const left = foldLeft.current;
+    if (!left || foldId === left.id && foldOff) return;
+    foldLeft.current = null;
+    const { id, line, focused, reveal } = left;
+    if (active?.id !== id || foldId === id || cleanId === id) return;
+    const handle = editors.current.get(id);
+    if (reveal?.range) {
+      handle?.jump(reveal.line, reveal.range);
+      setFoldReturn(reveal);
+      return;
+    }
+    const top = handle?.topOfLine(reveal ? reveal.line : line), scroller = document.querySelector<HTMLElement>(foldScroller);
+    if (scroller && top !== null && top !== undefined) scroller.scrollTop = reveal ? top - (reveal.y - scroller.getBoundingClientRect().top) : top;
+    if (reveal) {
+      if (reveal.audio && scroller) {
+        for (const audio of scroller.querySelectorAll<HTMLAudioElement>("audio[src]")) {
+          if (audio.getAttribute("src") !== reveal.audio.src) continue;
+          audio.currentTime = reveal.audio.time;
+          break;
+        }
+      }
+      const node = handle?.readingContext()?.nodes.findLast(item => item.line <= reveal.line);
+      const block = node && scroller?.querySelector<HTMLElement>(`[data-cid="${CSS.escape(node.id)}"]`);
+      if (block) {
+        block.classList.remove("fold-reveal-flash");
+        void block.offsetWidth;
+        block.classList.add("fold-reveal-flash");
+        block.tabIndex = -1;
+        block.focus({ preventScroll: true });
+        window.setTimeout(() => block.classList.remove("fold-reveal-flash"), 1200);
+      }
+      setFoldReturn(reveal);
+      return;
+    }
+    if (!focused) return;
+    const toggle = [...document.querySelectorAll<HTMLElement>(".fold-toggle")].find(element => element.getClientRects().length > 0);
+    if (toggle) toggle.focus({ preventScroll: true }); else handle?.focus();
+  }, [foldShown, readMemory, foldId, foldOff, active?.id, cleanId]);
   // The columns slide only on this switch: a window resize or a dragged column edge must follow at once.
   const [pageSliding, setPageSliding] = useState(false);
   useEffect(() => {
@@ -716,13 +721,22 @@ export default function App() {
     setSideTile(null); setPayload(null); setTutor(null);
     setCockpitVault(session.folder);
   }
+  // Closing the plan hands focus to its opener in the commit that removes it. A frame-delayed hand-off could land
+  // after the next key reached another control and take focus back from it.
+  const cockpitClosedFocus = useRef(false);
   function closeCockpit() {
+    // Only a close that removes the plan asks: a request left by one that changed nothing would move focus on a
+    // later, unrelated commit, such as a note switch, which reruns this effect through `editor`.
+    if (cockpitOpen) cockpitClosedFocus.current = true;
     setCockpitVault(null);
-    requestAnimationFrame(() => {
-      const opener = document.querySelector<HTMLElement>("[data-testid='cockpit-button']");
-      if (opener?.getClientRects().length) opener.focus({ preventScroll: true }); else editor()?.focus();
-    });
   }
+  useLayoutEffect(() => {
+    const handOff = cockpitClosedFocus.current;
+    cockpitClosedFocus.current = false;
+    if (!handOff || cockpitOpen) return;
+    const opener = document.querySelector<HTMLElement>("[data-testid='cockpit-button']");
+    if (opener?.getClientRects().length) opener.focus({ preventScroll: true }); else editor()?.focus();
+  }, [cockpitOpen, editor]);
   // The side tile's board is this note's board, or the last one used.
   function openSideBoard() { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(undefined, true); }
   function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; note?: string; focusId?: string }) {
@@ -1561,7 +1575,7 @@ export default function App() {
               key={active.id} record={active} current={() => pluginContext.current.active} editor={() => pluginContext.current.editor()}
               canBake={!readOnly && !active.conflict && !session.fileOperationBusy} close={closeClean}
             /></Suspense>}
-            {foldVisible && !pageOnly && <Suspense fallback={null}><FoldView
+            {foldShown && <Suspense fallback={null}><FoldView
               key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
               reportTooShort={setFoldTooShort} reportPercents={setFoldPercents}
               ladderModel={ladderModel}

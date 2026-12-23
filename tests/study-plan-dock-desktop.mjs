@@ -5,6 +5,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments } from "./desktop-window.mjs";
 import { launch, learning, resize, rich } from "./fold-desktop.mjs";
+import { escapeHandOff } from "./focus-hand-off.mjs";
 
 // Study plan: an item moves the page to its place and the plan stays docked, plain and in Learning mode.
 // Focus mode: Line / Sentence / Paragraph pick what stays bright, and the pick survives a restart.
@@ -53,6 +54,13 @@ const focusDim = "omarkie-focus-dim";
       await expect(plan).toHaveCount(0);
       await expect(toggle).toBeFocused();
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+      // Esc closes it as well, and the button takes focus in the closing commit, so the next key keeps its own target.
+      await toggle.click();
+      await expect(plan).toBeVisible();
+      assert.deepEqual(await escapeHandOff(plan.getByRole("button", { name: t("Close study plan"), exact: true }), "[data-testid='cockpit-button']"),
+        { handed: true, kept: true }, mode);
+      await expect(plan).toHaveCount(0);
     }
     assert.deepEqual(errors, []);
   } finally { await closeElectron(app); }
