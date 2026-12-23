@@ -1,0 +1,92 @@
+name: Dependency updates
+
+# Renovate (.github/renovate.json5) opens a fix pull request for each npm advisory against a direct dependency, and
+# refreshes the lock file every night, so an advisory published against what main locks gets a fix pull request
+# before main's nightly CI (03:30 UTC) reports it.
+on:
+  schedule:
+    # Hourly passes through the night. A pass opens or rebases the update branches and starts their CI; a later pass
+    # merges each one whose checks passed while main stayed where the branch was built.
+    - cron: "17 0-3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+jobs:
+  renovate:
+    # Only the project's self-hosted runner labelled `mutation` takes it: no hosted or paid fallback, so a run with that
+    # runner offline waits in the queue.
+    runs-on: [self-hosted, mutation]
+    timeout-minutes: 30
+    permissions:
+      # Push update branches and merge them.
+      contents: write
+      pull-requests: write
+      # Pull request comments and labels go through the issues API.
+      issues: write
+      # Renovate's own commit status for the minimum release age.
+      statuses: write
+      # Read the checks on a pull request before merging it.
+      checks: read
+      # Start CI on update branches (scripts/renovate-ci.mjs).
+      actions: write
+    env:
+      # Renovate publishes several releases a day: take one at least 3 days old, and resolve its own dependencies as
+      # the registry stood a few hours after it, so no release newer than that runs with this job's write token.
+      RENOVATE_VERSION: 45.44.0
+      RENOVATE_PUBLISHED_BEFORE: "2026-12-20T00:00:00Z"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # CI's Node, so the npm that rewrites package-lock.json is the one CI installs it with.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install Renovate
+        run: |
+          npm install --prefix "$RUNNER_TEMP/renovate-tool" --no-save --no-package-lock --ignore-scripts --no-audit \
+            --fund=false --before="$RENOVATE_PUBLISHED_BEFORE" "renovate@$RENOVATE_VERSION"
+      # Renovate keeps a branch whose cached fingerprint still matches instead of rebuilding it, and a lock file rebuilt
+      # a pass later can pick up newer releases: without the cache each pass could push a new commit, and Renovate
+      # never merges on a pass that pushed one.
+      - name: Restore Renovate's repository cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/renovate-cache/renovate/repository
+          key: renovate-repository-${{ github.run_id }}
+          restore-keys: renovate-repository-
+      - name: Run Renovate
+        env:
+          RENOVATE_PLATFORM: github
+          RENOVATE_TOKEN: ${{ github.token }}
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_ONBOARDING: "false"
+          RENOVATE_REQUIRE_CONFIG: required
+          # The workflow token cannot look up its own user, and its pull requests show this author. Renovate then finds
+          # its pull requests by branch name, not by author.
+          RENOVATE_USERNAME: github-actions[bot]
+          RENOVATE_GIT_AUTHOR: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          RENOVATE_IGNORE_PR_AUTHOR: "true"
+          RENOVATE_BASE_DIR: ${{ runner.temp }}/renovate
+          RENOVATE_CACHE_DIR: ${{ runner.temp }}/renovate-cache
+          RENOVATE_REPOSITORY_CACHE: enabled
+          LOG_LEVEL: info
+        run: '"$RUNNER_TEMP/renovate-tool/node_modules/.bin/renovate"'
+      - name: Save Renovate's repository cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/renovate-cache/renovate/repository
+          key: renovate-repository-${{ github.run_id }}
+      # Also after a failed Renovate run: a pull request it updated before failing still needs its CI.
+      - name: Start CI on update branches
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/renovate-ci.mjs

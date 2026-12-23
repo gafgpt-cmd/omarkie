@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { constants, devNull } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { constants, devNull, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
@@ -69,8 +69,11 @@ function sourceHashes(config) {
 
 // Known findings from before the gate existed, as counts per file and rule; only new findings fail.
 function loadSuppressions() {
-  if (!existsSync(suppressionsFile)) return {};
-  const counts = JSON.parse(readFileSync(suppressionsFile, "utf8"));
+  return existsSync(suppressionsFile) ? checkedSuppressions(readFileSync(suppressionsFile, "utf8")) : {};
+}
+
+function checkedSuppressions(text) {
+  const counts = JSON.parse(text);
   for (const [file, rules] of Object.entries(counts)) {
     assert.equal(safeFile(file), file);
     for (const [rule, count] of Object.entries(rules)) assert.ok(identifier.test(rule) && Number.isSafeInteger(count) && count > 0);
@@ -85,8 +88,8 @@ function suppressor(suppressions) {
     if (count > 0) left.set(key, count - 1);
     return count > 0;
   };
-  // A changed-files scan only proves suppressions stale for the files it scanned.
-  known.stale = (audited, scanned) => [...left].filter(([key, count]) => count > 0 && (key.startsWith("package-lock.json\0") === audited)
+  // A changed-files scan only proves suppressions stale for the files it scanned; the audit judges package-lock.json.
+  known.stale = scanned => [...left].filter(([key, count]) => count > 0 && !key.startsWith("package-lock.json\0")
     && (!scanned || scanned.includes(key.split("\0")[0])))
     .map(([key]) => finding(key.split("\0")[0], 1, "security.stale-suppression", "ERROR"));
   return known;
@@ -106,24 +109,43 @@ function semgrepReport(data, status, config, hashes, suppressions = {}, scanned)
   });
   const known = suppressor(suppressions);
   const unreviewed = findings.filter(item => !config.triage.some(entry => accepted(item, entry, hashes, config.reviewedSources))).filter(item => !known(item)).length;
-  const failed = errors.filter(item => !known(item)).length, stale = known.stale(false, scanned);
+  const failed = errors.filter(item => !known(item)).length, stale = known.stale(scanned);
   if (judged(status) && !unreviewed && !failed && !stale.length) return { code: 0, findings: [...findings, ...errors] };
   return { code: status || (failed ? 2 : unreviewed || stale.length ? 1 : 0), findings: [...findings, ...errors, ...stale] };
 }
 
-function auditReport(data, status, suppressions = {}) {
+function auditFindings(data) {
   if (!data || data.error || !data.vulnerabilities || typeof data.vulnerabilities !== "object" || Array.isArray(data.vulnerabilities)
-    || Object.values(data.vulnerabilities).some(value => !value || !Array.isArray(value.via) || !value.via.length)) {
-    return { code: status || 2, findings: [diagnostic("npm.audit-error")] };
-  }
-  const findings = Object.values(data.vulnerabilities).flatMap(vulnerability => {
-    return vulnerability.via.map(advisory => finding("package-lock.json", 1,
-      typeof advisory === "object" && Number.isSafeInteger(advisory?.source) ? `npm.advisory.${advisory.source}` : "npm.audit.transitive",
-      typeof advisory === "object" ? advisory?.severity : vulnerability.severity));
+    || Object.values(data.vulnerabilities).some(value => !value || !Array.isArray(value.via) || !value.via.length)) return undefined;
+  return Object.values(data.vulnerabilities).flatMap(vulnerability => vulnerability.via.map(advisory => finding("package-lock.json", 1,
+    typeof advisory === "object" && Number.isSafeInteger(advisory?.source) ? `npm.advisory.${advisory.source}` : "npm.audit.transitive",
+    typeof advisory === "object" ? advisory?.severity : vulnerability.severity)));
+}
+
+// What fails the audit: one entry per finding beyond its rule's recorded count, and one per recorded rule found fewer times.
+// Stale entries keep their rule, so trading one stale count for another still counts as new.
+function auditFailures(findings, suppressions) {
+  const found = counts(findings)["package-lock.json"] ?? {}, recorded = suppressions["package-lock.json"] ?? {};
+  return [...Object.entries(found).flatMap(([rule, count]) => Array(Math.max(0, count - (recorded[rule] ?? 0))).fill(rule)),
+    ...Object.entries(recorded).filter(([rule, count]) => count > (found[rule] ?? 0)).map(([rule]) => `stale\0${rule}`)];
+}
+
+// Each baseline entry cancels one equal entry.
+function beyond(entries, baseline) {
+  const left = [...baseline];
+  return entries.filter(entry => {
+    const index = left.indexOf(entry);
+    if (index >= 0) left.splice(index, 1);
+    return index < 0;
   });
-  const known = suppressor(suppressions), fresh = findings.filter(item => !known(item)).length, stale = known.stale(true);
-  if (status === 1 && !fresh && !stale.length) return { code: 0, findings };
-  return { code: status || (fresh || stale.length ? 1 : 0), findings: [...findings, ...stale] };
+}
+
+function auditReport(data, status, suppressions = {}, baseline = []) {
+  const findings = auditFindings(data);
+  if (!findings) return { code: status || 2, findings: [diagnostic("npm.audit-error")] };
+  const failures = auditFailures(findings, suppressions), added = beyond(failures, baseline);
+  const stale = failures.filter(entry => entry.startsWith("stale\0")).map(() => finding("package-lock.json", 1, "security.stale-suppression", "ERROR"));
+  return { code: status === 1 && !added.length ? 0 : status || (added.length ? 1 : 0), findings: [...findings, ...stale] };
 }
 
 function counts(findings) {
@@ -141,8 +163,8 @@ function environment() {
   return { ...env, SEMGREP_SEND_METRICS: "off", SEMGREP_ENABLE_VERSION_CHECK: "0", SEMGREP_LOG_FILE: devNull, SEMGREP_LOG_JSON_FILE: devNull };
 }
 
-function run(command, args, project) {
-  const result = spawnSync(command, args, { cwd: root, env: environment(), encoding: "utf8", maxBuffer: 32 * 1024 * 1024, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+function run(command, args, project, cwd = root) {
+  const result = spawnSync(command, args, { cwd, env: environment(), encoding: "utf8", maxBuffer: 32 * 1024 * 1024, shell: false, stdio: ["ignore", "pipe", "pipe"] });
   const status = result.status ?? (result.signal ? 128 + (constants.signals[result.signal] ?? 0)
     : result.error?.code === "ENOENT" ? 127 : result.error?.code === "EACCES" ? 126 : 2);
   if (result.error || result.signal) return { code: status || 2, findings: [diagnostic(`${project}.execution-error`)] };
@@ -198,10 +220,44 @@ function scan(config) {
   return result.data ? semgrepReport(result.data, result.status, config, sourceHashes(config), loadSuppressions(), scope.changed) : result;
 }
 
-function audit() {
+function npmAudit(cwd = root) {
   const args = ["audit", "--json", "--audit-level=low", "--ignore-scripts", "--fund=false", "--logs-max=0"];
-  const result = process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm") : run("npm", args, "npm");
-  return result.data ? auditReport(result.data, result.status, loadSuppressions()) : result;
+  return process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm", cwd) : run("npm", args, "npm", cwd);
+}
+
+// Audits the base commit's lockfile under its own suppressions, against the same advisory data as the change.
+// npm audit reads package-lock.json without node_modules. Undefined when the base cannot be audited.
+function baseAuditFailures(base) {
+  const show = file => spawnSync("git", ["show", `${base}:${file}`], { cwd: root, maxBuffer: 64 * 1024 * 1024, shell: false, stdio: ["ignore", "pipe", "ignore"] });
+  const dir = mkdtempSync(path.join(tmpdir(), "omarkie-base-audit-"));
+  try {
+    for (const file of ["package.json", "package-lock.json", ".npmrc"]) {
+      const shown = show(file);
+      if (shown.status === 0) writeFileSync(path.join(dir, file), shown.stdout);
+      else if (file !== ".npmrc") return undefined;
+    }
+    const recorded = show("scripts/security-suppressions.json");
+    const suppressions = recorded.status === 0 ? checkedSuppressions(recorded.stdout.toString("utf8")) : {};
+    const result = npmAudit(dir), findings = auditFindings(result.data);
+    return findings && (result.status === 0 || result.status === 1) ? auditFailures(findings, suppressions) : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// With OMARKIE_SECURITY_CHANGED=<git ref> (PR CI) the audit fails only on what the change adds over that base: an advisory
+// published against what the base already locks fails the base branch's own runs, not every open PR.
+// If the base cannot be audited, the change is judged alone.
+function audit(base = process.env.OMARKIE_SECURITY_CHANGED) {
+  const result = npmAudit();
+  if (!result.data) return result;
+  const suppressions = loadSuppressions(), report = auditReport(result.data, result.status, suppressions);
+  if (!base || report.code !== 1 || !auditFindings(result.data)) return report;
+  const baseline = baseAuditFailures(base);
+  return baseline ? auditReport(result.data, result.status, suppressions, baseline)
+    : { ...report, findings: [...report.findings, diagnostic("npm.base-audit-error")] };
 }
 
 function selfTest(manifest) {
@@ -307,6 +363,22 @@ function selfTest(manifest) {
   // A changed-files scan judges suppressions only for the files it scanned.
   assert.deepEqual(semgrepReport({ results: [], errors: [] }, 0, none, hashes, known, ["src/other.ts", "src/new.ts"]).findings.map(item => item.file), ["src/other.ts"]);
   assert.equal(semgrepReport({ results: [], errors: [] }, 0, none, hashes, known, []).code, 0);
+  // PR audits fail only on what the change adds over its base, so an advisory published overnight against main blocks no PR.
+  const lockfile = (...sources) => ({ vulnerabilities: Object.fromEntries(sources.map(source => [`dependency-${source}`,
+    { severity: "high", via: [{ source, severity: "high", title: "SOURCE_MUST_NOT_APPEAR" }] }])) });
+  const failures = (data, suppressions = {}) => auditFailures(auditFindings(data), suppressions);
+  const counted = { "package-lock.json": { "npm.advisory.123": 1 } };
+  assert.equal(auditReport(lockfile(124), 1, {}, failures(lockfile(124))).code, 0);
+  assert.equal(auditReport(lockfile(124, 125), 1, {}, failures(lockfile(124))).code, 1);
+  assert.equal(auditReport(lockfile(123), 1, counted, failures(lockfile(123, 124), counted)).code, 0);
+  // A change that fixes a counted advisory still removes its count, whatever else its base fails on.
+  assert.equal(auditReport(lockfile(124), 1, counted, failures(lockfile(123, 124), counted)).code, 1);
+  assert.equal(auditReport(lockfile(), 0, counted, failures(lockfile(), counted)).code, 0);
+  assert.equal(auditReport(lockfile(), 0, { "package-lock.json": { "npm.advisory.124": 1 } }, failures(lockfile(), counted)).code, 1);
+  const paths = count => ({ vulnerabilities: { ...lockfile(124).vulnerabilities,
+    ...Object.fromEntries(Array.from({ length: count }, (_, index) => [`parent-${index}`, { severity: "high", via: ["dependency-124"] }])) } });
+  assert.equal(auditReport(paths(2), 1, {}, failures(paths(1))).code, 1);
+  assert.equal(baseAuditFailures("refs/heads/missing-base-for-security-self-test"), undefined);
   console.log("security self-test passed");
 }
 
@@ -318,8 +390,7 @@ try {
     // Records every current finding as known; review the diff before committing it.
     const config = loadManifest(), hashes = sourceHashes(config);
     const scanned = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR, scanScope(config, "")), "semgrep");
-    const args = ["audit", "--json", "--audit-level=low", "--ignore-scripts", "--fund=false", "--logs-max=0"];
-    const audited = process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm") : run("npm", args, "npm");
+    const audited = npmAudit();
     assert.ok(scanned.data && audited.data);
     const reports = [semgrepReport(scanned.data, judged(scanned.status) ? 0 : scanned.status, config, hashes), auditReport(audited.data, audited.status === 1 ? 0 : audited.status)];
     assert.ok(reports.every(report => !report.findings.some(item => item.file === "scripts/security.mjs")));
