@@ -244,10 +244,10 @@ async function editing(kind, folderOf) {
   await expect(foldStatus).toHaveAttribute("data-fold-route", "local");
   await expect(foldStatus).toHaveAttribute("data-fold-age", "fresh");
   await expect(foldStatus.locator(".rail-fold-state")).toHaveText("local");
-  const foldTools = page.getByRole("group", { name: "Fold tools", exact: true });
-  for (const name of ["Corte", "Growth", "Edition"]) await expect(foldTools.getByRole("button", { name: `Fold view: ${name}`, exact: true })).toBeVisible();
-  await expect(foldTools.getByRole("button", { name: /^Fold view: Export .+ as Markdown$/ })).toBeVisible();
-  for (const name of ["Marks", "Hits"]) await expect(foldTools.getByRole("button", { name: `Fold view: ${name}`, exact: true })).toBeVisible();
+  const foldBar = page.locator(".fold-bar"), foldTools = foldBar.getByRole("group", { name: "Compare and export", exact: true });
+  for (const name of ["Corte", "How it grew", "Edition"]) await expect(foldTools.getByRole("button", { name, exact: true })).toBeVisible();
+  await expect(foldTools.getByRole("button", { name: /^Export .+ as Markdown$/ })).toBeVisible();
+  for (const name of ["Marks", "Hits"]) await expect(foldBar.getByRole("button", { name, exact: true })).toBeVisible();
   await expect(page.locator(".toolbar .toolbar-fold")).toContainText("Fold on · ");
   await shot("fold");
   await foldNote.getByRole("button", { name: "Show full page" }).click();
