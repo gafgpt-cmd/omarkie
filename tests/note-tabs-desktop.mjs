@@ -199,7 +199,7 @@ try {
     const other = (await tabNames()).at(-1);
     await items.filter({ hasText: other }).click();
     await expect(tab(other)).toHaveAttribute("aria-selected", "true");
-    await menuCommand(page, "Files", app);
+    if (!await page.locator(".sidebar .file-row.selected .file-select").isVisible()) await menuCommand(page, "Files", app);
     await expect(page.locator(".sidebar .file-row.selected .file-select")).toBeVisible();
     const before = await openRows();
     const name = before.at(-1);
@@ -227,7 +227,7 @@ try {
     const toggle = page.getByTestId("learning-mode-toggle");
     if ((await toggle.getAttribute("aria-pressed") === "true") !== learning) await toggle.click();
     await expect(page.locator(".app-shell.learning-mode")).toHaveCount(learning ? 1 : 0);
-    await menuCommand(page, "Files", app);
+    if (!await page.locator(".sidebar .file-row.selected .file-select").isVisible()) await menuCommand(page, "Files", app);
     await page.locator(".sidebar-switcher").click();
     await page.locator(".sidebar-switcher-menu").getByRole("menuitemradio", { name: "File tree", exact: true }).click();
     await expect(page.locator(".sidebar .tree-entry").first()).toBeVisible();

@@ -484,7 +484,7 @@ for (const label of ["Omarkie", "File", "Edit", "Paragraph", "Table", "Format", 
 for (const view of ["Files", "File tree"]) for (const on of [false, true]) {
   areas.push({ name: `open notes ${view === "Files" ? "files" : "tree"}${on ? " learning" : ""}`, notes: ["second.md", "third.md"], scope: ".sidebar .file-row", open: async () => {
     await learning(on);
-    await menuCommand(page, "Files", app);
+    if (!await page.locator(".sidebar .file-row.selected .file-select").isVisible()) await menuCommand(page, "Files", app);
     await expect(page.locator(".sidebar .file-row.selected .file-select")).toBeVisible();
     await page.locator(".sidebar-switcher").click();
     await page.locator(".sidebar-switcher-menu").getByRole("menuitemradio", { name: view, exact: true }).click();

@@ -319,6 +319,7 @@ export default function App() {
     [theme, setTheme] = useState(
       () => getSetting("omarkie-theme") || "light",
     );
+  const railPress = useRef<{ view: string; tab: "files" | "outline" | "tree"; hidden: boolean; sheets: boolean } | null>(null);
   const [cursor, setCursor] = useState({ line: 1, column: 1 }),
     [about, setAbout] = useState(false), aboutOpener = useRef<HTMLElement | null>(null);
   const [flashcardPanel, setFlashcardPanel] = useState<(FlashcardPanel & { id: string; path: string; folder: string }) | null>(null);
@@ -1195,6 +1196,8 @@ export default function App() {
       // Both live in Learning mode: turn it on first, then hand the key over once the rail has mounted.
       const wasOn = learningNow();
       if (!wasOn) toggleReading();
+      // The scratchpad hands the mode back as it was; a workspace stays in Learning mode.
+      if (!wasOn && action === "scratchpad") window.addEventListener("omarkie:scratchpad-closed", () => { if (learningNow()) commands.current({ action: "reading-layers" }); }, { once: true });
       const name = action === "scratchpad" ? "omarkie:scratchpad" : "omarkie:workspace";
       window.setTimeout(() => window.dispatchEvent(new CustomEvent(name, { detail: action })), wasOn ? 0 : 400);
     }
@@ -1224,8 +1227,19 @@ export default function App() {
     }
     else if (action === "sidebar") toggleSidebar();
     else if (action === "outline" || action === "files" || action === "file-tree") {
-      openFilesRail();
-      setTab(action === "file-tree" ? "tree" : action);
+      // A second press undoes the first: back to what the column showed, or away with it.
+      const view = action === "file-tree" ? "tree" : action;
+      if (filesVisible && tab === view) {
+        const last = railPress.current?.view === view ? railPress.current : null;
+        railPress.current = null;
+        if (last?.sheets) setShowFiles(false);
+        else if (last && !last.hidden) setTab(last.tab);
+        else toggleSidebar();
+      } else {
+        railPress.current = { view, tab, hidden: !filesVisible, sheets: sidebarVisible && !filesVisible };
+        openFilesRail();
+        setTab(view);
+      }
     } else if (action === "theme")
       chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"));
     else if (action === "focus") setFocus((value) => !value);
@@ -1707,7 +1721,7 @@ export default function App() {
       {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} close={closeDialog} />}
       <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen} relative={baseOpen} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {
-        if (dialog === "link") editor()?.insert(`[${(value.label || value.value).replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);
+        if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "link").replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);
         else editor()?.command(dialog, value);
         closeDialog();
       }} />}

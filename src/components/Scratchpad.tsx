@@ -6,12 +6,16 @@ import { t } from "../i18n";
 
 export type ScratchKind = "doubt" | "note";
 
+// Typed and not yet saved, per note: closing the box never throws words away.
+const drafts = new Map<string, { kind: ScratchKind; text: string }>();
+const closed = () => window.dispatchEvent(new CustomEvent("omarkie:scratchpad-closed"));
+
 // One-line box: a doubt or note lands on its sheet at the passage in view; Enter saves, Esc or the same key closes.
 // Focus goes back where it was, so reading carries on.
-export default function Scratchpad({ save }: { save(kind: ScratchKind, body: string): Promise<boolean> }) {
+export default function Scratchpad({ note, save }: { note: string; save(kind: ScratchKind, body: string): Promise<boolean> }) {
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<ScratchKind>("doubt");
-  const [text, setText] = useState("");
+  const [kind, setKind] = useState<ScratchKind>(() => drafts.get(note)?.kind ?? "doubt");
+  const [text, setText] = useState(() => drafts.get(note)?.text ?? "");
   const [stamp, setStamp] = useState<string>();
   const returnTo = useRef<HTMLElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -20,7 +24,7 @@ export default function Scratchpad({ save }: { save(kind: ScratchKind, body: str
   const close = () => {
     shown.current = false;
     setOpen(false);
-    setText("");
+    closed();
     const back = returnTo.current;
     returnTo.current = null;
     window.setTimeout(() => { if (back?.isConnected) back.focus({ preventScroll: true }); });
@@ -39,12 +43,14 @@ export default function Scratchpad({ save }: { save(kind: ScratchKind, body: str
     return () => window.removeEventListener("omarkie:scratchpad", toggle);
   });
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
+  useEffect(() => () => { if (shown.current) closed(); }, []);
+  useEffect(() => { if (text) drafts.set(note, { kind, text }); else drafts.delete(note); }, [note, kind, text]);
 
   if (!open) return null;
   const submit = async () => {
     const body = text.trim();
     if (!body) return;
-    if (await save(kind, stamp ? `[${stamp}] ${body}` : body)) close();
+    if (await save(kind, stamp ? `[${stamp}] ${body}` : body)) { drafts.delete(note); setText(""); close(); }
   };
   return createPortal(<form className="scratchpad" data-scratchpad role="dialog" aria-label={t("Scratchpad")}
     onSubmit={event => { event.preventDefault(); void submit(); }}>
