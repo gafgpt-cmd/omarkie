@@ -454,7 +454,7 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
   box-shadow: 0 14px 30px -16px #000000a6;
   font: 12px/1.4 var(--interface-font, system-ui, sans-serif);
 }
-.glass-trash { left: 50%; transform: translateX(-50%); }
+.glass-trash { left: var(--glass-pane-middle, 50%); transform: translateX(-50%); }
 .glass-trash:focus { outline: none; }
 .glass-trash > [data-glass-trash-close] { position: absolute; top: 6px; inset-inline-end: 6px; }
 /* On the document pane's start edge (published by the layer), like .glass-check on its end edge. */
