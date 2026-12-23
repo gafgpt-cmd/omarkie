@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -15,6 +15,14 @@ import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 import { wavInfo } from "../shared/voice.mjs";
 import { speechWav } from "./lecture-audio.mjs";
+
+// Recording the screen needs a screen: headless ozone has none and delivers no frame. Without a test display, run again
+// under a virtual one, the way CI runs this suite.
+if (process.platform === "linux" && !process.env.OMARKIE_TEST_DISPLAY) {
+  const run = spawnSync("xvfb-run", ["-a", "sh", "-c", 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 exec "$0" "$@"', process.execPath, ...process.argv.slice(1)], { stdio: "inherit" });
+  if (run.error) throw new Error(`This suite records the screen and needs xvfb-run: ${run.error.message}`);
+  process.exit(run.status ?? 1);
+}
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-voice-"));
 const vault = path.join(home, "vault"), doc = "voice.md", file = path.join(vault, doc);
