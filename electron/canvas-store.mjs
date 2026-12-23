@@ -2,14 +2,19 @@
 // Every path is vault-relative, never a symlink and never hidden; the host re-checks the board shape.
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { atomicWrite, digest } from "./store.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
+import { findInVault, vaultRoot } from "./vault.mjs";
 import { linkKey } from "../shared/board-links.mjs";
 import { clipKey } from "../shared/papercut.mjs";
 import { canvasLimits, emptyCanvas, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 
 const boardFile = /\.canvas$/i, noteFile = /\.(md|markdown|mdown)$/i, pictureFile = /\.(png|jpe?g|gif|webp|svg)$/i;
 const pictureTypes = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml" };
+// Note text may also embed AVIF, as the editor does. A card can hold what the app opens: notes and PDFs.
+const embedTypes = { ...pictureTypes, avif: "image/avif" };
+const cardFile = /\.(md|markdown|mdown|pdf)$/i, dropLimit = 50;
 const noteLimit = 4 * 1024 * 1024, listLimit = 1000, depthLimit = 8;
 const nameOrder = new Intl.Collator("en", { numeric: true });
 
@@ -205,11 +210,67 @@ async function photo(base, request) {
   return { file: relative };
 }
 
-// The file a card is pointed at again. It has to be a note of the notes folder.
-async function relink(root, source) {
-  const real = await realpath(String(source ?? "")).catch(() => null);
+const unsupported = "A board takes notes, PDFs and pictures (PNG, JPEG, GIF, WebP, SVG).";
+const extensionOf = file => path.extname(String(file)).slice(1).toLowerCase();
+// A note or PDF a card can point at: it has to sit inside the notes folder.
+async function cardDocument(root, source) {
+  const real = await realpath(source).catch(() => null);
   if (!real || !within(root, real)) throw failure("Choose a file inside the notes folder.");
-  return { file: (await resolve(root, posix(path.relative(root, real)), noteFile)).relative };
+  return (await resolve(root, posix(path.relative(root, real)), cardFile)).relative;
+}
+
+// The file a card is pointed at again: a note or PDF of the notes folder, or a picture under the rules for adding one.
+async function relink(base, root, request) {
+  const source = String(request.source ?? "");
+  if (cardFile.test(source)) return { file: await cardDocument(root, source) };
+  if (pictureTypes[extensionOf(source)]) return photo(base, request);
+  throw failure(unsupported);
+}
+
+// Files dropped on a board. `sources` are the paths of dropped OS files, read by the preload from the File objects;
+// `request.paths` come from the page (a drag from the file tree) and must stay inside the notes folder.
+// Every file is checked before anything is copied, so a refused drop changes nothing.
+export async function dropFiles(folder, request, sources, store) {
+  const root = await vault(folder);
+  if (request.home === true && (!store?.away || !store.home)) throw failure("The board path is not valid.");
+  const base = request.home === true ? await realpath(store.home) : root;
+  const inside = Array.isArray(request.paths) ? request.paths : [];
+  const dropped = [...(Array.isArray(sources) ? sources : []), ...inside];
+  if (!dropped.length || dropped.length > dropLimit) throw failure("Drop between 1 and 50 files at a time.");
+  await resolve(base, request.board, boardFile);
+  const checked = [];
+  for (const [index, source] of dropped.entries()) {
+    const real = typeof source === "string" && source && path.isAbsolute(source) ? await realpath(source).catch(() => null) : null;
+    if (!real || index >= dropped.length - inside.length && !within(root, real)) throw failure("Choose a file inside the notes folder.");
+    const metadata = await stat(real);
+    const picture = !!pictureTypes[extensionOf(real)];
+    if (!metadata.isFile() || !picture && !cardFile.test(real)) throw failure(unsupported);
+    if (picture && metadata.size > canvasLimits.bytes) throw failure("The picture is larger than 20 MB.");
+    checked.push(picture ? { source: real, picture } : { file: await cardDocument(root, real), picture });
+  }
+  const files = [];
+  for (const item of checked)
+    files.push(item.picture ? { ...await photo(base, { source: item.source, board: request.board }), picture: true } : item);
+  return { files };
+}
+
+// A picture named in note text, found as the editor finds it (beside the note, then by name in the vault),
+// and never outside the notes folder.
+async function embed(root, request) {
+  const written = String(request.reference ?? "");
+  let reference = written;
+  if (/^file:/i.test(written)) { try { reference = fileURLToPath(written); } catch { return {}; } }
+  const type = embedTypes[extensionOf(reference)];
+  if (!type || reference.includes("\0")) return {};
+  const note = typeof request.note === "string" && request.note ? path.dirname(path.resolve(root, request.note)) : root;
+  const directory = await realpath(note).catch(() => null);
+  const from = directory && (directory === root || within(root, directory)) ? directory : root;
+  let requested = path.resolve(from, reference);
+  if (!path.isAbsolute(reference) && !await exists(requested)) requested = await findInVault(await vaultRoot(from, root), reference) || requested;
+  if (!within(root, requested) || await realpath(requested).catch(() => null) !== requested) return {};
+  const metadata = await stat(requested);
+  if (!metadata.isFile() || metadata.size > canvasLimits.bytes) return {};
+  return { url: `data:${type};base64,${(await readFile(requested)).toString("base64")}` };
 }
 
 // Picture cards preview through a data URL: the board never loads files by path.
@@ -309,6 +370,7 @@ export async function canvasRequest(folder, request, store) {
     if (request.action === "save") return { ...await save(home, request), home: true };
     if (request.action === "asset") return asset(home, request);
     if (request.action === "photo") return photo(home, request);
+    if (request.action === "relink") return relink(home, root, request);
     if (request.action === "picture") return picture(home, request.file);
     if (request.action === "create") {
       await mkdir(path.join(home, boardsFolder), { recursive: true, mode: 0o700 });
@@ -325,7 +387,8 @@ export async function canvasRequest(folder, request, store) {
     case "asset": return asset(root, request);
     case "photo": return photo(root, request);
     case "picture": return picture(root, request.file);
-    case "relink": return relink(root, request.source);
+    case "relink": return relink(root, root, request);
+    case "embed": return embed(root, request);
     case "open": return { path: (await resolve(root, request.file, /\.pdf$/i)).file };
     default: throw failure("Unknown board action.");
   }

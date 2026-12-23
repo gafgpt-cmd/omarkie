@@ -863,7 +863,7 @@ const handlers = {
       request.source = picked.filePaths[0];
     }
     if (request?.action === "relink") {
-      const picked = await dialog.showOpenDialog(window, { title: t("Choose file"), defaultPath: store.folder ?? undefined, properties: ["openFile"], filters: [{ name: "Markdown", extensions: ["md", "markdown", "mdown"] }] });
+      const picked = await dialog.showOpenDialog(window, { title: t("Choose file"), defaultPath: store.folder ?? undefined, properties: ["openFile"], filters: [{ name: t("Notes, PDFs and pictures"), extensions: ["md", "markdown", "mdown", "pdf", "png", "jpg", "jpeg", "gif", "webp", "svg"] }] });
       if (picked.canceled || !picked.filePaths[0]) return null;
       request.source = picked.filePaths[0];
     }
@@ -885,6 +885,8 @@ const handlers = {
     if (failed) throw new Error(failed);
     return { file: request.file };
   },
+  // Its own channel: only the preload names the dropped OS files, from the File objects themselves.
+  canvasDrop: async (_, request, sources) => (await import("./canvas-store.mjs")).dropFiles(store.folder, request ?? {}, sources, await canvasHome()),
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);
     if (request?.image?.path !== undefined) throw new Error("Desktop image magnets require image bytes.");

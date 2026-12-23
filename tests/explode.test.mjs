@@ -215,3 +215,13 @@ test("a card keeps both sides, ink keeps its strokes, a footnote is a part, and 
   assert.ok(words.includes("Dose?\n\n40 mg"));
   assert.ok(!words.includes("drawing") && !words.includes("ink"));
 });
+
+test("a board made before marks showed their words keeps its old cards as they are", () => {
+  const old = (id, key, text) => ({ id, type: "text", text, x: 40, y: 400, width: 200, height: 100, color: "3", "x-omarkie-explode": key });
+  const existing = { nodes: [old("ink-card", "a:i", "ink"), old("dose-card", "a:c", "Dose")], edges: [] };
+  const layout = layoutExplode(parts, [{ id: "c", line: 3, kind: "card", question: "Dose?", answer: "40 mg" },
+    { id: "i", line: 3, kind: "ink", points: [[0.1, 0.2, 0.5], [0.5, 0.6, 0.5]], size: 4 }], "kind");
+  const nodes = explodeToCanvas(layout, "ward.md", structuredClone(existing)).canvas.nodes;
+  for (const card of existing.nodes) assert.deepEqual(nodes.find(node => node.id === card.id), card);
+  assert.equal(nodes.filter(node => ["a:i", "a:c"].includes(node["x-omarkie-explode"])).length, 2, "no twin beside an old card");
+});

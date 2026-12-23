@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
-import { canvasRequest, followRename } from "../electron/canvas-store.mjs";
+import { canvasRequest, dropFiles, followRename } from "../electron/canvas-store.mjs";
 
 const hash = text => createHash("sha256").update(text).digest("hex");
 async function vault() {
@@ -169,4 +170,54 @@ test("a board kept in app data follows its note through a rename and a folder re
   await rename(path.join(root, "New", "Nerves.md"), path.join(root, "New", "Plexus 2.md"));
   await followRename(root, path.join(root, "New", "Nerves.md"), path.join(root, "New", "Plexus 2.md"), store);
   assert.deepEqual(await cardsOf(path.join(store.home, "boards", "New - Plexus 2.canvas")), ["New/Plexus 2.md"]);
+});
+
+test("a picture named in note text is found as the editor finds it, and never outside the notes folder", async () => {
+  const { home, root } = await vault();
+  await mkdir(path.join(root, "Ward", ".assets"), { recursive: true });
+  await mkdir(path.join(root, "Deep", "er"), { recursive: true });
+  await writeFile(path.join(root, "Ward", "Round.md"), "# Round\n");
+  await writeFile(path.join(root, "Ward", ".assets", "pasted.png"), "beside");
+  await writeFile(path.join(root, "Deep", "er", "far.avif"), "far");
+  await writeFile(path.join(home, "secret.png"), "outside");
+  await symlink(path.join(home, "secret.png"), path.join(root, "Ward", "link.png"));
+  const shown = async reference => (await canvasRequest(root, { action: "embed", note: "Ward/Round.md", reference })).url;
+  const data = (type, bytes) => `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
+  assert.equal(await shown(".assets/pasted.png"), data("image/png", "beside"), "the editor's own image folder");
+  assert.equal(await shown("far.avif"), data("image/avif", "far"), "found by name anywhere in the vault");
+  assert.equal(await shown(path.join(root, "Ward", ".assets", "pasted.png")), data("image/png", "beside"));
+  for (const refused of ["../../secret.png", path.join(home, "secret.png"), pathToFileURL(path.join(home, "secret.png")).href, "link.png", "Round.md", "missing.png"])
+    assert.equal(await shown(refused), undefined, refused);
+});
+
+test("a card can be pointed at any note, PDF or picture, and anything else says why", async () => {
+  const { home, root } = await vault();
+  await writeFile(path.join(root, "guia.pdf"), "%PDF-1.4\n");
+  await writeFile(path.join(root, "data.csv"), "a,b\n");
+  await writeFile(path.join(home, "scan.png"), "scan");
+  const relink = source => canvasRequest(root, { action: "relink", board: "Boards/Map.canvas", source });
+  for (const name of ["Plexus.md", "guia.pdf"]) assert.deepEqual(await relink(path.join(root, name)), { file: name });
+  assert.deepEqual(await relink(path.join(home, "scan.png")), { file: "Boards/Map files/scan.png" }, "a picture from outside is copied beside the board");
+  await assert.rejects(relink(path.join(root, "data.csv")), /notes, PDFs and pictures/);
+  await assert.rejects(relink(path.join(home, "Outside.md")), /inside the notes folder/);
+});
+
+test("dropped files are all checked before any is copied or placed", async () => {
+  const { home, root } = await vault();
+  await writeFile(path.join(root, "guia.pdf"), "%PDF-1.4\n");
+  await writeFile(path.join(root, "data.csv"), "a,b\n");
+  await writeFile(path.join(home, "scan.png"), "scan");
+  const request = { board: "Boards/Map.canvas", paths: [path.join(root, "guia.pdf")] };
+  const outside = path.join(home, "scan.png"), copies = () => readdir(path.join(root, "Boards", "Map files")).catch(() => []);
+  for (const [sources, paths] of [
+    [[outside, path.join(root, "data.csv")], []],
+    [[outside, path.join(home, "Outside.md")], []],
+    [[outside, ""], []],
+    [[], [outside]],
+    [[], []],
+  ]) await assert.rejects(dropFiles(root, { ...request, paths }, sources), JSON.stringify([sources, paths]));
+  assert.deepEqual(await copies(), [], "a refused drop copies nothing");
+  assert.deepEqual((await dropFiles(root, request, [outside, path.join(root, "Plexus.md")])).files,
+    [{ file: "Boards/Map files/scan.png", picture: true }, { file: "Plexus.md", picture: false }, { file: "guia.pdf", picture: false }]);
+  assert.deepEqual(await copies(), ["scan.png"]);
 });
