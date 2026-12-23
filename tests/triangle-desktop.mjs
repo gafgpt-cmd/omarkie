@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "playwright/test";
+import { closeView, openView } from "./shell-views.mjs";
 import { closeFold, launch, learning, openFold, stop } from "./fold-desktop.mjs";
 import { cardLink } from "../shared/board-links.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
@@ -74,7 +75,9 @@ try {
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
 
   // OM-166 timestamp pin: Send, Undo by keyboard, Send again; the card keeps the second it plays from.
-  await page.locator('[data-glass-tool="timeline"]').click();
+  await openView(page, "draw");
+  await page.locator("[data-glass-media]").click();
+  await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
   await expect.poll(() => page.locator(".glass-timeline-transcript button").count()).toBe(2);
   await expect(page.locator("[data-glass-send-pin]")).toBeDisabled();
   await expect(page.locator("[data-glass-send-pin]")).toHaveAttribute("title", t("Click a pin first, then send it to this note's board"));
@@ -137,7 +140,8 @@ try {
   await page.locator('[data-glass-tool="select"]').click().catch(() => {});
 
   // The board: every card jumps back; the timestamp chip plays the note from its second, even with Glass off.
-  await page.locator("[data-view=draw]").first().click();
+  await closeView(page, "draw");
+  await closeView(page, "layers"); // an open layer list shows Glass too
   await expect(page.locator(".glass-timeline audio")).toHaveCount(0);
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
   await page.getByRole("menuitem", { name: t("Note board"), exact: true }).click();

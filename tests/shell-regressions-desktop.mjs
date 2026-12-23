@@ -674,7 +674,7 @@ test("L1 one interface: no level dial, the full menu for everyone, and Undo reve
 test("L2 layer keys say how to show Glass, then step the front layer", async () => {
   // With neither Layers nor Draw open no layer shows, so the key says how to show them.
   await page.keyboard.press("Alt+BracketRight");
-  await expect(page.getByRole("alert").filter({ hasText: t("Glass is off. Press G to show glass, then its layers.") })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: t("Glass is off. Press G to show glass, then its layers.") })).toBeVisible();
   // One press right as Layers opens, before its lazy list mounts: the key must wait, not drop.
   await page.keyboard.press("Control+Shift+Y");
   await page.keyboard.press("Alt+BracketRight");

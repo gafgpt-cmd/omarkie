@@ -5,7 +5,7 @@ import { expect } from "playwright/test";
 import { rich, theme } from "./fold-desktop.mjs";
 import * as glass from "./glass-proof.mjs";
 import { closeElectron } from "./desktop-window.mjs";
-import { openView, closeView } from "./shell-views.mjs";
+import { closeView, openView, viewWord } from "./shell-views.mjs";
 
 // Proof for the Glass moments (glass-fold-magic.md "Magic quality bar": "screen recording of the moment
 // (light + dark, ES + EN) + keyboard-only path + reduced-motion variant"). Six moments, four variants, one
@@ -62,7 +62,7 @@ const flows = {
     assert.ok(off <= TOLERANCE, `the highlight covers its words (${off} px off)`);
     await openView(page, "study");
     const more = page.locator("[data-study-more]"), undo = page.locator("[data-study-more-panel]").getByRole("button", { name: t("撤销"), exact: true });
-    await glass.blur(page);
+    await viewWord(page, "study").focus(); // where opening Study by keyboard leaves it
     await glass.keyboardOnly(page, "undo the highlight", async () => {
       await glass.tabTo(page, more);
       await page.keyboard.press("Enter");

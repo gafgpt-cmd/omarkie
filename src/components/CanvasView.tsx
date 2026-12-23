@@ -7,7 +7,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { ArrowUpRight, BookOpen, Eye, EyeOff, ExternalLink, FileText, Footprints, GitFork, Group, Image as ImageIcon, Link2, ListTree, Loader2, Network, PenLine, Pin, Play, Printer, Redo2, Save, Scale, Search, Shapes, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
-import { boardChangedEvent, cardWords, pinInNote, playInNote } from "../board/note-board";
+import { boardChangedEvent, cardWords } from "../board/note-board";
+import { pinInNote, playInNote } from "../board/note-requests";
 import { answered, boardsChanged, guardBoard } from "../board/leave";
 import type { SketchHandle } from "./SketchCard";
 import { formatTime } from "../glass/timeline-model";

@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { openView } from "./shell-views.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const t = createTranslator("en");
 
@@ -150,7 +151,7 @@ try {
   await page.keyboard.press("ControlOrMeta+n");
   await expect(rich).toBeVisible();
   await drawer.click();
-  await sidebar.getByRole("region", { name: "Layers", exact: true }).getByRole("button", { name: "Files", exact: true }).click();
+  await openView(page, "files");
   await sidebar.getByRole("button", { name: "synthetic.md", exact: true }).click();
   await expect(source).toContainText(selection);
   await page.getByRole("button", { name: "Layers", exact: true }).click();

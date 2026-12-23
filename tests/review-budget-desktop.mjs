@@ -62,6 +62,7 @@ for (const language of ["en", "es"]) {
       await page.reload();
       await page.locator(".document-editor:not([hidden]) .rich-document").click({ position: { x: 4, y: 4 } });
       await openGlassFromSaved(page);
+      await openView(page, "study");
       await expect(open).toHaveAttribute("data-srs-count", "5");
       await open.click();
       const panel = page.locator("[data-srs-panel]");

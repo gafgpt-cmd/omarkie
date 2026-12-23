@@ -197,9 +197,14 @@ async function language(lang, sink) {
 
     // Trash and restore are the documented undo of every magnet (docs/glass-storage.md: "`op: delete` is a
     // tombstone with `op: restore` as its undo"): the object leaves the page, then returns where it was.
+    // Measured on the page, not the window: an open palette gives the page more room to scroll.
+    const onPage = async node => {
+      const [box, sheet] = [await node.boundingBox(), await page.locator(".document-editor:not([hidden]) .rich-document").boundingBox()];
+      return { x: box.x - sheet.x, y: box.y - sheet.y };
+    };
     const trashCycle = async (kind, id, node, remove) => {
       await node.scrollIntoViewIfNeeded();
-      const before = await node.boundingBox();
+      const before = await onPage(node);
       await remove();
       // Reversible: an undone action is gone from the page and its way back is offered.
       await g.check("reversible", `${lang}-${kind}-undo`, async () => {
@@ -212,7 +217,7 @@ async function language(lang, sink) {
         await glass.restore(page, id);
         await expect(node).toHaveCount(1);
         await node.scrollIntoViewIfNeeded();
-        const after = await node.boundingBox(), moved = Math.max(Math.abs(after.x - before.x), Math.abs(after.y - before.y));
+        const after = await onPage(node), moved = Math.max(Math.abs(after.x - before.x), Math.abs(after.y - before.y));
         g.value("reversible", `${lang}-${kind}-redo`, "drift", moved.toFixed(2), "px");
         assert.ok(moved <= TOLERANCE, `redo puts the object back where it was (${moved.toFixed(2)} px away)`);
       });

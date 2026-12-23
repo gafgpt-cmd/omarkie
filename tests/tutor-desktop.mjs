@@ -89,7 +89,7 @@ try {
   }
   await resize(1440);
   await expect(rich.getByRole("heading", { name: "Reading a contour map" })).toBeVisible();
-  await expect(openTutor).toHaveCount(0);
+  await expect(openTutor).toHaveAttribute("aria-pressed", "false");
   assert.ok(!loaded.some(url => /LearningMode-|PayloadPanel-|payload-controls/.test(url)));
   const fileMenu = button(page.locator(".menu-bar"), "File");
   const autosave = page.getByRole("menuitemcheckbox", { name: "Auto-save existing files", exact: true });
@@ -171,6 +171,7 @@ try {
   await page.keyboard.insertText(changed);
   await expect(rich.getByText(paragraph, { exact: true })).toBeVisible();
   await toggle.click();
+  await openTutor.click(); // the page stays read-only while the Tutor is open
   await expect(rich).toHaveAttribute("contenteditable", "true");
   await rich.getByText(paragraph, { exact: true }).selectText();
   await page.keyboard.insertText(changed);

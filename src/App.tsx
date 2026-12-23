@@ -29,6 +29,7 @@ import { getSetting, setSetting } from "./settings";
 import { useSentenceFocus } from "./focus-sentence";
 import { stepLayer } from "./glass/layer-step";
 import { applyFonts } from "./fonts";
+import { glassPinEvent, pinWaiting, playWaiting, timelinePlayEvent } from "./board/note-requests";
 const PreferencesDialog = lazy(() => import("./components/PreferencesDialog").then(module => ({ default: module.PreferencesDialog })));
 import { InsertDialog } from "./components/InsertDialog";
 import type { InsertKind } from "./components/InsertDialog";
@@ -725,9 +726,10 @@ export default function App() {
     if (!learningEnabled) setStudyBar(false);
   }
   useEffect(() => { setSetting("omarkie-layers", borrowed ? "hidden" : "shown"); }, [borrowed]);
-  // For a tool: the page turns read-only and the column stays as it was.
+  // For a tool: the formatted page shows (marks have no place in the source), turns read-only and the column stays as it was.
   function borrowReading() {
     leavePageOnly();
+    if (!renderedView) setReadingView(true);
     if (focus) setFocus(false);
     if (learningNow()) return;
     setBorrowed(true);
@@ -737,6 +739,7 @@ export default function App() {
   function pressLayers() {
     if (!readingSupported || editor()?.composing()) return;
     if (!layersVisible || !learningNow()) {
+      if (!renderedView) setReadingView(true);
       columnBefore.current = filesVisible ? "files" : "hidden";
       setBorrowed(false);
       if (!learningNow()) { toggleReading(); if (halfTile) setDrawer(true); return; }
@@ -761,6 +764,15 @@ export default function App() {
     borrowReading();
     if (!glassActor.getSnapshot().context.value) toggleGlass();
   }
+  // OM-169: a board card pinned to its note, or played there, lands in Draw. With every view closed nothing else would answer it.
+  const requestNote = vaultRelative(session.folder, active?.path);
+  const drawForRequest = useEffectEvent(() => { if (!drawVisible && (pinWaiting(requestNote) || playWaiting(requestNote))) pressDraw(); });
+  useEffect(() => {
+    drawForRequest();
+    window.addEventListener(glassPinEvent, drawForRequest);
+    window.addEventListener(timelinePlayEvent, drawForRequest);
+    return () => { window.removeEventListener(glassPinEvent, drawForRequest); window.removeEventListener(timelinePlayEvent, drawForRequest); };
+  }, [requestNote]);
   function pressStudy() {
     if (studyVisible) {
       setStudyBar(false);
@@ -943,12 +955,14 @@ export default function App() {
     // Rich editors read the parser policy in descendant layout effects.
     setMarkdownOptions({ ...preferences, remoteImages });
   }, [preferences, remoteImages]);
+  function setReadingView(value: boolean) {
+    if (!active) return;
+    setLearningViews(previous => ({ ...previous, [active.id]: value }));
+    const key = previewKey(active.path);
+    try { if (key) localStorage.setItem(key, value ? "1" : "0"); } catch { /* storage unavailable */ }
+  }
   function setRenderedView(value: boolean) {
-    if (learningEnabled && active) {
-      setLearningViews(previous => ({ ...previous, [active.id]: value }));
-      const key = previewKey(active.path);
-      try { if (key) localStorage.setItem(key, value ? "1" : "0"); } catch { /* storage unavailable */ }
-    } else setRendered(value);
+    if (learningEnabled && active) setReadingView(value); else setRendered(value);
   }
   const [mountedScope, setMountedScope] = useState<{ id: string; documents: DocumentRecord[] }>();
   const documents = session.documents;

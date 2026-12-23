@@ -10,7 +10,7 @@ import electron from "electron";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
-import { closeView } from "./shell-views.mjs";
+import { closeView, openView } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
@@ -166,6 +166,7 @@ try {
   await expect.poll(() => readFile(file, "utf8")).toBe(editedSource);
   await setDisplay(sourceModeLabel, false);
   await learning(true);
+  await openView(page, "draw");
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await expect(glass).toHaveAttribute("data-glass", "on");
   await pinnedTo(first);

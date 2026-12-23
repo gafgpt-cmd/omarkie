@@ -298,13 +298,13 @@ export async function sticky(page, text, words, { x } = {}) {
 }
 
 export async function placeSticker(page, text, kind, { x } = {}) {
-  const box = await blockBox(page, text);
   // Earlier runs on the same note may hold a sticker of this kind: the new one is the id that was not there.
   const kept = await page.locator(".glass-sticker").evaluateAll(nodes => nodes.map(node => node.dataset.magnet));
   await page.locator('[data-glass-tool="sticker"]').click();
   await page.locator(`[data-glass-palette="sticker"] [data-sticker="${kind}"]`).click();
-  const spot = { x: box.x + (x ?? box.width - 60), y: box.y + 8 };
-  // The palette closes before the page takes the sticker: click once the armed surface is under the pointer.
+  // The open palette lies over the foot of the page: the paragraph scrolls clear of it, then the click waits for the armed surface.
+  await paragraph(page, text).evaluate(node => node.scrollIntoView({ block: "center" }));
+  const clear = await blockBox(page, text), spot = { x: clear.x + (x ?? clear.width - 60), y: clear.y + 8 };
   await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-glass-surface][data-placement="sticker"]') != null, spot)).toBe(true);
   await page.mouse.click(spot.x, spot.y);
   const fresh = () => page.locator(`.glass-sticker[data-sticker="${kind}"]`).evaluateAll((nodes, kept) => nodes.map(node => node.dataset.magnet).filter(id => !kept.includes(id)), kept);
