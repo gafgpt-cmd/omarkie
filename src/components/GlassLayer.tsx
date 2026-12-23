@@ -1026,7 +1026,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [glassCall, scope]);
 
   // Adding to a layer that does not show would look like nothing happened, so it shows again first.
-  const revealLayer = useCallback((id: string) => {
+  const revealLayer = useCallback((id: string, historyGroup?: string) => {
     const path = latest.current.note;
     const { note: shownScope, layers: states, stack, solo } = readGlassLayers();
     const state = shownScope === scope ? states[id] : undefined;
@@ -1037,7 +1037,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (alone) soloGlassLayer(scope, undefined);
     if (Object.keys(patch).length) {
       patchGlassLayer(scope, id, patch);
-      void queueGlassWrite(scope, () => glassCall({ note: path, action: "layer", layer: id, ...patch })).catch(error => setNotice(message(error)));
+      void queueGlassWrite(scope, () => glassCall({ note: path, action: "layer", layer: id, ...patch, historyGroup })).catch(error => setNotice(message(error)));
     }
     const standard = (glassLayerNames as Record<string, string>)[id];
     const name = stack.find(entry => entry.id === id)?.name;
@@ -1058,12 +1058,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       const home = glassLayerOf(String(fields.kind ?? ""));
       if (home && home !== "ink") mutation.fields = { ...fields, layer: active };
     }
-    const group = request.historyGroup ?? historyGroup.current;
-    if (group) mutation.historyGroup = group;
     const added = request.action === "add" ? mutation.fields as Record<string, unknown> | undefined : undefined;
     const target = added ? manualLayerId(added.layer) ? String(added.layer) : glassLayerOf(String(added.kind ?? ""))
       : request.action === "voice-memo" || (request.action === "board" && request.mode === "add") ? "media" : null;
-    if (target) revealLayer(target);
+    // Showing the layer and adding to it are one step, so one Undo takes both back.
+    const group = (request.historyGroup ?? historyGroup.current ?? (target ? crypto.randomUUID() : undefined)) as string | undefined;
+    if (group) mutation.historyGroup = group;
+    if (target) revealLayer(target, group);
     const chipAtSend = chipGroup.current;
     pendingWrites.current += 1;
     setSaved("saving");
@@ -4385,7 +4386,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         editor={editor} root={root} note={note} tool={scrub ? null : tool === "ink" ? inkTool : null} color={inkColor} size={inkSize}
         magnets={ink} send={send} reloadInk={load} saved={saved} eraser={eraserMode} api={inkApi} onNotice={setNotice}
         onStroke={onInkStroke} ocr={(ocrMode || inkSend) && !scrub} ocrMiss={inkSend ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={inkSend ? sendInk : ocrPick} locked={layers.ink.locked}
-        onStart={() => revealLayer("ink")} />}
+        onStart={group => revealLayer("ink", group)} />}
       {(tool === "sticky" || tool === "card" || tool === "sticker" || tool === "clip" || tool === "extra-page" || tool === "label" || tool === "voice" || tool === "memo" || tool === "lecture") && note && <div className="glass-surface" data-glass-surface data-placement={tool} data-glass-layer="notes"
         onPointerDown={event => {
           if (event.button !== 0 || event.target !== event.currentTarget || dragging.current) return;

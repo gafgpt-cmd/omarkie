@@ -153,7 +153,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   reloadInk(): Promise<unknown> | undefined;
   saved: string;
   locked?: boolean;
-  onStart?(): void;
+  onStart?(historyGroup: string): void;
 }) {
   const surface = useRef<HTMLDivElement>(null);
   const ocrSurface = useRef<HTMLDivElement>(null);
@@ -489,10 +489,11 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     // A locked layer still owns the pointer: no stroke, no text selection underneath, and a word why.
     if (latest.current.locked) { event.preventDefault(); callbacks.current.onNotice?.("Ink layer is locked."); return; }
     event.preventDefault();
-    callbacks.current.onStart?.();
+    const historyGroup = crypto.randomUUID();
+    callbacks.current.onStart?.(historyGroup);
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }
     drawing.current = true;
-    pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], eraser: latest.current.tool === "eraser", historyGroup: crypto.randomUUID(), straight: false };
+    pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], eraser: latest.current.tool === "eraser", historyGroup, straight: false };
     if (latest.current.tool === "eraser") applyErase({ x: event.clientX, y: event.clientY });
     else scheduleLive();
   }, [applyErase, scheduleLive]);

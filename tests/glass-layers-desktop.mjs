@@ -359,6 +359,10 @@ try {
   await page.mouse.click(900, 600);
   await expect(notes.getByRole("button", { name: "Hide Notes & stickers layer", exact: true })).toBeVisible();
   await expect(notes.locator("small")).toHaveText("503");
+  // Showing the layer and the note on it are one step.
+  await tray.locator("[data-glass-undo]").click();
+  await expect(notes.locator("small")).toHaveText("502");
+  await expect(notes.getByRole("button", { name: "Show Notes & stickers layer", exact: true })).toBeVisible();
 
   // Clear layer is one Undo, however many marks it held.
   const clear = inkRow.locator('[data-glass-layer-clear="ink"]');

@@ -578,8 +578,8 @@ try {
             try {
               // A hidden or locked layer may refuse the mark; it must never take one the page does not show.
               if (await roundTrip(name, { allowRefuse: true }) === "refused") expect(await count(), "no invisible mark on the layer").toBe(marks);
-              // Adding to a hidden layer shows it again. A label needs a picture to pin to, so with Media hidden it lands elsewhere.
-              else if (toggle.layer === "Hide" && name !== "label") await expect(layerButton(row, "Hide")).toBeVisible();
+              // Adding to a hidden layer shows it again, and the Undo ending the round trip hides it with the mark. A label needs a picture to pin to, so with Media hidden it lands elsewhere.
+              else if (toggle.layer === "Hide" && name !== "label") await expect(layerButton(row, "Show")).toBeVisible();
             } finally {
               const back = layerButton(row, toggle.undo);
               if (toggle.layer === "Lock" || await back.count()) await back.click();
