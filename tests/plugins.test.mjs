@@ -250,7 +250,7 @@ test("an installed theme is replaced only when confirmed, and removal stays insi
 
     const trashed = [], trash = async file => { trashed.push(file); };
     await writeFile(path.join(profile, "outside.css"), "keep");
-    for (const id of ["../outside.css", "..\\outside.css", path.join(profile, "outside.css"), "mine", "", 7]) await assert.rejects(removeTheme(id, profile, trash), /theme name/);
+    for (const id of ["../outside.css", "..\\outside.css", path.join(profile, "outside.css"), "mine", "", 7]) await assert.rejects(removeTheme(id, profile, trash), /主题名称无效/);
     await removeTheme("light.css", profile, trash);
     assert.deepEqual(trashed, []);
     await removeTheme("mine.css", profile, trash);
