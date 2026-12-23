@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, packagedScreenshotArguments } from "./desktop-window.mjs";
-import { freshHome, ORACLE, stubMain, watch } from "./monkey-harness.mjs";
+import { freshHome, ORACLE, stepRecorder, stubMain, watch, within } from "./monkey-harness.mjs";
 
 if (process.platform === "win32") process.exit(0);
 
@@ -144,8 +144,6 @@ const focusEditor = page => page.evaluate(selector => {
   const node = [...document.querySelectorAll(selector)].find(candidate => candidate.checkVisibility());
   if (node && !node.contains(document.activeElement)) node.focus();
 }, EDITABLE);
-
-const within = (promise, ms, what) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${what} did not answer in ${ms} ms`)), ms))]);
 
 // The document's Markdown as the editor holds it; in rich mode the source view is opened to read it, then closed.
 // A view over the note (Learning's explode view, a panel) takes Control+/ first: Escape closes it, then the switch is retried.
@@ -292,26 +290,19 @@ async function trial(mode, value) {
   const app = await electron.launch({ ...(packaged ? { executablePath: packaged } : {}), args, env, timeout: 60_000 });
   const problems = [], log = [];
   app.on("window", page => watch(page, problems));
-  let closing = false, page;
-  const checks = async () => {
-    const { stale, blank } = await within(page.evaluate(busyCheck, busyCap), 15_000, "the renderer");
-    if (blank) problems.push("blank UI: the React root is empty");
-    for (const entry of stale) problems.push(`busy past ${busyCap} ms: ${entry}`);
-    problems.push(...await within(app.evaluate(() => globalThis.monkeyMainErrors.splice(0)), 15_000, "the main process"));
-  };
-  const act = async (label, run) => {
-    try {
-      log.push(`${log.length + 1}: ${await within(run(), 30_000, label)}`);
-      await checks();
-    } catch (error) {
-      log.push(`${log.length + 1}: ${label}`);
-      problems.push(page.isClosed() ? "main window closed" : `${label} failed: ${error.message}`);
-    }
-  };
+  let closing = false;
   try {
-    page = await app.firstWindow();
+    const page = await app.firstWindow();
     watch(page, problems);
     page.on("close", () => { if (!closing) problems.push("main window closed"); });
+    const act = stepRecorder({ page, log, problems, checks: {
+      "busy and blank UI": async () => {
+        const { stale, blank } = await within(page.evaluate(busyCheck, busyCap), 15_000, "the renderer");
+        if (blank) problems.push("blank UI: the React root is empty");
+        for (const entry of stale) problems.push(`busy past ${busyCap} ms: ${entry}`);
+      },
+      "main process errors": async () => problems.push(...await within(app.evaluate(() => globalThis.monkeyMainErrors.splice(0)), 15_000, "the main process")),
+    } });
     await stubMain(app);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0, null, { timeout: 30_000 });
