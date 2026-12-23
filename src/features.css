@@ -6,6 +6,7 @@
 .utility-dialog label:not(.checkbox-option){display:flex;flex-direction:column;gap:4px;margin:0 0 16px;text-align:start}
 .utility-dialog input:not([type=checkbox]),.utility-dialog select,.utility-dialog textarea{min-width:0;width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--border);border-radius:4px;padding:8px 10px}
 .utility-dialog input:focus-visible,.utility-dialog select:focus-visible,.utility-dialog textarea:focus-visible,.utility-dialog button:focus-visible,.more-menu button:focus-visible,.statusbar button:focus-visible,.rich-search input:focus-visible,.cm-search :is(input,button):focus-visible,.workspace-field input:focus-visible,.canvas-picker input:focus-visible,.canvas-editor:focus-visible{outline:var(--focus-ring);outline-offset:2px}
+.utility-dialog .range-field{display:flex;align-items:center;gap:10px}.utility-dialog .range-field input{flex:1;min-width:0;padding:0;border:0;margin:0;min-height:22px;background:transparent;accent-color:var(--accent)}.range-field output{min-width:4ch;text-align:end;font-variant-numeric:tabular-nums}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
 .dialog-actions button:where(:not(.help-button)),.study-empty button,.payload-body :is(.primary-button,#payload-send-notice button){font:inherit;border:1px solid var(--border);border-radius:4px;padding:7px 18px;background:var(--paper);color:var(--ink);cursor:pointer}

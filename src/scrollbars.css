@@ -1,0 +1,26 @@
+/* One bar everywhere: a 3 mm lane with a 1 cm bar. Chromium stretches the thumb with the content, so the thumb stays
+   clear (and easy to grab) and the bar is painted on it at the scrolled fraction, --bar-at. */
+@property --bar-at { syntax: "<number>"; inherits: false; initial-value: 0; }
+@keyframes bar-at { from { --bar-at: 0; } to { --bar-at: 1; } }
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  --bar: color-mix(in srgb, var(--ink, #333) 34%, var(--paper, #fff));
+  border-radius: 6px;
+  background: var(--bar);
+}
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { --bar: color-mix(in srgb, var(--ink, #333) 54%, var(--paper, #fff)); }
+::-webkit-scrollbar-thumb:vertical {
+  --bar-at: inherit;
+  --bar-top: calc((100% - 27px) * var(--bar-at));
+  min-height: 38px;
+  border-radius: 0;
+  background:
+    radial-gradient(circle closest-side, var(--bar) 92%, transparent) 0 var(--bar-top) / 11px 11px no-repeat,
+    linear-gradient(var(--bar), var(--bar)) 0 calc(100% * var(--bar-at) - 11px * var(--bar-at) + 5.5px) / 11px 27px no-repeat,
+    radial-gradient(circle closest-side, var(--bar) 92%, transparent) 0 calc(var(--bar-top) + 27px) / 11px 11px no-repeat;
+}
+/* Set on the first scroll (scrollbars.ts). !important: reduced motion turns animations off, and this one is a position. */
+[data-scrolled] { animation: bar-at linear both !important; animation-timeline: scroll(self block) !important; }
+/* The editor redraws nodes whose attributes change, so boxes inside a note keep a bar as long as their view. */
+[contenteditable="true"] ::-webkit-scrollbar-thumb:vertical { border-radius: 6px; background: var(--bar); }

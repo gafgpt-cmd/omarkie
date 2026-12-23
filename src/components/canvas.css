@@ -39,7 +39,7 @@ input.canvas-editor{flex:0 0 auto;padding:2px 6px}
 .react-flow__node:hover .canvas-handle,.react-flow__node.selected .canvas-handle,.react-flow__node:focus-within .canvas-handle,.react-flow.connecting .canvas-handle{opacity:1}
 .canvas-resize-handle{width:9px!important;height:9px!important;border-radius:2px;background:var(--accent)!important;border-color:var(--paper)!important}
 .canvas-resize-line{border-color:var(--accent)!important}
-.canvas-toolbar{display:flex;gap:4px;padding:5px 6px;background:color-mix(in srgb,var(--paper) 90%,transparent);backdrop-filter:blur(10px);border:1px solid var(--border);border-radius:10px;box-shadow:0 4px 16px -6px #0003}
+.canvas-toolbar{display:flex;gap:4px;padding:5px 6px;background:color-mix(in srgb, var(--paper) var(--toolbar-opacity, 92%), transparent);backdrop-filter:blur(10px);border:1px solid var(--border);border-radius:10px;box-shadow:0 4px 16px -6px #0003}
 .canvas-toolbar button{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12.5px;font-weight:500;padding:5px 9px;border:0;border-radius:7px;background:none;color:var(--ink);cursor:pointer;transition:background 130ms ease,color 130ms ease}
 .canvas-toolbar button:hover:not(:disabled),.canvas-toolbar button:focus-visible{background:var(--selected);color:var(--accent)}
 .canvas-empty{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:3}

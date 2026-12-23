@@ -20,8 +20,10 @@ try {
   }
   const available = await application.evaluate(({ session }) => session.defaultSession.availableSpellCheckerLanguages);
   const chosen = ["en-US", "es-ES", "ca"].filter(code => available.includes(code)).sort();
-  await preferences.getByLabel("拼写检查语言").selectOption(chosen);
-  await expect(preferences.getByLabel("拼写检查语言")).toHaveValues(chosen);
+  const languages = preferences.getByRole("group", { name: "拼写检查语言", exact: true }), checked = () => languages.locator("input:checked").evaluateAll(boxes => boxes.map(box => box.value).sort());
+  for (const code of await checked()) if (!chosen.includes(code)) await languages.locator(`input[value="${code}"]`).uncheck();
+  for (const code of chosen) await languages.locator(`input[value="${code}"]`).check();
+  await expect.poll(checked).toEqual(chosen);
   await expect.poll(() => application.evaluate(({ session }) => session.defaultSession.getSpellCheckerLanguages())).toEqual(chosen);
   await expect.poll(async () => {
     const saved = await readFile(path.join(directory, "preferences.json"), "utf8").catch(error => {
@@ -36,7 +38,7 @@ try {
   await expect(page.locator(".app-shell")).toBeVisible();
   await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+,");
-  await expect(preferences.getByLabel("拼写检查语言")).toHaveValues(chosen);
+  await expect.poll(checked).toEqual(chosen);
   await page.keyboard.press("Escape");
   await expect(preferences).toBeHidden();
   await expect.poll(() => application.evaluate(({ session }) => session.defaultSession.getSpellCheckerLanguages())).toEqual(chosen);

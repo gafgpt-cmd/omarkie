@@ -162,15 +162,15 @@ test("ES shell at 720 CSS px: T3 Theme, T8 plugin actions, T9 dictionary names, 
     await page.keyboard.press("Control+,");
     await expect(page.getByRole("dialog", { name: t("偏好设置"), exact: true })).toBeVisible();
     await fieldGeometry(page.getByRole("combobox", { name: t("主题"), exact: true }));
-    const dictionaries = page.getByRole("listbox", { name: t("拼写检查语言"), exact: true });
-    await expect(dictionaries.locator('option[value="ca"]')).toHaveText("catalán");
-    await expect(dictionaries.locator('option[value="es-ES"]')).toHaveText(/español.*España/u);
+    const dictionaries = page.getByRole("group", { name: t("拼写检查语言"), exact: true });
+    await expect(dictionaries.locator('label:has(input[value="ca"])')).toHaveText("catalán");
+    await expect(dictionaries.locator('label:has(input[value="es-ES"])')).toHaveText(/español.*España/u);
     assert.deepEqual(await dictionaries.evaluate(el => {
       const names = new Intl.DisplayNames(document.documentElement.lang, { type: "language", fallback: "none" });
-      return [...el.options].filter(option => {
+      return [...el.querySelectorAll("input")].filter(option => {
         let expected;
         try { expected = names.of(option.value); } catch { /* unsupported code */ }
-        return option.label !== (expected ?? option.value);
+        return option.closest("label").textContent.trim() !== (expected ?? option.value);
       }).map(option => option.value);
     }), [], "T9 option values stay dictionary codes; labels are localized with an honest fallback");
     await page.keyboard.press("Escape");

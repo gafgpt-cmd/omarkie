@@ -106,7 +106,7 @@ const Understanding = memo(function Understanding({ paragraphs, confidence, busy
   })}</div>;
   if (compact) return <section className="study-confidence" aria-label={t("Understanding")} hidden={hidden}><strong>{t("Understanding")}</strong>{dots}</section>;
   return <details className="study-confidence" aria-label={t("Understanding")} hidden={hidden}>
-    <summary><strong>{t("Understanding")}</strong></summary>
+    <summary><span>{t("Understanding")}</span></summary>
     {dots}
   </details>;
 });
@@ -430,7 +430,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const openDialog = () => document.querySelector('.utility-dialog, [role="dialog"]:not(dialog), dialog[open]');
   const handleExplodeKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"],dialog')) return;
+    if (event.target instanceof Element && event.target.closest('input:not([type="range"],[type="checkbox"],[type="radio"]),textarea,select,[contenteditable="true"],[role="dialog"],dialog')) return;
     // The view answers its own Esc; this one is for focus left on the page or a sidebar behind it.
     if (event.key === "Escape" && exploded !== undefined && !openDialog()) {
       event.preventDefault();
@@ -449,8 +449,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     return () => document.removeEventListener("keydown", onKey);
   }, [ready]);
   const handleKeys = useEffectEvent((event: KeyboardEvent) => {
-    if (event.isComposing || (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"]'))) return;
+    if (event.isComposing || (event.target instanceof Element && event.target.closest('input:not([type="range"],[type="checkbox"],[type="radio"]),textarea,select,[contenteditable="true"]'))) return;
     if (event.key === "Escape" && picking) { setPicking(undefined); return; }
+    if (event.key === "Escape" && selection && !event.defaultPrevented && !openDialog()) { event.preventDefault(); dismiss(); return; }
     if (pageOnly.on || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "`") {
       if (cards || exploded !== undefined || fold.open || cleanVisible || openDialog()) return;
@@ -1314,12 +1315,21 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       aria-pressed={visibleSheet(sheet.id)} data-solo={solo === sheet.id || undefined} disabled={busy} title={t("Show or hide this sheet. Alt-click: show only this sheet.")} onClick={event => {
         if (event.altKey) { setSolo(value => value === sheet.id ? undefined : sheet.id); return; }
         setSolo(undefined); void write({ ...sheet, visible: !sheet.visible }, sheet);
-      }}><span className="study-swatch" /><span className="study-sheet-name">{t(sheet.name)}</span><small aria-hidden="true">{count || ""}</small></button><button type="button" className="study-sheet-pencil" aria-label={`${t("当前图层")}: ${t(sheet.name)}`} aria-pressed={(activeSheet ?? "notes") === sheet.id} disabled={busy} title={t("Pencil: new study notes go on this sheet.")} onClick={() => void activateSheet(sheet)}><PencilLine size={14} /></button></li>;
+      }}><span className="study-swatch" /><span className="study-sheet-name">{t(sheet.name)}</span><small aria-hidden="true">{count || ""}</small></button><button type="button" className="study-sheet-pencil" aria-label={`${t("当前图层")}: ${t(sheet.name)}`} aria-pressed={(activeSheet ?? "notes") === sheet.id} disabled={busy} title={t("Pencil: new study notes go on this sheet.")} onClick={() => void activateSheet(activeSheet === sheet.id && sheets.find(item => item.id === "notes") || sheet)}><PencilLine size={14} /></button></li>;
   });
+  // A cards sheet behind the Tutor or folded to its strip is not on screen: the button shows it instead of closing it.
+  const cardsShown = tutor?.open || side.folded ? undefined : cardsKind;
+  function pressCards(kind: "study" | "cards") {
+    if (cardsShown === kind) { closeCards?.(); return; }
+    side.unfold();
+    if (cardsKind === kind && !tutor?.open) return;
+    if (kind === "study") window.dispatchEvent(new CustomEvent("omarkie:study-open", { detail: { start: "auto" } }));
+    else openCard();
+  }
   const practiceButtons = <>
-    <button type="button" className="rail-row rail-study" data-study-open aria-pressed={cardsKind === "study"} title={t("Study: Make → Quiz → Grade → Review in one place. Starts the quiz when this note has cards.")}
-      onClick={() => { if (cardsKind === "study") closeCards?.(); else window.dispatchEvent(new CustomEvent("omarkie:study-open", { detail: { start: "auto" } })); }}><GraduationCap size={14} aria-hidden="true" /><span className="rail-label">{t("Study session")}</span></button>
-    <button type="button" className="rail-row" data-open-cards aria-pressed={cardsKind === "cards"} onClick={() => { if (cardsKind === "cards") closeCards?.(); else openCard(); }}><SquareStack size={14} aria-hidden="true" /><span className="rail-label">{t("学习卡片")}</span></button>
+    <button type="button" className="rail-row rail-study" data-study-open aria-pressed={cardsShown === "study"} title={t("Study: Make → Quiz → Grade → Review in one place. Starts the quiz when this note has cards.")}
+      onClick={() => pressCards("study")}><GraduationCap size={14} aria-hidden="true" /><span className="rail-label">{t("Study session")}</span></button>
+    <button type="button" className="rail-row" data-open-cards aria-pressed={cardsShown === "cards"} onClick={() => pressCards("cards")}><SquareStack size={14} aria-hidden="true" /><span className="rail-label">{t("学习卡片")}</span></button>
     <button type="button" className="rail-row" aria-haspopup="dialog" onClick={() => setSearching(true)}><Search size={14} aria-hidden="true" /><span className="rail-label">{t("Search scraps")}</span></button>
     {note && ready && window.desktop?.glass && <button type="button" className="study-reading rail-row" onClick={() => setDailyReading(editor()?.readingContext())}
       aria-label={t("Incremental reading")} title={t("Incremental reading")} aria-haspopup="dialog"><BookOpen size={14} aria-hidden="true" /><span className="rail-label">{t("Incremental reading")}</span></button>}

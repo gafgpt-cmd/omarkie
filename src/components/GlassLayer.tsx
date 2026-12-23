@@ -3415,7 +3415,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (target?.closest("input, textarea, [contenteditable='true'], .cm-content")) return;
+      if (target?.closest("input:not([type='range'], [type='checkbox'], [type='radio']), textarea, [contenteditable='true'], .cm-content")) return;
       if (event.key === "?") { event.preventDefault(); window.dispatchEvent(new CustomEvent(helpOpenEvent, { detail: glassToolTopic(toolRef.current) })); }
       else if (event.key === "n" || event.key === "N") { event.preventDefault(); createAtCenter(); }
       else if (event.key === "p" || event.key === "P") { event.preventDefault(); chooseInk("pen"); }
@@ -3430,6 +3430,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         setEditing(undefined);
         setOpenTrash(false);
         setChip(null);
+        setNotice("");
         setTool(current => current === "ink" || current === "cutout" || !hadSelection ? "select" : current);
       }
       else if ((event.key === "Delete" || event.key === "Backspace") && selectedArrow) { event.preventDefault(); removeMark(selectedArrow); }
@@ -3497,6 +3498,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       const [start, end] = getComputedStyle(document.body).direction === "rtl" ? [window.innerWidth - box.right, window.innerWidth - box.left] : [box.left, box.right];
       style.setProperty("--glass-pane-start", `${Math.max(0, Math.round(start))}px`);
       style.setProperty("--glass-pane-end", `${Math.max(0, Math.round(end))}px`);
+      style.setProperty("--glass-pane-middle", `${Math.round((box.left + box.right) / 2)}px`);
+      style.setProperty("--glass-pane-width", `${Math.round(box.width)}px`);
       style.setProperty("--glass-pane-height", `${Math.max(0, Math.round(box.height))}px`);
       document.documentElement.toggleAttribute("data-glass-short-pane", box.height < 300);
     };
@@ -3510,6 +3513,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     return () => {
       sizes.disconnect(); layoutClasses?.disconnect(); window.removeEventListener("resize", publish);
       style.removeProperty("--glass-pane-start"); style.removeProperty("--glass-pane-end"); style.removeProperty("--glass-pane-height");
+      style.removeProperty("--glass-pane-middle"); style.removeProperty("--glass-pane-width");
       document.documentElement.removeAttribute("data-glass-short-pane");
     };
   }, [scroller]);

@@ -20,7 +20,7 @@ export interface Preferences extends FontPreferences {
   foldSlots: FoldSlots;
   foldDefaultStop: LevelId;
   foldAutoRefold: Record<string, string>;
-  lineHeight: number; editorColumns: number; sourceLineNumbers: boolean; codeLineNumbers: boolean;
+  lineHeight: number; editorColumns: number; toolbarTransparency: number; sourceLineNumbers: boolean; codeLineNumbers: boolean;
   fontSize: number; tabSize: number; spellcheck: boolean; spellcheckLanguages: string[]; autoPair: boolean;
   grammarUrl?: string; grammarOrigin?: string;
   backgroundOpacity: number; backgroundBlur: number;
@@ -34,7 +34,7 @@ export interface Preferences extends FontPreferences {
   /** Custom highlight colours from the picker, most recent first. */
   highlightSwatches: string[];
 }
-export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, looseMediaButtons: false, smartPunctuation: "off", focusScope: "line",
+export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, toolbarTransparency: 8, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, looseMediaButtons: false, smartPunctuation: "off", focusScope: "line",
   standaloneImageScale: 2,
   payloadBaseUrl: "http://127.0.0.1:11434/v1", payloadModel: "", payloadAllowedOrigins: [], payloadModernLimit: false,
   foldSlots: defaultFoldSlots(), foldDefaultStop: "key", foldAutoRefold: {}, highlightSwatches: [] };
@@ -75,6 +75,7 @@ export function readPreferences(): { preferences: Preferences; retired: boolean 
     if (Number.isFinite(saved.fontSize)) next.fontSize = Math.max(12, Math.min(28, saved.fontSize));
     if (Number.isFinite(saved.lineHeight)) next.lineHeight = Math.max(1, Math.min(2.5, saved.lineHeight));
     if (Number.isFinite(saved.editorColumns)) next.editorColumns = Math.max(40, Math.min(160, Math.round(saved.editorColumns)));
+    if (Number.isFinite(saved.toolbarTransparency)) next.toolbarTransparency = Math.max(0, Math.min(40, Math.round(saved.toolbarTransparency)));
     if ([2, 4].includes(saved.tabSize)) next.tabSize = saved.tabSize;
     for (const key of ["documentFont", "headingFont", "codeFont", "interfaceFont"] as const) if (fontIds.includes(saved[key])) next[key] = saved[key];
     return { preferences: next, retired };

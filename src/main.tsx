@@ -6,8 +6,11 @@ import "./styles.css";
 import "./features.css";
 import "./extensions.css";
 import "./omarkie.css";
+import "./scrollbars.css";
+import { installScrollbars } from "./scrollbars";
 import { installTooltips } from "./tooltip";
 performance.mark("omarkie:renderer-bundle-evaluated");
+installScrollbars(document);
 ReactDOM.createRoot(document.getElementById("root")!).render(<ErrorBoundary><App /></ErrorBoundary>);
 installTooltips();
 // Browser builds work offline after the first visit; desktop hosts load from disk and never register it.

@@ -86,7 +86,7 @@ svg {
   --statusbar-bottom: 10px;
   --statusbar-line-height: 20px;
   /* The page keeps a readable width (360px) beside a 240px right panel: the left column gives way first. */
-  --sidebar-room: min(var(--sidebar-width), max(180px, calc(100vw - 600px)));
+  --sidebar-room: min(var(--sidebar-width), max(264px, calc(100vw - 600px)));
   position: relative;
   display: grid;
   grid-template-columns: var(--sidebar-room) minmax(0, 1fr);
@@ -1330,7 +1330,8 @@ body:has(.glass-banner) .toast {
 .table-tools {
   position: absolute;
   z-index: 25;
-  background: var(--paper);
+  background: color-mix(in srgb, var(--paper) var(--toolbar-opacity, 92%), transparent);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   border-radius: 4px;
   box-shadow: 0 2px 7px #0001;

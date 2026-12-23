@@ -40,6 +40,12 @@ async function sceneOfPicture(svg: string): Promise<Scene> {
 }
 const boardLanguages: Record<string, string> = { en: "en", es: "es-ES", ro: "ro-RO", zh: "zh-CN" };
 
+// Nothing for Escape to undo inside the board: the selection tool with nothing picked, typed, cropped or open.
+const idle = (state: Record<string, unknown>) =>
+  ((state.activeTool as { type?: string } | undefined)?.type ?? "selection") === "selection"
+  && !Object.values((state.selectedElementIds as Record<string, boolean> | undefined) ?? {}).some(Boolean)
+  && ["editingTextElement", "newElement", "croppingElementId", "openMenu", "openPopup", "openDialog", "openSidebar", "contextMenu", "editingGroupId", "activeEmbeddable"].every(key => !state[key]);
+
 export default function BoardView({ note, magnet, name, close }: { note: string; magnet: string; name: string; close(): void }) {
   const [scene, setScene] = useState<Scene | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "saving" | "saved" | "error">("loading");
@@ -53,6 +59,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
   const closed = useRef(false);
   const persisted = useRef("");
   const canvasHost = useRef<HTMLDivElement>(null);
+  const boardState = useRef<Record<string, unknown>>({});
 
   useEffect(() => {
     document.documentElement.classList.add("board-open");
@@ -119,6 +126,20 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
     close();
   }, [close, save]);
 
+  // Decided before Excalidraw sees the key: afterwards its state is already the one the key left behind.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || !idle(boardState.current)) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (document.querySelector(".help-pop, .excalidraw .Modal, .excalidraw-modal-container .Modal, [data-radix-popper-content-wrapper], .excalidraw .dropdown-menu")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [dismiss]);
+
   const initial = useMemo(() => scene ? { elements: scene.elements as never[], appState: scene.appState, files: scene.files, scrollToContent: true } : null, [scene]);
   useEffect(() => {
     const hostEl = canvasHost.current;
@@ -158,6 +179,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
         {!initial && status !== "error" && <div className="board-loading" role="status"><Loader2 size={22} className="board-spin" />{t("Loading board…")}</div>}
         {initial && <Excalidraw initialData={initial as never} theme={appearance} langCode={boardLanguages[language]}
           onChange={(elements, appState, files) => {
+            boardState.current = appState as unknown as Record<string, unknown>;
             latest.current = sanitize(elements as unknown as Record<string, unknown>[], appState as unknown as Record<string, unknown>, files as unknown as Record<string, unknown>);
             // Excalidraw calls onChange on every render (hover, cursor); save only what would change the file.
             const next = signature(latest.current);
