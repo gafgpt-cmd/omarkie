@@ -212,7 +212,7 @@ export default function App() {
   const [foldStop, setFoldStop] = useState<FoldStop>(preferences.foldDefaultStop), foldStart = useRef<FoldStart>({ line: 1 });
   const [nextFoldDefault, setNextFoldDefault] = useState<FoldStop | null>(null);
   const [foldTooShort, setFoldTooShort] = useState(false);
-  const [foldPercents, setFoldPercents] = useState<number[] | null>(null);
+  const [foldPercents, setFoldPercents] = useState<(number | string)[] | null>(null);
   // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
   const foldReveal = useRef<(FoldStart & { id: string; y: number; range?: EditorRange }) | null>(null),
     [foldReturn, setFoldReturn] = useState<(FoldStart & { id: string; y: number }) | null>(null);

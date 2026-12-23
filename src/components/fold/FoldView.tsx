@@ -87,6 +87,9 @@ function watchRowExtras(changed: () => void) {
 }
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
+// A level with a few words on it never reads as none.
+const share = (shown: number, total: number) => Math.round(shown / total * 100) || (shown ? "<1" : 0);
+
 export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, reportTooShort, reportPercents, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, ladderModel, searchQuery }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
@@ -103,7 +106,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   setStop(stop: FoldStop): void;
   reportTooShort(tooShort: boolean): void;
   // The share of words each stop keeps, as the slider shows it; null when the view goes.
-  reportPercents?(percents: number[] | null): void;
+  reportPercents?(percents: (number | string)[] | null): void;
   close(): void;
   start: FoldStart;
   leave(line: number, focused: boolean): void;
@@ -165,8 +168,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     : (studyRoute?.code !== "FOLD_ROUTE_LOCAL" && studyRoute?.message) || t("Estudio needs a model");
   const personalEvidence = useMemo(() => [...personal.spots, ...personal.doubts].flatMap(entry => entry.evidence), [personal.spots, personal.doubts]);
   const index = short && !edition ? 0 : stop === "estudio" ? localLast : STOPS.indexOf(stop);
-  const percents = useMemo(() => STOPS.map(level => folded ? (folded.total ? Math.round(folded.shown[level] / folded.total * 100) : 0)
-    : ladder.total ? Math.round(ladder.stops[level].shown / ladder.total * 100) : 100), [ladder, folded]);
+  const percents = useMemo(() => STOPS.map(level => folded ? (folded.total ? share(folded.shown[level], folded.total) : 0)
+    : ladder.total ? share(ladder.stops[level].shown, ladder.total) : 100), [ladder, folded]);
   useLayoutEffect(() => { reportPercents?.(percents); }, [percents, reportPercents]);
   useLayoutEffect(() => () => reportPercents?.(null), [reportPercents]);
   // Brief that keeps every word of Full is one stop, not two.
