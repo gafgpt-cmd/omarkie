@@ -177,5 +177,10 @@
   "Timestamp magnets": "时间戳磁贴",
   "Pin here": "固定于此处",
   "Transcript": "转录",
-  "Delete voice memo": "删除语音备忘"
+  "Delete voice memo": "删除语音备忘",
+  "Rulers work on pictures. Click a picture in the note, or add one.": "标尺用于图片。点击笔记中的图片，或添加一张。",
+  "This picture is already on the Glass. Measure on that copy.": "这张图片已在 Glass 上。请在该副本上测量。",
+  "Drag along a length you know on the picture, then type its real value.": "在图片上沿已知长度拖动，然后输入实际数值。",
+  "Drag across the picture to measure. Hold Shift to keep the line straight.": "在图片上拖动即可测量。按住 Shift 保持直线。",
+  "Click the corner on the picture, then one point on each side.": "点击图片上的角顶点，然后在两边各点一点。"
 }

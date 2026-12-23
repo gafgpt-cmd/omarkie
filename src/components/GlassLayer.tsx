@@ -3439,6 +3439,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       if (!value?.magnet) return;
       await load();
       setNotice("Lifted onto the glass. The page is unchanged.");
+      return value.magnet.id;
     } catch (error) { setNotice(message(error)); }
     finally { performance.mark("omarkie:glass-lift-settled"); }
   }, [documentSaved, glassCall, load, scope, setNotice]);
@@ -3458,6 +3459,41 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     window.addEventListener("omarkie:element-action", onAction);
     return () => window.removeEventListener("omarkie:element-action", onAction);
   }, [documentSaved, liftUp]);
+
+  // Until a mode is picked, a picture without a scale asks for one and a scaled picture measures.
+  const measuringMode: MeasureMode = measureMode ?? ((images.find(item => item.id === selected) ?? images[0])?.scale ? "line" : "scale");
+  // Rulers draw on pictures that sit on the Glass: a press on a note picture brings a copy up, a press on text says so.
+  const liftingPicture = useRef(false);
+  const measurePress = useEffectEvent((event: PointerEvent) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (event.button !== 0 || !target || !root.contains(target) || target.closest("[data-magnet]")) return;
+    const picture = target.closest("img");
+    const text = editor()?.readingContext()?.text;
+    const list = picture && text !== undefined ? markdownElements(text) : [];
+    const element = list.find(item => (item.kind === "image" || item.kind === "embed") && elementNode(root, item, list) === picture);
+    if (!element) { setNotice("Rulers work on pictures. Click a picture in the note, or add one."); return; }
+    event.preventDefault();
+    event.stopPropagation();
+    const copy = images.find(item => item.source?.element === element.id);
+    if (copy) { setSelected(copy.id); setNotice("This picture is already on the Glass. Measure on that copy."); return; }
+    if (liftingPicture.current) return;
+    liftingPicture.current = true;
+    void liftUp({ id: element.id }).then(id => { if (id) setSelected(id); }).finally(() => { liftingPicture.current = false; });
+  });
+  useEffect(() => {
+    if (tool !== "measure") return;
+    const press = (event: PointerEvent) => measurePress(event);
+    // The page's own click would also select the picture and open its action bar over the ruler.
+    const click = (event: MouseEvent) => {
+      if (event.target instanceof HTMLImageElement && root.contains(event.target) && !event.target.closest("[data-magnet]")) event.stopPropagation();
+    };
+    window.addEventListener("pointerdown", press, true);
+    window.addEventListener("click", click, true);
+    return () => {
+      window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("click", click, true);
+    };
+  }, [root, tool]);
 
   if (!documentSaved && mergeOpen) {
     setMergeOpen(undefined);
@@ -3691,7 +3727,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         traces: traces.filter(trace => trace.image === image.id), labels: sheetLabels.filter(label => label.image === image.id),
         measures: measures.filter(measure => measure.image === image.id), scale: image.scale,
         sheetsOpen: !!sheetsOpen[image.id], tracing: tool === "trace", traceTool, traceColor, traceSize, labelMode, labelText: (labelText.length <= labelDefaults.textLimit && labelText.trim()) || t("Label"),
-        measuring: tool === "measure" ? measureMode ?? null : null,
+        measuring: tool === "measure" ? measuringMode : null,
         onActiveSheet: id => patchImage(image.id, { activeSheet: id }, true),
         onTrace: fields => addTrace(fields), onLabel: fields => addSheetLabel(fields),
         onMeasure: (type, points) => addMeasure(image.id, type, points),
@@ -4064,7 +4100,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         }
       }}><Pencil size={15} /></button>
     <button type="button" data-glass-tool="measure" aria-pressed={tool === "measure"} aria-label={t("Ruler and angle")} title={t("Measure: set scale, then line or angle")}
-      onClick={() => pickTool("measure")}><Ruler size={15} /></button>
+      onClick={() => { setMeasureMode(undefined); pickTool("measure"); }}><Ruler size={15} /></button>
     <button type="button" data-glass-compare aria-haspopup="dialog" aria-expanded={compareOpen} aria-label={t("Compare images")} title={t("Compare two images")}
       onClick={() => setCompareOpen(true)}><Columns2 size={15} /></button>
     <button type="button" data-glass-grid aria-pressed={grid.on} aria-expanded={tool === "grid"} aria-label={t("Grid")} title={t("Grid: line magnets up with the paper")} onClick={() => { setOpenTrash(false); setNotice(""); setTool(current => current === "grid" ? "select" : "grid"); }}><Grid3x3 size={15} /></button>
@@ -4225,11 +4261,16 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   </div> : tool === "measure" ? <div className="glass-palette" ref={measurePopover} role="group" aria-label={t("Ruler and angle")} data-glass-palette="measure">
     <p className="glass-palette-title">{t("Measure")}</p>
     <div className="glass-palette-row">
-      <button type="button" data-measure-mode="scale" aria-pressed={measureMode === "scale"} title={t("Draw a known length and type its real value")}
+      <button type="button" data-measure-mode="scale" aria-pressed={measuringMode === "scale"} title={t("Draw a known length and type its real value")}
         onClick={() => setMeasureMode("scale")}>{t("Set scale")}</button>
-      <button type="button" data-measure-mode="line" aria-pressed={measureMode === "line"} onClick={() => setMeasureMode("line")}>{t("Line")}</button>
-      <button type="button" data-measure-mode="angle" aria-pressed={measureMode === "angle"} onClick={() => setMeasureMode("angle")}>{t("Angle")}</button>
+      <button type="button" data-measure-mode="line" aria-pressed={measuringMode === "line"} onClick={() => setMeasureMode("line")}>{t("Line")}</button>
+      <button type="button" data-measure-mode="angle" aria-pressed={measuringMode === "angle"} onClick={() => setMeasureMode("angle")}>{t("Angle")}</button>
     </div>
+    <p className="glass-palette-hint" data-measure-hint>{t(!images.length ? "Rulers work on pictures. Click a picture in the note, or add one."
+      : measuringMode === "scale" ? "Drag along a length you know on the picture, then type its real value."
+        : measuringMode === "line" ? "Drag across the picture to measure. Hold Shift to keep the line straight."
+          : "Click the corner on the picture, then one point on each side.")}</p>
+    {!images.length && <div className="glass-palette-row"><button type="button" data-measure-add onClick={() => picker.current?.click()}>{t("Add picture")}</button></div>}
     <p className="glass-palette-hint">{t("Set the scale once per picture, then measure. Units are never converted behind your back.")}</p>
   </div> : null;
   const voicePalette = (tool === "voice" || tool === "memo" || tool === "lecture") ? <div className="glass-palette glass-palette-voice" ref={measurePopover} data-voice-palette={tool} role="group" aria-label={t("Voice")}>
@@ -4315,6 +4356,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   {calibration && <ScaleDialog line={calibration.line} frame={calibration.frame} close={() => setCalibration(undefined)}
     apply={(length, unit, precision) => {
       patchImage(calibration.image, { scale: scaleFromLine(calibration.line, length, unit, precision, calibration.frame) }, true);
+      setMeasureMode("line");
       setCalibration(undefined);
     }} />}
   
