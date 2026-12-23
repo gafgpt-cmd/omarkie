@@ -13,6 +13,7 @@
   font: 600 11px/1 var(--interface-font);
   cursor: help;
 }
+.dialog-actions .help-button { align-self: center; }
 .help-button:hover, .help-button[aria-expanded="true"] { color: var(--ink); border-color: var(--ink); }
 .help-pop {
   position: fixed;

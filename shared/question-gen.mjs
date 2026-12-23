@@ -206,6 +206,64 @@ function makeShortQuestions(blocks) {
   return out;
 }
 
+// Lines no recall question may quote: tables, rules, HTML, display math, a lone image or link, and inline cards, which are questions already.
+const NOT_PROSE_RE = /^(?:\||\$\$|<|(?:[-*_]\s*){3,}$|!?\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?$|!\[\[|\[\^|[QAPR]:\s)|\s:{2,3}\s/i;
+const LIST_RE = /^\s*(?:[-*+]|\d+[.)]|>)\s/;
+const plainText = text => stripMd(text.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1"));
+
+// Plain writing with nothing marked: one question per section that has none yet. The answer is the section's own opening, never a guess.
+function makeRecallQuestions(blocks, tables, covered, placeholder, ask) {
+  const sections = new Map();
+  const sectionOf = headings => {
+    const key = headings.join("\u0000");
+    if (!sections.has(key)) sections.set(key, { headings, passages: [] });
+    return sections.get(key).passages;
+  };
+  for (const block of blocks) {
+    if (NOT_PROSE_RE.test(block.raw.trim())) continue;
+    const text = plainText(block.text.replace(/^\d+[.)]\s+/, "").replace(/^\[[ xX]\]\s+/, ""));
+    if (!text) continue;
+    const passages = sectionOf(block.headings), last = passages.at(-1);
+    if (last && last.end + 1 === block.line && !LIST_RE.test(block.raw)) { last.text += ` ${text}`; last.end = block.line; }
+    else passages.push({ text, block, end: block.line });
+  }
+  const out = [];
+  const push = (kind, front, back, block, headings) =>
+    out.push({ kind, front, back, anchor: { block: block.raw.trim(), headings, line: block.line, quote: back.slice(0, 240) } });
+  // A table too small for multiple choice still asks for its cells.
+  for (const table of tables) {
+    if (covered.has(table.headings.join("\u0000"))) continue;
+    for (const row of table.rows) for (let col = 1; col < table.headers.length; col++)
+      if (table.headers[col] && row.cells[col]) push("short", `${row.cells[0]} — ${table.headers[col]}?`, row.cells[col], row, table.headings);
+  }
+  for (const [key, { headings, passages }] of sections) {
+    if (covered.has(key) || !passages.length) continue;
+    if (headings.length) {
+      let back = "";
+      for (const passage of passages) for (const [at, sentence] of sentencesOf(passage.text).entries()) {
+        const next = back ? `${back}${at ? " " : "\n"}${sentence}` : sentence;
+        if (back && next.length > 300) break;
+        back = next;
+      }
+      if (back.length >= 12) push("short", ask(headings.at(-1)), back, passages[0].block, headings);
+      continue;
+    }
+    for (const { text, block } of passages) {
+      const sentence = sentencesOf(text)[0];
+      const words = sentence.split(" ");
+      // Chinese has no spaces: split by character.
+      const parts = words.length > 1 ? words : [...sentence], joiner = words.length > 1 ? " " : "";
+      if (parts.length < (joiner ? 6 : 12)) continue;
+      const half = Math.ceil(parts.length / 2);
+      push("cloze", `${parts.slice(0, half).join(joiner)}${joiner}${placeholder}`, parts.slice(half).join(joiner), block, headings);
+    }
+  }
+  return out;
+}
+
+const recallAfter = (made, { blocks, tables }, placeholder, ask) => ask
+  ? makeRecallQuestions(blocks, tables, new Set(made.map(question => question.anchor.headings.join("\u0000"))), placeholder, ask) : [];
+
 export function generateQuestions(markdown, options = {}) {
   const limit = Math.max(1, Math.min(50, options.limit ?? 10));
   const placeholder = options.placeholder ?? "[…]";
@@ -238,7 +296,8 @@ export function generateQuestions(markdown, options = {}) {
     }
     if (!added) break;
   }
-  return result;
+  const recall = recallAfter([...pools.mcq, ...pools.cloze, ...pools.short], { blocks, tables }, placeholder, options.ask);
+  return [...result, ...recall].slice(0, limit);
 }
 
 export function parsePastExam(text) {
@@ -282,7 +341,8 @@ export function mimicExam(noteMarkdown, pastExamText, options = {}) {
   };
 
   const mcqPool = rank(makeMcqQuestions(tables));
-  const nonMcqPool = rank([...makeShortQuestions(blocks), ...makeClozeQuestions(blocks, placeholder)]);
+  const marked = rank([...makeShortQuestions(blocks), ...makeClozeQuestions(blocks, placeholder)]);
+  const nonMcqPool = [...marked, ...rank(recallAfter([...mcqPool, ...marked], { blocks, tables }, placeholder, options.ask))];
   const mcqTarget = Math.round(limit * profile.mcqRatio);
   const nonMcqTarget = limit - mcqTarget;
 

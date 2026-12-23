@@ -23,7 +23,7 @@ export interface PastExamProfile {
 
 export function generateQuestions(
   markdown: string,
-  options?: { limit?: number; placeholder?: string; prefer?: ("cloze" | "short" | "mcq")[] }
+  options?: { limit?: number; placeholder?: string; prefer?: ("cloze" | "short" | "mcq")[]; ask?: (heading: string) => string }
 ): GeneratedQuestion[];
 
 export function parsePastExam(text: string): PastExamProfile;
@@ -31,7 +31,7 @@ export function parsePastExam(text: string): PastExamProfile;
 export function mimicExam(
   noteMarkdown: string,
   pastExamText: string,
-  options?: { limit?: number; placeholder?: string }
+  options?: { limit?: number; placeholder?: string; ask?: (heading: string) => string }
 ): { profile: PastExamProfile; questions: GeneratedQuestion[] };
 
 export interface NoteBlock { raw: string; text: string; line: number; headings: string[] }

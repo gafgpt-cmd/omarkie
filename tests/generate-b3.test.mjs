@@ -160,6 +160,34 @@ test("D2/D3: dense heading stacks with skipped levels and nested code fences", (
   ]);
 });
 
+test("Plain writing gets one recall question per section, answered in the note's own words", () => {
+  const ask = heading => `Key point of ${heading}?`;
+  const md = [
+    "# Cells", "", "Cells are the smallest living units.", "They divide to make new cells.", "",
+    "## Parts", "", "- Membrane keeps things in", "- Nucleus stores instructions", "",
+    "## Marked", "", "The ==ribosome== builds proteins from amino acids.", "",
+    "## Written", "", "Q: What divides?", "A: Cells.", "", "Membrane :: the outer skin", "",
+    "## Table", "", "| Part | Job |", "|---|---|", "| Wall | Support |", "| Pore | Exchange |", "",
+    "## Picture", "", "![cell](cell.png)", "",
+  ].join("\n");
+  const asked = generateQuestions(md, { limit: 20, ask });
+  assert.deepEqual(asked.map(q => [q.kind, q.front, q.back]), [
+    ["cloze", "The […] builds proteins from amino acids.", "ribosome"],
+    ["short", "Wall — Job?", "Support"],
+    ["short", "Pore — Job?", "Exchange"],
+    ["short", "Key point of Cells?", "Cells are the smallest living units. They divide to make new cells."],
+    ["short", "Key point of Parts?", "Membrane keeps things in\nNucleus stores instructions"],
+  ]);
+  assert.equal(asked[3].anchor.line, 3);
+  assert.equal(generateQuestions(md, { limit: 20 }).length, 1, "recall questions are opt-in");
+  assert.deepEqual(generateQuestions("Las células son las unidades vivas más pequeñas.", { ask }).map(q => [q.front, q.back]),
+    [["Las células son las […]", "unidades vivas más pequeñas."]]);
+  assert.deepEqual(generateQuestions("细胞是最小的生命单位它们会分裂。", { ask }).map(q => [q.front, q.back]), [["细胞是最小的生命[…]", "单位它们会分裂。"]]);
+  assert.deepEqual(generateQuestions("# Blank\n", { ask }), []);
+  const exam = mimicExam("# Cells\n\nCells are the smallest living units.\n", "1. Explain cells.\n\n2. Explain division.", { ask });
+  assert.deepEqual(exam.questions.map(q => q.front), ["Key point of Cells?"]);
+});
+
 test("D3: parsePastExam ranks keywords by frequency and mimicExam honors mcqRatio", () => {
   const filler = [
     "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel",

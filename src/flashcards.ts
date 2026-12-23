@@ -29,9 +29,11 @@ export function sourceDraft(target: ReadingTarget, placeholder: string, fallback
   return { front, back, anchor: target };
 }
 
+export const sectionQuestion = (heading: string) => t("“{{heading}}”这一节的重点是什么？", { heading });
+
 export function fallbackQuestion(target: ReadingTarget) {
   const heading = target.headings.at(-1);
-  return heading && !heading.includes(target.quote.trim()) ? t("“{{heading}}”这一节的重点是什么？", { heading }) : t("这段选中文字是什么？");
+  return heading && !heading.includes(target.quote.trim()) ? sectionQuestion(heading) : t("这段选中文字是什么？");
 }
 
 export const isCapture = (entry: ReadingEntry): entry is Extract<ReadingEntry, { type: "mark" }> & { front: string } =>
