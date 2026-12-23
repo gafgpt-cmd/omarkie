@@ -14,10 +14,15 @@
   // starts scheduled runs late or drops them under load, as does a busy runner; a window inside the night would then
   // skip that night's refresh. Only one refresh is open at a time; a later pass merges it.
   lockFileMaintenance: { enabled: true, schedule: ["at any time"] },
-  // Renovate merges a pull request only once every check on its head commit passed and the branch is up to date with
-  // main; it never merges on a run that pushed a new commit. The repository has GitHub auto-merge off.
+  // Renovate merges a pull request only once every check on its head commit passed; it never merges on a run that
+  // pushed a new commit. The repository has GitHub auto-merge off.
   automerge: true,
   automergeType: "pr",
   automergeStrategy: "squash",
   platformAutomerge: false,
+  // With automerge on, the default (auto) rebases a branch that is only behind main, and each rebase costs a CI round
+  // and a pass. Main's ruleset does not require an up-to-date branch, for a person's pull request or this one, and CI
+  // on the push to main tests the merged result. A branch that conflicts with main is still rebased. If the ruleset
+  // ever requires an up-to-date branch, set this back to auto: GitHub would refuse every merge of a branch behind main.
+  rebaseWhen: "conflicted",
 }
