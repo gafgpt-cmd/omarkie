@@ -233,6 +233,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   // A Topic card or map node opened at Key: the unit to land on and the viewport y it was clicked at.
   const landing = useRef<{ unit: string; top: number } | null>(null);
   const ink = useRef<SVGPolylineElement>(null);
+  // Opened at Topic, the page under the cards is collapsed and holds no place: the opening line stands until the reader moves.
+  const covered = useRef<{ line: number; y?: number } | null>(null);
   const latest = useRef({ index, start, leave, togglePeek, openAsk, feed, shown, hints });
   latest.current = { index, start, leave, togglePeek, openAsk, feed, shown, hints };
   const setPeek = (next: Peek | null) => { peekRef.current = next; setPeekState(next); };
@@ -242,7 +244,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const [ready, setReady] = useState<FoldEngine | null>(null);
   useLayoutEffect(() => () => {
     const view = engine.current;
-    latest.current.leave(view ? view.topLine() : latest.current.start.line, !!section.current?.contains(document.activeElement));
+    latest.current.leave(covered.current?.line ?? (view ? view.topLine() : latest.current.start.line), !!section.current?.contains(document.activeElement));
   }, []);
   useLayoutEffect(() => {
     const root = article.current!, first = strip.parentNode !== root;
@@ -261,6 +263,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       setTicks(rail.ticks());
       engineView.jump(latest.current.index);
       const { line, y, focus } = latest.current.start;
+      if (STOPS[latest.current.index] === "topic") covered.current ??= { line, y };
       const unit = engineView.scrollToLine(line, y === undefined ? 0 : y - scroller.current!.getBoundingClientRect().top);
       setTabLine((unit ?? engineView.units.find(item => !item.root.classList.contains("fold-off")))?.root);
       // Opening on the first line opens at the top, the strip above it in view.
@@ -286,7 +289,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         // A rebuild (new pins) reopens at the same line, same height, same focus.
         const focused = pane?.contains(document.activeElement) ? built.unitOf(document.activeElement) : undefined;
         const kept = focused && showing(focused) ? focused : built.unitAtLine(built.topLine());
-        latest.current.start = kept ? { line: kept.unit.line, y: kept.root.getBoundingClientRect().top, focus: kept === focused } : { line: built.topLine() };
+        if (!covered.current) latest.current.start = kept ? { line: kept.unit.line, y: kept.root.getBoundingClientRect().top, focus: kept === focused } : { line: built.topLine() };
         (glass as FoldRails).dispose();
         built.dispose();
       }
@@ -348,6 +351,13 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const view = engine.current, target = landing.current, mark = focusAfter.current;
     landing.current = null; focusAfter.current = null;
     if (!view) return;
+    if (target || mark) covered.current = null;
+    const uncover = () => {
+      const kept = covered.current;
+      if (!kept) return;
+      covered.current = null;
+      view.scrollToLine(kept.line, kept.y === undefined ? 0 : kept.y - scroller.current!.getBoundingClientRect().top);
+    };
     setDeck(null); setPicking(null); setGrip(null); squeezeLatest.current.clear(false);
     // Topic has its own projection. Keep the covered reading page at its current stop and scroll position.
     if (!target && topicShown) return;
@@ -357,10 +367,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       view.jump(index);
       if (hasDiagrams) queueMicrotask(() => { if (article.current) void renderDiagrams(article.current).catch(() => {}); });
       syncTabLine(view, active);
-      if (!target && !mark) { dropHiddenPeek(view); article.current?.focus({ preventScroll: true }); return; }
+      if (!target && !mark) { uncover(); dropHiddenPeek(view); article.current?.focus({ preventScroll: true }); return; }
     }
     if (!target) {
       view.switchTo(index);
+      uncover();
       if (hasDiagrams) setTimeout(() => { if (article.current) void renderDiagrams(article.current).catch(() => {}); }, 0);
       syncTabLine(view, active);
       dropHiddenPeek(view);
@@ -972,6 +983,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const view = engine.current, glass = rails.current, unit = view && glass ? view.units[glass.unitOf(mark)] : undefined;
     setDeck(null); setTray(false);
     if (!view || !unit || !showing(unit)) return;
+    covered.current = null;
     view.scrollToLine(unit.unit.line);
     unit.root.focus({ preventScroll: true });
     unit.root.scrollIntoView({ block: "center" });
