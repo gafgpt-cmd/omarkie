@@ -274,8 +274,10 @@ await runMenuAudit(async () => {
     const definition = groups.flatMap(group => group.items).find(item => item.action === action);
     for (const route of ["menu", "toolbar", "native", ...((definition.pcKey ?? definition.key) ? ["shortcut"] : [])]) {
       await rich().focus(); await command(action, route);
-      await expect(page.getByRole("dialog", { name: t(title), exact: true })).toBeVisible();
-      await expect(page.getByRole("dialog").locator(":focus")).toHaveCount(1);
+      const dialog = page.getByRole("dialog", { name: t(title), exact: true });
+      await expect(dialog).toBeVisible();
+      // Preferences focuses the dialog itself and the others their first field; either way keyboard focus is inside it.
+      await expect(dialog.and(page.locator(":focus-within"))).toHaveCount(1);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       pass(`${action}: ${route}`, "Opens its working dialog");
