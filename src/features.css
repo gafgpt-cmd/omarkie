@@ -62,7 +62,7 @@
 .footnote-reference a{color:var(--accent,#4183c4);text-decoration:none}
 mark,.rich-document mark,.print-document mark{background:var(--selected);color:var(--ink)}
 .rich-document .md-fence-opening{font-family:Menlo,monospace;color:var(--muted)}
-.md-comment-view{color:var(--muted);font-size:.9em}
+.md-comment-view{color:var(--muted);font-size:.9em;white-space:pre-wrap}
 @media(max-width:760px){.utility-dialog{width:calc(100vw - 24px);padding:18px}.more-menu{max-height:65vh}.form-grid{gap:12px}}
 @media(prefers-reduced-motion:reduce){.focus-mode *{transition:none!important}}
 

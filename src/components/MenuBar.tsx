@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { commandGroups, commandKey, commandsByAction, shortcutLabel, type CommandDefinition } from "../commands";
+import { commandGroups, commandKey, commandOff, commandsByAction, shortcutLabel, type CommandDefinition } from "../commands";
 import { t } from "../i18n";
 // Linux hides the native menu bar (its font cannot follow the theme); this one renders the same commands with theme styles.
 // Clipboard roles run in the main process: Chromium refuses a scripted paste.
@@ -33,7 +33,7 @@ export function MenuBar({ command, rendered, disabled, context, checked = {} }: 
   }, [open, trigger]);
   const visible = (menu: (typeof menus)[number]) => menu.items.filter(item => !["newWindow", "newTab"].includes(item.action) || window.desktop?.windowAction);
   // A panel whose items are all disabled (e.g. Table outside a table) still needs a keyboard stop to scroll it at narrow widths.
-  const off = (item: CommandDefinition) => !!item.context && (disabled || (["rich", "table"].includes(item.context) && !rendered) || (item.context === "table" && context !== "table_open"));
+  const off = (item: CommandDefinition) => commandOff(item, rendered, disabled, context);
   // A keyboard-chosen item leaves focus on its menu's trigger, not on the unmounted item (dialogs return focus there).
   const run = (item: CommandDefinition) => { if (open !== null && root.current?.contains(document.activeElement)) trigger(open); setOpen(null); command(item.action); };
   // mousedown default would move focus out of the editor and drop its selection before the command runs.

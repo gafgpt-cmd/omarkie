@@ -1580,7 +1580,7 @@ export class RichEditor {
     else if (action === "removeColumn" && rows[0].length > 1)
       rows.forEach((cells) => cells.splice(column, 1));
     else if (["left", "center", "right"].includes(action))
-      rows[1][column] =
+      rows[1][column] = ({ left: /^\s*:-+\s*$/, right: /^\s*-+:\s*$/, center: /^\s*:-+:\s*$/ } as Record<string, RegExp>)[action].test(rows[1][column] || "") ? "---" :
         action === "left" ? ":---" : action === "right" ? "---:" : ":---:";
     else if (["moveRowUp", "moveRowDown"].includes(action)) {
       if (sourceRow >= 2) this.tableMove("row", sourceRow - 1, sourceRow - 1 + (action === "moveRowUp" ? -1 : 1), node.id);
@@ -1686,15 +1686,57 @@ export class RichEditor {
       : Array.from({ length: rows + 1 }, (_, index) => `| ${Array.from({ length: columns }, (_, column) => table.rows[index]?.[column] ?? blank(index)).join(" | ")} |`);
     return this.tableCommit(table, output, (row, column) => [row, column]);
   }
+  private unwrap(spans: { from: number; to: number; open: number; close: number }[]) {
+    const cuts = spans.flatMap(span => [[span.from, span.from + span.open], [span.to - span.close, span.to]])
+      .sort((a, b) => a[0] - b[0]).filter((cut, index, all) => !index || cut[0] >= all[index - 1][1]);
+    let text = this.model.text;
+    for (const [start, end] of cuts.toReversed()) text = text.slice(0, start) + text.slice(end);
+    const map = (position: number) => position - cuts.reduce((sum, [start, end]) => sum + Math.max(0, Math.min(position, end) - start), 0);
+    const selection = this.model.selection;
+    this.releaseFence();
+    this.model.closeGroup();
+    if (this.model.replace(0, this.model.text.length, text, "format", { anchor: map(selection.anchor), head: map(selection.head) })) this.publish();
+  }
+  // Comments are found in the source: one that fills its own block has no inline element to read.
+  private uncomment() {
+    const selection = this.bookmark();
+    const from = Math.min(selection.anchor, selection.head), to = Math.max(selection.anchor, selection.head);
+    const spans = this.model.nodes.filter(node => node.from <= to && node.to >= from && !["fence", "math_block", "frontmatter"].includes(node.kind))
+      .flatMap(node => [...node.source.matchAll(/(<!-- ?)[\s\S]*?( ?-->)/g)].map(match => ({ from: node.from + match.index, to: node.from + match.index + match[0].length, open: match[1].length, close: match[2].length })))
+      .filter(span => from === to ? span.from < from && from < span.to : span.from < to && span.to > from);
+    if (!spans.length) return false;
+    this.model.selection = selection;
+    this.unwrap(spans);
+    return true;
+  }
+  // Superscript and subscript with spaces do not render, so their markers are read from the source.
+  private scripts(marker: "^" | "~", from: number, to: number) {
+    const text = this.model.text, escaped = "\\" + marker;
+    const start = from > 0 ? text.lastIndexOf("\n", from - 1) + 1 : 0, next = text.indexOf("\n", to), line = text.slice(start, next < 0 ? text.length : next);
+    const rendered = new RegExp(`(?<![\\\\${escaped}])${escaped}(?:\\\\.|[^${escaped}\\\\\\s])+${escaped}(?!${escaped})`, "g");
+    const found = [...line.matchAll(rendered)].map(match => ({ from: start + match.index, to: start + match.index + match[0].length, open: 1, close: 1 }))
+      .filter(span => from === to ? span.from < from && from < span.to : span.from < to && span.to > from);
+    if (found.length || from === to) return found;
+    const single = (at: number) => text[at] === marker && text[at - 1] !== marker && text[at + 1] !== marker && text[at - 1] !== "\\";
+    const open = single(from - 1) ? from - 1 : single(from) ? from : -1, end = single(to) ? to + 1 : single(to - 1) ? to : -1;
+    return open >= 0 && end > open + 1 && !text.slice(open + 1, end - 1).includes(marker) ? [{ from: open, to: end, open: 1, close: 1 }] : [];
+  }
   wrap(before: string, after = "") {
+    if (before === "<!-- " && this.uncomment()) return;
     if (this.fence?.view.hasFocus) return;
     this.model.selection = this.bookmark();
     const from = Math.min(this.model.selection.anchor, this.model.selection.head),
       to = Math.max(this.model.selection.anchor, this.model.selection.head);
     if (from !== to) this.ensureRendered({ from, to });
     const selectedLeaves = [...this.leaves.values()].filter(leaf => !leaf.kind && leaf.positions[0] < to && leaf.positions.at(-1)! > from);
+    const marker = before === "^" || before === "~" ? before : null;
     if (from !== to && selectedLeaves.length > 1) {
-      const edits = selectedLeaves.map(leaf => ({ from: Math.max(from, leaf.positions[0]), to: Math.min(to, leaf.positions.at(-1)!) })).filter(edit => edit.from < edit.to).sort((a,b) => a.from - b.from);
+      let edits = selectedLeaves.map(leaf => ({ from: Math.max(from, leaf.positions[0]), to: Math.min(to, leaf.positions.at(-1)!) })).filter(edit => edit.from < edit.to).sort((a,b) => a.from - b.from);
+      if (marker) {
+        const spans = edits.map(edit => this.scripts(marker, edit.from, edit.to));
+        if (spans.every(found => found.length)) return this.unwrap(spans.flat());
+        edits = edits.filter((_, index) => !spans[index].length);
+      }
       let text = this.model.text;
       for (const edit of edits.toReversed()) text = text.slice(0, edit.from) + before + text.slice(edit.from, edit.to) + after + text.slice(edit.to);
       const mapped = (position: number) => {
@@ -1709,6 +1751,10 @@ export class RichEditor {
       const selection = this.model.selection;
       if (this.model.replace(0, this.model.text.length, text, "format", { anchor: mapped(selection.anchor), head: mapped(selection.head) })) this.publish();
       return;
+    }
+    if (marker) {
+      const spans = this.scripts(marker, from, to);
+      if (spans.length) return this.unwrap(spans);
     }
     const mark = ({ "**": "strong", "*": "em", "~~": "s", "==": "mark", "`": "code", "<u>": "u", "~": "sub", "^": "sup" } as Record<string, string>)[before] || "";
     const inline = window
@@ -1860,8 +1906,18 @@ export class RichEditor {
     return true;
   }
   codeBlock() {
-    if (this.fence?.view.hasFocus) return;
     const selection = this.bookmark(); this.model.selection = selection;
+    // A second press takes a bare fence away again; one that names a language stays.
+    const current = this.model.nodeAt(selection.head), bare = current?.kind === "fence" && /^(`{3,}|~{3,})[ \t]*\n(?:([\s\S]*?)\n)??\1[`~]*[ \t]*$/.exec(current.source);
+    if (current?.kind === "fence" && !bare) return;
+    if (current && bare) {
+      const raw = bare[2] || "", at = current.from + Math.max(0, Math.min(raw.length, selection.head - current.from - bare[0].indexOf("\n") - 1));
+      this.releaseFence();
+      this.model.closeGroup();
+      if (this.model.replace(current.from, current.to, raw, "block-format", { anchor: at, head: at })) this.publish();
+      return;
+    }
+    if (this.fence?.view.hasFocus) return;
     let from = Math.min(selection.anchor, selection.head), to = Math.max(selection.anchor, selection.head);
     const node = this.model.nodeAt(from);
     if (from === to && node && ["paragraph_open", "empty"].includes(node.kind)) { from = node.from; to = node.to; }

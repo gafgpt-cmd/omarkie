@@ -1494,7 +1494,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
           <button type="submit" disabled={busy || !draft.trim()}>{t(draftKind === "ink" ? "Keep on sheet" : "固定笔记")}</button></div>
       </form>}
     </div></section>, document.body)}
-    <Scratchpad save={scratchSave} />
+    <Scratchpad note={id} save={scratchSave} />
     {workspaceDialog}
   </>;
 }

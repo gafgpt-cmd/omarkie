@@ -43,11 +43,17 @@ try {
   const menu = page.getByRole("menu", { name: "Spelling suggestions" });
   await expect(menu.getByRole("menuitem", { name: "Add to dictionary" })).toBeVisible();
   if (process.env.OMARKIE_QA_DIR) await page.screenshot({ path: path.join(process.env.OMARKIE_QA_DIR, "spelling-suggestions.png") });
+  for (const name of ["Cut", "Copy", "Paste", "Select All"]) await expect(menu.getByRole("menuitem", { name: new RegExp(`^${name}$`, "i") })).toBeVisible();
   await menu.getByRole("menuitem", { name: "misspelled", exact: true }).click();
   await expect(rich.locator("p").first()).toContainText("A misspelled wurd and");
   await expect.poll(marks).toEqual(["wurd"]);
   await page.keyboard.press("ControlOrMeta+z");
   await expect(rich.locator("p").first()).toContainText("A mispeled wurd");
+
+  // Plain text answers a right click too, and Select All from it selects the note.
+  await rich.locator("p").first().click({ button: "right", position: { x: 4, y: 4 } });
+  await page.getByRole("menu", { name: "Edit" }).getByRole("menuitem", { name: /^select all$/i }).click();
+  await expect.poll(() => page.evaluate(() => String(window.getSelection()))).toContain("Plain note");
 
   // Edit > Spell Check (F7) turns the underlines off and on; the menu shows its state.
   await page.keyboard.press("F7");

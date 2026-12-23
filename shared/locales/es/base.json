@@ -2106,5 +2106,7 @@
   "，{{count}} 个文件或子目录因大小或读取问题跳过": ", {{count}} archivos o subcarpetas omitidos por tamaño o error de lectura",
   "，{{count}} 个文件或子目录因大小或读取问题跳过_many": ", {{count}} archivos o subcarpetas omitidos por tamaño o error de lectura",
   "，{{count}} 个文件或子目录因大小或读取问题跳过_one": ", {{count}} archivo o subcarpeta omitido por tamaño o error de lectura",
-  "，{{count}} 个文件或子目录因大小或读取问题跳过_other": ", {{count}} archivos o subcarpetas omitidos por tamaño o error de lectura"
+  "，{{count}} 个文件或子目录因大小或读取问题跳过_other": ", {{count}} archivos o subcarpetas omitidos por tamaño o error de lectura",
+  "No matching commands.": "No hay comandos que coincidan.",
+  "A file in the trash is restored from the system trash.": "Un archivo enviado a la papelera se recupera desde la papelera del sistema."
 }

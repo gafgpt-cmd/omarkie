@@ -59,12 +59,22 @@ export function insertBlock(model: MarkdownDocument, text: string, inside = 0, r
 export function applyBlockCommand(model: MarkdownDocument, action: string, args: BlockArguments = {}, tabSize = 2) {
   const node = model.nodeAt(model.selection.head);
   if (!node) return false;
+  const math = action === "math-block" && node.kind === "math_block" && /^\$\$[ \t]*\n(?:([\s\S]*?)\n)??\$\$[ \t]*$/.exec(node.source);
+  if (math) {
+    const raw = math[1] || "", at = node.from + Math.max(0, Math.min(raw.length, model.selection.head - node.from - math[0].indexOf("\n") - 1));
+    return model.replace(node.from, node.to, raw, "block-format", { anchor: at, head: at });
+  }
   if (["fence", "math_block", "frontmatter", "html_block"].includes(node.kind) && !["paragraph-above", "paragraph-below"].includes(action)) return false;
   const level = /^heading-([0-6])$/.exec(action);
   if (level || action === "heading-up" || action === "heading-down") {
     if (node.kind === "table_open") return false;
+    const heading = /^([ \t]*(?:>[ \t]*)*(?:(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?)(?:((?:#{1,6}))[ \t]+)?(.*)$/s;
+    const { from, to } = selectedLines(model), filled = model.text.slice(from, to).split("\n").filter(line => line.trim());
+    // The same level again on every selected line goes back to plain text.
+    const remove = !!level && filled.length > 0 && filled.every(line => heading.exec(line)![2]?.length === Number(level[1]));
     return transformLines(model, (line) => {
-      const match = /^([ \t]*(?:>[ \t]*)*(?:(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?)(?:((?:#{1,6}))[ \t]+)?(.*)$/s.exec(line)!;
+      const match = heading.exec(line)!;
+      if (remove) return match[1] + match[3];
       let count = level ? Number(level[1]) : (match[2]?.length || 0) + (action === "heading-up" ? -1 : 1);
       count = Math.max(0, Math.min(6, count));
       return match[1] + (count ? "#".repeat(count) + " " : "") + match[3];
@@ -116,9 +126,10 @@ export function applyBlockCommand(model: MarkdownDocument, action: string, args:
     const from = Math.min(model.selection.anchor, model.selection.head), to = Math.max(model.selection.anchor, model.selection.head);
     let id = (args.reference || "link").replace(/[[\]\s]/g, "-"); if (!id) id = "link";
     const base = id; let number = 2; while (new RegExp(`^\\[${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]:`, "im").test(model.text)) id = base + "-" + number++;
-    const label = (args.label || model.text.slice(from, to) || "链接").replace(/[[\]]/g, character => "\\" + character), link = `[${label}][${id}]`;
+    const space = from === to && /[^\s([{<"'-]/.test(model.text[from - 1] || "") ? " " : "";
+    const label = (args.label || model.text.slice(from, to) || args.value || "link").replace(/[[\]]/g, character => "\\" + character), link = `${space}[${label}][${id}]`;
     const body = model.text.slice(0, from) + link + model.text.slice(to), prefix = body.endsWith("\n\n") ? "" : body.endsWith("\n") ? "\n" : "\n\n";
-    return model.replace(0, model.text.length, body + prefix + `[${id}]: ${args.value || "https://"}\n`, "reference-link", { anchor: from + 1, head: from + label.length + 1 });
+    return model.replace(0, model.text.length, body + prefix + `[${id}]: ${args.value || "https://"}\n`, "reference-link", { anchor: from + space.length + 1, head: from + space.length + label.length + 1 });
   }
   if (action === "footnote") {
     let number = 1;

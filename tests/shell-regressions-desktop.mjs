@@ -68,7 +68,7 @@ async function launch(language, width = 1440, height = 900) {
 const resize = (width, height) => application.evaluate(({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows()[0].setContentSize(width, height), [width, height]);
 const rich = () => page.locator(".document-editor:not([hidden]) .rich-document");
 const focused = selector => page.evaluate(selector => !!document.activeElement?.matches(selector), selector);
-const openNote = async name => { await page.keyboard.press("Control+Shift+2"); await page.locator(".sidebar .file-select").filter({ hasText: name }).first().click(); await expect(page.locator(".document-title")).toContainText(name.replace(/\.md$/, "")); };
+const openNote = async name => { if (!await page.locator(".sidebar .file-select").first().isVisible() || await page.locator(".sidebar .tree-entry").count()) await page.keyboard.press("Control+Shift+2"); await page.locator(".sidebar .file-select").filter({ hasText: name }).first().click(); await expect(page.locator(".document-title")).toContainText(name.replace(/\.md$/, "")); };
 async function theme(id) {
   await page.evaluate(id => { localStorage.setItem("omarkie-theme", id); localStorage.setItem("omarkie-theme-chosen", "true"); }, id);
   await page.reload(); await page.waitForFunction(id => document.documentElement.dataset.theme === id && performance.getEntriesByName("omarkie:first-document-painted").length > 0, id);

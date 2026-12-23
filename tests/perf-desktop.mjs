@@ -201,7 +201,7 @@ async function work(application, page) {
   await page.evaluate(probe);
   const title = async name => (await page.waitForFunction(({ editor, name }) => document.querySelector(`${editor} h1`)?.textContent?.includes(name), { editor, name }, { polling: "raf", timeout: 15000 })).dispose();
   const row = name => page.locator(".sidebar .file-select").filter({ hasText: name }).first();
-  await page.keyboard.press("Control+Shift+2");
+  if (!await row("short.md").isVisible()) await page.keyboard.press("Control+Shift+2");
   await row("short.md").waitFor({ timeout: 15000 });
   const switches = [];
   for (let i = 0; i < 6; i++) {

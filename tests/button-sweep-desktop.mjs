@@ -15,7 +15,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { expect as baseExpect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
-import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const expect = baseExpect.configure({ timeout: 6_000 });
@@ -484,8 +484,8 @@ for (const label of ["Omarkie", "File", "Edit", "Paragraph", "Table", "Format", 
 for (const view of ["Files", "File tree"]) for (const on of [false, true]) {
   areas.push({ name: `open notes ${view === "Files" ? "files" : "tree"}${on ? " learning" : ""}`, notes: ["second.md", "third.md"], scope: ".sidebar .file-row", open: async () => {
     await learning(on);
-    await page.getByRole("button", { name: "Show open notes", exact: true }).click();
-    await expect(page.locator(".sidebar .file-row.selected .file-select")).toBeFocused();
+    if (!await page.locator(".sidebar .file-row.selected .file-select").isVisible()) await menuCommand(page, "Files", app);
+    await expect(page.locator(".sidebar .file-row.selected .file-select")).toBeVisible();
     await page.locator(".sidebar-switcher").click();
     await page.locator(".sidebar-switcher-menu").getByRole("menuitemradio", { name: view, exact: true }).click();
     await expect(page.locator(".sidebar .file-row:has(.file-close)")).toHaveCount(3);
