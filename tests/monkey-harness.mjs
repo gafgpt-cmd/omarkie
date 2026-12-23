@@ -1,5 +1,6 @@
 // What the monkey (tests/monkey-desktop.mjs) runs the app inside: a scratch home and vault, a PATH with no agent CLI,
-// a main process whose dialogs, shell and network calls are stubbed, and page watchers that turn errors into problems.
+// a main process whose dialogs, shell and network calls are stubbed, page watchers that turn errors into problems,
+// and the step recorder that writes the step list a failure saves.
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { rmSync } from "node:fs";
 import os from "node:os";
@@ -85,4 +86,32 @@ export function watch(page, problems) {
   // A file input's chooser is Chromium's, not Electron's dialog module, so stubMain never sees it; a listener here keeps
   // Chromium from opening the native one. The answer is cancel, the way Chromium reports Esc: a bubbling cancel event.
   page.on("filechooser", chooser => chooser.element().dispatchEvent("cancel", { bubbles: true }).catch(() => {}));
+}
+
+// The timer is cleared once the race settles: a pending one would keep Node alive for up to its full wait after the last step.
+export const within = (promise, ms, what) => {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} did not answer in ${ms} ms`)), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+};
+
+// act(label, run) plays one step: its action, then every check by name. The log gets one line per step, the line the
+// action returns or, when the action fails, its label. A check failing after the action ran names itself, not the step:
+// the step's line already says what ran, and a crash issue is titled by its first problem.
+// Every check runs even after one fails, so main process errors still reach the problems when the renderer hangs.
+export function stepRecorder({ page, log, problems, checks }) {
+  return async (label, run) => {
+    let line;
+    try { line = await within(run(), 30_000, label); }
+    catch (error) {
+      log.push(`${log.length + 1}: ${label}`);
+      problems.push(page.isClosed() ? "main window closed" : `${label} failed: ${error.message}`);
+      return;
+    }
+    log.push(`${log.length + 1}: ${line}`);
+    for (const [name, check] of Object.entries(checks)) {
+      try { await check(); }
+      catch (error) { problems.push(page.isClosed() ? "main window closed" : `${name} check failed: ${error.message}`); }
+    }
+  };
 }
