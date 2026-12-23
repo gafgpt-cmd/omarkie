@@ -82,6 +82,7 @@
 .glass-arrow-end:hover, .glass-arrow-end:focus-visible { opacity: 1; }
 
 /* Palette internals (outer .glass-palette chrome lives in glass.css). */
+.glass-palette[data-tucked]:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
 .glass-palette-title { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted, #777); }
 .glass-palette-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .glass-sticker-grid { display: grid; grid-template-columns: repeat(7, 32px); gap: 4px; }

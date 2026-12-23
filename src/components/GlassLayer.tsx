@@ -596,6 +596,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   useLayoutEffect(() => { toolRef.current = tool; }, [tool]);
   if (tool === "ink" && note && inkNote !== note) setInkNote(note);
   const [stickerChoice, setStickerChoice] = useState<string>(stickerIds[0]);
+  // A sticker picked with the pointer moves its sheet out of the way: the paragraph it is for may lie underneath.
+  const [stickersTucked, setStickersTucked] = useState(false);
+  if (stickersTucked && tool !== "sticker") setStickersTucked(false);
   const [customImage, setCustomImage] = useState<string>();
   const [arrowStyle, setArrowStyle] = useState<ArrowStyle>(arrowDefaults.style);
   const [arrowColor, setArrowColor] = useState<ArrowColor>(arrowDefaults.color);
@@ -2628,6 +2631,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       delete mark.sticker;
     } else mark.sticker = stickerChoice;
     setStickers(current => [...current, mark]);
+    setStickersTucked(false);
     setSelected(mark.id);
     setSelectedArrow(undefined);
     void send({ action: "add", magnet: mark.id, fields: stickerFields(mark) });
@@ -4001,7 +4005,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     else if (id === "attach") void attachTimeline();
     else if (id === "transcript") { if (transcriptTarget) startTranscribe(transcriptTarget); else setNotice("Select a Timeline first."); }
   };
-  const tray = <div className="glass-tray" ref={measureTray} role="toolbar" aria-label={t("Pencil case")} aria-orientation="horizontal" data-glass-tray
+  const tray = <div className="glass-tray" ref={measureTray} role="toolbar" aria-label={t("Pencil case")} aria-orientation="horizontal" data-glass-tray onPointerEnter={() => setStickersTucked(false)}
     onKeyDown={toolbarKey} onFocusCapture={event => { if (event.target instanceof HTMLButtonElement) toolbarStop(event.currentTarget, event.target); }}>
     <button type="button" data-glass-tool="select" aria-pressed={tool === "select"} aria-label={t("Select")} title={t("Select, move, resize")} onClick={() => pickTool("select")}><MousePointer2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Select")}</span></button>
     <GlassMediaButton items={mediaItems} hint={voiceSetupHint(voice)} onPick={pickMedia} />
@@ -4119,12 +4123,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <HelpButton topic={glassToolTopic(tool)} />
     <span className="glass-tray-status" data-glass-saved={saved} role="status">{statusLabel}</span>
   </div>;
-  const marksPalette = tool === "sticker" ? <div className="glass-palette glass-palette-stickers" ref={measurePopover} role="group" aria-label={t("Stickers")} data-glass-palette="sticker">
+  const marksPalette = tool === "sticker" ? <div className="glass-palette glass-palette-stickers" ref={measurePopover} role="group" aria-label={t("Stickers")} data-glass-palette="sticker" data-tucked={stickersTucked || undefined}>
     <p className="glass-palette-title">{t("Stickers")}</p>
     <div className="glass-palette-row glass-sticker-grid">
       {stickerIds.map(id => <button type="button" key={id} data-sticker={id} aria-pressed={stickerChoice === id}
         aria-label={t(stickerName({ sticker: id }))} title={t(stickerName({ sticker: id }))}
-        onClick={() => { setStickerChoice(id); setCustomImage(undefined); }}>
+        onClick={event => { setStickerChoice(id); setCustomImage(undefined); setStickersTucked(event.detail > 0); }}>
         <StickerArt id={id} label={t(stickerName({ sticker: id }))} />
       </button>)}
     </div>
