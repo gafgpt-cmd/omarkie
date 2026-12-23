@@ -1262,7 +1262,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       return;
     }
     const digit = Number(/^workspace-([1-9])$/.exec(action)?.[1]);
-    if (!digit || busy) return;
+    // Reader only hides: it never waits for sheets still being saved.
+    if (!digit || (busy && digit !== 1)) return;
     if (digit <= 3) { pressPreset((["clean", "study", "annotate"] as const)[digit - 1]); return; }
     const chosen = workspaces[digit];
     if (chosen) pressWorkspace(digit, chosen);
@@ -1300,7 +1301,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const presetIcons = { clean: <FileText size={16} aria-hidden="true" />, study: <GraduationCap size={16} aria-hidden="true" />, annotate: <Highlighter size={16} aria-hidden="true" /> };
   const presetBar = <div className="rail-presets" role="group" aria-label={t("Presets")}>
     <div className="rail-preset-row">{(["clean", "study", "annotate"] as const).map(name => <button key={name} type="button" data-preset={name} aria-pressed={preset === name}
-      disabled={busy || (saved && ready && readAt !== revision) || (name === "annotate" && !toggleGlass)} title={t(presetHints[name])} onClick={() => pressPreset(name)}>{presetIcons[name]}<span>{t(presetNames[name])}</span></button>)}</div>
+      disabled={name !== "clean" && (busy || (saved && ready && readAt !== revision) || (name === "annotate" && !toggleGlass))} title={t(presetHints[name])} onClick={() => pressPreset(name)}>{presetIcons[name]}<span>{t(presetNames[name])}</span></button>)}</div>
     {!preset && !plainView && !workspaceSlots.some(slot => workspaceOn(workspaces[slot])) && <span className="rail-preset-custom" data-preset-custom><span title={t("Custom: your own mix of layers.")}>{t("Custom")}</span>
       <button type="button" className="rail-workspace-save" data-workspace-save title={t("Save this mix as a workspace on a digit key.")}
         onClick={startSavingWorkspace}>{t("Save workspace…")}</button></span>}
