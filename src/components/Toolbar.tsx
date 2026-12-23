@@ -59,6 +59,8 @@ interface Props {
   theme: string;
   toggleTheme(): void;
   views: Partial<Record<ViewId, View>>;
+  overBoard: boolean;
+  leaveBoard(act: () => void): void;
   // Fold on: the page shows a shorter version, so editing waits on the full page.
   fold?: { stop: string; close(): void };
   payload?: Panel;
@@ -85,7 +87,7 @@ export function Toolbar(props: Props) {
     <>
       <header className="toolbar">
         {/* macOS and Windows show the native menu; Linux hides it and the browser has none, so the window draws its own. */}
-        {(!window.desktop || /Linux/.test(navigator.platform)) && <MenuBar command={props.command} rendered={props.rendered} disabled={props.disabled} context={props.context} checked={props.checked} />}
+        {(!window.desktop || /Linux/.test(navigator.platform)) && <MenuBar command={props.command} rendered={props.rendered && !props.overBoard} disabled={props.disabled} context={props.context} checked={props.checked} />}
         <span className="document-title" title={props.name}><span className="document-title-text">
           {props.tabs ?? (props.name || "Omarkie")}
           {props.edited && <span className="title-edited"> — {t("已编辑")}</span>}
@@ -100,7 +102,12 @@ export function Toolbar(props: Props) {
             return <button key={id} type="button" className="view-word" data-view={id} data-testid={testId} aria-label={name}
               title={id === "reader" && view.on ? t("Show everything · Esc") : hint && !view.reason ? `${name} (${hint})` : tip(name, action, view.reason)}
               aria-pressed={view.on} aria-disabled={!!view.reason || undefined} aria-description={view.reason}
-              onClick={() => { if (!view.reason) flushSync(() => view.press()); }}><Icon size={15} aria-hidden="true" /><span className="toolbar-label">{name}</span></button>;
+              onClick={() => {
+                if (view.reason) return;
+                // Over a board, another view's button puts the board away and then shows that view; Canvas keeps its own press.
+                if (props.overBoard && !(id === "canvas" && view.on)) props.leaveBoard(() => { if (!view.on) view.press(); });
+                else flushSync(() => view.press());
+              }}><Icon size={15} aria-hidden="true" /><span className="toolbar-label">{name}</span></button>;
           })}
         </div>
       </header>

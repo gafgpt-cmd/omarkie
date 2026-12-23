@@ -1,0 +1,4 @@
+{
+  "command": "node tests/menus-on-top-desktop.mjs",
+  "seconds": 20
+}

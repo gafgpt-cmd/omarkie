@@ -132,7 +132,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
     setHeld(true);
     return false;
   })().finally(() => { leaving.current = null; }), [save]);
-  useEffect(() => guardBoard({ unsaved: () => dirty.current || !!saving.current, leave }), [leave]);
+  useEffect(() => guardBoard({ unsaved: () => dirty.current || !!saving.current, leave, close: () => { closed.current = true; close(); } }), [close, leave]);
 
   const dismiss = useCallback(async () => {
     if (!await leave() || closed.current) return;
@@ -145,7 +145,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || !idle(boardState.current)) return;
       if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true']")) return;
-      if (document.querySelector(".help-pop, .excalidraw .Modal, .excalidraw-modal-container .Modal, [data-radix-popper-content-wrapper], .excalidraw .dropdown-menu")) return;
+      if (document.querySelector(".menu-bar-panel, .help-pop, .excalidraw .Modal, .excalidraw-modal-container .Modal, [data-radix-popper-content-wrapper], .excalidraw .dropdown-menu")) return;
       event.preventDefault();
       event.stopPropagation();
       void dismiss();
