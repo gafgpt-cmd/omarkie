@@ -163,7 +163,7 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
     await toTeachBack();
     await input.fill("half an explanation");
     await button("Quick review").press("Enter");
-    await button("Teach-back").press("Enter");
+    await page.getByRole("dialog", exact(t("Quick review"))).getByRole("button", exact(t("Teach-back"))).press("Enter");
     await expect(input).toHaveValue("half an explanation");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
