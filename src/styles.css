@@ -439,6 +439,7 @@ svg {
   text-overflow: ellipsis;
 }
 .writing-area {
+  anchor-name: --writing-area;
   grid-column: 2;
   grid-row: 2;
   min-width: 0;
@@ -583,8 +584,10 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  /* Ends where the page ends, so a right panel is never written over. */
   position: fixed;
-  right: 16px;
+  position-anchor: --writing-area;
+  right: calc(anchor(right, 0px) + 16px);
   bottom: var(--statusbar-bottom);
   z-index: 10;
   color: var(--muted);
