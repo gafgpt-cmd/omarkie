@@ -300,7 +300,9 @@ export async function sticky(page, text, words, { x } = {}) {
 export async function placeSticker(page, text, kind, { x } = {}) {
   // Earlier runs on the same note may hold a sticker of this kind: the new one is the id that was not there.
   const kept = await page.locator(".glass-sticker").evaluateAll(nodes => nodes.map(node => node.dataset.magnet));
-  await page.locator('[data-glass-tool="sticker"]').click();
+  // The tool stays on after a sticker lands, and a second press switches it off.
+  const tool = page.locator('[data-glass-tool="sticker"]');
+  if (await tool.getAttribute("aria-pressed") !== "true") await tool.click();
   await page.locator(`[data-glass-palette="sticker"] [data-sticker="${kind}"]`).click();
   // The open palette lies over the foot of the page: the paragraph scrolls clear of it, then the click waits for the armed surface.
   await paragraph(page, text).evaluate(node => node.scrollIntoView({ block: "center" }));

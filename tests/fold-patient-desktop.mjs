@@ -162,8 +162,11 @@ for (const [language, fixture] of Object.entries(cases)) {
     await expect(care).toHaveValue("Typed before any save.");
     await page.keyboard.press("Escape");
     await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, target);
+    const before = await page.locator(".fold-view").elementHandle();
     await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(() => readFile(target, "utf8").catch(() => "")).toContain("Home care");
+    // The first save gives the note a folder, and with it the Fold view is rebuilt once, a moment after the file is written.
+    await expect.poll(() => before.evaluate(view => view.isConnected)).toBe(false);
     await handout();
     await expect(care).toHaveValue("Typed before any save.");
   } finally { await closeElectron(app).catch(() => {}); }
