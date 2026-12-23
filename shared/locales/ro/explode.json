@@ -4,6 +4,13 @@
   "Dock: by kind": "Latură: după tip",
   "Dock: all right": "Latură: totul la dreapta",
   "Dock: all left": "Latură: totul la stânga",
-  "Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page": "Săgețile sau Tab avansează, D andochează, rotița sare între opriri, Esc revine la pagină",
+  "Drag the background or a card, wheel scrolls, Ctrl+wheel zooms, arrows or Tab step, D docks, Esc returns to the page": "Trage fundalul sau un card, rotița derulează, Ctrl+rotiță mărește, săgețile sau Tab avansează, D andochează, Esc revine la pagină",
+  "Ink under “{{words}}”": "Cerneală sub „{{words}}”",
+  "Ink on “{{words}}”": "Cerneală pe „{{words}}”",
+  "Ink beside “{{words}}”": "Cerneală lângă „{{words}}”",
+  "{{kind}} in “{{place}}”": "{{kind}} în „{{place}}”",
+  "Voice note": "Notă vocală",
+  "Show each stroke on its own (G)": "Arată fiecare trăsătură separat (G)",
+  "Group these strokes again (G)": "Grupează din nou aceste trăsături (G)",
   "Back to the page": "Înapoi la pagină"
 }

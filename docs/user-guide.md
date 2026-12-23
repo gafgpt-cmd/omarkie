@@ -241,7 +241,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 
 ### Explode View (`X` or **Explode the note**)
 - Separates every heading, paragraph, callout, and table into spatial cards with Glass marks docked alongside by live tethers.
-- **Navigate**: `Arrow` keys or `Tab` step through elements; mouse wheel zooms between Note / Section / Element stops.
+- **Navigate**: `Arrow` keys or `Tab` step through elements; `+` `-` zoom between Note / Section / Element stops. Drag empty space or turn the wheel to move around, `Ctrl+wheel` to zoom, drag a card to place it.
 - **Dock dial (`D`)**: cycles docked artefacts between *by kind*, *all right*, and *all left* (or click the fling icon on one card to flip its side).
 - **Peek**: hold `Space` (or press-and-hold an artefact) to jump-peek its source block.
 - **Open free board**: exports the exploded layout straight into a Canvas board.

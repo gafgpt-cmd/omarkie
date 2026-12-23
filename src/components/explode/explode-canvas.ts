@@ -9,6 +9,19 @@ import { clipKey } from "../../../shared/papercut.mjs";
 import type { ExplodeLayout } from "./explode-model";
 
 export const explodeIdKey = "x-omarkie-explode-id";
+// The ink strokes a drawing on the board holds.
+const explodeStrokesKey = "x-omarkie-explode-strokes";
+const strokeKeys = (node: CanvasNode) => { const held = node[explodeStrokesKey]; return Array.isArray(held) ? held.filter(key => typeof key === "string") : []; };
+/** Every part and mark a board already holds a card for, each stroke of a drawing included. */
+export const boardMarks = (canvas: JsonCanvas): ReadonlySet<unknown> => new Set(canvasNodes(canvas).flatMap(node => [node[explodeIdKey], ...strokeKeys(node)]));
+/** A mark whose strokes are partly on the board brings only the ones that are not. */
+export function withNewInk(layout: ExplodeLayout, held: ReadonlySet<unknown>): ExplodeLayout {
+  return { ...layout, artefacts: layout.artefacts.flatMap(item => {
+    const fresh = (item.strokes ?? []).filter(stroke => !held.has(`a:${stroke.id}`));
+    if (!fresh.length || fresh.length === item.strokes!.length) return [item];
+    return held.has(item.id) ? [item, { ...item, id: `a:${fresh[0].id}`, y: item.y + item.h + 16, strokes: fresh }] : [{ ...item, strokes: fresh }];
+  }) };
+}
 const noteExtension = /\.(md|markdown|mdown)$/i;
 
 /** Canonical vault-relative `.canvas` path paired 1:1 with a Markdown note. */
@@ -44,15 +57,16 @@ export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: 
     const key = node[explodeIdKey];
     if (typeof key === "string" && key) byExplodeId.set(key, node.id);
   }
+  for (const node of canvasNodes(canvas)) for (const key of strokeKeys(node)) if (!byExplodeId.has(key)) byExplodeId.set(key, node.id);
   const focusMap: Record<string, string> = {};
 
-  const ensureNode = (key: string, focusId: string, make: (id: string) => CanvasNode): string => {
+  const ensureNode = (key: string, focusId: string, place: { x: number; y: number; moved?: boolean }, make: (id: string) => CanvasNode): string => {
     const id = byExplodeId.get(key) ?? newCanvasId(taken);
     if (!byExplodeId.has(key)) {
       taken.add(id);
       canvas = addNode(canvas, make(id));
       byExplodeId.set(key, id);
-    }
+    } else if (place.moved) canvas = updateNode(canvas, id, { x: snapToGrid(place.x), y: snapToGrid(place.y) });
     focusMap[focusId] = id;
     return id;
   };
@@ -84,7 +98,7 @@ export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: 
     // The new paragraph's card goes under everything, so it never covers the rewritten one.
     const under = !reused && !fallback && rewritten.has(part.line)
       ? Math.max(...canvasNodes(canvas).map(node => node.y + node.height)) + 40 : undefined;
-    partCanvasIds.set(part.id, ensureNode(key, part.id, id => ({
+    partCanvasIds.set(part.id, ensureNode(key, part.id, part, id => ({
       id,
       type: "text",
       text,
@@ -105,9 +119,9 @@ export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: 
     // A mark with no words and no drawing gets no card: its kind's name is not something the writer wrote.
     if (!text && !drawing && !byExplodeId.has(artefact.id)) continue;
     const sourceQuote = (partById.get(artefact.part)?.source.trim() || text).slice(0, 240);
-    const artefactCanvasId = ensureNode(artefact.id, artefact.id, id => ({
+    const artefactCanvasId = ensureNode(artefact.id, artefact.id, artefact, id => ({
       id,
-      ...(drawing ? { type: "file" as const, file: drawing.file, [kindKey]: "ink" } : { type: "text" as const, text }),
+      ...(drawing ? { type: "file" as const, file: drawing.file, [kindKey]: "ink", ...(artefact.strokes && artefact.strokes.length > 1 ? { [explodeStrokesKey]: artefact.strokes.map(stroke => `a:${stroke.id}`) } : {}) } : { type: "text" as const, text }),
       x: snapToGrid(artefact.x),
       y: snapToGrid(artefact.y),
       width: Math.max(canvasLimits.minSize, snapToGrid(drawing?.width ?? artefact.w)),

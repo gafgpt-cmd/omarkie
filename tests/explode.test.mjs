@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { explodeToCanvas } from "../src/components/explode/explode-canvas.ts";
-import { artefactFrom, clampViewport, explodeSizes, frameFocus, frameFor, layoutExplode, minZoom, nextSideMode, pagesFor, partKind, sideFor, stepFocus, zoomFocus } from "../src/components/explode/explode-model.ts";
+import { boardMarks, explodeToCanvas, withNewInk } from "../src/components/explode/explode-canvas.ts";
+import { groupStrokes, inkCards, inkWords, placeName } from "../src/components/explode/explode-ink.ts";
+import { artefactFrom, clampViewport, explodeSizes, frameFocus, frameFor, inkShape, keepInSight, layoutExplode, minZoom, nextSideMode, pagesFor, partKind, placeMoved, sideFor, stepFocus, zoomAt, zoomFocus } from "../src/components/explode/explode-model.ts";
 
 const view = { w: 1200, h: 800 };
 const parts = [
@@ -183,7 +184,7 @@ test("bounded world: zoom never below the whole note, view never past an edge", 
   assert.ok(far.y >= view.h - (layout.world.y + layout.world.h), "not past the bottom edge");
 });
 
-test("snap stops: arrows walk reading order, wheel climbs element → section → note and back", () => {
+test("snap stops: arrows walk reading order, zooming out climbs element → section → note and back", () => {
   let focus = stepFocus(layout, { level: "note" }, 1, view);
   assert.deepEqual(focus, { level: "element", id: "p:1" });
   focus = stepFocus(layout, focus, 1, view);
@@ -224,4 +225,86 @@ test("a board made before marks showed their words keeps its old cards as they a
   const nodes = explodeToCanvas(layout, "ward.md", structuredClone(existing)).canvas.nodes;
   for (const card of existing.nodes) assert.deepEqual(nodes.find(node => node.id === card.id), card);
   assert.equal(nodes.filter(node => ["a:i", "a:c"].includes(node["x-omarkie-explode"])).length, 2, "no twin beside an old card");
+});
+
+// A paragraph of two lines, each word 40 px wide and 20 px tall, lines 30 px apart.
+const wordsOn = (lines, top = 0) => lines.flatMap((line, row) => line.split(" ").map((text, at) => ({ text, gap: true, x: at * 50, y: top + row * 30, w: 40, h: 20 })));
+const stroke = (id, points, line = 3) => ({ id, stroke: id.replace(/:\d+$/u, ""), line, size: 4, colour: "#b42318", points: points.map(([x, y]) => [x, y, 0.5]) });
+const across = (id, from, to, y, line) => stroke(id, [[from, y], [(from + to) / 2, y], [to, y]], line);
+const inkOf = (strokes, words) => ({ strokes: new Map(strokes.map(item => [item.id, item])), words: new Map(words) });
+
+test("ink is named by the words it marks: under, on, around, beside, or none", () => {
+  const words = wordsOn(["Wait five minutes before", "the second dose now"]);
+  assert.deepEqual(inkWords([across("u", 0, 140, 23)], words), { how: "under", words: "Wait five minutes" });
+  assert.deepEqual(inkWords([across("s", 50, 140, 40)], words), { how: "on", words: "second dose" });
+  const ring = Array.from({ length: 25 }, (_, at) => [120 + 32 * Math.cos(at * Math.PI / 12), 10 + 14 * Math.sin(at * Math.PI / 12)]);
+  assert.deepEqual(inkWords([stroke("r", ring)], words), { how: "on", words: "minutes" });
+  assert.deepEqual(inkWords([stroke("m", [[215, 32], [215, 48]])], words), { how: "beside", words: "the second dose now" });
+  assert.equal(inkWords([across("f", 0, 140, 300)], words), undefined);
+});
+
+test("strokes that belong together make one card, and each keeps a card of its own on request", () => {
+  const a = across("a:0", 0, 60, 23), b = across("b:0", 70, 140, 23), far = across("c:0", 0, 60, 200), next = across("d:0", 0, 60, 24, 9), piece = across("c:1", 0, 60, 24, 9);
+  assert.deepEqual(groupStrokes([a, b, far, next]).map(group => group.map(item => item.id)), [["a:0", "b:0"], ["c:0"], ["d:0"]]);
+  assert.deepEqual(groupStrokes([far, piece]).map(group => group.map(item => item.id)), [["c:0", "c:1"]], "a stroke across paragraphs stays whole");
+
+  const marks = [a, b, far].map(({ id, line }) => ({ id, line, kind: "ink", points: [[0, 0, 0.5], [1, 1, 0.5]] }));
+  const note = { id: "n", line: 3, kind: "note", text: "Check" }, lost = { id: "z:0", line: 3, kind: "ink" };
+  const page = inkOf([a, b, far], [[3, wordsOn(["Wait five minutes before"])]]);
+  const cards = inkCards([marks[0], note, marks[1], marks[2], lost], page, new Set());
+  assert.deepEqual(cards.map(card => card.id), ["a:0", "n", "c:0", "z:0"]);
+  assert.deepEqual(cards[0].strokes.map(item => item.id), ["a:0", "b:0"]);
+  assert.deepEqual(cards[0].marked, { how: "under", words: "Wait five minutes" });
+  assert.equal(cards[2].marked, undefined);
+  const alone = inkCards(marks, page, new Set(["a:0"]));
+  assert.deepEqual(alone.map(card => [card.id, card.group, card.strokes.length]), [["a:0", "a:0", 1], ["b:0", "a:0", 1], ["c:0", undefined, 1]]);
+
+  const shape = inkShape(cards[0], { w: 1, h: 1 });
+  assert.equal(shape.svg.match(/<path /g).length, 2, "every stroke is drawn");
+  assert.equal(placeName(parts, 11), "Risks");
+  assert.equal(placeName([{ line: 2, kind: "text", source: "- **Hold** the [dose](x.md)" }], 2), "Hold the dose");
+});
+
+test("a dragged card stays where it is dropped; its section, side and the world follow", () => {
+  assert.equal(placeMoved(layout, new Map()), layout);
+  const moved = placeMoved(layout, new Map([["a:h1", { x: 3000, y: -500 }]])), card = moved.artefacts.find(item => item.id === "a:h1");
+  assert.deepEqual([card.x, card.y, card.side, card.moved], [3000, -500, "right", true]);
+  assert.ok(moved.sections[0].x + moved.sections[0].w >= card.x + card.w && moved.sections[0].y <= card.y);
+  assert.ok(moved.world.x + moved.world.w > card.x + card.w && moved.world.y < card.y);
+  assert.deepEqual(moved.artefacts.filter(item => item.id !== "a:h1"), layout.artefacts.filter(item => item.id !== "a:h1"));
+  assert.deepEqual(moved.order, layout.order);
+});
+
+test("the mouse pans freely but never loses the note; the wheel zooms at the pointer within limits", () => {
+  const free = { zoom: 1, x: 200, y: -300 };
+  assert.deepEqual(keepInSight(free, layout, view), free);
+  for (const [x, y] of [[1e6, 1e6], [-1e6, -1e6]]) {
+    const held = keepInSight({ zoom: 1, x, y }, layout, view), shown = layout.sections.map(section => onScreen(held, section));
+    assert.ok(shown.some(box => box.x < view.w && box.x + box.w > 0), "some of the note stays in view");
+    assert.ok(shown.some(box => box.y < view.h && box.y + box.h > 0));
+  }
+  const pointer = { x: 400, y: 250 }, at = viewport => [(pointer.x - viewport.x) / viewport.zoom, (pointer.y - viewport.y) / viewport.zoom];
+  const closer = zoomAt(free, pointer, 1.5, 0.2);
+  assert.equal(closer.zoom, 1.5);
+  at(closer).forEach((value, axis) => assert.ok(Math.abs(value - at(free)[axis]) < 1e-6));
+  assert.equal(zoomAt(free, pointer, 1000, 0.2).zoom, explodeSizes.maxZoom);
+  assert.equal(zoomAt(free, pointer, 0.0001, 0.2).zoom, 0.2);
+});
+
+test("the free board gets moved cards at their place and every stroke once", () => {
+  const strokes = ["a:0", "b:0"].map(id => across(id, 0, 60, 23));
+  const drawn = files => new Map(files.map(id => [id, { file: `ward files/${id.replaceAll(":", "-")}.svg`, width: 120, height: 60 }]));
+  const group = strokes => layoutExplode(parts, [{ id: strokes[0].id, line: 3, kind: "ink", strokes }], "kind");
+  const first = explodeToCanvas(group(strokes), "ward.md", undefined, drawn(["a:a:0"])).canvas;
+  assert.ok(boardMarks(first).has("a:b:0"), "the drawing holds both strokes");
+  const again = withNewInk(group([...strokes, across("e:0", 0, 60, 23)]), boardMarks(first));
+  assert.deepEqual(again.artefacts.map(item => [item.id, item.strokes.length]), [["a:a:0", 3], ["a:e:0", 1]]);
+  const second = explodeToCanvas(again, "ward.md", first, drawn(["a:e:0"])).canvas;
+  assert.equal(second.nodes.filter(node => node.file).length, 2);
+
+  const place = canvas => canvas.nodes.find(node => node["x-omarkie-explode-id"] === "a:h1");
+  const board = explodeToCanvas(layout, "ward.md").canvas, dragged = placeMoved(layout, new Map([["a:h1", { x: 2000, y: 400 }]]));
+  const after = place(explodeToCanvas(dragged, "ward.md", structuredClone(board)).canvas);
+  assert.ok(Math.abs(after.x - 2000) <= 20 && Math.abs(after.y - 400) <= 20, JSON.stringify(after));
+  assert.equal(after.id, place(board).id);
 });

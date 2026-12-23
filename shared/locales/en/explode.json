@@ -4,6 +4,13 @@
   "Dock: by kind": "Dock: by kind",
   "Dock: all right": "Dock: all right",
   "Dock: all left": "Dock: all left",
-  "Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page": "Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page",
+  "Drag the background or a card, wheel scrolls, Ctrl+wheel zooms, arrows or Tab step, D docks, Esc returns to the page": "Drag the background or a card, wheel scrolls, Ctrl+wheel zooms, arrows or Tab step, D docks, Esc returns to the page",
+  "Ink under “{{words}}”": "Ink under “{{words}}”",
+  "Ink on “{{words}}”": "Ink on “{{words}}”",
+  "Ink beside “{{words}}”": "Ink beside “{{words}}”",
+  "{{kind}} in “{{place}}”": "{{kind}} in “{{place}}”",
+  "Voice note": "Voice note",
+  "Show each stroke on its own (G)": "Show each stroke on its own (G)",
+  "Group these strokes again (G)": "Group these strokes again (G)",
   "Back to the page": "Back to the page"
 }

@@ -7,8 +7,8 @@ import { expect } from "playwright/test";
 import { launch, learning, rich, settle } from "./fold-desktop.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 
-// Exploded note: the page pulled apart beside its Glass artefacts. Every move snaps to one element at the
-// zoom its kind reads best at; the canvas is bounded and never pans or zooms freely.
+// Exploded note: the page pulled apart beside its Glass artefacts. Keys and clicks frame one element at
+// the zoom its kind reads best at; the mouse pans, zooms and moves cards, and the camera stays where it is left.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
 const lines = ward.split("\n"), lineOf = start => lines.findIndex(line => line.startsWith(start)) + 1;
 const DEFINITION = lineOf("Acute decompensated heart failure is"), ASSESSMENT = lineOf("Assess perfusion"), TREATMENT = lineOf("Intravenous furosemide");
@@ -48,6 +48,28 @@ async function landed(page) {
     return Math.abs(drawn.a - zoom) < 0.002 && Math.abs(drawn.e - x) < 1 && Math.abs(drawn.f - y) < 1;
   }).toBe(true);
 }
+const viewport = page => page.locator(".explode-view .react-flow__viewport").evaluate(element => { const { a, e, f } = new DOMMatrixReadOnly(getComputedStyle(element).transform); return { x: e, y: f, zoom: a }; });
+const same = (left, right, what) => assert.ok(["x", "y", "zoom"].every(key => Math.abs(left[key] - right[key]) < 1.5), `${what}: ${JSON.stringify([left, right])}`);
+// The camera after a mouse gesture, once the view has taken it over; it must still be there a flight later.
+async function stays(page, what) {
+  await landed(page);
+  const now = await viewport(page);
+  await page.waitForTimeout(500);
+  same(await viewport(page), now, `${what}: the camera stays`);
+  return now;
+}
+async function drag(page, from, by) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by.x / 2, from.y + by.y / 2, { steps: 4 });
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 4 });
+}
+// A point of the pane with no card under it.
+const emptyAt = page => page.evaluate(() => {
+  const pane = document.querySelector(".explode-view .react-flow").getBoundingClientRect();
+  for (let y = pane.top + 60; y < pane.bottom - 60; y += 20) for (let x = pane.left + 30; x < pane.right - 30; x += 20)
+    if (document.elementFromPoint(x, y)?.matches(".react-flow__pane")) return { x, y };
+});
 const inside = ({ box, pane }) => box.x >= -1 && box.y >= -1 && box.x + box.w <= pane.w + 1 && box.y + box.h <= pane.h + 1;
 const centred = ({ box, pane }) => Math.abs(box.x + box.w / 2 - pane.w / 2) < 2;
 async function focusOn(page, id) {
@@ -74,6 +96,8 @@ try {
     { magnet: "card-1", fields: { kind: "card", card: "ai", title: "Dose", question: "Starting IV furosemide dose?", answer: "40 mg", anchor: anchor(TREATMENT), x: 0, y: 0, folded: true } },
     { magnet: "ink-1", fields: { kind: "ink", layer: "ink", tool: "pen", color: "#1d4ed8", size: 4,
       parts: [{ box: { kind: "block" }, anchor: anchor(DEFINITION), points: [[0.04, 0.3, 0.5], [0.18, 0.42, 0.6], [0.34, 0.28, 0.6], [0.52, 0.46, 0.5]] }] } },
+    { magnet: "ink-2", fields: { kind: "ink", layer: "ink", tool: "pen", color: "#b42318", size: 4,
+      parts: [{ box: { kind: "block" }, anchor: anchor(DEFINITION), points: [[0.05, 0.4, 0.5], [0.2, 0.5, 0.6], [0.5, 0.5, 0.5]] }] } },
   ]);
 
   // A yellow study highlight on the treatment paragraph, made the way a reader does.
@@ -102,6 +126,18 @@ try {
   await expect(dose).toContainText("Dose");
   await expect(dose).toContainText("Starting IV furosemide dose?");
   await expect(dose).toContainText("40 mg");
+  // Ink that belongs together is one card, named by the words it marks; its strokes can be shown one by one.
+  const inkCard = node(page, "a:ink-1:0"), firstWord = lines[DEFINITION - 1].split(" ")[0];
+  await expect(inkCard.locator(".explode-label")).toHaveText(/^Ink (under|on) “.+”$/u);
+  await expect(inkCard.locator(".explode-label")).toContainText(firstWord);
+  await expect(node(page, "a:ink-2:0")).toHaveCount(0);
+  await inkCard.locator("[data-explode-strokes]").dispatchEvent("click");
+  await expect(node(page, "a:ink-2:0")).toHaveCount(1);
+  await node(page, "a:ink-2:0").locator("[data-explode-strokes]").dispatchEvent("click");
+  await expect(node(page, "a:ink-2:0")).toHaveCount(0);
+  await expect(view(page)).toHaveAttribute("data-focus", "a:ink-1:0");
+  await expect(view(page)).toHaveAttribute("data-ready", "true");
+  await page.keyboard.press("ArrowLeft");
   await expect.poll(() => node(page, "a:ink-1:0").locator("img.explode-ink").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator(".explode-part", { hasText: "Check renal function daily." })).toHaveCount(1);
   // The highlight docks left in its own colour: the yellow preset the reading layer paints.
@@ -162,17 +198,15 @@ try {
   await expect(view(page)).toHaveAttribute("data-focus", `p:${TABLE}`);
   await landed(page);
 
-  // Wheel steps between stops: element → section → whole note, and no further.
+  // Keys step out: element → section → whole note, and no further.
   const box = await page.locator(".explode-view .react-flow").boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.wheel(0, 120);
+  await page.keyboard.press("-");
   await expect(view(page)).toHaveAttribute("data-level", "section");
   await landed(page);
   const section = await page.evaluate(() => document.querySelector(".explode-view").dataset.focus);
   const sectionView = await camera(page, section);
   assert.ok(inside(sectionView), `section framed: ${JSON.stringify(sectionView)}`);
-  await page.waitForTimeout(300);
-  await page.mouse.wheel(0, 120);
+  await page.keyboard.press("-");
   await expect(view(page)).toHaveAttribute("data-level", "note");
   await landed(page);
   const map = await camera(page);
@@ -185,28 +219,88 @@ try {
   });
   assert.ok(all, "the whole note is in view");
   await page.screenshot({ path: path.join(evidence, "explode-map.png") });
-  await page.waitForTimeout(300);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down("Control");
   await page.mouse.wheel(0, 120);
-  await page.waitForTimeout(300);
+  await stays(page, "zoom out at the whole note");
   await expect(view(page)).toHaveAttribute("data-level", "note");
   assert.ok(Math.abs((await camera(page)).zoom - map.zoom) < 0.002, "no zoom out past the whole note");
 
-  // Bounded, no free pan: dragging empty canvas leaves the camera where it rests.
-  const before = await page.locator(".explode-view .react-flow__viewport").evaluate(element => getComputedStyle(element).transform);
-  await page.mouse.move(box.x + 20, box.y + box.height - 20);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 320, box.y + box.height - 220, { steps: 6 });
-  await page.mouse.up();
-  await settle(page);
-  assert.equal(await page.locator(".explode-view .react-flow__viewport").evaluate(element => getComputedStyle(element).transform), before);
+  // Ctrl+wheel zooms at the pointer: what lies under it stays under it.
+  const aim = await node(page, `p:${TABLE}`).boundingBox(), point = { x: aim.x + aim.width / 2, y: aim.y + aim.height / 2 };
+  await page.mouse.move(point.x, point.y);
+  for (let turn = 0; turn < 4; turn++) await page.mouse.wheel(0, -120);
+  await page.keyboard.up("Control");
+  await stays(page, "zoom in");
+  const near = await node(page, `p:${TABLE}`).boundingBox();
+  assert.ok(near.width > aim.width * 1.8, `zoomed in: ${aim.width} to ${near.width}`);
+  assert.ok(Math.abs(near.x + near.width / 2 - point.x) < 3 && Math.abs(near.y + near.height / 2 - point.y) < 3, `zoom holds the pointer's place: ${JSON.stringify([near, point])}`);
 
-  // Wheel back in lands on the same element.
-  await page.waitForTimeout(300);
-  await page.mouse.wheel(0, -120);
-  await expect(view(page)).toHaveAttribute("data-level", "section");
-  await page.waitForTimeout(300);
-  await page.mouse.wheel(0, -120);
+  // The wheel scrolls up and down, with Shift sideways.
+  let was = await viewport(page);
+  await page.mouse.wheel(0, 90);
+  same(await stays(page, "wheel"), { ...was, y: was.y - 90 }, "the wheel scrolls down");
+  was = await viewport(page);
+  await page.keyboard.down("Shift");
+  await page.mouse.wheel(0, 70);
+  await page.keyboard.up("Shift");
+  same(await stays(page, "shift+wheel"), { ...was, x: was.x - 70 }, "Shift+wheel scrolls sideways");
+
+  // Dragging empty canvas pans; it is no click, so nothing steps out.
+  await node(page, `p:${TABLE}`).click();
   await expect(view(page)).toHaveAttribute("data-focus", `p:${TABLE}`);
+  await landed(page);
+  was = await viewport(page);
+  const empty = await emptyAt(page);
+  assert.ok(empty, "the framed table leaves empty canvas to grab");
+  await drag(page, empty, { x: 120, y: 80 });
+  assert.equal(await page.locator(".explode-view .react-flow__pane").evaluate(element => getComputedStyle(element, "::before").cursor), "grabbing");
+  await page.mouse.up();
+  const panned = await stays(page, "pan");
+  assert.ok(panned.x - was.x > 100 && panned.y - was.y > 60 && panned.zoom === was.zoom, `the drag pans: ${JSON.stringify([was, panned])}`);
+  await expect(view(page)).toHaveAttribute("data-focus", `p:${TABLE}`);
+
+  // A dragged card stays where it is dropped, its line follows, and it is neither opened nor framed.
+  await page.locator(".explode-bar").getByRole("button", { name: t("Whole note") }).click();
+  await landed(page);
+  const wire = page.locator('.explode-view .react-flow__edge[data-id="l:a:sticky-1"] path').first();
+  const sticky = await node(page, "a:sticky-1").boundingBox(), line = await wire.getAttribute("d"), others = await node(page, "a:card-1").boundingBox();
+  const camBefore = await viewport(page);
+  await drag(page, { x: sticky.x + sticky.width / 2, y: sticky.y + sticky.height / 2 }, { x: -60, y: 50 });
+  assert.notEqual(await wire.getAttribute("d"), line, "the line follows while the card moves");
+  await page.mouse.up();
+  same(await stays(page, "card drag"), camBefore, "a card drag leaves the camera alone");
+  const dropped = await node(page, "a:sticky-1").boundingBox();
+  assert.ok(sticky.x - dropped.x > 45 && dropped.y - sticky.y > 35, `the card moved: ${JSON.stringify([sticky, dropped])}`);
+  assert.deepEqual(await node(page, "a:card-1").boundingBox(), others, "the other cards stay");
+  await expect(view(page)).toHaveAttribute("data-level", "note");
+  // A press without movement selects it, at its new place.
+  await node(page, "a:sticky-1").click();
+  await expect(view(page)).toHaveAttribute("data-focus", "a:sticky-1");
+  await landed(page);
+  const reframed = await camera(page, "a:sticky-1");
+  assert.ok(inside(reframed) && centred(reframed), `the moved card is framed: ${JSON.stringify(reframed)}`);
+
+  // A hold that turns into a drag ends its peek and moves the card.
+  const heldAt = await node(page, "a:sticky-1").boundingBox();
+  await page.mouse.move(heldAt.x + heldAt.width / 2, heldAt.y + heldAt.height / 2);
+  await page.mouse.down();
+  await expect(view(page)).toHaveAttribute("data-peeking", /^p:/u);
+  await page.mouse.move(heldAt.x + heldAt.width / 2 + 40, heldAt.y + heldAt.height / 2 + 30, { steps: 20 });
+  await expect(view(page)).not.toHaveAttribute("data-peeking", /./u);
+  await page.mouse.up();
+  await stays(page, "drag after a hold");
+  const carried = await node(page, "a:sticky-1").boundingBox();
+  assert.ok(Math.abs(carried.x - heldAt.x - 40) < 6 && Math.abs(carried.y - heldAt.y - 30) < 6, `the held card moved: ${JSON.stringify([heldAt, carried])}`);
+  await expect(view(page)).toHaveAttribute("data-focus", "a:sticky-1");
+
+  // Keys take the camera back from the mouse.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 300);
+  await stays(page, "wheel off the card");
+  await focusOn(page, `p:${TABLE}`);
+  const again = await camera(page, `p:${TABLE}`);
+  assert.ok(inside(again) && centred(again), `a key frames its stop: ${JSON.stringify(again)}`);
 
   // The dial docks everything right, then left, then back by kind; the choice sticks.
   await page.locator("[data-explode-side]").click();
@@ -307,6 +401,15 @@ try {
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press("Escape");
   await expect(view(page)).toHaveCount(0);
+
+  // A double click on a part goes to it on the page.
+  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+  await expect(view(page)).toHaveAttribute("data-ready", "true");
+  await view(page).press("Home");
+  await landed(page);
+  await node(page, `p:${TREATMENT}`).dblclick();
+  await expect(view(page)).toHaveCount(0);
+  await expect(rich(page).getByText(lines[TREATMENT - 1].slice(0, 30))).toBeInViewport();
 
   // X closes what X opened.
   await page.locator(".document-editor:not([hidden]) .rich-scroller:not([hidden])").click({ position: { x: 5, y: 5 } });
