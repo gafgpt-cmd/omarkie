@@ -1136,7 +1136,8 @@ export class GlassService {
     const oriented = orientationSize(imageDimensions(bytes))
       ?? orientationSize({ width: image.width, height: image.height })
       ?? { width: 4, height: 3 };
-    const aspect = Math.round((oriented.width / oriented.height) * 10_000) / 10_000;
+    // A very long or very wide picture is kept: its ratio stops at the limit the magnet accepts.
+    const aspect = Math.round(Math.min(20, Math.max(0.05, oriented.width / oriented.height)) * 10_000) / 10_000;
     let display = null;
     const preview = typeof image.displayBase64 === "string" ? Buffer.from(image.displayBase64, "base64") : null;
     if (preview?.length && ["webp", "jpeg", "png"].includes(imageTypeOf(preview))) {

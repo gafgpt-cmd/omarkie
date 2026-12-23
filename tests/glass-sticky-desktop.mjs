@@ -258,6 +258,14 @@ try {
   await caseTray.locator("[data-glass-trash]").click();
   const trashPanel = page.locator(".glass-trash");
   await expect(trashPanel).toBeVisible();
+  // The trash names the action Restore, has its own close button, and a press elsewhere closes it.
+  await expect(trashPanel.locator(`[data-glass-restore="${firstId}"]`)).toHaveText("Restore");
+  await page.locator("body").dispatchEvent("pointerdown");
+  await expect(trashPanel).toBeHidden();
+  await caseTray.locator("[data-glass-trash]").click();
+  await trashPanel.locator("[data-glass-trash-close]").click();
+  await expect(trashPanel).toBeHidden();
+  await caseTray.locator("[data-glass-trash]").click();
   await trashPanel.locator(`[data-glass-restore="${firstId}"]`).click();
   await expect(notes).toHaveCount(2);
   await expect(caseTray.locator("[data-glass-trash-count]")).toHaveText("0");

@@ -1,3 +1,18 @@
 {
-  "This page has no room for more ink. That stroke was not kept.": "Aquesta pàgina no admet més tinta. Aquest traç no s’ha desat."
+  "This page has no room for more ink. That stroke was not kept.": "Aquesta pàgina no admet més tinta. Aquest traç no s’ha desat.",
+  "{{layer}} layer shown again.": "S'ha tornat a mostrar la capa {{layer}}.",
+  "That picture is locked. Unlock it to delete it.": "Aquesta imatge està bloquejada. Desbloqueja-la per eliminar-la.",
+  "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "La veu necessita un programa de reconeixement. Tria voxtype a Omarchy Setup > Defaults > Dictation, o instal·la whisper-cli amb un model.",
+  "Reading ink needs a text recognition program, and none is set up on this computer.": "Per llegir la tinta cal un programa de reconeixement de text, i en aquest ordinador no n'hi ha cap de configurat.",
+  "Restore": "Restaura",
+  "Hide": "Amaga",
+  "{{count}} off screen_one": "{{count}} fora de pantalla",
+  "{{count}} off screen_many": "{{count}} fora de pantalla",
+  "{{count}} off screen_other": "{{count}} fora de pantalla",
+  "{{count}} magnets off screen_one": "{{count}} marca fora de pantalla",
+  "{{count}} magnets off screen_many": "{{count}} marques fora de pantalla",
+  "{{count}} magnets off screen_other": "{{count}} marques fora de pantalla",
+  "{{count}} magnets off screen; open the list_one": "{{count}} marca fora de pantalla; obre la llista",
+  "{{count}} magnets off screen; open the list_many": "{{count}} marques fora de pantalla; obre la llista",
+  "{{count}} magnets off screen; open the list_other": "{{count}} marques fora de pantalla; obre la llista"
 }

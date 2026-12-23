@@ -134,7 +134,7 @@ const InkPaths = memo(function InkPaths({ placed, pathOf }: { placed: InkPlaceme
   return children;
 });
 
-export default function GlassInk({ editor, root, note, tool, color, size, eraser, api, onNotice, onStroke, ocr, ocrMiss = "Click an ink stroke to read it.", onOcrPick, magnets, send, reloadInk, saved, locked = false }: {
+export default function GlassInk({ editor, root, note, tool, color, size, eraser, api, onNotice, onStroke, ocr, ocrMiss = "Click an ink stroke to read it.", onOcrPick, magnets, send, reloadInk, saved, locked = false, onStart }: {
   editor(): EditorHandle | undefined;
   root: HTMLElement;
   note?: string;
@@ -153,6 +153,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   reloadInk(): Promise<unknown> | undefined;
   saved: string;
   locked?: boolean;
+  onStart?(): void;
 }) {
   const surface = useRef<HTMLDivElement>(null);
   const ocrSurface = useRef<HTMLDivElement>(null);
@@ -169,13 +170,13 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const drawing = useRef(false);
   const placedRef = useRef<InkPlacement[]>([]);
   const latest = useRef({ strokes, note, tool, color, size, eraser, editor, locked });
-  const callbacks = useRef({ onNotice, onStroke, onOcrPick });
+  const callbacks = useRef({ onNotice, onStroke, onOcrPick, onStart });
   const reload = useRef(false);
   useLayoutEffect(() => {
     latest.current = { strokes, note, tool, color, size, eraser, editor, locked };
-    callbacks.current = { onNotice, onStroke, onOcrPick };
+    callbacks.current = { onNotice, onStroke, onOcrPick, onStart };
     placedRef.current = placed;
-  }, [strokes, note, tool, color, size, eraser, editor, locked, onNotice, onStroke, onOcrPick, placed]);
+  }, [strokes, note, tool, color, size, eraser, editor, locked, onNotice, onStroke, onOcrPick, onStart, placed]);
 
   const measure = useCallback(() => {
     const element = svg.current;
@@ -488,6 +489,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     // A locked layer still owns the pointer: no stroke, no text selection underneath, and a word why.
     if (latest.current.locked) { event.preventDefault(); callbacks.current.onNotice?.("Ink layer is locked."); return; }
     event.preventDefault();
+    callbacks.current.onStart?.();
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }
     drawing.current = true;
     pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], eraser: latest.current.tool === "eraser", historyGroup: crypto.randomUUID(), straight: false };

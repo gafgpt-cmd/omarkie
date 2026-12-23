@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { FileText, FoldVertical, Paperclip, PenLine, Save, Trash2, Undo2 } from "lucide-react";
+import { FileText, FoldVertical, LocateFixed, Paperclip, PenLine, Save, Trash2 } from "lucide-react";
 import type { GlassPlacement } from "../glass/anchor-map";
 import { glassAsset } from "../glass/glass-assets";
 import { validSheetStrokes, type SheetStroke } from "../../shared/glass-clips.mjs";
@@ -146,7 +146,7 @@ export function ClipView({ clip, place, selected, savedNote, inkColor, inkSize, 
       <Paperclip size={14} aria-hidden="true" />
       <span className="glass-sheet-heading glass-clip-title" data-clip-title>{title}</span>
       <div className="glass-sheet-actions">
-        {onJump && <button type="button" data-clip-jump title={t("Go to the paragraph this clip holds")} aria-label={t("Jump to source")} onClick={onJump}><Undo2 size={13} /></button>}
+        {onJump && <button type="button" data-clip-jump title={t("Go to the paragraph this clip holds")} aria-label={t("Jump to source")} onClick={onJump}><LocateFixed size={13} /></button>}
         <button type="button" data-clip-save title={t("Save this mini-page as one new note")} aria-label={t("Save as note")}
           disabled={saving} onClick={() => void save()}><Save size={13} /></button>
         <button type="button" data-clip-fold title={t("Fold the clip back into the margin")} aria-label={t("Fold clip")} onClick={() => onFold(true)}><FoldVertical size={13} /></button>
@@ -180,7 +180,7 @@ export function ExtraPageView({ page, place, selected, inkColor, inkSize, onSele
       <FileText size={14} aria-hidden="true" />
       <span className="glass-sheet-heading" data-extra-title>{title}</span>
       <div className="glass-sheet-actions">
-        {onJump && <button type="button" data-extra-jump title={t("Go to the paragraph this sheet sits beside")} aria-label={t("Jump to source")} onClick={onJump}><Undo2 size={13} /></button>}
+        {onJump && <button type="button" data-extra-jump title={t("Go to the paragraph this sheet sits beside")} aria-label={t("Jump to source")} onClick={onJump}><LocateFixed size={13} /></button>}
         <button type="button" data-extra-delete title={t("Move this sheet to the glass trash")} aria-label={t("Delete extra page")} onClick={onDelete}><Trash2 size={13} /></button>
       </div>
     </header>

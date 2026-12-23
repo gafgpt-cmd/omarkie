@@ -1,3 +1,12 @@
 {
-  "This page has no room for more ink. That stroke was not kept.": "此页已无法添加更多墨迹。该笔画未保存。"
+  "This page has no room for more ink. That stroke was not kept.": "此页已无法添加更多墨迹。该笔画未保存。",
+  "{{layer}} layer shown again.": "已重新显示{{layer}}图层。",
+  "That picture is locked. Unlock it to delete it.": "此图片已锁定。解锁后才能删除。",
+  "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "语音功能需要语音识别程序。请在 Omarchy Setup > Defaults > Dictation 中选择 voxtype，或安装带模型的 whisper-cli。",
+  "Reading ink needs a text recognition program, and none is set up on this computer.": "识别墨迹需要文字识别程序，此电脑尚未设置。",
+  "Restore": "恢复",
+  "Hide": "隐藏",
+  "{{count}} off screen_other": "{{count}} 个在屏幕外",
+  "{{count}} magnets off screen_other": "{{count}} 个标记在屏幕外",
+  "{{count}} magnets off screen; open the list_other": "{{count}} 个标记在屏幕外；打开列表"
 }

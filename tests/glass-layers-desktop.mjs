@@ -320,6 +320,53 @@ try {
   assert.equal(budget.hidden, true);
   assert.ok(budget.ms < 250, `layer toggle took ${budget.ms.toFixed(1)} ms`);
   await rail.locator('[data-glass-layer-row="notes"]').getByRole("button", { name: "Show Notes & stickers layer", exact: true }).click();
+
+  // A second press puts the tool in hand down.
+  const tray = page.locator("[data-glass-tray]"), toolOf = id => tray.locator(`[data-glass-tool="${id}"]`);
+  for (const id of ["sticky", "label", "sticker", "arrow", "clip", "extra-page", "cutout", "ink", "highlighter", "eraser", "trace", "measure"]) {
+    await toolOf(id).click();
+    await expect(toolOf(id)).toHaveAttribute("aria-pressed", "true");
+    await toolOf(id).click();
+    await expect(toolOf(id)).toHaveAttribute("aria-pressed", "false");
+  }
+
+  // A locked picture survives the Delete key.
+  const photo = page.locator('[data-magnet="m-photo"][data-glass-image]');
+  await photo.locator("[data-glass-image-body]").click();
+  await photo.locator("[data-glass-lock]").click();
+  await expect(photo.locator("[data-glass-lock]")).toHaveAttribute("aria-pressed", "true");
+  await photo.focus();
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".glass-notice")).toHaveText("That picture is locked. Unlock it to delete it.");
+  await expect(photo).toHaveCount(1);
+
+  // Adding to a hidden layer shows it again. The 500 notes go first: they would take the pen's press.
+  await notes.locator("[aria-label='Hide Notes & stickers layer']").click();
+  const inkRow = rail.locator('[data-glass-layer-row="ink"]');
+  await inkRow.getByRole("button", { name: "Hide Ink layer", exact: true }).click();
+  await toolOf("ink").click();
+  await page.mouse.move(600, 430);
+  // Recorded as it appears: on this page the notice can time out before the slow drag returns.
+  await page.evaluate(() => { window.__notices = []; new MutationObserver(() => window.__notices.push(document.querySelector(".glass-notice")?.textContent)).observe(document.body, { subtree: true, childList: true, characterData: true }); });
+  await page.mouse.down();
+  await page.mouse.move(700, 450, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__notices)).toContain("Ink layer shown again.");
+  await expect(inkRow.getByRole("button", { name: "Hide Ink layer", exact: true })).toBeVisible();
+  await expect(inkRow.locator("small")).toHaveText("2");
+  await toolOf("ink").click();
+  await toolOf("sticky").click();
+  await page.mouse.click(900, 600);
+  await expect(notes.getByRole("button", { name: "Hide Notes & stickers layer", exact: true })).toBeVisible();
+  await expect(notes.locator("small")).toHaveText("503");
+
+  // Clear layer is one Undo, however many marks it held.
+  const clear = inkRow.locator('[data-glass-layer-clear="ink"]');
+  await clear.click();
+  await clear.click();
+  await expect(clear).toHaveCount(0);
+  await tray.locator("[data-glass-undo]").click();
+  await expect(inkRow.locator("small")).toHaveText("2");
   assert.deepEqual(errors, []);
 } finally { await closeElectron(app); }
 console.log("PASS: five auto layers, eye, lock, opacity, Sheets migration, restart persistence, a manual layer (create, rename, move, reorder, hide, lock, restart, delete), and a 500-magnet toggle under 250 ms.");
