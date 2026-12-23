@@ -1774,7 +1774,7 @@ export class RichEditor {
     const selectedLeaves = [...this.leaves.values()].filter(leaf => !leaf.kind && leaf.positions[0] < to && leaf.positions.at(-1)! > from);
     const marker = before === "^" || before === "~" ? before : null;
     if (from !== to && selectedLeaves.length > 1) {
-      let edits = selectedLeaves.map(leaf => ({ from: Math.max(from, leaf.positions[0]), to: Math.min(to, leaf.positions.at(-1)!) })).filter(edit => edit.from < edit.to).sort((a,b) => a.from - b.from);
+      const edits = selectedLeaves.map(leaf => ({ from: Math.max(from, leaf.positions[0]), to: Math.min(to, leaf.positions.at(-1)!) })).filter(edit => edit.from < edit.to).sort((a,b) => a.from - b.from);
       if (marker) {
         const spans = edits.map(edit => this.scripts(marker, edit.from, edit.to));
         if (spans.every(found => found.length)) return this.unscript(spans.flat());
