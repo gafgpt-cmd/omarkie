@@ -1,7 +1,1 @@
-{
-  "src/App.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  }
-}
+{}

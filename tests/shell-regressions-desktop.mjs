@@ -66,7 +66,12 @@ async function launch(language, width = 1440, height = 900) {
   await resize(width, height); await page.reload(); await appReady(application, page);
   return folder;
 }
-const resize = (width, height) => application.evaluate(({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows()[0].setContentSize(width, height), [width, height]);
+const resize = async (width, height) => {
+  await application.evaluate(({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows()[0].setContentSize(width, height), [width, height]);
+  // A key pressed before the page has its new width is answered at the old one, and the size change then closes the drawer.
+  await page.waitForFunction(([width, height]) => innerWidth === width && innerHeight === height, [width, height]);
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+};
 const rich = () => page.locator(".document-editor:not([hidden]) .rich-document");
 const focused = selector => page.evaluate(selector => !!document.activeElement?.matches(selector), selector);
 const openNote = async name => { if (!await page.locator(".sidebar .file-select").first().isVisible() || await page.locator(".sidebar .tree-entry").count()) await page.keyboard.press("Control+Shift+2"); await page.locator(".sidebar .file-select").filter({ hasText: name }).first().click(); await expect(page.locator(".document-title")).toContainText(name.replace(/\.md$/, "")); };
@@ -162,6 +167,7 @@ test("T5 Learning has one Layers title and its rows share one icon and one label
   await expect(sidebar.locator(".sidebar-switcher")).toHaveText(t("Layers"));
   const rail = sidebar.getByRole("region", { name: t("Layers") });
   await expect(rail.getByRole("heading", { name: t("Layers"), exact: true })).toHaveCount(0);
+  await expect.poll(() => rail.locator("[data-glass-layer-row]").count()).toBeGreaterThan(1);
   const lines = await rail.locator("[data-glass-layer-row]").evaluateAll(rows => rows.map(row =>
     [row.querySelector("svg"), row.querySelector(".glass-layer-name")].map(part => Math.round(part.getBoundingClientRect().left))));
   assert.ok(lines.length > 1);

@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
-import { openCards } from "./shell-views.mjs";
+import { openCards, viewWord } from "./shell-views.mjs";
 
 // Right panels reflow the page, resize from their edge, fold to a strip, close, and keep their header on screen.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-right-panel-"));
@@ -184,6 +184,32 @@ try {
   await page.keyboard.press("End");
   await expect.poll(sideWidth).toBe(264);
   assert.ok((await pageBox()).width >= 360, `a wide column beside a wide Tutor keeps the page readable: ${JSON.stringify(await pageBox())}`);
+  // A medium window cannot hold three columns and a page: the left column steps aside, and asking for it puts the Tutor away.
+  await tutorGrip.focus();
+  await page.keyboard.press("Home");
+  const word = id => viewWord(page, id), left = page.locator(".sidebar-edge");
+  if (await word("layers").getAttribute("aria-pressed") !== "true") await word("layers").click();
+  if (await word("outline").getAttribute("aria-pressed") !== "true") await word("outline").click();
+  for (const id of ["layers", "tutor", "outline"]) await expect(word(id)).toHaveAttribute("aria-pressed", "true");
+  for (const width of [1100, 900]) {
+    await size(width, 800);
+    await expect(word("layers")).toHaveAttribute("aria-pressed", "false");
+    await expect(left).toBeHidden();
+    for (const id of ["tutor", "outline"]) await expect(word(id)).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await pageBox()).width, { message: `the page stays readable at ${width}` }).toBeGreaterThanOrEqual(340);
+    const status = await box(page.locator(".statusbar")), buttons = await box(page.locator(".quick-actions"));
+    assert.ok(status.left >= buttons.right || status.top >= buttons.top + buttons.height || status.top + status.height <= buttons.top, `the status text clears the buttons at ${width}: ${JSON.stringify({ status, buttons })}`);
+  }
+  await size(1100, 800);
+  await word("layers").click();
+  await expect(word("layers")).toHaveAttribute("aria-pressed", "true");
+  await expect(word("tutor")).toHaveAttribute("aria-pressed", "false");
+  await word("tutor").click();
+  await expect(word("tutor")).toHaveAttribute("aria-pressed", "true");
+  await expect(word("layers")).toHaveAttribute("aria-pressed", "false");
+  await word("files").click();
+  await expect(word("files")).toHaveAttribute("aria-pressed", "true");
+  await expect(word("tutor")).toHaveAttribute("aria-pressed", "false");
   assert.deepEqual(errors, []);
   console.log("PASS: side panels reflow, resize, fold, close, keep their header on screen, and leave the page readable");
 } finally {

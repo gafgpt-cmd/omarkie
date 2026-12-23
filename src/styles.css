@@ -186,6 +186,7 @@ svg {
   -webkit-app-region: no-drag;
 }
 .quick-actions {
+  anchor-name: --quick-actions;
   position: fixed;
   bottom: 5px;
   left: 10px;
@@ -569,6 +570,14 @@ svg {
   position: fixed;
   position-anchor: --writing-area;
   right: calc(anchor(right, 0px) + 16px);
+  /* Starts past the bottom-left buttons. Short of room, the encoding drops out of sight first, then the count is cut. */
+  left: max(anchor(left, 0px) + 8px, anchor(--quick-actions right, 0px) + 8px);
+  justify-self: end;
+  max-width: -webkit-fill-available;
+  flex-wrap: wrap;
+  height: var(--statusbar-line-height);
+  overflow: hidden;
+  white-space: nowrap;
   bottom: var(--statusbar-bottom);
   z-index: 10;
   color: var(--muted);
@@ -576,6 +585,11 @@ svg {
   line-height: var(--statusbar-line-height);
   background: var(--paper);
   padding: 0 3px;
+}
+.statusbar button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sidebar-hidden {
   grid-template-columns: 0 minmax(0, 1fr);

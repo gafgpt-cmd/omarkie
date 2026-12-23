@@ -115,6 +115,13 @@ function getHalfTile() {
   return window.matchMedia("(max-width: 820px)").matches;
 }
 
+const threeColumns = "(min-width: 1200px)";
+function subscribeThreeColumns(listener: () => void) {
+  const room = window.matchMedia(threeColumns);
+  room.addEventListener("change", listener);
+  return () => room.removeEventListener("change", listener);
+}
+
 // A packaged build stamps its whole name (`<version>.r<commits>.g<commit>`, as pacman lists it) into the
 // omarkie-build meta; unpackaged runs leave `dev`. About gives that name a line of its own: shown in parentheses
 // behind the version, every build of one version read as the same release.
@@ -265,6 +272,7 @@ export default function App() {
   const columnBefore = useRef<"files" | "hidden">("files");
   const [sheetsRoot, setSheetsRoot] = useState<HTMLDivElement | null>(null);
   const halfTile = useSyncExternalStore(subscribeHalfTile, getHalfTile);
+  const roomForThree = useSyncExternalStore(subscribeThreeColumns, () => window.matchMedia(threeColumns).matches);
   const [drawer, setDrawer] = useState(false);
   const [glassOffer, setGlassOffer] = useState<{ count: number; notes?: { path: string; title?: string }[] } | null>(null);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -388,13 +396,13 @@ export default function App() {
     void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "read" }).then(response => {
       if (current && response?.ok) glassActor.send({ type: "LOADED", value: response.value?.visible === true, generation });
       // The last session ended inside a tool that does not come back: the note opens editable.
-      if (current && response?.ok && response.value?.visible !== true && generation === 0 && layersHidden()) learningActor.send({ type: "DISABLE" });
+      if (current && response?.ok && response.value?.visible !== true && generation === 0) endBorrowedReading();
     }).catch(() => {});
     // A broadcast from a write this window did not start wins; our own late echoes arrive while writing and are ignored.
     const stop = window.desktop!.onGlass?.((event: { visible?: boolean }) => glassActor.send({ type: "BROADCAST", value: event?.visible === true }));
     return () => { current = false; stop?.(); };
   }, [glassSupported, session.folder, glassActor]);
-  const layersHidden = useEffectEvent(() => borrowed);
+  const endBorrowedReading = useEffectEvent(() => { if (borrowed) learningActor.send({ type: "DISABLE" }); });
   function toggleGlass() {
     if (!glassSupported) return;
     if (!glassActor.getSnapshot().context.value) performance.mark("omarkie:glass-toggle");
@@ -728,6 +736,13 @@ export default function App() {
   const sidebarGrip = useSidebarGrip();
   const filesVisible = sidebarVisible && (!readingVisible || showFiles);
   const layersVisible = sidebarVisible && readingVisible && !showFiles;
+  // Left column, Tutor and Outline together would leave no page to read: the left column steps aside.
+  const outlineOn = !!pluginPreferences.right_outline?.enabled;
+  const crowded = !roomForThree && !halfTile && tutorOpen && outlineOn;
+  if (crowded && sidebarVisible) {
+    if (layersVisible) { setBorrowed(true); setShowFiles(true); }
+    setSidebar(false);
+  }
   const drawVisible = glassOn && readingVisible && !foldVisible && !pageOnly;
   const studyVisible = readingVisible && !pageOnly && (foldVisible || studyBar && !glassOn);
   const toolOpen = readingVisible && (glassOn || studyBar || foldVisible || exploded || flattening || tutorOpen || opening !== null || !!flashcardPanel);
@@ -812,7 +827,6 @@ export default function App() {
     borrowReading();
     setOpening("tutor");
   }
-  const outlineOn = !!pluginPreferences.right_outline?.enabled;
   function pressOutline() {
     if (pageOnly) { leavePageOnly(); if (outlineOn) return; }
     setPluginPreferences(previous => ({ ...previous, right_outline: { ...previous.right_outline, enabled: !outlineOn } }));
@@ -1283,6 +1297,7 @@ export default function App() {
   }, []);
   function openSidebar() {
     leavePageOnly();
+    if (crowded) setTutor(null);
     if (readingVisible && halfTile) {
       setTutor(null); setPayload(null); closeFlashcards(); setDrawer(true);
     } else { if (drawerTile()) setPayload(null); setSidebar(true); }
@@ -1293,7 +1308,7 @@ export default function App() {
     if (readingVisible && halfTile) {
       if (sidebarVisible) setDrawer(false);
       else openSidebar();
-    } else { if (!sidebar && drawerTile()) setPayload(null); setSidebar(value => !value); }
+    } else { if (!sidebar) { if (crowded) setTutor(null); if (drawerTile()) setPayload(null); } setSidebar(value => !value); }
   }
   // The dialog hands focus back to its opener; the editor takes it only when that opener is gone (a menu item).
   function closeDialog() { setDialog(null); setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) editor()?.focus(); }); }
