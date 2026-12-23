@@ -73,7 +73,7 @@ export default function TutorCurtain({ target, studyTarget, draft, preferences, 
     setError("");
     if (verb === "study") {
       // Local tier first, in the same run the agent's pieces join; with no agent the local drafts are the whole run.
-      if (!studyUpReady()) { setError(t("Turn Glass on to study this note up.")); return; }
+      if (!studyUpReady()) { setError(t("Press Draw to study this note up.")); return; }
       task.run = newStudyRun();
       pending.current = true; setBusy(true);
       try { await runStudyUp({ sentence: entered, run: task.run }); }
