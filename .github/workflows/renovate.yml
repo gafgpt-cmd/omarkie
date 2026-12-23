@@ -5,8 +5,8 @@ name: Dependency updates
 # before main's nightly CI (03:30 UTC) reports it.
 on:
   schedule:
-    # Hourly passes through the night. A pass opens or rebases the update branches and starts their CI; a later pass
-    # merges each one whose checks passed while main stayed where the branch was built.
+    # Hourly passes through the night. A pass opens the update branches, rebases any that conflict with main, and starts
+    # their CI; a later pass merges each one whose checks passed, also when main gained commits that do not conflict.
     - cron: "17 0-3 * * *"
   workflow_dispatch:
 
