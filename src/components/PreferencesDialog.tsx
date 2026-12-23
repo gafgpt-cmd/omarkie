@@ -33,7 +33,9 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
     localStorage.setItem(languageKey, choice);
     location.reload();
   }
-  return <Dialog title={t("偏好设置")} close={close}>
+  // Opens on the dialog, not its first field: Chromium on Linux and Windows commits a closed select's value on
+  // arrow, Page Up/Down and Home/End keys, and every Interface Language change reloads the window.
+  return <Dialog title={t("偏好设置")} close={close} opensOnDialog>
     <label className="workspace-field">{t("界面语言")}<select aria-label={t("界面语言")} value={languageChoice} onChange={e => void changeLanguage(e.target.value)}><option value="auto">{t("自动（跟随系统）")}</option>{languages.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
     <ThemePicker value={theme} change={changeTheme} custom={themes} install={async () => { try { await installTheme(); } catch (error) { setError((error as Error).message); } }} />
     <FontSettings value={value} change={change} changeTheme={changeTheme} />

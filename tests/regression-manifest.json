@@ -55,6 +55,10 @@
     "continuation-indent": {
       "commit": null,
       "parent": "d93fc4573cf5c03de80f37cde48f7aa05262f2d1"
+    },
+    "preferences-initial-focus": {
+      "commit": null,
+      "parent": "7f8328c5731cfe63b607c2dfce6015c945733f27"
     }
   },
   "cases": [
@@ -3486,6 +3490,14 @@
       "file": "tests/rich-leaf-indented-continuation.test.mjs",
       "name": "an indented continuation line maps every caret slot inside the document",
       "build": "locales"
+    },
+    {
+      "id": "preferences-opens-on-dialog",
+      "fix": "preferences-initial-focus",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "Preferences opens on the dialog: Page Down scrolls it and keeps the interface language",
+      "build": "renderer"
     }
   ],
   "controls": [

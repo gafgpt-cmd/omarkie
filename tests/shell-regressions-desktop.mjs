@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import test, { beforeEach, afterEach } from "node:test";
 // Shell regressions from the UI audit: rich and source find, menus, sidebar footer, file context menu, dialogs, theme contrast, tables, Learning selection.
 import { expect } from "playwright/test";
@@ -325,6 +325,19 @@ test("D26 preference action buttons have matching borders", async () => {
   await page.keyboard.press("Control+,");
   for (const name of [t("管理插件…"), t("选择 Pandoc…")]) assert.deepEqual(await page.getByRole("button", { name, exact: true }).evaluate(button => [getComputedStyle(button).borderTopStyle, getComputedStyle(button).borderTopWidth]), ["solid", "1px"], name);
   pass("D26 Manage Plugins… and Choose Pandoc… have the 1px button border");
+});
+
+test("Preferences opens on the dialog: Page Down scrolls it and keeps the interface language", async () => {
+  // Seeded monkey run (focus mode, seed 1503951642): one arrow key in freshly opened Preferences changed the
+  // focused Interface Language select, and the language switch reloaded the window under the run.
+  await page.keyboard.press("Control+,");
+  const preferences = page.getByRole("dialog", { name: t("偏好设置"), exact: true }), language = preferences.getByLabel(t("界面语言"), { exact: true });
+  await expect(language).toHaveValue("en");
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => preferences.evaluate(dialog => dialog.scrollTop), { message: "Page Down scrolls Preferences" }).toBeGreaterThan(0);
+  await expect(language).toHaveValue("en");
+  assert.equal(existsSync(path.join(path.dirname(folder), "language")), false, "no interface language was saved");
+  pass("Page Down in freshly opened Preferences scrolls the dialog; the interface language stays English");
 });
 
 test("D19 theme previews start at the same height in each row", async () => {
