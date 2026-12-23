@@ -162,8 +162,10 @@ try {
     await expect(reason(page.locator(".glass-card"))).toBeVisible();
     await reload();
     await expect(title).toHaveValue(name);
-    await paste(title, "Short title");
+    // A refused Enter must not stop leaving the field from saving the shortened name.
     await title.press("Enter");
+    await paste(title, "Short title");
+    await title.blur();
     await expect.poll(async () => (await fields("card"))?.title, { timeout: 15_000 }).toBe("Short title");
   });
 

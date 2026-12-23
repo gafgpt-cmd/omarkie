@@ -187,7 +187,7 @@ function TitleField({ id, title, named, fresh, onTitle }: { id: string; title: s
     onFocus={() => { kept.current = false; }}
     onBlur={() => { if (!kept.current) done(draft.trim()); }}
     onKeyDown={event => {
-      if (event.key === "Enter") { event.preventDefault(); kept.current = true; done(draft.trim()); }
+      if (event.key === "Enter") { event.preventDefault(); kept.current = draft.trim().length <= limit; done(draft.trim()); }
       else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); kept.current = true; setDraft(title); done(title); }
     }} />
     <OverLimit text={draft} limit={limit} /></>;
