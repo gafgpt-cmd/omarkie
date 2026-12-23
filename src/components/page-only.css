@@ -2,7 +2,8 @@
 .page-only :is(.payload-panel, .layers-right, .study-chips, .quick-actions, .statusbar), .page-only [data-side-tile-body] { display: none; }
 .page-only .writing-area { --bottom-strip: 0px; padding-right: 0; }
 .page-only .reading-right-outline { visibility: hidden; transform: translateX(100%); }
-.page-only .toolbar:not(:hover, :has(:focus-visible), :has(.menu-bar-panel)) > :not(.page-only-toggle) { opacity: 0; }
+/* :focus-within, not :has(:focus-visible): that rechecked the whole page on every change, 50 ms each, Reader on or off. */
+.page-only .toolbar:not(:hover, :focus-within) > :not(.page-only-toggle) { opacity: 0; }
 .page-only .toolbar:not(:hover) > .page-only-toggle:not(:focus-visible) { border-color: transparent; background: none; color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) {
   .page-only .toolbar > * { transition: opacity 0.15s; }

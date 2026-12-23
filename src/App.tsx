@@ -6,6 +6,7 @@ import { foldAutoRouteKey, foldRoute } from "../shared/fold-route.mjs";
 import { studyMemory, studySections } from "../shared/study-sections.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { useDocuments } from "./useDocuments";
+import { agentSlot } from "./components/agent-slot";
 import { EncodingDialog, encodingNames } from "./components/EncodingDialog";
 import { Toolbar } from "./components/Toolbar";
 import { Sidebar } from "./components/Sidebar";
@@ -319,7 +320,6 @@ export default function App() {
   const [cursor, setCursor] = useState({ line: 1, column: 1 }),
     [about, setAbout] = useState(false), aboutOpener = useRef<HTMLElement | null>(null);
   const [flashcardPanel, setFlashcardPanel] = useState<(FlashcardPanel & { id: string; path: string; folder: string }) | null>(null);
-  const [agentSlot, setAgentSlot] = useState<HTMLElement | null>(null);
   const editor = useCallback(() => editors.current.get(session.activeId), [session.activeId]);
   useSentenceFocus(focus && preferences.focusScope === "sentence");
   // One history per open document: the page text answers for its own steps, and another document starts clean.
@@ -669,8 +669,11 @@ export default function App() {
   function enterPageOnly() {
     if (!active) return;
     for (const panel of document.querySelectorAll<HTMLElement>(".payload-panel, .layers-right")) panel.style.setProperty("--slide", `${panel.offsetWidth}px`);
-    setPageSliding(true); setPageOnlySince(pageDoors); editor()?.focus();
+    setPageSliding(true); setPageOnlySince(pageDoors);
   }
+  // After the switch: an open Fold hides the page until then, and a hidden page takes no focus.
+  const focusPage = useEffectEvent(() => editor()?.focus());
+  useEffect(() => { if (pageOnly) focusPage(); }, [pageOnly]);
   // One side tile beside the page: a second note, the board, the Tutor or the lecture timeline, swapped by key.
   const sideKind = sideTile ?? (tutorOpen ? "tutor" : null);
   function swapSideTile() {
@@ -1593,7 +1596,7 @@ export default function App() {
                 if (match.line != null) jumpTo(record.id, match.line);
                 return true;
               }}
-              closeCards={closeFlashcards} cardsKind={!flashcardsVisible || !flashcardPanel ? undefined : flashcardPanel.start ? "study" : "cards"} agentSlot={agentSlot}
+              closeCards={closeFlashcards} cardsKind={!flashcardsVisible || !flashcardPanel ? undefined : flashcardPanel.start ? "study" : "cards"}
               cards={flashcardsVisible && flashcardPanel && <Suspense fallback={null}><Flashcards
                 id={active.id} note={vaultRelative(session.folder, active.path)} content={active.content} panel={flashcardPanel} close={closeFlashcards}
               /></Suspense>}
@@ -1690,7 +1693,7 @@ export default function App() {
           });
         }} openNote={(file, line, focus) => void openCanvasNote(file, line, focus)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
-      <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog} agentSlot={readingSupported ? setAgentSlot : undefined}
+      <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog} agentSlot={readingSupported ? agentSlot.set : undefined}
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}
       </Suspense>
       <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
