@@ -3868,7 +3868,15 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       trayW = Math.round(box.width);
       style.setProperty("--glass-tray-height", `${Math.round(box.height)}px`);
       style.setProperty("--glass-tray-width", `${trayW}px`);
+      // The character count and the corner buttons share the bottom edge: where the case would reach them it rides above.
+      let bottom = 14;
+      for (const element of document.querySelectorAll(".statusbar, .quick-actions .quick-group")) {
+        const side = element.getBoundingClientRect();
+        if (side.width && side.left < box.right + 4 && side.right > box.left - 4) bottom = Math.max(bottom, Math.ceil(window.innerHeight - side.top) + 4);
+      }
+      style.setProperty("--glass-tray-bottom", `${bottom}px`);
     } else {
+      style.removeProperty("--glass-tray-bottom");
       style.removeProperty("--glass-tray-height");
       style.removeProperty("--glass-tray-width");
     }
@@ -3905,6 +3913,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     }
     publishBottomLayout();
   }, [publishBottomLayout]);
+  // The case can move onto them, or they onto it, without the case itself changing size.
+  useLayoutEffect(() => {
+    const seen = new ResizeObserver(publishBottomLayout);
+    for (const element of [scroller, ...document.querySelectorAll(".statusbar, .quick-actions")]) seen.observe(element);
+    window.addEventListener("resize", publishBottomLayout);
+    return () => { seen.disconnect(); window.removeEventListener("resize", publishBottomLayout); };
+  }, [scroller, publishBottomLayout]);
   const measureTrash = useCallback((element: HTMLDivElement | null) => {
     trashBox.current = element;
     measurePopover(element);
@@ -3916,6 +3931,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     popoverObserver.current = null;
     document.documentElement.style.removeProperty("--glass-tray-height");
     document.documentElement.style.removeProperty("--glass-tray-width");
+    document.documentElement.style.removeProperty("--glass-tray-bottom");
     document.documentElement.style.removeProperty("--glass-popover-height");
     document.documentElement.style.removeProperty("--glass-selection-bottom-offset");
   }, []);

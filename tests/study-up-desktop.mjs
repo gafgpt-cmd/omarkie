@@ -108,6 +108,35 @@ try {
       await expect.poll(clipped, { message: `drafts at ${width}, column ${column}, tutor ${tutorOpen}`, timeout: 15_000 }).toEqual([]);
     }
   }
+  // The Draw bar covers neither the character count nor the corner buttons, every one of its own buttons can be
+  // clicked, and its palettes sit over the page.
+  const covering = () => page.evaluate(() => {
+    const meets = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    const bar = document.querySelector("[data-glass-tray]"), box = bar.getBoundingClientRect();
+    const covered = [...document.querySelectorAll(".statusbar button, .quick-actions button")]
+      .filter(button => button.getBoundingClientRect().width && meets(box, button.getBoundingClientRect())).map(button => button.getAttribute("aria-label"));
+    const unreachable = [...bar.querySelectorAll("button")].filter(button => {
+      button.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const spot = button.getBoundingClientRect();
+      return spot.width && !button.contains(document.elementFromPoint(spot.x + spot.width / 2, spot.y + spot.height / 2));
+    }).map(button => button.getAttribute("aria-label"));
+    const palette = document.querySelector(".glass-palette")?.getBoundingClientRect();
+    return { covered, unreachable, palette: !palette ? "none" : meets(palette, box) ? "over the bar" : "clear" };
+  });
+  await page.locator('[data-glass-tool="sticker"]').click();
+  for (const tutorOpen of [false, true]) {
+    if ((await tutor.getAttribute("aria-expanded")) !== String(tutorOpen)) await tutor.click();
+    for (const column of [true, false]) for (const width of [720, 900, 1140, 1280, 1440]) {
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, 900]);
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+      await page.waitForTimeout(1200);
+      if ((await columnShown()) !== column) await page.keyboard.press("Control+Shift+L");
+      await expect.poll(columnShown, { message: `left column at ${width}` }).toBe(column);
+      await expect.poll(covering, { message: `Draw bar at ${width}, column ${column}, tutor ${tutorOpen}`, timeout: 10_000 })
+        .toEqual({ covered: [], unreachable: [], palette: "clear" });
+    }
+  }
+  await page.locator('[data-glass-tool="select"]').click();
   if ((await tutor.getAttribute("aria-expanded")) === "true") await tutor.click();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
 
