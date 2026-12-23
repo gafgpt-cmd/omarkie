@@ -208,6 +208,18 @@ export default function App() {
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
+  // Where a link written in a note leads, from the page or from Explode.
+  async function followReference(record: { id: string; content: string }, url: string) {
+    if (url.startsWith("#")) {
+      let id = url.slice(1);
+      try { id = decodeURIComponent(id); } catch { /* keep raw fragment */ }
+      const heading = extractHeadings(record.content).find(heading => heading.id === id);
+      if (heading) editors.current.get(record.id)?.jump(heading.line);
+      return;
+    }
+    if (session.folder || /^omarkie-(wiki|tag):/.test(url)) setTools({ tab: "references", id: record.id, request: url });
+    else await host.openDocumentLink(record.id, url);
+  }
   const [view, viewActor] = useMachineActor(() => readingViewMachine);
   const { clean: cleanId, fold: foldId } = view.context;
   const openFold = (doc: string) => viewActor.send({ type: "OPEN_FOLD", doc }), closeFold = () => viewActor.send({ type: "CLOSE_FOLD" });
@@ -1598,17 +1610,7 @@ export default function App() {
                       const next = { ...current }; delete next[record.id]; return next;
                     });
                   }}
-                  onReference={async url => {
-                    if (url.startsWith("#")) {
-                      let id = url.slice(1);
-                      try { id = decodeURIComponent(id); } catch { /* keep raw fragment */ }
-                      const heading = extractHeadings(record.content).find(heading => heading.id === id);
-                      if (heading) editors.current.get(record.id)?.jump(heading.line);
-                      return;
-                    }
-                    if (session.folder || /^omarkie-(wiki|tag):/.test(url)) setTools({ tab: "references", id: record.id, request: url });
-                    else await host.openDocumentLink(record.id, url);
-                  }}
+                  onReference={url => followReference(record, url)}
                 />
               </div>
             ) : null)}
@@ -1645,6 +1647,10 @@ export default function App() {
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
               saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
+              followReference={url => {
+                if (/^(?:https?:|mailto:)/i.test(url)) void host.openLink(url).catch(error => session.setMessage(error.message));
+                else void followReference(active, url).catch(error => session.setMessage(error.message));
+              }}
               boardRequest={boardRequest} looseMedia={preferences.looseMediaButtons === true} remoteMedia={preferences.remoteImages === true}
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
