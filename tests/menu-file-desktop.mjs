@@ -62,14 +62,19 @@ await runMenuAudit(async () => {
   });
   for (const action of ["outline", "files", "file-tree"]) {
     for (const route of ["menu", "toolbar", "native", "shortcut"]) {
+      const checked = () => application.evaluate(({ Menu }, action) => Menu.getApplicationMenu().getMenuItemById(action).checked, action);
+      // These commands toggle: start with the view away, and see the second press take it away again.
+      if (await checked()) { await command(action, route); await expect.poll(checked).toBe(false); }
       await rich().focus(); await command(action, route);
-      await expect.poll(() => application.evaluate(({ Menu }, action) => Menu.getApplicationMenu().getMenuItemById(action).checked, action)).toBe(true);
+      await expect.poll(checked).toBe(true);
       await expect(page.locator(".app-shell")).not.toHaveClass(/sidebar-hidden/);
       if (action === "file-tree") await expect(page.getByRole("tree")).toBeVisible();
       if (action === "outline") await expect(page.locator(".outline")).toBeVisible();
       pass(`${action}: ${route}`, "Sidebar opens chosen view and native checkmark agrees");
+      await command(action, route); await expect.poll(checked).toBe(false);
     }
   }
+  if (await page.locator(".app-shell.sidebar-hidden").count()) await command("files");
   for (const route of ["menu", "toolbar", "native", "shortcut"]) {
     for (const on of [true, false]) {
       await rich().focus(); await command("page-only", route);
