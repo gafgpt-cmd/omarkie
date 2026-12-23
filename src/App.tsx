@@ -1643,7 +1643,7 @@ export default function App() {
             {foldReturn && !foldVisible && !pageOnly && readingVisible && active?.id === foldReturn.id &&
               <button type="button" className="leave-focus" onClick={returnToFold}>{t("Back to fold · Esc")}</button>}
             {readingVisible && <Suspense fallback={null}><LearningMode
-              key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
+              key={`${active.id}:${active.path}:${session.folder}`} id={active.id} path={active.path ?? undefined} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
               saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}

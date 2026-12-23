@@ -364,13 +364,15 @@ function tokenInlineHtml(
         cursor += pipe[0].length; decoded += visible; continue;
       }
       const entity = /^&(?:#x[\da-f]+|#\d+|[a-z][\da-z]+);/i.exec(rest),
-        escaped = /^\\[!-/:-@[-`{-~]/.exec(rest);
+        // Superscript and subscript also escape spaces (Pandoc and markdown-it-sub/sup); elsewhere the backslash is text.
+        spaced = rest.startsWith("\\ ") && /^su[bp]$/.test(stack.at(-1)!.mark),
+        escaped = spaced ? ["\\ "] : /^\\[!-/:-@[-`{-~]/.exec(rest);
       const unit =
         entity?.[0] ||
         escaped?.[0] ||
         String.fromCodePoint(raw.codePointAt(cursor)!);
       // markdown-it turns NUL into U+FFFD in token text; the source keeps the NUL.
-      const visible = unit === "\u0000" ? "\uFFFD" : decodeMarkdownText(unit);
+      const visible = unit === "\u0000" ? "\uFFFD" : spaced ? " " : decodeMarkdownText(unit);
       if (!value.startsWith(decoded + visible)) break;
       html +=
         entity && visible !== unit

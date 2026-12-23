@@ -6,16 +6,30 @@ import { t } from "../i18n";
 
 export type ScratchKind = "doubt" | "note";
 
-// Typed and not yet saved, per note: closing the box never throws words away.
-const drafts = new Map<string, { kind: ScratchKind; text: string }>();
+// Typed and not yet saved, per note: closing the box, quitting or a crash never throws words away.
+// The id follows a rename; the path finds a note reopened under a new id.
+type Draft = { id: string; path?: string; kind: ScratchKind; text: string };
+function storedDrafts(): Draft[] {
+  try {
+    const value = JSON.parse(window.desktop?.loadScratchDrafts?.() ?? "{}");
+    return Array.isArray(value?.drafts) ? value.drafts.filter((draft: Draft) => typeof draft?.id === "string" && typeof draft.text === "string" && (draft.kind === "doubt" || draft.kind === "note")) : [];
+  } catch { return []; }
+}
+const sameNote = (draft: Draft, id: string, path?: string) => draft.id === id || (path !== undefined && draft.path === path);
+const findDraft = (id: string, path?: string) => storedDrafts().find(draft => sameNote(draft, id, path));
+function keepDraft(id: string, path: string | undefined, kind: ScratchKind, text: string) {
+  const all = storedDrafts(), others = all.filter(draft => !sameNote(draft, id, path));
+  if (!text && others.length === all.length) return;
+  window.desktop?.saveScratchDrafts?.(JSON.stringify({ drafts: text ? [...others, { id, path, kind, text }] : others }));
+}
 const closed = () => window.dispatchEvent(new CustomEvent("omarkie:scratchpad-closed"));
 
 // One-line box: a doubt or note lands on its sheet at the passage in view; Enter saves, Esc or the same key closes.
 // Focus goes back where it was, so reading carries on.
-export default function Scratchpad({ note, save }: { note: string; save(kind: ScratchKind, body: string): Promise<boolean> }) {
+export default function Scratchpad({ id, path, save }: { id: string; path?: string; save(kind: ScratchKind, body: string): Promise<boolean> }) {
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<ScratchKind>(() => drafts.get(note)?.kind ?? "doubt");
-  const [text, setText] = useState(() => drafts.get(note)?.text ?? "");
+  const [kind, setKind] = useState<ScratchKind>(() => findDraft(id, path)?.kind ?? "doubt");
+  const [text, setText] = useState(() => findDraft(id, path)?.text ?? "");
   const [stamp, setStamp] = useState<string>();
   const returnTo = useRef<HTMLElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -44,13 +58,13 @@ export default function Scratchpad({ note, save }: { note: string; save(kind: Sc
   });
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
   useEffect(() => () => { if (shown.current) closed(); }, []);
-  useEffect(() => { if (text) drafts.set(note, { kind, text }); else drafts.delete(note); }, [note, kind, text]);
+  useEffect(() => { keepDraft(id, path, kind, text); }, [id, path, kind, text]);
 
   if (!open) return null;
   const submit = async () => {
     const body = text.trim();
     if (!body) return;
-    if (await save(kind, stamp ? `[${stamp}] ${body}` : body)) { drafts.delete(note); setText(""); close(); }
+    if (await save(kind, stamp ? `[${stamp}] ${body}` : body)) { keepDraft(id, path, kind, ""); setText(""); close(); }
   };
   return createPortal(<form className="scratchpad" data-scratchpad role="dialog" aria-label={t("Scratchpad")}
     onSubmit={event => { event.preventDefault(); void submit(); }}>

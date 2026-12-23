@@ -23,7 +23,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, ac
 await writeFile(path.join(home, "preferences.json"), JSON.stringify({ level: "simple", fontSize: 19 }), "utf8");
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en" });
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
-const app = await electron.launch({ executablePath, args: [...(appPath ? [appPath] : []), ...headlessArguments], env, timeout: 60000 });
+const app = await electron.launch({ executablePath, args: [...(appPath ? [appPath] : []), ...headlessArguments], env, timeout: 60000,
+  silentErrors: { allow: [{ pattern: /forced removal failure/, reason: "the suite forces one render error to prove the recovery view and its log line" }] } });
 try {
   const page = await app.firstWindow(), errors = [];
   page.on("pageerror", error => errors.push(error.stack || error.message));

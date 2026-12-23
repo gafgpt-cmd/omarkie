@@ -1407,7 +1407,7 @@ app
     applyLanguage(process.env.OMARKIE_LANGUAGE || savedLanguage.trim());
     ipcMain.on("app:language", event => { event.returnValue = event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame ? { language, choice: languageChoice } : null; });
     // Settings reach disk before the renderer's call returns: an abrupt exit or crash cannot drop the last change.
-    await Promise.all([["app:preferences", "preferences.json"], ["app:plugin-preferences", "plugin-preferences.json"], ["app:settings", "settings.json"]].map(async ([channel, name]) => {
+    await Promise.all([["app:preferences", "preferences.json"], ["app:plugin-preferences", "plugin-preferences.json"], ["app:settings", "settings.json"], ["app:scratch-drafts", "scratch-drafts.json"]].map(async ([channel, name]) => {
       const file = path.join(store.dataDir, name);
       let saved = await readFile(file, "utf8").catch(error => {
         if (error.code !== "ENOENT") console.error(error);
