@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { GlassService } from "../electron/glass-service.mjs";
-import { creditOf, draftRows, draftRuns, isDraft, splitDraftFields, validRunId, withoutDrafts } from "../shared/glass-draft.mjs";
+import { creditOf, draftRows, draftRuns, isDraft, splitDraftFields, spreadNotes, validRunId, withoutDrafts } from "../shared/glass-draft.mjs";
 import { buildMarkdownExport } from "../shared/glass-export.mjs";
 
 const scratch = [];
@@ -87,4 +87,21 @@ test("a run lands as drafts, accept keeps it, one undo removes a whole run, and 
   await assert.rejects(service.request({ action: "srs-answer", note: "note.md", magnet: studied, grade: "good" }), /Accept this draft/);
   await service.request({ action: "undo", note: "note.md" });
   assert.deepEqual(await listed(service), [], "one undo clears the whole run");
+});
+
+test("draft notes are laid out clear of each other and of the text each one cites", () => {
+  const box = (id, y, cited) => ({ id, x: 560, y, w: 220, h: 140, cited: { x: 80, y: cited, w: 640, h: 24 } });
+  const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const notes = [box("first", 100, 100), box("second", 130, 130), box("third", 160, 160)];
+  const fixed = { x: 560, y: 300, w: 220, h: 140 };
+  for (const page of [1000, 760]) for (const rtl of [false, true]) {
+    const spots = spreadNotes(notes, [fixed], page, rtl);
+    const placed = notes.map(note => ({ ...note, ...spots.get(note.id) }));
+    for (const note of placed) {
+      assert.ok(note.x >= 0 && note.x + note.w <= page, `${note.id} stays on a ${page} page`);
+      assert.ok(!hits(note, note.cited), `${note.id} leaves its paragraph readable`);
+      assert.ok(!hits(note, fixed), `${note.id} leaves a placed note alone`);
+      for (const other of placed) if (other !== note) assert.ok(!hits(note, other), `${note.id} and ${other.id} do not overlap`);
+    }
+  }
 });

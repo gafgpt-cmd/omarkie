@@ -66,6 +66,25 @@ try {
   assert.ok(marks.some(magnet => /Not defined in this note: qSOFA/.test(String(magnet.fields.text))), "gap sticky for qSOFA");
   await expect(page.locator("[data-glass-draft]").first()).toBeVisible({ timeout: 15_000 });
 
+  // No draft note covers another, or the paragraph it was drafted from: on arrival and after a resize. With room
+  // beside the column no paragraph is covered at all.
+  const ids = marks.filter(magnet => magnet.kind === "sticky").map(magnet => magnet.id);
+  assert.ok(ids.length > 1, "neighbouring paragraphs each bring a draft note");
+  const cites = marks.filter(magnet => magnet.kind === "sticky").map(magnet => /MAP/.test(magnet.fields.text) && !/Outline/.test(magnet.fields.text) ? "vasopressor" : "organ dysfunction");
+  const covered = wide => page.evaluate(({ ids, cites, wide }) => {
+    const meets = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    const notes = ids.map(id => document.querySelector(`.glass-note[data-magnet="${id}"]`)?.getBoundingClientRect());
+    const lines = [...document.querySelectorAll(".document-editor:not([hidden]) .rich-document p")];
+    const rects = line => { const range = document.createRange(); range.selectNodeContents(line); return [...range.getClientRects()]; };
+    return { drawn: notes.filter(Boolean).length,
+      notes: notes.flatMap((a, i) => notes.slice(i + 1).filter(b => a && b && meets(a, b))).length,
+      text: notes.filter((a, i) => a && lines.filter(line => wide || line.textContent.includes(cites[i])).flatMap(rects).some(line => meets(a, line))).length };
+  }, { ids, cites, wide });
+  for (const [width, height] of [[1440, 900], [900, 900], [1440, 900]]) {
+    await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height]);
+    await expect.poll(() => covered(width > 1000), { message: `draft notes at ${width}`, timeout: 15_000 }).toEqual({ drawn: ids.length, notes: 0, text: 0 });
+  }
+
   // One Undo takes the whole run back; the note on disk never changed.
   await page.locator("[data-glass-undo]").click();
   await expect.poll(async () => (await drafts()).length, { timeout: 15_000 }).toBe(0);

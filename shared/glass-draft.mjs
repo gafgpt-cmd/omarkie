@@ -97,3 +97,23 @@ export function draftRuns(rows) {
   }
   return [...runs.values()].reverse();
 }
+
+// Draft stickies are proposed at fixed spots beside their paragraph, so neighbours land on each other. Drawn, never
+// stored: each untouched draft goes beside the text it cites when the page has room there, else under it, then
+// slides down until no other note is in the way. notes: {id, x, y, w, h, cited: {x, y, w, h}} on the page.
+export function spreadNotes(notes, taken, page, rtl = false, gap = 8) {
+  const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const placed = [...taken], spots = new Map();
+  for (const note of [...notes].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const box = { x: Math.max(0, Math.min(note.x, page - note.w)), y: note.y, w: note.w, h: note.h }, cited = note.cited;
+    if (meets(box, cited)) {
+      const side = rtl ? cited.x - gap - box.w : cited.x + cited.w + gap;
+      if (side >= 0 && side + box.w <= page) box.x = side;
+      else box.y = cited.y + cited.h + gap;
+    }
+    for (let hit = placed.find(other => meets(box, other)); hit; hit = placed.find(other => meets(box, other))) box.y = hit.y + hit.h + gap;
+    placed.push(box);
+    spots.set(note.id, { x: box.x, y: box.y });
+  }
+  return spots;
+}
