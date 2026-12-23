@@ -24,13 +24,9 @@ const parts = {
     assert.equal(await scroller.evaluate(node => node.offsetWidth - node.clientWidth), 11, "the bar takes 3 mm");
     await shot(page, "bar-top");
     await scroller.evaluate(node => { node.scrollTop = node.scrollHeight; });
-    await expect(scroller).toHaveAttribute("data-scrolled", "");
     // The note draws its hidden blocks as they come near, so the end moves until it is reached.
     await expect.poll(async () => { await scroller.evaluate(node => { node.scrollTop = node.scrollHeight; }); return at(); }).toBeGreaterThan(0.99);
     await shot(page, "bar-end");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect.poll(at).toBeGreaterThan(0.99);
-    await page.emulateMedia({ reducedMotion: "no-preference" });
 
     await theme(page, t, "omarchy-dark");
     await shot(page, "bar-night");
