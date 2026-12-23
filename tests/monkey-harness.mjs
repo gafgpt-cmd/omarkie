@@ -1,12 +1,12 @@
 // What the monkey (tests/monkey-desktop.mjs) runs the app inside: a scratch home and vault, a PATH with no agent CLI,
 // a main process whose dialogs, shell and network calls are stubbed, page watchers that turn errors into problems,
-// and the step recorder that writes the step list a failure saves.
+// the step recorder that writes the step list a failure saves, and the close that ends each trial's app.
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { detectInstalledAgents, TUTOR_AGENT_CATALOG } from "../electron/tutor-agents.mjs";
-import { isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, isolatedEnvironment } from "./desktop-window.mjs";
 import { withoutCommands } from "./path-shadow.mjs";
 
 const roots = [];
@@ -73,14 +73,17 @@ export async function stubMain(app) {
   });
 }
 
+// Chromium logs a console error for each remote request stubMain's network block cancels: the stub's line, not the app's.
+// The monkey's watch and the launcher's error check (desktop-launch.mjs, silentErrors.allow) both pass it over.
+export const blockedRequests = { pattern: /ERR_BLOCKED_BY_CLIENT/, reason: "the monkey's network block cancels every remote request, and Chromium logs each cancel" };
+
 // The monkey watches its first window and every window the app opens; the first may be reported both ways.
 const watched = new WeakSet();
 export function watch(page, problems) {
   if (watched.has(page)) return;
   watched.add(page);
   page.on("pageerror", error => problems.push(`renderer uncaught: ${error.stack ?? error.message}`));
-  // A request the monkey's own network block cancels logs this; it is the stub, not the app.
-  page.on("console", message => { if (message.type() === "error" && !message.text().includes("ERR_BLOCKED_BY_CLIENT")) problems.push(`console.error: ${message.text()}`); });
+  page.on("console", message => { if (message.type() === "error" && !blockedRequests.pattern.test(message.text())) problems.push(`console.error: ${message.text()}`); });
   page.on("crash", () => problems.push("renderer crashed"));
   page.on("dialog", dialog => dialog.dismiss().catch(() => {}));
   // A file input's chooser is Chromium's, not Electron's dialog module, so stubMain never sees it; a listener here keeps
@@ -94,6 +97,24 @@ export const within = (promise, ms, what) => {
   const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} did not answer in ${ms} ms`)), ms); });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 };
+
+// Ends a trial's app without throwing: a throw from a trial's cleanup replaces its problems and step list.
+// The process is read before closing: once Electron has exited, Playwright's app.process() throws
+// "Cannot read properties of undefined (reading '_object')".
+// The launcher's close fails when the app reported an error during the run, one "  - " line per error; each becomes a problem.
+// A close still pending after `wait` (an app that will not quit) is killed, and that kill is no problem of its own.
+export async function closeTrial(app, problems, wait = 15_000) {
+  let main;
+  try { main = app.process(); } catch { return; }
+  const closed = closeElectron(app).then(() => null, error => error);
+  const failure = await within(closed, wait, "closing").catch(() => {
+    main.kill("SIGKILL");
+    return within(closed, wait, "closing").catch(() => null);
+  });
+  if (!failure) return;
+  const reported = failure.message.split("\n").filter(line => line.startsWith("  - ")).map(line => `app reported: ${line.slice(4)}`);
+  problems.push(...(reported.length ? reported : [`closing failed: ${failure.message}`]));
+}
 
 // act(label, run) plays one step: its action, then every check by name. The log gets one line per step, the line the
 // action returns or, when the action fails, its label. A check failing after the action ran names itself, not the step:

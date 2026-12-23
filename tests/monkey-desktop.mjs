@@ -18,8 +18,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
-import { closeElectron, headlessArguments, packagedScreenshotArguments } from "./desktop-window.mjs";
-import { freshHome, ORACLE, stepRecorder, stubMain, watch, within } from "./monkey-harness.mjs";
+import { headlessArguments, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { blockedRequests, closeTrial, freshHome, ORACLE, stepRecorder, stubMain, watch, within } from "./monkey-harness.mjs";
 
 if (process.platform === "win32") process.exit(0);
 
@@ -287,7 +287,7 @@ async function trial(mode, value) {
   const packaged = process.env.OMARKIE_EXECUTABLE;
   const args = [...(packaged ? [...(process.env.OMARKIE_APP ? [process.env.OMARKIE_APP] : []), ...packagedScreenshotArguments] : [process.cwd(), ...headlessArguments]),
     ...(process.env.OMARKIE_NO_SANDBOX === "1" ? ["--no-sandbox"] : [])];
-  const app = await electron.launch({ ...(packaged ? { executablePath: packaged } : {}), args, env, timeout: 60_000 });
+  const app = await electron.launch({ ...(packaged ? { executablePath: packaged } : {}), args, env, timeout: 60_000, silentErrors: { allow: [blockedRequests] } });
   const problems = [], log = [];
   app.on("window", page => watch(page, problems));
   let closing = false;
@@ -341,8 +341,7 @@ async function trial(mode, value) {
     }
   } finally {
     closing = true;
-    // Unsaved edits make quitting ask first, and the dialog stub answers cancel: a close that hangs is killed.
-    await within(closeElectron(app), 15_000, "closing").catch(() => app.process().kill("SIGKILL"));
+    await closeTrial(app, problems);
   }
   if (problems.length) {
     failures.set(key(value), { problems: [...new Set(problems)], log });
