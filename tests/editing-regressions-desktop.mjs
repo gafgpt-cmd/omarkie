@@ -194,6 +194,16 @@ await session(profile, async ({ rich, banner }) => {
 
 });
 
+await session(editing, async ({ prose, open }) => {
+  await check("Scratchpad keeps an unsaved draft after the app is restarted", async () => {
+    await open("draft.md", "Draft note\n");
+    // The restored session already has this tab, so its title is no proof that the note is the one on screen.
+    await expect(prose).toHaveText(["Draft note"]);
+    await page.keyboard.press(mod + "+Shift+J");
+    await expect(page.locator("[data-scratchpad] input")).toHaveValue("half a thought");
+  });
+});
+
 await check("no renderer errors", async () => assert.deepEqual(errors, []));
 assert.ok(selected > 0, `REGRESSION_ONLY matched no cases: ${process.env.REGRESSION_ONLY ?? "(all)"}`);
 if (only) assert.deepEqual(errors, []);
