@@ -13,15 +13,13 @@
 // OMARKIE_QA_DIR/monkey or test-results/monkey; CI uploads that folder and files an issue from it (scripts/monkey-report.mjs).
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { rmSync } from "node:fs";
-import os from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
-import { detectInstalledAgents } from "../electron/tutor-agents.mjs";
-import { closeElectron, headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { freshHome, ORACLE, stubMain, watch } from "./monkey-harness.mjs";
 
 if (process.platform === "win32") process.exit(0);
 
@@ -95,71 +93,6 @@ class Plan extends fc.Arbitrary {
   shrink(value, context) { return this.loose.shrink(value, context); }
 }
 const input = fc.noBias(fc.record({ edits: new Plan(edit, edits), chaos: new Plan(chaos, steps) }));
-
-const roots = [];
-process.once("exit", () => { for (const root of roots) rmSync(root, { recursive: true, force: true }); });
-
-const ORACLE = "# Oracle\n\nIntro with **bold**, *italic* and `code`.\n\n- first item\n- second item\n  - nested item\n\n1. one\n2. two\n\n| Term | Meaning |\n| --- | --- |\n| lever | force trade |\n\n> A quote line.\n\nLast paragraph.\n";
-const notes = {
-  "alpha.md": "# Alpha\n\nSpaced retrieval improves retention across three study weeks.\n\n- [ ] First task\n- [x] Done task\n\n> A quote with **bold** and *italic*.\n\nSee [[beta]].\n",
-  "beta.md": "# Beta\n\n| Term | Meaning |\n| --- | --- |\n| lever | force trade |\n\n```js\nconst x = 1;\n```\n\n## Section\n\nText under a section.\n",
-  "gamma.md": `# Gamma\n\n${Array.from({ length: 60 }, (_, index) => `Line ${index + 1} of a long note to scroll through.`).join("\n\n")}\n`,
-  "delta.md": "# Delta\n\n1. One\n2. Two\n   - Nested\n\nInline `code`, $x^2$ math and a [link](https://example.com).\n",
-};
-
-async function freshHome() {
-  const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-monkey-"));
-  roots.push(home);
-  const vault = path.join(home, "vault");
-  await mkdir(vault);
-  const documents = [];
-  for (const [name, content] of Object.entries(notes)) {
-    const file = path.join(vault, name);
-    await writeFile(file, content, "utf8");
-    documents.push({ id: name.replace(".md", ""), path: file, name, content, savedContent: content, diskHash: "0".repeat(64), lineEnding: "\n" });
-  }
-  const oracle = path.join(vault, "oracle.md");
-  await writeFile(oracle, ORACLE, "utf8");
-  await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: documents[0].id, folder: vault, documents }), "utf8");
-  // HOME points into the scratch dir so the Tutor finds no local agent CLI to start; the PATH keeps none either.
-  const env = await isolatedEnvironment({ ...process.env, HOME: home, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: process.env.OMARKIE_TEST_HIDDEN ?? "0",
-    OMARKIE_TUTOR_STUB: "Monkey tutor reply." });
-  delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE; delete env.npm_config_prefix; delete env.NPM_CONFIG_PREFIX;
-  const dirs = (env.PATH ?? "").split(":");
-  const clean = await Promise.all(dirs.map(async dir => !dir || !(await detectInstalledAgents({ env: { PATH: dir } })).length));
-  env.PATH = dirs.filter((_, index) => clean[index]).join(":");
-  const left = await detectInstalledAgents({ env });
-  if (left.length) throw new Error(`monkey: agent CLIs still reachable: ${left.map(agent => agent.path).join(", ")}`);
-  return { env, oracle };
-}
-
-// Dialogs answer cancel, shell, trash and relaunch calls do nothing, remote requests fail;
-// uncaught main errors and gone renderers are recorded for the checks.
-async function stubMain(app) {
-  await app.evaluate(({ app, dialog, shell, session, net }) => {
-    const errors = globalThis.monkeyMainErrors = [];
-    const cancel = name => (...args) => {
-      const options = args.find(arg => arg && typeof arg === "object" && !arg.webContents) ?? {};
-      if (name.startsWith("showMessageBox")) {
-        const response = options.cancelId ?? Math.max(0, (options.buttons?.length ?? 1) - 1);
-        return name.endsWith("Sync") ? response : Promise.resolve({ response, checkboxChecked: false });
-      }
-      return name.endsWith("Sync") ? undefined : Promise.resolve({ canceled: true, filePaths: [], filePath: undefined });
-    };
-    for (const name of ["showOpenDialog", "showOpenDialogSync", "showSaveDialog", "showSaveDialogSync", "showMessageBox", "showMessageBoxSync"]) dialog[name] = cancel(name);
-    dialog.showErrorBox = (title, content) => { errors.push(`showErrorBox: ${title}: ${content}`); };
-    shell.openExternal = async () => {}; shell.openPath = async () => ""; shell.showItemInFolder = () => {}; shell.trashItem = async () => {};
-    app.relaunch = () => {};
-    process.on("uncaughtException", error => errors.push(`main uncaughtException: ${error?.stack ?? error}`));
-    process.on("unhandledRejection", error => errors.push(`main unhandledRejection: ${error?.stack ?? error}`));
-    app.on("render-process-gone", (_, __, details) => errors.push(`render-process-gone: ${details.reason}`));
-    app.on("child-process-gone", (_, details) => { if (details.type === "GPU" && details.reason !== "clean-exit") errors.push(`gpu-process-gone: ${details.reason}`); });
-    const local = url => !/^(https?|wss?):/.test(url) || /^(https?|wss?):\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(url);
-    const guard = fetch => (input, init) => local(String(input?.url ?? input)) ? fetch(input, init) : Promise.reject(new TypeError("monkey: network blocked"));
-    globalThis.fetch = guard(globalThis.fetch.bind(globalThis)); net.fetch = guard(net.fetch.bind(net));
-    session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (details, callback) => callback({ cancel: !local(details.url) }));
-  });
-}
 
 // Visible, hit-testable controls; quitting, closing or printing ones are left to the lifecycle and export suites.
 const SKIP = /^(quit|close window|new window|print|exit|退出|关闭窗口|新建窗口|打印)/i;
@@ -358,14 +291,7 @@ async function trial(mode, value) {
     ...(process.env.OMARKIE_NO_SANDBOX === "1" ? ["--no-sandbox"] : [])];
   const app = await electron.launch({ ...(packaged ? { executablePath: packaged } : {}), args, env, timeout: 60_000 });
   const problems = [], log = [];
-  const watch = page => {
-    page.on("pageerror", error => problems.push(`renderer uncaught: ${error.stack ?? error.message}`));
-    // A request the monkey's own network block cancels logs this; it is the stub, not the app.
-    page.on("console", message => { if (message.type() === "error" && !message.text().includes("ERR_BLOCKED_BY_CLIENT")) problems.push(`console.error: ${message.text()}`); });
-    page.on("crash", () => problems.push("renderer crashed"));
-    page.on("dialog", dialog => dialog.dismiss().catch(() => {}));
-  };
-  app.on("window", watch);
+  app.on("window", page => watch(page, problems));
   let closing = false, page;
   const checks = async () => {
     const { stale, blank } = await within(page.evaluate(busyCheck, busyCap), 15_000, "the renderer");
@@ -384,7 +310,7 @@ async function trial(mode, value) {
   };
   try {
     page = await app.firstWindow();
-    watch(page);
+    watch(page, problems);
     page.on("close", () => { if (!closing) problems.push("main window closed"); });
     await stubMain(app);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
