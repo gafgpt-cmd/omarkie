@@ -28,6 +28,13 @@ export function submitKept(key: string) {
   write();
 }
 
+/** Closing a graded answer: handed in and not edited since, it is not offered again. */
+export function forgetSubmitted(key: string) {
+  if (!submitted.delete(key)) return;
+  entries().delete(key);
+  listeners.forEach(listener => listener());
+}
+
 /** A note's first save or rename: its text follows it, and never replaces what the destination already holds. */
 export function moveKept(from: string, to: string) {
   let moved = false;

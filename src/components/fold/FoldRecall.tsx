@@ -4,7 +4,7 @@ import { Mic, Square } from "lucide-react";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { speechText } from "../../editor/markdown";
 import { t } from "../../i18n";
-import { submitKept, useKept } from "../../kept-drafts";
+import { forgetSubmitted, submitKept, useKept } from "../../kept-drafts";
 import type { LiveTutor } from "../tutor-live";
 import type { FoldStudyCard } from "./estudio-study";
 import { FoldTeachBack } from "./FoldTeachBack";
@@ -60,6 +60,10 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
       modal.close();
     };
   }, []);
+  useLayoutEffect(() => () => {
+    forgetSubmitted(`${memory}\nfold:recall`);
+    forgetSubmitted(`${memory}\nfold:teach`);
+  }, [memory]);
   useLayoutEffect(() => {
     if (!teachBack && !quick) (done ? finished.current : result ? feedback.current : input.current)?.focus({ preventScroll: true });
   }, [stage, index, result, done, teachBack, quick]);
