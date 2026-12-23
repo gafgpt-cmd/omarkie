@@ -129,7 +129,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     let record = current.current.documents.find((record) => record.id === id);
     if (!record) return;
     if (!prepareEditor.current()) { if (!automatic) setMessage(t("请先完成当前输入法组合输入，再保存。")); return; }
-    if (record.conflict && !force && !saveAs) { if (!automatic) setMessage(t("磁盘文件已改变，请选择重新载入、另存副本或确认覆盖。")); return; }
+    if (record.conflict && !force && !saveAs) { if (!automatic) setMessage(host.resolveConflict ? t("The file on disk has changed. Choose Compare versions or Save a Copy.") : t("磁盘文件已改变，请选择重新载入、另存副本或确认覆盖。")); return; }
     if (
       automatic &&
       (!record.path || record.conflict || inFlight.current.has(id))
@@ -155,9 +155,9 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
           });
       })
       .catch((error) => {
-        if ((error as { code?: string }).code === "EXTERNAL_CHANGE")
-          update(id, { conflict: true });
-        else notify(error);
+        if ((error as { code?: string }).code !== "EXTERNAL_CHANGE") return notify(error);
+        update(id, { conflict: true });
+        if (saveAs) setMessage(t("Nothing was saved: that file changed outside Omarkie. Choose a different name."));
       })
       .finally(() => {
         inFlight.current.delete(id);

@@ -143,6 +143,17 @@ try {
   await saveCopy.click();
   await expect.poll(() => readFile(output, "utf8").catch(() => "")).toContain(one);
   await expect.poll(() => readFile(output, "utf8").catch(() => "")).toContain(three);
+  // The open note is never a destination; a file the save dialog agreed to replace is.
+  await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, file);
+  await saveCopy.click();
+  const refused = page.getByText("That file is an open note. Choose a different name.", { exact: true });
+  await expect(refused.first()).toBeVisible();
+  assert.equal(await readFile(file, "utf8"), documentText);
+  await writeFile(output, "older export");
+  await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, output);
+  await saveCopy.click();
+  await expect.poll(() => readFile(output, "utf8")).toContain(three);
+  await expect(refused).toHaveCount(0);
   await page.reload();
   await expect(sheets).toBeVisible();
   await expect(nested).toBeVisible();

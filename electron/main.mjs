@@ -245,6 +245,14 @@ function drainGlassWrites() {
   if (!window || window.isDestroyed() || !glassRuntime.service) return Promise.resolve();
   return glassDrains.drain(window.webContents);
 }
+// An export never replaces an open note, by whatever path the dialog reached it.
+async function exportTarget(file) {
+  const real = value => realpath(value).catch(() => path.resolve(value));
+  const chosen = await real(file);
+  for (const record of store.records.values())
+    if (record.path && chosen === await real(record.path)) throw new Error(t("That file is an open note. Choose a different name."));
+  return file;
+}
 let operationQueue = Promise.resolve();
 async function fileOperationNow(operation) {
   let prepared = false;
@@ -852,7 +860,7 @@ const handlers = {
       const pdf = request.action === "print", ext = pdf ? "pdf" : "png";
       const result = await dialog.showSaveDialog(window, { title: t(pdf ? "Print board" : "Export PNG"), defaultPath: `${String(request.name ?? "board").replace(/\.canvas$/i, "").replace(/[/\\:*?"<>|]+/g, " ") || "board"}.${ext}`, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
       if (result.canceled || !result.filePath) return null;
-      await atomicWrite(result.filePath, pdf ? await screenPdf(image) : image.toPNG());
+      await atomicWrite(await exportTarget(result.filePath), pdf ? await screenPdf(image) : image.toPNG());
       return { file: result.filePath };
     }
     return (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, await canvasHome());
@@ -998,7 +1006,7 @@ const handlers = {
     if (action === "export") {
       await syncDeck();
       const result = await dialog.showSaveDialog(window, { title: t("Export to Anki"), defaultPath: "Omarkie.apkg", filters });
-      return result.canceled ? null : exportAnki(service, result.filePath);
+      return result.canceled ? null : exportAnki(service, await exportTarget(result.filePath));
     }
     if (action !== "import") throw new Error(t("来源无效。"));
     const result = await dialog.showOpenDialog(window, { title: t("Import from Anki"), properties: ["openFile"], filters });
@@ -1018,7 +1026,8 @@ const handlers = {
     const entries = await readingStore(store, id, { action: "list", scope: "vault", types: ["note", "card", "scrap"], studyNotes: true });
     const result = await dialog.showSaveDialog(window, { defaultPath: t("阅读笔记.md"), filters: [{ name: "Markdown", extensions: ["md"] }] });
     if (result.canceled) return false;
-    try { await writeFile(result.filePath, readingMarkdown(entries), { encoding: "utf8", flag: "wx", mode: 0o600 }); }
+    const file = await exportTarget(result.filePath);
+    try { await atomicWrite(file, readingMarkdown(entries)); }
     catch { throw new Error(t("无法导出。请选择新的文件名。")); }
     return true;
   },
@@ -1070,6 +1079,7 @@ const handlers = {
     const result = await dialog.showSaveDialog(window, project ? { defaultPath, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] } : { defaultPath });
     if (result.canceled) return null;
     const destination = project ? await (await documentWorkflows()).projectDestination(project, result.filePath, ext) : result.filePath;
+    await exportTarget(destination);
     return (await interchange()).convertExport(profile, format, source, html, destination, options, async file => {
       const localPage = pathToFileURL(file).href;
       const preview = new BrowserWindow({ show: false, webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true, javascript: false, partition: "document-export-" + randomUUID() } });
@@ -1216,14 +1226,14 @@ const handlers = {
   html: async (_, name, html) => {
     const result = await dialog.showSaveDialog(window, { title: t("导出 HTML"), defaultPath: String(name).replace(/\.(?:md|markdown|mdown)$/i, "") + ".html", filters: [{ name: "HTML", extensions: ["html"] }] });
     if (result.canceled) return null;
-    await atomicWrite(result.filePath, String(html)); return result.filePath;
+    await atomicWrite(await exportTarget(result.filePath), String(html)); return result.filePath;
   },
   png: async (_, name, html, options = {}) => {
     if (typeof html !== "string" || html.length > 150 * 1024 * 1024) throw new Error(t("资源过大。"));
     const result = await dialog.showSaveDialog(window, { title: t("Export image"), defaultPath: String(name).replace(/\.(?:md|markdown|mdown)$/i, "") + ".png", filters: [{ name: "PNG", extensions: ["png"] }] });
     if (result.canceled) return null;
     const { captureImage, imageScale } = await import("./image-export.mjs");
-    await atomicWrite(result.filePath, await captureImage(html, imageScale(options?.scale), t("This note is too long for one image. Export PDF instead, or select fewer lines.")));
+    await atomicWrite(await exportTarget(result.filePath), await captureImage(html, imageScale(options?.scale), t("This note is too long for one image. Export PDF instead, or select fewer lines.")));
     return result.filePath;
   },
   confirmClose: async (_, name) => {
@@ -1236,7 +1246,8 @@ const handlers = {
     if (!record.path || saveAs) {
       const result = await dialog.showSaveDialog(window, {
         title: t("保存 Markdown 文件"),
-        defaultPath: record.path ?? record.name,
+        // The note's own name would only be refused when the file changed outside: offer a new one.
+        defaultPath: record.path ? path.join(path.dirname(record.path), t("{{name}} copy", { name: path.parse(record.path).name }) + path.extname(record.path)) : record.name,
         filters: [{ name: "Markdown", extensions: ["md"] }],
       });
       if (result.canceled) return null;
@@ -1316,7 +1327,7 @@ const handlers = {
       displayHeaderFooter: Boolean(options.header || options.footer),
       headerTemplate: band(options.header), footerTemplate: band(options.footer),
     });
-    await atomicWrite(result.filePath, data);
+    await atomicWrite(await exportTarget(result.filePath), data);
     return result.filePath;
   },
   link: async (_, url) => {

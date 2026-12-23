@@ -183,7 +183,7 @@ export class DocumentStore {
       .then(() => this.withWrites(async () => {
         const record = this.require(id);
         const expectedHash = options.expectedHash === undefined ? record.diskHash : options.expectedHash;
-        const file = destination ? path.resolve(destination) : record.path;
+        const file = destination ? await realpath(destination).catch(() => path.resolve(destination)) : record.path;
         if (!file) throw new Error(t("请先为草稿选择保存位置。"));
         if (record.path === file && !force) {
           let bytes;
