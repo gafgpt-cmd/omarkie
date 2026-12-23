@@ -27,7 +27,7 @@ import { TableHandles } from "./tableHandles.ts";
 import { applyBlockCommand } from "./blockCommands.ts";
 import type { BlockArguments } from "./blockCommands.ts";
 
-import { highlightCode, loadHighlighting, markdownOptionsVersion } from "./markdown.ts";
+import { highlightCode, loadHighlighting, markdownOptionsVersion, renderMarkdown } from "./markdown.ts";
 import { imeKey } from "./composition.ts";
 import { smartPunctuateElement, type SmartStyle } from "./smartPunctuation.ts";
 import { t } from "../i18n.ts";
@@ -1686,8 +1686,8 @@ export class RichEditor {
       : Array.from({ length: rows + 1 }, (_, index) => `| ${Array.from({ length: columns }, (_, column) => table.rows[index]?.[column] ?? blank(index)).join(" | ")} |`);
     return this.tableCommit(table, output, (row, column) => [row, column]);
   }
-  private unwrap(spans: { from: number; to: number; open: number; close: number }[]) {
-    const cuts = spans.flatMap(span => [[span.from, span.from + span.open], [span.to - span.close, span.to]])
+  private unwrap(spans: { from: number; to: number; open: number; close: number }[], escapes: number[][] = []) {
+    const cuts = spans.flatMap(span => [[span.from, span.from + span.open], [span.to - span.close, span.to]]).concat(escapes)
       .sort((a, b) => a[0] - b[0]).filter((cut, index, all) => !index || cut[0] >= all[index - 1][1]);
     let text = this.model.text;
     for (const [start, end] of cuts.toReversed()) text = text.slice(0, start) + text.slice(end);
@@ -1721,6 +1721,49 @@ export class RichEditor {
     const open = single(from - 1) ? from - 1 : single(from) ? from : -1, end = single(to) ? to + 1 : single(to - 1) ? to : -1;
     return open >= 0 && end > open + 1 && !text.slice(open + 1, end - 1).includes(marker) ? [{ from: open, to: end, open: 1, close: 1 }] : [];
   }
+  // The backslashes written before spaces and markers go away with the script they belong to.
+  private unscript(spans: { from: number; to: number; open: number; close: number }[]) {
+    this.unwrap(spans, spans.flatMap(span => [...this.model.text.slice(span.from, span.to).matchAll(/\\([\\ ^~])/g)]
+      .filter(match => match[1] !== "\\").map(match => [span.from + match.index, span.from + match.index + 1])));
+  }
+  // Superscript and subscript cannot hold other markup, so each stretch of plain text inside bold, links and lines is marked on its own.
+  private textRuns(leaf: Leaf, from: number, to: number) {
+    const element = this.root.querySelector(`[data-leaf="${leaf.id}"]`), source = this.model.text, runs: { from: number; to: number }[] = [];
+    for (const node of element ? this.textNodes(element) : []) {
+      if (node.parentElement?.closest('.md-meta,.md-object-source,.md-inline[data-mark="code"]')) continue;
+      for (let index = 0; index < node.data.length; index++) {
+        let start = this.point(node, index);
+        const end = this.point(node, index + 1);
+        if (start < from || end > to || /[^\S ]/.test(node.data[index])) continue;
+        if (start > from && source[start - 1] === "\\" && /[!-/:-@[-`{-~]/.test(source[start])) start--;
+        const last = runs.at(-1);
+        if (last && last.to === start) last.to = end; else runs.push({ from: start, to: end });
+      }
+    }
+    return runs.flatMap(run => {
+      while (run.from < run.to && source[run.from] === " ") run.from++;
+      while (run.to > run.from && source[run.to - 1] === " ") run.to--;
+      return run.from < run.to ? [run] : [];
+    });
+  }
+  // Spaces and the marker itself are escaped (Pandoc and our parser read them back). If the page would then read differently, nothing changes.
+  private script(marker: "^" | "~", runs: { from: number; to: number }[]) {
+    if (!runs.length) return;
+    const source = this.model.text, escape = new RegExp(`(\\\\.)|([ \\${marker}])`, "g");
+    let text = source, anchor = 0, head = 0, grown = 0;
+    for (const [index, run] of runs.entries()) {
+      const body = source.slice(run.from, run.to).replace(escape, (_, pair: string | undefined, bare: string) => pair ?? "\\" + bare);
+      const at = run.from + grown;
+      text = text.slice(0, at) + marker + body + marker + text.slice(run.to + grown);
+      if (!index) anchor = at + 1;
+      head = at + 1 + body.length;
+      grown += body.length + 2 - (run.to - run.from);
+    }
+    const start = source.lastIndexOf("\n", runs[0].from) + 1, next = source.indexOf("\n", runs.at(-1)!.to), end = next < 0 ? source.length : next;
+    const page = (markdown: string) => { const view = document.createElement("template"); view.innerHTML = renderMarkdown(markdown); return view.content.textContent; };
+    if (page(source.slice(start, end)) !== page(text.slice(start, end + grown))) return;
+    if (this.model.replace(0, source.length, text, "format", { anchor, head })) this.publish();
+  }
   wrap(before: string, after = "") {
     if (before === "<!-- " && this.uncomment()) return;
     if (this.fence?.view.hasFocus) return;
@@ -1734,8 +1777,9 @@ export class RichEditor {
       let edits = selectedLeaves.map(leaf => ({ from: Math.max(from, leaf.positions[0]), to: Math.min(to, leaf.positions.at(-1)!) })).filter(edit => edit.from < edit.to).sort((a,b) => a.from - b.from);
       if (marker) {
         const spans = edits.map(edit => this.scripts(marker, edit.from, edit.to));
-        if (spans.every(found => found.length)) return this.unwrap(spans.flat());
-        edits = edits.filter((_, index) => !spans[index].length);
+        if (spans.every(found => found.length)) return this.unscript(spans.flat());
+        return this.script(marker, selectedLeaves.flatMap(leaf => this.textRuns(leaf, from, to)).sort((a, b) => a.from - b.from)
+          .filter(run => !spans.flat().some(span => span.from < run.to && span.to > run.from)));
       }
       let text = this.model.text;
       for (const edit of edits.toReversed()) text = text.slice(0, edit.from) + before + text.slice(edit.from, edit.to) + after + text.slice(edit.to);
@@ -1754,7 +1798,12 @@ export class RichEditor {
     }
     if (marker) {
       const spans = this.scripts(marker, from, to);
-      if (spans.length) return this.unwrap(spans);
+      if (spans.length) return this.unscript(spans);
+      // One plain word keeps the straight path below.
+      if (from !== to && selectedLeaves.length === 1) {
+        const runs = this.textRuns(selectedLeaves[0], from, to);
+        if (runs.length !== 1 || runs[0].from !== from || runs[0].to !== to || /[\s^~]/.test(this.model.text.slice(from, to))) return this.script(marker, runs);
+      }
     }
     const mark = ({ "**": "strong", "*": "em", "~~": "s", "==": "mark", "`": "code", "<u>": "u", "~": "sub", "^": "sup" } as Record<string, string>)[before] || "";
     const inline = window
@@ -1882,6 +1931,12 @@ export class RichEditor {
         let open = first?.classList.contains("md-meta") ? first.textContent || "" : "", close = last?.classList.contains("md-meta") ? last.textContent || "" : "";
         if (["sub", "sup"].includes(inline.dataset.mark || "")) open = close = inline.dataset.mark === "sub" ? "~" : "^";
         if (!open || !close) continue;
+        if (["sub", "sup"].includes(inline.dataset.mark || "")) {
+          const start = leaf.positions[Number(inline.dataset.inlineFrom)];
+          // Their escaped spaces lose the backslash with the markers.
+          for (const match of this.model.text.slice(start, leaf.positions[Number(inline.dataset.inlineTo)]).matchAll(/\\ /g))
+            formats.push({ from: start + match.index, to: start + match.index + 2, open: "\\", close: "" });
+        }
         formats.push({ from: leaf.positions[Number(inline.dataset.inlineFrom)], to: leaf.positions[Number(inline.dataset.inlineTo)], open, close });
       }
     }
