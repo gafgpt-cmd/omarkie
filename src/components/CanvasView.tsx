@@ -1,5 +1,5 @@
 import { RenderedHtml } from "./RenderedHtml";
-import { createContext, lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
+import { createContext, lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import {
   Background, BaseEdge, ConnectionMode, Controls, Handle, MarkerType, MiniMap, NodeResizer, Panel, Position, ReactFlow, ReactFlowProvider,
   useReactFlow,
@@ -224,14 +224,9 @@ function Editor({ id, value, field, multiline }: { id: string; value: string; fi
 
 const inert = (event: ReactMouseEvent) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); };
 
-// A picture is named from the note's own folder, or from the notes folder.
-async function notePicture(source: string, note: string | undefined) {
-  for (const base of [note?.split("/").slice(0, -1) ?? [], []]) {
-    const parts = [...base];
-    for (const part of source.split("/")) if (part === "..") parts.pop(); else if (part && part !== ".") parts.push(part);
-    const reply = await host.canvas!({ action: "picture", file: parts.join("/") }).catch(() => undefined);
-    if (reply?.url) return reply.url;
-  }
+// The host finds a picture named in note text the way the editor does.
+async function notePicture(reference: string, note: string | undefined) {
+  return (await host.canvas!({ action: "embed", reference, note }).catch(() => undefined))?.url;
 }
 
 function Markdown({ text, note, study }: { text: string; note?: string; study?: boolean }) {
@@ -998,16 +993,42 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, sho
     } catch (failure) { setNotice(errorText(failure)); }
   }, [place, where]);
 
+  // Dropped files become cards at the drop point, as one step to undo. The host checks all of them first.
+  const dropCards = useCallback((files: File[], paths: string[], at: { x: number; y: number }) => {
+    const before = inking.current;
+    inking.current = (async () => {
+      await before;
+      try {
+        const reply = await host.canvasDrop!({ ...where, board: metaRef.current.file, paths }, files);
+        const columns = Math.ceil(Math.sqrt(reply.files.length)), added: string[] = [];
+        commit(current => reply.files.reduce((board, { file, picture }, index) => {
+          const id = newCanvasId(canvasIds(board));
+          added.push(id);
+          return addNode(board, { id, type: "file", file, ...(picture ? { [kindKey]: "photo" } : {}),
+            x: snapToGrid(at.x - 130 + (index % columns) * 340), y: snapToGrid(at.y - 130 + Math.floor(index / columns) * 300),
+            width: picture ? 260 : 320, height: picture ? 260 : 240 });
+        }, current));
+        selection.current = added;
+        setSelected(added);
+      } catch (failure) { setNotice(errorText(failure)); }
+    })();
+    boardsChanged();
+  }, [commit, where]);
+  const fileDrag = (event: ReactDragEvent) => event.dataTransfer.types.includes("Files") || event.dataTransfer.types.includes("application/x-omarkie-file");
+
   // A card whose note or picture is gone is pointed at the file the reader chooses.
   const relink = useCallback(async (id: string) => {
     const node = canvasNodes(historyRef.current.canvas).find(item => item.id === id);
     if (node?.type !== "file") return;
-    const isPicture = imageFile.test(String(node.file));
     try {
-      const picked = await host.canvas!(isPicture ? { action: "photo", ...where, board: metaRef.current.file } : { action: "relink" });
+      const picked = await host.canvas!({ action: "relink", ...where, board: metaRef.current.file });
       if (!picked) return;
-      commit(current => updateNode(current, id, { file: picked.file, subpath: undefined }));
-      if (isPicture) loadPictures([picked.file], true); else loadNotes([picked.file], true);
+      const picture = imageFile.test(picked.file);
+      // A drawing stays a drawing only on an SVG; any other picture is a photo, and a note has no picture kind.
+      const kind = picture ? { [kindKey]: cardKind(node) && /\.svg$/i.test(picked.file) ? node[kindKey] : "photo" }
+        : imageFile.test(String(node.file)) ? { [kindKey]: undefined } : {};
+      commit(current => updateNode(current, id, { file: picked.file, subpath: undefined, ...kind }));
+      if (picture) loadPictures([picked.file], true); else loadNotes([picked.file], true);
     } catch (failure) { setNotice(errorText(failure)); }
   }, [commit, loadNotes, loadPictures, where]);
 
@@ -1294,7 +1315,20 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, sho
       {held && <p className="board-warning" role="alert" data-board-held>{t("Your board changes are not saved yet. Close again to discard them.")}</p>}
       {notice && <p className="canvas-notice" role="status" onAnimationEnd={() => setNotice("")}>{notice}</p>}
       <Cards.Provider value={cards}>
-        <div className="board-canvas canvas-flow">
+        <div className="board-canvas canvas-flow"
+          onDragOver={event => {
+            if (!fileDrag(event)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.dataTransfer.dropEffect = readOnly || !host.canvasDrop ? "none" : "copy";
+          }}
+          onDrop={event => {
+            if (!fileDrag(event)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const tree = event.dataTransfer.getData("application/x-omarkie-file");
+            if (!readOnly && host.canvasDrop) dropCards([...event.dataTransfer.files], tree ? [tree] : [], flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+          }}>
           <ReactFlow<Card> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
             onNodeDragStart={onNodeDragStart} onNodeDragStop={onNodeDragStop} onSelectionDragStart={(event, dragged) => onNodeDragStart(event, dragged[0], dragged)}
             onSelectionDragStop={(event, dragged) => dragged[0] && onNodeDragStop(event, dragged[0], dragged)}

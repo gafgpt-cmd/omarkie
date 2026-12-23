@@ -5,5 +5,8 @@
   "Nothing to explode yet": "还没有可展开的内容",
   "Choose file": "选择文件",
   "Open file": "打开文件",
-  "Choose a file inside the notes folder.": "请选择笔记文件夹内的文件。"
+  "Choose a file inside the notes folder.": "请选择笔记文件夹内的文件。",
+  "Notes, PDFs and pictures": "笔记、PDF 和图片",
+  "A board takes notes, PDFs and pictures (PNG, JPEG, GIF, WebP, SVG).": "看板接受笔记、PDF 和图片（PNG、JPEG、GIF、WebP、SVG）。",
+  "Drop between 1 and 50 files at a time.": "一次可拖入 1 到 50 个文件。"
 }
