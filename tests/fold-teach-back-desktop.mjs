@@ -170,6 +170,17 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
     await memory.press("Enter");
     await toTeachBack();
     await expect(input).toHaveValue("half an explanation");
+    // A graded one is not kept against the reader: it stays while the dialog is open, then the box comes back empty.
+    await input.press("Enter");
+    await expect(heading).toBeVisible();
+    await button("Quick review").press("Enter");
+    await page.getByRole("dialog", exact(t("Quick review"))).getByRole("button", exact(t("Teach-back"))).press("Enter");
+    await expect(input).toHaveValue("half an explanation");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await memory.press("Enter");
+    await toTeachBack();
+    await expect(input).toHaveValue("");
     await page.keyboard.press("Escape");
     assert.equal(await readFile(file, "utf8"), source);
     assert.deepEqual(errors, []);

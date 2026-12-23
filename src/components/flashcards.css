@@ -13,6 +13,11 @@
 .flashcards .recall-card small { color: var(--muted); }
 .flashcards .recall-back { border-block-start: 1px solid var(--border); padding-block-start: 12px; }
 .flashcards .dialog-actions { flex-wrap: wrap; }
+/* The panel is narrow: tighter buttons, and each "?" wraps together with its own button. */
+.flashcards .flashcard-actions { gap: 6px; margin-top: 12px; }
+.flashcards .flashcard-actions button:where(:not(.help-button)) { padding: 6px 10px; }
+.flashcards .flashcard-actions span { display: flex; align-items: center; gap: 4px; }
+.flashcards .flashcard-actions > *, .flashcards .flashcard-actions span button:where(:not(.help-button)) { flex: 1 1 auto; }
 .flashcards .recall-grades { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
 .flashcards .recall-grades button { text-align: start; }
 /* The box grows with its text, so a long question never clips behind a second scrollbar. */

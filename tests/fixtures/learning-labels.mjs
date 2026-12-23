@@ -22,6 +22,7 @@ export const learningLabels = {
   "答案": ["Answer","Respuesta","Resposta","Răspuns","答案"],
   "保存选中卡片": ["Save selected cards","Guardar tarjetas seleccionadas","Desa les targetes seleccionades","Salvează fișele selectate","保存选中卡片"],
   "考考我": ["Test me","Ponte a prueba","Posa’t a prova","Testează-mă","考考我"],
+  "取消": ["Cancel","Cancelar","Cancel·lar","Renunță","取消"],
   "资料库没有到期的新卡或复习卡。": ["No new or due cards in this vault.","No hay tarjetas nuevas ni pendientes en esta biblioteca.","No hi ha targetes noves ni pendents en aquesta biblioteca.","Nu există fișe noi sau de recapitulat în această bibliotecă.","资料库没有到期的新卡或复习卡。"],
   "Payload model": ["AI summary model","Modelo del resumen IA","Model del resum IA","Modelul Rezumat AI","精要模型"],
   "Off (natural size)": ["Off (natural size)","Desactivado (tamaño natural)","Desactivat (mida natural)","Dezactivat (dimensiune naturală)","关闭（原始尺寸）"],

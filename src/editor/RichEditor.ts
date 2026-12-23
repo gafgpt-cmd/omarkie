@@ -1760,7 +1760,7 @@ export class RichEditor {
       grown += body.length + 2 - (run.to - run.from);
     }
     const start = source.lastIndexOf("\n", runs[0].from) + 1, next = source.indexOf("\n", runs.at(-1)!.to), end = next < 0 ? source.length : next;
-    const page = (markdown: string) => { const view = document.createElement("template"); view.innerHTML = renderMarkdown(markdown); return view.content.textContent; };
+    const page = (markdown: string) => new DOMParser().parseFromString(renderMarkdown(markdown), "text/html").body.textContent;
     if (page(source.slice(start, end)) !== page(text.slice(start, end + grown))) return;
     if (this.model.replace(0, source.length, text, "format", { anchor, head })) this.publish();
   }

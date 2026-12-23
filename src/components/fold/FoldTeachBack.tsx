@@ -3,7 +3,7 @@ import { Mic, Square } from "lucide-react";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { speechText } from "../../editor/markdown";
 import { t } from "../../i18n";
-import { useKept } from "../../kept-drafts";
+import { submitKept, useKept } from "../../kept-drafts";
 import { teachBackSections, type TeachBackGrade } from "./recall";
 import { stopLabel } from "./stops";
 import { useFoldDictation } from "./useFoldDictation";
@@ -39,7 +39,7 @@ export function FoldTeachBack({ memory, ladder, title }: { memory: string; ladde
       setChecking(false);
       return true;
     };
-    job.onmessage = ({ data }: MessageEvent<TeachBackGrade>) => { if (finish()) setResult(data); };
+    job.onmessage = ({ data }: MessageEvent<TeachBackGrade>) => { if (finish()) { setResult(data); submitKept(`${memory}\nfold:teach`); } };
     job.onerror = () => { if (finish()) { setError(t("Tutor could not check this explanation. Try again.")); input.current?.focus(); } };
     job.postMessage({ reference: section.facts, answer: answer.trim() });
   }

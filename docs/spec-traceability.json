@@ -33427,7 +33427,7 @@
       ],
       "checks": [
         "gate(end <= ANCHOR_SHIFT, `${name} ${subject}: no line held its place: the steadiest (source line ${run.before[at].line}) moved ${end.toFixed(2)}px; the page grew by ${run.after - run.height}px (line: y before→after, px: ${places})`)",
-        "gate(during <= ANCHOR_SHIFT, `${name} ${subject}: the reading line (source line ${run.before[at].line}) was ${during.toFixed(2)}px off its place in the worst frame of the glide`)",
+        "gate(during <= ANCHOR_SHIFT, `${name} ${subject}: the reading line (source line ${run.before[at].line}) was ${during.toFixed(2)}px off its place in the worst frame of the glide (px off, frame by frame: ${run.frames.map(off).join(\" \")}; after each paint: ${run.shown.map(off).join(\" \")})`)",
         "gate(app50.length > 0 && Math.max(...app50) <= COMMIT_BUDGET, `${name} ${fx.id}: the app's commit measure peaked at ${Math.max(0, ...app50).toFixed(1)}ms over ${app50.length} commits`)"
       ]
     },
@@ -36063,7 +36063,7 @@
       "file": "tests/fold-patient-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "expect(care).toHaveValue(scheme === \"light\" ? fixture.care : fixture.edit)",
+        "expect(care).toHaveValue(fixture.care)",
         "expect(sheet).toContainText(fixture.edit)",
         "expect(sheet).toContainText(fixture.warning)",
         "expect(sheet).not.toContainText(\"INTERNAL TEST RECORD\")",

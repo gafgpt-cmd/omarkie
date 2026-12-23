@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import axe from "axe-core";
 import { expect } from "playwright/test";
 import { readWork, watchWork } from "./frame-cadence.mjs";
-import { fold, launch, learning, openFold, resize, theme } from "./fold-desktop.mjs";
-import { closeElectron } from "./desktop-window.mjs";
+import { desktopElectron as electron } from "./desktop-launch.mjs";
+import { fold, foldReady, launch, learning, openFold, resize, rich, theme } from "./fold-desktop.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { createTranslator } from "../shared/i18n.mjs";
 
 const output = process.env.OMARKIE_QA_DIR ?? await mkdtemp(path.join(os.tmpdir(), "omarkie-patient-fold-"));
 await mkdir(output, { recursive: true });
@@ -51,7 +53,8 @@ for (const [language, fixture] of Object.entries(cases)) {
       const top = (await modal.boundingBox()).y;
       const care = modal.getByRole("textbox", { name: t("Home care"), exact: true });
       // The second pass reopens what the first one typed: closing the handout keeps it.
-      await expect(care).toHaveValue(scheme === "light" ? fixture.care : fixture.edit);
+      if (scheme === "light") await expect(care).toHaveValue(fixture.care);
+      else await expect(care).toHaveValue(fixture.edit);
       await checkWork(page, `${language} ${scheme} handout draft`);
       if (language === "en" && scheme === "dark") {
         await page.evaluate(axe.source);
@@ -97,7 +100,72 @@ for (const [language, fixture] of Object.entries(cases)) {
       await expect(actions).toBeFocused();
     }
     assert.equal(await readFile(path.join(folder, "visit.md"), "utf8"), fixture.text);
+    if (language === "en") {
+      // The note changes under a typed draft: keeping it overwrites nothing and says so; replacing still takes a press.
+      const care = modal.getByRole("textbox", { name: t("Home care"), exact: true });
+      const keep = modal.getByRole("button", { name: t("Keep my draft"), exact: true });
+      await resize(app, page, 1440);
+      await page.locator(".fold-document").focus();
+      await page.keyboard.press("ControlOrMeta+Shift+H");
+      await page.getByRole("button", { name: t("显示"), exact: true }).click();
+      await page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true }).click();
+      await expect(rich(page)).toHaveAttribute("contenteditable", "true");
+      await rich(page).locator("p").filter({ hasText: "Utilize the written care plan" }).click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" Bring it with you.");
+      await expect(rich(page)).toContainText("Bring it with you.");
+      await learning(page, t);
+      if (!await fold(page, t).isVisible()) await openFold(page, t);
+      await foldReady(page);
+      await page.locator(".fold-document").focus();
+      await page.keyboard.press("p");
+      await expect(keep).toBeVisible();
+      await keep.click();
+      await expect(care).toHaveValue(fixture.edit);
+      await expect(modal.getByRole("status")).toHaveText(t("The note changed after this draft was written. Check it against the original."));
+      await modal.getByRole("button", { name: t("Replace draft from note"), exact: true }).click();
+      await expect(care).toHaveValue(/Bring it with you/);
+    }
     assert.deepEqual(errors, []);
   } finally { await closeElectron(app); }
+}
+// A note never saved: what is typed about it survives a killed app and follows it through its first save.
+{
+  const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-patient-fresh-")), target = path.join(home, "new.md"), t = createTranslator("en");
+  await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: "fresh", documents: [{ id: "fresh", name: "Untitled.md", content: cases.en.text, savedContent: "", lineEnding: "\n" }] }));
+  const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en" });
+  delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
+  let app, page, care;
+  const start = async () => {
+    app = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
+    page = await app.firstWindow();
+    await resize(app, page, 1440);
+    await expect(rich(page)).toBeVisible();
+    care = page.getByRole("dialog", { name: t("Patient handout"), exact: true }).getByRole("textbox", { name: t("Home care"), exact: true });
+    await learning(page, t);
+  };
+  const handout = async () => {
+    if (!await fold(page, t).isVisible()) await openFold(page, t);
+    await foldReady(page);
+    await page.locator(".fold-document").focus();
+    await page.keyboard.press("p");
+  };
+  try {
+    await start();
+    await handout();
+    await care.fill("Typed before any save.");
+    await expect.poll(() => readFile(path.join(home, "kept-drafts.json"), "utf8").catch(() => "")).toContain("Typed before any save.");
+    const exited = new Promise(resolve => app.process().once("exit", resolve));
+    app.process().kill("SIGKILL"); await exited;
+    await start();
+    await handout();
+    await expect(care).toHaveValue("Typed before any save.");
+    await page.keyboard.press("Escape");
+    await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, target);
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect.poll(() => readFile(target, "utf8").catch(() => "")).toContain("Home care");
+    await handout();
+    await expect(care).toHaveValue("Typed before any save.");
+  } finally { await closeElectron(app).catch(() => {}); }
 }
 console.log("PASS: EN/ES keyboard draft, review gate, printable HTML export, note unchanged, light/dark screenshots.");

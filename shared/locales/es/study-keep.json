@@ -15,5 +15,6 @@
   "{{count}} cards · {{days}}d_one": "{{count}} tarjeta · {{days}} d",
   "{{count}} cards · {{days}}d_many": "{{count}} de tarjetas · {{days}} d",
   "{{count}} cards · {{days}}d_other": "{{count}} tarjetas · {{days}} d",
-  "Open Review": "Abrir Repaso"
+  "Open Review": "Abrir Repaso",
+  "A note holds at most {{limit}} cards; this one has {{total}}. Untick or delete some first.": "Una nota admite como máximo {{limit}} tarjetas; esta tiene {{total}}. Desmarca o borra algunas primero."
 }

@@ -304,10 +304,10 @@ export type DesktopBridge = { [Name in keyof Omit<Host, "native" | HostListener>
   reloadWindow?(): void;
   loadPluginPreferences(): string | null;
   savePluginPreferences(value: string): void;
-  loadScratchDrafts?(): string | null;
-  saveScratchDrafts?(value: string): void;
   loadSettings?(): string | null;
   saveSettings?(value: string): void;
+  loadKept?(): string | null;
+  saveKept?(value: string): void;
 };
 declare global {
   interface Window {
