@@ -614,6 +614,7 @@ await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, settle, vau
   await mkdir(path.join(vault, "Media", "attachments"), { recursive: true });
   await writeFile(path.join(vault, "Media", "attachments", "far.gif"), gif);
   await writeFile(path.join(outside, "scan.gif"), gif);
+  await writeFile(path.join(outside, "found.gif"), gif);
   await writeFile(path.join(outside, "table.csv"), "a,b\n");
   await writeFile(path.join(vault, "Otra.md"), "# Otra\n\nDropped text.\n");
   await writeFile(path.join(vault, "guia.pdf"), "%PDF-1.4\n%%EOF\n");
@@ -621,7 +622,8 @@ await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, settle, vau
   const old = (id, key, text, y) => ({ id, type: "text", text, x: 0, y, width: 200, height: 80, color: "3", "x-omarkie-explode": key,
     [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "Dose", line: 1 } });
   const before = [old("ink-card", "a:i", "ink", 0), old("dose-card", "a:c", "Dose", 120),
-    { id: "far", type: "text", x: 0, y: 240, width: 200, height: 120, text: "![far](far.gif)", [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "far", line: 1 } }];
+    { id: "far", type: "text", x: 0, y: 240, width: 200, height: 120, text: "![far](far.gif)", [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "far", line: 1 } },
+    { id: "gone", type: "file", x: 320, y: 0, width: 300, height: 200, file: "Gone.md" }];
   await writeFile(boardPath, JSON.stringify({ nodes: before, edges: [] }));
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await pickMapa();
@@ -636,6 +638,12 @@ await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, settle, vau
   await settle();
   const moved = (await cards()).find(item => item.id === "dose-card");
   assert.deepEqual(await cards(), before.map(item => item.id === "dose-card" ? { ...item, x: moved.x } : item), "moving an old card changes its place and nothing else");
+
+  // A card whose file is gone takes a picture as readily as a note.
+  await app.evaluate(({ dialog: native }, picked) => { native.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] }); }, path.join(outside, "found.gif"));
+  await node("gone").getByRole("button", { name: L("Choose file"), exact: true }).click();
+  await expect.poll(async () => (await cards()).find(item => item.id === "gone")["x-omarkie-kind"]).toBe("photo");
+  await expect.poll(() => node("gone").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
 
   // A real file from the computer reaches the page only through a file input; its drop is then replayed on the board.
   await page.evaluate(() => { const input = Object.assign(document.createElement("input"), { type: "file", multiple: true, id: "drop-source" }); input.style.display = "none"; document.body.append(input); });
@@ -666,12 +674,5 @@ await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, settle, vau
   await expect.poll(async () => (await cards()).length).toBe(count);
   await dialog.getByRole("button", { name: L("Redo"), exact: true }).click();
   await expect.poll(async () => (await cards()).length).toBe(count + 3);
-
-  // A card whose file is gone takes a picture as readily as a note.
-  await writeFile(boardPath, JSON.stringify({ nodes: [{ id: "gone", type: "file", x: 0, y: 0, width: 300, height: 200, file: "Gone.md" }], edges: [] }));
-  await app.evaluate(({ dialog: native }, picked) => { native.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] }); }, path.join(outside, "scan.gif"));
-  await node("gone").getByRole("button", { name: L("Choose file"), exact: true }).click();
-  await expect.poll(async () => (await cards())[0]?.["x-omarkie-kind"]).toBe("photo");
-  await expect.poll(() => node("gone").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
 });
 console.log("PASS: canvas boards and Papercut clips stayed local in EN and ES");

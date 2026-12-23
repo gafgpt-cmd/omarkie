@@ -56,7 +56,7 @@ async function focusOn(page, id) {
   await landed(page);
 }
 
-const { app, page, errors, t, folder } = await launch("en", { "ward.md": `${ward}\n\nSee [reference](#explode-focus-target) and [[ward]] for context, then [pitfalls](#pitfalls) or [web](https://example.invalid/guide).\n\nRenal note[^1].\n\n[^1]: Check renal function daily.\n` });
+const { app, page, errors, t, folder } = await launch("en", { "ward.md": `${ward}\n\nSee [reference](#explode-focus-target) and [[handover]] for context, then [pitfalls](#pitfalls) or [web](https://example.invalid/guide).\n\nRenal note[^1].\n\n[^1]: Check renal function daily.\n`, "handover.md": "# Night handover\n" });
 try {
   await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));
   await page.reload();
@@ -374,6 +374,8 @@ try {
   await home();
   await page.locator('.explode-part-body a[href^="omarkie-wiki:"]').first().click({ modifiers: ["Control"] });
   await expect(view(page)).toHaveCount(0);
+  await expect(rich(page)).toContainText("Night handover");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // An empty note says so.
   await page.keyboard.press("Control+n");
