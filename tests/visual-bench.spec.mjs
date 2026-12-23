@@ -449,7 +449,6 @@ test("estudio", async ({}, info) => twice(info, async () => {
     await expect(srs.locator("[data-srs-back]")).toBeVisible();
     await capture("srs-answer");
     await escape(page, "[data-srs-panel]");
-    await closeView(page, "study");
     await stop(page, "key", "3");
     await stop(page, "estudio", "6");
     await expect(table).toBeVisible();

@@ -332,6 +332,7 @@ test("GS20 first board card fits at natural size", async () => {
 });
 
 test("ES GS25 rail count uses the correct Spanish verb", async () => {
-    const text = (await open.innerText()).replace(/\s+/g, " ");
-    check(/\b2 vencen\b/.test(text), `GS-25: rail reads "${text}"`);
+    const text = await open.getAttribute("title");
+    check(/\b2 vencen\b/.test(text), `GS-25: Review reads "${text}"`);
+    await expect(open.locator(".study-due-count")).toHaveText("2");
 });
