@@ -78,12 +78,38 @@ try {
     const rects = line => { const range = document.createRange(); range.selectNodeContents(line); return [...range.getClientRects()]; };
     return { drawn: notes.filter(Boolean).length,
       notes: notes.flatMap((a, i) => notes.slice(i + 1).filter(b => a && b && meets(a, b))).length,
+      buttons: ids.filter((id, i) => {
+        const bar = document.querySelector(`[data-glass-draft="${id}"] .glass-draft-bar`)?.getBoundingClientRect();
+        return bar && notes.some((note, j) => j !== i && note && meets(bar, note));
+      }).length,
       text: notes.filter((a, i) => a && lines.filter(line => wide || line.textContent.includes(cites[i])).flatMap(rects).some(line => meets(a, line))).length };
   }, { ids, cites, wide });
   for (const [width, height] of [[1440, 900], [900, 900], [1440, 900]]) {
     await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height]);
-    await expect.poll(() => covered(width > 1000), { message: `draft notes at ${width}`, timeout: 15_000 }).toEqual({ drawn: ids.length, notes: 0, text: 0 });
+    await expect.poll(() => covered(width > 1000), { message: `draft notes at ${width}`, timeout: 15_000 }).toEqual({ drawn: ids.length, notes: 0, buttons: 0, text: 0 });
   }
+
+  // No draft frame or button runs off the page, with the left column and Tutor open or closed.
+  const clipped = () => page.evaluate(() => {
+    const layer = document.querySelector(".glass-layer").getBoundingClientRect();
+    return [...document.querySelectorAll(".glass-draft, .glass-draft-bar")].map(piece => piece.getBoundingClientRect())
+      .filter(box => box.width && (box.left < layer.left - 1 || box.right > Math.min(layer.right, innerWidth) + 1)).map(box => `${Math.round(box.left)}-${Math.round(box.right)}`);
+  });
+  const tutor = page.locator(".tutor-toggle");
+  const columnShown = () => page.evaluate(() => document.querySelector(".glass-layer").getBoundingClientRect().left > 100);
+  for (const tutorOpen of [false, true]) {
+    if ((await tutor.getAttribute("aria-expanded")) !== String(tutorOpen)) await tutor.click();
+    for (const column of [true, false]) for (const width of [900, 720]) {
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, 900]);
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+      await page.waitForTimeout(1200);
+      if ((await columnShown()) !== column) await page.keyboard.press("Control+Shift+L");
+      await expect.poll(columnShown, { message: `left column at ${width}` }).toBe(column);
+      await expect.poll(clipped, { message: `drafts at ${width}, column ${column}, tutor ${tutorOpen}`, timeout: 15_000 }).toEqual([]);
+    }
+  }
+  if ((await tutor.getAttribute("aria-expanded")) === "true") await tutor.click();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
 
   // One Undo takes the whole run back; the note on disk never changed.
   await page.locator("[data-glass-undo]").click();

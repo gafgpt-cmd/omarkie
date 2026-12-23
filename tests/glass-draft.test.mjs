@@ -101,7 +101,7 @@ test("draft notes are laid out clear of each other and of the text each one cite
       assert.ok(note.x >= 0 && note.x + note.w <= page, `${note.id} stays on a ${page} page`);
       assert.ok(!hits(note, note.cited), `${note.id} leaves its paragraph readable`);
       assert.ok(!hits(note, fixed), `${note.id} leaves a placed note alone`);
-      for (const other of placed) if (other !== note) assert.ok(!hits(note, other), `${note.id} and ${other.id} do not overlap`);
+      for (const other of placed) if (other !== note) assert.ok(!hits({ ...note, y: note.y - 26, h: note.h + 26 }, other), `${note.id} and its buttons leave ${other.id} clear`);
     }
   }
 });
