@@ -30,7 +30,6 @@
   "This repository has no origin remote. Add one in git, then try again.": "Depozitul nu are un remote origin. Adăugați-l în git și reîncercați.",
   "The repository remote is not HTTPS. Set an HTTPS remote in Sync settings.": "Adresa depozitului nu este HTTPS. Setați una HTTPS în setările de sincronizare.",
   "Files changed during sync. Local edits were kept; sync again to merge them.": "Fișiere modificate în timpul sincronizării. Modificările locale au fost păstrate; sincronizați din nou pentru îmbinare.",
-  "Remote advanced while pushing and a note conflicts. Resolve it in git, then sync again.": "Depozitul s-a schimbat în timpul trimiterii și o notă este în conflict. Rezolvați în git, apoi sincronizați din nou.",
   "A sync is already running for this vault.": "O sincronizare rulează deja pentru acest dosar.",
   "Check out a branch before syncing.": "Selectați o ramură înainte de sincronizare.",
   "Remote is empty.": "Depozitul la distanță este gol.",
@@ -62,7 +61,6 @@
   "Already up to date.": "Totul este deja la zi.",
   "Pulled remote changes.": "Modificările din depozit au fost descărcate.",
   "Pushed local changes.": "Modificările locale au fost trimise.",
-  "Conflicts need a person: resolve them in git, commit, then sync again.": "Conflictele necesită o persoană: rezolvați-le în git, faceți commit, apoi sincronizați din nou.",
   "Synced with Google Drive. Some notes changed on both sides; both versions are kept.": "Sincronizat cu Google Drive. Unele note s-au schimbat în ambele părți; ambele versiuni sunt păstrate.",
   "Sync failed.": "Sincronizarea a eșuat. Munca rămâne pe acest calculator.",
   "changed locally during sync": "modificat local în timpul sincronizării",
@@ -84,5 +82,16 @@
   "The bundle's glass folder is not readable.": "Dosarul Glass din pachet nu poate fi citit.",
   "The bundle's glass journal is not readable.": "Jurnalul Glass din pachet nu poate fi citit.",
   "Choose another name; an export never overwrites the note it copies.": "Alegeți alt nume; exportul nu suprascrie niciodată nota copiată.",
-  "The bundle note path is outside this vault.": "Calea notei din pachet este în afara acestui dosar."
+  "The bundle note path is outside this vault.": "Calea notei din pachet este în afara acestui dosar.",
+  "The remote changed while sending. Settle the files below, then sync again.": "Depozitul s-a schimbat în timpul trimiterii. Rezolvați fișierele de mai jos, apoi sincronizați din nou.",
+  "Some files changed on both devices. Settle each one below, then sync again.": "Unele fișiere s-au schimbat pe ambele dispozitive. Rezolvați-le pe rând mai jos, apoi sincronizați din nou.",
+  "Chosen. Choose Sync now to finish.": "Ales. Apăsați Sincronizează acum pentru a termina.",
+  "Changed on both devices. Compare the two versions and keep one.": "S-a schimbat pe ambele dispozitive. Comparați cele două versiuni și păstrați una.",
+  "Omarkie's folder settings differ between the two devices. Set the same remote and branch on both, then sync again.": "Setările Omarkie ale dosarului diferă între cele două dispozitive. Puneți același depozit și aceeași ramură pe ambele, apoi sincronizați din nou.",
+  "Changed on both devices and cannot be compared here. Copy the version you want over the other one, under the same name, so both devices match, then sync again.": "S-a schimbat pe ambele dispozitive și nu poate fi comparat aici. Copiați versiunea dorită peste cealaltă, cu același nume, ca ambele dispozitive să coincidă, apoi sincronizați din nou.",
+  "Deleted here, changed on the other device. Restore it from the Trash, then sync again.": "Șters aici, modificat pe celălalt dispozitiv. Restaurați-l din Coșul de gunoi, apoi sincronizați din nou.",
+  "Changed here, deleted on the other device. To keep it, rename it; to drop it, move it to the Trash. Then sync again.": "Modificat aici, șters pe celălalt dispozitiv. Pentru a-l păstra, redenumiți-l; pentru a renunța la el, mutați-l în Coșul de gunoi. Apoi sincronizați din nou.",
+  "Compare versions of {{name}}": "Compară versiunile pentru {{name}}",
+  "From the other device, {{when}}": "De pe celălalt dispozitiv, {{when}}",
+  "Save your changes first, then choose a version.": "Salvați mai întâi modificările, apoi alegeți o versiune."
 }

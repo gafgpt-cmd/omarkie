@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -100,4 +100,88 @@ test("an edit and a deletion made only on this machine survive when the remote b
   await a.sync.syncNow();
   assert.equal(await readFile(path.join(a.vault, "two.md"), "utf8"), "# Two\n\nonly on B\n");
   await assert.rejects(readFile(path.join(a.vault, "three.md")), { code: "ENOENT" });
+});
+
+// Two machines that edited the same files apart: A has pushed, B has not synced yet.
+async function diverged(t, names) {
+  const { machine, pushed } = await remote(t);
+  const a = await machine(Object.fromEntries(names.map(name => [name, "start\n"])));
+  await a.sync.syncNow();
+  const b = await machine();
+  await b.sync.syncNow();
+  for (const name of names) {
+    await writeFile(path.join(a.vault, name), `from A: ${name}\n`);
+    await writeFile(path.join(b.vault, name), `from B: ${name}\n`);
+  }
+  await a.sync.syncNow();
+  const copies = async () => (await readdir(b.vault)).filter(name => name.includes(".omarkie-conflict-")).sort();
+  const text = name => readFile(path.join(b.vault, name), "utf8");
+  return { a, b, pushed, copies, text };
+}
+
+test("notes changed on both machines are settled one after another without losing either side", async t => {
+  const { a, b, pushed, copies, text } = await diverged(t, ["keep.md", "take.md"]);
+  const first = await b.sync.syncNow();
+
+  assert.equal(first.state, "conflict");
+  assert.deepEqual(first.conflicts.map(item => item.path).sort(), ["keep.md", "take.md"]);
+  for (const { path: name, copy } of first.conflicts) {
+    assert.equal(await text(name), `from B: ${name}\n`);
+    assert.equal(await text(copy), `from A: ${name}\n`);
+  }
+  assert.equal((await b.sync.status()).changed, 0, "the waiting copies are not this machine's changes");
+  await b.sync.syncNow();
+  assert.equal((await copies()).length, 2, "an unsettled conflict reuses its copy");
+
+  const [keep, take] = ["keep.md", "take.md"].map(name => first.conflicts.find(item => item.path === name).copy);
+  // The compare dialog's "Keep this note": the copy leaves the folder.
+  await rename(path.join(b.vault, keep), path.join(b.vault, "..", "trashed-copy"));
+  assert.deepEqual((await b.sync.status()).last.conflicts.map(item => [item.path, item.settled]).sort(), [["keep.md", true], ["take.md", false]]);
+  const second = await b.sync.syncNow();
+  assert.deepEqual(second.conflicts.map(item => item.path), ["take.md"]);
+
+  // "Use other version": the copy takes the note's place.
+  await rename(path.join(b.vault, take), path.join(b.vault, "take.md"));
+  const third = await b.sync.syncNow();
+
+  assert.equal(third.state, "ok");
+  assert.equal(pushed("keep.md"), "from B: keep.md\n");
+  assert.equal(pushed("take.md"), "from A: take.md\n");
+  assert.equal(await text("keep.md"), "from B: keep.md\n");
+  assert.equal(await text("take.md"), "from A: take.md\n");
+  assert.throws(() => pushed(keep));
+  assert.equal((await b.sync.syncNow()).state, "ok");
+  assert.equal((await a.sync.syncNow()).state, "ok");
+  assert.equal(await readFile(path.join(a.vault, "keep.md"), "utf8"), "from B: keep.md\n");
+});
+
+test("a copy written just before a quit is reused, and a newer remote version asks again", async t => {
+  const { a, b, copies, text } = await diverged(t, ["note.md"]);
+  await b.sync.syncNow();
+  const [copy] = await copies();
+  // The app quit after writing the copy and before recording it.
+  await rm(path.join(b.vault, "..", "appdata-2", "sync-state"), { recursive: true });
+  await b.sync.syncNow();
+  assert.deepEqual(await copies(), [copy]);
+
+  await rename(path.join(b.vault, copy), path.join(b.vault, "..", "trashed-copy"));
+  await writeFile(path.join(a.vault, "note.md"), "from A again\n");
+  await a.sync.syncNow();
+  const result = await b.sync.syncNow();
+
+  assert.equal(result.state, "conflict");
+  assert.equal(await text("note.md"), "from B: note.md\n");
+  assert.equal(await text(result.conflicts[0].copy), "from A again\n");
+});
+
+test("files the compare dialog cannot open are reported without a copy", async t => {
+  const { b, copies, text } = await diverged(t, ["table.csv", ".hidden.md", "raw.md"]);
+  await writeFile(path.join(b.vault, "raw.md"), Buffer.from([0, 1, 2]));
+  const result = await b.sync.syncNow();
+
+  assert.equal(result.state, "conflict");
+  assert.equal(result.conflicts.length, 3);
+  assert.ok(result.conflicts.every(item => !item.copy));
+  assert.deepEqual(await copies(), []);
+  assert.equal(await text("table.csv"), "from B: table.csv\n");
 });

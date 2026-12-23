@@ -339,6 +339,12 @@ export default function App() {
   const conflictCopies = useMemo(() => active?.path && host.resolveConflict ? copiesOf(active.path, session.files) : [], [active?.path, session.files]);
   // Versions set aside by the conflict the user just settled are still listed in Compare, but raise no banner.
   const [ownCopies, setOwnCopies] = useState<string[]>(() => { try { const value = JSON.parse(getSetting("omarkie-own-copies") ?? "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
+  // Asked from the Sync dialog: the compare opens once the note is up and its new copy is listed.
+  const [compareSynced, setCompareSynced] = useState("");
+  if (compareSynced && active?.id === compareSynced && conflictCopies.some(copy => copy.copy.origin === "remote")) {
+    setCompareSynced("");
+    setCompare("copy");
+  }
   const activeCopy = active?.path && host.resolveConflict ? conflictCopy(active.name) : null;
   const activeBase = activeCopy && session.files.find(file => file.path === active!.path!.slice(0, -active!.name.length) + activeCopy.base);
   const readingSupported = !!window.desktop?.readingStore;
@@ -746,6 +752,15 @@ export default function App() {
     closeFold();
     jumpTo(record.id, line);
     if (focus) window.setTimeout(() => window.dispatchEvent(new CustomEvent("omarkie:glass-focus", { detail: { note: file, id: focus } })), 300);
+  }
+  async function openSyncConflict(relative: string) {
+    setSyncOpen(false);
+    await session.refresh();
+    const item = session.files.find(entry => entry.isDirectory !== "true" && entry.relative.replaceAll("\\", "/") === relative);
+    const record = item && await session.openToken(item.token);
+    if (!record) { session.setMessage(t("The file no longer exists.")); return; }
+    closeFold();
+    setCompareSynced(record.id);
   }
   function openFilesRail() {
     setShowFiles(true);
@@ -1717,7 +1732,7 @@ export default function App() {
       {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => { const record = await session.openToken(match.token); if (record) jumpTo(record.id, match.line); }} />}
       {dialog === "user-guide" && <Suspense fallback={null}><UserGuideDialog close={closeDialog} /></Suspense>}
       {dialog === "keyboard-modifiers" && <Suspense fallback={null}><KeyboardModifiersDialog close={closeDialog} /></Suspense>}
-      <Suspense fallback={null}>{syncOpen && (window.desktop ? <SyncDialog close={() => setSyncOpen(false)} notify={session.setMessage} />
+      <Suspense fallback={null}>{syncOpen && (window.desktop ? <SyncDialog close={() => setSyncOpen(false)} notify={session.setMessage} compare={relative => void openSyncConflict(relative)} />
         : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={conflictCopies} close={() => setCompare(null)}
         resolve={async request => {

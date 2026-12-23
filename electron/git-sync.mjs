@@ -3,12 +3,14 @@
 // isomorphic-git talks HTTP only; tokens come from the OS keychain and never enter files or results.
 
 import nodeFs from "node:fs";
-import { lstat, mkdir, readFile, readlink, rename, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, readlink, rename, unlink, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import git from "isomorphic-git";
 import httpAdapter from "isomorphic-git/http/node";
+import { conflictCopy, conflictName } from "../shared/sync-conflicts.mjs";
 import { detectFolderSync } from "./folder-sync.mjs";
+import { atomicWrite } from "./store.mjs";
 import { tokenError } from "./sync-token.mjs";
 
 const journalPath = /(^|\/)\.omarkie\/.+\.jsonl$/;
@@ -18,9 +20,25 @@ const machineLocal = /(^|\/)\.omarkie\/(?:writer|journal)\.lock$/;
 const settingsPath = ".omarkie/settings.json";
 const running = new Map();
 
+const noteFile = /\.(md|markdown|mdown)$/i;
+
+// The remote's version of a note, set beside it for the compare dialog. It waits there for a person, so it is never committed.
+function remoteCopy(filepath) {
+  const copy = conflictCopy(path.posix.basename(filepath));
+  return copy?.app === "omarkie" && copy.origin === "remote" ? copy : null;
+}
+
+// The compare dialog reads text notes the file list shows: no hidden folders, no binary content.
+function comparable(filepath, entries, contents) {
+  return noteFile.test(filepath) && !filepath.split("/").some(part => part.startsWith(".") || part === "node_modules")
+    && entries.every(entry => entry.mode !== 0o120000)
+    && contents.every(bytes => [0xfffe, 0xfeff].includes(bytes.length > 1 ? bytes.readUInt16BE(0) : 0) || !bytes.includes(0));
+}
+
 // [path, head, work, stage] rows worth committing: a lock from this machine never is.
 function changedRows(rows) {
-  return rows.filter(([filepath, head, work, stage]) => (head !== work || work !== stage) && !machineLocal.test(filepath));
+  return rows.filter(([filepath, head, work, stage]) => (head !== work || work !== stage) && !machineLocal.test(filepath)
+    && !(head === 0 && remoteCopy(filepath)));
 }
 
 // Vault identity is one id shared by every device and the sync block is per machine. Two devices
@@ -129,11 +147,41 @@ export class GitSync {
     }
   }
 
-  async #saveState(last) {
+  async #saveState(patch) {
     await mkdir(path.dirname(this.stateFile), { recursive: true });
     const temp = `${this.stateFile}.tmp-${process.pid}`;
-    await writeFile(temp, `${JSON.stringify({ last }, null, 2)}\n`, "utf8");
+    await writeFile(temp, `${JSON.stringify({ ...await this.#state(), ...patch }, null, 2)}\n`, "utf8");
     await rename(temp, this.stateFile);
+  }
+
+  async #exists(relative) {
+    return lstat(path.join(this.root, ...relative.split("/"))).then(() => true, error => {
+      if (["ENOENT", "ENOTDIR"].includes(error.code)) return false;
+      throw error;
+    });
+  }
+
+  // Written whole or not at all; one an interrupted run already left is used again.
+  async #holdCopy(filepath, bytes) {
+    const folder = path.posix.dirname(filepath), name = path.posix.basename(filepath);
+    const directory = path.join(this.root, ...folder.split("/"));
+    for (const entry of await readdir(directory).catch(() => [])) {
+      if (remoteCopy(entry)?.base === name && (await readFile(path.join(directory, entry))).equals(bytes)) return path.posix.join(folder, entry);
+    }
+    for (let offset = 0; ; offset++) {
+      const relative = path.posix.join(folder, conflictName(name, "remote", new Date(this.now().getTime() + offset * 1000)));
+      if (await this.#exists(relative)) continue;
+      await atomicWrite(path.join(this.root, ...relative.split("/")), bytes);
+      return relative;
+    }
+  }
+
+  // A conflict is settled once its copy left the folder through the compare dialog.
+  async #lastOutcome() {
+    const last = (await this.#state())?.last ?? null;
+    if (!last?.conflicts?.length) return last;
+    const conflicts = await Promise.all(last.conflicts.map(async item => item.copy ? { ...item, settled: !await this.#exists(item.copy) } : item));
+    return { ...last, conflicts };
   }
 
   async #repo() {
@@ -229,7 +277,7 @@ export class GitSync {
       hasToken: await this.tokens.hasToken(this.id),
       keychain: this.tokens.keychain(),
       changed,
-      last: await this.#state().then(value => value?.last ?? null),
+      last: await this.#lastOutcome(),
     };
   }
 
@@ -389,6 +437,8 @@ export class GitSync {
     const deletes = new Set();
     const conflicts = [];
     const journals = [];
+    const notes = [];
+    const pending = (await this.#state())?.pending ?? {};
     // Paths where this machine's side stands: the remote commit alone does not describe the result.
     let kept = 0;
     const paths = new Set([...base.keys(), ...local.keys(), ...remote.keys()]);
@@ -418,7 +468,7 @@ export class GitSync {
         try { localText = await readFile(path.join(this.root, ...filepath.split("/")), "utf8"); } catch { localText = null; }
         if (localText === null) localText = (await this.#readBlob(l.oid)).toString("utf8");
         const settings = settingsUnion(localText, (await this.#readBlob(r.oid)).toString("utf8"));
-        if (settings === null) { conflicts.push({ path: filepath, reason: "changed on both sides" }); continue; }
+        if (settings === null) { conflicts.push({ path: filepath, reason: "changed on both sides", kind: "settings" }); continue; }
         writes.set(filepath, Buffer.from(settings, "utf8"));
         continue;
       }
@@ -431,7 +481,20 @@ export class GitSync {
         journals.push(filepath);
         continue;
       }
-      conflicts.push({ path: filepath, reason: "changed on both sides" });
+      const theirs = await this.#readBlob(r.oid);
+      const conflict = { path: filepath, reason: "changed on both sides" };
+      conflicts.push(conflict);
+      if (!comparable(filepath, [l, r], [await this.#readBlob(l.oid), theirs])) continue;
+      // The person already chose against this exact remote version, so what this machine holds is the answer.
+      const held = pending[filepath];
+      if (held?.oid === r.oid && !await this.#exists(held.copy)) { conflicts.pop(); kept += 1; continue; }
+      notes.push({ conflict, oid: r.oid, bytes: theirs });
+    }
+    // The copy is on disk before it is recorded: a recorded copy that is missing counts as settled.
+    for (const { conflict, oid, bytes } of notes) {
+      conflict.copy = await this.#holdCopy(conflict.path, bytes);
+      pending[conflict.path] = { oid, copy: conflict.copy };
+      await this.#saveState({ pending });
     }
     if (conflicts.length) return { conflicts, writes: new Map(), deletes: new Set(), journals: [], kept: 0, merged: false };
     await this.#assertUnchanged([...deletes, ...writes.keys()], local);
@@ -509,7 +572,7 @@ export class GitSync {
       const remoteAhead = await git.isDescendent({ fs: this.fs ?? nodeFs, dir: this.root, oid: fetched.fetchHead, ancestor: local }).catch(() => false);
       const merged = await this.#mergeCommit(branch, local, fetched.fetchHead);
       if (merged.state === "conflict") {
-        const conflictError = syncError("SYNC_CONFLICT", "Remote advanced while pushing and a note conflicts. Resolve it in git, then sync again.");
+        const conflictError = syncError("SYNC_CONFLICT", "The remote changed while sending. Settle the files below, then sync again.");
         conflictError.conflicts = merged.conflicts;
         throw conflictError;
       }
@@ -597,7 +660,7 @@ export class GitSync {
           result = await this.#mergeCommit(branch, local, remoteOid);
           needsPush = result.state !== "conflict" && result.pushed;
           result.message = result.state === "conflict"
-            ? "Conflicts need a person: resolve them in git, commit, then sync again."
+            ? "Some files changed on both devices. Settle each one below, then sync again."
             : `${result.pulled} files merged${result.journals.length ? `, ${result.journals.length} journals unioned` : ""}.`;
         }
       }
@@ -616,7 +679,7 @@ export class GitSync {
       journals: result.journals?.length ?? 0,
       pushed: Boolean(result.pushed),
     };
-    await this.#saveState(last);
+    await this.#saveState(result.state === "ok" ? { last, pending: {} } : { last });
     return {
       state: result.state,
       message: result.message,
@@ -640,7 +703,7 @@ export class GitSync {
       journals: 0,
       pushed: false,
     };
-    await this.#saveState(last).catch(() => {});
+    await this.#saveState({ last }).catch(() => {});
     return last;
   }
 }

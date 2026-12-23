@@ -22,6 +22,7 @@ interface Row { text: string; number: number; changed: boolean }
 export function copyLabel(copy: ConflictCopy) {
   const when = new Date(copy.at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
   if (copy.app === "syncthing") return t("Syncthing, device {{device}}, {{when}}", { device: copy.origin || "?", when });
+  if (copy.origin === "remote") return t("From the other device, {{when}}", { when });
   if (copy.origin === "draft") return t("Draft kept by Omarkie, {{when}}", { when });
   if (copy.origin === "companion") return t("From the phone companion, {{when}}", { when });
   return t("Disk version kept by Omarkie, {{when}}", { when });
@@ -70,6 +71,8 @@ export default function VersionCompare({ record, mode, copies, close, resolve, n
   }
   const selected = copies.find(item => item.token === token);
   const dirty = record.content !== record.savedContent;
+  // Sync sends the file on disk, so an unsaved note cannot be the version chosen against the other device's.
+  const unsavedKeep = dirty && selected?.copy.origin === "remote";
   useEffect(() => {
     let live = true;
     const load = mode === "disk" ? host.check(record.id).then(change => {
@@ -104,7 +107,7 @@ export default function VersionCompare({ record, mode, copies, close, resolve, n
         <Pane label={theirs} detail={theirsDetail} rows={compared.theirs} />
       </div>}
       {error && <p className="version-error" role="alert">{error}</p>}
-      <p className="dialog-note">{mode === "disk" ? t("The version you do not keep is saved beside the note as a conflict copy.") : dirty ? t("Save your changes before using the other version.") : t("The version you do not keep goes to the Trash.")}</p>
+      <p className="dialog-note">{mode === "disk" ? t("The version you do not keep is saved beside the note as a conflict copy.") : unsavedKeep ? t("Save your changes first, then choose a version.") : dirty ? t("Save your changes before using the other version.") : t("The version you do not keep goes to the Trash.")}</p>
       <div className="dialog-actions">
         <button type="button" disabled={busy} onClick={close}>{t("取消")}</button>
         {mode === "disk" ? <>
@@ -115,7 +118,7 @@ export default function VersionCompare({ record, mode, copies, close, resolve, n
         </> : <>
           <button type="button" disabled={busy || !other || dirty || !!record.conflict} onClick={() => void choose({ action: "use-copy", token },
             () => t("Using the other version. The previous note is in the Trash."))}>{t("Use other version")}</button>
-          <button type="button" className="primary-button" disabled={busy || !other} onClick={() => void choose({ action: "drop-copy", token },
+          <button type="button" className="primary-button" disabled={busy || !other || unsavedKeep} onClick={() => void choose({ action: "drop-copy", token },
             () => t("Kept this note. The other version is in the Trash."))}>{t("Keep this note")}</button>
         </>}
       </div>

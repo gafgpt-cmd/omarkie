@@ -8,14 +8,26 @@ import { syncText } from "../syncText";
 import "./sync.css";
 
 interface Keychain { available: boolean; backend: string; secure: boolean }
-interface LastResult { state?: string; at?: string; message?: string; conflicts?: { path: string; reason: string }[]; pulled?: number; journals?: number; pushed?: boolean }
+interface Conflict { path: string; reason: string; kind?: string; copy?: string; settled?: boolean }
+interface LastResult { state?: string; at?: string; message?: string; conflicts?: Conflict[]; pulled?: number; journals?: number; pushed?: boolean }
 interface SyncStatus {
   repo: boolean; folderSync?: { app: string; source: string } | null; remote?: string | null; origin?: string | null;
   branch?: string | null; hasToken: boolean; keychain: Keychain; changed: number; last?: LastResult | null;
 }
-interface SyncResult { state: string; message?: string; pulled?: number; journals?: string[]; conflicts?: { path: string; reason: string }[]; pushed?: boolean; last?: LastResult }
+interface SyncResult { state: string; message?: string; pulled?: number; journals?: string[]; conflicts?: Conflict[]; pushed?: boolean; last?: LastResult }
 
-export default function SyncDialog({ close, notify }: { close(): void; notify(message: string): void }) {
+// What a person can do about each file, without git.
+function advice(item: Conflict) {
+  if (item.settled) return t("Chosen. Choose Sync now to finish.");
+  if (item.copy) return t("Changed on both devices. Compare the two versions and keep one.");
+  if (item.kind === "settings") return t("Omarkie's folder settings differ between the two devices. Set the same remote and branch on both, then sync again.");
+  if (item.reason === "changed on both sides") return t("Changed on both devices and cannot be compared here. Copy the version you want over the other one, under the same name, so both devices match, then sync again.");
+  if (item.reason === "deleted locally, changed remotely") return t("Deleted here, changed on the other device. Restore it from the Trash, then sync again.");
+  if (item.reason === "changed locally, deleted remotely") return t("Changed here, deleted on the other device. To keep it, rename it; to drop it, move it to the Trash. Then sync again.");
+  return syncText(item.reason);
+}
+
+export default function SyncDialog({ close, notify, compare }: { close(): void; notify(message: string): void; compare(path: string): void }) {
   // Toasts sit behind this dialog, so what it saved is also said inside it.
   const [notice, setNotice] = useState("");
   const [status, setStatus] = useState<SyncStatus | null>(null);
@@ -51,7 +63,7 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
       await refresh();
       return value;
     } catch (problem) {
-      const failure = problem as Error & { code?: string; conflicts?: { path: string; reason: string }[] };
+      const failure = problem as Error & { code?: string; conflicts?: Conflict[] };
       setError(syncText(failure.message, failure.code));
       if (Array.isArray(failure.conflicts)) setResult({ state: "conflict", conflicts: failure.conflicts, message: failure.message });
       // A failed sync records itself; the status line must not keep showing the previous success.
@@ -73,7 +85,7 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
 
   const keychain = status?.keychain;
   const insecure = keychain && (!keychain.secure || keychain.backend === "basic_text");
-  const conflicts = result?.conflicts?.length ? result.conflicts : status?.last?.conflicts ?? [];
+  const conflicts = status?.last?.conflicts?.length ? status.last.conflicts : result?.conflicts ?? [];
   const last = status?.last;
 
   return <Dialog title={t("Sync")} close={close} help="sync">
@@ -112,8 +124,9 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
 
     {conflicts.length > 0 && <div className="sync-conflicts" role="alert">
       <strong>{t("Conflicts")}</strong>
-      <ul>{conflicts.map(item => <li key={item.path}><code>{item.path}</code> — {syncText(item.reason)}</li>)}</ul>
-      <p className="sync-muted">{t("Resolve them in git, commit, then sync again. Journals merge by reader rules; notes and other files wait for a person.")}</p>
+      <ul>{conflicts.map(item => <li key={item.path}><code>{item.path}</code> — {advice(item)}
+        {item.copy && !item.settled && <> <button type="button" aria-label={t("Compare versions of {{name}}", { name: item.path })} disabled={!!busy} onClick={() => compare(item.path)}>{t("Compare versions")}</button></>}
+      </li>)}</ul>
     </div>}
 
     {error && error !== syncText(last?.message) && <p className="sync-warning" role="alert">{error}</p>}
