@@ -266,6 +266,10 @@ async function fileOperationNow(operation) {
     const change = movedDeck
       ? await (await import("./reading-store.mjs")).moveReadingEntries(folder, execute, operation.action === "trash" ? operation.path : undefined) : await execute();
     workspace.apply(change, store);
+    if (change.fromPath && folder) {
+      const { followRename } = await import("./canvas-store.mjs");
+      await followRename(folder, change.fromPath, change.toPath, folder === store.folder ? await canvasHome() : undefined).catch(error => console.error(`Omarkie could not move the boards: ${error.message}`));
+    }
     if (movedDeck) markDeck();
     await prepareOperation("commit", change); return change;
   } finally {
@@ -851,6 +855,11 @@ const handlers = {
       if (picked.canceled || !picked.filePaths[0]) return null;
       request.source = picked.filePaths[0];
     }
+    if (request?.action === "relink") {
+      const picked = await dialog.showOpenDialog(window, { title: t("Choose file"), defaultPath: store.folder ?? undefined, properties: ["openFile"], filters: [{ name: "Markdown", extensions: ["md", "markdown", "mdown"] }] });
+      if (picked.canceled || !picked.filePaths[0]) return null;
+      request.source = picked.filePaths[0];
+    }
     // Board PNG and print: the pixels on screen, skin and all, saved where the reader chooses.
     if (request?.action === "png" || request?.action === "print") {
       if (!window) throw new Error(t("No window to capture."));
@@ -863,7 +872,11 @@ const handlers = {
       await atomicWrite(await exportTarget(result.filePath), pdf ? await screenPdf(image) : image.toPNG());
       return { file: result.filePath };
     }
-    return (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, await canvasHome());
+    const reply = await (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, await canvasHome());
+    if (request?.action !== "open") return reply;
+    const failed = await shell.openPath(reply.path);
+    if (failed) throw new Error(failed);
+    return { file: request.file };
   },
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);

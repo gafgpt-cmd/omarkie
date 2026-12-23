@@ -121,3 +121,7 @@ input.canvas-editor{flex:0 0 auto;padding:2px 6px}
 .canvas-corcho .canvas-clipping{clip-path:polygon(0 3%,8% 0,17% 2%,27% 0,38% 3%,50% 0,61% 2%,72% 0,83% 3%,92% 0,100% 2%,100% 97%,91% 100%,80% 98%,69% 100%,58% 97%,47% 100%,36% 98%,25% 100%,14% 97%,5% 100%,0 98%)}
 .canvas-clipping{border-left:3px solid var(--canvas-cyan)}
 .canvas-corcho .react-flow{--xy-background-color:transparent;background:transparent}
+.canvas-toolbar{flex-wrap:wrap;max-width:calc(100% - 30px)}
+.canvas-markdown img{max-width:100%;height:auto}
+.canvas-card-state:has(.canvas-card-button){display:flex;flex-direction:column;align-items:center;gap:6px}
+.canvas-card-button{font:inherit;font-size:12px;padding:3px 10px;border:1px solid var(--border);border-radius:5px;background:var(--paper);color:var(--ink);cursor:pointer}

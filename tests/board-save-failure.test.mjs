@@ -114,16 +114,21 @@ test("a save that fails is not repeated until the board changes again", async t 
   assert.deepEqual(alerts(), []);
 });
 
-test("closing a board whose save failed tries once more", async t => {
+test("closing a board whose save failed keeps it open, then asks before dropping the edits", async t => {
   const board = await openBoard(t);
   board.reply(() => ({ ok: false, error: "Board not found." }));
   board.draw([shape("a")]);
   await board.settle();
   assert.equal(board.saves().length, 1);
+  const asked = [];
+  window.confirm = message => { asked.push(message); return asked.length > 1; };
+  document.querySelector(".board-close").click();
+  await turns(40);
+  assert.equal(board.closed(), 0, "a refused discard keeps the board");
+  assert.equal(board.saves().length, 2, "closing tries once more first");
   document.querySelector(".board-close").click();
   await turns(40);
   assert.equal(board.closed(), 1);
-  assert.equal(board.saves().length, 2);
 });
 
 test("an edit made while a save is on its way is saved when that save lands", async t => {

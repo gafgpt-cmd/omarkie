@@ -6,6 +6,7 @@ import { foldAutoRouteKey, foldRoute } from "../shared/fold-route.mjs";
 import { studyMemory, studySections } from "../shared/study-sections.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { useDocuments } from "./useDocuments";
+import { leaveBoards } from "./board/leave";
 import { agentSlot } from "./components/agent-slot";
 import { EncodingDialog, encodingNames } from "./components/EncodingDialog";
 import { Toolbar } from "./components/Toolbar";
@@ -690,11 +691,19 @@ export default function App() {
   useEffect(() => { if (pageOnly) focusPage(); }, [pageOnly]);
   // One side tile beside the page: a second note, the board, the Tutor or the lecture timeline, swapped by key.
   const sideKind = sideTile ?? (tutorOpen ? "tutor" : null);
-  function swapSideTile() {
+  // Every change of what the board shows writes the open one first; a board that cannot be written stays.
+  async function showCanvas(next: CanvasRequest | null) {
+    if (!await leaveBoards()) return false;
+    setCanvasRequest(next);
+    return true;
+  }
+  const [boardDropped, setBoardDropped] = useState(0);
+  useEffect(() => { if (boardDropped) void leaveBoards().then(left => { if (left) setCanvasRequest(null); }); }, [boardDropped]);
+  async function swapSideTile() {
     const usable: (SideTileKind | null)[] = [...sideTileOrder.filter(kind =>
       kind === "note" ? session.documents.length > 1 : kind === "board" ? !!host.canvas && !!session.folder : kind === "tutor" ? !!tutorKey : !!active), null];
     const next = usable[(usable.indexOf(sideKind) + 1) % usable.length];
-    if (sideKind === "board" && next !== "board") setCanvasRequest(null);
+    if (sideKind === "board" && next !== "board" && !await showCanvas(null)) return;
     if (sideKind === "tutor" && next !== "tutor") setTutor(null);
     setPayload(null);
     if (next === "tutor") { setSideTile(null); openTutor(); return; }
@@ -704,23 +713,23 @@ export default function App() {
     else requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-side-tile-body], .tutor-panel")?.focus({ preventScroll: true }));
   }
   if (sideTile && (sideTile === "board" && !(host.canvas && session.folder) || activePayload || tutorOpen)) {
-    if (sideTile === "board") setCanvasRequest(null);
+    if (sideTile === "board") setBoardDropped(count => count + 1);
     setSideTile(null);
   }
   // The Study plan docks in the same side slot and stays open while its items move the page; whatever else opens there takes the slot.
   if (cockpitOpen && (activePayload || tutorOpen || sideTile)) setCockpitVault(null);
   // The History panel shares that slot the same way.
   if (historyOpen && (activePayload || tutorOpen || sideTile || cockpitOpen)) setHistoryOpen(false);
-  function toggleHistory() {
+  async function toggleHistory() {
     if (pageOnly) { leavePageOnly(); if (historyOpen) return; }
     if (historyOpen) { setHistoryOpen(false); editor()?.focus(); return; }
-    if (sideTile === "board") setCanvasRequest(null);
+    if (sideTile === "board" && !await showCanvas(null)) return;
     setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null);
     setHistoryOpen(true);
   }
-  function openCockpit() {
+  async function openCockpit() {
     if (!session.folder) return;
-    if (sideTile === "board") setCanvasRequest(null);
+    if (sideTile === "board" && !await showCanvas(null)) return;
     setSideTile(null); setPayload(null); setTutor(null);
     setCockpitVault(session.folder);
   }
@@ -736,10 +745,10 @@ export default function App() {
   function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; note?: string; focusId?: string }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
     const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
-    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
+    void showCanvas({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
   }
   async function openCanvasNote(file: string, line: number, focus?: string) {
-    setCanvasRequest(null);
+    if (!await showCanvas(null)) return;
     const item = session.files.find(entry => entry.isDirectory !== "true" && entry.relative.replaceAll("\\", "/") === file);
     const record = item && await session.openToken(item.token);
     if (!record) { session.setMessage(t("The file no longer exists.")); return; }
@@ -1606,7 +1615,7 @@ export default function App() {
               savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}
               editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
-              openPalace={host.canvas && session.folder ? (study, trigger) => setCanvasRequest({ study, trigger, at: Date.now() }) : undefined}
+              openPalace={host.canvas && session.folder ? (study, trigger) => void showCanvas({ study, trigger, at: Date.now() }) : undefined}
               searchQuery={() => editor()?.searchQuery() ?? ""}
             /></Suspense>}
             {foldReturn && !foldVisible && !pageOnly && readingVisible && active?.id === foldReturn.id &&
@@ -1652,7 +1661,7 @@ export default function App() {
         : cockpitOpen && cockpitVault ? <Suspense fallback={null}><StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={closeCockpit} openSource={openCockpitSource} go={cockpitGo} /></Suspense>
         : sideTile && !activePayload && !tutorOpen ? <SideTile kind={sideTile} documents={session.documents} activeId={session.activeId}
-        boardOpen={!!canvasRequest} openBoard={openSideBoard} close={() => { if (sideTile === "board") setCanvasRequest(null); setSideTile(null); editor()?.focus(); }} /> : payloadView}
+        boardOpen={!!canvasRequest} openBoard={openSideBoard} close={async () => { if (sideTile === "board" && !await showCanvas(null)) return; setSideTile(null); editor()?.focus(); }} /> : payloadView}
       <footer className="statusbar">
         <button id="footer-word-count-label" onClick={() => setDialog("statistics")}
           title={t("{{status}} · 第 {{line}} 行，第 {{column}} 列 · Markdown · {{encoding}}", { status, line: cursor.line, column: cursor.column, encoding: encodingNames[active?.encoding || "utf-8"] })}

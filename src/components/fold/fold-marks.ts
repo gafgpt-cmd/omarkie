@@ -24,6 +24,9 @@ export interface FoldMark {
   // Which repeat of `quote` in its block (0-based), as the page tells repeats apart.
   occurrence?: number;
   text?: string;
+  // A Glass card's two sides.
+  question?: string;
+  answer?: string;
   type?: MagnetType;
   ink?: FoldInk;
   // A study card that has lapsed at least once (⚡).

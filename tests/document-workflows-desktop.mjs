@@ -176,6 +176,13 @@ try {
   assert.equal(projectScripts.length, 1);
   await page.screenshot({ path: path.join(qa, "project-export.png") });
   assert.equal(await readFile(file, "utf8"), source); assert.deepEqual(errors, []); assert.deepEqual(outbound, []);
+  // A full graph shows one name at a time instead of all of them on top of each other.
+  for (let at = 0; at < 25; at++) await writeFile(path.join(project, `filler-${at}.md`), `# Filler ${at}\n`);
+  await page.keyboard.press("Escape"); await expect(page.locator(".dialog-backdrop")).toHaveCount(0);
+  await menu("Linked mentions…"); await dialog.getByRole("button", { name: "Vault graph", exact: true }).click();
+  const filler = dialog.getByRole("group", { name: "Vault graph" }).getByRole("button", { name: "filler-7.md", exact: true });
+  await expect(filler.locator("text")).toHaveCSS("opacity", "0");
+  await filler.focus(); await expect(filler.locator("text")).toHaveCSS("opacity", "1"); await expect(filler.locator("text")).toHaveText("filler-7.md");
   console.log(JSON.stringify({ passed: ["wiki aliases and heading navigation", "visible ambiguity", "tag search", "linked mentions", "lazy graph", "property preview and undo", "explicit make-ready", "non-destructive asset report", "maintained Markdown checks", "reusable templates", "real citeproc DOCX and PDF", "copied OKF bundle", "original bytes unchanged", "mixed line endings preserve exact body and undo", "cyclic YAML properties do not crash", "lazy project export with draft ordering, one bibliography, one letterhead, and chapter-local assets", "no outbound renderer requests"], artifacts: qa, exports: output }, null, 2));
 } catch (error) {
   await page.screenshot({ path: path.join(qa, "failure.png") });

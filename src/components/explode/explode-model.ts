@@ -1,6 +1,7 @@
 // Exploded note: the page pulled apart into its parts (one column, reading order), Glass artefacts docked
 // beside the part they ride, by kind. The camera only ever rests framed on one thing (a part, an artefact,
 // a section or the whole note) at the zoom that thing reads best at; the world is bounded to the note.
+import { inkSvg } from "../../../shared/board-powers.mjs";
 import { imageAttributes } from "../../../shared/document-syntax.mjs";
 
 export type PartKind = "heading" | "text" | "list" | "callout" | "code" | "table" | "image";
@@ -26,12 +27,13 @@ export interface Size { w: number; h: number }
 
 // float: a block the reader floated on the page (Glass tile offset); Explode starts from that place.
 export interface PartInput { line: number; kind: PartKind; source: string; level?: number; float?: { dx: number; dy: number } }
-export interface ArtefactInput { id: string; line: number; kind: ArtefactKind; text?: string; colour?: string }
+export interface ArtefactWords { text?: string; question?: string; answer?: string; points?: [number, number, number][]; size?: number; colour?: string }
+export interface ArtefactInput extends ArtefactWords { id: string; line: number; kind: ArtefactKind }
 export interface InkLinkInput { id: string; from: string; to: string; label?: string; color?: string }
 
 export interface Placed extends Rect { id: string; kind: ExplodeKind; line: number; section: number }
 export interface PlacedPart extends Placed { kind: PartKind; source: string }
-export interface PlacedArtefact extends Placed { kind: ArtefactKind; side: Side; part: string; text?: string; colour?: string }
+export interface PlacedArtefact extends Placed, ArtefactWords { kind: ArtefactKind; side: Side; part: string }
 export interface Section extends Rect { index: number; title: string; line: number }
 export interface ExplodeLayout { parts: PlacedPart[]; artefacts: PlacedArtefact[]; sections: Section[]; world: Rect; order: string[] }
 
@@ -91,13 +93,13 @@ export function partKind(kind: string, source: string): PartKind | undefined {
     case "fence": case "code_block": case "math_block": return "code";
     case "table_open": return "table";
     case "paragraph_open": return isImageOnly(source) ? "image" : "text";
-    case "html_block": case "html_preview": return "text";
+    case "html_block": case "html_preview": case "footnote_definition": return "text";
     default: return undefined;
   }
 }
 
 // A Fold mark (study highlight, Glass magnet, ink part) as an artefact; a mark no paragraph holds stays in its tray.
-export interface MarkInput { id: string; kind: string; line: number | null; type?: string; text?: string; quote?: string; colour?: string; ink?: { color?: string } }
+export interface MarkInput { id: string; kind: string; line: number | null; type?: string; text?: string; quote?: string; question?: string; answer?: string; colour?: string; ink?: { color?: string; size?: number; part?: { points: [number, number, number][] } } }
 const magnetKinds: Readonly<Record<string, ArtefactKind>> = {
   clip: "clip", card: "card", image: "drawing", question: "question", label: "label", arrow: "label", comment: "note", voice: "note", other: "label",
 };
@@ -106,8 +108,18 @@ export function artefactFrom(mark: MarkInput): ArtefactInput | undefined {
   const kind: ArtefactKind | undefined = mark.kind === "highlight" ? "highlight" : mark.kind === "ink" ? "ink" : mark.kind === "sticky" ? "note"
     : mark.kind === "card" ? "card" : mark.kind === "magnet" ? magnetKinds[mark.type ?? "other"] ?? "label" : undefined;
   if (!kind) return undefined;
-  const text = (mark.text || mark.quote || "").trim(), colour = mark.ink?.color || mark.colour;
-  return { id: mark.id, line: mark.line, kind, ...(text ? { text } : {}), ...(colour ? { colour } : {}) };
+  const question = mark.question?.trim(), answer = mark.answer?.trim(), points = mark.ink?.part?.points, size = mark.ink?.size;
+  let text = (mark.text || mark.quote || "").trim();
+  // An untitled card is named after its question: say it once.
+  if (question && question.replace(/\s+/gu, " ").slice(0, 120) === text) text = "";
+  const colour = mark.ink?.color || mark.colour;
+  return { id: mark.id, line: mark.line, kind, ...(text ? { text } : {}), ...(question ? { question } : {}), ...(answer ? { answer } : {}),
+    ...(points?.length ? { points, size } : {}), ...(colour ? { colour } : {}) };
+}
+
+// Ink points are fractions of the paragraph they were drawn on; drawn at that part's size.
+export function inkShape(artefact: ArtefactWords, part: Size) {
+  return artefact.points ? inkSvg(artefact.points.map(([x, y, pressure]) => [x * part.w, y * part.h, pressure]), { color: artefact.colour, size: artefact.size }) : null;
 }
 
 const estimate = (part: PartInput): Size => ({
@@ -152,7 +164,7 @@ export function layoutExplode(parts: readonly PartInput[], artefacts: readonly A
       const top = Math.max(y, bottom[side] + stackGap);
       const item: PlacedArtefact = { id: artefactId, kind: artefact.kind, line: artefact.line, section, side, part: id,
         x: side === "right" ? column + dockGap : -dockGap - dock, y: top, w: dock, h: box.h,
-        ...(artefact.text ? { text: artefact.text } : {}), ...(artefact.colour ? { colour: artefact.colour } : {}) };
+        text: artefact.text, question: artefact.question, answer: artefact.answer, points: artefact.points, size: artefact.size, colour: artefact.colour };
       bottom[side] = top + box.h;
       placedArtefacts.push(item);
       sectionsAt[section].members.push(item);
