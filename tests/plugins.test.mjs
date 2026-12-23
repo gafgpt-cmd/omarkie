@@ -7,7 +7,7 @@ import os from "node:os";
 import { JSDOM } from "jsdom";
 import { pluginModule, pluginPackage } from "../shared/plugin-module.mjs";
 import { installPlugin, plugins } from "../electron/plugins.mjs";
-import { installTheme, themes } from "../electron/interchange.mjs";
+import { installTheme, removeTheme, themes } from "../electron/interchange.mjs";
 import { pluginResource } from "../electron/resources.mjs";
 
 const dom = new JSDOM('<!doctype html><html><head></head><body><div id="root"><div class="document-editor"><div class="rich-document"><p data-cid="a"><span class="md-inline" data-mark="strong"><span class="md-meta">**</span><strong>Example</strong><span class="md-meta">**</span></span></p><p data-cid="b">Other paragraph <span class="md-inline" data-mark="image"><img></span></p><p><input type="checkbox"></p></div></div></div><span id="footer-word-count-label"></span></body></html>', { url: "http://localhost" });
@@ -231,6 +231,30 @@ test("Windows theme installation embeds local imports, fonts and images and refu
     await writeFile(path.join(root, "outside.png"), "outside"); await writeFile(css, '#write{background:url(../outside.png)}'); await assert.rejects(installTheme(css, profile), /之外/);
     await symlink(path.join(root, "outside.png"), path.join(theme, "link.png")); await writeFile(css, '#write{background:url(link.png)}'); await assert.rejects(installTheme(css, profile), /之外/);
     await writeFile(css, '#write{background:url(https://example.com/a.png)}'); await assert.rejects(installTheme(css, profile), /本地/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("an installed theme is replaced only when confirmed, and removal stays inside the themes folder", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-theme-"));
+  try {
+    const profile = path.join(root, "profile"), css = path.join(root, "mine.css"), installed = path.join(profile, "themes", "mine.css"); await mkdir(profile);
+    await writeFile(css, "body{color:red}"); assert.equal(await installTheme(css, profile), "mine.css");
+    await writeFile(css, "body{color:blue}");
+    assert.equal(await installTheme(css, profile), null);
+    const asked = [];
+    assert.equal(await installTheme(css, profile, async name => { asked.push(name); return false; }), null);
+    assert.equal(await readFile(installed, "utf8"), "body{color:red}");
+    assert.equal(await installTheme(css, profile, async () => true), "mine.css");
+    assert.equal(await readFile(installed, "utf8"), "body{color:blue}");
+    assert.deepEqual(asked, ["mine"]);
+
+    const trashed = [], trash = async file => { trashed.push(file); };
+    await writeFile(path.join(profile, "outside.css"), "keep");
+    for (const id of ["../outside.css", "..\\outside.css", path.join(profile, "outside.css"), "mine", "", 7]) await assert.rejects(removeTheme(id, profile, trash), /主题名称无效/);
+    await removeTheme("light.css", profile, trash);
+    assert.deepEqual(trashed, []);
+    await removeTheme("mine.css", profile, trash);
+    assert.deepEqual(trashed, [installed]);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

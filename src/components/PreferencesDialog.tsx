@@ -34,7 +34,7 @@ function NumberField({ label, value, min, max, step, apply }: { label: string; v
   }} /><small>{min}–{max}</small></>;
 }
 
-export function PreferencesDialog({ value, change, theme, changeTheme, themes, installTheme, background, chooseBackground, clearBackground, plugins, close, agentSlot, foldNote }: { value: Preferences; change(next: Preferences): void; theme: string; changeTheme(theme: string): void; themes: { id: string; name: string }[]; installTheme(): Promise<void>; background: BackgroundAsset | null; chooseBackground(): Promise<void>; clearBackground(): Promise<void>; plugins(): void; close(): void; agentSlot?(element: HTMLElement | null): void; foldNote?: { key: string; name: string } }) {
+export function PreferencesDialog({ value, change, theme, changeTheme, themes, installTheme, removeTheme, background, chooseBackground, clearBackground, plugins, close, agentSlot, foldNote }: { value: Preferences; change(next: Preferences): void; theme: string; changeTheme(theme: string): void; themes: { id: string; name: string }[]; installTheme(): Promise<void>; removeTheme(id: string): Promise<void>; background: BackgroundAsset | null; chooseBackground(): Promise<void>; clearBackground(): Promise<void>; plugins(): void; close(): void; agentSlot?(element: HTMLElement | null): void; foldNote?: { key: string; name: string } }) {
   const [conversion, setConversion] = useState<{ pandoc: string; word: boolean; libreOffice?: string }>({ pandoc: "", word: false }), [error, setError] = useState(""), [themeError, setThemeError] = useState("");
   useEffect(() => { void host.conversionSettings().then(setConversion).catch(e => setError(e.message)); }, []);
   const [voice, setVoice] = useState<VoiceInfo>();
@@ -55,7 +55,7 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
   // arrow, Page Up/Down and Home/End keys, and every Interface Language change reloads the window.
   return <Dialog title={t("偏好设置")} close={close} opensOnDialog>
     <label className="workspace-field">{t("界面语言")}<select aria-label={t("界面语言")} value={languageChoice} onChange={e => void changeLanguage(e.target.value)}><option value="auto">{t("自动（跟随系统）")}</option>{languages.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
-    <ThemePicker value={theme} change={changeTheme} custom={themes} install={async () => { setThemeError(""); try { await installTheme(); } catch (error) { setThemeError((error as Error).message); } }} />
+    <ThemePicker value={theme} change={changeTheme} custom={themes} install={async () => { setThemeError(""); try { await installTheme(); } catch (error) { setThemeError((error as Error).message); } }} remove={async id => { setThemeError(""); try { await removeTheme(id); } catch (error) { setThemeError((error as Error).message); } }} />
     {themeError && <p role="alert" className="form-error">{themeError}</p>}
     <FontSettings value={value} change={change} theme={theme} changeTheme={changeTheme} />
     <BackgroundSettings asset={background} value={value} change={change} choose={chooseBackground} clear={clearBackground} />

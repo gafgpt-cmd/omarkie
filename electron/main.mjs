@@ -763,7 +763,10 @@ const handlers = {
     // will-navigate blocks a renderer location.reload(), so the main process reloads after replying.
     applyLanguage(choice); buildMenu(); setTimeout(() => window?.webContents.reload()); return true;
   },
-  installTheme: async () => { const result = await dialog.showOpenDialog(window, { filters: [{ name: "CSS", extensions: ["css"] }], properties: ["openFile"] }); return result.canceled ? null : (await interchange()).installTheme(result.filePaths[0], store.dataDir); },
+  installTheme: async () => { const result = await dialog.showOpenDialog(window, { filters: [{ name: "CSS", extensions: ["css"] }], properties: ["openFile"] }); if (result.canceled) return null;
+    return (await interchange()).installTheme(result.filePaths[0], store.dataDir, async name => (await dialog.showMessageBox(window, { type: "warning", message: t("A theme named {{name}} is already installed.", { name }), detail: t("Replacing it overwrites the installed theme."), buttons: [t("取消"), t("Replace")], defaultId: 0, cancelId: 0 })).response === 1);
+  },
+  removeTheme: async (_, id) => (await interchange()).removeTheme(id, store.dataDir, file => shell.trashItem(file)),
   readResource: async (_, address, project) => (await resources()).exportResource(address, store, path.join(root, "dist"), project === true),
   imageSizes: async (_, id, sources) => (await resources()).imageSizes(store, id, sources),
   cleanConverted: async (_, body) => (await import("./clean-script.mjs")).runCleanScript(body),
@@ -1328,7 +1331,13 @@ const handlers = {
     return store.acceptDisk(id, content, hash, disk.bom, disk.encoding);
   },
   peek: (_, token) => store.peek(token),
-  resolveConflict: (_, id, request) => store.resolve(id, request, file => shell.trashItem(file), moveExclusive),
+  resolveConflict: async (_, id, request) => {
+    const copy = ["drop-copy", "use-copy"].includes(request?.action) && store.fileTokens.get(request.token);
+    const result = await store.resolve(id, request, file => shell.trashItem(file), moveExclusive);
+    // Git sync asks again about a copy that vanished without this. The choice is already on disk, so a miss here must not undo it on screen.
+    if (copy && glassRuntime.root) await syncEngine().then(engine => engine.chosen(copy)).catch(error => console.warn("Sync choice:", error.message));
+    return result;
+  },
   image: (_, id, bytes, name, options) => store.importImage(id, bytes, name, options),
   pdf: async (_, options = {}) => {
     const title = typeof options.title === "string" && options.title ? options.title : t("文档");
