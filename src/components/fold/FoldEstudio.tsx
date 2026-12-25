@@ -1,4 +1,4 @@
-import { createContext, Fragment, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { Component, createContext, Fragment, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
 import { estudioMarkdown } from "../../../shared/fold-export.mjs";
 import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
 import { sheetNumberClaims, type SheetVerificationCell } from "../../../shared/fold-verify.mjs";
@@ -323,6 +323,27 @@ function Flow({ flow, index, from = 0, to = flow.nodes.length, available, run, u
   </Block>;
 }
 
+// A new split into screens rebuilds every block that changes screen, and a removed element drops its focus to the page body.
+// getSnapshotBeforeUpdate is the only step React runs while the old elements still hold it.
+class Screens extends Component<{ pane: RefObject<HTMLDivElement | null>; sheet: EstudioSheet; children: ReactNode }> {
+  // One sheet has the same stops in the same order however it is split.
+  stops() {
+    return [...this.props.pane.current?.querySelectorAll<HTMLElement>(".fold-estudio-grid :is(button, [tabindex])") ?? []];
+  }
+  getSnapshotBeforeUpdate() {
+    const at = this.stops().findIndex(stop => stop === document.activeElement);
+    return at < 0 ? null : { at, text: document.activeElement!.textContent };
+  }
+  componentDidUpdate(previous: this["props"], _: unknown, held: ReturnType<Screens["getSnapshotBeforeUpdate"]>) {
+    if (!held || previous.sheet !== this.props.sheet || document.activeElement !== document.body) return;
+    const stop = this.stops()[held.at];
+    if (stop?.textContent === held.text) stop.focus({ preventScroll: true });
+  }
+  render() { return this.props.children; }
+}
+
+const factOf = (card: Element) => card.querySelector<HTMLElement>("[data-fact]")?.dataset.fact;
+
 const blockTitle = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
 
 export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, source, openPalace, seekSource, dragSource, sendSource }: {
@@ -338,7 +359,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const [wide, setWide] = useState(false), [opened, setOpened] = useState<string | null>(null);
   const [caseRun, setCaseRun] = useState(resumeCase?.run ?? null);
   const [accepted, setAccepted] = useState<ReadonlySet<string>>(() => new Set());
-  const accepting = useRef(false), acceptedFrom = useRef<Element | null>(null);
+  const accepting = useRef(false), acceptedFrom = useRef<{ fact?: string } | null>(null);
   const [saving, setSaving] = useState(false), [cardError, setCardError] = useState("");
   const [undoCards, setUndoCards] = useState<typeof pending>([]);
   const undoButton = useRef<HTMLButtonElement>(null);
@@ -401,7 +422,9 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
 
   async function accept(cards: typeof pending) {
     if (!api || !canAccept || accepting.current) return;
-    acceptedFrom.current = document.activeElement?.closest(".fold-estudio-card, .fold-estudio-cards") ?? null;
+    // The card's fact id, not its element: a new split into screens can rebuild the card before the save ends.
+    const from = document.activeElement?.closest(".fold-estudio-card, .fold-estudio-cards");
+    acceptedFrom.current = from ? { fact: from.matches(".fold-estudio-card") ? factOf(from) : undefined } : null;
     accepting.current = true; setSaving(true); setCardError("");
     const added: string[] = [], reversible: typeof pending = [];
     try {
@@ -454,15 +477,13 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   }
   // Accept turns into Accepted (or comes back enabled after a failure): focus stays there, not on the page body.
   useLayoutEffect(() => {
-    const card = acceptedFrom.current;
+    const from = acceptedFrom.current;
     if (saving) return;
     acceptedFrom.current = null;
-    if (!document.activeElement || document.activeElement === document.body) {
-      if (card?.isConnected) {
-        const target = card.matches(".fold-estudio-card") ? card.lastElementChild : card.querySelector("h3");
-        (target as HTMLElement | null)?.focus();
-      } else undoButton.current?.focus();
-    }
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const card = from?.fact && [...pane.current?.querySelectorAll(".fold-estudio-card") ?? []].find(element => factOf(element) === from.fact);
+    const target = card ? card.lastElementChild : from && !from.fact ? pane.current?.querySelector(".fold-estudio-cards h3") : null;
+    ((target as HTMLElement | null | undefined) ?? undoButton.current)?.focus();
   }, [saving]);
 
   function startExam(mode: "cells" | "cases") {
@@ -518,7 +539,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
           : <Fact id={`dropped-${at - sheet.gaps.length}`} evidence={item.evidence}>{t("Not shown by checks")}</Fact>}
       </li>)}</ul></Block>);
     rows(sheet.cards, (entries, first) => <section className="fold-estudio-block fold-estudio-cards">
-      <h3 tabIndex={-1}>{t("Study cards")} ({sheet.cards.length})</h3>
+      <h3 tabIndex={first ? -1 : undefined}>{t("Study cards")} ({sheet.cards.length})</h3>
       {first && <div className="fold-estudio-card-actions">
         {pending.length > 0 && <button type="button" disabled={!canAccept || saving} onClick={() => void accept(pending)}>
           {t("Accept all {{count}}", { count: pending.length })}</button>}
@@ -607,9 +628,9 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
             {doubt.text && <p className="fold-estudio-duda-own"><span>{t("Your words")}:</span> {doubt.text}</p>}
           </li>)}
         </ul></Block>}
-        {sheet && pages.map((parts, index) => <div key={index} className="fold-estudio-grid" data-estudio-screen={screens && index + 1}>
+        {sheet && <Screens pane={pane} sheet={sheet}>{pages.map((parts, index) => <div key={index} className="fold-estudio-grid" data-estudio-screen={screens && index + 1}>
           {parts.map(({ block, start, end }) => <Fragment key={`${block}:${start ?? 0}`}>{blocks[block](start, end)}</Fragment>)}
-        </div>)}
+        </div>)}</Screens>}
         {check?.cells && <details className="fold-estudio-verify">
           <summary>{t("Verification details")} · {check.cells.length
             ? t("AI source check: {{supported}} supported · {{unverified}} unverified", { supported, unverified: check.cells.length - supported })
