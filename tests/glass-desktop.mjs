@@ -31,6 +31,8 @@ async function axi(...args) {
   const { stdout } = await promisify(execFile)(electron, [entry, ...args], { cwd: vault, env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 15_000 });
   return decode(stdout);
 }
+// The window saves Glass's switch after it repaints, so the command line can still read the old state once.
+const savedGlass = (state, message) => expect.poll(async () => (await axi("glass", "--vault", vault)).glass, { message, timeout: 15_000 }).toBe(state);
 const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
 try {
   const page = await app.firstWindow(), errors = [];
@@ -126,7 +128,7 @@ try {
   await expect.poll(nativeGlassChecked).toBe(false);
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
   await capture("light-1440-off");
-  assert.equal((await axi("glass", "--vault", vault)).glass, "off");
+  await savedGlass("off");
   await pressG();
   await expect(glass).toHaveAttribute("data-glass", "on");
   await expect(debug).toBeVisible();
@@ -157,7 +159,7 @@ try {
   await expect(sourceSurface).toBeVisible();
   await sourceSurface.click();
   await page.keyboard.press("Control+Home");
-  assert.equal((await axi("glass", "--vault", vault)).glass, "off", "editing the source starts with Draw off");
+  await savedGlass("off", "editing the source starts with Draw off");
   await page.keyboard.type(`${added}\n\n`);
   await expect.poll(() => page.evaluate(() => document.querySelector(".cm-content")?.textContent?.startsWith("glass guard text."))).toBe(true);
   assert.equal((await axi("glass", "--vault", vault)).glass, "off", "typing a bare g must not toggle the glass");
@@ -175,7 +177,7 @@ try {
   await capture("light-1440-edited");
   const [box, addedText] = await Promise.all([debug.boundingBox(), Promise.resolve(addedBox)]);
   assert.ok(box && addedText && box.y >= addedText.y + addedText.height - 1, "the pinned box must follow its paragraph, not the new one");
-  assert.equal((await axi("glass", "--vault", vault)).glass, "on");
+  await savedGlass("on");
   assert.equal((await axi("glass", "--off", "--vault", vault)).glass, "off");
   await expect(glass).toHaveCount(0);
   assert.equal((await axi("glass", "--on", "--vault", vault)).glass, "on");
