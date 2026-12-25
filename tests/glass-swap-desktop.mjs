@@ -352,10 +352,29 @@ try {
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1440);
   await page.screenshot({ path: path.join(shots, "g22-note-light-1440.png") });
 
+  // 8. The smallest window: the pill stays clickable beside the selection menu and above the pencil case.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(660, 500));
+  await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([660, 500]);
+  const coveredActions = () => page.evaluate(() => [...document.querySelectorAll(".element-halo-pill button")].filter(button => {
+    const box = button.getBoundingClientRect();
+    return !button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+  }).map(button => button.dataset.elementAction));
+  const picture = rich.locator('img[alt="Badge"]');
+  await picture.click();
+  await expect(page.locator(".element-halo-pill button")).toHaveCount(3);
+  await expect(page.locator(".layers-selection")).toBeVisible();
+  await expect.poll(coveredActions).toEqual([]);
+  // Scrolled until the picture's bottom edge lies behind the pencil case.
+  await picture.evaluate(image => {
+    const tray = document.querySelector("[data-glass-tray]").getBoundingClientRect();
+    image.closest(".rich-scroller").scrollTop += image.getBoundingClientRect().bottom - (tray.top + tray.height / 2);
+  });
+  await expect.poll(coveredActions).toEqual([]);
+
   assert.deepEqual(errors, [], "no page errors");
   const unchanged = (await readFile(file)).equals(original);
   assert.equal(unchanged, true, "the note ends byte-identical after every undo");
-  console.log("G22 desktop: cover/replace/undo, voice, online-offline, rewrite, redraw, proposals, 720 rail — ok");
+  console.log("G22 desktop: cover/replace/undo, voice, online-offline, rewrite, redraw, proposals, 720 rail, smallest window — ok");
 } finally {
   await closeElectron(app);
 }

@@ -183,9 +183,27 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   useLayoutEffect(() => {
     const element = popup.current;
     if (!element || !selection) return;
-    const trayTop = document.querySelector<HTMLElement>("[data-glass-tray]")?.getBoundingClientRect().top;
-    const limit = trayTop && trayTop > 120 ? Math.min(window.innerHeight, trayTop - 6) : window.innerHeight;
-    element.style.top = `${Math.max(4, Math.min(selection.y + 6, limit - element.offsetHeight - 4))}px`;
+    // The picked element's Change pill opens at the same spot, a frame later: the menu gives way to it.
+    const place = () => {
+      const trayTop = document.querySelector<HTMLElement>("[data-glass-tray]")?.getBoundingClientRect().top;
+      const limit = trayTop && trayTop > 120 ? Math.min(window.innerHeight, trayTop - 6) : window.innerHeight;
+      element.style.maxHeight = "";
+      const { left, right } = element.getBoundingClientRect(), height = element.offsetHeight;
+      let top = Math.max(4, Math.min(selection.y + 6, limit - height - 4));
+      const pill = document.querySelector<HTMLElement>(".element-halo-pill:not([hidden])")?.getBoundingClientRect();
+      if (pill && pill.left < right && pill.right > left && pill.top < top + height && pill.bottom > top) {
+        const under = limit - pill.bottom - 6, over = pill.top - 10;
+        // Neither side holds the whole menu: it takes the larger one and scrolls.
+        if (under >= height || under > over) top = pill.bottom + 6;
+        else top = Math.max(4, pill.top - 6 - height);
+        const room = under >= height || under > over ? under : over;
+        if (room < height) element.style.maxHeight = `${room}px`;
+      }
+      element.style.top = `${top}px`;
+    };
+    place();
+    window.addEventListener("omarkie:element-pill", place);
+    return () => window.removeEventListener("omarkie:element-pill", place);
   });
   const pending = useRef({ queue: Promise.resolve(true), count: 0 });
   const studiedNodes = useRef<NonNullable<ReturnType<EditorHandle["readingContext"]>>["nodes"]>(undefined);

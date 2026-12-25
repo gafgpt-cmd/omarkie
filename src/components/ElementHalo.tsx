@@ -95,8 +95,16 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
     if (!selectNode.current?.isConnected) { pill.current.hidden = true; return; }
     const rect = selectNode.current.getBoundingClientRect();
     pill.current.hidden = false;
-    pill.current.style.top = `${rect.bottom - frameBox.top + 4}px`;
-    pill.current.style.left = `${Math.max(4, rect.right - frameBox.left)}px`;
+    // Under the element, but never under the pencil case or past the page's visible bottom: there it cannot be clicked.
+    const view = scroller.getBoundingClientRect();
+    const bars = Array.from(document.querySelectorAll("[data-glass-tray], [data-glass-selection]"), bar => bar.getBoundingClientRect().top);
+    const limit = Math.min(view.bottom, window.innerHeight, ...bars);
+    const below = rect.bottom + 4;
+    const top = rect.top < limit ? Math.max(Math.min(below, limit - pill.current.offsetHeight - 4), view.top + 4) : below;
+    pill.current.style.top = `${top - frameBox.top}px`;
+    const width = pill.current.offsetWidth;
+    pill.current.style.left = `${Math.max(width + 4, Math.min(rect.right - frameBox.left, scroller.clientWidth - 4))}px`;
+    window.dispatchEvent(new Event("omarkie:element-pill"));
   }
 
   function select(element: PageElement, node: HTMLElement | null) {
