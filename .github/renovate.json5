@@ -21,8 +21,9 @@
   automergeStrategy: "squash",
   platformAutomerge: false,
   // With automerge on, the default (auto) rebases a branch that is only behind main, and each rebase costs a CI round
-  // and a pass. Main's ruleset does not require an up-to-date branch, for a person's pull request or this one, and CI
-  // on the push to main tests the merged result. A branch that conflicts with main is still rebased. If the ruleset
-  // ever requires an up-to-date branch, set this back to auto: GitHub would refuse every merge of a branch behind main.
+  // and a pass. Main's ruleset does not require an up-to-date branch, for a person's pull request or this one. A merge
+  // made with the workflow token starts no push run, so main's nightly CI is what tests the merged result. A branch
+  // that conflicts with main is still rebased. If the ruleset ever requires an up-to-date branch, set this back to
+  // auto: GitHub would refuse every merge of a branch behind main.
   rebaseWhen: "conflicted",
 }
