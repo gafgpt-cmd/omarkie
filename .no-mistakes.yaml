@@ -9,6 +9,16 @@ commands:
   # Lint takes the lock only to stay off a verify run's CPU. A long wait (exit 75) runs it unlocked: its result does not depend on the lock.
   lint: >-
     sh -c 'flock -w 600 -E 75 -o /tmp/omarkie-electron.lock npm run lint; rc=$?; [ "$rc" -eq 75 ] || exit "$rc"; echo "electron lock busy 10m: lint runs unlocked" >&2; exec npm run lint'
+  # The shared pre-push hook runs this in place of lint, stops it at 60 s, and reads it from main for every branch.
+  # Inline: an npm script or config added with it would be missing on older branches and block their pushes.
+  # The rules set to 0 run the React compiler over each file (25 s for App.tsx alone); lint and CI keep them.
+  pre_push: >-
+    git diff -z --name-only --diff-filter=d origin/main...HEAD -- '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.mts' '*.cts' '*.tsx' |
+    xargs -0r node_modules/.bin/eslint --config scripts/eslint.config.mjs --suppressions-location scripts/eslint-suppressions.json --max-warnings=0 --no-warn-ignored
+    --rule '{react-hooks/static-components: 0, react-hooks/use-memo: 0, react-hooks/preserve-manual-memoization: 0,
+    react-hooks/incompatible-library: 0, react-hooks/immutability: 0, react-hooks/globals: 0, react-hooks/refs: 0,
+    react-hooks/set-state-in-effect: 0, react-hooks/error-boundaries: 0, react-hooks/purity: 0, react-hooks/set-state-in-render: 0,
+    react-hooks/unsupported-syntax: 0, react-hooks/config: 0, react-hooks/gating: 0}'
 review:
   path_instructions:
     - path: "*"
