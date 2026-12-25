@@ -87,8 +87,12 @@ function cardHtml(markdown: string, pictures = noPictures, wanted?: Set<string>)
     let source = "";
     try { if (src.startsWith(localImage)) source = decodeURIComponent(decodeURIComponent(src.slice(localImage.length))); } catch { source = ""; }
     if (source) wanted?.add(source);
-    if (source && pictures[source]) element.setAttribute("src", pictures[source]);
-    else element.replaceWith(document.createTextNode(element.getAttribute("alt") || ""));
+    // The note renderer gives a JPEG a srcset of asset URLs, which wins over src and names no file for a board.
+    if (source && pictures[source]) {
+      element.removeAttribute("srcset");
+      element.removeAttribute("sizes");
+      element.setAttribute("src", pictures[source]);
+    } else element.replaceWith(document.createTextNode(element.getAttribute("alt") || ""));
   }
   for (const element of body.querySelectorAll("iframe,video,audio,source,object,embed,link,style,script")) element.remove();
   return body.innerHTML;
