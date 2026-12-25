@@ -119,7 +119,7 @@
   - Any pass builds the refresh when none is open and the lock file would change, so a pass that starts late, or a night's dropped first pass, postpones the refresh instead of skipping it.
   - GitHub holds the `pull_request` runs of its pushes for a person's approval, so it dispatches `ci.yml` on each update branch (`scripts/renovate-ci.mjs`). That run tests everything, and its security gate judges the branch like a PR against its parent.
   - A dispatched run's checks never count toward main's required `checks`, so that run's `checks` job also posts its verdict as the commit status `checks` on the tested commit.
-  - It squash-merges a PR on a later pass once every check on its head passed, even if main has moved on since. It rebases a branch only when it conflicts with main (`rebaseWhen: conflicted`); main's ruleset does not require an up-to-date branch, and CI on the push to main tests the merged result. A failed update stays open for a person.
+  - It squash-merges a PR on a later pass once every check on its head passed, even if main has moved on since. It rebases a branch only when it conflicts with main (`rebaseWhen: conflicted`); main's ruleset does not require an up-to-date branch. Its merges start no push run (they use the workflow token), so main's nightly CI tests the merged result. A failed update stays open for a person.
   - A refresh that clears a counted advisory fails as `security.stale-suppression` until someone prunes the count.
 - `docs/spec-traceability.json` links original requirements to consumer assertions or explicit gaps.
 - Skipped or todo tests (literal `skip`/`todo` option, `.skip`, `describe.skip`, `t.skip()`) do not count as trace evidence.
