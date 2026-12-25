@@ -107,15 +107,16 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, st
       const list = await window.desktop?.glass?.<DesktopReply<{ magnets?: unknown[] }>>({ note, vault, action: "list" }).catch(() => undefined);
       const magnets = (list?.ok && Array.isArray(list.value?.magnets) ? list.value.magnets : []) as { id?: string; kind?: string; fields?: { kind?: string; layer?: string } }[];
       const targets = magnets.filter(m => typeof m.id === "string" && magnetLayerOf(m) === layer);
-      let lastHistory: unknown;
       const historyGroup = crypto.randomUUID();
       for (const target of targets) {
         const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.<DesktopReply<{ undoState?: unknown }>>({ note, vault, action: "delete", magnet: target.id, historyGroup })).catch(() => undefined);
-        if (reply?.ok && reply.value?.undoState) lastHistory = reply.value.undoState;
+        // Each delete reports its own depth before the next write: the app history counts steps by comparing one report
+        // with the last, so a depth that skips a mark made in between, or lands after it, makes Undo take back the wrong step.
+        if (reply?.ok) window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: reply.value?.undoState, name: glassStepName({ action: "clear-layer" }) } }));
       }
+      window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, reload: true } }));
       if (reloadLayers.current !== reload) return;
       await reload?.();
-      window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: lastHistory, reload: true, name: glassStepName({ action: "clear-layer" }) } }));
     } finally {
       if (reloadLayers.current === reload) setPulse(undefined);
     }
@@ -128,11 +129,12 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, st
     if (visible !== undefined || locked !== undefined || opacity !== undefined) patchGlassLayer(scope, layer, Object.fromEntries(Object.entries({ visible, locked, opacity }).filter(([, value]) => value !== undefined)));
     setPulse(layer);
     const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.<DesktopReply<{ undoState?: unknown }>>({ note, vault, action: "layer", layer, ...patch })).catch(() => undefined);
+    // As in clearLayer: no wait before the report.
+    if (reply?.ok) window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: reply.value.undoState, name: layerStepName(patch, patch.name !== undefined && patch.order !== undefined && !stack.some(entry => entry.id === layer)) } }));
     if (reloadLayers.current !== reload) return false;
     setPulse(undefined);
     if (!reply?.ok) onNotice(reply?.error ?? t("Could not change the layer."));
     await reload?.();
-    if (reply?.ok) window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: reply.value.undoState, name: layerStepName(patch, patch.name !== undefined && patch.order !== undefined && !stack.some(entry => entry.id === layer)) } }));
     return !!reply?.ok;
   };
 

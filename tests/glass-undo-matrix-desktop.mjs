@@ -23,7 +23,7 @@ await writeFile(path.join(vault, ".omarkie", "glass", "vault.json"), `${JSON.str
 await writeFile(file, source, "utf8");
 const record = { id: "fixture", path: file, name: doc, content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\n" };
 await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: record.id, folder: vault, documents: [record] }), "utf8");
-const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en" });
+const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_GLASS_HOLD: "1" });
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
@@ -371,6 +371,62 @@ page.on("pageerror", error => errors.push(error.message));try {
   const after = await depth(page);
   row("sticky note, Undo at once", "one stored step back", isDeepStrictEqual(after, [stored, 1]), `depth ${JSON.stringify(after)}, wanted [${stored},1]`);
   await arrive(made.length, "sticky note, Undo at once", "Undo undoes exactly it");
+
+  // A layer hidden and a mark added to it before the switch is stored: the mark shows the layer again, and one Undo
+  // takes back that mark and the showing, never the hiding under them. The held write is a busy disk.
+  const notesRow = rail.locator('[data-glass-layer-row="notes"]'), eye = name => notesRow.getByRole("button", { name: `${name} Notes & stickers layer`, exact: true });
+  const [shown] = await depth(page), marks = await screen(page);
+  await app.evaluate(() => {
+    const held = new Promise(resolve => { globalThis.omarkieTestRelease = resolve; });
+    globalThis.omarkieTestGlassHold = request => request?.action === "layer" && request.visible === false ? held : undefined;
+  });
+  await eye("Hide").click();
+  await expect(eye("Show")).toBeVisible();
+  await releaseFocus(page);
+  await page.keyboard.press("n");
+  await expect(eye("Hide"), "the new note shows its layer again").toBeVisible();
+  await app.evaluate(() => { globalThis.omarkieTestGlassHold = undefined; globalThis.omarkieTestRelease(); });
+  row("layer hide, sticky note at once", "two steps recorded", await settle(page, [shown + 2, 0]), JSON.stringify(await depth(page)));
+  await expect.poll(async () => (await screen(page)).notes).toBe(marks.notes + 1);
+  await page.waitForTimeout(400);
+  await releaseFocus(page);
+  await tray.locator("[data-glass-undo]").click();
+  await settle(page, [shown + 1, 1]);
+  await page.waitForTimeout(400);
+  const hidden = await depth(page);
+  if (process.env.OMARKIE_QA_DIR) await page.screenshot({ path: path.join(process.env.OMARKIE_QA_DIR, "undo-after-hide-and-note.png") });
+  row("layer hide, sticky note at once", "Undo takes back the note, the layer stays hidden", isDeepStrictEqual(hidden, [shown + 1, 1]) && await eye("Show").count() === 1, `depth ${JSON.stringify(hidden)}, wanted [${shown + 1},1]`);
+
+  // A note added while Clear layer is between two deletes: three steps, walked back one by one. The step under them is
+  // not a Glass one, so an Undo too many shows as the side note coming back.
+  const between = "Clear layer, sticky note in between";
+  for (let index = 0; index < 4; index++) { await tray.locator("[data-glass-undo]").click(); await page.waitForTimeout(400); }
+  await arrive(2, between, "back to where the side note still stands");
+  await sideNote.getByRole("button", { name: "Peel off", exact: true }).click();
+  await arrive(3, between, "the side note is gone");
+  const [under] = await depth(page), inkRow = rail.locator('[data-glass-layer-row="ink"]'), clear = inkRow.locator('[data-glass-layer-clear="ink"]');
+  assert.equal(looks[3].ink, 2, "two strokes to clear");
+  await app.evaluate(() => {
+    const held = new Promise(resolve => { globalThis.omarkieTestRelease = resolve; });
+    globalThis.omarkieTestHeld = 0;
+    globalThis.omarkieTestGlassHold = request => { if (request?.action === "delete") { globalThis.omarkieTestHeld++; return held; } };
+  });
+  await openLayerMore(inkRow);
+  await clear.click();
+  await clear.click();
+  await expect.poll(() => app.evaluate(() => globalThis.omarkieTestHeld)).toBe(1);
+  await releaseFocus(page);
+  await page.keyboard.press("n");
+  await expect.poll(async () => (await screen(page)).notes).toBe(looks[3].notes + 1);
+  await app.evaluate(() => { globalThis.omarkieTestGlassHold = undefined; globalThis.omarkieTestRelease(); });
+  row(between, "three steps recorded", await settle(page, [under + 3, 0]), JSON.stringify(await depth(page)));
+  const { ink: _ink, notes: _notes, ...rest } = looks[3];
+  for (const [left, ink, notes, check] of [[3, 0, 1, "the layer is clear, the note stands"], [2, 1, 1, "Undo brings back the last stroke cleared"], [1, 1, 0, "Undo takes back the note"], [0, 2, 0, "Undo brings back the first stroke cleared"]]) {
+    if (left < 3) { await releaseFocus(page); await tray.locator("[data-glass-undo]").click(); }
+    const want = { ...rest, ink, notes: looks[3].notes + notes };
+    const same = await settle(page, [under + left, 3 - left]) && await expect.poll(look, { timeout: 6_000 }).toEqual(want).then(() => true, () => false);
+    row(between, check, same, same ? "" : `depth ${JSON.stringify(await depth(page))}, ${JSON.stringify(await look())}, wanted ${JSON.stringify(want)}`);
+  }
   assert.deepEqual(errors, []);
 } finally {
   await closeElectron(app);
