@@ -181,7 +181,11 @@ test("clear asks twice, deletes the layer's marks and reloads", async t => {
   click(clear());
   await turns(20);
   assert.deepEqual(bridge.requests.filter(request => request.action === "delete").map(request => request.magnet), ["m1", "m2"]);
-  assert.deepEqual(panel.history.at(-1), { note, vault, history: { delete: "m2" }, reload: true, name: "Clear layer" });
+  assert.deepEqual(panel.history, [
+    { note, vault, history: { delete: "m1" }, name: "Clear layer" },
+    { note, vault, history: { delete: "m2" }, name: "Clear layer" },
+    { note, vault, reload: true },
+  ], "each delete is reported on its own, and the page reloads once");
   assert.equal(panel.row("ink").dataset.pulse, undefined);
 });
 
@@ -199,7 +203,7 @@ for (const [name, action, act] of [
   const order = [];
   let release;
   bridge.slow = { action, until: new Promise(resolve => { release = resolve; }) };
-  const reported = () => order.push(name);
+  const reported = event => { if (event.detail.history) order.push(name); };
   window.addEventListener("omarkie:glass-history", reported);
   t.after(() => window.removeEventListener("omarkie:glass-history", reported));
   await act(panel);
@@ -210,6 +214,24 @@ for (const [name, action, act] of [
   await mark;
   await turns(20);
   assert.deepEqual(order, [name, "mark"]);
+});
+
+test("a mark made between two deletes of one Clear layer keeps its place in the app history", async t => {
+  const panel = await mount(t);
+  const clear = () => panel.row("ink").querySelector(".glass-layer-clear");
+  let release;
+  bridge.slow = { action: "delete", until: new Promise(resolve => { release = resolve; }) };
+  click(clear());
+  await turns(2);
+  click(clear());
+  await turns();
+  assert.equal(bridge.requests.at(-1).magnet, "m1", "the first delete is on its way");
+  const mark = store.queueGlassWrite(store.glassScope(vault, note), async () => { await turn(); panel.history.push({ history: "mark" }); });
+  release();
+  await mark;
+  await turns(20);
+  assert.deepEqual(panel.history.filter(detail => detail.history).map(detail => detail.history), [{ delete: "m1" }, "mark", { delete: "m2" }]);
+  assert.equal(panel.history.filter(detail => detail.reload).length, 1);
 });
 
 test("a new layer is named, drawn on, renamed and deleted", async t => {

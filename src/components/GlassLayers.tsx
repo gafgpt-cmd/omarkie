@@ -107,15 +107,14 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, st
       const list = await window.desktop?.glass?.<DesktopReply<{ magnets?: unknown[] }>>({ note, vault, action: "list" }).catch(() => undefined);
       const magnets = (list?.ok && Array.isArray(list.value?.magnets) ? list.value.magnets : []) as { id?: string; kind?: string; fields?: { kind?: string; layer?: string } }[];
       const targets = magnets.filter(m => typeof m.id === "string" && magnetLayerOf(m) === layer);
-      let lastHistory: unknown;
       const historyGroup = crypto.randomUUID();
       for (const target of targets) {
         const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.<DesktopReply<{ undoState?: unknown }>>({ note, vault, action: "delete", magnet: target.id, historyGroup })).catch(() => undefined);
-        if (reply?.ok && reply.value?.undoState) lastHistory = reply.value.undoState;
+        // Each delete reports its own depth before the next write: the app history counts steps by comparing one report
+        // with the last, so a depth that skips a mark made in between, or lands after it, makes Undo take back the wrong step.
+        if (reply?.ok) window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: reply.value?.undoState, name: glassStepName({ action: "clear-layer" }) } }));
       }
-      // Reported before anything else is awaited: the app history compares undo depths, and a report that lands after a
-      // later mark's own winds the depth back, so one Undo would take back that mark and the step under it.
-      window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: lastHistory, reload: true, name: glassStepName({ action: "clear-layer" }) } }));
+      window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, reload: true } }));
       if (reloadLayers.current !== reload) return;
       await reload?.();
     } finally {
