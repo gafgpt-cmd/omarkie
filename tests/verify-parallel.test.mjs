@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -45,12 +45,20 @@ await new Promise(resolve => setTimeout(resolve, ${sleep}));
 writeFileSync("${self}.start", JSON.stringify({ shard: process.env.OMARKIE_VERIFY_SHARD }));
 `;
 
-function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDisplay, frames = false, overrun = false } = {}) {
-  const root = mkdtempSync(path.join(tmpdir(), "verify-parallel-"));
+const tempStep = self => `
+import { writeFileSync } from "node:fs";
+writeFileSync("${self}.start", JSON.stringify({ tmp: process.env.TMPDIR }));
+`;
+
+function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDisplay, frames = false, overrun = false, linked = false } = {}) {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "verify-parallel-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   // The run keeps its log dir under TMPDIR: point it inside root so cleanup takes it too.
   const tmp = path.join(root, "tmp");
   mkdirSync(tmp);
+  const link = path.join(root, "link");
+  if (linked) symlinkSync(tmp, link, "junction");
+  const given = linked ? link : tmp;
   mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
   for (const name of ["verify.mjs", "verify-steps.mjs", "verify-lock.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
   // The host lock loads koffi; its own lock file keeps this run off the real host lock, which the outer verify run holds.
@@ -62,6 +70,7 @@ function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDis
     writeFileSync(path.join(root, "a.mjs"), overrunStep("a", 2500));
     writeFileSync(path.join(root, "b.mjs"), overrunStep("b", 0));
   }
+  if (linked) for (const name of ["a", "b"]) writeFileSync(path.join(root, `${name}.mjs`), tempStep(name));
   if (fail) writeFileSync(path.join(root, `fail-${fail}`), "");
   if (killDisplay) writeFileSync(path.join(root, `kill-display-${killDisplay}`), "");
   if (frames) {
@@ -81,7 +90,7 @@ function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDis
     writeFileSync(path.join(root, "scripts", "verify-durations", `${index}.json`), JSON.stringify({ command, seconds: overrun ? 0.001 : 10 }), "utf8");
   const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", path.join(root, "result.json"), ...args], {
     cwd: root, encoding: "utf8",
-    env: { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", OMARKIE_ELECTRON_LOCK: path.join(root, "electron.lock"), OMARKIE_VERIFY_SLOTS: "2", TMPDIR: tmp, TEMP: tmp, TMP: tmp, ...env },
+    env: { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", OMARKIE_ELECTRON_LOCK: path.join(root, "electron.lock"), OMARKIE_VERIFY_SLOTS: "2", TMPDIR: given, TEMP: given, TMP: given, ...env },
   });
   const started = name => existsSync(path.join(root, `${name}.start`)) ? JSON.parse(readFileSync(path.join(root, `${name}.start`), "utf8")) : undefined;
   const result = existsSync(path.join(root, "result.json")) ? JSON.parse(readFileSync(path.join(root, "result.json"), "utf8")) : undefined;
@@ -109,6 +118,16 @@ test("two shards run at the same time, each in its own temp dir, and the run pas
   assert.deepEqual([a.shard, b.shard], ["1/2", "2/2"]);
   assert.notEqual(a.tmp, b.tmp, "each shard gets its own TMPDIR, so its own Electron profiles and singleton lock");
   assert.deepEqual(result.failed, []);
+});
+
+test("a temp folder reached through a symbolic link is handed to every step by its real path", t => {
+  for (const args of [["--parallel", "2"], ["--parallel", "1"], ["--shard", "1/1"]]) {
+    const { run, tmp, a, b } = verifyParallel(t, { args, linked: true });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    for (const step of [a, b]) {
+      assert.ok(step.tmp === tmp || step.tmp.startsWith(tmp + path.sep), `${args.join(" ")}: ${step.tmp} is not under ${tmp}`);
+    }
+  }
 });
 
 test("a failure in one shard fails the whole run and names that shard", t => {

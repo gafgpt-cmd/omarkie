@@ -20,7 +20,7 @@
 // one of N host slots, timing-budget steps and serial runs the whole host.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { createWriteStream, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -282,7 +282,6 @@ async function runParallel(list, count, results, { scripts, secondsByStep, lock,
     const log = createWriteStream(path.join(dir, "verify.log"));
     log.on("error", error => console.warn(`verify shard ${shard}: log write failed: ${error.message}`));
     console.log(`verify shard ${shard}: ${steps.length} steps, TMPDIR ${tmp}, log ${path.join(dir, "verify.log")}`);
-    // Windows reads TEMP and TMP, not TMPDIR.
     const env = { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp, OMARKIE_VERIFY_SHARD: shard };
     let display;
     try {
@@ -309,6 +308,10 @@ async function runParallel(list, count, results, { scripts, secondsByStep, lock,
 }
 
 async function verify() {
+  // The app refuses paths through a symbolic link, so steps under a linked temp folder fail whatever the change.
+  // Windows reads TEMP and TMP, not TMPDIR.
+  const temp = realpathSync(os.tmpdir());
+  Object.assign(process.env, { TMPDIR: temp, TEMP: temp, TMP: temp });
   const directory = path.join(root, "scripts", "verify-durations");
   const secondsByStep = stepDurations(directory);
   const budgets = Object.fromEntries(readdirSync(directory).filter(file => file.endsWith(".json"))
