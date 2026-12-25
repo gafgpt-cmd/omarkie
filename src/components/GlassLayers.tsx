@@ -113,9 +113,11 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, st
         const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.<DesktopReply<{ undoState?: unknown }>>({ note, vault, action: "delete", magnet: target.id, historyGroup })).catch(() => undefined);
         if (reply?.ok && reply.value?.undoState) lastHistory = reply.value.undoState;
       }
+      // Reported before anything else is awaited: the app history compares undo depths, and a report that lands after a
+      // later mark's own winds the depth back, so one Undo would take back that mark and the step under it.
+      window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: lastHistory, reload: true, name: glassStepName({ action: "clear-layer" }) } }));
       if (reloadLayers.current !== reload) return;
       await reload?.();
-      window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: lastHistory, reload: true, name: glassStepName({ action: "clear-layer" }) } }));
     } finally {
       if (reloadLayers.current === reload) setPulse(undefined);
     }
@@ -128,11 +130,12 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, st
     if (visible !== undefined || locked !== undefined || opacity !== undefined) patchGlassLayer(scope, layer, Object.fromEntries(Object.entries({ visible, locked, opacity }).filter(([, value]) => value !== undefined)));
     setPulse(layer);
     const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.<DesktopReply<{ undoState?: unknown }>>({ note, vault, action: "layer", layer, ...patch })).catch(() => undefined);
+    // As in clearLayer: no wait before the report.
+    if (reply?.ok) window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: reply.value.undoState, name: layerStepName(patch, patch.name !== undefined && patch.order !== undefined && !stack.some(entry => entry.id === layer)) } }));
     if (reloadLayers.current !== reload) return false;
     setPulse(undefined);
     if (!reply?.ok) onNotice(reply?.error ?? t("Could not change the layer."));
     await reload?.();
-    if (reply?.ok) window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: reply.value.undoState, name: layerStepName(patch, patch.name !== undefined && patch.order !== undefined && !stack.some(entry => entry.id === layer)) } }));
     return !!reply?.ok;
   };
 

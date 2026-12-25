@@ -38,6 +38,7 @@ before(async () => {
     async glass(request) {
       bridge.requests.push(request);
       await turn();
+      if (request.action === bridge.slow?.action) await bridge.slow.until;
       if (request.action === "layers") return { ok: true, value: { layers: bridge.layers, counts: bridge.counts, stack: bridge.stack, members: {} } };
       if (request.action === "list") return { ok: true, value: { magnets: bridge.magnets } };
       if (request.action === "delete") { bridge.magnets = bridge.magnets.filter(m => m.id !== request.magnet); return { ok: true, value: { undoState: { delete: request.magnet } } }; }
@@ -182,6 +183,33 @@ test("clear asks twice, deletes the layer's marks and reloads", async t => {
   assert.deepEqual(bridge.requests.filter(request => request.action === "delete").map(request => request.magnet), ["m1", "m2"]);
   assert.deepEqual(panel.history.at(-1), { note, vault, history: { delete: "m2" }, reload: true, name: "Clear layer" });
   assert.equal(panel.row("ink").dataset.pulse, undefined);
+});
+
+// The app history counts steps from each reply's undo depth, so replies must be reported in the order they were stored.
+for (const [name, action, act] of [
+  ["a layer switch", "layer", panel => click(panel.row("notes").querySelector(".glass-layer-eye"))],
+  ["Clear layer", "delete", async panel => {
+    const clear = () => panel.row("notes").querySelector(".glass-layer-clear");
+    click(clear());
+    await turns(2);
+    click(clear());
+  }],
+]) test(`${name} reaches the app history before a mark made while it was still being stored`, async t => {
+  const panel = await mount(t);
+  const order = [];
+  let release;
+  bridge.slow = { action, until: new Promise(resolve => { release = resolve; }) };
+  const reported = () => order.push(name);
+  window.addEventListener("omarkie:glass-history", reported);
+  t.after(() => window.removeEventListener("omarkie:glass-history", reported));
+  await act(panel);
+  await turns();
+  assert.equal(bridge.requests.at(-1).action, action, "the write is on its way");
+  const mark = store.queueGlassWrite(store.glassScope(vault, note), async () => { await turn(); order.push("mark"); });
+  release();
+  await mark;
+  await turns(20);
+  assert.deepEqual(order, [name, "mark"]);
 });
 
 test("a new layer is named, drawn on, renamed and deleted", async t => {
