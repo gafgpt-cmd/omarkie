@@ -564,12 +564,15 @@ await run("en", async ({ app, page, L, dialog, disk, pickMapa, vault, boardPath 
 await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, vault, boardPath, notePath }) => {
   const gif = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
   await writeFile(path.join(vault, "Cursos", "scan.gif"), gif);
+  // A JPEG takes another path through the note renderer than a GIF: it gets resized previews.
+  await writeFile(path.join(vault, "Cursos", "photo.jpg"), await readFile(new URL("../docs/showcase/images/ink-bloom.jpg", import.meta.url)));
   await writeFile(path.join(vault, "Cursos", "guia.pdf"), "%PDF-1.4\n%%EOF\n");
   await writeFile(path.join(vault, "Otra.md"), "# Otra\n\nReplacement text.\n");
   await writeFile(boardPath, JSON.stringify({ nodes: [
     { id: "shot", type: "text", x: 0, y: 0, width: 260, height: 160, text: "A scan ![a scan](scan.gif)", [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "A scan", line: 1 } },
     { id: "gone", type: "file", x: 320, y: 0, width: 300, height: 200, file: "Gone.md" },
     { id: "pdf", type: "file", x: 0, y: 220, width: 300, height: 160, file: "Cursos/guia.pdf" },
+    { id: "photo", type: "text", x: 320, y: 220, width: 300, height: 220, text: "A photo ![a photo](photo.jpg)", [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "A photo", line: 1 } },
   ], edges: [] }));
   await app.evaluate(({ dialog: native, shell }, picked) => {
     native.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] });
@@ -580,6 +583,7 @@ await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, vault, boar
   await rail.click();
   await pickMapa();
   await expect.poll(() => node("shot").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
+  await expect.poll(() => node("photo").locator("img").evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
   await node("pdf").getByRole("button", { name: L("Open file"), exact: true }).click();
   await expect.poll(() => app.evaluate(() => globalThis.opened.map(file => file.split(/[/\\]/).pop()))).toEqual(["guia.pdf"]);
   await node("gone").getByRole("button", { name: L("Choose file"), exact: true }).click();
