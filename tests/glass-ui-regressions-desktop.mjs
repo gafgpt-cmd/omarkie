@@ -20,7 +20,7 @@ import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop
 import { createTranslator } from "../shared/i18n.mjs";
 import { encodeVoiceWav } from "../shared/voice.mjs";
 import { arrow, placeSticker } from "./glass-proof.mjs";
-import { closeList, findTool, toolSelector, useTool } from "./glass-tray.mjs";
+import { closeList, findTool, toolList, toolSelector, useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const started = Date.now();
@@ -1377,8 +1377,14 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
         await reload(page);
         const tray = page.locator(".glass-tray");
         await expect(tray).toHaveAccessibleName(spanish("Pencil case"));
+        await useTool(page, toolSelector("sticky"));
         await expect(tray.locator('[data-glass-tool="sticky"]')).toHaveAttribute("title", "Nota adhesiva (N)");
         await expect(tray.locator('[data-glass-saved="saved"]')).toHaveText("Guardado");
+        // "Desactivado" is the longest Off: the four grid sizes still show without scrolling sideways.
+        await findTool(page, "[data-glass-grid]");
+        expect(await toolList(page).evaluate(list => list.scrollWidth - list.clientWidth)).toBe(0);
+        await expect(toolList(page).locator('[data-grid-size="24"]')).toBeInViewport({ ratio: 1 });
+        await closeList(page);
         const trashButton = tray.locator("[data-glass-trash]");
         await expect(trashButton).toHaveAccessibleName(/^Papelera de Glass, \d+$/u);
         await expect(trashButton).toHaveAttribute("title", "Papelera de Glass");

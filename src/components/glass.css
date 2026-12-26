@@ -446,9 +446,10 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
   position: fixed;
   z-index: 62;
   display: grid;
-  width: 260px;
+  width: max-content;
+  min-width: min(260px, calc(100vw - 16px));
   box-sizing: border-box;
-  max-width: calc(100vw - 16px);
+  max-width: min(360px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);
   overflow: auto;
   padding: 4px;
@@ -459,6 +460,8 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
   box-shadow: 0 8px 26px rgb(0 0 0 / 18%);
   font: 13px/1.3 var(--interface-font, system-ui, sans-serif);
 }
+/* Prose wraps to the width the rows need instead of widening the list. */
+.glass-media-menu > p { width: 0; min-width: 100%; box-sizing: border-box; }
 .glass-media-menu [role^="menuitem"] { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 3px 8px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .glass-media-menu [role^="menuitem"] svg { flex: none; color: var(--muted, #888); }
 .glass-media-menu [role^="menuitem"]:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent, #326eaa) 16%, transparent); }
@@ -468,14 +471,14 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 .glass-media-menu [role^="menuitem"] > span:first-of-type { flex: 1; }
 .glass-media-menu kbd { flex: none; color: var(--muted, #777); font: inherit; font-size: 11.5px; }
 .glass-media-menu .lucide-check { color: var(--accent, #326eaa); }
-.glass-tool-lead { margin: 4px 8px 6px; color: var(--muted, #777); font-size: 11.5px; }
+.glass-tool-lead { margin: 4px 0 6px; padding: 0 8px; color: var(--muted, #777); font-size: 11.5px; }
 .glass-tool-sizes { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 3px 4px 3px 8px; }
 .glass-tool-sizes > svg { flex: none; color: var(--muted, #888); }
 .glass-tool-sizes > span:first-of-type { flex: 1; }
 .glass-tool-sizes > span:last-of-type { display: flex; gap: 2px; }
 .glass-media-menu .glass-tool-sizes [role="menuitemradio"] { min-width: 28px; min-height: 24px; justify-content: center; padding: 0 6px; border: 1px solid transparent; }
 .glass-media-menu .glass-tool-sizes [aria-checked="true"] { border-color: var(--accent, #326eaa); background: color-mix(in srgb, var(--accent, #326eaa) 16%, transparent); }
-.glass-media-hint { margin: 4px 8px 6px; color: var(--muted, #888); font-size: 11.5px; }
+.glass-media-hint { margin: 4px 0 6px; padding: 0 8px; color: var(--muted, #888); font-size: 11.5px; }
 .glass-tray-status { min-width: 42px; margin: 0 3px 0 5px; color: var(--muted, #777); font-size: 11px; }
 .glass-tray-status[data-glass-saved="error"] { color: var(--error, #b3261e); }
 .glass-trash, .glass-orphans {

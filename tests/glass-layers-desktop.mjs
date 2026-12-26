@@ -360,7 +360,7 @@ try {
   await expect(inkRow.getByRole("button", { name: "Hide Ink layer", exact: true })).toBeVisible();
   await expect(inkRow.locator("small")).toHaveText("2");
   await toolOf("ink").click();
-  await toolOf("sticky").click();
+  await useTool(page, toolSelector("sticky"));
   await page.mouse.click(900, 600);
   await expect(notes.getByRole("button", { name: "Hide Notes & stickers layer", exact: true })).toBeVisible();
   await expect(notes.locator("small")).toHaveText("503");

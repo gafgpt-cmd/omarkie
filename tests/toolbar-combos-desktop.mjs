@@ -314,16 +314,24 @@ try {
   problems.length = 0;
 
   if (runs("tools")) {
-    // 1. Inventory from the live DOM: every control in the tray has a case below.
+    // 1. Inventory from the live DOM: every control in the tray, and every row in the lists of its families and of Page, has a case below.
     const covered = new Set(["select", "timeline", "sticky", "image", "label", "ink", "highlighter", "eraser", "sticker", "arrow", "clip", "extra-page",
       "cutout", "trace", "measure", "compare", "grid", "tiles", "ask-here", "ask", "study-up", "study-find", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
       "tile", "board", "voice", "memo", "lecture", "help", "gather", "media"]);
     await check("inv", "tray inventory", async () => {
-      const found = await tray.locator("button").evaluateAll(buttons => buttons.map(button => {
+      const names = controls => controls.evaluateAll(buttons => buttons.map(button => {
         if (button.dataset.glassTool) return button.dataset.glassTool;
         const key = Object.keys(button.dataset)[0] ?? "";
         return key.replace(/^glass(?=[A-Z])/, "").replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`).replace(/^-/, "");
       }));
+      const openers = tray.locator("[data-glass-more], [data-glass-page]"), found = await names(tray.locator("button:not([data-glass-more], [data-glass-page])"));
+      expect(await openers.count()).toBe(4);
+      for (const opener of await openers.all()) {
+        await opener.click();
+        // The sizes of the grid are one row.
+        found.push(...await names(toolList(page).locator('[role="menuitem"], [role="menuitemcheckbox"], [role="group"]')));
+        await closeList(page);
+      }
       const missing = found.filter(name => !covered.has(name));
       console.log(`tray: ${found.join(" ")}`);
       if (missing.length) throw new Error(`tray controls without a case: ${missing.join(", ")}`);
@@ -466,7 +474,8 @@ try {
       await expect(page.locator("[data-study-find]")).toBeVisible({ timeout: 15_000 });
       await page.keyboard.press("Escape");
       await expect(page.locator("[data-study-find]")).toHaveCount(0);
-      await expect(tray.locator("[data-glass-study-find]")).toBeFocused();
+      // Back to the arrow that was pressed to get here.
+      await expect(tray.locator('[data-glass-more="ask"]')).toBeFocused();
       expect(total(await sig())).toBe(total(base));
       await notStuck();
     });
