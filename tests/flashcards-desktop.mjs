@@ -8,7 +8,7 @@ import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { deckMagnet } from "../shared/deck-magnet.mjs";
 import { cardId, cockpitCards, parseStudyText, studySummary } from "../shared/srs-core.mjs";
-import { openCards as pressCards, openView } from "./shell-views.mjs";
+import { openCards as pressCards, openView, studyBar } from "./shell-views.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-flashcards-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "facts.md"), sidecar = path.join(vault, ".omarkie");
@@ -224,6 +224,47 @@ try {
   await cards.locator(".mimic-exam-form").getByRole("button", { name: "Cancel", exact: true }).click();
   await editForm.getByRole("button", { name: "Cancel", exact: true }).click();
 
+  const newCard = cards.getByRole("button", { name: "New card", exact: true });
+  const saveDrafts = cards.getByRole("button", { name: "Save selected cards", exact: true });
+  async function addCard(text) {
+    await newCard.click();
+    await typedQuestion.fill(text);
+    await cards.getByRole("textbox", { name: "Answer", exact: true }).fill(text);
+  }
+
+  // A slow disk: the save's reply is held, so Escape lands while the card is still being saved. Neither the panel nor the
+  // Study bar behind it closes, from where pressing Save left the focus or from the panel itself.
+  await app.evaluate(({ ipcMain }) => {
+    const channel = "document:readingStore", original = ipcMain._invokeHandlers.get(channel);
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    globalThis.releaseCardSave = () => { ipcMain.removeHandler(channel); ipcMain.handle(channel, original); release(); };
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, async (event, id, request) => {
+      const value = await original(event, id, request);
+      if (request?.action === "put") await gate;
+      return value;
+    });
+  });
+  const saving = cards.locator('[aria-busy="true"]');
+  await addCard("Saved on a slow disk");
+  await saveDrafts.focus();
+  await page.keyboard.press("Enter");
+  await expect(saving).toBeVisible();
+  for (const escape of [() => page.keyboard.press("Escape"), () => cards.press("Escape")]) {
+    await escape();
+    await expect(studyBar(page)).toBeVisible();
+    await expect(saving).toBeVisible();
+  }
+  await app.evaluate(() => globalThis.releaseCardSave());
+  await expect(cards).toContainText("Cards in this note: 9 / 10");
+  await expect(saving).toHaveCount(0);
+  // The save is over: the same key, with no click in between, closes the panel alone.
+  await page.keyboard.press("Escape");
+  await expect(cards).toHaveCount(0);
+  await expect(studyBar(page)).toBeVisible();
+  await openCards();
+
   // Delete and Delete all can be undone, and the same cards come back.
   const ids = () => cards.locator("[data-card-remove]").evaluateAll(buttons => buttons.map(button => button.dataset.cardRemove));
   const before = await ids(), deleted = cards.locator("[data-study-removed]"), undo = cards.locator("[data-study-restore]");
@@ -245,13 +286,6 @@ try {
 
   // Undo always gives the card back, even past the limit; the next card is then refused, with the reason.
   const count = () => cards.locator("[data-card-remove]").count();
-  const newCard = cards.getByRole("button", { name: "New card", exact: true });
-  const saveDrafts = cards.getByRole("button", { name: "Save selected cards", exact: true });
-  async function addCard(text) {
-    await newCard.click();
-    await typedQuestion.fill(text);
-    await cards.getByRole("textbox", { name: "Answer", exact: true }).fill(text);
-  }
   async function deleteOne() {
     const button = cards.locator("[data-card-remove]").first();
     await button.evaluate(button => button.closest("details").open = true);
