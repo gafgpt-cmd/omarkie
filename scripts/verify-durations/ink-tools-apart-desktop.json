@@ -1,0 +1,4 @@
+{
+  "command": "node tests/ink-tools-apart-desktop.mjs",
+  "seconds": 45
+}

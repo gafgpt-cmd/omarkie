@@ -162,11 +162,12 @@ How to open:
 | --- | --- | --- |
 | **Select** | Click **Select** | Move, resize, select, or delete glass items. |
 | **Sticky** | `N` then click page | Place a sticky note. Double-click to edit, pick 6 colors, fold (`–`), merge into Markdown (`⇩`), or trash (`×`). |
-| **Pen / Highlight / Eraser** | `P` / `H` / `E` | Draw or highlight directly over the page. Choose colors, widths, or Bite vs Whole-stroke eraser. |
-| **Smart ink (Wand)** | Toggle in tray | Circles become comment bubbles; underlines become highlights; drawn arrows become connectors. Tap chip to keep as ink or undo. |
+| **Pen / Highlight / Eraser** | `P` / `H` / `E` | Draw or highlight directly over the page. One tool is on at a time. The shaded row above the tools says what the next stroke does. Pen and Highlighter each keep their own color and width, shown by the bar under the button. The Highlighter draws **Straight**; pick **Freehand** to mark any shape (`Shift` still draws straight). The Eraser takes a **Bite** or the **Whole stroke**. |
+| **Smart ink** | Row of the Pen, and of the Highlighter on Freehand | A circle can become a comment, an underline a highlight, a drawn arrow an arrow. **Ask first** (default) leaves the stroke as drawn and offers the change. **Automatic** changes it at once; its chip can keep the ink or undo. **Off** never changes a stroke. A line across words stays ink. |
+| **Read / To board / Merge** | Same row, once there is ink | **Read** turns the line you click into text, **To board** copies it to the note board, **Merge** puts the newest stroke into the page. |
 | **Image** | Image icon / drag & drop / paste | Pin local images to the glass layer. |
 | **Label (Tag)** | Tag icon → click image | Pin anatomical or diagram labels on an image. Hide them with **Hide labels** (eye icon) to self-quiz. |
-| **Sticker / Arrow** | Star / Arrow icon | Place stickers or draw two-way arrows between paragraphs and marks. |
+| **Sticker / Arrow** | Star / Arrow icon | Place stickers or draw two-way arrows between paragraphs and marks. One row above the tools sets the arrow just drawn or clicked, else the next one. `Delete` removes a clicked arrow. |
 | **Paper clip / Extra page** | Clip / Page icon | Pin a collapsible mini-page or blank lined/grid/dot sheet beside a paragraph without pushing text. |
 | **Scissors (Cutout)** | Scissors icon | Drag a rectangle or lasso to crop a lossless visual cutout from the page. |
 | **Tracing sheet / Ruler** | Pencil / Ruler icon | Draw multi-layer overlays (e.g. Muscles/Nerves/Vessels) over an image; set a real-world scale and measure distances/angles. |

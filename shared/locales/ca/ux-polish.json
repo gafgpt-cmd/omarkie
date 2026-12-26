@@ -19,7 +19,7 @@
   "Confirm clear {{layer}} layer": "Confirma el buidatge de la capa {{layer}}",
   "Confirm delete all ({{total}})": "Confirma suprimir-les totes ({{total}})",
   "Delete all": "Suprimeix-les totes",
-  "Draw or highlight on the glass layer. With Smart ink on, circles become bubbles, underlines highlight, and arrows connect.": "Dibuixa o ressalta al vidre. Amb tinta intel·ligent, els cercles creen bombolles, els subratllats ressalten i les fletxes connecten.",
+  "Draw or highlight on the glass layer; the row above the tools says what the next stroke does. Smart ink offers to turn a circle into a comment, an underline into a highlight and a drawn arrow into an arrow mark: Off, Ask first or Automatic.": "Dibuixa o ressalta al vidre; la fila sobre les eines diu què farà el pròxim traç. La tinta intel·ligent ofereix convertir un cercle en comentari, un subratllat en ressaltat i una fletxa dibuixada en fletxa: Desactivat, Pregunta abans o Automàtica.",
   "Edit": "Edita",
   "Edit Markdown directly with live formatting, or toggle raw source mode anytime.": "Edita Markdown amb vista immediata o alterna el mode codi font quan vulguis.",
   "Export & sync": "Exportació i sincronització",

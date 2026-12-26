@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { FileText, FoldVertical, LocateFixed, Paperclip, PenLine, Save, Trash2 } from "lucide-react";
 import type { GlassPlacement } from "../glass/anchor-map";
 import { glassAsset } from "../glass/glass-assets";
+import { inkColors } from "../../shared/ink-core.mjs";
 import { clipDefaults, extraPageDefaults, validSheetStrokes, type SheetStroke } from "../../shared/glass-clips.mjs";
 import type { ClipPage, Cutout, ExtraPage } from "../glass/clip-model";
 import { heldText, holdText, OverLimit } from "./GlassHeld";
@@ -58,10 +59,10 @@ function SheetInk({ strokes, color, size, active, onChange, onFull, label }: {
   return <div ref={surface} className="glass-sheet-ink" data-sheet-ink={active ? "on" : "off"} role="img" aria-label={label}
     onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
     <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
-      {strokes.map((stroke, index) => <polyline key={index} data-sheet-stroke={index} fill="none" stroke={stroke.color}
+      {strokes.map((stroke, index) => <polyline key={index} data-sheet-stroke={index} data-sheet-highlight={inkColors.highlighter.includes(stroke.color) || undefined} fill="none" stroke={stroke.color}
         strokeWidth={stroke.size * 2} strokeLinecap="round" strokeLinejoin="round"
         points={stroke.points.map(point => point.join(",")).join(" ")} />)}
-      {draft.length > 1 && <polyline data-sheet-draft fill="none" stroke={color} strokeWidth="10"
+      {draft.length > 1 && <polyline data-sheet-draft fill="none" stroke={color} strokeWidth={size * 2}
         strokeLinecap="round" strokeLinejoin="round" points={draft.map(point => point.join(",")).join(" ")} />}
     </svg>
   </div>;
@@ -109,16 +110,15 @@ function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onTex
   </>;
 }
 
-export function ClipView({ clip, place, selected, savedNote, inkColor, inkSize, onSelect, onFold, onText, onStrokes,
+export function ClipView({ clip, place, selected, savedNote, inkColor, inkSize, ink, onInk, onSelect, onFold, onText, onStrokes,
   onInkFull, onSave, onDelete, onJump }: {
   clip: ClipPage; place: Extract<GlassPlacement, { status: "resolved" }>; selected: boolean; savedNote?: string | null;
-  inkColor: string; inkSize: number;
+  inkColor: string; inkSize: number; ink: boolean; onInk(on: boolean): void;
   onSelect(): void; onFold(folded: boolean): void; onText(text: string): void; onStrokes(strokes: SheetStroke[]): void;
   onInkFull(): void;
   onSave(): Promise<unknown> | void; onDelete(): void; onJump?(): void;
 }) {
   const [saving, setSaving] = useState(false);
-  const [painting, setPainting] = useState(false);
   const title = clip.title.trim() || clip.text.split(/\r?\n/).find(line => line.trim())?.replace(/^#+\s*/, "").slice(0, 70) || t("Clipped page");
   if (clip.folded) return <div className="glass-clip" data-magnet={clip.id} data-clip data-folded data-glass-layer="notes" data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px` }} tabIndex={0} onPointerDown={onSelect}
@@ -158,19 +158,18 @@ export function ClipView({ clip, place, selected, savedNote, inkColor, inkSize, 
     </header>
     <div className="glass-sheet-body">
       <SheetBody id={clip.id} note={savedNote ?? undefined} text={clip.text} strokes={clip.strokes} color={inkColor} size={inkSize}
-        ink={painting} limit={clipDefaults.textLimit} textLabel={t("Clipped page Markdown")} placeholder={t("Write the extra page here; the note stays untouched.")}
-        onText={onText} onStrokes={onStrokes} onInkFull={onInkFull} onInk={setPainting} />
+        ink={ink} limit={clipDefaults.textLimit} textLabel={t("Clipped page Markdown")} placeholder={t("Write the extra page here; the note stays untouched.")}
+        onText={onText} onStrokes={onStrokes} onInkFull={onInkFull} onInk={onInk} />
     </div>
     <span className="glass-sheet-grip" data-grip="right" aria-hidden="true" />
     <span className="glass-sheet-grip glass-sheet-grip-bottom" data-grip="bottom" aria-hidden="true" />
   </div>;
 }
 
-export function ExtraPageView({ page, place, selected, inkColor, inkSize, onSelect, onText, onStrokes, onInkFull, onDelete, onJump }: {
-  page: ExtraPage; place: Place; selected: boolean; inkColor: string; inkSize: number; onSelect(): void;
+export function ExtraPageView({ page, place, selected, inkColor, inkSize, ink, onInk, onSelect, onText, onStrokes, onInkFull, onDelete, onJump }: {
+  page: ExtraPage; place: Place; selected: boolean; inkColor: string; inkSize: number; ink: boolean; onInk(on: boolean): void; onSelect(): void;
   onText(text: string): void; onStrokes(strokes: SheetStroke[]): void; onInkFull(): void; onDelete(): void; onJump?(): void;
 }) {
-  const [painting, setPainting] = useState(false);
   const title = page.title.trim() || t("Extra page");
   return <div className="glass-sheet glass-extra-page" data-magnet={page.id} data-extra-page data-paper={page.paper} data-glass-layer="notes" data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px`, height: `${place.height}px` }}
@@ -188,9 +187,9 @@ export function ExtraPageView({ page, place, selected, inkColor, inkSize, onSele
       </div>
     </header>
     <div className="glass-sheet-body">
-      <SheetBody limit={extraPageDefaults.textLimit} id={page.id} text={page.text} strokes={page.strokes} color={inkColor} size={inkSize} ink={painting}
+      <SheetBody limit={extraPageDefaults.textLimit} id={page.id} text={page.text} strokes={page.strokes} color={inkColor} size={inkSize} ink={ink}
         textLabel={`${title} Markdown`} placeholder={t("A blank sheet between paragraphs: write or draw here.")}
-        onText={onText} onStrokes={onStrokes} onInkFull={onInkFull} onInk={setPainting} />
+        onText={onText} onStrokes={onStrokes} onInkFull={onInkFull} onInk={onInk} />
     </div>
     <span className="glass-sheet-grip" data-grip="right" aria-hidden="true" />
     <span className="glass-sheet-grip glass-sheet-grip-bottom" data-grip="bottom" aria-hidden="true" />

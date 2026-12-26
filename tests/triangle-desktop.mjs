@@ -114,7 +114,8 @@ try {
   await expect.poll(async () => cardLink((await sent("comment"))[0] ?? {})?.line).toBe(INTERLEAVING);
   await page.keyboard.press("Escape");
 
-  // Ink: pick mode, then a click on the stroke; a miss sends nothing.
+  // Ink: To board sits in the row of the ink tool in hand; then a click on the stroke. A miss sends nothing.
+  await page.locator('[data-glass-tool="ink"]').click();
   const inkButton = page.locator("[data-glass-send-ink]");
   await expect(inkButton).toHaveAttribute("title", t("Click an ink stroke to put it on this note's board"));
   await inkButton.click();
@@ -125,7 +126,7 @@ try {
   assert.equal((await sent("ink")).length, 0);
   await page.mouse.click(stroke.x + stroke.width / 2, stroke.y + stroke.height / 2);
   await expect.poll(async () => cardLink((await sent("ink"))[0] ?? {})?.line).toBe(INTERLEAVING);
-  await expect(inkButton).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator('[data-glass-tool="select"]')).toHaveAttribute("aria-pressed", "true");
 
   // Tile: the selected tile's Board button, text layer.
   await page.locator("button[data-glass-tiles]").click();

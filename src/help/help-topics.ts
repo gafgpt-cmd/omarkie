@@ -68,7 +68,7 @@ export function helpTopics(): readonly HelpTopic[] {
     { id: "glass-tools", section: "glass", feature: t("More Glass tools"), open: t("Draw", { context: "view" }), who: "you", detail: t("Pin images, labels, arrows, cutout clips, extra pages, before/after compare sliders, glass tiles, or replay Time scrub."),
       needs: t("Needs Glass on."), goto: glass, keys: modifierKeys },
     { id: "sticky", section: "glass", feature: t("Sticky note"), open: `${t("Draw", { context: "view" })} → ${t("Sticky")} (N)`, who: "you", detail: t("Click anywhere on the page to place a colour sticky note; drag to move, fold to a dot, or merge down into Markdown.") },
-    { id: "pen", section: "glass", feature: t("Pen & Highlighter"), open: `${t("Draw", { context: "view" })} → P / H / E`, who: "you", detail: t("Draw or highlight on the glass layer. With Smart ink on, circles become bubbles, underlines highlight, and arrows connect."), keys: ["shift", "space", "esc"] },
+    { id: "pen", section: "glass", feature: t("Pen & Highlighter"), open: `${t("Draw", { context: "view" })} → P / H / E`, who: "you", detail: t("Draw or highlight on the glass layer; the row above the tools says what the next stroke does. Smart ink offers to turn a circle into a comment, an underline into a highlight and a drawn arrow into an arrow mark: Off, Ask first or Automatic."), keys: ["shift", "space", "esc"] },
     { id: "floating", section: "glass", feature: t("Floating blocks"), open: t("Drag a block by its grip in the margin"), who: "you",
       detail: t("Drag a paragraph aside with its words; a dim ghost stays home and a thread ties them. Double-click to send it home; Gather brings every block home."),
       needs: t("Needs Glass on."), goto: glass, keys: ["shift", "alt", "ctrl", "esc", "arrows"] },
@@ -122,7 +122,7 @@ export function helpTopics(): readonly HelpTopic[] {
 }
 
 // The tray "?" and the ? key explain the active Glass tool; tools without a topic of their own share one.
-const toolTopics: Record<string, string> = { sticky: "sticky", ink: "pen", voice: "media", memo: "media", lecture: "media", tile: "floating" };
+const toolTopics: Record<string, string> = { sticky: "sticky", ink: "pen", read: "pen", board: "pen", "page-pen": "pen", voice: "media", memo: "media", lecture: "media", tile: "floating" };
 export const glassToolTopic = (tool: string) => toolTopics[tool] ?? "glass-tools";
 
 export const helpTopic = (id: string) => helpTopics().find(topic => topic.id === id);

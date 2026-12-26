@@ -1,3 +1,20 @@
 {
-  "Smart ink works with the Pen and pen highlighter": "Cerneala inteligentă funcționează cu Stiloul și Markerul"
+  "Colour": "Culoare",
+  "Shape": "Formă",
+  "Head": "Vârf",
+  "This arrow": "Săgeata aceasta",
+  "Next arrow": "Săgeata următoare",
+  "Drawn ink": "Cerneala desenată",
+  "Freehand": "Mână liberă",
+  "Freehand: mark any shape": "Mână liberă: marchează orice formă",
+  "Straight_ink": "Dreaptă",
+  "Straight line": "Linie dreaptă",
+  "Highlighter width {{width}}": "Grosimea markerului {{width}}",
+  "Merge": "Integrează",
+  "To board": "Pe tablă",
+  "On for the page: {{names}}.": "Activ pe pagină: {{names}}.",
+  "Highlight these words?": "Evidențiezi aceste cuvinte?",
+  "Comment on these words?": "Comentezi aceste cuvinte?",
+  "Make this an arrow?": "Îl transformi în săgeată?",
+  "Make arrow": "Creează săgeata"
 }

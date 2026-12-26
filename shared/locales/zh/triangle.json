@@ -3,7 +3,6 @@
   "Click an ink stroke to put it on this note's board": "点击一笔墨迹，把它放到本笔记的画板",
   "Click an ink stroke to send it to the board.": "点击一笔墨迹，把它发送到画板。",
   "Ink beside: {{text}}": "墨迹旁边：{{text}}",
-  "Ink sending off.": "已关闭墨迹发送。",
   "The recording is not on the page.": "录音不在此页面上。",
   "Play in the note from {{time}}": "在笔记中从 {{time}} 开始播放",
   "Put the {{time}} pin on this note's board; its card plays from that second here": "把 {{time}} 的标记放到本笔记的画板；它的卡片会在这里从那一秒开始播放",

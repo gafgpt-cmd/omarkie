@@ -7,8 +7,8 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
-// Smart ink with a real mouse on the built app: every tool x Wand on/off x gesture.
-// Smart ink reads all freehand ink (Pen and the pen highlighter); the text highlight is not ink, so the Wand says so.
+// Smart ink with a real mouse on the built app: every freehand tool x Automatic/Ask first/Off x gesture.
+// Intent: "Ask first leaves the stroke as drawn and offers the change", "off stays off", and "a line across words stays ink, with no offer".
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-smart-matrix-")));
 const vault = path.join(home, "vault"), doc = "smart.md", file = path.join(vault, doc);
 const heading = "Smart notes";
@@ -25,7 +25,6 @@ delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
 const trayOf = page => page.locator(".glass-tray");
-const wandOf = page => trayOf(page).locator("[data-glass-magic]");
 
 async function learning(page, on) {
   await page.getByRole("button", { name: "Display", exact: true }).click();
@@ -66,6 +65,7 @@ async function draw(page, points) {
 }
 const line = (from, to, steps = 10) => Array.from({ length: steps + 1 }, (_, index) => [from[0] + (to[0] - from[0]) * index / steps, from[1] + (to[1] - from[1]) * index / steps]);
 const underlineOf = row => line([row.left + 2, row.bottom - 2], [row.right - 2, row.bottom - 2]);
+const acrossOf = row => line([row.left + 2, (row.top + row.bottom) / 2], [row.right - 2, (row.top + row.bottom) / 2]);
 const circleOf = row => {
   const cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2, rx = (row.right - row.left) / 2 + 14, ry = (row.bottom - row.top) / 2 + 8;
   return Array.from({ length: 25 }, (_, index) => [cx + Math.cos(index / 24 * Math.PI * 2) * rx, cy + Math.sin(index / 24 * Math.PI * 2) * ry]);
@@ -107,9 +107,15 @@ async function settle(page) {
   }
   await expect(page.locator("[data-glass-gesture]")).toHaveCount(0);
 }
-async function setWand(page, on) {
-  if ((await wandOf(page).getAttribute("aria-pressed")) !== String(on)) await wandOf(page).click();
-  await expect(wandOf(page)).toHaveAttribute("aria-pressed", String(on));
+async function pick(page, tool) {
+  await trayOf(page).locator(`[data-glass-tool="${tool === "pen" ? "ink" : "highlighter"}"]`).click();
+  await expect(page.locator("[data-ink-surface]")).toHaveAttribute("data-ink-tool", tool);
+  if (tool === "highlighter") await page.locator('[data-ink-way="freehand"]').click();
+}
+async function setSmart(page, mode) {
+  const way = page.locator(`[data-glass-magic="${mode}"]`);
+  await way.click();
+  await expect(way).toHaveAttribute("aria-pressed", "true");
 }
 async function cell(page, name, gesture, expected) {
   const before = await screen(page);
@@ -144,36 +150,31 @@ try {
   const to = [(head.left + head.right) / 2, (head.top + head.bottom) / 2];
 
   for (const tool of ["pen", "highlighter"]) {
-    await trayOf(page).locator(`[data-glass-tool="${tool === "pen" ? "ink" : "highlighter"}"]`).click();
-    await expect(page.locator("[data-ink-surface]")).toHaveAttribute("data-ink-tool", tool);
-    for (const wand of [true, false]) {
-      await setWand(page, wand);
-      const tag = `${tool} wand ${wand ? "on" : "off"}`;
-      const ink = n => ({ [tool]: n });
-      await cell(page, `${tag}: circle a word -> ${wand ? "comment bubble" : "ink"}`, () => draw(page, circleOf(word)),
-        before => wand ? { [tool]: before[tool] + 1, chip: "bubble", bubble: true } : ink(before[tool] + 1));
-      await cell(page, `${tag}: underline one row -> ${wand ? "highlight" : "ink"}`, () => draw(page, underlineOf(phrase)),
-        before => wand ? { highlighter: before.highlighter + 1, chip: tool === "pen" ? "highlight" : null } : ink(before[tool] + 1));
-      await cell(page, `${tag}: underline two rows -> ${wand ? "highlights" : "ink"}`, async () => { await draw(page, underlineOf(wrapped[0])); await draw(page, underlineOf(wrapped[1])); },
-        before => wand ? { highlighter: before.highlighter + 2, chip: tool === "pen" ? "highlight" : null } : ink(before[tool] + 2));
-      await cell(page, `${tag}: arrow between phrases -> ${wand ? "connector" : "ink"}`, () => draw(page, arrowOf(from, to)),
-        before => wand ? { arrows: before.arrows + 1, chip: "connector" } : ink(before[tool] + 1));
-      await cell(page, `${tag}: scribble -> ink`, () => draw(page, scribbleOf(phrase)), before => ink(before[tool] + 1));
+    await pick(page, tool);
+    for (const mode of ["auto", "ask", "off"]) {
+      await setSmart(page, mode);
+      const tag = `${tool} smart ink ${mode}`, drawn = before => ({ [tool]: before[tool] + 1 });
+      // Ask leaves the stroke as drawn and only offers; a highlighter underline already is a highlight, so nothing is left to offer.
+      const by = (auto, offer) => before => mode === "auto" ? auto(before) : mode === "ask" ? { ...drawn(before), chip: offer } : drawn(before);
+      const highlight = tool === "pen" ? "highlight" : null;
+      await cell(page, `${tag}: circle a word`, () => draw(page, circleOf(word)), by(before => ({ ...drawn(before), chip: "bubble", bubble: true }), "bubble"));
+      await cell(page, `${tag}: underline one row`, () => draw(page, underlineOf(phrase)), by(before => ({ highlighter: before.highlighter + 1, chip: highlight }), highlight));
+      await cell(page, `${tag}: underline two rows`, async () => { await draw(page, underlineOf(wrapped[0])); await draw(page, underlineOf(wrapped[1])); },
+        before => ({ ...by(() => ({ highlighter: before.highlighter + 2, chip: highlight }), highlight)(before), ...(mode === "auto" ? {} : { [tool]: before[tool] + 2 }) }));
+      await cell(page, `${tag}: arrow between phrases`, () => draw(page, arrowOf(from, to)), by(before => ({ arrows: before.arrows + 1, chip: "connector" }), "connector"));
+      await cell(page, `${tag}: a line across words stays ink`, () => draw(page, acrossOf(phrase)), drawn);
+      await cell(page, `${tag}: scribble stays ink`, () => draw(page, scribbleOf(phrase)), drawn);
     }
   }
 
-  // The text highlight is a selection, not ink: the Wand says it works with the Pen and pen highlighter and never fires.
-  await trayOf(page).getByRole("button", { name: "Select", exact: true }).click();
-  for (const wand of [true, false]) {
-    if ((await wandOf(page).getAttribute("aria-pressed")) !== String(wand)) {
-      await wandOf(page).click();
-      await trayOf(page).getByRole("button", { name: "Select", exact: true }).click();
-    }
-    const tag = `text highlight wand ${wand ? "on" : "off"}`;
-    const title = await wandOf(page).getAttribute("title");
-    verdict(`${tag}: Wand tooltip names the ink tools`, title === "Smart ink works with the Pen and pen highlighter", `title ${title}`);
+  // The text highlight is a selection, not ink: Smart ink never acts on it, whichever way it is set.
+  for (const mode of ["auto", "off"]) {
+    await pick(page, "pen");
+    await setSmart(page, mode);
+    await trayOf(page).getByRole("button", { name: "Select", exact: true }).click();
+    const tag = `text highlight, smart ink ${mode}`;
     const before = await screen(page);
-    const row = (await rowsOf(page, wand ? "Review the" : "cards tomorrow"))[0];
+    const row = (await rowsOf(page, mode === "auto" ? "Review the" : "cards tomorrow"))[0];
     await page.mouse.move(row.left + 1, (row.top + row.bottom) / 2);
     await page.mouse.down();
     await page.mouse.move(row.right - 1, (row.top + row.bottom) / 2, { steps: 8 });

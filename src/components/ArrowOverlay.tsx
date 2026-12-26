@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 import { arrowColors, arrowEndKey, arrowHeads, arrowStyles, type ArrowBend, type ArrowColor, type ArrowEnd, type ArrowStyle } from "../../shared/glass-marks.mjs";
 import { arrowDistanceOpacity, arrowPath, bendOf, depthAt, edgePoint, headPath, type ArrowMark, type ArrowRoute, type ArrowSnap, type Box, type EndMark, type Jump, type Point, jumpFor } from "../glass/arrow-model";
 import { t } from "../i18n";
+import { ScanEye, Trash2, X } from "lucide-react";
 import "./arrows.css";
 
 export interface Hit { end: ArrowEnd; box: EndMark; name: string; point?: Point; word?: Box; snap?: ArrowSnap }
@@ -34,7 +35,7 @@ export function arrowStyleInfo(style: ArrowStyle): { glyph: string; label: strin
 
 const colorOf = (color: ArrowColor) => color === "red" ? "#cf3b32" : color === "blue" ? "#2f6fb5" : color === "green" ? "#2f9e5f" : "var(--ink, #333)";
 
-const ArrowPaths = memo(function ArrowPaths({ routes, arrows, selected, onSelect, onFly }: Pick<Props, "routes" | "arrows" | "selected" | "onSelect"> & { onFly(point: Point): void }) {
+const ArrowPaths = memo(function ArrowPaths({ routes, arrows, selected, onSelect, onDelete, onFly }: Pick<Props, "routes" | "arrows" | "selected" | "onSelect" | "onDelete"> & { onFly(point: Point): void }) {
   const byId = new Map(arrows.map(arrow => [arrow.id, arrow]));
   return <svg className="glass-arrow-paths" aria-label={t("Glass arrows")} data-glass-layer="notes">
     {routes.map(route => {
@@ -49,7 +50,7 @@ const ArrowPaths = memo(function ArrowPaths({ routes, arrows, selected, onSelect
           onPointerDown={event => { event.stopPropagation(); onSelect(route.id); }}
           onKeyDown={event => {
             if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(route.id); }
-            else if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); onSelect(route.id); }
+            else if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); event.stopPropagation(); onDelete(route.id); }
           }} />
         {route.head && <path className="glass-arrow-head" data-arrow-head={route.id} d={route.head}
           fill={route.filled ? "currentColor" : "none"} stroke={route.filled ? "none" : "currentColor"}
@@ -89,11 +90,37 @@ function ArrowJumps({ routes, view, names, scroller }: Pick<Props, "routes" | "v
   })}</>;
 }
 
-// Style, colour, head, label and delete for the selected arrow, floating at its label point.
-function ArrowTools({ arrow, route, view, onUpdate, onDelete, onSelect }: {
-  arrow: ArrowMark; route: ArrowRoute; view: Props["view"];
-  onUpdate: Props["onUpdate"]; onDelete: Props["onDelete"]; onSelect: Props["onSelect"];
+type ArrowLook = Pick<ArrowMark, "style" | "color" | "head">;
+
+// One row above the tool menu: it changes the picked arrow, or sets up the next one when none is picked.
+export function ArrowRow({ arrow, next, box, onNext, onUpdate, onDelete, onClose, onXray }: {
+  arrow?: ArrowMark; next: ArrowLook; box: React.Ref<HTMLDivElement>;
+  onNext(look: Partial<ArrowLook>): void; onUpdate: Props["onUpdate"]; onDelete: Props["onDelete"]; onClose(): void; onXray(id: string): void;
 }) {
+  const look = arrow ?? next;
+  const set = (patch: Partial<ArrowLook>) => arrow ? onUpdate(arrow.id, patch) : onNext(patch);
+  return <div className="glass-palette glass-tool-row" ref={box} role="group" aria-label={t(arrow ? "This arrow" : "Next arrow")}
+    data-glass-palette="arrow" data-arrow-tools={arrow?.id}>
+    <p className="glass-tool-line" data-arrow-line><b>{t(arrow ? "This arrow" : "Next arrow")}</b>{!arrow && <> {t("Drag from a word, corner, edge or any spot to another; the far end scrolls into view.")}</>}</p>
+    <div className="glass-palette-row">
+      <span className="glass-tool-group" role="group" aria-label={t("Shape")}>{arrowStyles.map(style => <button type="button" key={style} data-arrow-style={style} aria-pressed={look.style === style}
+        aria-label={arrowStyleInfo(style).label} title={arrowStyleInfo(style).title} onClick={() => set({ style })}>{arrowStyleInfo(style).glyph}</button>)}</span>
+      <span className="glass-tool-group" role="group" aria-label={t("Colour")}>{arrowColors.map(color => <button type="button" key={color} data-arrow-colour={color} data-arrow-pick-colour={color} aria-pressed={look.color === color}
+        aria-label={t("{{color}} arrow", { color: t(color) })} title={t("{{color}} arrow", { color: t(color) })} className="glass-arrow-swatch" style={{ color: colorOf(color) }}
+        onClick={() => set({ color })}>●</button>)}</span>
+      <span className="glass-tool-group" role="group" aria-label={t("Head")}>{arrowHeads.map(head => <button type="button" key={head} data-arrow-head-shape={head} data-arrow-pick-head={head} aria-pressed={look.head === head}
+        aria-label={t("{{shape}} head", { shape: t(head) })} title={t("{{shape}} head", { shape: t(head) })} onClick={() => set({ head })}>{head === "solid" ? "▸" : head === "open" ? "›" : "—"}</button>)}</span>
+      {arrow && <span className="glass-tool-group">
+        <ArrowLabel key={arrow.id} arrow={arrow} onUpdate={onUpdate} />
+        <button type="button" data-glass-xray-open={arrow.id} aria-haspopup="dialog" title={t("X-ray: exactly what the agent will see")} onClick={() => onXray(arrow.id)}><ScanEye size={14} aria-hidden="true" /> {t("X-ray")}</button>
+        <button type="button" data-arrow-delete aria-label={t("Delete arrow")} title={t("Delete arrow")} onClick={() => onDelete(arrow.id)}><Trash2 size={14} aria-hidden="true" /></button>
+        <button type="button" aria-label={t("Close arrow tools")} title={t("Close")} onClick={onClose}><X size={14} aria-hidden="true" /></button>
+      </span>}
+    </div>
+  </div>;
+}
+
+function ArrowLabel({ arrow, onUpdate }: { arrow: ArrowMark; onUpdate: Props["onUpdate"] }) {
   const [draft, setDraft] = useState({ source: arrow.label, label: arrow.label });
   if (draft.source !== arrow.label) setDraft({ source: arrow.label, label: arrow.label });
   const { label } = draft;
@@ -101,33 +128,20 @@ function ArrowTools({ arrow, route, view, onUpdate, onDelete, onSelect }: {
   // Enter and Escape settle the edit themselves; the blur they cause must not save again.
   const settled = useRef(false);
   const commit = () => { if (!settled.current && label !== arrow.label) onUpdate(arrow.id, { label }); };
-  return <div className="glass-arrow-tools" role="group" aria-label={t("Arrow")} data-arrow-tools={arrow.id} data-glass-layer="notes"
-    style={{ left: `${clamp(route.label.x, 132, Math.max(132, view.width - 132))}px`, top: `${clamp(Math.min(route.label.y, route.from.y, route.to.y, ...route.bends.map(point => point.y)) - 16, view.top + 96, view.top + view.height - 10)}px` }}>
-    <div className="glass-arrow-row">
-      {arrowStyles.map(style => <button type="button" key={style} data-arrow-style={style} aria-pressed={arrow.style === style}
-        aria-label={arrowStyleInfo(style).label} title={arrowStyleInfo(style).title}
-        onClick={() => onUpdate(arrow.id, { style })}>{arrowStyleInfo(style).glyph}</button>)}
-      {arrowColors.map(color => <button type="button" key={color} data-arrow-colour={color} aria-pressed={arrow.color === color}
-        aria-label={t("{{color}} arrow", { color: t(color) })} title={t("{{color}} arrow", { color: t(color) })} className="glass-arrow-swatch" style={{ color: colorOf(color) }}
-        onClick={() => onUpdate(arrow.id, { color })}>●</button>)}
-      {arrowHeads.map(head => <button type="button" key={head} data-arrow-head-shape={head} aria-pressed={arrow.head === head}
-        aria-label={t("{{shape}} head", { shape: t(head) })} title={t("{{shape}} head", { shape: t(head) })} onClick={() => onUpdate(arrow.id, { head })}>{head === "solid" ? "▸" : head === "open" ? "›" : "—"}</button>)}
-    </div>
-    <div className="glass-arrow-row">
-      <input className="glass-arrow-label-input" aria-label={t("Arrow label")} placeholder={t("Label")} value={label} maxLength={240} data-arrow-label
-        onChange={event => setLabel(event.target.value)} onBlur={commit}
-        onKeyDown={event => {
-          if (event.key !== "Enter" && event.key !== "Escape") return;
-          event.preventDefault();
-          if (event.key === "Enter") commit(); else setLabel(arrow.label);
-          settled.current = true;
-          event.currentTarget.blur();
-          settled.current = false;
-        }} />
-      <button type="button" data-arrow-delete aria-label={t("Delete arrow")} title={t("Delete arrow")} onClick={() => onDelete(arrow.id)}>×</button>
-      <button type="button" aria-label={t("Close arrow tools")} title={t("Close")} onClick={() => onSelect(undefined)}>✕</button>
-    </div>
-  </div>;
+  // A press on the page or on another arrow takes this field away before its blur can save.
+  const leave = useRef(commit);
+  useLayoutEffect(() => { leave.current = commit; });
+  useLayoutEffect(() => () => leave.current(), []);
+  return <input className="glass-arrow-label-input" aria-label={t("Arrow label")} placeholder={t("Label")} value={label} maxLength={240} data-arrow-label
+    onChange={event => setLabel(event.target.value)} onBlur={commit}
+    onKeyDown={event => {
+      if (event.key !== "Enter" && event.key !== "Escape") return;
+      event.preventDefault();
+      if (event.key === "Enter") commit(); else setLabel(arrow.label);
+      settled.current = true;
+      event.currentTarget.blur();
+      settled.current = false;
+    }} />;
 }
 
 type Drag =
@@ -358,7 +372,7 @@ export default function ArrowOverlay(props: Props) {
   }, [scroller]);
 
   return <div className="glass-arrow-overlay" ref={root} data-glass-arrows style={{ height: `${view.page}px` }}>
-    <ArrowPaths routes={routes} arrows={arrows} selected={selected} onSelect={onSelect} onFly={flyTo} />
+    <ArrowPaths routes={routes} arrows={arrows} selected={selected} onSelect={onSelect} onDelete={onDelete} onFly={flyTo} />
     <ArrowJumps routes={routes} view={view} names={names} scroller={scroller} />
     <div className="glass-arrow-snap" ref={snap} hidden>
       {["0 0", "50% 0", "100% 0", "0 50%", "50% 50%", "100% 50%", "0 100%", "50% 100%", "100% 100%"].map(spot => {
@@ -368,7 +382,6 @@ export default function ArrowOverlay(props: Props) {
     </div>
     <div className="glass-arrow-snap-word" ref={snapWord} hidden />
     <div className="glass-arrow-snap-point" ref={snapPoint} hidden />
-    {arrow && route && <ArrowTools arrow={arrow} route={route} view={view} onUpdate={onUpdate} onDelete={onDelete} onSelect={onSelect} />}
     {selected && route && ["from", "to"].map(end => {
       const point = end === "from" ? route.from : route.to;
       return <button type="button" key={end} className="glass-arrow-handle" data-arrow-handle={end}

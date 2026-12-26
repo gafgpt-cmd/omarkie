@@ -197,6 +197,14 @@ const arm = async name => {
   const button = tray.locator(`[data-glass-tool="${name}"]`);
   if (await button.getAttribute("aria-pressed") !== "true") await button.click();
 };
+// Smart ink sits in the row of the Pen; Select goes back in hand, as after any other setting.
+async function smartInk(way) {
+  await arm("ink");
+  const choice = page.locator(`[data-glass-magic="${way}"]`);
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
+  await pick("select");
+}
 const tools = {
   sticky: async () => { await pick("sticky"); await clickIn(para("a"), 0.9); await page.keyboard.type("hi"); return "note"; },
   sticker: async () => { await pick("sticker"); await page.locator('[data-glass-palette="sticker"] [data-sticker="star"]').click(); await clickIn(para("b"), 0.9); return "sticker"; },
@@ -293,10 +301,8 @@ try {
   await glass(true);
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0, null, { timeout: 30_000 });
   await expect(tray).toBeVisible();
-  // Smart ink starts on; the single-tool rows run with it off and the "wand on" row pairs it with every tool.
-  const wand = tray.locator("[data-glass-magic]");
-  if ((await wand.getAttribute("aria-pressed")) === "true") await wand.click();
-  await expect(wand).toHaveAttribute("aria-pressed", "false");
+  // Smart ink starts as Ask first; the single-tool rows run with it off and the "smart ink automatic" row pairs it with every tool.
+  await smartInk("off");
   // The picture the label tool pins to: the image case makes it, every other part adds it here.
   if (!runs("tools")) {
     const before = (await sig()).image;
@@ -308,8 +314,8 @@ try {
   if (runs("tools")) {
     // 1. Inventory from the live DOM: every control in the tray has a case below.
     const covered = new Set(["select", "timeline", "sticky", "image", "label", "ink", "highlighter", "eraser", "sticker", "arrow", "clip", "extra-page",
-      "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask-here", "ask", "study-up", "study-find", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
-      "merge-ink", "tile", "board", "voice", "memo", "lecture", "ocr", "help", "gather", "media"]);
+      "cutout", "trace", "measure", "compare", "grid", "tiles", "ask-here", "ask", "study-up", "study-find", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
+      "tile", "board", "voice", "memo", "lecture", "help", "gather", "media"]);
     await check("inv", "tray inventory", async () => {
       const found = await tray.locator("button").evaluateAll(buttons => buttons.map(button => {
         if (button.dataset.glassTool) return button.dataset.glassTool;
@@ -411,14 +417,14 @@ try {
       await expect(page.locator(".glass-tile")).toHaveCount(0);
       await notStuck();
     });
-    await check("tool", "smart ink (wand + pen underline)", async () => {
+    await check("tool", "smart ink (automatic + pen underline)", async () => {
       const base = await sig();
-      await tray.locator("[data-glass-magic]").click();
-      await expect(tray.locator("[data-glass-magic]")).toHaveAttribute("aria-pressed", "true");
+      await smartInk("auto");
+      await arm("ink");
+      await inkReady("a");
       await line("a", 0.85);
       await expect(page.locator("[data-glass-gesture]")).toBeVisible();
-      await tray.locator("[data-glass-magic]").click();
-      await expect(tray.locator("[data-glass-magic]")).toHaveAttribute("aria-pressed", "false");
+      await smartInk("off");
       await undoTo(base);
       await notStuck();
     });
@@ -526,7 +532,8 @@ try {
       const base = await sig();
       await tools.pen();
       await settle();
-      await tray.locator("[data-glass-merge-ink]").click();
+      await arm("ink");
+      await page.locator("[data-glass-merge-ink]").click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.keyboard.press("Escape");
       await undoTo(base);
@@ -539,7 +546,7 @@ try {
   const layerButton = (row, verb) => rail.locator(`li.glass-layer-row[data-glass-layer-row="${row}"]`).getByRole("button", { name: new RegExp(`^${verb} `) });
   const toggles = {
     "pairs-1": {
-      "wand on": { on: () => tray.locator("[data-glass-magic]").click(), off: () => tray.locator("[data-glass-magic]").click() },
+      "smart ink automatic": { on: () => smartInk("auto"), off: () => smartInk("off") },
       "highlighter armed": { on: () => pick("highlighter"), off: () => pick("select") },
     },
     "pairs-2": { "layer hidden": { layer: "Hide", undo: "Show" }, "layer locked": { layer: "Lock", undo: "Unlock" } },

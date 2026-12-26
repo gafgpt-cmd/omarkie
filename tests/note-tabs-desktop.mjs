@@ -69,6 +69,8 @@ async function restart(names) {
   app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
   page = await app.firstWindow();
   await attach();
+  // Until the first paint the Layers button reads off, even when Learning mode was saved on.
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
 }
 
 try {

@@ -1,3 +1,20 @@
 {
-  "Smart ink works with the Pen and pen highlighter": "智能墨迹适用于画笔和荧光笔"
+  "Colour": "颜色",
+  "Shape": "形状",
+  "Head": "箭头端",
+  "This arrow": "这个箭头",
+  "Next arrow": "下一个箭头",
+  "Drawn ink": "已画的墨迹",
+  "Freehand": "手绘",
+  "Freehand: mark any shape": "手绘：标记任意形状",
+  "Straight_ink": "直线",
+  "Straight line": "画直线",
+  "Highlighter width {{width}}": "荧光笔宽度 {{width}}",
+  "Merge": "合并",
+  "To board": "到画板",
+  "On for the page: {{names}}.": "本页已开启：{{names}}。",
+  "Highlight these words?": "高亮这些文字？",
+  "Comment on these words?": "为这些文字添加注释？",
+  "Make this an arrow?": "把它变成箭头？",
+  "Make arrow": "变成箭头"
 }

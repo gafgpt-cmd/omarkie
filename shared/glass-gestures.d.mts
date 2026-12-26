@@ -18,7 +18,7 @@ export interface GestureResult {
 
 export declare const gestureDefaults: {
   minLength: number; minPoints: number; confident: number;
-  underline: { length: number; flatness: number; inside: number };
+  underline: { length: number; flatness: number; inside: number; over: number; foot: number };
   circle: { slack: number; factor: number; tight: number; area: number; size: number };
   arrow: { length: number; chord: number; head: number; turn: number };
 };
