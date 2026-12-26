@@ -364,7 +364,7 @@ try {
     await barePage.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(barePage.locator(".glass-notice")).toContainText("Set up voice");
     await expect(menu).toHaveCount(0);
-    await expect(media).not.toHaveAttribute("data-picked", "true");
+    await expect(media).not.toHaveAttribute("aria-pressed", "true");
   }
   await media.focus();
   await barePage.keyboard.press("Enter");

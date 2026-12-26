@@ -10,6 +10,7 @@ import { mkdir, mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/
 import os from "node:os";
 import path from "node:path";
 import { expect as playwrightExpect } from "playwright/test";
+import sharp from "sharp";
 import { ceiling } from "./app-readiness.mjs";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
@@ -24,10 +25,11 @@ const vault = path.join(home, "vault"), file = path.join(vault, "study.md"), lec
 const lines = ["# Beta blockers", "", "**Beta blockers** are drugs that block beta-1 receptors in the heart.", "",
   "Metoprolol is a **cardioselective** agent: it acts mostly on beta-1 receptors.", "", "They are used for angina and for rate control in atrial fibrillation.", "",
   "Stopping them abruptly causes rebound tachycardia.", "", "Propranolol also blocks beta-2 receptors, so it can tighten the bronchi.", "",
-  "Bradycardia and fatigue are common early effects.", "", "Start low and go slow in heart failure.", ""];
+  "Bradycardia and fatigue are common early effects.", "", "Start low and go slow in heart failure.", "", "![Heart](heart.png)", ""];
 const source = lines.join("\n"), floated = lines.indexOf("Stopping them abruptly causes rebound tachycardia.") + 1;
 await mkdir(vault, { recursive: true });
 await writeFile(file, source, "utf8");
+await writeFile(path.join(vault, "heart.png"), await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="#f6e9e4"/><path d="M120 100 70 50a26 26 0 0 1 50-14 26 26 0 0 1 50 14z" fill="#b5483a"/></svg>')).png().toBuffer());
 const record = { id: "fixture", path: file, name: "study.md", content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\n" };
 await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: record.id, folder: vault, documents: [record] }), "utf8");
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en" });
@@ -90,6 +92,24 @@ async function open(first) {
   if (await draw.getAttribute("aria-pressed") !== "true") await draw.click();
   await expect(tray()).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
+  if (first) {
+    // A label on the picture, so that Hide labels has something to hide.
+    const heart = page.locator('.rich-document img[alt="Heart"]');
+    await heart.scrollIntoViewIfNeeded();
+    await button("select").click();
+    await (await findTool(page, '[data-glass-tool="label"]')).click();
+    const box = await heart.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator("[data-label-input]").fill("Heart muscle");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("[data-label] .glass-label-name")).toHaveText("Heart muscle");
+    await page.locator(".rich-scroller").evaluate(node => { node.scrollTop = 0; });
+    // The first check reads the menu as it stands before any tool is picked from a list.
+    await page.evaluate(() => localStorage.removeItem("omarkie-glass-families"));
+    await page.reload();
+    await expect(tray()).toBeVisible();
+    await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
+  }
 }
 async function vaultBytes(folder = vault, found = {}) {
   for (const entry of await readdir(folder, { withFileTypes: true })) {
@@ -109,14 +129,25 @@ async function walkTo(target) {
   }
   throw new Error("the arrow keys do not reach the button");
 }
+// The buttons under Pen: outside the tool menu, so the Tab key reaches them.
+const inkRow = selector => /^\[data-glass-(?:magic|ocr|send-ink|merge-ink)/.test(selector) ? page.locator(`[data-ink-palette] ${selector}`) : null;
 const way = selector => /^\[data-grid-size/.test(selector) ? pageButton() : openerOf(page, selector);
 const presses = {
   mouse: async selector => {
-    const target = /^\[data-grid-size/.test(selector) ? (await findTool(page, "[data-glass-grid]")).locator(selector) : await findTool(page, selector);
-    // An audio tool without a speech program is marked unavailable and still answers a click with how to set one up.
+    const target = inkRow(selector) ?? (/^\[data-grid-size/.test(selector) ? (await findTool(page, "[data-glass-grid]")).locator(selector) : await findTool(page, selector));
+    // A tool without the program it needs is marked unavailable and still answers a click with how to set one up.
     await target.click({ force: await target.getAttribute("aria-disabled") === "true" });
   },
   keys: async selector => {
+    const below = inkRow(selector);
+    if (below) {
+      await walkTo(button("ink"));
+      for (let step = 0; step < 30; step++) {
+        await page.keyboard.press("Tab");
+        if (await below.evaluate(node => node === document.activeElement)) { await page.keyboard.press("Enter"); return; }
+      }
+      throw new Error("the Tab key does not reach the button under Pen");
+    }
     const opener = way(selector), face = tray().locator(selector);
     if (!opener || await face.count()) { await walkTo(face); await page.keyboard.press("Enter"); return; }
     // A switch leaves its list open with the focus in it.
@@ -183,15 +214,15 @@ const functions = [
     await press("[data-glass-redo]");
     await expect.poll(inkCount).toBe(before + 1);
   }],
-  ["Smart ink", async () => { await button("ink").click(); await page.locator('[data-glass-magic="auto"]').click(); await expect(page.locator("[data-ink-line]")).toContainText("Smart ink can change it by itself"); }],
-  ["Read ink", async () => {
+  ["Smart ink", async press => { await button("ink").click(); await press('[data-glass-magic="auto"]'); await expect(page.locator("[data-ink-line]")).toContainText("Smart ink can change it by itself"); }],
+  ["Read ink", async press => {
     await button("ink").click();
     const read = page.locator("[data-glass-ocr]"), missing = await read.getAttribute("aria-disabled") === "true";
-    await read.click({ force: missing });
+    await press("[data-glass-ocr]");
     if (missing) await expect(notice()).toHaveText(await read.getAttribute("aria-description")); else await expect(read).toHaveAttribute("aria-pressed", "true");
   }],
-  ["Send ink to board", async () => { await draw(10); await page.locator("[data-glass-send-ink]").click(); await expect(page.locator("[data-ink-line]")).toContainText("copies the line you click to the board"); }],
-  ["Merge ink down", async () => { await draw(25); await page.locator("[data-glass-merge-ink]").click(); await expect(page.locator("[data-glass-merge-dialog]")).toContainText("Ink → SVG picture"); }],
+  ["Send ink to board", async press => { await draw(10); await press("[data-glass-send-ink]"); await expect(page.locator("[data-ink-line]")).toContainText("copies the line you click to the board"); }],
+  ["Merge ink down", async press => { await draw(25); await press("[data-glass-merge-ink]"); await expect(page.locator("[data-glass-merge-dialog]")).toContainText("Ink → SVG picture"); }],
   ["Sticky note", '[data-glass-tool="sticky"]', inHand("sticky")],
   ["Paper clip", '[data-glass-tool="clip"]', inHand("clip")],
   ["Extra page", '[data-glass-tool="extra-page"]', shows('[data-glass-palette="extra-page"]')],
@@ -209,7 +240,17 @@ const functions = [
   ["Find videos and pictures online", "[data-glass-study-find]", shows("[data-study-find-queries]")],
   ["Grid", gridSizes],
   ["Glass tiles", switches("[data-glass-tiles]", on => expect(page.locator(".glass-tile").first()).toBeVisible({ visible: on }))],
-  ["Hide labels", switches("[data-labels-hide]", on => expect(pageButton()).toHaveAttribute("data-dot", "true").then(() => assert.ok(on), error => { if (on) throw error; }))],
+  ["Hide labels", switches("[data-labels-hide]", async on => {
+    const label = page.locator("[data-label]");
+    if (on) {
+      await expect(pageButton()).toHaveAttribute("data-dot", "true");
+      await expect(label).toHaveAttribute("data-hidden", "true");
+      await expect(label.locator(".glass-label-name")).toHaveCount(0);
+    } else {
+      await expect(pageButton()).not.toHaveAttribute("data-dot");
+      await expect(label.locator(".glass-label-name")).toHaveText("Heart muscle");
+    }
+  })],
   ["Move tiles", async press => {
     await press("[data-glass-tiles]");
     await press('[data-glass-tool="tile"]');
@@ -360,6 +401,10 @@ try {
       await expect.poll(() => focused(0), { message: `${selector} opens on its first row` }).toBe(true);
       await page.keyboard.press("End");
       await expect.poll(() => focused(-1)).toBe(true);
+      for (const side of ["ArrowLeft", "ArrowRight"]) {
+        await page.keyboard.press(side);
+        assert.ok(await focused(-1), `${side} on a row of ${selector} leaves the focus on it`);
+      }
       await page.keyboard.press("ArrowDown");
       await expect.poll(() => focused(0)).toBe(true);
       await page.keyboard.press("ArrowUp");
@@ -371,6 +416,14 @@ try {
       await expect(opener).toBeFocused();
       await inHand("ink")();
     }
+    const more = tray().locator("[data-glass-more='ask']");
+    await presses.keys("[data-glass-ask-here]");
+    await rest();
+    await presses.keys("[data-glass-ask]");
+    await expect(page.locator("[data-agent-settings]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-agent-settings]")).toHaveCount(0);
+    await expect(more).toBeFocused();
   });
 
   await checkIf("narrow: at the narrowest window every list stays inside it and every row can be reached", async () => {
@@ -393,6 +446,29 @@ try {
     }
     await expect(tray().locator(".glass-tray-label").first()).toBeHidden();
     await size(1440, 900);
+  });
+
+  await checkIf("restart: the grid, Glass tiles, Smart ink and the last tool of Sticky, Picture and Ask are as they were left", async () => {
+    await presses.mouse('[data-grid-size="24"]');
+    await presses.mouse("[data-glass-tiles]");
+    await closeList(page);
+    await button("ink").click();
+    await presses.mouse('[data-glass-magic="auto"]');
+    for (const selector of ['[data-glass-tool="clip"]', '[data-glass-tool="label"]', "[data-glass-ask-here]"]) { await presses.mouse(selector); await rest(); }
+    await expect(page.locator("[data-glass-saved]")).toHaveAttribute("data-glass-saved", "saved");
+    await closeElectron(app);
+    await open(false);
+    for (const [family, selector] of [["sticky", '[data-glass-tool="clip"]'], ["picture", '[data-glass-tool="label"]'], ["ask", "[data-glass-ask-here]"]]) await expect(tray().locator(`[data-glass-family="${family}"] ${selector}`)).toBeVisible();
+    await expect(page.locator(".glass-grid")).toHaveCount(1);
+    await expect(page.locator(".glass-tile").first()).toBeVisible();
+    await pageButton().click();
+    await expect(toolList(page).locator('[data-grid-size="24"]')).toHaveAttribute("aria-checked", "true");
+    await expect(toolList(page).locator("[data-glass-tiles]")).toHaveAttribute("aria-checked", "true");
+    await closeList(page);
+    await button("ink").click();
+    await expect(page.locator('[data-glass-magic="auto"]')).toHaveAttribute("aria-pressed", "true");
+    await presses.mouse("[data-glass-tiles]");
+    await presses.mouse('[data-grid-size="off"]');
   });
 
   await checkIf("old-note: opening an old note and looking in every list leaves its files as they were", async () => {

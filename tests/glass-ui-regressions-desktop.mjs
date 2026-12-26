@@ -1017,6 +1017,14 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         for (const size of sizes) assert.ok(size.width >= 24 && size.height >= 24, `Glass target size ${selector}: ${JSON.stringify(size)}`);
       };
       for (const selector of selectors) await target(selector);
+      // The tool menu with words, and with icons only in a narrow window.
+      const width = async value => {
+        await app.evaluate(({ BrowserWindow }, value) => BrowserWindow.getAllWindows()[0].setContentSize(value, 900), value);
+        await expect.poll(() => page.evaluate(() => innerWidth)).toBe(value);
+      };
+      await target(".glass-tray button");
+      await width(1100);
+      try { await target(".glass-tray button"); } finally { await width(1440); }
       const glyphs = await page.locator('[data-card="target-card"] .glass-card-actions svg').evaluateAll(elements =>
         elements.map(element => [element.getBoundingClientRect().width, element.getBoundingClientRect().height]));
       assert.ok(glyphs.length > 0 && glyphs.every(([width, height]) => width === 13 && height === 13), `glyphs: ${JSON.stringify(glyphs)}`);
