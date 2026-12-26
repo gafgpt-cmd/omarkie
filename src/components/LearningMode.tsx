@@ -182,6 +182,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   }
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const popup = useRef<HTMLDivElement>(null), keyboardFocus = useRef(false);
+  const opened = useRef<{ selection: typeof selection; above: boolean; left: number; top: number }>(undefined);
   useLayoutEffect(() => {
     const element = popup.current;
     if (!element || !selection) return;
@@ -190,9 +191,18 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       const trayTop = document.querySelector<HTMLElement>("[data-glass-tray]")?.getBoundingClientRect().top;
       const limit = trayTop && trayTop > 120 ? Math.min(window.innerHeight, trayTop - 6) : window.innerHeight;
       element.style.maxHeight = "";
-      element.style.left = `${Math.max(4, Math.min(selection.x, window.innerWidth - element.offsetWidth - 4))}px`;
-      const { left, right } = element.getBoundingClientRect(), height = element.offsetHeight;
-      let top = Math.max(4, Math.min(selection.y + 6, limit - height - 4));
+      const height = element.offsetHeight, { box } = selection;
+      // Below the words, else above, else beside them: a right click on the words must reach the words, not the menu.
+      // The place is picked once, so a row that opens more rows stays under the pointer.
+      if (opened.current?.selection !== selection) {
+        const below = selection.y + 6 + height + 4 <= limit, above = !below && box.top - 6 - height >= 4;
+        const beside = !below && !above && box.right + 6 + element.offsetWidth + 4 <= window.innerWidth;
+        opened.current = { selection, above, left: beside ? box.right + 6 : selection.x, top: above ? box.top - 6 - height : selection.y + 6 };
+      }
+      const start = opened.current;
+      element.style.left = `${Math.max(4, Math.min(start.left, window.innerWidth - element.offsetWidth - 4))}px`;
+      const { left, right } = element.getBoundingClientRect();
+      let top = Math.max(4, Math.min(start.above ? Math.max(start.top, box.top - 6 - height) : start.top, limit - height - 4));
       const pill = document.querySelector<HTMLElement>(".element-halo-pill:not([hidden])")?.getBoundingClientRect();
       if (pill && pill.left < right && pill.right > left && pill.top < top + height && pill.bottom > top) {
         const under = limit - pill.bottom - 6, over = pill.top - 10;
@@ -444,7 +454,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     const current = editor(), next = current && readingSelection(current, surface, image);
     const payloadSource = askPayload && !image ? current?.selectionText(true) : undefined;
     if (!next || (!saved && !payloadSource)) return false;
-    keyboardFocus.current = keyboard; select({ ...next, payloadSource, ...rightClick }); setError("");
+    keyboardFocus.current = keyboard; select({ ...next, payloadSource, ...rightClick && { ...rightClick, box: { left: rightClick.x, right: rightClick.x, top: rightClick.y, bottom: rightClick.y } } }); setError("");
     return true;
   });
   const clearPointer = useEffectEvent((target: EventTarget | null) => {
@@ -511,11 +521,15 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       const element = parent?.closest<HTMLElement>(".rich-document,.cm-content");
       return element?.closest(".writing-area > .document-editor:not([hidden])") ? element : null;
     };
+    let released: number | undefined;
     const point = (event: PointerEvent) => {
       if (event.target instanceof Element && event.target.closest(".study-image")) return;
       if (event.button !== 0 || onMoveTarget(event.target)) return;
       const target = surface(event.target);
-      if (target) capture(target, false, event.target instanceof HTMLImageElement ? event.target : undefined);
+      const image = event.target instanceof HTMLImageElement ? event.target : undefined;
+      // A press inside selected words unselects them on mouseup, which follows pointerup in the same task:
+      // read any sooner, the menu would open for words that are no longer selected.
+      if (target) released = window.setTimeout(() => capture(target, false, image));
     };
     const up = (event: KeyboardEvent) => {
       if (event.key === "`") { setPeek(false); return; }
@@ -529,7 +543,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       if (target && capture(target, false, undefined, (event as CustomEvent<WordsMenu>).detail)) event.preventDefault();
     };
     const down = (event: KeyboardEvent) => { if (saved) handleKeys(event); };
-    const dismiss = (event: PointerEvent) => clearPointer(event.target);
+    const dismiss = (event: PointerEvent) => { window.clearTimeout(released); clearPointer(event.target); };
     const blur = () => setPeek(false);
     const dragOver = (event: DragEvent) => {
       const types = event.dataTransfer?.types;
@@ -561,6 +575,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     // Lazy chunk: these listeners exist only after it loads; mark readiness so tests cannot race the mount.
     document.documentElement.dataset.studySelection = "ready";
     return () => {
+      window.clearTimeout(released);
       delete document.documentElement.dataset.studySelection;
       document.removeEventListener("omarkie:words-menu", wordsMenu); document.removeEventListener("pointerup", point); document.removeEventListener("pointerdown", dismiss, true);
       document.removeEventListener("keyup", up); document.removeEventListener("keydown", down);

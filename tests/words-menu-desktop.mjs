@@ -98,6 +98,7 @@ async function drag(phrase, stay) {
     await page.mouse.click(clear, y);
     await expect.poll(selected).toBe("");
     await settle(page);
+    await expect(menus, "a click that unselects the words leaves no menu for them").toHaveCount(0);
   }
   const { left, top, width, height } = await wordsBox(phrase), y = top + height / 2;
   const scrolled = () => page.evaluate(() => document.querySelector(".document-editor:not([hidden]) .rich-scroller:not([hidden]), .document-editor:not([hidden]) .cm-scroller").scrollTop);
@@ -140,6 +141,7 @@ const ways = {
   },
   async keyboard(name, phrase, inSend) {
     await drag(phrase);
+    await expect(menu).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await page.keyboard.press("Alt+Enter");
@@ -256,6 +258,14 @@ try {
   // rich text or source, and a change to the words leaves Layers, so the two views agree here and also differ.
   const layers = async () => { await page.getByRole("button", { name: t("显示"), exact: true }).click(); await page.getByRole("menuitemcheckbox", { name: t("Layers"), exact: true }).click(); };
   const open = page.locator(".app-shell.learning-mode"), source = page.locator(".document-editor:not([hidden]) .cm-content").locator("visible=true");
+  // Draw is a view of its own: while it is on, Layers only unticks itself and the note stays in the reading views.
+  const leave = async () => {
+    const draw = page.locator('.view-words [data-view="draw"]');
+    if (await draw.getAttribute("aria-pressed") === "true") await draw.click();
+    await expect(draw).toHaveAttribute("aria-pressed", "false");
+    if (await open.count()) await layers();
+    await expect(open).toHaveCount(0);
+  };
   const show = async view => {
     if (await source.count() !== (view === "source" ? 1 : 0)) await page.keyboard.press("ControlOrMeta+/");
     await expect(source).toHaveCount(view === "source" ? 1 : 0);
@@ -269,8 +279,7 @@ try {
       await show(reading);
       await page.waitForFunction(() => document.documentElement.dataset.studySelection === "ready");
     };
-    if (await open.count()) await layers();
-    await expect(open).toHaveCount(0);
+    await leave();
     await show(plainView);
     const phrase = "patient daily", whole = await text();
     await reset();
@@ -335,9 +344,10 @@ try {
   assert.deepEqual(await named(), line);
   await page.keyboard.press("Escape");
   await expect(menus).toHaveCount(0);
-  await toMiddle("potasium"); await misspelled(); await settle(page);
-  await elsewhere("an unselected typo", await wordsBox("potasium"));
-  await expect.poll(named).toContain("potassium");
+  // The reading views never offered a replacement for a typo nobody selected: they show the text, not an editor.
+  const typo = async () => { await toMiddle("potasium"); await misspelled(); await settle(page); await elsewhere("an unselected typo", await wordsBox("potasium")); };
+  await typo();
+  await expect.poll(named).toEqual(["Add to dictionary", ...line]);
   await page.keyboard.press("Escape");
   await expect(menus).toHaveCount(0);
   await rich(page).getByRole("img", { name: "Ward map" }).click({ button: "right" });
@@ -355,7 +365,12 @@ try {
     await settle(page);
   };
   await size(720, 850);
-  const place = (phrase, block) => surface().evaluate((root, [phrase, block]) => [...root.querySelectorAll("p,h1")].find(node => node.textContent.includes(phrase)).scrollIntoView({ block }), [phrase, block]);
+  // One line in from the page's edge: a drag right at the edge makes Chromium scroll on, to select what lies past it.
+  const place = (phrase, block) => surface().evaluate((root, [phrase, block]) => {
+    const node = [...root.querySelectorAll("p,h1")].find(node => node.textContent.includes(phrase)), line = node.offsetHeight;
+    node.scrollIntoView({ block });
+    root.closest(".rich-scroller").scrollTop += { start: -line, center: 0, end: line }[block];
+  }, [phrase, block]);
   for (const [edge, phrase, block] of [["left and top", "Avoid", "start"], ["right", "kills", "center"], ["bottom", "potasium", "end"]]) {
     await place(phrase, block); await settle(page);
     await rightClick(phrase, true);
@@ -379,13 +394,17 @@ try {
   await size(1280, 850);
 
   // With every view off, the selected words keep the plain edit menu.
-  await layers();
+  await leave();
   await expect(rich(page)).toHaveAttribute("contenteditable", "true");
   const at = await drag("patient daily");
   await page.mouse.click(at.x, at.y, { button: "right" });
   await expect(plain).toBeVisible();
   assert.deepEqual(await named(), line);
   await expect(menu).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(menus).toHaveCount(0);
+  await typo();
+  await expect.poll(named).toEqual(expect.arrayContaining(["potassium", "Add to dictionary", ...line]));
 
   assert.equal(await readFile(path.join(folder, "ward.md"), "utf8"), note, "the note on disk is the one it started with");
   assert.deepEqual(requests, []);
