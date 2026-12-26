@@ -364,6 +364,8 @@ try {
     await settle(page);
   };
   await size(720, 850);
+  // Editing closed Layers, and the message that says so stands over the page's lower edge for some seconds: a drag there would end on it.
+  await expect(page.locator(".toast")).toHaveCount(0);
   // One line in from the page's edge: a drag right at the edge makes Chromium scroll on, to select what lies past it.
   const place = (phrase, block) => surface().evaluate((root, [phrase, block]) => {
     const node = [...root.querySelectorAll("p,h1")].find(node => node.textContent.includes(phrase)), line = node.offsetHeight;
