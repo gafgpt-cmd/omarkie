@@ -99,7 +99,7 @@ export function rowLine(state: InkTools, dark = false): RowLine | undefined {
   if (state.hand === "read") return { key: "{{tool}} turns the line you click into text.", tool: "Read" };
   const next = nextStroke(state);
   if (row === "eraser") return { key: next.eraser === "bite" ? "{{tool}} rubs out the part you touch." : "{{tool}} takes away the whole line you touch.", tool: "Eraser" };
-  if (row === "highlighter" && next.words) return { key: "{{tool}} colours the words you drag over {{colour}}.", tool: "Highlighter", colour: next.words };
+  if (row === "highlighter" && next.words) return { key: "{{tool}} marks words in {{colour}} as you drag.", tool: "Highlighter", colour: next.words };
   return {
     key: "{{tool}} draws a {{shape}} {{colour}} line.", tool: row === "pen" ? "Pen" : "Highlighter",
     shape: row === "pen" ? penShapes[next.size] : next.straight ? "straight" : "freehand",

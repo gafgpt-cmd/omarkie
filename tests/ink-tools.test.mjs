@@ -57,7 +57,7 @@ function sentence(facts) {
   if (facts.held === "board") return "To board copies the line you click to the board.";
   if (facts.held === "eraser") return facts.eraser === "bite" ? "Eraser rubs out the part you touch." : "Eraser takes away the whole line you touch.";
   if (facts.held === "pen") return `Pen draws a ${widthWords[facts.penWidth]} ${colourWords[facts.penColour]} line. ${smartWords[facts.smart]}`;
-  if (facts.held === "highlighter" && facts.way === "words") return `Highlighter colours the words you drag over ${facts.wordColour}.`;
+  if (facts.held === "highlighter" && facts.way === "words") return `Highlighter marks words in ${facts.wordColour} as you drag.`;
   if (facts.held === "highlighter") return facts.way === "straight" ? `Highlighter draws a straight ${colourWords[facts.highlighterColour]} line.`
     : `Highlighter draws a freehand ${colourWords[facts.highlighterColour]} line. ${smartWords[facts.smart]}`;
   return undefined;

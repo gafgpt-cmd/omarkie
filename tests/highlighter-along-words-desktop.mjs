@@ -107,7 +107,7 @@ try {
     await expect(page.locator('[data-ink-way="straight"]')).toHaveAttribute("aria-pressed", "true");
     assert.deepEqual(await page.locator("[data-ink-way]").allTextContents(), ["Straight", "Freehand", "Along words"]);
     await choose('[data-ink-way="words"]');
-    assert.equal(await said(), "Highlighter colours the words you drag over yellow.");
+    assert.equal(await said(), "Highlighter marks words in yellow as you drag.");
     await expect(page.locator("[data-ink-palette] [data-word-colour]")).toHaveCount(8);
     for (const other of ["button[data-ink-colour]", "[data-ink-width]", "[data-smart-ink]"]) await expect(page.locator(`[data-ink-palette] ${other}`)).toHaveCount(0);
   });
@@ -224,7 +224,33 @@ try {
     await undo(); await expect.poll(async () => (await strokes()).map(item => item.id)).toEqual([flat.id]);
   });
 
-  await check("hidden-sheet: a highlight made while its sheet is hidden brings the sheet back and is seen", async () => {
+  // Intent: each Undo takes back the newest step, so a run of highlights never costs the person older work.
+  await check("run: after an ink stroke and two drags, Undo takes the highlights back newest first and leaves the stroke, and Redo mirrors it", async () => {
+    const red = "red: checks it against the source", before = (await strokes()).length, from = await charBox("Echo", 0);
+    await choose('[data-ink-way="straight"]');
+    await page.mouse.move(from.left, from.y); await page.mouse.down(); await page.mouse.move(from.left + 150, from.y, { steps: 12 }); await page.mouse.up();
+    await expect.poll(async () => (await strokes()).length).toBe(before + 1);
+    await words("blue"); await drag("Delta", "last");
+    await words("pink"); await drag("Golf", "page");
+    const both = ["blue: Delta last", "pink: Golf leaves the page", red];
+    await expect.poll(painted).toEqual(both);
+    await undo(); await expect.poll(painted).toEqual(["blue: Delta last", red]);
+    await undo(); await expect.poll(painted).toEqual([red]);
+    assert.equal((await strokes()).length, before + 1, "the older ink stroke stays");
+    await redo(); await expect.poll(painted).toEqual(["blue: Delta last", red]);
+    await redo(); await expect.poll(painted).toEqual(both);
+    // Two presses in a row, the second before the first is drawn, still take back two different highlights.
+    await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z");
+    await expect.poll(painted).toEqual([red]);
+    assert.equal((await strokes()).length, before + 1, "the older ink stroke stays");
+    await undo(); await expect.poll(async () => (await strokes()).length).toBe(before);
+  });
+
+  await check("hidden-sheet: a highlight made while its sheet is hidden brings the sheet back, is seen, and keeps the earlier Undo steps", async () => {
+    const inks = (await strokes()).length;
+    await words("pink");
+    await drag("Golf", "page");
+    await expect.poll(painted).toEqual(["pink: Golf leaves the page", "red: checks it against the source"]);
     await openView(page, "layers");
     const eye = page.locator('.study-sheet-row[data-sheet="highlights"] .study-sheet-eye');
     await eye.click();
@@ -232,10 +258,14 @@ try {
     await expect.poll(painted).toEqual([]);
     await words("green");
     await drag("Delta", "last");
-    await expect.poll(painted).toEqual(["green: Delta last", "red: checks it against the source"]);
+    await expect.poll(painted).toEqual(["green: Delta last", "pink: Golf leaves the page", "red: checks it against the source"]);
     await expect(eye).toHaveAttribute("aria-pressed", "true");
     await undo();
+    await expect.poll(painted).toEqual(["pink: Golf leaves the page", "red: checks it against the source"]);
+    // The person's own hiding of the sheet is a step too; under it lies the pink highlight.
+    await undo(); await undo();
     await expect.poll(painted).toEqual(["red: checks it against the source"]);
+    assert.equal((await strokes()).length, inks, "no ink was taken back instead");
   });
 
   await check("flatten: the highlight goes into the note's text as the menu's do", async () => {

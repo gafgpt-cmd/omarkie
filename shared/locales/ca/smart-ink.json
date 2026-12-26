@@ -19,7 +19,7 @@
   "Make arrow": "Crea la fletxa",
   "Along words": "Sobre les paraules",
   "Along words: colour the words themselves": "Sobre les paraules: acoloreix les mateixes paraules",
-  "{{tool}} colours the words you drag over {{colour}}.": "{{tool}} acoloreix de {{colour}} les paraules per on arrossegues.",
+  "{{tool}} marks words in {{colour}} as you drag.": "{{tool}} acoloreix de {{colour}} les paraules per on arrossegues.",
   "Those words cannot take a highlight.": "Aquestes paraules no admeten ressaltat.",
   "Finish the note you are writing first.": "Acaba abans la nota que estàs escrivint."
 }

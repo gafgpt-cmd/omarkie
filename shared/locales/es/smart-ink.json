@@ -19,7 +19,7 @@
   "Make arrow": "Crear flecha",
   "Along words": "Sobre las palabras",
   "Along words: colour the words themselves": "Sobre las palabras: colorea las propias palabras",
-  "{{tool}} colours the words you drag over {{colour}}.": "{{tool}} colorea de {{colour}} las palabras por las que arrastras.",
+  "{{tool}} marks words in {{colour}} as you drag.": "{{tool}} colorea de {{colour}} las palabras por las que arrastras.",
   "Those words cannot take a highlight.": "Esas palabras no admiten resaltado.",
   "Finish the note you are writing first.": "Termina antes la nota que estás escribiendo."
 }

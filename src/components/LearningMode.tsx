@@ -83,7 +83,9 @@ type Sheet = Extract<StudyItem, { type: "sheet" }>;
 type Scrap = Extract<StudyItem<ReadingAnchor>, { type: "scrap" }>;
 type Confidence = Extract<StudyItem<ReadingAnchor>, { type: "confidence" }>;
 type Ink = Extract<StudyItem<ReadingAnchor>, { type: "ink" }>;
-type StudyHistory = { direction: "undo" | "redo"; item: StudyItem; inverse: StudyItem };
+// One study write: what the store gets to take it back, and to put it on again.
+type StudyStep = { undo: StudyItem; redo: StudyItem };
+type Replay = "undo" | "redo";
 type MarkEntry = Extract<ReadingResults["study"]["entries"][number], { type: "mark" }>;
 const flattened = new Map<string, MarkEntry>();
 const levels = ["Not rated", "Lost", "Shaky", "Solid"] as const;
@@ -154,7 +156,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   const [selection, select] = useState<StudySelection & { payloadSource?: string; edit?: WordsMenu["edit"] }>(), [draft, setDraft] = useState<string>();
   const [draftKind, setDraftKind] = useState<"note" | "doubt" | "ink">("note");
   const [study, setStudy] = useState(emptyStudy), [revision, invalidate] = useState(0);
-  const [history, setHistory] = useState<StudyHistory>(), [picking, setPicking] = useState<Scrap>(), [peek, setPeek] = useState(false);
+  const [held, setHeld] = useState({ undo: 0, redo: 0 }), [picking, setPicking] = useState<Scrap>(), [peek, setPeek] = useState(false);
   const [activeSheet, setActiveSheet] = useState<string>();
   const [solo, setSolo] = useState<string>();
   const [searching, setSearching] = useState(false);
@@ -269,19 +271,35 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     select(undefined); setDraft(undefined); setSendMenu(false);
     if (restore) editor()?.focus();
   }
+  // The study steps, newest last: as many as the app history lists for "study", or its Undo passes over one and takes back older work.
+  // A ref, because the next press can come before React has drawn the last one.
+  const steps = useRef<{ undo: StudyStep[]; redo: StudyStep[] }>({ undo: [], redo: [] });
+  function hold(undo: StudyStep[], redo: StudyStep[] = []) {
+    steps.current = { undo, redo };
+    setHeld({ undo: undo.length, redo: redo.length });
+  }
+  function record(step: StudyStep, name?: string) {
+    hold([...steps.current.undo, step]);
+    didStep("study", name);
+  }
   // Writes run one at a time, in call order: a write asked for while another is in flight waits its turn.
   // `replay` "quiet": a write the app makes for a preset, a workspace or a flatten's highlights, not a step the user took.
-  function change(run: () => Promise<StudyHistory | undefined>, focus = false, replay?: StudyHistory["direction"] | "quiet", name?: string) {
+  // "beside": one that comes with the user's next step and leaves the earlier ones as they are.
+  function change(run: () => Promise<StudyStep | undefined>, focus = false, replay?: Replay | "quiet" | "beside", name?: string) {
     pending.current.count += 1; setBusy(true);
     const turn = pending.current.queue.then(async () => {
       setError("");
       try {
-        const nextHistory = await run();
+        const step = await run();
         invalidate(value => value + 1);
-        setHistory(nextHistory);
-        if (replay === "quiet") forgetSteps("study");
-        else if (replay) (replay === "undo" ? undidStep : redidStep)("study");
-        else if (nextHistory) didStep("study", name);
+        const { undo, redo } = steps.current;
+        if (replay === "undo" || replay === "redo") {
+          if (step && replay === "undo") { hold(undo.slice(0, -1), [...redo, step]); undidStep("study"); }
+          else if (step) { hold([...undo, step], redo.slice(0, -1)); redidStep("study"); }
+        } else if (replay !== "beside") {
+          if (step && !replay) record(step, name);
+          else { hold(step ? [step] : []); forgetSteps("study"); }
+        }
         setPicking(undefined);
         dismiss(focus);
         return true;
@@ -294,7 +312,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   function write(item: StudyItem, previous?: StudyItem, focus = false, quiet = false) {
     return change(async () => {
       await store(id, { action: "put", item });
-      return previous && { direction: "undo", item: previous, inverse: item };
+      return previous && { undo: previous, redo: item };
     }, focus, quiet ? "quiet" : undefined, studyStepName(item, previous));
   }
   function anchorFor(block: HTMLElement, context: ReturnType<EditorHandle["readingContext"]>) {
@@ -376,17 +394,17 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   }
   function addImages(local: ReturnType<typeof imageTransfer>["local"], anchor: ReadingTarget | null, side: "left" | "right") {
     void change(async () => {
-      let previous: StudyHistory | undefined;
+      let previous: StudyStep | undefined;
       for (const { name, image } of local) {
         let entry;
         try {
           entry = await store(id, { action: "putImage", name: name.trim().slice(0, 200) || t("图片"),
             bytes: await readImageBytes(image), id: crypto.randomUUID(), anchor, side, width: 240 });
         } catch (err) {
-          if (previous) { invalidate(value => value + 1); setHistory(previous); }
+          if (previous) { invalidate(value => value + 1); record(previous, "Add image"); }
           throw err;
         }
-        if (entry.type === "scrap") previous = { direction: "undo", item: { ...entry, deleted: true }, inverse: entry };
+        if (entry.type === "scrap") previous = { undo: { ...entry, deleted: true }, redo: entry };
       }
       return previous;
     }, false, undefined, "Add image");
@@ -398,7 +416,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     void change(async () => {
       const name = url.pathname.split("/").at(-1)?.slice(0, 200) || t("图片");
       const entry = await store(id, { action: "putImage", address: url.href, name, id: crypto.randomUUID(), anchor, side, width: 240 });
-      return entry.type === "scrap" ? { direction: "undo", item: { ...entry, deleted: true }, inverse: entry } : undefined;
+      return entry.type === "scrap" ? { undo: { ...entry, deleted: true }, redo: entry } : undefined;
     }, false, undefined, "Add image");
   }
   function move(scrap: Scrap, anchor: ReadingTarget | null, side?: "left" | "right") {
@@ -716,12 +734,12 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     }
     if (foldGlass) marks.push(...glassList);
     marks.push(...boardList);
-    const canUndo = history?.direction === "undo";
-    const signature = JSON.stringify([marks, doubts, canUndo, uncarded]);
+    const undos = held.undo;
+    const signature = JSON.stringify([marks, doubts, undos, uncarded]);
     if (signature === published.current) return;
     published.current = signature;
     fold.marks.set({
-      marks, doubts, canUndo, uncarded,
+      marks, doubts, undos, uncarded,
       study: new Map([...byLine].filter(([, group]) => group.marks.length).map(([line, group]) => [line, group.marks])),
       highlight: (...args) => foldActions.current.highlight(...args), undo: () => foldActions.current.undo(), makeCards: () => foldActions.current.makeCards(),
       growth: () => foldActions.current.growth(),
@@ -925,15 +943,17 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     }
     return { items, points: growthPoints(items) };
   }
-  function replayHistory(direction: StudyHistory["direction"]) {
-    if (history?.direction !== direction) return Promise.resolve(false);
+  function replayHistory(direction: Replay) {
+    if (!steps.current[direction].length) return Promise.resolve(false);
     return change(async () => {
-      await store(id, { action: "put", item: history.item });
-      return { direction: direction === "undo" ? "redo" : "undo", item: history.inverse, inverse: history.item };
+      // Read at its turn: a write still on its way is the newest step by then.
+      const step = steps.current[direction].at(-1);
+      if (step) await store(id, { action: "put", item: step[direction] });
+      return step;
     }, false, direction);
   }
   // The app history routes Undo and Redo here when a study step (a side note peeled off, a highlight) is the newest.
-  const replayStep = useEffectEvent((direction: StudyHistory["direction"]) => history?.direction === direction && replayHistory(direction).then(done => done || kept));
+  const replayStep = useEffectEvent((direction: Replay) => steps.current[direction].length > 0 && replayHistory(direction).then(done => done || kept));
   useEffect(() => {
     const release = ownHistory("study", { undo: () => replayStep("undo"), redo: () => replayStep("redo") });
     return () => { release(); forgetSteps("study"); };
@@ -1061,7 +1081,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     const sheet = sheetById.get(activeSheet ?? "highlights");
     if (sheet && !visibleSheet(sheet.id)) {
       // Shown first, so the highlight stays the one step Undo takes back.
-      if (!sheet.visible) void write({ ...sheet, visible: true }, sheet, false, true);
+      if (!sheet.visible) void change(async () => { await store(id, { action: "put", item: { ...sheet, visible: true } }); return undefined; }, false, "beside");
       setSolo(undefined);
     }
     // The drag's own paint stays until the kept highlight is drawn, or the words would blink between the two.
@@ -1479,7 +1499,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
           {note && ready && window.desktop?.glass && <button type="button" className="study-reading study-more-row" onClick={moreItem(() => setDailyReading(editor()?.readingContext()))}
             aria-label={t("Incremental reading")} aria-haspopup="dialog"><BookOpen size={14} aria-hidden="true" /><span>{t("Incremental reading")}</span></button>}
           <button type="button" className="study-more-row" disabled={busy} onClick={moreItem(() => { setError(""); void store(id, { action: "export" }).catch(err => setError(t(err.message))); })}><Download size={14} aria-hidden="true" /><span>{t("导出笔记和卡片")}</span></button>
-          {history && <button type="button" className="study-more-row" disabled={busy} onClick={() => void replayHistory(history.direction)}>{history.direction === "undo" ? <Undo2 size={14} aria-hidden="true" /> : <Redo2 size={14} aria-hidden="true" />}<span>{t(history.direction === "undo" ? "撤销" : "重做")}</span></button>}
+          {/* Keyed by place: when the last Undo turns into Redo, the pressed button keeps the keyboard focus. */}
+          {(["undo", "redo"] as const).filter(way => held[way]).map((way, place) => <button type="button" key={place} className="study-more-row" disabled={busy} onClick={() => void replayHistory(way)}>{way === "undo" ? <Undo2 size={14} aria-hidden="true" /> : <Redo2 size={14} aria-hidden="true" />}<span>{t(way === "undo" ? "撤销" : "重做")}</span></button>)}
           {understanding}
           <div className="study-more-help" role="group" aria-label={t("帮助")}>{["learning", "incremental", "test-me", "live-render"].map(topic => <div key={topic}><span>{helpTopic(topic)?.feature}</span><HelpButton topic={topic} /></div>)}</div>
         </div>

@@ -19,7 +19,7 @@
   "Make arrow": "Make arrow",
   "Along words": "Along words",
   "Along words: colour the words themselves": "Along words: colour the words themselves",
-  "{{tool}} colours the words you drag over {{colour}}.": "{{tool}} colours the words you drag over {{colour}}.",
+  "{{tool}} marks words in {{colour}} as you drag.": "{{tool}} marks words in {{colour}} as you drag.",
   "Those words cannot take a highlight.": "Those words cannot take a highlight.",
   "Finish the note you are writing first.": "Finish the note you are writing first."
 }

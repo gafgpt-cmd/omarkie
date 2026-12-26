@@ -19,7 +19,7 @@
   "Make arrow": "Creează săgeata",
   "Along words": "Pe cuvinte",
   "Along words: colour the words themselves": "Pe cuvinte: colorează chiar cuvintele",
-  "{{tool}} colours the words you drag over {{colour}}.": "{{tool}} colorează cu {{colour}} cuvintele peste care tragi.",
+  "{{tool}} marks words in {{colour}} as you drag.": "{{tool}} colorează cu {{colour}} cuvintele peste care tragi.",
   "Those words cannot take a highlight.": "Aceste cuvinte nu pot fi evidențiate.",
   "Finish the note you are writing first.": "Termină mai întâi nota pe care o scrii."
 }
