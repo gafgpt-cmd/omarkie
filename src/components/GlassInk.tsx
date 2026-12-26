@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { liveBlocks } from "../glass/anchor-map";
@@ -10,7 +10,7 @@ import {
   inkFields, inkStrokeFromMagnet, liveBoxes, newInkId, placeInk, splitStroke,
   type InkPart, type InkPlacement, type InkSample, type InkStroke,
 } from "../glass/ink-model";
-import { biteRuns, drawsPointer, inkPath, pressureOf, quantizePoint, type InkTool } from "../../shared/ink-core.mjs";
+import { biteRuns, boxPart, drawsPointer, inkPath, pressureOf, type InkTool } from "../../shared/ink-core.mjs";
 import "./glass.css";
 
 // The pencil. Strokes live in the journal like any magnet, split per element box, drawn on
@@ -468,9 +468,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
         if (runs.length === 1 && runs[0].length === points.length && runs[0].every((sample, index) =>
           sample[0] === points[index][0] && sample[1] === points[index][1] && sample[2] === points[index][2])) { next.push(part); return; }
         changed = true;
-        const width = Math.max(rect.width, 1), height = Math.max(rect.height, 1);
-        for (const run of runs) next.push({ box: part.box, anchor: part.anchor,
-          points: run.map(([x, y, pressure]) => quantizePoint([(x - rect.left) / width, (y - rect.top) / height, pressure]) as [number, number, number]) });
+        for (const run of runs) next.push({ box: part.box, anchor: part.anchor, ...boxPart(run, rect) });
       });
       // Nothing left of the stroke: the journal refuses a stroke without parts, so it goes to the trash whole.
       if (changed) ops.push(next.length ? { type: "set", id, after: next } : { type: "del", id });
@@ -563,11 +561,18 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   if (!active && held) setHeld(undefined);
   useEffect(() => { if (!active) settleGesture(); }, [active, settleGesture]);
   const shown = held ?? { tool, color };
+  // Rounded down: a stroke drawn at the window's bottom edge must not start a scrollbar under the hand.
+  const lowest = useMemo(() => {
+    let end = 0;
+    for (const { y, points } of placed) for (const point of points) end = Math.max(end, y + point[1]);
+    return Math.floor(end);
+  }, [placed]);
   return <>
     <svg ref={svg} className="glass-ink" data-glass-layer="ink" data-glass-ink={strokes.length} data-ink-orphans={orphans || undefined}
       data-ink-saved={saved} aria-hidden="true">
       <InkPaths placed={placed} pathOf={pathOf} />
     </svg>
+    {lowest > 0 && <div className="glass-ink-end" style={{ top: lowest - 1 }} aria-hidden="true" />}
     {active && createPortal(<>
       <div ref={surface} className="glass-ink-surface" data-ink-surface data-ink-tool={tool} data-ink-mode={tool === "eraser" ? eraser : undefined} data-ink-words={words}
         onPointerDown={startGesture}

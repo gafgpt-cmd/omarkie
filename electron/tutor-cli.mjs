@@ -206,7 +206,7 @@ async function inkListing(root, note, magnets, full) {
           headings: headings.join(" › "),
           quote: preview(text, false, 120),
           path: inkPath(part.points.map(([x, y, pressure]) => [x * 100, y * 100, pressure]), { tool: fields.tool, size: fields.size }),
-          ...(full ? { points: part.points } : { pointCount: part.points.length }),
+          ...(full ? { points: part.points, ...(part.drawn ? { drawn: part.drawn } : {}) } : { pointCount: part.points.length }),
         };
       }),
     }];

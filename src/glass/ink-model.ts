@@ -4,14 +4,15 @@ import {
 import { anchorFrom } from "./glass-state";
 import type { GlassMagnet } from "./glass-model";
 import {
-  boxHit, inkLimits, splitRuns, toBoxPoints, validInkBox, validInkColor, validInkPoints, validInkSize, validInkTool,
-  type InkBoxRef, type InkPoint, type InkTool,
+  boxHit, boxPart, boxPoints, inkLimits, splitRuns, validInkBox, validInkColor, validInkDrawn, validInkPoints, validInkSize, validInkTool,
+  type InkBoxRef, type InkDrawn, type InkPoint, type InkTool,
 } from "../../shared/ink-core.mjs";
 
 // Ink is text-relative: every part of a stroke is anchored to one element box (paragraph,
 // list item, table cell, formula, code block) and its points are fractions of that box.
+// `drawn` is that box's size when ink left it, which keeps the ink's distance from the text.
 export interface InkSample { x: number; y: number; pressure: number }
-export interface InkPart { box: InkBoxRef; anchor: GlassAnchor; points: InkPoint[] }
+export interface InkPart { box: InkBoxRef; anchor: GlassAnchor; points: InkPoint[]; drawn?: InkDrawn }
 export interface InkStroke { id: string; tool: InkTool; color: string; size: number; parts: InkPart[] }
 export interface InkBox { key: string; ref: InkBoxRef; block: GlassBlock; element: HTMLElement }
 
@@ -32,10 +33,6 @@ export function newInkId() {
   return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function pointOf(value: unknown): InkPoint | undefined {
-  return validInkPoints([value]) ? value as InkPoint : undefined;
-}
-
 export function inkStrokeFromMagnet(magnet: GlassMagnet): InkStroke | undefined {
   const fields = magnet.fields ?? {};
   if ((fields.kind ?? magnet.kind) !== "ink") return;
@@ -45,14 +42,14 @@ export function inkStrokeFromMagnet(magnet: GlassMagnet): InkStroke | undefined 
   let total = 0;
   for (const raw of fields.parts) {
     if (!raw || typeof raw !== "object") return;
-    const { box, anchor, points } = raw as Record<string, unknown>;
+    const { box, anchor, points, drawn } = raw as Record<string, unknown>;
     const stored = anchorFrom(anchor);
-    if (!validInkBox(box) || !stored || !Array.isArray(points)) return;
-    const parsed = points.map(pointOf);
-    if (parsed.some(point => !point) || !parsed.length) return;
-    total += parsed.length;
+    if (!validInkBox(box) || !stored || !Array.isArray(points) || !points.length) return;
+    if (drawn !== undefined && !validInkDrawn(drawn)) return;
+    if (!points.every(point => validInkPoints([point], drawn))) return;
+    total += points.length;
     if (total > inkLimits.points) return;
-    parts.push({ box, anchor: stored, points: parsed as InkPoint[] });
+    parts.push({ box, anchor: stored, points: points as InkPoint[], ...(drawn ? { drawn } : {}) });
   }
   return { id: magnet.id, tool: fields.tool, color: fields.color, size: fields.size, parts };
 }
@@ -92,7 +89,8 @@ export function liveBoxes(blocks: readonly GlassBlock[]): InkBox[] {
 // Inside a box wins; over the margins the nearest box does, so a doodle in the desk still
 // travels with the page.
 export function boxAt(boxes: readonly InkBox[], point: { x: number; y: number }): InkBox | undefined {
-  const plain = boxes.map(box => ({ box, ...box.element.getBoundingClientRect().toJSON() }));
+  // A hidden block measures 0 × 0 at the window's corner; ink given to it would vanish with it.
+  const plain = boxes.map(box => ({ box, ...box.element.getBoundingClientRect().toJSON() })).filter(({ width, height }) => width || height);
   return boxHit(plain, point)?.box;
 }
 
@@ -101,14 +99,14 @@ export function boxAt(boxes: readonly InkBox[], point: { x: number; y: number })
 export function splitStroke(samples: readonly InkSample[], boxes: readonly InkBox[], blocks: readonly GlassBlock[]): InkPart[] {
   if (!samples.length || !boxes.length) return [];
   const byKey = new Map(boxes.map(box => [box.key, box]));
-  const runs = splitRuns(samples, sample => boxAt(boxes, sample)?.key ?? "").slice(0, inkLimits.parts);
+  const runs = splitRuns(samples, sample => boxAt(boxes, sample)?.key ?? "", inkLimits.parts);
   const parts: InkPart[] = [];
   for (const run of runs) {
     const box = byKey.get(run.key) ?? boxAt(boxes, run.points[0]);
     if (!box) continue;
     const rect = box.element.getBoundingClientRect();
     parts.push({ box: box.ref, anchor: captureAnchor(box.block, blocks),
-      points: toBoxPoints(run.points.map(sample => [sample.x, sample.y, sample.pressure]), rect) });
+      ...boxPart(run.points.map(sample => [sample.x, sample.y, sample.pressure]), rect) });
   }
   return parts;
 }
@@ -148,8 +146,7 @@ export function placeInk(strokes: readonly InkStroke[], blocks: readonly GlassBl
         const { left, top, width, height } = element.getBoundingClientRect();
         bounds.set(element, box = { left, top, width, height });
       }
-      const points = part.points.map(([x, y, pressure]) => [x * box.width, y * box.height, pressure] as InkPoint);
-      placed.push({ stroke, part: index, points, rect: box,
+      placed.push({ stroke, part: index, points: boxPoints(part, box), rect: box,
         x: box.left - origin.left, y: box.top - origin.top, width: box.width, height: box.height });
     });
   }

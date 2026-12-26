@@ -87,7 +87,8 @@ A glass image is a photo magnet: it anchors to one paragraph like a sticky note 
 - Pen: width and colour popover above the active pen, with round colour swatches. Highlighter: chisel nib, translucent, multiplies under the text. Eraser: bite (partial) or whole stroke.
 - Undo/redo: one stack for all Glass changes. Each stroke or eraser bite is one step.
 - Pencil case: one Tab stop; arrow keys move between tools.
-- A stroke splits per element box (paragraph, list item, table cell, formula, code block) and each part stays glued to its box through edits, reflow and scrolling. Margin doodles anchor to the nearest element.
+- A stroke splits per element box (paragraph, list item, table cell, formula, code block) and each part stays glued to its box through edits, reflow and scrolling. Ink drawn beside or below the text anchors to the nearest element.
+- Points are stored as fractions of the box, so ink on the text stretches with it. A part that leaves its box also stores `drawn`, the box's width and height in pixels at that time: outside the box the ink keeps its distance in pixels from the nearest edge, so it stays put when a one-line paragraph wraps. The page scrolls far enough to reach the lowest ink.
 - Pressure widens the nib. With a stylus present, fingers and palms leave no marks; a mouse works too.
 - The page is never written; strokes live in the glass journal.
 - Live ink repaints at most once per frame. Dense settled pen strokes share a bounded bitmap; translucent marks keep their SVG blending.
@@ -100,7 +101,7 @@ omarkie-axi glass ink list --note notes/map.md --full
 omarkie-axi glass ink delete --note notes/map.md --magnet m-6f2a1c
 ```
 
-Each listed part names its `box`, the element it follows (`element.id`, `element.kind`, `element.line`), and the path in the box's own coordinates.
+Each listed part names its `box`, the element it follows (`element.id`, `element.kind`, `element.line`), and the path in the box's own coordinates. With `--full`, a part that leaves its box also lists `drawn`; percentages below 0 or above 100 are measured against that size.
 
 ## Stickers and arrows
 

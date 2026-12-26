@@ -1,6 +1,6 @@
 // Glass in the fold: marks projected onto the fold's lines, never copied. Highlights tint the author's own
 // tokens; everything else rides the margins of the line that holds it, or of the line that absorbed it.
-import { inkPath, type InkPoint } from "../../../shared/ink-core.mjs";
+import { boxPoints, inkPath } from "../../../shared/ink-core.mjs";
 import { projectAt, projectMarks, squash, unitAtLine, type Projection } from "../../../shared/fold-project.mjs";
 import type { KeptClass } from "../../../shared/fold-strip.mjs";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
@@ -392,7 +392,7 @@ export class FoldRails implements Riders {
 
   private path(unit: FoldUnitView, index: number, mark: FoldMark) {
     const ink = mark.ink!, [width, height] = this.size(unit, index, mark);
-    const points = ink.part.points.map(([x, y, pressure]): InkPoint => [x * width, y * height, pressure]);
+    const points = boxPoints(ink.part, { width, height });
     const element = document.createElementNS(SVG, "path");
     element.setAttribute("d", inkPath(points, { tool: ink.tool, size: ink.size }));
     element.setAttribute("fill", ink.color);

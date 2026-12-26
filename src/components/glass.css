@@ -423,7 +423,7 @@
 .glass-tray-count[data-empty] { display: none; }
 /* Selecting words lengthens the character count, which can lift the case above it. The strip under the page already holds that lift,
    so the room at the page's end stays the same, or the words slide under a drag. */
-:where(body:has([data-glass-tray])) .rich-document:where(:not(.fold-document)) { padding-bottom: calc(var(--glass-tray-height, 44px) + max(14px, calc(var(--glass-tray-bottom, 14px) - var(--bottom-strip, 0px))) + 18px); }
+:where(body:has([data-glass-tray])) :is(.rich-document:where(:not(.fold-document)), .glass-ink-end) { padding-bottom: calc(var(--glass-tray-height, 44px) + max(14px, calc(var(--glass-tray-bottom, 14px) - var(--bottom-strip, 0px))) + 18px); }
 body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-focus) { bottom: calc(var(--glass-tray-bottom, 14px) + var(--glass-tray-height, 38px) + 6px); }
 /* An open list or a switch that is on is not the tool in hand: only that one is outlined in the accent. */
 .glass-tray [aria-expanded="true"]:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--ink, #333) 14%, transparent); }
@@ -685,6 +685,8 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
   overflow: visible;
   pointer-events: none;
 }
+/* SVG overflow adds nothing to the page's scroll range: without this, a shorter window never reaches ink below the text. */
+.glass-ink-end { position: absolute; left: 0; width: 1px; height: 1px; visibility: hidden; }
 /* Keep the two ink surfaces in separate compositor layers. */
 .glass-ink, .glass-ink-live { will-change: transform; }
 .glass-ink path { pointer-events: none; }
