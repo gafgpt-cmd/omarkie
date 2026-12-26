@@ -86,10 +86,9 @@ async function open(first) {
     }, [floated, lines[floated - 1]]);
     await page.reload();
   }
-  // Until the first paint the Draw button reads off, even when the tools were saved on: a press then would put them away.
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
-  const draw = page.getByTestId("draw-toggle");
-  if (await draw.getAttribute("aria-pressed") !== "true") await draw.click();
+  // The Draw button reads off until the saved state arrives, so ask for that state: a press on top of it would put the tools away.
+  if (!await page.evaluate(async () => (await window.desktop.glassState({ action: "read" })).value?.visible === true)) await page.getByTestId("draw-toggle").click();
   await expect(tray()).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
   if (first) {
