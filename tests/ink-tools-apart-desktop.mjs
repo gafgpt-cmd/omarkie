@@ -90,6 +90,33 @@ async function shown() {
   await expect(button("highlighter")).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
 }
+// Reloads the page with its read of whether the tools were open held back; the returned call lets it end and waits until the page has taken it in.
+async function reloadBeforeRead() {
+  await app.evaluate(({ ipcMain }) => {
+    const channel = "document:glassState", original = ipcMain._invokeHandlers.get(channel);
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    globalThis.drawReads = 0;
+    globalThis.answerDrawRead = () => { ipcMain.removeHandler(channel); ipcMain.handle(channel, original); release(); };
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, async (event, request, ...rest) => {
+      const value = await original(event, request, ...rest);
+      if (request?.action === "read") { globalThis.drawReads++; await gate; }
+      return value;
+    });
+  });
+  await page.reload();
+  await titled();
+  // The window asks once as it opens and once more when it knows the folder; the press has to follow the second.
+  await expect.poll(() => app.evaluate(() => globalThis.drawReads)).toBe(2);
+  return async () => {
+    await app.evaluate(() => globalThis.answerDrawRead());
+    await page.evaluate(async () => {
+      await window.desktop.glassState({ action: "read" });
+      await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
+    });
+  };
+}
 const saved = () => expect(page.locator("[data-glass-saved]")).toHaveAttribute("data-glass-saved", "saved");
 async function vaultBytes(folder = vault, found = {}) {
   for (const entry of await readdir(folder, { withFileTypes: true })) {
@@ -104,28 +131,25 @@ try {
   await open(false);
 
   await check("early-draw: Draw pressed before the app has read whether the tools were open keeps them open", async () => {
-    await app.evaluate(({ ipcMain }) => {
-      const channel = "document:glassState", original = ipcMain._invokeHandlers.get(channel);
-      let release;
-      const gate = new Promise(resolve => { release = resolve; });
-      globalThis.answerDrawRead = () => { ipcMain.removeHandler(channel); ipcMain.handle(channel, original); release(); };
-      ipcMain.removeHandler(channel);
-      ipcMain.handle(channel, async (event, request, ...rest) => {
-        const value = await original(event, request, ...rest);
-        if (request?.action === "read") { globalThis.drawReads = (globalThis.drawReads ?? 0) + 1; await gate; }
-        return value;
-      });
-    });
-    await page.reload();
-    await titled();
-    // The window asks once as it opens and once more when it knows the folder; the press has to follow the second.
-    await expect.poll(() => app.evaluate(() => globalThis.drawReads ?? 0)).toBe(2);
+    const answer = await reloadBeforeRead();
     await page.getByTestId("draw-toggle").click();
     await expect(page.getByTestId("draw-toggle")).toHaveAttribute("aria-pressed", "true");
-    await app.evaluate(() => globalThis.answerDrawRead());
-    await page.evaluate(() => window.desktop.glassState({ action: "read" }));
+    await answer();
     await shown();
     await expect(page.getByTestId("draw-toggle")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  // Same intent as early-draw, for Study: what the reader opened stays open, whichever way the late answer goes.
+  for (const were of ["open", "closed"]) await check(`early-study: Study pressed before the app has read that the tools were ${were} stays open`, async () => {
+    if (were === "closed") await page.getByTestId("draw-toggle").click();
+    await expect.poll(() => page.evaluate(() => window.desktop.glassState({ action: "read" }).then(reply => reply.value.visible))).toBe(were === "open");
+    const answer = await reloadBeforeRead();
+    await page.getByTestId("study-toggle").click();
+    await expect(page.locator("[data-study-bar]")).toBeVisible();
+    await answer();
+    assert.equal(await page.locator("[data-study-bar]").isVisible(), true, "the Study bar is still open");
+    await page.getByTestId("draw-toggle").click();
+    await shown();
   });
 
   await check("ask-first: a pen line under words stays a pen line, and only the offer's Highlight changes it", async () => {
