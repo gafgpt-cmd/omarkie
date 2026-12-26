@@ -221,6 +221,97 @@ test("D10: Enter on a card's Accept keeps focus on that card's Accepted, not the
   assert.equal(focused.textContent, t("Accepted"));
 });
 
+// JSDOM lays nothing out: here every block of the sheet is 300 px tall and the pane as tall as the test says, so the
+// sheet splits into screens. Observers fire when the test resizes the pane, and once for each new one, as in a browser.
+// Call it after mount(): cleanups run in the order they were added, and the pane unmounts with this layout still in place.
+function layout(t2, height) {
+  const observers = new Set(), { prototype } = window.Element;
+  const saved = [[globalThis, "ResizeObserver"], [prototype, "clientHeight"], [prototype, "getBoundingClientRect"], [document, "fonts"]]
+    .map(([owner, key]) => [owner, key, Object.getOwnPropertyDescriptor(owner, key)]);
+  t2.after(() => { for (const [owner, key, descriptor] of saved) { if (descriptor) Object.defineProperty(owner, key, descriptor); else delete owner[key]; } });
+  const define = (owner, key, descriptor) => Object.defineProperty(owner, key, { configurable: true, ...descriptor });
+  define(globalThis, "ResizeObserver", { writable: true, value: class {
+    constructor(callback) { this.callback = callback; }
+    observe() { observers.add(this); }
+    disconnect() { observers.delete(this); }
+  } });
+  define(prototype, "clientHeight", { get() { return this.classList.contains("fold-estudio-pane") ? height : 0; } });
+  define(prototype, "getBoundingClientRect", { value() { return { top: 0, left: 0, width: 0, height: this.classList.contains("fold-estudio-block") ? 300 : 0 }; } });
+  define(document, "fonts", { value: { status: "loaded", addEventListener() {}, removeEventListener() {} } });
+  async function settle(fired = new Set()) {
+    for (let next; (next = [...observers].filter(observer => !fired.has(observer))).length;) {
+      await act(async () => { for (const observer of next) { fired.add(observer); observer.callback(); } });
+    }
+  }
+  return { settle, resize(value) { height = value; return settle(); } };
+}
+const screenOf = element => element?.closest("[data-estudio-screen]")?.dataset.estudioScreen;
+
+test("a pane resize that splits the sheet again keeps focus on the same control of a later screen", async t2 => {
+  const spots = weakSpots({ units, misses: [{ id: "m", cue: "Initial dose?", answer: "30 mL/kg", count: 1, evidence: [{ elementId: unit.elementId, quote: A }] }] });
+  window.desktop = { glass: async () => ({ ok: true, value: { created: true } }) };
+  t2.after(() => { delete window.desktop; });
+  const { container, render } = await mount(t2, { personal: personalOf(spots) });
+  const { settle, resize } = layout(t2, 500);
+  await render(SHEET);
+  await settle();
+  const controls = {
+    "a fact": () => triggerOf(container, "Reassess after each bolus"),
+    "a card's Accept": () => container.querySelector("[data-estudio-screen] .fold-estudio-card > button"),
+    "Accept all": () => container.querySelector(".fold-estudio-cards .fold-estudio-card-actions button"),
+    "the Study cards heading": () => container.querySelector(".fold-estudio-cards h3"),
+  };
+  let height = 500;
+  for (const [name, find] of Object.entries(controls)) {
+    const before = find();
+    assert.ok(Number(screenOf(before)) > 1, `${name} starts on a later screen`);
+    before.focus();
+    assert.ok(document.activeElement === before, `${name} takes focus`);
+    await resize(height -= 10);
+    assert.ok(find() !== before && screenOf(find()), `${name} was built again by the new split`);
+    assert.ok(document.activeElement === find(), `${name} keeps focus`);
+  }
+  // Focus outside the sheet's screens is never pulled into them.
+  const wide = [...container.querySelectorAll("button")].find(button => button.textContent === t("Wide"));
+  wide.focus();
+  await resize(height - 10);
+  assert.ok(document.activeElement === wide, "a control outside the split keeps focus");
+  document.activeElement.blur();
+  await resize(height - 20);
+  assert.ok(document.activeElement === document.body, "a split takes no focus when nothing had it");
+});
+
+for (const moment of ["while the card is saved", "after the card is accepted"]) {
+  test(`Enter on Accept keeps focus on that card's Accepted when the sheet splits again ${moment}`, async t2 => {
+    let save;
+    window.desktop = { glass: () => new Promise(resolve => { save = () => resolve({ ok: true, value: { created: true } }); }) };
+    t2.after(() => { delete window.desktop; });
+    const { container, render } = await mount(t2, {});
+    const { settle, resize } = layout(t2, 500);
+    await render(SHEET);
+    await settle();
+    const card = () => container.querySelector(".fold-estudio-card");
+    const before = card(), accept = before.querySelector(":scope > button");
+    assert.ok(Number(screenOf(before)) > 1, "the card starts on a later screen");
+    accept.focus();
+    await act(async () => accept.click());
+    if (moment === "while the card is saved") {
+      // Chromium drops focus from a control that turns disabled; JSDOM keeps it there.
+      assert.ok(accept.disabled, "Accept waits for the save");
+      accept.blur();
+      await resize(480);
+      await act(async () => save());
+    } else {
+      await act(async () => save());
+      assert.equal(document.activeElement?.textContent, t("Accepted"));
+      await resize(480);
+    }
+    assert.ok(card() !== before && screenOf(card()), "the card was built again by the new split");
+    assert.equal(document.activeElement?.textContent, t("Accepted"));
+    assert.ok(document.activeElement.parentElement === card(), "focus stays in the accepted card");
+  });
+}
+
 test("D14: accepting the last existing card clears the count and keeps focus in Study cards", async t2 => {
   window.desktop = { glass: async () => ({ ok: true, value: { created: false, resumed: false } }) };
   t2.after(() => { delete window.desktop; });

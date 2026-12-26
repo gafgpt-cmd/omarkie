@@ -261,8 +261,20 @@ try {
       const deck = page.locator("[data-srs-open]").first();
       await expect(deck).toHaveAttribute("data-srs-total", "0");
       await study.getByRole("button", { name: t("Accept card: {{question}}", { question: d.left }), exact: true }).press("Enter");
-      await expect(study.getByText(t("Accepted"), { exact: true })).toBeFocused();
+      const acceptedCard = study.getByText(t("Accepted"), { exact: true });
+      await expect(acceptedCard).toBeFocused();
       await expect(deck).toHaveAttribute("data-srs-total", "1");
+      if (language === "es") {
+        // A new pane size, like a font that finishes loading, splits the sheet again and builds the accepted card anew.
+        await expect(study.locator('[data-estudio-screen="1"]').getByText(t("Accepted"), { exact: true }), "the accepted card is on a later screen").toHaveCount(0);
+        for (const width of [1400, 1440]) {
+          const before = await acceptedCard.elementHandle();
+          await resize(app, page, width);
+          await expect.poll(() => before.evaluate(node => node.isConnected), `the new split at ${width}px rebuilds the accepted card`).toBe(false);
+          await before.dispose();
+          await expect(acceptedCard, `a new split at ${width}px keeps focus on the accepted card`).toBeFocused();
+        }
+      }
       if (language === "en") {
         await study.getByRole("button", { name: "Accept all 1", exact: true }).press("Enter");
         await expect(deck).toHaveAttribute("data-srs-total", "2");
