@@ -4,7 +4,8 @@ export type InkDrawn = [width: number, height: number];
 export type InkBoxRef =
   | { kind: "block" }
   | { kind: "item"; index: number; text?: string }
-  | { kind: "cell"; row: number; col: number; text?: string };
+  | { kind: "cell"; row: number; col: number; text?: string }
+  | { kind: "page" };
 
 export declare const inkTools: InkTool[];
 export declare const inkWidths: Record<InkTool, number[]>;

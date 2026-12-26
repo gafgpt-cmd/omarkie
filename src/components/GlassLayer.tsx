@@ -3156,7 +3156,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       if (!text) throw new Error("The OCR hook found no text in that ink.");
       const point = { x: pick.rect.x + pick.rect.width / 2, y: pick.rect.y + pick.rect.height / 2 };
       const block = nearestAt(point) ?? blocks.current[0];
-      if (!block) return;
+      if (!block) { setNotice("Type a line in the note first: a sticky note needs a paragraph."); return; }
       const offset = offsetOf(block, point);
       const note: StickyNote = { id: newStickyId(), text, color: stickyColors[0], anchor: anchorOf(block),
         x: offset.x, y: offset.y, w: 264, h: 168, folded: false };

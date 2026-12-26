@@ -191,7 +191,7 @@ export function insertBlock(text, at, lines, eol = "\n") {
   const head = text.slice(0, at);
   const tail = text.slice(cursor);
   const block = lines.join(eol);
-  return `${head}${eol}${eol}${block}${eol}${eol}${tail}`;
+  return `${head}${head.trim() ? eol + eol : ""}${block}${eol}${eol}${tail}`;
 }
 
 // The preview shows the changed block plus a little context; it is the same text insertBlock writes.
@@ -245,7 +245,7 @@ function sameSection(element, headings) {
 }
 
 // Strongest landmark first, exactly like the glass placement stack, but on Markdown elements.
-export function resolveMergeElement(elements, anchor) {
+function resolveMergeElement(elements, anchor) {
   if (!Array.isArray(elements) || !elements.length) return null;
   const landmarks = Array.isArray(anchor?.landmarks) ? anchor.landmarks : [];
   for (const item of landmarks) {
@@ -289,6 +289,17 @@ export function mergeAnchorOf(fields) {
   if (fields?.anchor) return fields.anchor;
   if (Array.isArray(fields?.parts) && fields.parts[0]?.anchor) return fields.parts[0].anchor;
   return undefined;
+}
+
+// Where a magnet merges. Ink drawn before the note had text names no paragraph: it goes below the first one,
+// or into the note while that is still empty.
+export function resolveMergePlace(elements, fields, text) {
+  if (fields?.parts?.[0]?.box?.kind === "page") {
+    const to = text.trimEnd().length;
+    return { element: elements[0] ?? { id: "page", kind: "paragraph", line: text.slice(0, to).split("\n").length, headings: [], from: to, to }, tier: "page", confidence: 1 };
+  }
+  const anchor = mergeAnchorOf(fields);
+  return anchor ? resolveMergeElement(elements, anchor) : null;
 }
 
 // Merge history lives in the same append-only journal, so it survives a restart and syncs.

@@ -210,7 +210,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     if (ocrSurface.current) ocrSurface.current.style.clipPath = clip;
     const blocks = liveBlocks(latest.current.editor()?.readingContext(), root);
     const origin = element.getBoundingClientRect();
-    const result = placeInk(latest.current.strokes, blocks, origin);
+    const result = placeInk(latest.current.strokes, blocks, origin, root);
     setPlaced(result.placed);
     setOrphans(result.orphans);
   }, [root]);
@@ -410,9 +410,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     if (tool === "eraser" || !points.length || !gesture.note || gesture.note !== latest.current.note) return;
     if (gesture.sheet?.isConnected) { callbacks.current.onSheetStroke?.(gesture.sheet, { tool, color, size }, points, gesture.historyGroup); return; }
     const list = liveBlocks(latest.current.editor()?.readingContext(), root);
-    const parts = splitStroke(points, liveBoxes(list), list);
-    if (!parts.length) { callbacks.current.onNotice?.("Draw over the page so ink can follow a paragraph."); return; }
-    const stroke: InkStroke = { id: newInkId(), tool, color, size, parts };
+    const stroke: InkStroke = { id: newInkId(), tool, color, size, parts: splitStroke(points, liveBoxes(list), list, root) };
     addStroke(stroke, gesture.historyGroup);
     callbacks.current.onStroke?.(stroke, points, gesture.historyGroup);
   }, [addStroke, root]);

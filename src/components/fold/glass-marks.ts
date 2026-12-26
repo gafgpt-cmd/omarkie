@@ -38,8 +38,10 @@ export function glassMarks(magnets: readonly GlassMagnet[], context: ReadingCont
       const stroke = inkStrokeFromMagnet(magnet);
       stroke?.parts.forEach((part, at) => {
         const id = `${stroke.id}:${at}`;
-        marks.push({ id, kind: "ink", line: null, ink: { stroke: stroke.id, tool: stroke.tool, color: stroke.color, size: stroke.size, part } });
-        entries.push({ id, anchor: part.anchor });
+        // Ink from before the note had text hangs from the page: it rides the first block and is never in doubt.
+        const page = part.box.kind === "page";
+        marks.push({ id, kind: "ink", line: page ? blocks[0]?.line ?? null : null, ink: { stroke: stroke.id, tool: stroke.tool, color: stroke.color, size: stroke.size, part } });
+        if (!page) entries.push({ id, anchor: part.anchor });
       });
       continue;
     }
