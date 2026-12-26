@@ -3,13 +3,15 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { expect } from "playwright/test";
+import { expect as playwrightExpect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { languages } from "../shared/languages.mjs";
 import { learningLabels, localeOrder } from "./fixtures/learning-labels.mjs";
+import { appReady, ceiling } from "./app-readiness.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand, withoutSystemVoice } from "./desktop-window.mjs";
 import { closeView, openView, studyBar } from "./shell-views.mjs";
 
+const expect = playwrightExpect.configure({ timeout: ceiling });
 const origin = "http://127.0.0.1:11434";
 const pendingNotice = {
   en: "Resolve the pending reading move before editing reading history.",
@@ -52,6 +54,7 @@ for (const [language] of languages) {
     await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
     const rich = page.locator(".document-editor:not([hidden]) .rich-document");
     const button = (root, key, args) => root.getByRole("button", { name: label(key, args), exact: true });
+    await appReady(application, page);
     await expect(page.locator("html")).toHaveAttribute("lang", language);
     await expect(rich.getByRole("heading", { name: "Locale fixture", exact: true })).toBeVisible();
     const panel = page.getByRole("complementary", { name: label("Payload"), exact: true });

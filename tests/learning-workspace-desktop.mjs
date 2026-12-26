@@ -3,14 +3,17 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { expect } from "playwright/test";
+import { expect as playwrightExpect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { readingStore } from "../electron/reading-store.mjs";
 import { requestBridge } from "../electron/tutor-transport.mjs";
+import { appReady, ceiling } from "./app-readiness.mjs";
 import { openView, studyHistory } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
+// Study steps show their result only once the journal is synced, so their waits follow the disk; the ceiling ends a wait whose result never comes.
+const expect = playwrightExpect.configure({ timeout: ceiling });
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-learning-workspace-")));
 const vault = path.join(home, "vault"), file = path.join(vault, "contours.md"), other = path.join(vault, "river.md");
 const paragraph = "Contour lines connect equal elevations. Close lines indicate steep slopes.";
@@ -57,12 +60,13 @@ try {
   }
   async function respond(verb, text, sample) {
     await expect(panel.getByRole("status")).toHaveText("Queued for a local agent");
-    await expect.poll(() => requestBridge(vault, { op: "home" }, 1200).then(value => value?.asks[0]?.verb)).toBe(verb);
-    const { ask } = await requestBridge(vault, { op: "poll", owner: "Fixture tutor" }, 3_000);
+    await expect.poll(() => requestBridge(vault, { op: "home" }, ceiling).then(value => value?.asks[0]?.verb)).toBe(verb);
+    const { ask } = await requestBridge(vault, { op: "poll", owner: "Fixture tutor" }, ceiling);
     assert.equal(ask.verb, verb); assert.equal(ask.paragraph, paragraph);
     if (sample) assert.ok(ask.question.includes(sample));
-    assert.equal((await requestBridge(vault, { op: "reply", id: ask.id, text }, 3_000)).status, "done");
+    assert.equal((await requestBridge(vault, { op: "reply", id: ask.id, text }, ceiling)).status, "done");
   }
+  await appReady(app, page);
   await resize(1440);
   await expect(rich.getByText(paragraph, { exact: true })).toBeVisible();
   await toggle.press("Enter");
@@ -173,6 +177,8 @@ try {
   await expect(cards.getByRole("textbox", { name: "Answer", exact: true })).toHaveValue("Correct: the slope is steep.");
   await button(cards, "Save selected cards").press("Enter");
   await expect.poll(async () => (await rows()).filter(item => item?.type === "card").length).toBe(1);
+  // A row is readable before its sync returns. Escape during that save closes the Study bar instead of the cards.
+  await expect(cards.locator(".flashcards")).toHaveAttribute("aria-busy", "false");
   await cards.press("Escape");
 
   await choose("p");
@@ -202,6 +208,8 @@ try {
   await routedNote.fill("A note on the chosen sheet.");
   await routedNote.press("Enter");
   await expect.poll(async () => (await rows()).find(item => item?.body === "A note on the chosen sheet.")?.sheet).toBe("doubts");
+  // The popup closes when the save ends and hands focus to the editor, which would take the next Enter.
+  await expect(selection).toBeHidden();
   await tutor.press("Enter"); await expect(panel).toBeVisible(); await expect(rail).toBeHidden();
   await panel.press("Escape"); await expect(panel).toHaveCount(0);
   if (await button(bar, "More").getAttribute("aria-expanded") !== "true") await button(bar, "More").click();

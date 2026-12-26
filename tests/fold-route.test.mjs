@@ -22,6 +22,7 @@ import { foldAutoRouteKey, foldRoute, foldRouteKey, foldSlotsFrom } from "../sha
 import { firstSentence } from "../shared/fold-text.mjs";
 import { foldLineAnswer } from "../shared/fold-ask.mjs";
 import { foldDocumentLadder } from "../shared/fold-units.mjs";
+import { ceiling } from "./app-readiness.mjs";
 
 const FIXTURES = fileURLToPath(new URL("./fixtures/fold/", import.meta.url));
 const LOOPBACK = "http://127.0.0.1:11434/v1";
@@ -55,6 +56,12 @@ function faithful(units) {
 // The Glass bridge as the CLI reaches it: one frame in, one answer out.
 const ask = (bridge, request) => new Promise(resolve => bridge.client(request, resolve, "wait-test"));
 const until = async condition => { for (let i = 0; i < 200 && !condition(); i++) await new Promise(resolve => setTimeout(resolve, 5)); assert.ok(condition()); };
+// A run syncs its results before its one last event, so this wait follows the disk; the ceiling ends a run that never sends it.
+async function finished(events, runId) {
+  const last = () => events.find(event => event.runId === runId && ["done", "cancelled", "error"].includes(event.phase));
+  for (const end = performance.now() + ceiling; !last() && performance.now() < end;) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(last()?.phase, "done", `Fold run ${runId} did not finish: ${JSON.stringify(last() ?? events.at(-1))}`);
+}
 
 test("route decision: local by default, model routes only after the exact destination is allowed", () => {
   const local = foldRoute({ slot: "ladder", preferences: {} });
@@ -257,7 +264,7 @@ test("FoldHost runs an allowed agent route end to end in the note's language", a
     const { job } = await ask(host.bridge, { action: "poll", agent: "codex", owner: "test" });
     assert.deepEqual([job.agent, job.model, job.outLang], ["codex", "gpt-5.5", "es"]);
     assert.equal((await ask(host.bridge, { action: "reply", id: job.id, reply: faithful(job.units) })).status, "done");
-    await until(() => events.some(event => event.phase === "done"));
+    await finished(events, started.runId);
     const view = await host.get({ note: "note.md" });
     assert.ok(view.fold.written.every(entry => entry.key.by === "model"));
     assert.equal(view.route.code, null);
@@ -282,7 +289,7 @@ test("automatic Fold refresh needs consent for the saved revision's exact note a
     await refresh(hash(original));
     assert.equal(calls.length, 0, "a save cannot start a model fold that never existed");
     const initial = await host.run({ note });
-    await until(() => events.some(event => event.runId === initial.runId && event.phase === "done"));
+    await finished(events, initial.runId);
     assert.equal(calls.length, 2);
     await refresh(hash(original));
     assert.equal(calls.length, 2, "unchanged chunks do not call the model");
@@ -304,7 +311,7 @@ test("automatic Fold refresh needs consent for the saved revision's exact note a
 
     await writeGlassSettings(vault, { neverOnline: false }, { appData });
     const refreshed = await refresh();
-    await until(() => events.some(event => event.runId === refreshed.runId && event.phase === "done"));
+    await finished(events, refreshed.runId);
     assert.equal(calls.length, 3, "only the changed chunk was sent");
     assert.ok(calls[2].some(unit => unit.text.includes("Trial 0 excluded")));
     assert.ok(calls[2].every(unit => !unit.text.includes("Trial 14")));
