@@ -72,7 +72,7 @@ import type { SrsCard } from "./glass/srs-model";
 const Flashcards = lazy(() => import("./components/Flashcards"));
 import appIcon from "../design/icon.svg";
 import { version as appVersion } from "../package.json";
-import { applyTheme, builtInThemes, toggledTheme, type OmarchyPalette } from "./themes";
+import { applyTheme, builtInThemes, darkThemeActive, toggledTheme, type OmarchyPalette } from "./themes";
 import { useSettled } from "./useSettled";
 import { countCharacters } from "./characters";
 import type { PluginRuntime } from "./plugins/runtime";
@@ -1362,6 +1362,7 @@ export default function App() {
     if (editor()?.composing()) { session.setMessage(t("请先完成当前输入法组合输入，再导出。")); return; }
     exportingRef.current = true; setExporting(true); document.body.classList.add("printing");
     if (glassScope === "handout") document.body.classList.add("printing-handout");
+    const light = builtInThemes.find(theme => theme.id === "light"), onPaper = kind === "pdf" && darkThemeActive();
     try {
       await host.persist({ documents: session.documents, activeId: session.activeId });
       await loadHighlighting();
@@ -1369,7 +1370,7 @@ export default function App() {
       printDocument.current.replaceChildren(...renderedPrint.body.childNodes);
       await fontFacesReady();
       await renderEmbeds(printDocument.current, active.id); freezeEmbeds(printDocument.current, active.id);
-      await Promise.all([renderDiagrams(printDocument.current), renderMath(printDocument.current), document.fonts.ready]);
+      await Promise.all([renderDiagrams(printDocument.current, onPaper), renderMath(printDocument.current), document.fonts.ready]);
       const glassNote = vaultRelative(session.folder, active.path);
       if (glassScope && glassNote && host.glass) {
         const glass = await host.glass<{ magnets?: { id: string; fields: Record<string, unknown>; kind?: string | null; deleted?: boolean }[] }>({ action: "list", note: glassNote });
@@ -1378,7 +1379,7 @@ export default function App() {
       }
       // Image export never fetches: remote pictures become their alt text.
       if (kind === "png") for (const remote of printDocument.current.querySelectorAll<HTMLImageElement>('img[src^="http:" i],img[src^="https:" i]')) remote.replaceWith(remote.alt);
-      const result = kind === "png" ? await (host.exportImage ? host.exportImage(active.name, imagePage(await portableHtml(printDocument.current, active.name, image?.light ? builtInThemes.find(theme => theme.id === "light") : undefined)), { scale: image?.scale ?? 1 }) : Promise.reject(new Error(t("Image export needs the desktop app.")))) : options ? await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name), options) : kind === "pdf" ? await host.exportPdf(exportHtml(printDocument.current), { paper: preferences.pdfPaper, margin: preferences.pdfMargin, header: preferences.pdfHeader, footer: preferences.pdfFooter, title: active.name }) : kind === "html" ? await host.exportHtml(active.name, await portableHtml(printDocument.current, active.name)) : await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name));
+      const result = kind === "png" ? await (host.exportImage ? host.exportImage(active.name, imagePage(await portableHtml(printDocument.current, active.name, image?.light ? light : undefined)), { scale: image?.scale ?? 1 }) : Promise.reject(new Error(t("Image export needs the desktop app.")))) : options ? await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name), options) : kind === "pdf" ? await host.exportPdf(exportHtml(printDocument.current, onPaper ? light : undefined), { paper: preferences.pdfPaper, margin: preferences.pdfMargin, header: preferences.pdfHeader, footer: preferences.pdfFooter, title: active.name }) : kind === "html" ? await host.exportHtml(active.name, await portableHtml(printDocument.current, active.name)) : await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name));
       if (result) session.setMessage(t("{{format}} 已导出。", { format: kind.toUpperCase() }));
     } catch (error) { session.setMessage(fileError(error, t("This file could not be written."))); }
     finally { document.body.classList.remove("printing", "printing-handout"); exportingRef.current = false; setExporting(false); }
