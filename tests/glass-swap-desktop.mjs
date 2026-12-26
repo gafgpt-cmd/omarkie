@@ -98,6 +98,8 @@ try {
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
   }
 
+  // An Undo syncs several files before it shows on disk: with 0.3 s a sync, the cover's takes 6 s.
+  const onDisk = { timeout: 20_000 };
   const panel = page.locator("[data-swap-panel]");
   const notice = page.locator("[data-swap-notice]");
   async function select(target) {
@@ -159,7 +161,7 @@ try {
   const coverIds = (await axi("glass", "list", "--note", doc)).magnets.filter(mark => !beforeCover.has(mark.id)).map(mark => mark.id);
   assert.ok(coverIds.length > 0, "cover created real Glass marks");
   await undo();
-  await expect.poll(async () => (await axi("glass", "list", "--note", doc)).magnets.some(mark => coverIds.includes(mark.id))).toBe(false);
+  await expect.poll(async () => (await axi("glass", "list", "--note", doc)).magnets.some(mark => coverIds.includes(mark.id)), onDisk).toBe(false);
   assert.equal((await readFile(file)).equals(original), true, "shared Undo removes the cover without touching the note");
 
   // 2. Replace in page: diff preview, then Accept, footnote with licence data; undo restores bytes.
@@ -178,7 +180,7 @@ try {
   assert.match(replaced, /from your vault/, "vault provenance is named");
   assert.equal(replaced.includes("![Badge](badge.png)"), false);
   await undo();
-  await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
+  await expect.poll(async () => (await readFile(file)).equals(original), onDisk).toBe(true);
   assert.equal((await readFile(file)).equals(original), true, "undo restores the exact bytes");
   await pageRestored();
 
@@ -194,7 +196,7 @@ try {
   assert.equal(await readFile(file, "utf8").then(text => text.includes("median-nerve") && text.includes("Edited after the swap.")), true,
     "the first shared Undo writes nothing");
   await undo();
-  await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
+  await expect.poll(async () => (await readFile(file)).equals(original), onDisk).toBe(true);
   assert.equal((await readFile(file)).equals(original), true, "the second Undo forces the original bytes back");
   await pageRestored();
   await close();
@@ -227,11 +229,11 @@ try {
     assert.ok(downloaded, "GT-07: Replace creates the downloaded picture");
     const localPicture = path.join(vault, downloaded);
     await undo();
-    await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
+    await expect.poll(async () => (await readFile(file)).equals(original), onDisk).toBe(true);
     await expect(page.locator("[data-glass-redo]")).toBeEnabled();
     assert.equal(await page.locator(".glass-notice").filter({ hasText: "could not be moved to Trash" }).count(), 0);
     const trashed = path.join(env.XDG_DATA_HOME, "Trash", "files", downloaded);
-    await expect.poll(async () => (await readFile(trashed).catch(() => null))?.equals(better)).toBe(true);
+    await expect.poll(async () => (await readFile(trashed).catch(() => null))?.equals(better), onDisk).toBe(true);
     await assert.rejects(readFile(localPicture), { code: "ENOENT" });
     assert.deepEqual(await readFile(file), original, "GT-07: Undo restores the original Markdown bytes");
     assert.deepEqual(await readFile(path.join(vault, "median-nerve.png")), better, "a pre-existing picture stays in the vault");
@@ -254,7 +256,7 @@ try {
   assert.match(rewritten, /Kerma: energy released per unit mass\./);
   assert.match(rewritten, /the tutor/i, "the Tutor is credited in the footnote");
   await undo();
-  await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
+  await expect.poll(async () => (await readFile(file)).equals(original), onDisk).toBe(true);
   assert.equal((await readFile(file)).equals(original), true);
   await pageRestored();
   await close();
@@ -270,7 +272,7 @@ try {
   const redrawn = await readFile(file, "utf8");
   assert.match(redrawn, /A\[Start\] --> C\[End, clearer\]/);
   await undo();
-  await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
+  await expect.poll(async () => (await readFile(file)).equals(original), onDisk).toBe(true);
   assert.equal((await readFile(file)).equals(original), true);
   await pageRestored();
   await close();
@@ -321,7 +323,7 @@ try {
   // The replacement is real, so the note only returns to its bytes when the undo lands.
   await expect(panel.locator("[data-swap-history]")).toBeVisible({ timeout: 20_000 });
   await undo();
-  await expect.poll(async () => (await readFile(file, "utf8")).includes(proposedCue)).toBe(false, { timeout: 20_000 });
+  await expect.poll(async () => (await readFile(file, "utf8")).includes(proposedCue), onDisk).toBe(false);
   await pageRestored();
   await close();
 
@@ -352,10 +354,29 @@ try {
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1440);
   await page.screenshot({ path: path.join(shots, "g22-note-light-1440.png") });
 
+  // 8. The smallest window: the pill stays clickable beside the selection menu and above the pencil case.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(660, 500));
+  await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([660, 500]);
+  const coveredActions = () => page.evaluate(() => [...document.querySelectorAll(".element-halo-pill button")].filter(button => {
+    const box = button.getBoundingClientRect();
+    return !button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+  }).map(button => button.dataset.elementAction));
+  const picture = rich.locator('img[alt="Badge"]');
+  await picture.click();
+  await expect(page.locator(".element-halo-pill button")).toHaveCount(3);
+  await expect(page.locator(".layers-selection")).toBeVisible();
+  await expect.poll(coveredActions).toEqual([]);
+  // Scrolled until the picture's bottom edge lies behind the pencil case.
+  await picture.evaluate(image => {
+    const tray = document.querySelector("[data-glass-tray]").getBoundingClientRect();
+    image.closest(".rich-scroller").scrollTop += image.getBoundingClientRect().bottom - (tray.top + tray.height / 2);
+  });
+  await expect.poll(coveredActions).toEqual([]);
+
   assert.deepEqual(errors, [], "no page errors");
   const unchanged = (await readFile(file)).equals(original);
   assert.equal(unchanged, true, "the note ends byte-identical after every undo");
-  console.log("G22 desktop: cover/replace/undo, voice, online-offline, rewrite, redraw, proposals, 720 rail — ok");
+  console.log("G22 desktop: cover/replace/undo, voice, online-offline, rewrite, redraw, proposals, 720 rail, smallest window — ok");
 } finally {
   await closeElectron(app);
 }
