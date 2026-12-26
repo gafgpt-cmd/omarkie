@@ -41,7 +41,7 @@ export const pickMode = (state: InkTools, mode: "read" | "board"): InkTools =>
 export const pickPagePen = (state: InkTools, page: string, on: boolean): InkTools =>
   on ? { ...state, hand: "page-pen", page } : state.hand === "page-pen" && state.page === page ? takeHand(state, "select") : state;
 
-// A button is on only while the hand holds its tool; the tool menu, the row and a page's own pen all ask here.
+// The Pen, Highlighter, Eraser, Read and To board buttons and a page's own pen ask here whether they are on.
 export const isOn = (state: InkTools, button: DrawTool | Exclude<Hand, "ink" | "page-pen"> | { page: string }): boolean =>
   typeof button === "object" ? state.hand === "page-pen" && state.page === button.page
     : button === "pen" || button === "highlighter" || button === "eraser" ? state.hand === "ink" && state.draw === button
@@ -65,7 +65,7 @@ export const rowOf = (state: InkTools): DrawTool | undefined =>
   state.hand === "ink" || state.hand === "read" || state.hand === "board" ? state.draw : undefined;
 
 export interface NextStroke { tool: DrawTool | null; color: string; size: number; straight: boolean; eraser: EraserMode }
-// What the drawing surface is given. Nothing else decides how the next stroke looks.
+// What the drawing surface is given. Holding Shift still makes a freehand highlight straight there.
 export const nextStroke = (state: InkTools): NextStroke => {
   const ink = state[state.draw === "highlighter" ? "highlighter" : "pen"];
   return { tool: state.hand === "ink" ? state.draw : null, color: ink.color, size: ink.size,

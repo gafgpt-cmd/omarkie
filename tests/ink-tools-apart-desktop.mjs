@@ -3,10 +3,13 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { expect } from "playwright/test";
+import { expect as playwrightExpect } from "playwright/test";
+import { ceiling } from "./app-readiness.mjs";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
+// A mark shows its result only once its file is synced, so these waits follow the disk; the ceiling ends a wait whose result never comes.
+const expect = playwrightExpect.configure({ timeout: ceiling });
 // Intent: the ask behind the ink row, "no ink tool changes another, and the person sees what the next stroke will do",
 // and the irregularities reported when a pen and the freehand highlighter were selected together.
 // Real mouse and keyboard, a fresh profile, every cell run even after one fails.
@@ -66,7 +69,7 @@ async function stroke(points, options) {
   const before = (await strokes()).map(item => item.id);
   await drag(points, options);
   let made = [];
-  await expect.poll(async () => (made = (await strokes()).filter(item => !before.includes(item.id))).length, { message: "the drag leaves one stroke", timeout: 10_000 }).toBe(1);
+  await expect.poll(async () => (made = (await strokes()).filter(item => !before.includes(item.id))).length, { message: "the drag leaves one stroke" }).toBe(1);
   return made[0];
 }
 const across = (box, level, length = 200) => Array.from({ length: 13 }, (_, index) => [box.x + 4 + index * length / 12, box.y + box.height * level]);
@@ -79,12 +82,11 @@ async function open(again = true) {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1400, 900));
   if (again) await shown(); else await titled();
 }
-const titled = () => expect(page.getByRole("heading", { name: "Study notes", exact: true })).toBeVisible({ timeout: 60_000 });
+const titled = () => expect(page.getByRole("heading", { name: "Study notes", exact: true })).toBeVisible();
 // The tools are off on the first start; from then on the app brings them back by itself.
 async function shown() {
   await titled();
-  // The first start loads the tools' code and the note's marks from a disk that may be busy.
-  await expect(button("highlighter")).toBeVisible({ timeout: 30_000 });
+  await expect(button("highlighter")).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
 }
 const saved = () => expect(page.locator("[data-glass-saved]")).toHaveAttribute("data-glass-saved", "saved");
@@ -100,7 +102,6 @@ async function vaultBytes(folder = vault, found = {}) {
 try {
   await open(false);
 
-  // Found while building this journey: the tools closed again when Draw was pressed in the first moment after a start.
   await check("early-draw: Draw pressed before the app has read whether the tools were open keeps them open", async () => {
     await app.evaluate(({ ipcMain }) => {
       const channel = "document:glassState", original = ipcMain._invokeHandlers.get(channel);
@@ -117,7 +118,7 @@ try {
     await page.reload();
     await titled();
     // The window asks once as it opens and once more when it knows the folder; the press has to follow the second.
-    await expect.poll(() => app.evaluate(() => globalThis.drawReads ?? 0), { timeout: 30_000 }).toBe(2);
+    await expect.poll(() => app.evaluate(() => globalThis.drawReads ?? 0)).toBe(2);
     await page.getByTestId("draw-toggle").click();
     await expect(page.getByTestId("draw-toggle")).toHaveAttribute("aria-pressed", "true");
     await app.evaluate(() => globalThis.answerDrawRead());
@@ -266,6 +267,53 @@ try {
     await saved();
   });
 
+  // The row calls black ink White on a dark page, so ink on an extra page has to turn light as the note's own ink does.
+  await check("page-ink: the Pen, the Highlighter and the Eraser work on an extra page, in the dark theme too", async () => {
+    const theme = await page.evaluate(() => { const was = localStorage.getItem("omarkie-theme"); localStorage.setItem("omarkie-theme", "omarchy-dark"); return was; });
+    await page.reload();
+    await shown();
+    await expect(page.locator("html")).toHaveAttribute("data-appearance", "dark");
+    const sheet = page.locator(".glass-extra-page");
+    await sheet.locator(".glass-sheet-body").scrollIntoViewIfNeeded();
+    const at = async (x, y) => { const box = await sheet.locator(".glass-sheet-body").boundingBox(); return [box.x + box.width * x, box.y + box.height * y]; };
+    const level = async (from, to, y) => drag(await Promise.all(Array.from({ length: 11 }, (_, index) => at(from + index * (to - from) / 10, y))));
+    // The file keeps a page's ink to a tenth of a unit; the line on screen has every digit until it is read back.
+    const lines = () => sheet.locator("[data-sheet-stroke]").evaluateAll(items => items.map(item => ({ colour: item.getAttribute("stroke"), shown: getComputedStyle(item).stroke,
+      points: item.getAttribute("points").split(/[ ,]/).map(part => Math.round(part * 10) / 10).join(" ") })));
+    const old = (await lines()).length;
+    const drawn = async count => { await expect.poll(async () => (await lines()).length).toBe(old + count); return (await lines()).slice(old); };
+    await hold("ink");
+    for (const [index, [colour, light]] of [["#1d4ed8", "rgb(143, 178, 255)"], ["#b42318", "rgb(255, 154, 138)"], ["#24292f", "rgb(233, 231, 226)"]].entries()) {
+      await choose(`[data-ink-colour="${colour}"]`);
+      await level(0.1, 0.8, 0.1 + index * 0.15);
+      const made = (await drawn(index + 1)).at(-1);
+      assert.deepEqual([made.colour, made.shown], [colour, light]);
+    }
+    assert.match(await said(), /^Pen draws a thin white line\./);
+    await hold("highlighter");
+    await level(0.1, 0.8, 0.9);
+    assert.equal((await drawn(4)).at(-1).colour, "#f5d547");
+
+    // One eraser drag bites several times and is one step back.
+    const whole = await drawn(4);
+    await hold("eraser");
+    await level(0.35, 0.5, 0.4);
+    const bitten = await drawn(5);
+    assert.deepEqual(bitten.map(item => item.colour), ["#1d4ed8", "#b42318", "#24292f", "#24292f", "#f5d547"]);
+    await page.locator(".glass-tray [data-glass-undo]").click();
+    assert.deepEqual(await drawn(4), whole);
+    await choose('[data-ink-eraser="stroke"]');
+    await level(0.35, 0.4, 0.4);
+    assert.deepEqual((await drawn(3)).map(item => item.colour), ["#1d4ed8", "#b42318", "#f5d547"]);
+    await page.locator(".glass-tray [data-glass-undo]").click();
+    assert.deepEqual(await drawn(4), whole);
+    await saved();
+    await page.evaluate(was => { if (was === null) localStorage.removeItem("omarkie-theme"); else localStorage.setItem("omarkie-theme", was); }, theme);
+    await page.reload();
+    await shown();
+    await expect(page.locator("html")).toHaveAttribute("data-appearance", "light");
+  });
+
   await check("arrow-row: one row edits the picked arrow, else the next one, and Delete removes a clicked arrow", async () => {
     const arrows = page.locator(".glass-arrow[data-arrow]"), rows = page.locator('[data-glass-palette="arrow"]');
     const draw = async (from, to) => {
@@ -314,6 +362,7 @@ try {
   await check("smart-states: a saved off stays off, a saved on starts as Ask first, and Automatic changes the stroke until Undo", async () => {
     const key = await page.evaluate(() => Object.keys(localStorage).find(name => localStorage[name] === "ask"));
     assert.ok(key, "Smart ink's choice is kept");
+    const marks = (await strokes()).length;
     for (const [old, now] of [["off", "off"], ["on", "ask"], [null, "ask"]]) {
       // The app keeps its choice when it changes, so the old value is written last, just before the restart of the page.
       await page.evaluate(([key, old]) => { if (old) localStorage.setItem(key, old); else localStorage.removeItem(key); }, [key, old]);
@@ -322,8 +371,9 @@ try {
       await hold("ink");
       await expect(page.locator('[data-glass-magic][aria-pressed="true"]')).toHaveAttribute("data-glass-magic", now);
     }
+    // The note's ink is read after the tools are ready.
+    await expect.poll(async () => (await strokes()).length).toBe(marks);
     await choose('[data-glass-magic="auto"]');
-    const marks = (await strokes()).length;
     assert.equal((await stroke(across(await lineBox("Foxtrot"), 0.95))).tool, "highlighter");
     await expect(offer()).toHaveAttribute("data-glass-gesture", "highlight");
     await page.locator("[data-gesture-undo]").click();

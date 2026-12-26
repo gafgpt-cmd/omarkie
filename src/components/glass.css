@@ -1139,6 +1139,9 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 .glass-sheet-ink { position: absolute; inset: 0; pointer-events: none; }
 .glass-sheet-ink[data-sheet-ink="on"] { pointer-events: auto; cursor: crosshair; }
 .glass-sheet-ink [data-sheet-highlight] { stroke-opacity: 0.42; mix-blend-mode: multiply; }
+:root[data-appearance="dark"] .glass-sheet-ink polyline[stroke="#24292f"] { stroke: #e9e7e2; }
+:root[data-appearance="dark"] .glass-sheet-ink polyline[stroke="#1d4ed8"] { stroke: #8fb2ff; }
+:root[data-appearance="dark"] .glass-sheet-ink polyline[stroke="#b42318"] { stroke: #ff9a8a; }
 :root[data-appearance="dark"] .glass-sheet-ink [data-sheet-highlight] { stroke-opacity: 0.22; mix-blend-mode: screen; }
 .glass-sheet-ink svg { width: 100%; height: 100%; display: block; }
 .glass-sheet-ink-toggle { position: absolute; right: 5px; bottom: 5px; opacity: 0.55; }
