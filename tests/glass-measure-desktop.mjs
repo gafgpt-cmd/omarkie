@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 // The ruler opened over a note whose pictures were not on the Glass looked dead: nothing drew and nothing said why.
@@ -35,7 +36,7 @@ try {
   await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
 
-  await page.locator('[data-glass-tool="measure"]').click();
+  await useTool(page, '[data-glass-tool="measure"]');
   const hint = page.locator("[data-measure-hint]"), mode = name => page.locator(`[data-measure-mode="${name}"]`);
   await expect(hint).toHaveText("Rulers work on pictures. Click a picture in the note, or add one.");
   await expect(page.locator("[data-measure-add]")).toBeVisible();

@@ -20,6 +20,7 @@ import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop
 import { createTranslator } from "../shared/i18n.mjs";
 import { encodeVoiceWav } from "../shared/voice.mjs";
 import { arrow, placeSticker } from "./glass-proof.mjs";
+import { closeList, findTool, toolSelector, useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const started = Date.now();
@@ -159,7 +160,7 @@ const ring = (page, selector) => page.locator(selector).first().evaluate(element
 
 async function checkLabelAccessibility(page, rich) {
   await page.evaluate(axe.source);
-  await page.locator('[data-glass-tool="label"]').click();
+  await useTool(page, '[data-glass-tool="label"]');
   const badge = rich.locator('img[alt="Badge"]');
   await badge.scrollIntoViewIfNeeded();
   const box = await badge.boundingBox();
@@ -593,8 +594,12 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     });
 
     await check("G11 the scrub dialog closes from outside and restores its remounted trigger", async () => {
-      const trigger = page.locator("[data-glass-scrub-open]");
+      // Time scrub is a row of the Page list, so its focus goes back to Page.
+      const trigger = page.locator("[data-glass-page]");
       await trigger.focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("End");
+      await expect(page.locator("[data-glass-scrub-open]")).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.locator(".glass-scrub[role=dialog]")).toBeVisible();
       await expect(page.locator("[data-glass-scrub-range]")).toBeFocused();
@@ -738,7 +743,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       for (const tool of ["label", "sticky", "sticker", "clip", "extra-page"]) {
         await scroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
         const before = await layout(), was = await count(page, tool);
-        await page.locator(`[data-glass-tool="${tool}"]`).click();
+        await useTool(page, toolSelector(tool));
         assert.deepEqual(await layout(), before, `arming ${tool} moved the page or its marks`);
         const at = await targets[tool]();
         assert.ok(at.y > 0 && at.y < firstScreen, "target is on screen");
@@ -950,7 +955,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await readable(".glass-merge-meta");
       await readable('.glass-merge-diff [data-diff="add"] span', 3);
       await page.keyboard.press("Escape");
-      await page.locator("[data-glass-scrub-open]").click();
+      await useTool(page, "[data-glass-scrub-open]");
       await readable("[data-glass-scrub-at]");
       await page.keyboard.press("Escape");
       await removeFixtures(page, ["contrast-card"]);
@@ -1022,7 +1027,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await page.locator('[data-glass-merge="s-one"]').click();
       await target(".glass-merge-close");
       await page.keyboard.press("Escape");
-      await page.locator("[data-glass-scrub-open]").click();
+      await useTool(page, "[data-glass-scrub-open]");
       await target("[data-glass-scrub-range]");
       await page.keyboard.press("Escape");
       await page.locator('[data-arrow-path="a-one"]').press("Enter");
@@ -1147,7 +1152,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       try {
         const paragraph = rich.getByText(filler[18], { exact: true });
         await paragraph.scrollIntoViewIfNeeded();
-        await page.locator('[data-glass-tool="cutout"]').click();
+        await useTool(page, '[data-glass-tool="cutout"]');
         const rect = await paragraph.boundingBox();
         assert.ok(rect);
         await page.mouse.move(rect.x + 80, rect.y + 2);
@@ -1380,7 +1385,6 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
         for (const [tool, label, selector, text] of [
           ['[data-glass-tool="sticker"]', "Stickers", "[data-sticker-custom]", "Custom image…"],
           ['[data-glass-tool="arrow"]', "Next arrow", "[data-arrow-style=straight]", "Straight arrow"],
-          ["[data-glass-grid]", "Grid", "[data-grid-size=off]", "Off"],
           ['[data-glass-tool="eraser"]', "Ink colours and widths", "[data-ink-eraser=bite]", "Bite"],
         ]) {
           await tray.locator(tool).click();
@@ -1401,6 +1405,12 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
           }
           await tray.locator('[data-glass-tool="select"]').click();
         }
+        const grid = await findTool(page, "[data-glass-grid]"), off = grid.locator("[data-grid-size=off]");
+        for (const text of ["Grid", "Grid off", "Off"]) assert.notEqual(spanish(text), text);
+        await expect(grid).toHaveAccessibleName(spanish("Grid"));
+        await expect(off).toHaveAccessibleName(spanish("Grid off"));
+        await expect(off).toHaveText(spanish("Off"));
+        await closeList(page);
         const sticky = page.locator(`[data-magnet="${id}"]`);
         await expect(sticky.locator(".glass-note-text")).toHaveValue(authored);
         await expect(sticky).toHaveAccessibleName("Nota adhesiva, amarillo");
@@ -1438,7 +1448,7 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
         await expect(trash.locator(`[data-glass-restore="${id}"]`).locator("..")).toContainText(authored);
         await trash.locator(`[data-glass-restore="${id}"]`).and(trash.getByRole("button", { name: spanish("Restore"), exact: true })).click();
         await expect(sticky.locator(".glass-note-text")).toHaveValue(authored);
-        await tray.locator("[data-glass-scrub-open]").click();
+        await useTool(page, "[data-glass-scrub-open]");
         const scrub = page.getByRole("dialog", { name: "Recorrido temporal", exact: true });
         await expect(scrub.locator("[data-glass-scrub-count]")).toHaveText(/^\d+ marcas · \d+ burbujas$/u);
         await expect(scrub.getByRole("slider")).toHaveAccessibleName(spanish("Glass history"));
@@ -1467,10 +1477,12 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
         ["label", "Label", "Label: pin a name on a picture"],
         ["memo", "Voice memo", "Voice memo: audio plus transcript on the Media layer"],
       ]) {
-        const button = page.locator(`[data-glass-tool="${tool}"]`);
+        const button = await findTool(page, toolSelector(tool));
         await expect(button).toBeVisible();
         await expect(button).toHaveAccessibleName(spanish(label));
-        await expect(button).toHaveAttribute("title", spanish(title));
+        // Without a speech program the memo's words go on to say how to set voice up.
+        expect((await button.getAttribute("title")).startsWith(spanish(title))).toBe(true);
+        await closeList(page);
       }
     });
     await check(spanishCase, async () => {

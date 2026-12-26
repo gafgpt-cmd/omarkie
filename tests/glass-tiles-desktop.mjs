@@ -7,6 +7,7 @@ import { expect } from "playwright/test";
 import { fold, launch, learning, openFold, settle, stop, theme } from "./fold-desktop.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 // Glass tiles: clear panes over every block, shaped in place, riding Fold's levels.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -64,7 +65,7 @@ try {
 
   await expect(page.locator(".glass-tiles")).toHaveCount(0);
   const plain = await scrollWork(page);
-  await page.locator("button[data-glass-tiles]").click();
+  await useTool(page, "[data-glass-tiles]");
   await expect(page.locator(".glass-tiles")).toHaveAttribute("data-glass-tiles", "on");
   await expect(tile(page, DEFINITION)).toBeVisible();
   const look = await page.evaluate(selector => {
@@ -107,7 +108,7 @@ try {
   await page.locator(scroller).evaluate(element => { element.scrollTop = 0; });
 
   // Move tiles: drag, size, turn, fuse; the shape persists as a tile magnet and the sticky rides its tile.
-  await page.locator('[data-glass-tool="tile"]').click();
+  await useTool(page, '[data-glass-tool="tile"]');
   await expect(page.locator(".glass-tiles")).toHaveAttribute("data-glass-tiles", "edit");
   const before = await page.locator('.glass-note[data-magnet="sticky-1"]').boundingBox(), start = await tile(page, DEFINITION).boundingBox();
   await page.mouse.move(start.x + 30, start.y + 10);

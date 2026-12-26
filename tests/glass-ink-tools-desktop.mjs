@@ -7,6 +7,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import sharp from "sharp";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 
@@ -173,7 +174,7 @@ try {
   await expect(page.locator('.glass-ink path[data-ink-tool="highlighter"][data-ink-colour="#f39bb8"]')).toHaveCount(1);
 
   // 2. Scissors (Rectangle & Lasso): clean palette layout, dense (>160 pt) lasso, thin rectangle, inline image crop.
-  await tray.locator('[data-glass-tool="cutout"]').click();
+  await useTool(page, '[data-glass-tool="cutout"]');
   const cutoutLayout = await page.evaluate(() => {
     const rectBtn = document.querySelector('[data-cutout-mode="rect"]');
     const lassoBtn = document.querySelector('[data-cutout-mode="lasso"]');
@@ -205,7 +206,7 @@ try {
   // Wide thin single-line rectangle cutout (aspect > 20) clamps cleanly instead of failing.
   // A cut puts the tool down once it is stored; pressing before that would put it down by hand.
   await expect(tray.locator('[data-glass-tool="cutout"]')).toHaveAttribute("aria-pressed", "false", { timeout: 10_000 });
-  await tray.locator('[data-glass-tool="cutout"]').click();
+  await useTool(page, '[data-glass-tool="cutout"]');
   await page.locator('[data-cutout-mode="rect"]').click();
   await page.mouse.move(p1Box.x + 10, p1Box.y + 4);
   await page.mouse.down();
@@ -218,7 +219,7 @@ try {
   assert.ok(inlineImgBox);
   // A cut puts the tool down once it is stored; pressing before that would put it down by hand.
   await expect(tray.locator('[data-glass-tool="cutout"]')).toHaveAttribute("aria-pressed", "false", { timeout: 10_000 });
-  await tray.locator('[data-glass-tool="cutout"]').click();
+  await useTool(page, '[data-glass-tool="cutout"]');
   await page.locator('[data-cutout-mode="rect"]').click();
   await page.mouse.move(inlineImgBox.x + inlineImgBox.width * 0.3, inlineImgBox.y + inlineImgBox.height * 0.2);
   await page.mouse.down();
@@ -227,7 +228,7 @@ try {
   await expect(page.locator('.glass-cutout[data-source-kind="image"]')).toHaveCount(1, { timeout: 10_000 });
 
   // 3. Tracing Sheet: clean palette layout, auto-sheet on fresh GlassImage, valid highlighter widths, colored live stroke, labels.
-  await tray.locator('[data-glass-tool="trace"]').click();
+  await useTool(page, '[data-glass-tool="trace"]');
   const traceLayout = await page.evaluate(() => {
     const palette = document.querySelector('[data-glass-palette="trace"]');
     const penBtn = palette.querySelector('[data-trace-tool="pen"]');

@@ -14,6 +14,7 @@ import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop
 import { GitSync } from "../electron/git-sync.mjs";
 import { gitHttpServer } from "./git-http.mjs";
 import { assertNativeBoardWidgets } from "./native-board-widgets.mjs";
+import { findTool, useTool } from "./glass-tray.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" });
 const tokenStub = { readToken: async () => null, hasToken: async () => false, keychain: () => ({ available: true, backend: "os", secure: true }) };
@@ -152,7 +153,7 @@ try {
   await learningMode(true);
   await glassMenu(true);
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
-  await expect(page.locator("[data-glass-board]")).toHaveCount(1);
+  await expect(await findTool(page, "[data-glass-board]")).toBeVisible();
   // The sync's own notification is still up here: it must not lie over the bar and swallow this press.
   const gap = () => page.evaluate(() => {
     const toast = document.querySelector(".toast") ?? document.querySelector("#root > *").parentElement.appendChild(Object.assign(document.createElement("div"), { className: "toast", textContent: "Saved" }));
@@ -162,7 +163,7 @@ try {
   });
   await expect.poll(gap).toBeGreaterThanOrEqual(0);
   network = [];
-  await page.locator("[data-glass-board]").click();
+  await useTool(page, "[data-glass-board]");
   await expect(page.locator(".board-backdrop")).toBeVisible();
   const canvas = page.locator(".excalidraw__canvas.interactive").first();
   await expect(canvas).toBeVisible({ timeout: 30_000 });
@@ -206,7 +207,7 @@ try {
   await capture("sync-dark-720");
   await resize(1440);
   await syncDialog.getByRole("button", { name: "Close", exact: true }).click();
-  await page.locator("[data-glass-board]").click();
+  await useTool(page, "[data-glass-board]");
   await page.locator("[data-board-open]").first().click();
   await expect(page.locator(".board-backdrop")).toBeVisible();
   await expect(page.locator(".excalidraw__canvas.interactive").first()).toBeVisible({ timeout: 30_000 });

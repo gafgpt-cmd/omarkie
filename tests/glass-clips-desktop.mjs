@@ -13,6 +13,7 @@ import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 import { closeView } from "./shell-views.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-clips-live-"));
 const vault = path.join(home, "vault"), doc = "map.md", file = path.join(vault, doc);
@@ -127,7 +128,7 @@ try {
   assert.ok(firstBox, "paragraph is on the page");
 
   // Paper clip: create on a paragraph, type, fold and unfold, save one new note.
-  await page.locator('[data-glass-tool="clip"]').click();
+  await useTool(page, '[data-glass-tool="clip"]');
   await page.mouse.click(firstBox.x + 40, firstBox.y + 10);
   const clip = page.locator(".glass-clip:not([data-folded])").first();
   await expect(clip).toBeVisible();
@@ -185,7 +186,7 @@ try {
   await clip.locator("[data-clip-fold]").click();
 
   // Extra page: pick the grid paper, write, draw ink.
-  await page.locator('[data-glass-tool="extra-page"]').click();
+  await useTool(page, '[data-glass-tool="extra-page"]');
   await page.locator('[data-page-paper="grid"]').click();
   const pageText = "Map point 1: read the interval, the index contour and the slope.";
   const pageBox = await blockBox(page, pageText);
@@ -251,7 +252,7 @@ try {
   await expect(sheet.locator("[data-sheet-stroke]")).toHaveCount(1);
 
   const secondBox = await blockBox(page, second);
-  await page.locator('[data-glass-tool="cutout"]').click();
+  await useTool(page, '[data-glass-tool="cutout"]');
   await page.mouse.move(secondBox.x - 8, secondBox.y - 6);
   await page.mouse.down();
   await page.mouse.move(secondBox.x + 260, secondBox.y + 90, { steps: 10 });
@@ -260,7 +261,7 @@ try {
   await expect(cutout).toBeVisible({ timeout: 15_000 });
   await expect(cutout.locator("img")).toBeVisible();
   assert.ok((await page.locator(".glass-cutout").count()) >= 1);
-  await page.locator('[data-glass-tool="cutout"]').click();
+  await useTool(page, '[data-glass-tool="cutout"]');
   await page.locator('[data-cutout-mode="lasso"]').click();
   const lassoText = "Map point 2: read the interval, the index contour and the slope.";
   const lassoBox = await blockBox(page, lassoText);

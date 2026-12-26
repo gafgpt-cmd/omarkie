@@ -17,6 +17,7 @@ import { expect as baseExpect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { openView } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { findTool, toolList, useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const expect = baseExpect.configure({ timeout: 6_000 });
@@ -37,6 +38,7 @@ await writeFile(upload, await sharp({ create: { width: 80, height: 60, channels:
 // Control -> why clicking it shows nothing by design. Keyed `area|name`; `*|name` matches every area.
 const noop = new Map([
   ["*|Select", "the default Glass tool is already armed; picking it again changes nothing"],
+  ["page list|Grid off", "the grid starts off; picking off again changes nothing"],
 ]);
 // Control -> what the sweep must not click, and why.
 const skip = new Map([
@@ -311,7 +313,7 @@ async function askAiEffect(area, item) {
   // The first click opened the agent settings, a dialog over the page.
   await dismiss();
   await area.open();
-  const ask = tray().locator("[data-glass-ask]");
+  const ask = await findTool(page, "[data-glass-ask]");
   await expect(ask).not.toHaveAttribute("data-glass-ask-setup", "true", { timeout: 15_000 });
   await rich().getByText(lines.b).selectText();
   await ask.click();
@@ -402,7 +404,7 @@ async function glass(on) {
 async function stickyNote() {
   await glass(true);
   if (!await page.locator(".glass-note").count()) {
-    await tray().locator('[data-glass-tool="sticky"]').click();
+    await useTool(page, '[data-glass-tool="sticky"]');
     const rect = await rich().locator("p[data-cid]", { hasText: lines.a.slice(0, 20) }).boundingBox();
     await page.mouse.click(rect.x + rect.width * 0.9, rect.y + rect.height / 2);
     await page.keyboard.type("Sweep note");
@@ -415,7 +417,7 @@ async function stickyNote() {
 async function glassImage() {
   await glass(true);
   if (!await page.locator(".glass-image").count()) {
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), tray().locator('[data-glass-tool="image"]').click()]);
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), useTool(page, '[data-glass-tool="image"]')]);
     await chooser.setFiles(upload);
     await expect(page.locator(".glass-image")).toHaveCount(1);
     await dismiss();
@@ -423,11 +425,21 @@ async function glassImage() {
   await page.locator(".glass-image").first().click();
 }
 
+// A list of the tool menu, once: a second press on its button would close it.
+async function toolListOf(opener) {
+  await glass(true);
+  if (!await toolList(page).count()) await tray().locator(opener).click();
+  await expect(toolList(page)).toBeVisible();
+}
+
 // Each area: the steps from a fresh launch, and the controls that count as its own (new since its parent state).
 const areas = [
   { name: "shell", open: async () => learning(false) },
   { name: "learning", parent: "shell", open: async () => learning(true) },
   { name: "glass", parent: "learning", open: async () => glass(true) },
+  ...["sticky", "picture", "ask"].map(family => ({ name: `${family} list`, parent: "glass", open: () => toolListOf(`[data-glass-more="${family}"]`) })),
+  { name: "page list", parent: "glass", open: () => toolListOf("[data-glass-page]") },
+  { name: "media list", parent: "glass", open: () => toolListOf("[data-glass-media]") },
   { name: "sticky note", parent: "glass", open: stickyNote },
   { name: "media", parent: "glass", open: glassImage },
   { name: "glass trash", parent: "glass", open: async () => { await glass(true); await tray().getByRole("button", { name: /^Glass trash/ }).click(); } },
@@ -511,6 +523,7 @@ const parts = {
   "learning-2": ["right panel", "canvas", "fold"],
   "learning-3": ["study cards", "study"],
   "glass-1": ["glass"],
+  "glass-3": ["sticky list", "picture list", "ask list", "page list", "media list"],
   "glass-2": ["sticky note", "media", "glass trash", "note board", "board card"],
   "open-notes": areas.filter(area => area.notes).map(area => area.name),
 };

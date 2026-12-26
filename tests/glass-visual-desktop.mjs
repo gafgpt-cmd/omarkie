@@ -12,6 +12,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g15-"));
@@ -174,7 +175,7 @@ try {
   await page.screenshot({ path: path.join(shots, "g15-traces-1440.png") });
 
   // Compare: pick two pictures, drag the handle, keyboard steps, swap sides.
-  await page.locator("[data-glass-compare]").click();
+  await useTool(page, "[data-glass-compare]");
   await expect(page.locator("[data-compare-dialog]")).toBeVisible();
   await page.locator("[data-compare-left]").selectOption(ids[1]);
   await page.locator("[data-compare-right]").selectOption(ids[0]);
@@ -200,7 +201,7 @@ try {
 
   if (await frame.locator("[data-glass-sheets]").isVisible()) await frame.locator("[data-glass-sheets-toggle]").click();
   // Ruler: draw a known line, set 50 mm once, then measure the same line and a right angle.
-  await page.locator('[data-glass-tool="measure"]').click();
+  await useTool(page, '[data-glass-tool="measure"]');
   await page.locator('[data-measure-mode="scale"]').click();
   await drawOn(page, frame, [0.15, 0.68], [0.6, 0.68]);
   await expect(page.locator("[data-scale-dialog]")).toBeVisible();

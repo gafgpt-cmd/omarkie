@@ -13,6 +13,7 @@ import { decode } from "@toon-format/toon";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 
@@ -107,7 +108,7 @@ try {
   await expect(page.locator(".glass-trash")).toHaveCount(0);
   await expect(page.locator('[data-glass-palette="sticker"]')).toBeVisible();
 
-  await tray.locator('[data-glass-tool="trace"]').click();
+  await useTool(page, '[data-glass-tool="trace"]');
   await expect(page.locator('[data-glass-palette="trace"]')).toBeVisible();
   await expect(page.locator(".glass-notice")).toBeVisible();
   const traceOverlap = await page.evaluate(() => {
@@ -116,11 +117,11 @@ try {
     return pal && notice ? { palTop: pal.top, noticeBottom: notice.bottom } : null;
   });
   assert.ok(traceOverlap && traceOverlap.noticeBottom <= traceOverlap.palTop + 0.5, `notice clears trace palette (${JSON.stringify(traceOverlap)})`);
-  await tray.locator('[data-glass-tool="measure"]').click();
+  await useTool(page, '[data-glass-tool="measure"]');
   await expect(page.locator(".glass-notice")).toHaveCount(0);
 
   // 3. Sticky creation auto-returns to select; clicking empty page neither spawns an extra sticky nor leaves selection stuck.
-  await tray.locator('[data-glass-tool="sticky"]').click();
+  await useTool(page, '[data-glass-tool="sticky"]');
   await page.mouse.click(p1.x + 20, p1.y + 8);
   await expect(page.locator(".glass-note")).toHaveCount(1);
   await expect(tray.locator('[data-glass-tool="select"]')).toHaveAttribute("aria-pressed", "true");
@@ -132,7 +133,7 @@ try {
   await expect(page.locator(".glass-note[data-selected]")).toHaveCount(0);
 
   // 4. Dragging across placement surface while sticky or sticker tool is armed does NOT spawn accidental marks.
-  await tray.locator('[data-glass-tool="sticky"]').click();
+  await useTool(page, '[data-glass-tool="sticky"]');
   await page.mouse.move(p2.x + 120, p2.y + 8);
   await page.mouse.down();
   await page.mouse.move(p2.x + 180, p2.y + 24, { steps: 5 });

@@ -5,6 +5,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g19-"));
 const vault = path.join(home, "vault"), doc = "textbook.md", file = path.join(vault, doc);
@@ -178,7 +179,7 @@ let cold;
     const moved = await leftOf();
     assert.ok(moved - target.left >= 94 && moved - target.left <= 106, `RTL drag +100 px moved the rendered left by ${(moved - target.left).toFixed(1)} px`);
     const beforeCreate = await page.evaluate(() => [...document.querySelectorAll("[data-magnet]")].map(node => node.dataset.magnet));
-    await page.locator('[data-glass-tool="sticky"]').click();
+    await useTool(page, '[data-glass-tool="sticky"]');
     await page.mouse.click(620, 420);
     const findCreated = () => page.evaluate(before => [...document.querySelectorAll("[data-magnet]")]
       .map(node => node.dataset.magnet).find(id => !before.includes(id)) ?? "", beforeCreate);

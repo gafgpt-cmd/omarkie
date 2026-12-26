@@ -195,13 +195,17 @@ const flows = {
     await glass.glassSaved(page);
     const live = await objectsOnPage(page), written = await journal(folder);
     const first = page.locator(`.glass-sticker[data-magnet="${older}"]`), last = page.locator(`.glass-sticker[data-magnet="${newer}"]`);
-    const opener = page.locator("[data-glass-scrub-open]"), range = page.locator("[data-glass-scrub-range]"), now = page.locator("[data-glass-scrub-now]");
+    const opener = page.locator("[data-glass-page]"), range = page.locator("[data-glass-scrub-range]"), now = page.locator("[data-glass-scrub-now]");
     const dialog = page.locator(".glass-scrub[role=dialog]");
     let steps = [], earliest = NaN, back = 0;
     await glass.blur(page);
     await glass.keyboardOnly(page, "scrub the glass history", async () => {
       await glass.tabTo(page, opener);
       await c.control("scrub-open", opener);
+      await page.keyboard.press("Enter");
+      // Time scrub is the last row of the Page list.
+      await page.keyboard.press("End");
+      await expect(page.locator("[data-glass-scrub-open]")).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(dialog).toBeVisible();
       await c.control("scrub-dialog", dialog);

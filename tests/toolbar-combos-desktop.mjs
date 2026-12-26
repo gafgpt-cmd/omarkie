@@ -13,6 +13,7 @@ import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { closeView, openLayerMore, openView } from "./shell-views.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
+import { closeList, expectSwitch, findTool, toolList, toolSelector, useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const expect = baseExpect.configure({ timeout: 6_000 });
@@ -174,12 +175,13 @@ async function notStuck() {
   if (!await tray.isVisible().catch(() => false)) return;
   await expect(tray.locator('[data-glass-tool="select"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-glass-palette], [data-ink-palette]")).toHaveCount(0);
+  await expect(toolList(page)).toHaveCount(0);
   await expect(page.locator("[data-ink-surface]")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
 async function addImage() {
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), tray.locator('[data-glass-tool="image"]').click()]);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), useTool(page, '[data-glass-tool="image"]')]);
   await chooser.setFiles(upload);
 }
 
@@ -191,7 +193,7 @@ const inkReady = async key => {
   const start = { x: rect.x + rect.width * 0.15, y: rect.y + rect.height * 0.5 };
   await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-ink-surface]") != null, start), { timeout: 2_000 }).toBe(true).catch(() => {});
 };
-const pick = name => tray.locator(`[data-glass-tool="${name}"]`).click();
+const pick = name => useTool(page, toolSelector(name));
 // A second press puts a tool down, so a case that already armed the pencil keeps it in hand.
 const arm = async name => {
   const button = tray.locator(`[data-glass-tool="${name}"]`);
@@ -384,7 +386,7 @@ try {
       await notStuck();
     });
     await check("tool", "trace", async () => {
-      await tray.locator('[data-glass-tool="trace"]').click();
+      await useTool(page, '[data-glass-tool="trace"]');
       await expect(page.locator('[data-glass-palette="trace"]')).toBeVisible();
       await notStuck();
     });
@@ -396,24 +398,25 @@ try {
       await notStuck();
     });
     await check("tool", "compare", async () => {
-      await tray.locator("[data-glass-compare]").click();
+      await useTool(page, "[data-glass-compare]");
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await notStuck();
     });
     await check("tool", "grid", async () => {
-      await tray.locator("[data-glass-grid]").click();
-      await expect(page.locator('[data-glass-palette="grid"]')).toBeVisible();
-      await tray.locator("[data-glass-grid]").click();
-      await expect(page.locator('[data-glass-palette="grid"]')).toHaveCount(0);
+      await expect(await findTool(page, "[data-glass-grid]")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(toolList(page)).toHaveCount(0);
+      await expect(tray.locator("[data-glass-page]")).toBeFocused();
       await notStuck();
     });
     await check("tool", "tiles", async () => {
-      await tray.locator("[data-glass-tiles]").click();
+      await useTool(page, "[data-glass-tiles]");
       await expect(page.locator(".glass-tile").first()).toBeVisible();
-      await expect(tray.locator('[data-glass-tool="tile"]')).toBeVisible();
-      await tray.locator("[data-glass-tiles]").click();
+      await findTool(page, toolSelector("tile"));
+      await closeList(page);
+      await useTool(page, "[data-glass-tiles]");
       await expect(page.locator(".glass-tile")).toHaveCount(0);
       await notStuck();
     });
@@ -430,12 +433,12 @@ try {
     });
     await check("tool", "ask here", async () => {
       await page.mouse.move(...Object.values(await box(para("b"))).slice(0, 2).map(value => value + 20));
-      await tray.locator("[data-glass-ask-here]").click();
+      await useTool(page, "[data-glass-ask-here]");
       await expect(page.locator("[data-glass-prompt], .glass-prompt, [role=dialog]").first()).toBeVisible();
       await notStuck();
     });
     await check("tool", "ask (no agent: setup hint + agent settings)", async () => {
-      const ask = tray.locator("[data-glass-ask]"), preferences = page.getByRole("dialog", { name: t("Preferences"), exact: true });
+      const ask = await findTool(page, "[data-glass-ask]"), preferences = page.getByRole("dialog", { name: t("Preferences"), exact: true });
       await expect(ask).toHaveAttribute("data-glass-ask-setup", "true");
       await ask.click();
       await expect(page.getByText(t("Connect an AI agent first: Ask opens its settings."))).toBeVisible();
@@ -448,7 +451,7 @@ try {
       const base = await sig();
       const drafts = page.locator("[data-glass-draft]");
       const before = await drafts.count();
-      await tray.locator("[data-glass-study-up]").click();
+      await useTool(page, "[data-glass-study-up]");
       await expect(page.getByText(/Study it up added \d+ drafts/)).toBeVisible({ timeout: 15_000 });
       await expect.poll(() => drafts.count(), { timeout: 15_000 }).toBeGreaterThan(before);
       // One Undo takes the whole run back.
@@ -459,7 +462,7 @@ try {
     });
     await check("tool", "find online (asks first, Escape sends nothing)", async () => {
       const base = await sig();
-      await tray.locator("[data-glass-study-find]").click();
+      await useTool(page, "[data-glass-study-find]");
       await expect(page.locator("[data-study-find]")).toBeVisible({ timeout: 15_000 });
       await page.keyboard.press("Escape");
       await expect(page.locator("[data-study-find]")).toHaveCount(0);
@@ -468,18 +471,17 @@ try {
       await notStuck();
     });
     await check("tool", "history scrub", async () => {
-      await tray.locator("[data-glass-scrub-open]").click();
+      await useTool(page, "[data-glass-scrub-open]");
       await expect(page.locator("[data-glass-scrub], .glass-scrub").first()).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.locator("[data-glass-scrub], .glass-scrub")).toHaveCount(0);
       await notStuck();
     });
     await check("tool", "hide labels", async () => {
-      const hide = tray.locator("[data-labels-hide]");
-      await hide.click();
-      await expect(hide).toHaveAttribute("aria-pressed", "true");
-      await hide.click();
-      await expect(hide).toHaveAttribute("aria-pressed", "false");
+      for (const on of [true, false]) {
+        await useTool(page, "[data-labels-hide]");
+        await expectSwitch(page, "[data-labels-hide]", on);
+      }
       await notStuck();
     });
     await check("tool", "exam", async () => {

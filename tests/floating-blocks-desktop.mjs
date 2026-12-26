@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { launch, learning, settle } from "./fold-desktop.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { closeList, findTool, useTool } from "./glass-tray.mjs";
 
 // Floating blocks (OM-205): drag a paragraph aside with its words, minority-report style. Real pointer and keys.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -68,7 +69,8 @@ try {
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   await expect(piece(page, OLD)).toBeVisible();
   await expect(page.locator(`[data-floating-ghost="${OLD}"]`)).toHaveCount(1);
-  await expect(page.locator("[data-glass-gather]")).toBeVisible();
+  await findTool(page, "[data-glass-gather]");
+  await closeList(page);
 
   // Hover shows a grip with a tooltip; a slow drag floats the block where it was let go.
   const from = await grip(page, DEFINITION);
@@ -160,7 +162,7 @@ try {
   }
 
   // Gather: every floating block flies home in one undo step.
-  await page.locator("[data-glass-gather]").click();
+  await useTool(page, "[data-glass-gather]");
   await expect(page.locator(".floating-block")).toHaveCount(0);
   await undoButton(page);
   await expect(page.locator(".floating-block")).toHaveCount(places.length);

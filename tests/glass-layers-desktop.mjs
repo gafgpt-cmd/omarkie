@@ -9,6 +9,7 @@ import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { openLayerMore, openView } from "./shell-views.mjs";
 import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { toolSelector, useTool } from "./glass-tray.mjs";
 
 // G12: five shared glass layers in the left rail. Nothing here makes a layer per element.
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-layers-")));
@@ -328,7 +329,7 @@ try {
   // A second press puts the tool in hand down.
   const tray = page.locator("[data-glass-tray]"), toolOf = id => tray.locator(`[data-glass-tool="${id}"]`);
   for (const id of ["sticky", "label", "sticker", "arrow", "clip", "extra-page", "cutout", "ink", "highlighter", "eraser", "trace", "measure"]) {
-    await toolOf(id).click();
+    await useTool(page, toolSelector(id));
     await expect(toolOf(id)).toHaveAttribute("aria-pressed", "true");
     await toolOf(id).click();
     await expect(toolOf(id)).toHaveAttribute("aria-pressed", "false");
