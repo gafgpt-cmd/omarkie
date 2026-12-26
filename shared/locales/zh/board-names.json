@@ -11,7 +11,7 @@
   "Free .canvas boards in the folder, the JSON Canvas format Obsidian uses: cards, notes, links, groups and arrows.": "文件夹中的自由 .canvas 白板，采用 Obsidian 使用的 JSON Canvas 格式：卡片、笔记、链接、分组和箭头。",
   "Local sketch · saved in .omarkie/assets": "本地草图 · 保存在 .omarkie/assets",
   "New sketch": "新建草图",
-  "No cards yet. Select text, Send to board.": "还没有卡片。选中文字，然后发送到白板。",
+  "No cards yet. Select text, then Send to, Note board.": "还没有卡片。选中文字，然后选择“发送到”、“笔记画板”。",
   "No cards yet: shows how to send one.": "还没有卡片：显示如何发送一张。",
   "Note board layer, {{number}} cards": "笔记白板图层，{{number}} 张卡片",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "打开白板：这篇笔记的完整白板，笔记居中（Ctrl+滚轮向外）",

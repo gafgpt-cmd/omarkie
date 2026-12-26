@@ -11,7 +11,7 @@
   "Free .canvas boards in the folder, the JSON Canvas format Obsidian uses: cards, notes, links, groups and arrows.": "Tableros .canvas libres de la carpeta, en el formato JSON Canvas de Obsidian: tarjetas, notas, enlaces, grupos y flechas.",
   "Local sketch · saved in .omarkie/assets": "Boceto local · guardado en .omarkie/assets",
   "New sketch": "Nuevo boceto",
-  "No cards yet. Select text, Send to board.": "Aún no hay tarjetas. Selecciona texto y usa Enviar al tablero.",
+  "No cards yet. Select text, then Send to, Note board.": "Aún no hay tarjetas. Selecciona texto y usa Enviar a, Tablero de la nota.",
   "No cards yet: shows how to send one.": "Aún no hay tarjetas: muestra cómo enviar una.",
   "Note board layer, {{number}} cards": "Capa Tablero de la nota, {{number}} tarjetas",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Abrir tablero: el tablero completo de esta nota, con la nota en el centro (Ctrl+rueda hacia fuera)",

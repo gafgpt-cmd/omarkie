@@ -103,17 +103,19 @@ try {
   const legacyBox = await legacy.boundingBox();
   assert.ok(Math.abs(legacyBox.y - block.y) <= 4, `the old excerpt sits at its block: ${legacyBox.y} vs ${block.y}`);
 
-  // 1. Pull excerpt: the mark stays on its words; Explode is not opened.
+  // 1. Send to, Excerpt: the mark stays on its words; Explode is not opened.
   await selectWords("pulmonary congestion");
+  await actions.locator("[data-send-to-menu]").click();
   await expect(actions.locator("[data-pull-excerpt]")).toHaveAttribute("title", /.+/);
   await actions.locator("[data-pull-excerpt]").click();
   const excerpt = await pinOf("pulmonary congestion", "excerpt");
   await expect(page.locator(".explode-view")).toHaveCount(0);
   near(await pinRect(excerpt), await wordsRect("pulmonary congestion"), "excerpt on its words");
 
-  // 2. Send to sticker at several positions: list item, a phrase that wraps, a scrolled paragraph.
+  // 2. Send to, Sticker at several positions: list item, a phrase that wraps, a scrolled paragraph.
   for (const phrase of ["potassium before", "Weigh the patient", "hyponatremia correction"]) {
     await selectWords(phrase);
+    await actions.locator("[data-send-to-menu]").click();
     await expect(actions.locator("[data-send-sticker]")).toHaveAttribute("title", /.+/);
     await actions.locator("[data-send-sticker]").click();
     const sticker = (await pinOf(phrase, "sticker")).last();
@@ -122,6 +124,7 @@ try {
   // A phrase across a line break keeps the same breaks: one row per visual line.
   await resize(app, page, 760);
   await selectWords(top);
+  await actions.locator("[data-send-to-menu]").click();
   await actions.locator("[data-send-sticker]").click();
   const wide = (await pinOf(top, "sticker")).last();
   const rows = await wide.locator(".glass-pin-row").count();

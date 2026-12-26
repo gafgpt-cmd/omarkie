@@ -11,7 +11,7 @@
   "Free .canvas boards in the folder, the JSON Canvas format Obsidian uses: cards, notes, links, groups and arrows.": "Free .canvas boards in the folder, the JSON Canvas format Obsidian uses: cards, notes, links, groups and arrows.",
   "Local sketch · saved in .omarkie/assets": "Local sketch · saved in .omarkie/assets",
   "New sketch": "New sketch",
-  "No cards yet. Select text, Send to board.": "No cards yet. Select text, Send to board.",
+  "No cards yet. Select text, then Send to, Note board.": "No cards yet. Select text, then Send to, Note board.",
   "No cards yet: shows how to send one.": "No cards yet: shows how to send one.",
   "Note board layer, {{number}} cards": "Note board layer, {{number}} cards",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)",

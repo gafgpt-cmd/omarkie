@@ -18,8 +18,8 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 | Ctrl+wheel out on the page (Board eye on) | Spread |
 | **Display → Note board** | the note's board |
 | Explode **Open free board** | lays the pages out on the same board |
-| Selection popup **Send to board** | quote card, linked back |
-| Selection popup **Send to** ▾ → **Note board** / **A board you pick** / **Heading** / **Excerpt** | same actions as the single entries, one menu; Undo pill |
+| Selection popup **Send to** ▾ → **Note board** | quote card, linked back; Undo pill |
+| Selection popup **Send to** ▾ → **A board you pick** / **Heading** | a card on that board |
 | Glass: select a sticky, sticker, AI card, image or voice memo → **Send to board** | element card, linked back |
 | Glass tray **Send ink**, then click a stroke | ink card, linked back |
 | Comment bubble **Board** | comment + thread card |
@@ -39,7 +39,7 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 - Card click (page or board **Jump to source**): goes to its place in the note; Glass elements get selected.
 - Delete on the board: board only. Delete in the note: card stays, marked **Gone from note**.
 - Board toolbar: show/hide cards per source layer (Note text, Ink, Notes, Media, Cards, Comments). Page cards also hide with their Glass layer.
-- Old paths kept: **Canvas…** picker (was Canvas board…), **Clip to board**, **Heading to board**, rail **Canvas**.
+- Old paths kept: **Canvas…** picker (was Canvas board…), rail **Canvas**.
 
 ## Board powers
 
@@ -138,10 +138,10 @@ Left by design: Explode fly-to-focus centres the focused card, so neighbours can
 
 ## Papercut clips
 
-- Learning selection → **Clip to board**: a text card `> quote` plus `Snapshot · [[note#Heading|…]]`. Obsidian follows the link.
+- Learning selection → **Send to** → **A board you pick**: a text card `> quote` plus `Snapshot · [[note#Heading|…]]`. Obsidian follows the link.
 - Source kept in `x-omarkie-clip` (`file`, `quote`, `line`, `heading`): an unknown field, so other apps keep it.
 - Snapshot never changes. Note edited so the words are gone: **Source moved** chip; jump to source refuses.
-- **Heading to board**: a live note card on that section; it follows the note.
+- **Send to** → **Heading**: a live note card on that section; it follows the note.
 - **Ask Tutor**: user-triggered only. A preview shows exactly the selected clips first. No Tutor state in the `.canvas`.
 
 ## Memory palace

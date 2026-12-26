@@ -11,7 +11,7 @@
   "Free .canvas boards in the folder, the JSON Canvas format Obsidian uses: cards, notes, links, groups and arrows.": "Taulers .canvas lliures de la carpeta, en el format JSON Canvas d'Obsidian: targetes, notes, enllaços, grups i fletxes.",
   "Local sketch · saved in .omarkie/assets": "Esbós local · desat a .omarkie/assets",
   "New sketch": "Nou esbós",
-  "No cards yet. Select text, Send to board.": "Encara no hi ha targetes. Selecciona text i fes Envia al tauler.",
+  "No cards yet. Select text, then Send to, Note board.": "Encara no hi ha targetes. Selecciona text i fes Envia a, Tauler de la nota.",
   "No cards yet: shows how to send one.": "Encara no hi ha targetes: mostra com enviar-ne una.",
   "Note board layer, {{number}} cards": "Capa Tauler de la nota, {{number}} targetes",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Obre el tauler: el tauler sencer d'aquesta nota, amb la nota al mig (Ctrl+roda enfora)",

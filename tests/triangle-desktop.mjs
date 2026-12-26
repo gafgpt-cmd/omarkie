@@ -349,7 +349,7 @@ try {
   await study.getByRole("button", { name: "Back to cards", exact: true }).click();
   assert.equal(await page.evaluate(() => localStorage.getItem("omarkie:spatial-recall")), "off");
 
-  // OM-171 Send to: one selection menu (note board, picked board, heading, excerpt); the old entries stay beside it.
+  // OM-171 Send to: one selection menu (note board, picked board, heading, excerpt, sticker). The words menu keeps no second way to any of them.
   const page_ = page.locator(".document-editor:not([hidden]) .rich-document");
   const bar = page.getByRole("group", { name: t("选区操作"), exact: true });
   const sendTo = bar.locator("[data-send-to-menu]"), menu = bar.getByRole("menu", { name: "Send to", exact: true });
@@ -363,12 +363,11 @@ try {
     .filter(magnet => magnet.fields?.kind === "clip").length);
   await selectPassage("Interleaving mixes");
   assert.equal(await sendTo.getAttribute("title"), "Send the selected words to a board or out as an excerpt");
-  await expect(bar.locator("[data-send-to-board]")).toHaveCount(1);
-  await expect(bar.getByRole("button", { name: "Pull excerpt", exact: true })).toHaveCount(1);
+  await expect(bar.locator("[data-send-to-board], [data-pull-excerpt], [data-send-sticker]")).toHaveCount(0);
   await sendTo.click();
   await expect(sendTo).toHaveAttribute("aria-expanded", "true");
   const items = menu.getByRole("menuitem");
-  assert.deepEqual(await items.allInnerTexts(), ["Note board", "A board you pick", "Heading", "Excerpt"]);
+  assert.deepEqual(await items.allInnerTexts(), ["Note board", "A board you pick", "Heading", "Excerpt", "Sticker"]);
   for (const item of await items.all()) assert.ok(await item.getAttribute("title"), "every Send to item has a tooltip");
   await expect(menu.locator('[data-send-to="board"]')).toBeFocused();
   const textCards = async () => (await sent("text")).length;
@@ -388,7 +387,7 @@ try {
   await page.keyboard.press("Enter");
   await expect(menu.locator('[data-send-to="board"]')).toBeFocused();
   await page.keyboard.press("ArrowUp");
-  await expect(menu.locator('[data-send-to="excerpt"]')).toBeFocused();
+  await expect(menu.locator('[data-send-to="sticker"]')).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(menu.locator('[data-send-to="board"]')).toBeFocused();
   await page.keyboard.press("Escape");

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/words-menu-desktop.mjs",
+  "seconds": 90
+}

@@ -142,7 +142,7 @@ export default function BoardCards({ root, editor, note, vault, spread }: Props)
     {error && <p className="board-cards-error" role="status" style={{ left: placed.left }}>{error}</p>}
     {empty && <div className="board-card board-card-empty" data-board-empty role="status" style={{ top: line + 24, left: placed.left, width: cardWidth }}
       title={t("Board layer: cards you send from this note show here, beside their words.")}>
-      <span className="board-card-text">{t("No cards yet. Select text, Send to board.")}</span>
+      <span className="board-card-text">{t("No cards yet. Select text, then Send to, Note board.")}</span>
       {free ? <small data-board-free={free}>{t("Cards on the board: {{number}}", { number: free })}</small> : null}
       {spread && <button type="button" data-board-open onClick={spread}
         title={t("Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)")}>{t("Open board")}</button>}

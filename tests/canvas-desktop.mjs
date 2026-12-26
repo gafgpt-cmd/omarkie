@@ -128,7 +128,8 @@ await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPass
   // Clip the selected words; the last board reopens with the snapshot in view.
   const popup = await selectPassage();
   await capture("selection-light");
-  await popup.getByRole("button", { name: L("Clip to board"), exact: true }).click();
+  await popup.locator("[data-send-to-menu]").click();
+  await popup.getByRole("menuitem", { name: L("A board you pick"), exact: true }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(L("Clip added to the board."), { exact: true })).toBeVisible();
   await settle();
@@ -258,8 +259,9 @@ await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMap
   await capture("board-light");
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
   const popup = await selectPassage();
-  await expect(popup.getByRole("button", { name: L("Clip to board"), exact: true })).toBeVisible();
-  await expect(popup.getByRole("button", { name: L("Heading to board"), exact: true })).toBeVisible();
+  await popup.locator("[data-send-to-menu]").click();
+  await expect(popup.getByRole("menuitem", { name: L("A board you pick"), exact: true })).toBeVisible();
+  await expect(popup.getByRole("menuitem", { name: L("Heading"), exact: true })).toBeVisible();
   await capture("selection-light");
   await page.keyboard.press("Escape");
   await theme("dark");
@@ -269,7 +271,8 @@ await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMap
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
   const darkPopup = await selectPassage();
   await capture("selection-dark");
-  await darkPopup.getByRole("button", { name: L("Heading to board"), exact: true }).click();
+  await darkPopup.locator("[data-send-to-menu]").click();
+  await darkPopup.getByRole("menuitem", { name: L("Heading"), exact: true }).click();
   await expect(dialog.locator(".react-flow__node-file").filter({ hasText: "Indicaciones" })).toHaveCount(1);
   await capture("heading-card-dark");
 });

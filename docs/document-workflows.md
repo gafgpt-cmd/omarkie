@@ -172,7 +172,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
   - Step out one level: `Backspace` or click empty space. Camera history: `Alt+Left` / `Alt+Right`.
   - Layer buttons (Cards, Notes, Highlights, Ink, Clips): one tap hides or shows that layer. Only layers present show.
   - Side fling: `⇄` on an artefact, or `Shift+Left` / `Shift+Right` on the framed one, moves it to that side. Overrides the Dock dial for that piece; remembered.
-  - Excerpts: select text in the note, **Pull excerpt** keeps it as a Glass clip and opens Explode at it. Dragging a fold piece onto Explode or its button does the same. The quoted words get a faint tint in the source part.
+  - Excerpts: select text in the note, **Send to → Excerpt** keeps it as a Glass clip and opens Explode at it. Dragging a fold piece onto Explode or its button does the same. The quoted words get a faint tint in the source part.
   - Tether: leader line to the source lights while both are in view or the artefact is framed.
   - Peek: hold `Space` on a framed artefact, or press-hold it 220 ms, to fly to its source; release returns. Review schedule untouched.
   - Ink arrows between parts or Glass items draw as links, fading with distance. Click the line or the link pill on either end to fly to the other end.
