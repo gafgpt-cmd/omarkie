@@ -246,7 +246,7 @@ try {
     await undo(); await expect.poll(async () => (await strokes()).length).toBe(before);
   });
 
-  await check("hidden-sheet: a highlight made while its sheet is hidden brings the sheet back, is seen, and keeps the earlier Undo steps", async () => {
+  await check("hidden-sheet: a highlight made while its sheet is hidden brings the sheet back, and Undo and Redo take each step back and on again", async () => {
     const inks = (await strokes()).length;
     await words("pink");
     await drag("Golf", "page");
@@ -260,12 +260,48 @@ try {
     await drag("Delta", "last");
     await expect.poll(painted).toEqual(["green: Delta last", "pink: Golf leaves the page", "red: checks it against the source"]);
     await expect(eye).toHaveAttribute("aria-pressed", "true");
-    await undo();
-    await expect.poll(painted).toEqual(["pink: Golf leaves the page", "red: checks it against the source"]);
-    // The person's own hiding of the sheet is a step too; under it lies the pink highlight.
-    await undo(); await undo();
-    await expect.poll(painted).toEqual(["red: checks it against the source"]);
+    // Newest first: the green highlight with the sheet it brought back, the person's own hiding of the sheet, the pink highlight.
+    const both = ["pink: Golf leaves the page", "red: checks it against the source"];
+    const stands = async (colours, shown) => {
+      await expect(eye).toHaveAttribute("aria-pressed", shown);
+      await expect.poll(painted).toEqual(colours);
+    };
+    const back = async () => {
+      await undo(); await stands([], "false");
+      await undo(); await stands(both, "true");
+      await undo(); await stands(["red: checks it against the source"], "true");
+    };
+    await back();
+    await redo(); await stands(both, "true");
+    await redo(); await stands([], "false");
+    await redo(); await stands(["green: Delta last", ...both], "true");
+    await back();
     assert.equal((await strokes()).length, inks, "no ink was taken back instead");
+  });
+
+  await check("quick-drags: of two drags made before the hidden sheet is back, only the first one's Undo hides it again", async () => {
+    const eye = page.locator('.study-sheet-row[data-sheet="highlights"] .study-sheet-eye'), red = "red: checks it against the source";
+    await eye.click();
+    await expect.poll(painted).toEqual([]);
+    await words("green");
+    // The first write waits, as on a slow disk, so the second drag is made while the page still shows the sheet as hidden.
+    await app.evaluate(({ ipcMain }) => {
+      const channel = "document:readingStore", original = ipcMain._invokeHandlers.get(channel);
+      const held = new Promise(resolve => { globalThis.omarkieTestRelease = () => { ipcMain._invokeHandlers.set(channel, original); resolve(); }; });
+      ipcMain._invokeHandlers.set(channel, async (event, ...args) => { if (args[1]?.action === "put") await held; return original(event, ...args); });
+    });
+    await drag("Delta", "last");
+    await drag("Golf", "page");
+    await app.evaluate(() => globalThis.omarkieTestRelease());
+    await expect.poll(painted).toEqual(["green: Delta last Golf leaves the page", red]);
+    await undo();
+    await expect.poll(painted).toEqual(["green: Delta last", red]);
+    await expect(eye).toHaveAttribute("aria-pressed", "true");
+    await undo();
+    await expect.poll(painted).toEqual([]);
+    await expect(eye).toHaveAttribute("aria-pressed", "false");
+    await undo();
+    await expect.poll(painted).toEqual([red]);
   });
 
   await check("flatten: the highlight goes into the note's text as the menu's do", async () => {

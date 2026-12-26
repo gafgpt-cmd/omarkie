@@ -109,7 +109,7 @@ A bar over the page. It takes no room from the text.
   - **Search scraps**: search all margin notes, highlights and scraps across the vault.
   - **Incremental reading**: extract passages to read and process over multiple sessions.
   - **Export notes and cards**: write a Markdown summary of all study notes and cards.
-  - **Undo / Redo** of the last study change.
+  - **Undo / Redo**: take study changes back, or bring them back, one at a time.
   - **Understanding**: rate paragraph comprehension (Not rated / Lost / Shaky / Solid).
 
 ### Workspaces (in **Display**)

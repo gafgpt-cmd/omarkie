@@ -83,8 +83,8 @@ type Sheet = Extract<StudyItem, { type: "sheet" }>;
 type Scrap = Extract<StudyItem<ReadingAnchor>, { type: "scrap" }>;
 type Confidence = Extract<StudyItem<ReadingAnchor>, { type: "confidence" }>;
 type Ink = Extract<StudyItem<ReadingAnchor>, { type: "ink" }>;
-// One study write: what the store gets to take it back, and to put it on again.
-type StudyStep = { undo: StudyItem; redo: StudyItem };
+// What the store gets, in this order, to take one step back and to put it on again.
+type StudyStep = { undo: StudyItem[]; redo: StudyItem[] };
 type Replay = "undo" | "redo";
 type MarkEntry = Extract<ReadingResults["study"]["entries"][number], { type: "mark" }>;
 const flattened = new Map<string, MarkEntry>();
@@ -284,8 +284,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   }
   // Writes run one at a time, in call order: a write asked for while another is in flight waits its turn.
   // `replay` "quiet": a write the app makes for a preset, a workspace or a flatten's highlights, not a step the user took.
-  // "beside": one that comes with the user's next step and leaves the earlier ones as they are.
-  function change(run: () => Promise<StudyStep | undefined>, focus = false, replay?: Replay | "quiet" | "beside", name?: string) {
+  function change(run: () => Promise<StudyStep | undefined>, focus = false, replay?: Replay | "quiet", name?: string) {
     pending.current.count += 1; setBusy(true);
     const turn = pending.current.queue.then(async () => {
       setError("");
@@ -296,10 +295,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
         if (replay === "undo" || replay === "redo") {
           if (step && replay === "undo") { hold(undo.slice(0, -1), [...redo, step]); undidStep("study"); }
           else if (step) { hold([...undo, step], redo.slice(0, -1)); redidStep("study"); }
-        } else if (replay !== "beside") {
-          if (step && !replay) record(step, name);
-          else { hold(step ? [step] : []); forgetSteps("study"); }
-        }
+        } else if (step && !replay) record(step, name);
+        else { hold(step ? [step] : []); forgetSteps("study"); }
         setPicking(undefined);
         dismiss(focus);
         return true;
@@ -309,10 +306,11 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     pending.current.queue = turn;
     return turn;
   }
+  async function put(items: StudyItem[]) { for (const item of items) await store(id, { action: "put", item }); }
   function write(item: StudyItem, previous?: StudyItem, focus = false, quiet = false) {
     return change(async () => {
-      await store(id, { action: "put", item });
-      return previous && { undo: previous, redo: item };
+      await put([item]);
+      return previous && { undo: [previous], redo: [item] };
     }, focus, quiet ? "quiet" : undefined, studyStepName(item, previous));
   }
   function anchorFor(block: HTMLElement, context: ReturnType<EditorHandle["readingContext"]>) {
@@ -404,7 +402,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
           if (previous) { invalidate(value => value + 1); record(previous, "Add image"); }
           throw err;
         }
-        if (entry.type === "scrap") previous = { undo: { ...entry, deleted: true }, redo: entry };
+        if (entry.type === "scrap") previous = { undo: [{ ...entry, deleted: true }], redo: [entry] };
       }
       return previous;
     }, false, undefined, "Add image");
@@ -416,7 +414,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     void change(async () => {
       const name = url.pathname.split("/").at(-1)?.slice(0, 200) || t("图片");
       const entry = await store(id, { action: "putImage", address: url.href, name, id: crypto.randomUUID(), anchor, side, width: 240 });
-      return entry.type === "scrap" ? { undo: { ...entry, deleted: true }, redo: entry } : undefined;
+      return entry.type === "scrap" ? { undo: [{ ...entry, deleted: true }], redo: [entry] } : undefined;
     }, false, undefined, "Add image");
   }
   function move(scrap: Scrap, anchor: ReadingTarget | null, side?: "left" | "right") {
@@ -948,7 +946,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     return change(async () => {
       // Read at its turn: a write still on its way is the newest step by then.
       const step = steps.current[direction].at(-1);
-      if (step) await store(id, { action: "put", item: step[direction] });
+      if (step) await put(step[direction]);
       return step;
     }, false, direction);
   }
@@ -1061,10 +1059,19 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     </section>;
   }
 
-  function mark(colour: SheetColour, words = selection, focus = true) {
+  // `hidden`: the sheet this highlight brings back. One step holds both, or a Redo leaves the highlight on a sheet nobody sees.
+  function mark(colour: SheetColour, words = selection, focus = true, hidden?: Sheet) {
     if (!words?.range || words.range.start >= words.range.end) return;
     const item = { type: "mark", id: crypto.randomUUID(), sheet: activeSheet ?? "highlights", anchor: words.target, colour, ...words.range } as const;
-    return write(item, { ...item, deleted: true }, focus);
+    const off = { ...item, deleted: true };
+    return change(async () => {
+      // Read at its turn: a drag just before this one may have brought the sheet back already, and that step owns its hiding.
+      const last = steps.current.undo.flatMap(step => step.redo).findLast(entry => entry.type === "sheet" && entry.id === hidden?.id);
+      const step: StudyStep = hidden && !(last?.type === "sheet" && last.visible)
+        ? { undo: [off, hidden], redo: [{ ...hidden, visible: true }, item] } : { undo: [off], redo: [item] };
+      await put(step.redo);
+      return step;
+    }, focus, undefined, studyStepName(item, off));
   }
   // The Highlighter's words are read through the selection, as the menu reads them, so both save the same highlight.
   async function markWords(range: Range, colour: SheetColour) {
@@ -1079,13 +1086,10 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     else native.removeAllRanges();
     if (!words?.range) return "Those words cannot take a highlight.";
     const sheet = sheetById.get(activeSheet ?? "highlights");
-    if (sheet && !visibleSheet(sheet.id)) {
-      // Shown first, so the highlight stays the one step Undo takes back.
-      if (!sheet.visible) void change(async () => { await store(id, { action: "put", item: { ...sheet, visible: true } }); return undefined; }, false, "beside");
-      setSolo(undefined);
-    }
+    const unseen = sheet && !visibleSheet(sheet.id);
+    if (unseen) setSolo(undefined);
     // The drag's own paint stays until the kept highlight is drawn, or the words would blink between the two.
-    if (await mark(colour, words, false)) await new Promise<void>(done => { readBack.current.push(done); });
+    if (await mark(colour, words, false, unseen && !sheet.visible ? sheet : undefined)) await new Promise<void>(done => { readBack.current.push(done); });
   }
   // OM-151: one capture = highlight + card + FSRS review item (same object, no copy).
   async function captureOne() {
