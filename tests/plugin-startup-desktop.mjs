@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { pinProbeTime } from "./large-note-probe.mjs";
 import { bundledPlugins } from "../src/plugins/catalog.ts";
 
 const allOff = Object.fromEntries(bundledPlugins.filter(plugin => !plugin.renderer).map(plugin => [plugin.id, { enabled: false }]));
@@ -145,6 +146,7 @@ try {
   page.on('pageerror', error => fallbackErrors.push(error.message)); page.on('crash', () => fallbackErrors.push('renderer crashed'));
   await page.waitForSelector('.document-editor:not([hidden]) .source-surface:not([hidden]) .cm-content');
   await waitForSession(fallbackDirectory, fallbackFile);
+  await pinProbeTime(page);
   await observePaint(page); await page.reload();
   await page.waitForSelector('.document-editor:not([hidden]) .source-surface:not([hidden]) .cm-content');
   await verifyPaint(page, 'source', false);

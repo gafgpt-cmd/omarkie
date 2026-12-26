@@ -31,7 +31,7 @@ if (existsSync("kill-display-${self}")) {
 }
 `;
 
-// Timing-budget suites (they import tests/frame-cadence.mjs or tests/perf-budgets.json, assert a budget or an elapsed bound, or call a budget() helper) record whether both shards had already finished.
+// Timing-budget suites (they import tests/frame-cadence.mjs or tests/perf-budgets.json, assert a budget or an elapsed bound, report a measured time in ms, or call a budget() helper) record whether both shards had already finished.
 const timedStep = (self, budgets) => `
 import { existsSync, writeFileSync } from "node:fs";
 ${budgets}
@@ -83,7 +83,9 @@ function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDis
     writeFileSync(path.join(root, "tests", "timing.mjs"), `import assert from "node:assert/strict";\nexport function budget(limit, run) { const before = performance.now(); run(); assert.ok(performance.now() - before <= limit, "slow"); }\n`);
     writeFileSync(path.join(root, "tests", "f.mjs"), timedStep("f", `import { budget as within } from "./timing.mjs";\nconst budget = 5000;\nwithin(budget, () => {});`));
     writeFileSync(path.join(root, "tests", "g.mjs"), timedStep("g", `import assert from "node:assert/strict";\nconst budget = 6000;\nconst start = performance.now();\nconst elapsed = performance.now() - start;\nassert.ok(elapsed < 6000, "took too long");`));
-    commands.unshift(...["c", "d", "e", "f", "g"].map(name => `"${process.execPath}" tests/${name}.mjs`));
+    // The line tests/markdown-guard-desktop.mjs bounds a keystroke with: no budget named, only the measured time.
+    writeFileSync(path.join(root, "tests", "h.mjs"), timedStep("h", `import assert from "node:assert/strict";\nconst budget = 2000, latencyMs = 2000, typed = 650;\nassert.ok(typed < latencyMs, \`nested strong emph: keystroke took \${typed} ms\`);`));
+    commands.unshift(...["c", "d", "e", "f", "g", "h"].map(name => `"${process.execPath}" tests/${name}.mjs`));
   }
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": commands.join(" && ") } }), "utf8");
   for (const [index, command] of commands.entries())
@@ -94,19 +96,20 @@ function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDis
   });
   const started = name => existsSync(path.join(root, `${name}.start`)) ? JSON.parse(readFileSync(path.join(root, `${name}.start`), "utf8")) : undefined;
   const result = existsSync(path.join(root, "result.json")) ? JSON.parse(readFileSync(path.join(root, "result.json"), "utf8")) : undefined;
-  return { run, tmp, a: started("a"), b: started("b"), c: started("c"), d: started("d"), e: started("e"), f: started("f"), g: started("g"), result, commands };
+  return { run, tmp, a: started("a"), b: started("b"), c: started("c"), d: started("d"), e: started("e"), f: started("f"), g: started("g"), h: started("h"), result, commands };
 }
 
 test("timing-budget suites run alone after the parallel shards finish", t => {
-  const { run, a, b, c, d, e, f, g } = verifyParallel(t, { frames: true });
+  const { run, a, b, c, d, e, f, g, h } = verifyParallel(t, { frames: true });
   assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.match(run.stdout, /verify: 2 shards in parallel, then 5 timing-budget steps alone/);
+  assert.match(run.stdout, /verify: 2 shards in parallel, then 6 timing-budget steps alone/);
   assert.deepEqual([a.shard, b.shard], ["1/2", "2/2"]);
   assert.deepEqual(c, { budget: 1, shard: "solo", after: true });
   assert.deepEqual(d, { budget: 2, shard: "solo", after: true });
   assert.deepEqual(e, { budget: 3, shard: "solo", after: true });
   assert.deepEqual(f, { budget: 5000, shard: "solo", after: true });
   assert.deepEqual(g, { budget: 6000, shard: "solo", after: true });
+  assert.deepEqual(h, { budget: 2000, shard: "solo", after: true });
 });
 
 test("two shards run at the same time, each in its own temp dir, and the run passes once", t => {
