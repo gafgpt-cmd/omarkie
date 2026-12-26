@@ -52,12 +52,13 @@ export function validInkPoints(points, drawn) {
 }
 
 // A box says where inside a block the stroke sits: the block itself, a list item, or a table cell.
+// `page` is the page of a note that held no text to hang from.
 export function validInkBox(box) {
   if (!box || typeof box !== "object" || Array.isArray(box)) return false;
   const keys = Object.keys(box);
   const text = box.text === undefined ? [] : ["text"];
   if (box.text !== undefined && (typeof box.text !== "string" || box.text.length > 512)) return false;
-  if (box.kind === "block") return keys.every(key => key === "kind");
+  if (box.kind === "block" || box.kind === "page") return keys.every(key => key === "kind");
   if (box.kind === "item") return Number.isInteger(box.index) && box.index >= 0 && box.index <= 999
     && keys.every(key => ["kind", "index", ...text].includes(key));
   if (box.kind === "cell") return Number.isInteger(box.row) && box.row >= 0 && box.row <= 999 && Number.isInteger(box.col) && box.col >= 0 && box.col <= 999

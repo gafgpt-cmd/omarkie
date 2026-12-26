@@ -211,7 +211,7 @@ async function inkListing(root, note, magnets, full) {
       }),
     }];
   });
-  return { note, count: ink.length, units: "path is in percent of the anchored element box", ink };
+  return { note, count: ink.length, units: "path is in percent of the anchored element box; the page box is as wide as the text and 1 px tall, from its first line down", ink };
 }
 
 // An arrow end: a page element by id, a quote resolved to its element, or another magnet.

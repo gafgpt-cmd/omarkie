@@ -102,7 +102,7 @@ test("ink payload validation bounds boxes, points, and sizes", () => {
   const part = { box: { kind: "cell", row: 0, col: 2, text: "42" }, anchor, points: [at(0.1, 0.2), at(0.3, 0.4)] };
   assert.equal(validInkParts([part]), true);
   assert.equal(validInkParts([{ ...part, box: { kind: "cell", row: -1, col: 0 } }]), false);
-  assert.equal(validInkParts([{ ...part, box: { kind: "page" } }]), false);
+  assert.equal(validInkParts([{ ...part, box: { kind: "margin" } }]), false);
   assert.equal(validInkParts([{ ...part, points: [[0.1, 0.2]] }]), false, "a point needs its pressure");
   assert.equal(validInkParts([{ ...part, points: [at(9, 0)] }]), false, "way outside the box");
   assert.equal(validInkPoints([at(0, 0, 1.4)]), false);

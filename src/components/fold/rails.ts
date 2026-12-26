@@ -6,7 +6,7 @@ import type { KeptClass } from "../../../shared/fold-strip.mjs";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { highlightKey } from "../../../shared/highlight-colours.mjs";
 import { highlightFill, paintHighlights } from "../../highlight-style";
-import { resolveBox } from "../../glass/ink-model";
+import { inkRect, pageRect } from "../../glass/ink-model";
 import { t } from "../../i18n";
 import type { FoldMark } from "./fold-marks";
 import { showing, type FoldEngine, type FoldUnitView, type Riders, type WordUnit } from "./morph";
@@ -368,6 +368,8 @@ export class FoldRails implements Riders {
     const style = getComputedStyle(this.container), width = this.container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const key = `${mark.id}@${width}`, cached = this.sizes.get(key);
     if (cached) return cached;
+    const ref = mark.ink!.part.box;
+    if (ref.kind === "page") { const { width, height } = pageRect(this.container); return [width, height]; }
     const entry = this.ladder.byUnit[index], live = showing(unit) && entry.stops[STOPS[this.stopAt(index)]] === entry.stops.full;
     let root = unit.root;
     if (!live) {
@@ -383,7 +385,7 @@ export class FoldRails implements Riders {
       root.style.width = `${width}px`;
       this.container.append(root);
     }
-    const box = resolveBox(this.block(unit, root), mark.ink!.part.box)?.getBoundingClientRect();
+    const box = inkRect(ref, this.block(unit, root), this.container);
     if (!live) root.remove();
     const size = [box?.width ?? 0, box?.height ?? 0] as const;
     this.sizes.set(key, size);
@@ -403,7 +405,7 @@ export class FoldRails implements Riders {
 
   private drawInPlace(host: HTMLElement, unit: FoldUnitView, mark: FoldMark) {
     const index = this.engine.units.indexOf(unit), { element, width, height } = this.path(unit, index, mark);
-    const box = resolveBox(this.block(unit, unit.root), mark.ink!.part.box)?.getBoundingClientRect(), frame = unit.root.getBoundingClientRect();
+    const box = inkRect(mark.ink!.part.box, this.block(unit, unit.root), this.container), frame = unit.root.getBoundingClientRect();
     const svg = document.createElementNS(SVG, "svg");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.setAttribute("width", String(width)); svg.setAttribute("height", String(height));

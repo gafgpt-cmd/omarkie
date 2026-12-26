@@ -2,7 +2,7 @@
 import { htmlFragment } from "../../editor/htmlFragment";
 import { renderMarkdown } from "../../editor/markdown";
 import { boxPoints } from "../../../shared/ink-core.mjs";
-import { resolveBox } from "../../glass/ink-model";
+import { inkRect } from "../../glass/ink-model";
 import type { PageInk, PageStroke, PageWord } from "./explode-ink";
 import type { ArtefactInput, PartInput } from "./explode-model";
 
@@ -61,11 +61,11 @@ export function readInk(page: HTMLElement, parts: readonly PartInput[], artefact
   try {
     for (const item of artefacts) {
       if (item.kind !== "ink" || !item.points?.length || !item.box) continue;
-      const block = blockAt(item.line), rect = block && resolveBox(block, item.box)?.getBoundingClientRect();
-      if (!block || !rect?.width || !rect.height) continue;
-      if (!words.has(item.line)) words.set(item.line, wordsOf(block));
+      const block = blockAt(item.line), rect = inkRect(item.box, block, block?.parentElement ?? page);
+      if (!rect?.width || !rect.height) continue;
+      if (!words.has(item.line)) words.set(item.line, block ? wordsOf(block) : []);
       strokes.set(item.id, { id: item.id, stroke: item.id.replace(/:\d+$/u, ""), line: item.line, size: item.size, colour: item.colour, tool: item.tool,
-        points: boxPoints({ points: item.points, drawn: item.drawn }, rect).map(([x, y, pressure]) => [rect.x + x, rect.y + y, pressure]) });
+        points: boxPoints({ points: item.points, drawn: item.drawn }, rect).map(([x, y, pressure]) => [rect.left + x, rect.top + y, pressure]) });
     }
   } finally { hidden?.remove(); }
   return { strokes, words };

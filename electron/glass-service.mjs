@@ -36,7 +36,7 @@ import { needsRescue, rescueProposals } from "../shared/leech-rescue.mjs";
 import { assertCalcDefinition, calcLimits, evaluateCalc } from "../shared/calc-model.mjs";
 import {
   decodeNote, encodeNote, inkSvg, mergeAnchorOf, mergeDiff, mergeKindLabel, mergeLines,
-  linkFor, mergeableKinds, noteLineEnding, noteMergeSettings, replayMerges, resolveMergeElement,
+  linkFor, mergeableKinds, noteLineEnding, noteMergeSettings, replayMerges, resolveMergePlace,
 } from "../shared/glass-merge.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { commentLines } from "../shared/glass-export.mjs";
@@ -1743,8 +1743,7 @@ export class GlassService {
     const kind = fields.kind;
     if (!mergeableKinds.includes(kind)) throw new Error("Only sticky notes, pictures, ink and cards can merge down.");
     if (isDraft(view)) throw new Error("Accept this draft before it merges into the note.");
-    const anchor = mergeAnchorOf(fields);
-    if (!anchor) throw new Error("This magnet has no paragraph anchor to merge into.");
+    if (!mergeAnchorOf(fields)) throw new Error("This magnet has no paragraph anchor to merge into.");
     const before = await readFile(file);
     const { bom, text } = decodeNote(before);
     const eol = noteLineEnding(text);
@@ -1755,7 +1754,7 @@ export class GlassService {
         ?? elements.find(element => element.id === fields.source.element);
       if (exact) resolved = { element: exact, tier: "source", confidence: 1 };
     }
-    resolved ??= resolveMergeElement(elements, anchor);
+    resolved ??= resolveMergePlace(elements, fields, text);
     if (!resolved) throw new Error("Merge down could not find the paragraph this magnet points at. Move it onto a paragraph and try again.");
     const settings = await this.mergeSettingsFor(file, name);
     const mapping = kind === "image" || kind === "ink"
@@ -1924,8 +1923,7 @@ export class GlassService {
           ?? elements.find(element => element.id === fields.source.element);
         if (exact) return exact;
       }
-      const anchor = mergeAnchorOf(fields);
-      const element = anchor && resolveMergeElement(elements, anchor)?.element;
+      const element = resolveMergePlace(elements, fields, text)?.element;
       if (!element) throw new Error("Its paragraph is not in the note any more.");
       return element;
     };
@@ -3424,7 +3422,7 @@ function inkFieldValues(fields) {
     } else {
       if (!validInkParts(value)) throw new Error("Ink parts need a box, an anchor and 1-4,000 points each, 24 parts at most.");
       for (const part of value) {
-        if (!validInkBox(part.box)) throw new Error("Ink part box is not a block, list item, or table cell.");
+        if (!validInkBox(part.box)) throw new Error("Ink part box is not a block, list item, table cell, or the page.");
         if (!validAnchor(part.anchor)) throw new Error("Ink part has an invalid anchor.");
       }
       values.parts = value;

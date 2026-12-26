@@ -3,7 +3,7 @@
 // image paths only: no HTML layout, no wikilinks, no inline footnotes (they break portable bundles).
 import { markdownElements } from "./element-model.mjs";
 import { extractSection, parseCardLink } from "./glass-cards.mjs";
-import { inkSvg, insertBlock, mergeAnchorOf, noteLineEnding, resolveMergeElement } from "./glass-merge.mjs";
+import { inkSvg, insertBlock, noteLineEnding, resolveMergePlace } from "./glass-merge.mjs";
 import { stickerName, stickerSvg } from "./glass-art.mjs";
 import { arrowConnections, kindOf, magnetLabel, readingOrder, sourceQuote } from "./glass-labels.mjs";
 import { creditOf, isDraft } from "./glass-draft.mjs";
@@ -252,8 +252,7 @@ export function buildMarkdownExport({ noteName, noteText, magnets, mode = "flat"
   const unplaced = [];
   for (const [index, part] of parts.entries()) {
     if (!part.lines.length) continue;
-    const anchor = mergeAnchorOf(part.magnet.fields ?? {});
-    const resolved = anchor ? resolveMergeElement(elements, anchor) : null;
+    const resolved = resolveMergePlace(elements, part.magnet.fields ?? {}, noteText);
     if (resolved) placed.push({ ...part, at: resolved.element.to, index });
     else unplaced.push(part);
   }

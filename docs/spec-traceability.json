@@ -48,7 +48,7 @@
       "id": "glass-storage",
       "path": "docs/glass-storage.md",
       "origin": "repository/docs/glass-storage.md",
-      "sha256": "053a4f5d4c8f22fc9df2a0eabe2262632dc55da59f1490eb70c0327ef19170e5"
+      "sha256": "724b81fb336bd5aa71e2bae17d941bc9306ca97c4016f509fc3bc0f905a442c3"
     },
     {
       "id": "glass-study",
@@ -27154,12 +27154,47 @@
       "gaps": []
     },
     {
-      "id": "glass-storage-835c60702f37afdb",
+      "id": "glass-storage-1f19bd704f2ffd93",
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
         92,
         92
+      ],
+      "kind": "prose",
+      "text": "- A note with no text has no element to hold ink, so the stroke hangs from the page itself. It keeps its distance in pixels from the note's first line, follows the width of the text column, and stays where it was drawn when text is typed, changed or deleted later.",
+      "sourceText": "- A note with no text has no element to hold ink, so the stroke hangs from the page itself. It keeps its distance in pixels from the note's first line, follows the width of the text column, and stays where it was drawn when text is typed, changed or deleted later.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-empty-note-ink.test.mjs",
+          "case": "ink drawn anywhere in an empty note is one page part the journal takes, and typing leaves it where it was drawn",
+          "evidence": "ASSERT-65ceb966fa0ee6b4",
+          "scope": "Any stroke in an empty note is one page part, back in place when reopened, typed in or grown."
+        },
+        {
+          "file": "tests/glass-empty-note-ink.test.mjs",
+          "case": "ink hangs from the page only while no text is on screen",
+          "evidence": "ASSERT-a1b3697e38d2ad9a",
+          "scope": "Ink hangs from the page only while no element can hold it."
+        },
+        {
+          "file": "tests/glass-empty-note-ink-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-4e4209057a83a814",
+          "scope": "Real pen strokes in an empty note stay in place through undo, erasing, restarts, typing and deleting the text."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-storage-835c60702f37afdb",
+      "source": "glass-storage",
+      "section": "Glass storage / Pen, highlighter and eraser",
+      "lines": [
+        93,
+        93
       ],
       "kind": "prose",
       "text": "- Pressure widens the nib. With a stylus present, fingers and palms leave no marks; a mouse works too.",
@@ -27205,8 +27240,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        93,
-        93
+        94,
+        94
       ],
       "kind": "prose",
       "text": "- The page is never written; strokes live in the glass journal.",
@@ -27252,8 +27287,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        94,
-        94
+        95,
+        95
       ],
       "kind": "prose",
       "text": "- Live ink repaints at most once per frame. Dense settled pen strokes share a bounded bitmap; translucent marks keep their SVG blending.",
@@ -27277,8 +27312,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        96,
-        96
+        97,
+        97
       ],
       "kind": "prose",
       "text": "Agents read ink as SVG paths in percent of the anchored element box:",
@@ -27300,8 +27335,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        98,
-        102
+        99,
+        103
       ],
       "kind": "fence",
       "text": "```sh\nomarkie-axi glass ink list --note notes/map.md\nomarkie-axi glass ink list --note notes/map.md --full\nomarkie-axi glass ink delete --note notes/map.md --magnet m-6f2a1c\n```",
@@ -27318,8 +27353,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        104,
-        104
+        105,
+        105
       ],
       "kind": "prose",
       "text": "Each listed part names its `box`, the element it follows (`element.id`, `element.kind`, `element.line`), and the path in the box's own coordinates. With `--full`, a part that leaves its box also lists `drawn`; percentages below 0 or above 100 are measured against that size.",
@@ -27343,12 +27378,35 @@
       "gaps": []
     },
     {
+      "id": "glass-storage-1b9fe43fad799b60",
+      "source": "glass-storage",
+      "section": "Glass storage / Pen, highlighter and eraser",
+      "lines": [
+        107,
+        107
+      ],
+      "kind": "prose",
+      "text": "Ink drawn before the note had text lists `box.kind` as `page` and `element` as null. That box is as wide as the text and 1 pixel tall, starting at the note's first line.",
+      "sourceText": "Ink drawn before the note had text lists `box.kind` as `page` and `element` as null. That box is as wide as the text and 1 pixel tall, starting at the note's first line.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-empty-note-ink-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-045a198c82a53791",
+          "scope": "The real CLI lists ink from an empty note with the page box and no element."
+        }
+      ],
+      "gaps": []
+    },
+    {
       "id": "glass-storage-89d4fbc23143082f",
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        106,
-        106
+        109,
+        109
       ],
       "kind": "heading",
       "text": "## Stickers and arrows",
@@ -27363,8 +27421,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        108,
-        108
+        111,
+        111
       ],
       "kind": "prose",
       "text": "- Sticker tool: pick a built-in mark (star, check, cross, warning, question, heart, 1–9, emoji) or choose a custom PNG/JPEG/WebP/GIF under 300 KB, then click a paragraph.",
@@ -27388,8 +27446,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        109,
-        109
+        112,
+        112
       ],
       "kind": "prose",
       "text": "- Stickers are paper on the Notes & stickers layer: drag to move, drag the corner grip to scale, turn with the circular handle, `Delete` or the × to trash.",
@@ -27413,8 +27471,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        110,
-        110
+        113,
+        113
       ],
       "kind": "prose",
       "text": "- Arrow tool: drag from a paragraph or sticker to another. Both ends stay anchored, so edits and reflow re-route the line.",
@@ -27438,8 +27496,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        111,
-        111
+        114,
+        114
       ],
       "kind": "prose",
       "text": "- Selected arrows offer straight/curved, ink/red/blue/green, solid/open/no head, a label, and delete. Dragging an end near the viewport edge scrolls the page.",
@@ -27463,8 +27521,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        112,
-        112
+        115,
+        115
       ],
       "kind": "prose",
       "text": "- When the other end is off-screen, the arrow ends in a labelled jump chip; click it to scroll there.",
@@ -27488,8 +27546,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        113,
-        113
+        116,
+        116
       ],
       "kind": "prose",
       "text": "- Agent parity: `omarkie-axi glass add --note <note.md> --kind sticker --sticker star --near <quote> --magnet m-star`, or `--kind arrow --from element:<id> --to magnet:<id> --style curved --color red --head open --label \"dose → mechanism\"`.",
@@ -27513,8 +27571,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        115,
-        115
+        118,
+        118
       ],
       "kind": "heading",
       "text": "## Renderer and agents",
@@ -27529,8 +27587,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        117,
-        117
+        120,
+        120
       ],
       "kind": "prose",
       "text": "The Electron main process owns one `GlassService` per open vault. The renderer calls `window.desktop.glass({action})` and subscribes to `window.desktop.onGlassStorage(status)` for read-only, disk-full and recovery notices.",
@@ -27547,8 +27605,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        119,
-        119
+        122,
+        122
       ],
       "kind": "prose",
       "text": "Agents use the same service through the local bridge:",
@@ -27565,8 +27623,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        121,
-        134
+        124,
+        137
       ],
       "kind": "fence",
       "text": "```sh\nomarkie-axi glass add --note notes/map.md --kind sticky --near \"Closely spaced contour lines\" --text \"Steep here\" --color rose\nomarkie-axi glass move --note notes/map.md --magnet m-6f2a1c --x 64 --y 24\nomarkie-axi glass edit --note notes/map.md --magnet m-6f2a1c --text \"Steep here\" --folded\nomarkie-axi glass delete --note notes/map.md --magnet m-6f2a1c\nomarkie-axi glass restore --note notes/map.md --magnet m-6f2a1c\nomarkie-axi glass list --note notes/map.md\nomarkie-axi glass show --note notes/map.md --magnet m-6f2a1c\nomarkie-axi glass status\nomarkie-axi glass add --note notes/map.md --kind image --file photos/harbour.png --near \"Closely spaced contour lines\" --wrap right\nomarkie-axi glass edit --note notes/map.md --magnet m-6f2a1c --wrap behind --tape --lock\nomarkie-axi glass move --note notes/map.md --magnet m-6f2a1c --x 64 --y 24 --rot -8\nomarkie-axi glass move --note notes/map.md --magnet m-6f2a1c --x 403 --y 391 --snap --grid 16\n```",
@@ -27583,8 +27641,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        136,
-        136
+        139,
+        139
       ],
       "kind": "prose",
       "text": "A sticky note or picture anchors to the one paragraph holding `--near`; x and y are offsets from that paragraph, so the magnet follows it through edits and reflow. `--wrap` takes `left`, `right`, `behind` or `front`; `--tape`, `--lock`, `--rot` change a picture. Every CLI change reaches an open glass immediately. `--snap` runs the app's own guide rules on what a note can measure offline — the grid (`--grid 8|16|24|0`) and the magnets on the same paragraph — and returns the guides it used; the rendered text column and line glue are applied by the app on a real drag.",
@@ -27626,8 +27684,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        138,
-        138
+        141,
+        141
       ],
       "kind": "prose",
       "text": "The verbs need the vault open in Omarkie, because Omarkie is the only writer.",
@@ -27651,8 +27709,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        140,
-        140
+        143,
+        143
       ],
       "kind": "heading",
       "text": "## Moves, folders and drives",
@@ -27667,8 +27725,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        142,
-        142
+        145,
+        145
       ],
       "kind": "prose",
       "text": "The vault's Markdown structure is owned by the vault, not by glass. A watcher sees moves and the next scan reconciles them.",
@@ -27685,8 +27743,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        144,
-        144
+        147,
+        147
       ],
       "kind": "prose",
       "text": "- A single note moved to another folder keeps its id and journals; `notes.jsonl` gets one `move` line.",
@@ -27762,8 +27820,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        145,
-        145
+        148,
+        148
       ],
       "kind": "prose",
       "text": "- A renamed folder that holds many notes gets one `folder old/ -> new/` line, not one line per note.",
@@ -27839,8 +27897,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        146,
-        146
+        149,
+        149
       ],
       "kind": "prose",
       "text": "- A copy-then-delete move is treated like a sync tool: wait for the folder to go quiet, then pair it once.",
@@ -27898,8 +27956,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        147,
-        147
+        150,
+        150
       ],
       "kind": "prose",
       "text": "- A move made while Omarkie was closed is paired on the next open by hash, then by name and heading shape.",
@@ -27975,8 +28033,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        148,
-        148
+        151,
+        151
       ],
       "kind": "prose",
       "text": "- mtime is only a hint. On FAT/exFAT, where timestamps are loose, the hash decides; name matching folds NFC and case on drives that need it.",
@@ -28052,8 +28110,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        149,
-        149
+        152,
+        152
       ],
       "kind": "prose",
       "text": "- Glass that cannot be paired goes to the lost-glass list. It is never deleted.",
@@ -28129,8 +28187,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        150,
-        150
+        153,
+        153
       ],
       "kind": "prose",
       "text": "- The index lives at `~/.cache/omarkie/<vault-id>/index.db`, never in the vault, and can be rebuilt at any time.",
@@ -28147,8 +28205,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        152,
-        152
+        155,
+        155
       ],
       "kind": "prose",
       "text": "`notes.jsonl` and the per-note journals are the truth. The index only answers search and move questions faster.",
@@ -28178,8 +28236,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        154,
-        159
+        157,
+        162
       ],
       "kind": "fence",
       "text": "```sh\nomarkie-axi vault map              # counts per kind, biggest folders, unindexed files, lost glass\nomarkie-axi find \"dose units\"      # note text and glass magnets\nomarkie-axi glass finder           # glass this computer knows from other folders\nomarkie-axi glass bring --note notes/map.md\n```",
@@ -28196,8 +28254,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        161,
-        161
+        164,
+        164
       ],
       "kind": "prose",
       "text": "Opening another vault that contains notes this computer already has glass for shows a banner; **Bring glass** copies the known journals into that vault.",
@@ -28221,8 +28279,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Privacy and backups",
       "lines": [
-        163,
-        163
+        166,
+        166
       ],
       "kind": "heading",
       "text": "## Privacy and backups",
@@ -28237,8 +28295,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Privacy and backups",
       "lines": [
-        165,
-        165
+        168,
+        168
       ],
       "kind": "prose",
       "text": "Glass journals are plain files inside the vault, so the vault's existing git, Syncthing, Drive or backup setup carries them. The local index and previews live in Omarkie's cache, outside the vault, and can always be rebuilt. No network request is made for storage. Sync is explicit: it runs only when the user presses **Sync** or calls `omarkie-axi sync now`; see [git sync](git-sync.md).",
@@ -28255,8 +28313,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Privacy and backups",
       "lines": [
-        167,
-        167
+        170,
+        170
       ],
       "kind": "prose",
       "text": "Secrets never live in `.omarkie/`: that folder syncs to every device and backup. A sync token belongs in the OS keychain, and the app refuses to open a store whose settings carry one.",
@@ -40329,6 +40387,40 @@
       "assertions": [
         "assert.equal(parts.length, 4)",
         "assert.ok(Math.abs(part.drawn[0] - text.width) < 1 && Math.abs(part.drawn[1] - text.height) < 1, `the listed ink names the size of the line it hangs from: ${JSON.stringify(part.drawn)}`)"
+      ]
+    },
+    {
+      "id": "ASSERT-65ceb966fa0ee6b4",
+      "file": "tests/glass-empty-note-ink.test.mjs",
+      "case": "ink drawn anywhere in an empty note is one page part the journal takes, and typing leaves it where it was drawn",
+      "assertions": [
+        "assert.deepEqual(parts.map(part => part.box), [{ kind: \"page\" }])",
+        "assert.ok(validInkParts(parts), \"the journal takes the stroke\")"
+      ]
+    },
+    {
+      "id": "ASSERT-a1b3697e38d2ad9a",
+      "file": "tests/glass-empty-note-ink.test.mjs",
+      "case": "ink hangs from the page only while no text is on screen",
+      "assertions": [
+        "assert.ok(split(notePage([text]), drawn).every(part => part.box.kind === \"block\"), \"one line of text is enough to hold it\")"
+      ]
+    },
+    {
+      "id": "ASSERT-4e4209057a83a814",
+      "file": "tests/glass-empty-note-ink-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect.poll(async () => {\n    const seen = await paths(page);\n    return seen.length === wanted.length && wanted.every(box => seen.some(at => at.every((side, index) => Math.abs(side - box[index]) <= within))) ? \"in place\" : JSON.stringify({ seen, wanted });\n  }, { message }).toBe(\"in place\")",
+        "assert.equal(await readFile(file, \"utf8\"), \"\", \"ink never writes to the note\")"
+      ]
+    },
+    {
+      "id": "ASSERT-045a198c82a53791",
+      "file": "tests/glass-empty-note-ink-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "assert.deepEqual([part.box, part.element], [{ kind: \"page\" }, null], \"an agent reads that this ink hangs from the page, not from a paragraph\")"
       ]
     }
   ]
