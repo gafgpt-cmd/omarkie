@@ -973,6 +973,11 @@ body:has(.glass-banner) .toast {
   .conflict-banner {
     display: none !important;
   }
+  /* The PDF is a print of this window, so whatever is on screen prints over the note, such as the open Export dialog.
+     Only the way down to the note stays. The note's own parts are never matched. */
+  :is(.printing, .printing *):has(.print-document) > :not(:has(.print-document), .print-document) {
+    display: none !important;
+  }
   .writing-area {
     display: block;
     padding-bottom: 0;

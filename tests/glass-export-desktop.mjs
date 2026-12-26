@@ -7,6 +7,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import electron from "electron";
+import sharp from "sharp";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
@@ -15,6 +16,7 @@ import { GlassService } from "../electron/glass-service.mjs";
 import { cardFields } from "../shared/glass-cards.mjs";
 import { stickerFields } from "../src/glass/sticker-model.ts";
 
+const exec = promisify(execFile);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-export-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "practice.md");
 const heading = "Retrieval practice", first = "Recall the answer before looking it up.", second = "Leave a day before your next review.";
@@ -31,7 +33,7 @@ const qa = process.env.OMARKIE_QA_DIR;
 if (qa) await mkdir(qa, { recursive: true });
 const entry = fileURLToPath(new URL("../electron/omarkie-axi.mjs", import.meta.url));
 async function axi(...args) {
-  const { stdout } = await promisify(execFile)(electron, [entry, ...args], { cwd: vault, env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 20_000 });
+  const { stdout } = await exec(electron, [entry, ...args], { cwd: vault, env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 20_000 });
   return decode(stdout);
 }
 async function checksums(root) {
@@ -53,7 +55,7 @@ const anchorOf = (block, line) => ({ landmarks: [{ kind: "block", block, heading
 await seed.request({ action: "add", note: "practice.md", magnet: "m-sticky", fields: { kind: "sticky", text: "Steep = close contours", color: "yellow", x: 0, y: 0, w: 232, h: 168, folded: false, anchor: anchorOf(first, 3) } });
 await seed.request({ action: "add", note: "practice.md", magnet: "m-card", fields: { ...cardFields({ kind: "card", card: "ai", title: "Spacing", question: "When to review?", answer: "After a day.", folded: false }), anchor: anchorOf(second, 5) } });
 await seed.request({ action: "add", note: "practice.md", magnet: "m-star", fields: stickerFields({ kind: "sticker", sticker: "star", anchor: anchorOf(first, 3), x: 12, y: -8, w: 72, h: 72, rotate: 0 }) });
-await seed.request({ action: "add", note: "practice.md", magnet: "m-photo", fields: { anchor: anchorOf(second, 5), w: 260 }, image: { base64: png.toString("base64"), name: "dot.png", displayBase64: png.toString("base64"), wrap: "left" } });
+await seed.request({ action: "add", note: "practice.md", magnet: "m-photo", fields: { anchor: anchorOf(second, 5), w: 120 }, image: { base64: png.toString("base64"), name: "dot.png", displayBase64: png.toString("base64"), wrap: "left" } });
 await seed.close();
 // A synced folder from another person: same layout under .omarkie/share.
 await mkdir(path.join(vault, ".omarkie", "share", "glass"), { recursive: true });
@@ -192,14 +194,45 @@ try {
     await page.keyboard.press("Escape");
   }
 
-  // PDF goes through the same print surface with the glass scope painted in.
-  const pdf = path.join(out, "practice-flat.pdf");
-  await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, pdf);
-  await openExport();
-  await page.locator(".utility-dialog").getByLabel("Format").selectOption("pdf");
-  await chooseMode(page.locator(".utility-dialog"), "Page and glass");
-  await page.locator(".utility-dialog").getByRole("button", { name: "Export", exact: true }).click();
-  await expect.poll(async () => (await readFile(pdf).catch(() => Buffer.alloc(0))).length).toBeGreaterThan(1000);
+  // On Linux and Windows the PDF is a print of the window, so the dialog, its shade and the tool tray can land on the page.
+  // The tray and the shade carry no words: the fixture fills only the top of one page, so any mark near its foot is one of them.
+  const tray = page.locator("[data-glass-tray]");
+  async function drawing(on) {
+    if (process.platform === "linux") await display("Draw", on);
+    else if ((await tray.count() > 0) !== on) { await rich.click({ position: { x: 4, y: 4 } }); await page.keyboard.press("g"); }
+    await expect(tray).toHaveCount(on ? 1 : 0);
+  }
+  await drawing(true);
+  const sticky = "Steep = close contours";
+  for (const [route, name, words, absent] of [
+    ["Page only", "practice-page", [heading, first, second], [sticky]],
+    ["Page and glass", "practice-flat", [heading, first, second, sticky, "Spacing"], []],
+    ["Glass handout", "practice-handout", [sticky, "Spacing"], [heading]],
+    ["Export PDF…", "practice-menu", [heading, first, second], [sticky]],
+  ]) {
+    const pdf = path.join(out, `${name}.pdf`);
+    await saveNext(pdf);
+    if (route === "Export PDF…") {
+      await key("File").click();
+      await page.getByRole("menuitem", { name: route, exact: true }).click();
+    } else {
+      const dialog = await openExport();
+      await dialog.getByLabel("Format").selectOption("pdf");
+      await chooseMode(dialog, route);
+      await dialog.getByRole("button", { name: "Export", exact: true }).click();
+    }
+    await expect.poll(async () => (await readFile(pdf).catch(() => Buffer.alloc(0))).length).toBeGreaterThan(1000);
+    await expect(page.locator("body")).not.toHaveClass(/\bprinting\b/);
+    await expect(page.locator(".utility-dialog")).toHaveCount(0);
+    const { stdout: text } = await exec("pdftotext", [pdf, "-"]);
+    for (const word of words) assert.ok(text.includes(word), `${route}: the PDF holds "${word}"\n${text}`);
+    for (const word of [...absent, "Export options", "Import glass bundle"]) assert.ok(!text.includes(word), `${route}: the PDF leaves out "${word}"\n${text}`);
+    await exec("pdftoppm", ["-r", "72", "-png", "-singlefile", pdf, path.join(out, name)]);
+    const picture = sharp(path.join(out, `${name}.png`)), { width, height } = await picture.metadata(), top = Math.round(height * .84);
+    const { channels } = await sharp(await picture.extract({ left: 0, top, width, height: height - top }).toBuffer()).stats();
+    assert.ok(channels.every(({ min, max }) => min === max), `${route}: nothing is drawn at the foot of the page (${JSON.stringify(channels.map(({ min, max }) => [min, max]))})`);
+  }
+  await drawing(false);
 
   // Bundle export and re-import restore the magnets into a fresh note journal.
   const bundleRoot = path.join(home, "bundle-out");
