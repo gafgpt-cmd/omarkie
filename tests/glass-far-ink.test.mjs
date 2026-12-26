@@ -110,6 +110,12 @@ test("ink is not tied to a block that is not shown", () => {
   assert.deepEqual(placed.map(item => item.rect), [oneLine], "the corner of the page belongs to the text, not to the hidden heading");
 });
 
+test("far ink is out of sight while the block it hangs from is hidden, and back in place with it", () => {
+  const parts = split(shortNote(), far);
+  assert.ok(place(shortNote({ left: 0, top: 0, width: 0, height: 0 }), parts).every(([x, y]) => x === 0 && y === 0), "no stroke turns up in the page's corner");
+  near(place(shortNote(), parts), far, 0.5, "shown again");
+});
+
 test("far ink needs a real box size, and a point beyond any page is still refused", () => {
   const [part] = split(shortNote(), far);
   assert.equal(validInkPart(part), true);

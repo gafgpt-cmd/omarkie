@@ -561,7 +561,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   if (!active && held) setHeld(undefined);
   useEffect(() => { if (!active) settleGesture(); }, [active, settleGesture]);
   const shown = held ?? { tool, color };
-  // Rounded down: a stroke drawn at the window's bottom edge must not start a scrollbar under the hand.
+  // Rounded down: with the tool menu closed, a stroke at the window's bottom edge must not leave a pixel to scroll.
   const lowest = useMemo(() => {
     let end = 0;
     for (const { y, points } of placed) for (const point of points) end = Math.max(end, y + point[1]);

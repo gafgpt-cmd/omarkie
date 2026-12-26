@@ -201,10 +201,12 @@ export function boxPart(points, rect) {
 }
 
 // Stored points → pixels from the box's corner. Inside the box they stretch with it; outside they keep their distance
-// in pixels from its nearest edge. Without `drawn` every point stretches.
+// in pixels from its nearest edge. Without `drawn` every point stretches. A hidden box measures 0 × 0 at the page's
+// corner: its ink collapses with it, or the far strokes would show up there.
 export function boxPoints({ points, drawn }, { width, height }) {
+  const [wide, tall] = drawn && (width || height) ? drawn : [];
   const along = (value, live, then) => !then || (value >= 0 && value <= 1) ? value * live : value < 0 ? value * then : live + (value - 1) * then;
-  return points.map(([x, y, pressure]) => [along(x, width, drawn?.[0]), along(y, height, drawn?.[1]), pressure ?? 0.5]);
+  return points.map(([x, y, pressure]) => [along(x, width, wide), along(y, height, tall), pressure ?? 0.5]);
 }
 
 // Pen-only drawing once a stylus is present: palms and fingers never leave marks, and a
