@@ -163,26 +163,35 @@ With **Layers**, **Study** or **Draw** on, select any text (press `Alt+Enter` if
 How to open:
 - Top bar **Draw**, or `G` when the cursor is outside text, or **Display → Draw**.
 
+The menu has 17 buttons: Select, Sticky, Picture, Media, Pen, Highlight, Eraser, Arrow, Sticker, Card, Exam, Ask, Page, Undo, Redo, Trash and Help.
+- **Sticky**, **Picture** and **Ask** show the tool you used last. The small arrow beside them lists the rest.
+- **Media** and **Page** open a list. A narrow window shows icons without words.
+- Only the tool in hand looks picked. A dot on **Page** or **Exam** says something in it is on.
+
 | Tool | Shortcut / Click | What it does |
 | --- | --- | --- |
 | **Select** | Click **Select** | Move, resize, select, or delete glass items. |
-| **Sticky** | `N` then click page | Place a sticky note. Double-click to edit, pick 6 colors, fold (`–`), merge into Markdown (`⇩`), or trash (`×`). |
+| **Sticky → Sticky note** | `N` then click page | Place a sticky note. Double-click to edit, pick 6 colors, fold (`–`), merge into Markdown (`⇩`), or trash (`×`). |
+| **Sticky → Paper clip / Extra page** | `Ctrl+Shift+K` clips a paper to the paragraph | Pin a collapsible mini-page or blank lined/grid/dot sheet beside a paragraph without pushing text. |
+| **Sticky → Scissors** | Drag on the page | Cut a rectangle or lasso from the page as a lossless picture. |
+| **Picture → Image** | Click, drag & drop or paste | Pin local images to the glass layer. |
+| **Picture → Sketch** | Click **Sketch** | Draw a diagram kept with the note. The count says how many the note has. |
+| **Picture → Label** | Click an image | Pin anatomical or diagram labels on an image. Hide them with **Page → Hide labels** to self-quiz. |
+| **Picture → Tracing sheet / Ruler and angle** | Select an image first | Draw multi-layer overlays (e.g. Muscles/Nerves/Vessels) over an image; set a real-world scale and measure distances/angles. |
+| **Picture → Compare images** | Click **Compare images** | Before/after slider between any 2 images already pinned to Glass. |
+| **Media** | Click, then pick | Record a lecture, a voice memo or a spoken sticky; add a Timeline, attach a recording, get its transcript. |
 | **Pen / Highlight / Eraser** | `P` / `H` / `E` | Draw or highlight directly over the page. One tool is on at a time. The shaded row above the tools says what the next stroke does. Pen and Highlighter each keep their own color and width, shown by the bar under the button. The Highlighter draws **Straight**; pick **Freehand** to mark any shape (`Shift` still draws straight). The Eraser takes a **Bite** or the **Whole stroke**. |
 | **Smart ink** | Row of the Pen, and of the Highlighter on Freehand | A circle can become a comment, an underline a highlight, a drawn arrow an arrow. **Ask first** (default) leaves the stroke as drawn and offers the change. **Automatic** changes it at once; its chip can keep the ink or undo. **Off** never changes a stroke. A line across words stays ink. |
 | **Read / To board / Merge** | Same row, once there is ink | **Read** turns the line you click into text, **To board** copies it to the note board, **Merge** puts the newest stroke into the page. |
-| **Image** | Image icon / drag & drop / paste | Pin local images to the glass layer. |
-| **Label (Tag)** | Tag icon → click image | Pin anatomical or diagram labels on an image. Hide them with **Hide labels** (eye icon) to self-quiz. |
 | **Sticker / Arrow** | Star / Arrow icon | Place stickers or draw two-way arrows between paragraphs and marks. One row above the tools sets the arrow just drawn or clicked, else the next one. `Delete` removes a clicked arrow. |
-| **Paper clip / Extra page** | Clip / Page icon | Pin a collapsible mini-page or blank lined/grid/dot sheet beside a paragraph without pushing text. |
-| **Scissors (Cutout)** | Scissors icon | Drag a rectangle or lasso to crop a lossless visual cutout from the page. |
-| **Tracing sheet / Ruler** | Pencil / Ruler icon | Draw multi-layer overlays (e.g. Muscles/Nerves/Vessels) over an image; set a real-world scale and measure distances/angles. |
-| **Compare images** | Columns icon | Before/after slider between any 2 images already pinned to Glass. |
-| **Grid / Glass tiles** | Grid / Gem icon | Snap marks to a grid, or show translucent Glass tiles over every block that move with Fold. |
-| **Ask here** | `Alt+?` or speech-bubble icon | Drop a comment bubble at the pointer and ask a connected local agent. |
-| **Ask (AI summary)** | **Ask** | Connected agent summarizes the selection into an AI card beside it. Nothing selected: confirm, then a whole-note summary pins at the top. Over ~24 KB only the start goes; the card title says so. One Undo removes it. No agent: opens Tutor setup. |
-| **Time scrub** | History icon | Replay how your Glass annotations grew over time. |
 | **Card** | **Card** button | Create a margin **Glass card** (see §7). |
 | **Exam** | **Exam** button | Self-quiz all Glass cards, bubbles, and labels (`Space` reveal, `1–4` preview grade). |
+| **Ask → Ask AI** | **Ask** | Connected agent summarizes the selection into an AI card beside it. Nothing selected: confirm, then a whole-note summary pins at the top. Over ~24 KB only the start goes; the card title says so. One Undo removes it. No agent: opens Tutor setup. |
+| **Ask → Ask here** | `Alt+?` | Drop a comment bubble at the pointer and ask a connected local agent. |
+| **Ask → Study it up / Find videos and pictures online** | Click, then review | Draft questions, highlights and gaps from the note offline, or search online after you say yes. |
+| **Page → Grid / Glass tiles / Hide labels** | Switches; the list stays open | Snap marks to a grid of 8, 16 or 24, show translucent tiles over every block, or hide picture labels. They work with every tool and never change the tool in hand. |
+| **Page → Move tiles / Gather floating blocks** | Shown while tiles are on, or a block floats | Drag, size, turn and fuse the tiles, or send every floating block home. |
+| **Page → Time scrub** | Click **Time scrub** | Replay how your Glass annotations grew over time. |
 | **Undo / Redo / Trash** | Tray right side | Undo/redo Glass edits or restore deleted Glass marks from Trash. |
 
 ---
@@ -271,6 +280,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 | `X` (outside text) | Toggle Explode view |
 | `Alt+Enter` | Open Selection actions menu |
 | `N` / `P` / `H` / `E` (in Glass) | Sticky / Pen / Highlighter / Eraser |
+| `Ctrl+Shift+K` (in Glass) | Paper clip on the paragraph |
 | `Alt+?` (in Glass) | Ask bubble at pointer |
 | `Space` / `1–4` (in Review / Exam) | Reveal answer / Grade (Again, Hard, Good, Easy) |
 | `F8` / `F9` | Focus mode / Typewriter mode |

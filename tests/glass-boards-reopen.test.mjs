@@ -121,6 +121,7 @@ test("a board made earlier is offered again when its note is reopened", async t 
 
   const view = await openNote(store, [heading, dose, last]);
   t.after(() => view.close());
+  await view.click('[data-glass-more="picture"]');
   assert.equal(view.find("[data-glass-board] .glass-tray-count")?.textContent, "1", "the pencil case counts the stored board");
   await view.click("[data-glass-board]");
   const offered = [...view.body.querySelectorAll("[data-board-open]")].map(button => [button.getAttribute("data-board-open"), button.textContent]);

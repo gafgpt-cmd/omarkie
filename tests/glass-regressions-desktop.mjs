@@ -15,6 +15,7 @@ import { decode } from "@toon-format/toon";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { lockDirectory, unlockDirectory } from "./readonly-dir.mjs";
 import { closeView, openView } from "./shell-views.mjs";
+import { findTool, useTool } from "./glass-tray.mjs";
 
 // Real-app regressions for Glass fixes that node tests could not reach: element halo on tables,
 // portrait light copies, sticker turns, stored boards, the Glass switch of a vault whose store
@@ -298,8 +299,8 @@ try {
     const enableBoards = page.getByRole("checkbox", { name: "Enable boards (Excalidraw)", exact: true });
     if (await enableBoards.count()) await enableBoards.check();
     await page.getByRole("button", { name: "Close Preferences", exact: true }).click();
-    await expect(page.locator("[data-glass-board]")).toHaveCount(1);
-    await page.locator("[data-glass-board]").click();
+    await expect(await findTool(page, "[data-glass-board]")).toBeVisible();
+    await useTool(page, "[data-glass-board]");
     const backdrop = page.locator(".board-backdrop");
     await expect(backdrop).toBeVisible();
     await expect(page.locator(".excalidraw__canvas.interactive").first()).toBeVisible({ timeout: 120_000 });
@@ -329,7 +330,7 @@ try {
     const pictures = async () => (await readdir(boardDir).catch(() => [])).filter(name => name.endsWith(".excalidraw.svg"));
     // Sketch opens the board at once when the note has none, else its picker.
     const open = async () => {
-      await page.locator("[data-glass-board]").click();
+      await useTool(page, "[data-glass-board]");
       const picker = page.locator("[data-board-open]").first();
       await expect(canvas.or(picker)).toBeVisible({ timeout: 120_000 });
       if (await picker.isVisible()) await picker.click();

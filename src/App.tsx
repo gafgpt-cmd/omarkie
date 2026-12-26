@@ -1627,8 +1627,8 @@ export default function App() {
           "copy-markdown", "paste-plain", "find", "find-next", "find-previous", "image", "source", "glass"].includes(action) ||
         (action === "undo" && !!document.querySelector(".explode-view"))
       )) return;
-      // With Glass on the page is read-only, so outside a text field Ctrl+Z belongs to the glass, wherever focus sits.
-      if ((action === "undo" || action === "redo") && event.target instanceof Element && (event.target.closest(".glass-layer, [data-glass-tray]") ||
+      // With Glass on the page is read-only, so outside a text field Ctrl+Z and the Paper clip key, which is also Code block's, belong to the glass, wherever focus sits.
+      if ((action === "undo" || action === "redo" || (action === "code" && event.shiftKey && event.key.toLowerCase() === "k")) && event.target instanceof Element && (event.target.closest(".glass-layer, [data-glass-tray], [data-glass-tool-list]") ||
         (document.querySelector('.glass-layer[data-glass="on"]') && !document.querySelector(".fold-view") &&
           !event.target.closest('input, textarea, [contenteditable="true"], .cm-content')))) return;
       if (window.desktop?.windowAction && ["new", "newWindow", "newTab", "open", "save", "saveAs", "close-window"].includes(action || "")) return;
@@ -1872,7 +1872,7 @@ export default function App() {
                 if (/^(?:https?:|mailto:)/i.test(url)) void host.openLink(url).catch(error => session.setMessage(error.message));
                 else void followReference(active, url).catch(error => session.setMessage(error.message));
               }}
-              boardRequest={boardRequest} looseMedia={preferences.looseMediaButtons === true} remoteMedia={preferences.remoteImages === true}
+              boardRequest={boardRequest} remoteMedia={preferences.remoteImages === true}
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}

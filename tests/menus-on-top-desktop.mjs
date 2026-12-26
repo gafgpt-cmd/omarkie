@@ -5,6 +5,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 if (process.platform !== "linux") process.exit(0);
 // Menus opened under Explode, the Glass tray and the boards: every item of every menu has to be the thing under the pointer.
@@ -79,7 +80,7 @@ try {
   };
   // A sketch is a board of its own: the same menus on top, and Undo and Redo work on the drawing.
   await word("draw").click();
-  await page.locator("[data-glass-board]").click();
+  await useTool(page, "[data-glass-board]");
   const sketch = page.locator(".board-shell"), paper = sketch.locator(".excalidraw__canvas.interactive").first();
   await expect(paper).toBeVisible({ timeout: 30_000 });
   const undo = sketch.getByTestId("button-undo"), redo = sketch.getByTestId("button-redo");

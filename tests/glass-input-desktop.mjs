@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 // G12/G18 input and layout: the wheel keeps scrolling while a pen is in hand, an open dialog owns
 // the keyboard, and the bottom panels never sit on top of the pencil case when it wraps.
@@ -70,7 +71,7 @@ try {
 
   // 2. A dialog owns the keyboard: no mark may be made behind it.
   await page.locator('[data-glass-tool="select"]').click();
-  await page.locator("[data-glass-compare]").click();
+  await useTool(page, "[data-glass-compare]");
   await expect(page.locator("[data-compare-dialog]")).toBeVisible();
   const notes = page.locator(".glass-note");
   await expect(notes).toHaveCount(0);
@@ -84,7 +85,7 @@ try {
   // 3. At 660 px the pencil case wraps to two rows; the notice must clear it instead of covering it.
   await resize(app, page, 660);
   await page.waitForTimeout(300);
-  await page.locator("[data-glass-scrub-open]").click();
+  await useTool(page, "[data-glass-scrub-open]");
   await expect(page.locator(".glass-notice")).toBeVisible();
   await page.waitForTimeout(150);
   const geometry = await page.evaluate(() => {

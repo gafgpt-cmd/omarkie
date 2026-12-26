@@ -7,6 +7,7 @@ import { command, emitRegression, estudioServer, fixtureTime, glass, launchBench
 import { appReady } from "./app-readiness.mjs";
 import visualRuntime from "./visual-runtime.json" with { type: "json" };
 import { closeView, openLayerMore, openView } from "./shell-views.mjs";
+import { toolSelector, useTool } from "./glass-tray.mjs";
 
 const exact = name => ({ name, exact: true });
 // Stability check: a pixel-compared journey runs twice, each from a fresh launch, and launchBench fails any view of the
@@ -22,13 +23,7 @@ const nameCard = async (page, title) => {
   await name.press("Enter");
 };
 const escape = async (page, selector) => { await page.keyboard.press("Escape"); await expect(page.locator(selector)).toHaveCount(0); };
-// OM-161: record, attach and Timeline tools sit in the Media menu under their old tool ids.
-const MEDIA = new Set(["voice", "memo", "lecture", "timeline"]);
-const pickTool = async (page, tool) => {
-  if (!MEDIA.has(tool)) return page.locator(`[data-glass-tool="${tool}"]`).click();
-  await page.locator("[data-glass-media]").click();
-  await page.locator(`[data-glass-media-menu] [data-glass-tool="${tool}"]`).click();
-};
+const pickTool = (page, tool) => useTool(page, toolSelector(tool));
 test("shell", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "shell");
   try {
@@ -147,17 +142,18 @@ test("glass", async ({}, info) => twice(info, async () => {
     await capture("restored");
     for (const [tool, view, palette] of [["ink", "pen", "[data-ink-palette]"], ["highlighter", "highlighter", "[data-ink-palette]"],
       ["eraser", "eraser", "[data-ink-palette]"], ["sticker", "sticker", '[data-glass-palette="sticker"]'],
-      ["arrow", "arrow", '[data-glass-palette="arrow"]'], ["grid", "grid", '[data-glass-palette="grid"]'],
+      ["arrow", "arrow", '[data-glass-palette="arrow"]'], ["grid", "grid", "[data-glass-page-menu]"],
       ["extra-page", "extra-page", '[data-glass-palette="extra-page"]'], ["cutout", "cutout", '[data-glass-palette="cutout"]'],
       ["trace", "trace", '[data-glass-palette="trace"]'], ["measure", "measure", '[data-glass-palette="measure"]'],
       ["voice", "voice", '[data-voice-palette="voice"]'], ["memo", "memo", '[data-voice-palette="memo"]'],
       ["lecture", "lecture", '[data-voice-palette="lecture"]']]) {
-      if (tool === "grid") await page.locator("[data-glass-grid]").click(); else await pickTool(page, tool);
+      if (tool === "grid") await page.locator("[data-glass-page]").click(); else await pickTool(page, tool);
       await expect(page.locator(palette)).toBeVisible();
       await capture(view);
+      if (tool === "grid") await escape(page, palette);
       await page.locator('[data-glass-tool="select"]').click();
     }
-    await page.locator("[data-glass-compare]").click();
+    await useTool(page, "[data-glass-compare]");
     await expect(page.getByRole("dialog")).toBeVisible();
     await capture("compare-dialog");
     await page.keyboard.press("Escape");
@@ -181,7 +177,7 @@ test("glass", async ({}, info) => twice(info, async () => {
     await capture("clip-open");
     await clip.locator("[data-clip-fold]").click();
     await capture("clip-folded");
-    await page.locator("[data-glass-ask-here]").click();
+    await useTool(page, "[data-glass-ask-here]");
     await expect(page.locator("[data-bubble-panel]")).toBeVisible();
     await capture("ask-bubble");
     await page.keyboard.press("Escape");
@@ -189,7 +185,7 @@ test("glass", async ({}, info) => twice(info, async () => {
     await expect(page.locator("[data-exam-panel]")).toBeVisible();
     await capture("exam");
     await escape(page, "[data-exam-panel]");
-    await page.locator("[data-glass-scrub-open]").click();
+    await useTool(page, "[data-glass-scrub-open]");
     await expect(page.locator('[data-glass-scrub][role="dialog"]')).toBeVisible();
     await page.locator("[data-glass-scrub-range]").press("Home");
     await capture("time-scrub");
@@ -725,7 +721,7 @@ test("media", async ({}, info) => twice(info, async () => {
     for (let index = 0; index < 8; index++) await sheet.locator("[data-sheet-opacity]").press("ArrowRight");
     await capture("sheet-opacity");
     await frame.locator("[data-glass-sheets-toggle]").click();
-    await page.locator('[data-glass-tool="label"]').click();
+    await useTool(page, '[data-glass-tool="label"]');
     const bodyBox = await body.boundingBox();
     await page.mouse.click(bodyBox.x + 80, bodyBox.y + 35);
     const input = page.locator("[data-label-input]");
@@ -735,14 +731,14 @@ test("media", async ({}, info) => twice(info, async () => {
     const label = page.locator("[data-label]");
     await expect(label.locator(".glass-label-name")).toHaveText("Upper gate");
     await capture("label-visible");
-    await page.locator("[data-labels-hide]").click();
+    await useTool(page, "[data-labels-hide]");
     await expect(label).toHaveAttribute("data-hidden", "true");
     await capture("label-hidden");
     await label.locator("[data-label-pin]").click();
     await expect(label.locator(".glass-label-name")).toBeVisible();
     await capture("label-revealed");
-    await page.locator("[data-labels-hide]").click();
-    await page.locator('[data-glass-tool="measure"]').click();
+    await useTool(page, "[data-labels-hide]");
+    await useTool(page, '[data-glass-tool="measure"]');
     await page.locator('[data-measure-mode="scale"]').click();
     await draw(body, [0.15, 0.68], [0.6, 0.68]);
     await expect(page.locator("[data-scale-dialog]")).toBeVisible();
@@ -767,7 +763,7 @@ test("media", async ({}, info) => twice(info, async () => {
     await expect(page.locator(".glass-image")).toHaveCount(2);
     const second = page.locator('.glass-image:not([data-magnet="photo"])');
     const secondId = await second.getAttribute("data-magnet");
-    await page.locator("[data-glass-compare]").click();
+    await useTool(page, "[data-glass-compare]");
     await page.locator("[data-compare-left]").selectOption("photo");
     await page.locator("[data-compare-right]").selectOption(secondId);
     await capture("compare-dialog");
@@ -783,7 +779,7 @@ test("media", async ({}, info) => twice(info, async () => {
     await compare.locator("[data-compare-delete]").first().click();
     const paragraph = rich(page).locator("p").filter({ hasText: "Paragraph 4:" });
     await paragraph.scrollIntoViewIfNeeded();
-    await page.locator('[data-glass-tool="extra-page"]').click();
+    await useTool(page, '[data-glass-tool="extra-page"]');
     await page.locator('[data-page-paper="grid"]').click();
     await paragraph.click({ position: { x: 40, y: 10 }, force: true });
     const extra = page.locator(".glass-extra-page").first();
@@ -794,7 +790,7 @@ test("media", async ({}, info) => twice(info, async () => {
     await expect(extra.locator("[data-sheet-stroke]")).toHaveCount(1);
     await capture("extra-page-ink");
     await extra.locator("[data-extra-delete]").click();
-    await page.locator('[data-glass-tool="cutout"]').click();
+    await useTool(page, '[data-glass-tool="cutout"]');
     await draw(paragraph, [0.04, 0.05], [0.8, 0.9]);
     await expect(page.locator(".glass-cutout")).toHaveCount(1);
     await capture("cutout");
@@ -882,7 +878,7 @@ test("sketch", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "sketch");
   try {
     await glass(page, t);
-    await page.locator("[data-glass-board]").click();
+    await useTool(page, "[data-glass-board]");
     await expect(page.locator('[data-board-open="board"]')).toBeVisible();
     await capture("picker");
     await page.locator('[data-board-open="board"]').click();

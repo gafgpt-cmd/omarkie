@@ -37,7 +37,7 @@ const events = () => [
   { name: "Smart ink automatic", run: s => tools.smartWay(s, "auto"), set: ["smart", "auto"] },
 ];
 const atStart = { held: "select", row: "pen", penColour: "#24292f", penWidth: 2, highlighterColour: "#f5d547", highlighterWidth: 16, way: "straight", eraser: "bite", smart: "ask" };
-const buttons = ["select", "sticky", "card", "label", "read", "board", "sticker", "arrow", "grid", "clip", "extra-page", "cutout", "trace", "measure", "voice", "memo", "lecture", "tile", "pen", "highlighter", "eraser"];
+const buttons = ["select", "sticky", "card", "label", "read", "board", "sticker", "arrow", "clip", "extra-page", "cutout", "trace", "measure", "voice", "memo", "lecture", "tile", "pen", "highlighter", "eraser"];
 const drawing = ["pen", "highlighter", "eraser"];
 
 function afterPress(facts, event) {

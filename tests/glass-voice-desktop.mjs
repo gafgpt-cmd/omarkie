@@ -354,25 +354,24 @@ try {
   const tray = trayOf(barePage);
   await expect(tray).toBeVisible();
   const setup = "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.";
+  const media = tray.locator("[data-glass-media]"), menu = barePage.locator("[data-glass-media-menu]");
   for (const id of ["voice", "memo", "lecture"]) {
-    const button = tray.locator(`[data-glass-tool="${id}"]`);
-    await expect(button).toBeVisible();
-    await expect(button).toHaveAttribute("aria-disabled", "true");
-    await expect(button).toHaveAttribute("title", new RegExp(`: ${setup.replaceAll(".", "\\.")}$`));
-    const box = await button.boundingBox();
+    await media.click();
+    const row = menu.locator(`[data-glass-tool="${id}"]`);
+    await expect(row).toHaveAttribute("aria-disabled", "true");
+    await expect(row).toHaveAttribute("title", /Set up voice/);
+    const box = await row.boundingBox();
     await barePage.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(barePage.locator(".glass-notice")).toHaveText(setup);
-    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(barePage.locator(".glass-notice")).toContainText("Set up voice");
+    await expect(menu).toHaveCount(0);
+    await expect(media).not.toHaveAttribute("aria-pressed", "true");
   }
-  await tray.locator('[data-glass-tool="voice"]').focus();
+  await media.focus();
   await barePage.keyboard.press("Enter");
-  await expect(barePage.locator(".glass-notice")).toHaveText(setup);
-  await tray.locator("[data-glass-media]").click();
-  const menu = barePage.locator("[data-glass-media-menu]");
-  for (const id of ["voice", "memo", "lecture"]) {
-    await expect(menu.locator(`[data-glass-tool="${id}"]`)).toHaveAttribute("aria-disabled", "true");
-    await expect(menu.locator(`[data-glass-tool="${id}"]`)).toHaveAttribute("title", /Set up voice/);
-  }
+  await menu.locator('[data-glass-tool="voice"]').focus();
+  await barePage.keyboard.press("Enter");
+  await expect(barePage.locator(".glass-notice")).toContainText("Set up voice");
+  await media.click();
   await expect(menu.locator('[data-glass-tool="timeline"]')).not.toHaveAttribute("aria-disabled", "true");
   await expect(menu.locator("[data-voice-setup]")).toContainText("multilingual model");
   // Playwright refuses aria-disabled targets, so a real pointer press on the drawn item stands in for the person.

@@ -15,6 +15,7 @@ import { cardDefaults } from "../shared/glass-cards.mjs";
 import { labelDefaults } from "../shared/glass-labels.mjs";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 // stickyDefaults.textLimit lives in TypeScript.
@@ -119,7 +120,7 @@ try {
   await openGlass(page);
 
   await check("sticky note", async () => {
-    await page.locator('[data-glass-tool="sticky"]').click();
+    await useTool(page, '[data-glass-tool="sticky"]');
     const box = await rich.locator("p[data-cid]", { hasText: second }).boundingBox();
     await page.mouse.click(box.x + 60, box.y + 8);
     const field = page.locator(".glass-note textarea");
@@ -174,7 +175,7 @@ try {
   await expect(image.locator("[data-glass-image-source]")).toBeVisible({ timeout: 20_000 });
 
   await check("image label", async () => {
-    await page.locator('[data-glass-tool="label"]').click();
+    await useTool(page, '[data-glass-tool="label"]');
     const box = await image.locator("[data-glass-image-body]").boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     const input = page.locator("[data-label-input]");
@@ -191,14 +192,14 @@ try {
   });
 
   await check("tracing sheet label", async () => {
-    await page.locator('[data-glass-tool="trace"]').click();
+    await useTool(page, '[data-glass-tool="trace"]');
     const input = page.locator("[data-trace-label-text]");
     const long = "s".repeat(labelDefaults.textLimit + 5);
     await paste(input, long);
     await expect(input).toHaveValue(long);
     await expect(reason(page.locator('[data-glass-palette="trace"]'))).toBeVisible();
     await reload();
-    await page.locator('[data-glass-tool="trace"]').click();
+    await useTool(page, '[data-glass-tool="trace"]');
     await expect(input).toHaveValue(long);
   });
 

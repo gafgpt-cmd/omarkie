@@ -66,7 +66,7 @@
       "id": "glass-voice",
       "path": "docs/glass-voice.md",
       "origin": "repository/docs/glass-voice.md",
-      "sha256": "ec64ed9091ad540fcfd81c8ba7a3801b7fb89ab0504e17c70aa68441f4d188d2"
+      "sha256": "bd2d95e38edfcb91f82e165167a97b73bf0e89d47e7483c48918bb2240aba1b9"
     },
     {
       "id": "study-up-eval",
@@ -23170,7 +23170,7 @@
       "gaps": []
     },
     {
-      "id": "glass-voice-3c0356ac3d76b97d",
+      "id": "glass-voice-33ed860a96395e9d",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Engine without setup (OM-160)",
       "lines": [
@@ -23178,8 +23178,8 @@
         30
       ],
       "kind": "prose",
-      "text": "- No engine: tray buttons, Media menu items and the bubble microphone stay visible, disabled, with a setup hint.",
-      "sourceText": "- No engine: tray buttons, Media menu items and the bubble microphone stay visible, disabled, with a setup hint.",
+      "text": "- No engine: Media menu items and the bubble microphone stay visible, disabled, with a setup hint.",
+      "sourceText": "- No engine: Media menu items and the bubble microphone stay visible, disabled, with a setup hint.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -23193,7 +23193,7 @@
           "file": "tests/glass-voice-desktop.mjs",
           "case": "<module entry>",
           "evidence": "ASSERT-bc535a29618cad0c",
-          "scope": "No engine: tray buttons and the bubble mic visible but disabled; clicking shows the setup hint."
+          "scope": "No engine: Media menu items and the bubble mic visible but disabled; clicking shows the setup hint."
         }
       ],
       "gaps": []
@@ -23238,7 +23238,7 @@
       "gaps": []
     },
     {
-      "id": "glass-voice-3e961bf8febe818c",
+      "id": "glass-voice-cf70d66b85565b0a",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
@@ -23246,8 +23246,8 @@
         35
       ],
       "kind": "prose",
-      "text": "All record tools and Timeline sit in the pencil case **Media** menu (OM-161). Voice, Memo and Lecture also keep their own pencil-case buttons. Preferences > Voice and media > \"Separate media buttons in the pencil case\" adds a loose Timeline button.",
-      "sourceText": "All record tools and Timeline sit in the pencil case **Media** menu (OM-161). Voice, Memo and Lecture also keep their own pencil-case buttons. Preferences > Voice and media > \"Separate media buttons in the pencil case\" adds a loose Timeline button.",
+      "text": "All record tools and Timeline sit in the pencil case **Media** menu (OM-161), and only there.",
+      "sourceText": "All record tools and Timeline sit in the pencil case **Media** menu (OM-161), and only there.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -23261,7 +23261,7 @@
           "file": "tests/glass-media-attach-desktop.mjs",
           "case": "<module entry>",
           "evidence": "ASSERT-6d193b6d63accedc",
-          "scope": "The preference brings back the loose Timeline button beside Media."
+          "scope": "Timeline has no second button on the tool menu beside Media."
         }
       ],
       "gaps": []
@@ -37327,7 +37327,7 @@
         "assert.equal(hid.hidden, true)",
         "assert.equal(hid.count, 1)",
         "assert.equal(shown.hidden, false)",
-        "expect(page.locator(\"[data-labels-hide]\")).toHaveAttribute(\"aria-pressed\", \"true\")",
+        "expect(await findTool(page, \"[data-labels-hide]\")).toHaveAttribute(\"aria-checked\", \"true\")",
         "expect(label).toHaveAttribute(\"data-hidden\", \"true\")",
         "expect(label.locator(\".glass-label-name\")).toHaveCount(0)",
         "expect(label.locator(\".glass-label-name\")).toBeVisible()",
@@ -37620,7 +37620,7 @@
         "expect(label.locator(\".glass-label-name\")).toHaveCount(0)",
         "expect(exam.locator(\"[data-exam-answer]\")).toHaveText(\"Median nerve\")",
         "expect(page.locator(\"[data-exam-toggle]\")).toHaveAttribute(\"aria-pressed\", \"false\")",
-        "expect(page.locator(\"[data-labels-hide]\")).toHaveAttribute(\"aria-pressed\", \"true\")",
+        "expect(await findTool(page, \"[data-labels-hide]\")).toHaveAttribute(\"aria-checked\", \"true\")",
         "expect(page.locator(\"[data-label]\")).toHaveAttribute(\"data-hidden\", \"true\")",
         "assert.equal(examOn.exam, true)",
         "assert.equal(examOff.exam, false)",
@@ -37994,8 +37994,8 @@
       "case": "<module entry>",
       "assertions": [
         "expect(tray).toBeVisible()",
-        "expect(button).toHaveAttribute(\"aria-disabled\", \"true\")",
-        "expect(barePage.locator(\".glass-notice\")).toHaveText(setup)",
+        "expect(row).toHaveAttribute(\"aria-disabled\", \"true\")",
+        "expect(barePage.locator(\".glass-notice\")).toContainText(\"Set up voice\")",
         "expect(barePage.locator(\".element-halo-pill\")).toBeVisible()",
         "expect(barePage.locator(\".glass-bubble\")).toBeVisible()",
         "expect(bareMic).toHaveAttribute(\"aria-disabled\", \"true\")",
@@ -39940,8 +39940,8 @@
       "file": "tests/glass-voice-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "expect(menu.locator(`[data-glass-tool=\"${id}\"]`)).toHaveAttribute(\"aria-disabled\", \"true\")",
-        "expect(menu.locator(`[data-glass-tool=\"${id}\"]`)).toHaveAttribute(\"title\", /Set up voice/)"
+        "expect(row).toHaveAttribute(\"aria-disabled\", \"true\")",
+        "expect(row).toHaveAttribute(\"title\", /Set up voice/)"
       ]
     },
     {
@@ -39966,8 +39966,7 @@
       "file": "tests/glass-media-attach-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "expect(page.locator('[data-glass-tool=\"timeline\"]')).toHaveCount(0)",
-        "expect(page.locator('[data-glass-tool=\"timeline\"]')).toBeVisible()"
+        "expect(page.locator('.glass-tray [data-glass-tool=\"timeline\"]')).toHaveCount(0)"
       ]
     },
     {

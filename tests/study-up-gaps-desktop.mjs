@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { findTool } from "./glass-tray.mjs";
 
 // L5: a run on a note with an undefined term lists it under What is missing; one click adds a draft definition card;
 // the note board gets key cards with arrows, in the same Undo step as the drafts.
@@ -38,7 +39,6 @@ page.on("pageerror", error => errors.push(error.message));
 const rich = page.locator(".document-editor:not([hidden]) .rich-document");
 const glass = (request) => page.evaluate(request => window.desktop.glass({ note: "sepsis.md", ...request }), request);
 const drafts = async () => (await glass({ action: "list" })).value.magnets.filter(magnet => !magnet.deleted && magnet.fields?.proposed);
-const button = page.locator("[data-glass-study-up]");
 
 try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
@@ -54,14 +54,15 @@ try {
     if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
-  await expect(button).toHaveAttribute("title", /works offline/);
-  await expect(button).toHaveAttribute("aria-label", "Study it up");
+  const row = await findTool(page, "[data-glass-study-up]");
+  await expect(row).toHaveAttribute("title", /works offline/);
+  await expect(row).toHaveAccessibleName("Study it up");
 
   const board = async () => JSON.parse((await page.evaluate(() => window.desktop.canvas({ action: "pair", note: "sepsis.md" }))).value?.text ?? "{}");
   const ours = async () => { const canvas = await board(); return { cards: (canvas.nodes ?? []).filter(node => node.id.startsWith("su-")), edges: canvas.edges ?? [] }; };
   const gapRow = page.locator('[data-layer-row="gaps"] [data-gap="qSOFA"]'), fix = page.locator('[data-gap-fix="qSOFA"]');
 
-  await button.click();
+  await row.click();
   await expect(page.getByText(/Study it up added \d+ drafts/)).toBeVisible({ timeout: 15_000 });
   await expect(gapRow).toBeVisible();
   await expect(fix).toHaveAttribute("title", /Undo removes it/);

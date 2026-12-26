@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { findTool } from "./glass-tray.mjs";
 
 // L6: the globe shows the search words first; Cancel sends nothing; Search adds credited video and picture drafts;
 // one Undo removes them all and the note never changes.
@@ -67,11 +68,12 @@ try {
 
   const globe = page.locator("[data-glass-study-find]"), dialog = page.locator("[data-study-find]");
   const queries = dialog.locator("[data-study-find-queries] li"), go = page.locator("[data-study-find-go]"), cancel = page.locator("[data-study-find-cancel]");
-  await expect(globe).toHaveAttribute("aria-label", "Find videos and pictures online");
-  await expect(globe).toHaveAttribute("title", /nothing leaves this computer until you say yes/);
+  const row = await findTool(page, "[data-glass-study-find]");
+  await expect(row).toHaveAccessibleName("Find videos and pictures online");
+  await expect(row).toHaveAttribute("title", /nothing leaves this computer until you say yes/);
 
   // Pointer: the globe shows only the search words; Cancel sends nothing and adds nothing.
-  await globe.click();
+  await row.click();
   await expect(dialog).toBeVisible({ timeout: 15_000 });
   await expect(queries).toHaveText(["Sepsis Recognition", "Sepsis Treatment"]);
   await expect(go).toHaveAttribute("title", /One Undo removes them/);

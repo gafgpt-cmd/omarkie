@@ -11,6 +11,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-exam-"));
@@ -76,7 +77,7 @@ async function openGlass(page) {
   try {
     await resize(app, page, 1440);
     await openGlass(page);
-    await page.locator("button[data-glass-tiles]").click();
+    await useTool(page, "[data-glass-tiles]");
     await expect(page.locator(".glass-tile").first()).toBeVisible();
     await page.locator("[data-exam-toggle]").click();
     await expect(page.locator(".glass-tile"), "exam mode drops the sheet of ice over every block").toHaveCount(0);

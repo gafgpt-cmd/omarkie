@@ -330,6 +330,7 @@ test("New keyboard stickies cascade by sixteen pixels and palette labels start e
   const second = stickies.find(mark => mark.id !== first.id);
   assert.equal(second.fields.x - first.fields.x, 16);
   assert.equal(second.fields.y - first.fields.y, 16);
+  await view.click('[data-glass-more="picture"]');
   await view.click('[data-glass-tool="trace"]');
   const input = view.find("[data-trace-label-text]");
   assert.equal(input.value, "");

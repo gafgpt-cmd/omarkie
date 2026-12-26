@@ -7,6 +7,7 @@ import { expect as playwrightExpect } from "playwright/test";
 import { ceiling } from "./app-readiness.mjs";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { pickGrid, useTool } from "./glass-tray.mjs";
 
 // A mark shows its result only once its file is synced, so these waits follow the disk; the ceiling ends a wait whose result never comes.
 const expect = playwrightExpect.configure({ timeout: ceiling });
@@ -224,19 +225,17 @@ try {
     await hold("ink");
     await page.locator("[data-glass-send-ink]").click();
     await says("board", "To board copies the line you click to the board.");
-    await page.locator('.glass-tray [data-glass-grid]').click();
-    await page.locator('[data-grid-size="24"]').click();
+    await pickGrid(page, "24");
     await hold("ink");
     await says("ink", "Pen draws a thick blue line. Smart ink asks before changing it. On for the page: Grid.");
     // The row and the tool in hand share one shade.
     const shade = locator => locator.evaluate(node => getComputedStyle(node).backgroundColor);
     assert.equal(await shade(button("ink")), await shade(row()));
-    await page.locator('.glass-tray [data-glass-grid]').click();
-    await page.locator('[data-grid-size="off"]').click();
+    await pickGrid(page, "off");
   });
 
   await check("page-pen: an extra page's pen goes off when the Highlighter is picked, the highlight shows, and the pen keeps its width", async () => {
-    await button("extra-page").click();
+    await useTool(page, '[data-glass-tool="extra-page"]');
     const spot = await lineBox("Golf");
     await page.mouse.click(spot.x + 40, spot.y + 8);
     const sheet = page.locator(".glass-extra-page"), pen = sheet.locator("[data-sheet-ink-toggle]");

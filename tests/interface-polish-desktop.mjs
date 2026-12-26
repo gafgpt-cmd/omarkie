@@ -5,6 +5,7 @@ import { expect } from "playwright/test";
 import { launch, learning, openFold, rich, theme } from "./fold-desktop.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 import { openView } from "./shell-views.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 // The small promises of the interface: one thin scroll bar, see-through toolbars, a second press or Escape that undoes
 // the first, and controls that leave the reader where they were. Parts run alone: node tests/interface-polish-desktop.mjs [part].
@@ -102,7 +103,7 @@ const parts = {
     const pane = await box(page.locator(".document-editor:not([hidden])"));
     await expect.poll(async () => { const { left, right } = await box(tray); return left >= pane.left && right <= pane.right; }).toBe(true);
     await shot(page, "tray");
-    await page.locator("[data-glass-board]").click();
+    await useTool(page, "[data-glass-board]");
     const board = page.locator(".board-shell"), canvas = board.locator(".excalidraw__canvas.interactive").first();
     await expect(canvas).toBeVisible();
     // Escape first puts a picked tool down, then leaves the board.

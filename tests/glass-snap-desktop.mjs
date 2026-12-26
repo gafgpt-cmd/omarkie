@@ -16,6 +16,7 @@ import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork }
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 import { closeView } from "./shell-views.mjs";
+import { pickGrid } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-snap-"));
@@ -170,11 +171,6 @@ const guideOf = async (page, axis) => {
     top: await node.evaluate(node => Number.parseFloat(node.style.top)), label: await node.getAttribute("data-label") };
 };
 const saved = page => expect(tray(page).locator("[data-glass-saved]")).toHaveText("Saved", { timeout: 15_000 });
-async function openGrid(page) {
-  const toggle = tray(page).locator("[data-glass-grid]");
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await expect(page.locator('[data-glass-palette="grid"]')).toBeVisible();
-}
 
 const firstRun = await launchApp();
 let { app, page, errors } = firstRun;
@@ -187,16 +183,13 @@ try {
   await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
 
   // Grid: toggle in the pencil case, three sizes, off, visible paper grid.
-  await openGrid(page);
-  const gridPalette = page.locator('[data-glass-palette="grid"]');
-  await expect(gridPalette).toBeVisible();
-  await gridPalette.locator('[data-grid-size="16"]').click();
+  await pickGrid(page, "16");
   await expect(glassOf(page)).toHaveAttribute("data-grid", "16");
   await expect(page.locator(".glass-grid")).toHaveAttribute("data-glass-grid", "16");
-  await gridPalette.locator('[data-grid-size="off"]').click();
+  await pickGrid(page, "off");
   await expect(glassOf(page)).toHaveAttribute("data-grid", "off");
   await expect(page.locator(".glass-grid")).toHaveCount(0);
-  await gridPalette.locator('[data-grid-size="8"]').click();
+  await pickGrid(page, "8");
   await expect(glassOf(page)).toHaveAttribute("data-grid", "8");
   await page.keyboard.press("Escape");
 
@@ -311,8 +304,7 @@ try {
   // Off every grid, clear of the column-gap guide, and far enough from the page edge that the edge does not hold the note back.
   const odd = 19;
   await page.keyboard.press("Escape");
-  await openGrid(page);
-  await gridPalette.locator('[data-grid-size="off"]').click();
+  await pickGrid(page, "off");
   const freeStart = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", "m-note-b"));
   const freeBox = await noteB.boundingBox();
   const freeWanted = freeStart.x + Math.round(desk.right + odd - freeBox.x);
@@ -321,7 +313,7 @@ try {
   await saved(page);
   const free = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", "m-note-b"));
   assert.ok(near(free.x, freeWanted, 1), `grid off keeps the hand's odd offset (${free.x} vs ${freeWanted})`);
-  await gridPalette.locator('[data-grid-size="16"]').click();
+  await pickGrid(page, "16");
   await expect(glassOf(page)).toHaveAttribute("data-grid", "16");
   // Under five pixels is a click, not a drag: go far enough that the grid has to answer.
   await dragTo(page, noteB, (await noteB.boundingBox()).x - 11, (await noteB.boundingBox()).y);
@@ -329,7 +321,7 @@ try {
   await saved(page);
   fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", "m-note-b"));
   assert.ok(onGrid(await frameX(noteB), 16), `grid 16 puts the note on a paper line (${await frameX(noteB)})`);
-  await gridPalette.locator('[data-grid-size="8"]').click();
+  await pickGrid(page, "8");
   await page.keyboard.press("Escape");
   await expect(glassOf(page)).toHaveAttribute("data-grid", "8");
 

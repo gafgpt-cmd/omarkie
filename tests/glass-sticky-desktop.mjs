@@ -15,6 +15,7 @@ import sharp from "sharp";
 import { createTranslator } from "../shared/i18n.mjs";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 import { closeView, openView } from "./shell-views.mjs";
+import { useTool } from "./glass-tray.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-sticky-"));
@@ -182,7 +183,7 @@ try {
   const plainBest = Math.min(...plain);
 
   await expect(caseTray.locator('[data-glass-tool="select"]')).toHaveAttribute("aria-pressed", "true");
-  await caseTray.locator('[data-glass-tool="sticky"]').click();
+  await useTool(page, '[data-glass-tool="sticky"]');
   await expect(caseTray.locator('[data-glass-tool="sticky"]')).toHaveAttribute("aria-pressed", "true");
 
   // Create by clicking the glass, then type straight into the note.

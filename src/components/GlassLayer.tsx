@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowUpRight, AudioLines, BookOpenCheck, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, Magnet, MessageCircle, MessageSquarePlus, Mic, MonitorUp, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Video } from "lucide-react";
+import { AppWindow, ArrowUpRight, AudioLines, BookOpenCheck, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, Layers as SheetsIcon, LayoutDashboard, LayoutGrid, ListVideo, Magnet, MessageCircle, MessageSquarePlus, Mic, MonitorUp, MousePointer2, Move, Paperclip, PenLine, Redo2, Ruler, ScanEye, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Video } from "lucide-react";
 import { labelDefaults, magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import { youtubeId } from "../../shared/youtube.mjs";
@@ -99,7 +99,9 @@ import {
   type VoiceInfo,
 } from "../voice/voice-client";
 import { voiceSetupHint } from "../voice/voice-setup";
-import { GlassMediaButton, type MediaItem } from "./GlassMediaMenu";
+import { GlassFamilyButton, GlassListButton, GlassMediaButton, type ToolItem } from "./GlassMediaMenu";
+import { keepLastUsed, lastUsedFrom, pageDot, pickedButton, shownTool, type Family } from "../glass/tool-menu";
+import { shortcutLabel } from "../commands";
 import { setRecordingClock } from "../glass/recording-clock";
 import { encodeVoiceWav, lectureDefaults, timestampLabel, voiceDefaults, voiceKeyMatches, type Utterance } from "../../shared/voice.mjs";
 import GlassSwapPanel from "./GlassSwapPanel";
@@ -227,6 +229,7 @@ const mediaSource = (media: HTMLElement) => isEmbed(media)
   ? media.dataset.remoteEmbed ?? media.getAttribute("src") ?? undefined
   : (media as HTMLMediaElement).currentSrc || (media as HTMLMediaElement).src || media.querySelector("source")?.src;
 const glassGridKey = "omarkie-glass-grid";
+const glassFamiliesKey = "omarkie-glass-families";
 const glassMagicKey = "omarkie-glass-magic";
 const pagePenSize = inkDefaults("pen").size;
 const lensRadius = 120;
@@ -235,6 +238,9 @@ function readGlassGrid(): GlassGrid {
   const off: GlassGrid = { on: false, size: snapDefaults.grid };
   try { return snapSetting(JSON.parse(localStorage.getItem(glassGridKey) ?? "null") ?? off); } catch { return off; }
 }
+const readLastUsed = () => {
+  try { return lastUsedFrom(JSON.parse(localStorage.getItem(glassFamiliesKey) ?? "null")); } catch { return lastUsedFrom(null); }
+};
 function savedInkTools(): InkTools {
   try { return startInkTools(localStorage.getItem(glassMagicKey)); } catch { return startInkTools(); }
 }
@@ -425,11 +431,13 @@ function MergeDiff({ rows, stamp }: { rows: MergeRow[]; stamp: string }) {
   </pre>;
 }
 
-const focusTray = () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]')?.focus();
+// The tool in hand, never a switch such as Exam that is only on.
+const heldButton = () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]:not([data-exam-toggle])');
+const focusTray = () => heldButton()?.focus();
 
-export default function GlassLayer({ documentId, editor, root, nodes, groups, note, vault, saved: documentSaved, live, setupAi, reloadNote, boardRequest, looseMedia, remoteMedia = false, view = false }: {
+export default function GlassLayer({ documentId, editor, root, nodes, groups, note, vault, saved: documentSaved, live, setupAi, reloadNote, boardRequest, remoteMedia = false, view = false }: {
   documentId?: string; editor(): EditorHandle | undefined; root: HTMLElement; nodes: ReadingContext["nodes"]; groups: StudyOverlay[]; note?: string; vault: string | null; saved: boolean;
-  live?: LiveTutor; setupAi?(): void; reloadNote?(): void | Promise<unknown>; boardRequest?: { note: string; magnet: string; at: number }; looseMedia?: boolean; remoteMedia?: boolean;
+  live?: LiveTutor; setupAi?(): void; reloadNote?(): void | Promise<unknown>; boardRequest?: { note: string; magnet: string; at: number }; remoteMedia?: boolean;
   // Draw is off and the Layers list is open: the marks show and their eyes work, with no pens and no keys.
   view?: boolean;
 }) {
@@ -562,8 +570,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   };
   const nearestAt = (point: { x: number; y: number }) => nearestBlock(blocks.current, point, block => tileShift.current.get(block.line));
   const [voice, setVoice] = useState<Pick<VoiceInfo, "configured" | "valid" | "key" | "language" | "notes">>({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto", notes: [] });
-  const voiceSetup = t("Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model."),
-    ocrSetup = t("Reading ink needs a text recognition program, and none is set up on this computer.");
+  const ocrSetup = t("Reading ink needs a text recognition program, and none is set up on this computer.");
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
   const voiceStarting = useRef(false);
@@ -646,6 +653,11 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const lensOnRef = useRef(false);
   useLayoutEffect(() => { lensOnRef.current = lensOn; }, [lensOn]);
   const guidesEl = useRef<HTMLDivElement>(null);
+  const [lastUsed, setLastUsed] = useState(readLastUsed);
+  const usedNow = keepLastUsed(lastUsed, tool);
+  if (usedNow !== lastUsed) setLastUsed(usedNow);
+  const usedTool = useCallback((id: string) => setLastUsed(last => keepLastUsed(last, id)), []);
+  useEffect(() => { try { localStorage.setItem(glassFamiliesKey, JSON.stringify(lastUsed)); } catch { /* storage unavailable */ } }, [lastUsed]);
   const gridRef = useRef(grid);
   useLayoutEffect(() => { gridRef.current = grid; }, [grid]);
   const snapCache = useRef<{ id: string; context: SnapContext } | undefined>(undefined);
@@ -726,8 +738,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (!mounted.current) performance.mark("omarkie:glass-open-extracted");
     performance.mark("omarkie:glass-extracted");
     index.current = indexBlocks(blocks.current);
-    performance.mark("omarkie:glass-indexed");
-    const indexedAt = performance.now();
+    const indexedAt = performance.mark("omarkie:glass-indexed").startTime;
     const byLine = new Map(blocks.current.map(block => [block.line, block]));
     const frame = surface.getBoundingClientRect();
     const places: Record<string, GlassPlacement> = {};
@@ -821,8 +832,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         }
       }
     }
-    performance.mark("omarkie:glass-placed");
-    const placedAt = performance.now();
+    const placedAt = performance.mark("omarkie:glass-placed").startTime;
     // A lifted mark has no landmarks and keeps the spot it stood on; it is a paper object, not a stray.
     const freeAt = (id: string, x: number, y: number, w: number, h: number) => {
       places[id] = { status: "resolved", x: rtl ? frame.width - w - x : x, y, width: w, height: h };
@@ -1076,7 +1086,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const standard = (glassLayerNames as Record<string, string>)[id];
     const name = stack.find(entry => entry.id === id)?.name;
     setNotice(t("{{layer}} layer shown again.", { layer: standard && (!name || name === standard) ? t(standard) : name ?? id }));
-  }, [glassCall, scope]);
+  }, [glassCall, scope, setNotice]);
 
   // One write at a time, in the order the hand made them: a fresh note must exist before its text lands.
   const pendingWrites = useRef(0);
@@ -1540,7 +1550,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const fields = cardFieldsOf(card);
     if (card.answer) { fields.answer = card.answer; fields.answerAt = card.answerAt; }
     return send({ action: "add", magnet: card.id, fields, historyGroup });
-  }, [cardRefusal, send]);
+  }, [cardRefusal, send, setNotice]);
 
   // One card unfolds at a time: a popup must not bury its neighbours under a stack of panels.
   const toggleCard = useCallback((id: string) => {
@@ -2363,7 +2373,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   const addTimeline = async (input: Omit<TimelineMark, "id" | "kind" | "anchor" | "x" | "y" | "w" | "h">, block: GlassBlock) => {
     if (lockedLayer("timeline")) { setNotice("Media layer is locked."); return; }
-    const id = `tl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const id = newVisualId("tl");
     const timeline: TimelineMark = { ...input, id, kind: "timeline", anchor: anchorOf(block), x: 32, y: 32, w: 380, h: 320 };
     setTimelines(current => [...current, timeline]);
     setSelected(id);
@@ -3085,12 +3095,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (!note || !host.canvas) return;
     void sendToBoard(vault, note, elementCard({ ...element, file: note, line: element.line ?? 1 }, t(label)))
       .then(ids => { setNotice(""); setBoardSent(ids); }, (failure: Error) => setNotice(failure.message));
-  }, [note, vault]);
+  }, [note, setNotice, vault]);
   const undoSend = useCallback(() => {
     if (!note || !boardSent) return;
     setBoardSent(undefined);
     void unsendFromBoard(note, boardSent).then(() => setNotice("Took the card off the board."), (failure: Error) => setNotice(failure.message));
-  }, [boardSent, note]);
+  }, [boardSent, note, setNotice]);
   useOneStep("send-glass", boardSent, undoSend);
   const boardLine = (anchor?: GlassAnchor) => anchor && (matchIndexed(index.current, anchor) ?? anchor.landmarks.find(landmark => landmark.kind === "block")?.line);
   const sendMark = useCallback((id: string) => {
@@ -3361,11 +3371,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input, textarea")) return;
       event.preventDefault();
+      usedTool("ask-here");
       askHere(pointer.current);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [askHere, view]);
+  }, [askHere, usedTool, view]);
 
   if (!note && chip) setChip(null);
 
@@ -3550,13 +3561,14 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         const block = blocks.current.find(item => item.line === line && item.element)
           ?? nearestAt({ x: scroller.getBoundingClientRect().left + 120, y: scroller.getBoundingClientRect().top + 120 });
         const rect = block?.element?.getBoundingClientRect();
+        usedTool("clip");
         if (rect) createSheet("clip", { x: rect.left + rect.width / 2, y: rect.top + Math.min(rect.height / 2, 24) });
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (target?.closest("input:not([type='range'], [type='checkbox'], [type='radio']), textarea, [contenteditable='true'], .cm-content")) return;
       if (event.key === "?") { event.preventDefault(); window.dispatchEvent(new CustomEvent(helpOpenEvent, { detail: glassToolTopic(toolRef.current) })); }
-      else if (event.key === "n" || event.key === "N") { event.preventDefault(); createAtCenter(); }
+      else if (event.key === "n" || event.key === "N") { event.preventDefault(); usedTool("sticky"); createAtCenter(); }
       else if (event.key === "p" || event.key === "P") { event.preventDefault(); chooseInk("pen"); }
       else if (event.key === "h" || event.key === "H") { event.preventDefault(); chooseInk("highlighter"); }
       else if (event.key === "e" || event.key === "E") { event.preventDefault(); chooseInk("eraser"); }
@@ -3580,7 +3592,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [stepHistory, chooseInk, createAtCenter, createSheet, editing, editor, openTrash, removeMark, scroller, selected, selectedArrow, stickers, view]);
+  }, [stepHistory, chooseInk, createAtCenter, createSheet, editing, editor, openTrash, removeMark, scroller, selected, selectedArrow, stickers, usedTool, view]);
 
   // A check row that leaves passes focus to the next row, else back to the pencil case.
   const focusAfter = useCallback((from: Element) => {
@@ -3619,9 +3631,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   // Glass dialogs keep their markup; focus moves in, the two modals hold Tab, and focus comes back on close.
   const xrayBox = useRef<HTMLDivElement>(null), mergeBox = useRef<HTMLDivElement>(null), trashBox = useRef<HTMLDivElement>(null);
-  useDialogFocus(xrayBox, !!xray, () => setXray(undefined), { modal: true, fallback: () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]') });
+  useDialogFocus(xrayBox, !!xray, () => setXray(undefined), { modal: true, fallback: heldButton });
   useDialogFocus(mergeBox, !!mergeOpen, () => { setMergeOpen(undefined); setMergeStale(undefined); },
-    { modal: true, fallback: () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]') });
+    { modal: true, fallback: heldButton });
   useDialogFocus(trashBox, openTrash, () => setOpenTrash(false), { fallback: () => document.querySelector<HTMLElement>("[data-glass-trash]") });
   useEffect(() => {
     if (!openTrash) return;
@@ -3633,9 +3645,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [openTrash]);
   const scrubBox = useRef<HTMLDivElement>(null), boardBox = useRef<HTMLElement>(null);
   useDialogFocus(scrubBox, !!scrub, returnToNow,
-    { fallback: () => document.querySelector<HTMLElement>("[data-glass-scrub-open]") });
+    { fallback: () => document.querySelector<HTMLElement>("[data-glass-page]") });
   useDialogFocus(boardBox, boardPicker, () => setBoardPicker(false), { modal: true,
-    fallback: () => document.querySelector<HTMLElement>("[data-glass-board]") });
+    fallback: () => document.querySelector<HTMLElement>("[data-glass-board]") ?? document.querySelector<HTMLElement>('[data-glass-more="picture"]') });
 
   // The orphan tray sits on the document pane's start edge, clear of the rails beside it.
   useLayoutEffect(() => {
@@ -3939,7 +3951,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const style = document.documentElement.style;
     const trayEl = trayElement.current;
     const popEl = popoverElement.current;
-    const held = trayEl?.querySelector("[data-in-hand]");
+    const held = trayEl?.querySelector("[data-in-hand], [data-row-owner]");
     if (popEl && held) {
       const row = popEl.getBoundingClientRect(), button = held.getBoundingClientRect();
       popEl.style.setProperty("--glass-row-caret", `${Math.round(Math.max(16, Math.min(row.width - 16, button.left + button.width / 2 - row.left)))}px`);
@@ -4022,7 +4034,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, []);
   useLayoutEffect(publishBottomLayout, [tools, selectedArrow, publishBottomLayout]);
   useLayoutEffect(() => { if (trayElement.current) toolbarStop(trayElement.current); },
-    [voice.configured, looseMedia, boards.length, canUndo, canRedo]);
+    [canUndo, canRedo]);
 
   // Dragging the Card button onto the page drops the new card's corner where the pointer is let go.
   const dragCardTool = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -4049,33 +4061,88 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   };
   const voiceTitle = (title: string) => voice.configured ? title : `${title}. ${voiceSetupHint(voice)}`;
   const transcriptTarget = timelines.find(item => item.id === selected) ?? (timelines.length === 1 ? timelines[0] : undefined);
-  const mediaItems: MediaItem[] = [
-    { id: "lecture", label: t("Record lecture"), icon: <FileAudio size={14} aria-hidden="true" />, pressed: tool === "lecture" && lectureKind === "audio", disabled: !voice.configured,
-      title: voiceTitle(t("Lecture: transcribe a long session, save it as a new note")) },
-    { id: "lecture-camera", label: t("Record lecture with camera"), icon: <Video size={14} aria-hidden="true" />, pressed: tool === "lecture" && lectureKind === "camera",
-      disabled: !voice.configured, title: voiceTitle(t("Lecture with camera: microphone and camera, saved as a video beside a new note")) },
-    { id: "lecture-screen", label: t("Record lecture with screen"), icon: <MonitorUp size={14} aria-hidden="true" />, pressed: tool === "lecture" && lectureKind === "screen",
-      disabled: !voice.configured, title: voiceTitle(t("Lecture with screen: microphone and a screen or window you pick, saved as a video beside a new note")) },
-    { id: "memo", label: t("Voice memo"), icon: <AudioLines size={14} aria-hidden="true" />, pressed: tool === "memo", disabled: !voice.configured,
-      title: voiceTitle(t("Voice memo: audio plus transcript on the Media layer")) },
-    { id: "voice", label: t("Voice to sticky"), icon: <Mic size={14} aria-hidden="true" />, pressed: tool === "voice", disabled: !voice.configured,
-      title: voiceTitle(t("Voice: hold {{key}}, or click a paragraph", { key: voice.key })) },
-    { id: "timeline", label: t("Timeline"), icon: <ListVideo size={14} aria-hidden="true" />, divider: true,
-      title: t("Timeline: pin audio or video, link the transcript") },
-    { id: "attach", label: t("Attach audio or video"), icon: <FileVideo size={14} aria-hidden="true" />,
-      title: t("Attach a recording from this computer as a Timeline; the note text stays as it is") },
-    { id: "transcript", label: t("Get transcript"), icon: <Captions size={14} aria-hidden="true" />, disabled: !voice.configured || !transcriptTarget,
-      title: !transcriptTarget ? t("Get transcript: select a Timeline first") : voiceTitle(t("Get transcript: turn the selected Timeline's speech into timed text")) },
+  const mediaItem = (id: string, label: string, title: string, icon: ToolItem["icon"]): ToolItem => ({ id, label, title, icon, hook: { "data-glass-tool": id } });
+  const recording = (kind: LectureSource) => ({ picked: tool === "lecture" && lectureKind === kind, disabled: !voice.configured });
+  const mediaItems: ToolItem[] = [
+    { ...mediaItem("lecture", t("Record lecture"), voiceTitle(t("Lecture: transcribe a long session, save it as a new note")), <FileAudio size={14} aria-hidden="true" />),
+      ...recording("audio"), run: () => pickVoice("lecture") },
+    { ...mediaItem("lecture-camera", t("Record lecture with camera"), voiceTitle(t("Lecture with camera: microphone and camera, saved as a video beside a new note")), <Video size={14} aria-hidden="true" />),
+      ...recording("camera"), run: () => pickVoice("lecture", "camera") },
+    { ...mediaItem("lecture-screen", t("Record lecture with screen"), voiceTitle(t("Lecture with screen: microphone and a screen or window you pick, saved as a video beside a new note")), <MonitorUp size={14} aria-hidden="true" />),
+      ...recording("screen"), run: () => pickVoice("lecture", "screen") },
+    { ...mediaItem("memo", t("Voice memo"), voiceTitle(t("Voice memo: audio plus transcript on the Media layer")), <AudioLines size={14} aria-hidden="true" />),
+      picked: tool === "memo", disabled: !voice.configured, run: () => pickVoice("memo") },
+    { ...mediaItem("voice", t("Voice to sticky"), voiceTitle(t("Voice: hold {{key}}, or click a paragraph", { key: voice.key })), <Mic size={14} aria-hidden="true" />),
+      picked: tool === "voice", disabled: !voice.configured, run: () => pickVoice("voice") },
+    { ...mediaItem("timeline", t("Timeline"), t("Timeline: pin audio or video, link the transcript"), <ListVideo size={14} aria-hidden="true" />),
+      divider: true, run: () => void createTimeline() },
+    { ...mediaItem("attach", t("Attach audio or video"), t("Attach a recording from this computer as a Timeline; the note text stays as it is"), <FileVideo size={14} aria-hidden="true" />),
+      run: () => void attachTimeline() },
+    { ...mediaItem("transcript", t("Get transcript"), transcriptTarget ? voiceTitle(t("Get transcript: turn the selected Timeline's speech into timed text")) : t("Get transcript: select a Timeline first"), <Captions size={14} aria-hidden="true" />),
+      disabled: !voice.configured || !transcriptTarget, run: () => { if (transcriptTarget) startTranscribe(transcriptTarget); else setNotice("Select a Timeline first."); } },
   ];
-  const pickMedia = (id: string) => {
-    if (id === "lecture") pickVoice("lecture");
-    else if (id === "lecture-camera") pickVoice("lecture", "camera");
-    else if (id === "lecture-screen") pickVoice("lecture", "screen");
-    else if (id === "memo" || id === "voice") pickVoice(id);
-    else if (id === "timeline") void createTimeline();
-    else if (id === "attach") void attachTimeline();
-    else if (id === "transcript") { if (transcriptTarget) startTranscribe(transcriptTarget); else setNotice("Select a Timeline first."); }
+  // Pressing a button again puts its tool down; choosing a tool from a list always takes it.
+  const handItem = (id: "sticky" | "clip" | "extra-page" | "cutout" | "label" | "trace" | "measure", label: string, word: string, title: string, icon: ToolItem["icon"], keys?: string): ToolItem =>
+    ({ id, label, word, title, icon, keys, hook: { "data-glass-tool": id }, picked: tool === id });
+  const doItem = (id: string, label: string, word: string, title: string, icon: ToolItem["icon"], keys?: string): ToolItem =>
+    ({ id, label, word, title, icon, keys, hook: { [`data-glass-${id}`]: true } });
+  const startTrace = (again: boolean) => {
+    pickTool("trace", again);
+    if (tool === "trace") return;
+    setMeasureMode(undefined);
+    setTraceColor(inkDefaults(traceTool).color);
+    setTraceSize(inkDefaults(traceTool).size);
+    const target = latest.current.images.find(item => item.id === selected) ?? latest.current.images[0];
+    if (!target) { setNotice("Add an image to the glass first to draw on a tracing sheet."); return; }
+    setSelected(target.id);
+    setSelectedArrow(undefined);
+    if (target.sheets.length === 0) {
+      const id = `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      patchImage(target.id, { sheets: [{ id, name: "Muscles", opacity: 100, visible: true, locked: false }], activeSheet: id }, true);
+    }
   };
+  const familyItems: Record<Family, ToolItem[]> = {
+    sticky: [
+      { ...handItem("sticky", t("Sticky note"), t("Sticky"), t("Sticky note"), <StickyIcon size={15} />, "N"), run: again => pickTool("sticky", again) },
+      { ...handItem("clip", t("Paper clip"), t("Clip", { context: "tool" }), t("Paper clip: a mini-page pinned to a paragraph"), <Paperclip size={15} />, shortcutLabel("Mod-Shift-K")), run: again => pickTool("clip", again) },
+      { ...handItem("extra-page", t("Extra page"), t("Extra", { context: "tool" }), t("Extra page: a blank sheet beside a paragraph"), <FileText size={15} />), run: again => pickTool("extra-page", again) },
+      { ...handItem("cutout", t("Scissors"), t("Cut"), t("Scissors: cut a rectangle or lasso from the page"), <Scissors size={15} />), run: again => pickTool("cutout", again) },
+    ],
+    picture: [
+      { ...doItem("image", t("Image"), t("Image"), t("Image: drop, paste or choose a file"), <ImageIcon size={15} />), hook: { "data-glass-tool": "image" }, run: () => { usedTool("image"); picker.current?.click(); } },
+      { ...doItem("sketch", t("Sketch"), t("Sketch"), t("Sketch: Excalidraw drawings kept with this note"), <LayoutGrid size={15} />),
+        hook: { "data-glass-board": true }, count: boards.length, run: () => { usedTool("sketch"); if (boards.length) setBoardPicker(true); else void createBoard(); } },
+      { ...handItem("label", t("Label"), t("Label"), t("Label: pin a name on a picture"), <Tag size={15} />), run: again => pickTool("label", again) },
+      { ...handItem("trace", t("Tracing sheet"), t("Trace"), t("Tracing sheets: draw over a picture"), <SheetsIcon size={15} />), run: startTrace },
+      { ...handItem("measure", t("Ruler and angle"), t("Ruler", { context: "tool" }), t("Measure: set scale, then line or angle"), <Ruler size={15} />),
+        run: again => { setMeasureMode(undefined); pickTool("measure", again); } },
+      { ...doItem("compare", t("Compare images"), t("Compare"), t("Compare two images"), <Columns2 size={15} />), dialog: true, run: () => { usedTool("compare"); setCompareOpen(true); } },
+    ],
+    ask: [
+      { ...doItem("ask", t("Ask AI"), t("Ask"), aiReady ? t("Ask AI: summarize the selection, or the whole note") : `${t("Ask AI")}: ${aiSetup}`, <MessageSquarePlus size={15} />),
+        hook: { "data-glass-ask": true, "data-glass-ask-setup": !aiReady || undefined }, busy: summarizing, note: aiReady ? undefined : aiSetup, keepsSelection: true, run: () => { usedTool("ask"); askAi(); } },
+      { ...doItem("ask-here", t("Ask here"), t("Ask here"), t("Ask here"), <MessageCircle size={15} />, "Alt+?"), run: () => { usedTool("ask-here"); askHere(pointer.current); } },
+      { ...doItem("study-up", t("Study it up"), t("Study"), t("Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)"), <BookOpenCheck size={15} />), run: () => { usedTool("study-up"); void studyUp(); } },
+      { ...doItem("study-find", t("Find videos and pictures online"), t("Find"),
+        t("Find videos and pictures online for this note. Shows the search words first; nothing leaves this computer until you say yes."), <Globe size={15} />), dialog: true, run: () => { usedTool("study-find"); void askFind(); } },
+    ],
+  };
+  const onInPage = [grid.on && t("Grid"), tilesOn && t("Glass tiles"), study.labelsHidden && t("Hide labels")].filter((name): name is string => !!name);
+  const pageItems: (ToolItem | false)[] = [
+    { id: "grid", label: t("Grid"), title: t("Magnets line up with the grid, each other and the text column. Hold Alt to move free."), icon: <Grid3x3 size={15} />, hook: { "data-glass-grid": true },
+      sizes: [{ id: "off", name: t("Off"), label: t("Grid off"), on: !grid.on },
+        ...snapDefaults.sizes.map(size => ({ id: String(size), name: String(size), label: t("Grid {{size}}", { size }), on: grid.on && grid.size === size }))],
+      pickSize: id => setGrid(current => ({ on: id !== "off", size: snapDefaults.sizes.find(size => String(size) === id) ?? current.size })) },
+    { id: "tiles", label: t("Glass tiles"), title: t("Glass tiles: a clear square of ice over every block"), icon: <Gem size={15} />, hook: { "data-glass-tiles": true }, on: tilesOn,
+      run: () => { const next = !tilesOn; setTilesOn(next); writeGlassTiles(next); setSelectedTile(undefined); if (!next && tool === "tile") setTool("select"); } },
+    { id: "labels", label: t("Hide labels"), title: t("Hide labels: quiz yourself on the pinned names"), icon: <EyeOff size={15} />, hook: { "data-labels-hide": true }, on: study.labelsHidden,
+      run: () => setStudyMode({ labelsHidden: !study.labelsHidden }) },
+    tilesOn && { id: "tile", label: t("Move tiles"), title: t("Move tiles: drag, size, turn and fuse the ice"), icon: <Move size={15} />, hook: { "data-glass-tool": "tile" }, picked: tool === "tile", divider: true,
+      run: () => { setSelectedTile(undefined); pickTool("tile"); } },
+    floatingCount > 0 && { id: "gather", label: t("Gather floating blocks"), title: t("Gather: every floating block flies home (one undo)"), icon: <Magnet size={15} />, hook: { "data-glass-gather": true },
+      count: floatingCount, divider: !tilesOn, run: () => void gather() },
+    { id: "scrub", label: t("Time scrub"), title: t("Time scrub: replay how the glass grew"), icon: <History size={15} />, hook: { "data-glass-scrub-open": true }, divider: !tilesOn && floatingCount === 0, run: () => void openScrub() },
+  ];
   // The arrow just drawn or picked, else the next one the Arrow tool will draw.
   const arrowRow = tool === "arrow" || (atRest(tool) && !!selectedArrow && arrows.some(item => item.id === selectedArrow));
   const pickInkMode = (mode: "read" | "board") => {
@@ -4087,24 +4154,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setTool({ change: edit });
     if (edit(tools).smart === "off") setChip(null);
   };
+  const picked = pickedButton(tool, tools.draw);
   const tray = <div className="glass-tray" ref={measureTray} role="toolbar" aria-label={t("Pencil case")} aria-orientation="horizontal" data-glass-tray onPointerEnter={() => setStickersTucked(false)}
-    onKeyDown={toolbarKey} onFocusCapture={event => { if (event.target instanceof HTMLButtonElement) toolbarStop(event.currentTarget, event.target); }}>
+    onKeyDown={toolbarKey} onFocusCapture={event => { if (event.target instanceof HTMLButtonElement && event.currentTarget.contains(event.target)) toolbarStop(event.currentTarget, event.target); }}>
     <button type="button" data-glass-tool="select" aria-pressed={tool === "select"} aria-label={t("Select")} title={t("Select, move, resize")} onClick={() => pickTool("select")}><MousePointer2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Select")}</span></button>
-    <GlassMediaButton items={mediaItems} hint={voiceSetupHint(voice)} onPick={pickMedia} />
-    {looseMedia && <button type="button" data-glass-tool="timeline" aria-label={t("Timeline")} title={t("Timeline: pin audio or video, link the transcript")}
-      onClick={() => void createTimeline()}><AudioLines size={15} /></button>}
-    <button type="button" data-glass-tool="sticky" aria-pressed={tool === "sticky"} aria-label={t("Sticky note")} title={`${t("Sticky note")} (N)`} onClick={() => pickTool("sticky")}><StickyIcon size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Sticky")}</span></button>
-    <button type="button" data-glass-tool="image" aria-label={t("Image")} title={t("Image: drop, paste or choose a file")} onClick={() => picker.current?.click()}><ImageIcon size={15} /></button>
-    <button type="button" data-glass-board aria-label={t("Sketch")} title={t("Sketch: Excalidraw drawings kept with this note")}
-      onClick={() => boards.length ? setBoardPicker(true) : void createBoard()}><LayoutGrid size={15} />{boards.length > 0 && <span className="glass-tray-count">{boards.length}</span>}</button>
-    <button type="button" data-glass-tool="label" aria-pressed={tool === "label"} aria-label={t("Label")} title={t("Label: pin a name on a picture")} onClick={() => pickTool("label")}><Tag size={15} /></button>
-    {([["voice", t("Voice to sticky"), t("Voice: hold {{key}}, or click a paragraph", { key: voice.key }), Mic],
-      ["memo", t("Voice memo"), t("Voice memo: audio plus transcript on the Media layer"), AudioLines],
-      ["lecture", t("Record lecture"), t("Lecture: transcribe a long session, save it as a new note"), FileAudio]] as const).map(([id, label, hint, Icon]) =>
-      <button key={id} type="button" data-glass-tool={id} aria-pressed={tool === id} aria-label={label}
-        aria-disabled={!voice.configured || undefined} aria-description={voice.configured ? undefined : voiceSetup}
-        title={voice.configured ? hint : `${label}: ${voiceSetup}`}
-        onClick={() => { if (voice.configured) pickVoice(id); else setNotice(voiceSetup); }}><Icon size={15} /></button>)}
+    <GlassFamilyButton id="sticky" name={t("Sticky")} items={familyItems.sticky} shown={shownTool("sticky", tool, lastUsed)} picked={picked === "sticky"} />
+    <GlassFamilyButton id="picture" name={t("Picture")} items={familyItems.picture} shown={shownTool("picture", tool, lastUsed)} picked={picked === "picture"} />
+    <GlassMediaButton items={mediaItems} hint={voiceSetupHint(voice)} picked={picked === "media"} />
     <input ref={picker} type="file" accept="image/*,.heic,.heif,.tif,.tiff" multiple hidden data-glass-file
       onChange={event => {
         const files = [...(event.target.files ?? [])];
@@ -4113,70 +4169,26 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         if (files.length) void addImages(files, { x: (surface?.left ?? 0) + 120, y: (surface?.top ?? 0) + 160 });
       }} />
     <span className="glass-tray-rule" aria-hidden="true" />
-    <button type="button" data-glass-tool="ink" data-in-hand={rowOf(tools) === "pen" || undefined} aria-pressed={isOn(tools, "pen")} aria-label={t("Pen")} title={`${t("Pen")} (P)`} onClick={() => chooseInk("pen")}><PenLine size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Pen")}</span><span className="glass-ink-bar" data-ink-bar={tools.pen.color} style={{ "--ink-c": tools.pen.color } as React.CSSProperties} aria-hidden="true" /></button>
-    <button type="button" data-glass-tool="highlighter" data-in-hand={rowOf(tools) === "highlighter" || undefined} aria-pressed={isOn(tools, "highlighter")} aria-label={t("Highlighter")} title={`${t("Highlighter")} (H)${tools.highlighter.way === "freehand" ? ` · ${t("{{keys}}: straight line", { keys: modifierFor("highlighter", "constrain")?.keys })}` : ""}`} onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span><span className="glass-ink-bar" data-ink-bar={tools.highlighter.color} style={{ "--ink-c": tools.highlighter.color } as React.CSSProperties} aria-hidden="true" /></button>
-    <button type="button" data-glass-tool="eraser" data-in-hand={rowOf(tools) === "eraser" || undefined} aria-pressed={isOn(tools, "eraser")} aria-label={t("Eraser")} title={t("Eraser (E)")} onClick={() => chooseInk("eraser")}><Eraser size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Eraser")}</span></button>
-    <button type="button" data-glass-tool="sticker" aria-pressed={tool === "sticker"} aria-label={t("Sticker")} title={t("Stickers")} onClick={() => pickTool("sticker")}><Star size={15} /></button>
-    <button type="button" data-glass-tool="arrow" data-in-hand={arrowRow || undefined} aria-pressed={tool === "arrow"} aria-label={t("Arrow")} title={t("Arrow: drag from a word, corner or edge to another")} onClick={() => pickTool("arrow")}><ArrowUpRight size={15} /></button>
-    <span className="glass-tray-rule" aria-hidden="true" />
-    <button type="button" data-glass-tool="clip" aria-pressed={tool === "clip"} aria-label={t("Paper clip")} title={t("Paper clip: a mini-page pinned to a paragraph (⌘⇧K)")} onClick={() => pickTool("clip")}><Paperclip size={15} /></button>
-    <button type="button" data-glass-tool="extra-page" aria-pressed={tool === "extra-page"} aria-label={t("Extra page")} title={t("Extra page: a blank sheet beside a paragraph")} onClick={() => pickTool("extra-page")}><FileText size={15} /></button>
-    <button type="button" data-glass-tool="cutout" aria-pressed={tool === "cutout"} aria-label={t("Scissors")} title={t("Scissors: cut a rectangle or lasso from the page")} onClick={() => pickTool("cutout")}><Scissors size={15} /></button>
-    <button type="button" data-glass-tool="trace" aria-pressed={tool === "trace"} aria-label={t("Tracing sheet")} title={t("Tracing sheets: draw over a picture")}
-      onClick={() => {
-        pickTool("trace");
-        if (tool === "trace") return;
-        setMeasureMode(undefined);
-        setTraceColor(inkDefaults(traceTool).color);
-        setTraceSize(inkDefaults(traceTool).size);
-        const target = latest.current.images.find(item => item.id === selected) ?? latest.current.images[0];
-        if (!target) { setNotice("Add an image to the glass first to draw on a tracing sheet."); return; }
-        setSelected(target.id);
-        setSelectedArrow(undefined);
-        if (target.sheets.length === 0) {
-          const id = `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-          patchImage(target.id, { sheets: [{ id, name: "Muscles", opacity: 100, visible: true, locked: false }], activeSheet: id }, true);
-        }
-      }}><Pencil size={15} /></button>
-    <button type="button" data-glass-tool="measure" aria-pressed={tool === "measure"} aria-label={t("Ruler and angle")} title={t("Measure: set scale, then line or angle")}
-      onClick={() => { setMeasureMode(undefined); pickTool("measure"); }}><Ruler size={15} /></button>
-    <button type="button" data-glass-compare aria-haspopup="dialog" aria-expanded={compareOpen} aria-label={t("Compare images")} title={t("Compare two images")}
-      onClick={() => setCompareOpen(true)}><Columns2 size={15} /></button>
-    <button type="button" data-glass-grid aria-pressed={grid.on} aria-expanded={tool === "grid"} aria-label={t("Grid")} title={t("Grid: line magnets up with the paper")} onClick={() => { setOpenTrash(false); setNotice(""); setTool(current => current === "grid" ? "select" : "grid"); }}><Grid3x3 size={15} /></button>
-    <button type="button" data-glass-tiles aria-pressed={tilesOn} aria-label={t("Glass tiles")} title={t("Glass tiles: a clear square of ice over every block")}
-      onClick={() => { const next = !tilesOn; setTilesOn(next); writeGlassTiles(next); setSelectedTile(undefined); if (!next && tool === "tile") setTool("select"); }}><Gem size={15} /></button>
-    {tilesOn && <button type="button" data-glass-tool="tile" aria-pressed={tool === "tile"} aria-label={t("Move tiles")} title={t("Move tiles: drag, size, turn and fuse the ice")}
-      onClick={() => { setSelectedTile(undefined); setTool(current => current === "tile" ? "select" : "tile"); }}><Move size={15} /></button>}
-    {floatingCount > 0 && <button type="button" data-glass-gather aria-label={t("Gather floating blocks")} title={t("Gather: every floating block flies home (one undo)")}
-      onClick={() => void gather()}><Magnet size={15} /><span className="glass-tray-count">{floatingCount}</span></button>}
-    <span className="glass-tray-rule" aria-hidden="true" />
-    <button type="button" data-glass-ask-here aria-label={t("Ask here")} title={t("Ask here (Alt+?)")}
-      onClick={() => askHere(pointer.current)}><MessageCircle size={15} /></button>
-    <button type="button" data-glass-ask data-glass-ask-setup={!aiReady || undefined} aria-busy={summarizing || undefined} aria-label={t("Ask AI")}
-      aria-description={aiReady ? undefined : aiSetup} title={aiReady ? t("Ask AI: summarize the selection, or the whole note") : `${t("Ask AI")}: ${aiSetup}`}
-      onMouseDown={event => event.preventDefault()} onClick={askAi}><MessageSquarePlus size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Ask")}</span></button>
-    <button type="button" data-glass-study-up aria-label={t("Study it up")} title={t("Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)")}
-      onClick={() => void studyUp()}><BookOpenCheck size={15} /></button>
-    <button type="button" data-glass-study-find aria-haspopup="dialog" aria-label={t("Find videos and pictures online")}
-      title={t("Find videos and pictures online for this note. Shows the search words first; nothing leaves this computer until you say yes.")}
-      onClick={() => void askFind()}><Globe size={15} /></button>
-    <button type="button" data-glass-scrub-open aria-label={t("Time scrub")} title={t("Time scrub: replay how the glass grew")}
-      onClick={() => void openScrub()}><History size={15} /></button>
-    <span className="glass-tray-rule" aria-hidden="true" />
+    <button type="button" data-glass-tool="ink" data-in-hand={picked === "pen" || undefined} aria-pressed={isOn(tools, "pen")} aria-label={t("Pen")} title={`${t("Pen")} (P)`} onClick={() => chooseInk("pen")}><PenLine size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Pen")}</span><span className="glass-ink-bar" data-ink-bar={tools.pen.color} style={{ "--ink-c": tools.pen.color } as React.CSSProperties} aria-hidden="true" /></button>
+    <button type="button" data-glass-tool="highlighter" data-in-hand={picked === "highlighter" || undefined} aria-pressed={isOn(tools, "highlighter")} aria-label={t("Highlighter")} title={`${t("Highlighter")} (H)${tools.highlighter.way === "freehand" ? ` · ${t("{{keys}}: straight line", { keys: modifierFor("highlighter", "constrain")?.keys })}` : ""}`} onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span><span className="glass-ink-bar" data-ink-bar={tools.highlighter.color} style={{ "--ink-c": tools.highlighter.color } as React.CSSProperties} aria-hidden="true" /></button>
+    <button type="button" data-glass-tool="eraser" data-in-hand={picked === "eraser" || undefined} aria-pressed={isOn(tools, "eraser")} aria-label={t("Eraser")} title={t("Eraser (E)")} onClick={() => chooseInk("eraser")}><Eraser size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Eraser")}</span></button>
+    <button type="button" data-glass-tool="arrow" data-row-owner={arrowRow || undefined} aria-pressed={tool === "arrow"} aria-label={t("Arrow")} title={t("Arrow: drag from a word, corner or edge to another")} onClick={() => pickTool("arrow")}><ArrowUpRight size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Arrow")}</span></button>
+    <button type="button" data-glass-tool="sticker" aria-pressed={tool === "sticker"} aria-label={t("Sticker")} title={t("Stickers")} onClick={() => pickTool("sticker")}><Star size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Sticker")}</span></button>
+    <span className="glass-tray-rule glass-tray-break" aria-hidden="true" />
     <button type="button" data-glass-tool="card" aria-haspopup="dialog" aria-pressed={tool === "card"} aria-label={t("Card")}
       title={t("Card: click, then click the page where it goes. Or drag this button onto the page.")}
       onPointerDown={dragCardTool} onClick={event => startCard(event.detail === 0)}><SquareStack size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Card")}</span></button>
-    <button type="button" data-labels-hide aria-pressed={study.labelsHidden} aria-label={t(study.labelsHidden ? "Show labels" : "Hide labels")}
-      title={t(study.labelsHidden ? "Show labels" : "Hide labels: quiz yourself on the pinned names")}
-      onClick={() => setStudyMode({ labelsHidden: !study.labelsHidden })}>{study.labelsHidden ? <Eye size={15} /> : <EyeOff size={15} />}</button>
-    <button type="button" data-exam-toggle aria-pressed={study.exam} aria-label={t("Exam mode")} title={t("Exam mode: hide the key facts on the page and fold every bubble, card and label to a cue")}
+    <button type="button" data-exam-toggle aria-pressed={study.exam} data-dot={study.exam || undefined} aria-label={t("Exam mode")} title={t("Exam mode: hide the key facts on the page and fold every bubble, card and label to a cue")}
       onClick={toggleExam}><GraduationCap size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Exam")}</span></button>
+    <GlassFamilyButton id="ask" name={t("Ask")} items={familyItems.ask} shown={shownTool("ask", tool, lastUsed)} picked={picked === "ask"} />
+    <GlassListButton name={t("Page", { context: "tool" })} title={t("Work with every tool")} lead={t("Work with every tool")} icon={<AppWindow size={15} />} items={pageItems} picked={picked === "page"}
+      dot={pageDot({ grid: grid.on, tiles: tilesOn, labelsHidden: study.labelsHidden })} on={onInPage.join(", ")} spare={tilesOn ? 0 : 28}
+      hook={{ "data-glass-page": true }} listHook={{ "data-glass-page-menu": true }} />
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-undo aria-label={t("Undo Glass change")} title={t("Undo Glass change")} disabled={!canUndo}
       onClick={() => void stepHistory("undo")}><Undo2 size={15} /></button>
     <button type="button" data-glass-redo aria-label={t("Redo Glass change")} title={t("Redo Glass change")} disabled={!canRedo}
       onClick={() => void stepHistory("redo")}><Redo2 size={15} /></button>
-    <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-trash aria-expanded={openTrash} aria-haspopup="dialog" aria-label={`${t("Glass trash")}, ${trash.length}`}
       title={t("Glass trash")} onClick={() => setOpenTrash(open => !open)}><Trash2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Trash")}</span><span className="glass-tray-count" data-glass-trash-count data-empty={trash.length === 0 || undefined}>{trash.length}</span></button>
     <HelpButton topic={glassToolTopic(tool)} />
@@ -4200,16 +4212,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <p className="glass-palette-hint">{t("Pick a sticker, then click a paragraph.")}</p>
   </div> : arrowRow ? <ArrowRow arrow={arrows.find(item => item.id === selectedArrow)} next={{ style: arrowStyle, color: arrowColor, head: arrowHead }} box={measurePopover}
     onNext={look => { if (look.style) setArrowStyle(look.style); if (look.color) setArrowColor(look.color); if (look.head) setArrowHead(look.head); }}
-    onUpdate={updateArrow} onDelete={removeMark} onClose={() => setSelectedArrow(undefined)} onXray={openXray} /> : tool === "grid" ? <div className="glass-palette" ref={measurePopover} role="group" aria-label={t("Grid")} data-glass-palette="grid">
-    <p className="glass-palette-title">{t("Grid")}</p>
-    <div className="glass-palette-row">
-      <button type="button" data-grid-size="off" aria-pressed={!grid.on} onClick={() => setGrid(current => ({ ...current, on: false }))}>{t("Off")}</button>
-      {snapDefaults.sizes.map(size => <button type="button" key={size} data-grid-size={size} aria-pressed={grid.on && grid.size === size}
-        aria-label={t("Grid {{size}}", { size })} onClick={() => setGrid({ on: true, size })}>{size}</button>)}
-    </div>
-    <p className="glass-palette-hint">{t("Magnets line up with the grid, each other and the text column. Hold Alt to move free.")}</p>
-  </div> : null;
-  const onForPage = [grid.on && t("Grid"), tilesOn && t("Glass tiles"), study.labelsHidden && t("Hide labels"), study.exam && t("Exam")].filter((name): name is string => !!name);
+    onUpdate={updateArrow} onDelete={removeMark} onClose={() => setSelectedArrow(undefined)} onXray={openXray} /> : null;
+  const onForPage = study.exam ? [...onInPage, t("Exam")] : onInPage;
   const inkPalette = rowOf(tools) ? <GlassInkRow tools={tools} change={changeInk} box={measurePopover} page={onForPage} ink={ink.length} board={!!(note && host.canvas)}
     readSetup={ocrReady ? undefined : ocrSetup} onMode={pickInkMode} onMerge={() => void openMerge(ink[ink.length - 1].id)} /> : null;
   const cutoutPalette = tool === "cutout" ? <div className="glass-palette" ref={measurePopover} role="group" aria-label={t("Cut shape")} data-glass-palette="cutout">

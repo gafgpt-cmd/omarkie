@@ -199,13 +199,8 @@ try {
   await expect(lecture.locator("[data-glass-timestamp]")).toHaveCount(0);
   await expect(sections).toHaveText("Pin sections (2)");
 
-  // Preferences can put the media tools back beside Media as separate buttons.
-  await expect(page.locator('[data-glass-tool="timeline"]')).toHaveCount(0);
-  await page.keyboard.press("ControlOrMeta+,");
-  const preferences = page.getByRole("dialog", { name: "Preferences", exact: true });
-  await preferences.getByRole("checkbox", { name: "Separate media buttons in the pencil case" }).check();
-  await preferences.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(page.locator('[data-glass-tool="timeline"]')).toBeVisible();
+  // Timeline is a Media tool only: no second button for it on the tool menu.
+  await expect(page.locator('.glass-tray [data-glass-tool="timeline"]')).toHaveCount(0);
 
   assert.equal(await readFile(file, "utf8"), note, "the note text is not changed by attaching or pinning");
   assert.deepEqual(errors, []);

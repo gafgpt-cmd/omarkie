@@ -99,7 +99,6 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
         {window.desktop?.voice && <p className="dialog-note" data-voice-engine={voice?.source ?? "none"}>{t("Speech engine: {{engine}}", { engine: voice ? voiceEngineLabel(voice) : "…" })}</p>}
         {voice && !voice.configured && <p className="dialog-note" data-voice-setup>{voiceSetupHint(voice)}</p>}
         {voice?.configured && voice.notes.length > 0 && <p className="dialog-note" data-voice-skipped>{voiceSkipped(voice.notes)}</p>}
-        <label className="checkbox-option" title={t("Also show Timeline as a separate pencil-case button beside Media")}><input type="checkbox" checked={value.looseMediaButtons === true} onChange={e => change({ ...value, looseMediaButtons: e.target.checked })} />{t("Separate media buttons in the pencil case")}</label>
       </fieldset>
     </section>
     <section className="settings-group" data-settings="files" tabIndex={-1}><h3>{groups.files}</h3>

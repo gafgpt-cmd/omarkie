@@ -6,9 +6,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
-import { openLayerMore, openView } from "./shell-views.mjs";
+import { openLayerMore, openView, viewWord } from "./shell-views.mjs";
 import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { toolSelector, useTool } from "./glass-tray.mjs";
 
 // G12: five shared glass layers in the left rail. Nothing here makes a layer per element.
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-layers-")));
@@ -202,7 +203,9 @@ try {
 
   await theme(page, "omarchy-light");
   await resize(app, page, 720);
-  // A narrow window keeps the same list, in the same place.
+  // A narrow window keeps the same list, in the same place. Crossing into it closes the list, after the new size reads:
+  // opening before then finds the list still open and presses nothing.
+  await expect(viewWord(page, "layers")).toHaveAttribute("aria-pressed", "false");
   await openView(page, "layers");
   await expect(rail.locator("[data-glass-layer-row]")).toHaveCount(5);
   await expect(rail.getByRole("button", { name: "Hide Notes & stickers layer", exact: true })).toBeVisible();
@@ -328,7 +331,7 @@ try {
   // A second press puts the tool in hand down.
   const tray = page.locator("[data-glass-tray]"), toolOf = id => tray.locator(`[data-glass-tool="${id}"]`);
   for (const id of ["sticky", "label", "sticker", "arrow", "clip", "extra-page", "cutout", "ink", "highlighter", "eraser", "trace", "measure"]) {
-    await toolOf(id).click();
+    await useTool(page, toolSelector(id));
     await expect(toolOf(id)).toHaveAttribute("aria-pressed", "true");
     await toolOf(id).click();
     await expect(toolOf(id)).toHaveAttribute("aria-pressed", "false");
@@ -359,7 +362,7 @@ try {
   await expect(inkRow.getByRole("button", { name: "Hide Ink layer", exact: true })).toBeVisible();
   await expect(inkRow.locator("small")).toHaveText("2");
   await toolOf("ink").click();
-  await toolOf("sticky").click();
+  await useTool(page, toolSelector("sticky"));
   await page.mouse.click(900, 600);
   await expect(notes.getByRole("button", { name: "Hide Notes & stickers layer", exact: true })).toBeVisible();
   await expect(notes.locator("small")).toHaveText("503");

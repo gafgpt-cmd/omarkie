@@ -13,6 +13,7 @@ import { createTranslator } from "../shared/i18n.mjs";
 import { appReady, readinessReport } from "./app-readiness.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { resize, rich } from "./fold-desktop.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-glass-proof-"));
 process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
@@ -285,7 +286,7 @@ export async function highlight(page, t, text, colour, { keyboard = false } = {}
 export async function sticky(page, text, words, { x } = {}) {
   const before = await page.locator(".glass-note").evaluateAll(nodes => nodes.map(node => node.dataset.magnet));
   const box = await blockBox(page, text);
-  await page.locator('[data-glass-tool="sticky"]').click();
+  await useTool(page, '[data-glass-tool="sticky"]');
   await page.mouse.click(box.x + (x ?? box.width - 200), box.y + 10);
   const note = page.locator(".glass-note[data-editing]");
   await expect(note.locator(".glass-note-text")).toBeFocused();
@@ -374,7 +375,7 @@ export async function bubble(page, t, text, question) {
 export async function clip(page, text, words) {
   const before = await page.locator(".glass-clip").evaluateAll(nodes => nodes.map(node => node.dataset.magnet));
   const box = await blockBox(page, text);
-  await page.locator('[data-glass-tool="clip"]').click();
+  await useTool(page, '[data-glass-tool="clip"]');
   await page.mouse.click(box.x + 40, box.y + 10);
   await expect(page.locator(".glass-clip")).toHaveCount(before.length + 1);
   const id = (await page.locator(".glass-clip").evaluateAll(nodes => nodes.map(node => node.dataset.magnet))).find(id => !before.includes(id));
@@ -434,7 +435,7 @@ export async function label(page, name) {
   const body = page.locator(".glass-image [data-glass-image-body]").first();
   await body.scrollIntoViewIfNeeded();
   const box = await body.boundingBox();
-  await page.locator('[data-glass-tool="label"]').click();
+  await useTool(page, '[data-glass-tool="label"]');
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.locator("[data-label-input]")).toBeFocused();
   await page.keyboard.type(name);

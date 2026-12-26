@@ -13,6 +13,7 @@ import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
 import { closeView } from "./shell-views.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 // G17 smart ink: geometric gestures, the undo chip, Alt ask, peek lens, time scrub, OCR hook.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-smart-"));
@@ -269,7 +270,7 @@ try {
   assert.equal(await readFile(file, "utf8"), source, "smart ink never writes the page");
 
   // Time scrub: replay the journal on desktop, read-only, then return to now.
-  await page.locator("[data-glass-scrub-open]").click();
+  await useTool(page, "[data-glass-scrub-open]");
   await expect(page.locator('[data-glass-scrub][role="dialog"]')).toBeVisible();
   await expect(page.locator("[data-ink-surface]")).toHaveCount(0);
   const range = page.locator("[data-glass-scrub-range]");

@@ -5,7 +5,7 @@ export type SmartInk = "off" | "ask" | "auto";
 export type HighlighterWay = "straight" | "freehand";
 export type EraserMode = "bite" | "stroke";
 // What the hand holds, one thing at a time. "ink" is the drawing tool named by `draw`; "page-pen" is the pen of `page`.
-export type Hand = "select" | "sticky" | "card" | "label" | "ink" | "read" | "board" | "page-pen" | "sticker" | "arrow" | "grid" | "clip"
+export type Hand = "select" | "sticky" | "card" | "label" | "ink" | "read" | "board" | "page-pen" | "sticker" | "arrow" | "clip"
   | "extra-page" | "cutout" | "trace" | "measure" | "voice" | "memo" | "lecture" | "tile";
 
 export interface InkTools {

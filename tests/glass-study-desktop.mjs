@@ -13,6 +13,7 @@ import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { openView } from "./shell-views.mjs";
+import { closeList, findTool, useTool } from "./glass-tray.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g14-"));
@@ -109,7 +110,7 @@ async function waitDue(folder, env, count) {
     const imageBox = await frame.locator("[data-glass-image-body]").boundingBox();
 
     // Pin a label on the picture; it starts in edit mode and persists only the label.
-    await page.locator('[data-glass-tool="label"]').click();
+    await useTool(page, '[data-glass-tool="label"]');
     await page.mouse.click(imageBox.x + Math.round(imageBox.width * 0.55), imageBox.y + Math.round(imageBox.height * 0.45));
     const input = page.locator("[data-label-input]");
     await expect(input).toBeVisible();
@@ -133,8 +134,9 @@ async function waitDue(folder, env, count) {
     assert.equal(shown.hidden, false);
 
     // Hide labels: the pin stays, the name becomes the answer.
-    await page.locator("[data-labels-hide]").click();
-    await expect(page.locator("[data-labels-hide]")).toHaveAttribute("aria-pressed", "true");
+    await useTool(page, "[data-labels-hide]");
+    await expect(await findTool(page, "[data-labels-hide]")).toHaveAttribute("aria-checked", "true");
+    await closeList(page);
     await expect(label).toHaveAttribute("data-hidden", "true");
     await expect(label.locator(".glass-label-name")).toHaveCount(0);
     await label.locator("[data-label-pin]").click();
@@ -164,7 +166,7 @@ async function waitDue(folder, env, count) {
 
     // Mark it, fold everything to a cue, reveal one by one, leave without changing due dates.
     await openView(page, "draw");
-    await page.locator("[data-labels-hide]").click();
+    await useTool(page, "[data-labels-hide]");
     await expect(label.locator(".glass-label-name")).toBeVisible();
     await label.locator("[data-label-mark]").click();
     await expect(label).toHaveAttribute("data-marked", "true");
@@ -201,8 +203,9 @@ async function waitDue(folder, env, count) {
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
     await openGlass(page);
     await resize(app, page, 720, 900);
-    await page.locator("[data-labels-hide]").click();
-    await expect(page.locator("[data-labels-hide]")).toHaveAttribute("aria-pressed", "true");
+    await useTool(page, "[data-labels-hide]");
+    await expect(await findTool(page, "[data-labels-hide]")).toHaveAttribute("aria-checked", "true");
+    await closeList(page);
     await expect(page.locator("[data-label]")).toHaveAttribute("data-hidden", "true");
     await page.screenshot({ path: path.join(shots, "g14-quiz-omarchy-dark-720.png") });
     await resize(app, page, 1440, 900);
@@ -221,7 +224,8 @@ async function waitDue(folder, env, count) {
     await resize(app, page, 1440);
     await openGlass(page);
     await expect(page.locator("[data-label]")).toHaveCount(1);
-    await expect(page.locator("[data-labels-hide]")).toHaveAttribute("aria-pressed", "true");
+    await expect(await findTool(page, "[data-labels-hide]")).toHaveAttribute("aria-checked", "true");
+    await closeList(page);
     await expect(page.locator("[data-label]")).toHaveAttribute("data-hidden", "true");
     const due = await axiIn(vault, env, "srs", "due", "--vault", ".");
     assert.equal(due.count, 0, "restart persists labels and leaves the graded card scheduled");

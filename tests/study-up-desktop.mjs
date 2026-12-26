@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { findTool } from "./glass-tray.mjs";
 
 // L3: no network, no agent. "Study it up" turns the note's own words into drafts; one Undo takes the run back.
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-study-up-")));
@@ -53,11 +54,12 @@ try {
     if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
-  await expect(button).toHaveAttribute("title", /works offline/);
-  await expect(button).toHaveAttribute("aria-label", "Study it up");
+  const row = await findTool(page, "[data-glass-study-up]");
+  await expect(row).toHaveAttribute("title", /works offline/);
+  await expect(row).toHaveAccessibleName("Study it up");
 
   // Pointer: one click, every kind of piece lands as a local draft.
-  await button.click();
+  await row.click();
   await expect(page.getByText(/Study it up added \d+ drafts/)).toBeVisible({ timeout: 15_000 });
   const marks = await drafts();
   const kinds = new Set(marks.map(magnet => magnet.kind === "card" ? magnet.fields.card : magnet.kind));

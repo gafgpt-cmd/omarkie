@@ -8,6 +8,7 @@ import { cardLink } from "../shared/board-links.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 import { openCards } from "./shell-views.mjs";
+import { useTool } from "./glass-tray.mjs";
 
 // Phase E, the triangle: note, Glass and board reach each other. Real pointer and keyboard, one control at a time.
 function wav(seconds = 0.4, rate = 8_000) {
@@ -129,8 +130,8 @@ try {
   await expect(page.locator('[data-glass-tool="select"]')).toHaveAttribute("aria-pressed", "true");
 
   // Tile: the selected tile's Board button, text layer.
-  await page.locator("button[data-glass-tiles]").click();
-  await page.locator('[data-glass-tool="tile"]').click();
+  await useTool(page, "[data-glass-tiles]");
+  await useTool(page, '[data-glass-tool="tile"]');
   const tile = page.locator(`.glass-tile[data-tile="${SLEEP}"]`);
   await tile.focus();
   const tileBoard = tile.locator('[data-tile-action="board"]');
