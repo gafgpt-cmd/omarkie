@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { flip } from "./display-switch.mjs";
 
 // Arrow ends land where the pointer pressed and released: a word, a corner, an edge, a free spot.
 // Every cell is a real mouse drag on the built app; the matrix prints pass/fail per cell.
@@ -47,20 +48,10 @@ async function launchApp() {
   return { app, page, errors };
 }
 const rich = page => page.locator(".document-editor:not([hidden]) .rich-document");
-async function flip(page, label, settled) {
-  const item = page.getByRole("menuitemcheckbox", { name: label, exact: true });
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if (await settled()) return;
-    if (!(await item.isVisible().catch(() => false))) await page.getByRole("button", { name: "Display", exact: true }).click();
-    await item.click();
-    await page.waitForTimeout(150);
-  }
-  throw new Error(`The ${label} switch would not settle`);
-}
 async function glassOn(page) {
   if (process.platform === "linux") {
-    await flip(page, "Layers", async () => (await rich(page).getAttribute("contenteditable")) === "false");
-    await flip(page, "Draw", async () => (await page.locator(".glass-layer[data-glass='on']").count()) > 0);
+    await flip(page, "Layers", true, async () => (await rich(page).getAttribute("contenteditable")) === "false");
+    await flip(page, "Draw", true, async () => (await page.locator(".glass-layer[data-glass='on']").count()) > 0);
   } else {
     const button = page.getByRole("button", { name: "Layers" });
     if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();

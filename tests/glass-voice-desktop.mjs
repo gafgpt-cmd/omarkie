@@ -13,6 +13,7 @@ import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
+import { flip } from "./display-switch.mjs";
 import { wavInfo } from "../shared/voice.mjs";
 import { speechWav } from "./lecture-audio.mjs";
 import { closeView } from "./shell-views.mjs";
@@ -104,23 +105,13 @@ async function ready(page) {
   await expect(richOf(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
 }
-async function flip(page, label, settled) {
-  const item = page.getByRole("menuitemcheckbox", { name: label, exact: true });
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if (await settled()) return;
-    if (!(await item.isVisible().catch(() => false))) await page.getByRole("button", { name: "Display", exact: true }).click();
-    await item.click();
-    await page.waitForTimeout(150);
-  }
-  assert.ok(await settled(), `${label} did not settle`);
-}
 async function learning(page, on = true) {
   if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
-  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  await flip(page, "Layers", on, async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
   await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
 }
 async function glass(page, on = true) {
-  await flip(page, "Draw", async () => ((await page.locator(".glass-layer[data-glass='on']").count()) > 0) === on);
+  await flip(page, "Draw", on, async () => ((await page.locator(".glass-layer[data-glass='on']").count()) > 0) === on);
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(on ? 1 : 0);
 }
 async function resize(app, page, width) {

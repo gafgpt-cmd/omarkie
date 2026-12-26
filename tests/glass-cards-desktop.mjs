@@ -329,13 +329,9 @@ async function foldState(page, kind, open) {
     // Same proof as the sticky budget: toggle the glass off and time the mount to first committed layout.
     const toggleBudget = async () => {
       const layer = page.locator(".glass-layer[data-glass='on']");
-      // A keypress can land while the editor is still settling; give the shortcut a few tries.
-      for (let attempt = 0; attempt < 4 && await layer.count(); attempt += 1) {
+      if (await layer.count()) {
         await rich.click({ position: { x: 4, y: 4 } });
         await page.keyboard.press("g");
-        await page.waitForTimeout(120);
-      }
-      if (await layer.count()) {
         await expect(layer).toHaveCount(0);
       }
       await rich.click({ position: { x: 4, y: 4 } });

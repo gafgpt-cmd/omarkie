@@ -12,6 +12,7 @@ import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
+import { flip } from "./display-switch.mjs";
 import { closeView } from "./shell-views.mjs";
 import { useTool } from "./glass-tray.mjs";
 
@@ -44,17 +45,6 @@ async function ready(page) {
   await expect(richOf(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
 }
-async function flip(page, label, settled) {
-  const item = page.getByRole("menuitemcheckbox", { name: label, exact: true });
-  for (let attempt = 0; attempt < 10; attempt++) {
-    if (await settled()) return;
-    if (!(await item.isVisible().catch(() => false))) await page.getByRole("button", { name: "Display", exact: true }).click();
-    await page.waitForTimeout(120);
-    await item.click().catch(() => {});
-    await page.waitForTimeout(250);
-  }
-  throw new Error(`The ${label} switch would not settle`);
-}
 async function learning(page, on) {
   if (process.platform !== "linux") {
     const button = page.getByRole("button", { name: "Layers" });
@@ -63,10 +53,10 @@ async function learning(page, on) {
     return;
   }
   if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
-  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  await flip(page, "Layers", on, async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
 }
 async function glassOn(page) {
-  if (process.platform === "linux") await flip(page, "Draw", async () => (await glassOf(page).count()) > 0);
+  if (process.platform === "linux") await flip(page, "Draw", true, async () => (await glassOf(page).count()) > 0);
   else {
     if ((await glassOf(page).count()) === 0) { await richOf(page).click({ position: { x: 4, y: 4 } }); await page.keyboard.press("g"); }
     await expect(glassOf(page)).toHaveCount(1);

@@ -11,6 +11,7 @@ import { checkShot, foldReady } from "./fold-desktop.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { lectureNote, transcriptStamp } from "../shared/voice.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { flip } from "./display-switch.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { burstOnsets, speechWav } from "./lecture-audio.mjs";
 
@@ -87,13 +88,7 @@ async function resize(app, page, width) {
 const rich = page => page.locator(".document-editor:not([hidden]) .rich-document");
 // Glass on or off from the Display menu, so the open note stays open.
 async function glass(page, t, on) {
-  const item = page.getByRole("menuitemcheckbox", { name: t("Draw"), exact: true });
-  for (let attempt = 0; attempt < 5 && ((await page.locator(".glass-layer[data-glass='on']").count()) > 0) !== on; attempt++) {
-    if (!(await item.isVisible().catch(() => false))) await page.getByRole("button", { name: t("显示"), exact: true }).click();
-    await item.click();
-    await page.waitForTimeout(150);
-  }
-  if (await item.isVisible().catch(() => false)) await page.keyboard.press("Escape");
+  await flip(page, t("Draw"), on, async () => ((await page.locator(".glass-layer[data-glass='on']").count()) > 0) === on, t("显示"));
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(on ? 1 : 0);
 }
 const fold = (page, t) => page.getByRole("region", { name: t("Fold view"), exact: true });
