@@ -18,6 +18,7 @@
   "Remote refused the token. Save a current token in Sync settings.": "El remoto rechazó el token. Guarde un token vigente en los ajustes de sincronización.",
   "Remote repository was not found.": "No se encontró el repositorio remoto.",
   "Remote is unreachable. Work stays local; try again when online.": "No se puede acceder al remoto. El trabajo queda en este equipo; reinténtelo con conexión.",
+  "The server took too long to answer. It may be slow or offline. Work stays local; try again later.": "El servidor tardó demasiado en responder. Puede estar lento o sin conexión. El trabajo queda en este equipo; reinténtelo más tarde.",
   "Remove the user name or token from the remote URL.": "Quite el usuario o el token de la dirección del remoto.",
   "Sync needs an HTTPS git remote. Set one in Sync settings.": "La sincronización necesita un remoto git HTTPS. Configúrelo en los ajustes de sincronización.",
   "Use the repository address that starts with https://.": "Use la dirección del repositorio que empieza por https://.",

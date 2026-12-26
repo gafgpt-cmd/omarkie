@@ -7,6 +7,7 @@ export function syncText(message = "", code?: string): string {
     "Remote refused the token. Save a current token in Sync settings.": t("Remote refused the token. Save a current token in Sync settings."),
     "Remote repository was not found.": t("Remote repository was not found."),
     "Remote is unreachable. Work stays local; try again when online.": t("Remote is unreachable. Work stays local; try again when online."),
+    "The server took too long to answer. It may be slow or offline. Work stays local; try again later.": t("The server took too long to answer. It may be slow or offline. Work stays local; try again later."),
     "Remove the user name or token from the remote URL.": t("Remove the user name or token from the remote URL."),
     "Sync needs an HTTPS git remote. Set one in Sync settings.": t("Sync needs an HTTPS git remote. Set one in Sync settings."),
     "Use the repository address that starts with https://.": t("Use the repository address that starts with https://."),

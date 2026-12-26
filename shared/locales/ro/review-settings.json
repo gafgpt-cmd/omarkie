@@ -18,6 +18,7 @@
   "Remote refused the token. Save a current token in Sync settings.": "Serverul a refuzat tokenul. Salvați un token valid în setările de sincronizare.",
   "Remote repository was not found.": "Depozitul la distanță nu a fost găsit.",
   "Remote is unreachable. Work stays local; try again when online.": "Serverul nu poate fi contactat. Munca rămâne local; reîncercați când aveți conexiune.",
+  "The server took too long to answer. It may be slow or offline. Work stays local; try again later.": "Serverul nu a răspuns la timp. Poate fi lent sau offline. Munca rămâne local; reîncercați mai târziu.",
   "Remove the user name or token from the remote URL.": "Eliminați utilizatorul sau tokenul din adresa depozitului.",
   "Sync needs an HTTPS git remote. Set one in Sync settings.": "Sincronizarea necesită un depozit git HTTPS. Setați-l în setările de sincronizare.",
   "Use the repository address that starts with https://.": "Folosiți adresa depozitului care începe cu https://.",

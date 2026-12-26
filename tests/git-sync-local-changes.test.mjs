@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -8,7 +8,8 @@ import { test } from "node:test";
 import { GitSync } from "../electron/git-sync.mjs";
 import { gitHttpServer } from "./git-http.mjs";
 
-const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-git-sync-local-changes-"));
+// The app hands sync a resolved vault path, and a temp folder can be a symlink.
+const scratch = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omarkie-git-sync-local-changes-")));
 process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });

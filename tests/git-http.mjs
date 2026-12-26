@@ -33,11 +33,13 @@ function backend(projectRoot, request, body) {
   });
 }
 
-export async function gitHttpServer(projectRoot) {
+// `before` runs once a request is read and holds the answer until it settles: a late or silent server.
+export async function gitHttpServer(projectRoot, { before = null } = {}) {
   const server = createServer(async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     try {
+      await before?.(request, response);
       const output = await backend(projectRoot, request, Buffer.concat(chunks));
       const split = output.indexOf("\r\n\r\n");
       const head = output.subarray(0, split).toString("utf8").split("\r\n");
