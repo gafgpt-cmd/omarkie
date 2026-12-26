@@ -11,7 +11,7 @@ export const inkColors = {
   pen: ["#24292f", "#1d4ed8", "#b42318"],
   highlighter: ["#f5d547", "#f39bb8", "#7cc7f5"],
 };
-export const inkLimits = { parts: 24, partPoints: 4000, points: 12000, size: 64, reach: 4 };
+export const inkLimits = { parts: 24, partPoints: 4000, points: 12000, size: 64, reach: 4, distance: 100_000 };
 
 export function inkDefaults(tool = "pen") {
   const kind = inkTools.includes(tool) ? tool : "pen";
@@ -32,15 +32,23 @@ export function validInkSize(tool, value) {
 
 const finite = value => typeof value === "number" && Number.isFinite(value);
 
-export function validInkPoint(point) {
-  if (!Array.isArray(point) || point.length !== 3) return false;
-  const [x, y, pressure] = point;
-  return finite(x) && finite(y) && finite(pressure) && Math.abs(x) <= inkLimits.reach && Math.abs(y) <= inkLimits.reach
-    && pressure >= 0 && pressure <= 1;
+// `drawn`: the box's width and height in pixels when the ink was drawn. Only ink that leaves its box carries it.
+export function validInkDrawn(drawn) {
+  return Array.isArray(drawn) && drawn.length === 2 && drawn.every(side => finite(side) && side > 0 && side <= 1_000_000);
 }
 
-export function validInkPoints(points) {
-  return Array.isArray(points) && points.length >= 1 && points.length <= inkLimits.partPoints && points.every(validInkPoint);
+// Pixels past the nearest edge of the box, 0 inside it.
+const past = (value, side) => Math.max(-value, value - 1, 0) * side;
+
+export function validInkPoint(point, drawn) {
+  if (!Array.isArray(point) || point.length !== 3) return false;
+  const [x, y, pressure] = point;
+  const near = (value, side) => finite(value) && (Math.abs(value) <= inkLimits.reach || (side !== undefined && past(value, side) <= inkLimits.distance));
+  return near(x, drawn?.[0]) && near(y, drawn?.[1]) && finite(pressure) && pressure >= 0 && pressure <= 1;
+}
+
+export function validInkPoints(points, drawn) {
+  return Array.isArray(points) && points.length >= 1 && points.length <= inkLimits.partPoints && points.every(point => validInkPoint(point, drawn));
 }
 
 // A box says where inside a block the stroke sits: the block itself, a list item, or a table cell.
@@ -60,8 +68,9 @@ export function validInkBox(box) {
 // Anchors are validated by the storage core; this checks the rest of a part.
 export function validInkPart(part) {
   if (!part || typeof part !== "object" || Array.isArray(part)) return false;
-  if (!Object.keys(part).every(key => ["box", "anchor", "points"].includes(key))) return false;
-  return validInkBox(part.box) && validInkPoints(part.points);
+  if (!Object.keys(part).every(key => ["box", "anchor", "points", "drawn"].includes(key))) return false;
+  if (part.drawn !== undefined && !validInkDrawn(part.drawn)) return false;
+  return validInkBox(part.box) && validInkPoints(part.points, part.drawn);
 }
 
 export function validInkParts(parts) {
@@ -90,13 +99,14 @@ export function quantizePoints(points) {
 
 // Consecutive points that hit the same box become one part. The crossing sample is kept
 // on both sides so the two halves join where the stroke left one element for the next.
-export function splitRuns(points, keyOf) {
+// Past `limit` runs the last one takes the rest: cutting there would lose the end of the stroke.
+export function splitRuns(points, keyOf, limit = Infinity) {
   const runs = [];
   let current;
   for (const point of points) {
     const key = keyOf(point);
     if (!current) { current = { key, points: [point] }; continue; }
-    if (key === current.key) { current.points.push(point); continue; }
+    if (key === current.key || runs.length + 1 >= limit) { current.points.push(point); continue; }
     const last = current.points.at(-1);
     runs.push(current);
     current = { key, points: [last, point] };
@@ -180,6 +190,23 @@ export function toBoxPoints(points, rect) {
 
 export function fromBoxPoints(points, rect) {
   return points.map(point => [rect.left + point[0] * rect.width, rect.top + point[1] * rect.height, point[2] ?? 0.5]);
+}
+
+// One part's points as stored. Ink that leaves its box also keeps the box's size: far below a one-line paragraph,
+// fractions of its height alone would send the ink a page away as soon as that line wraps.
+export function boxPart(points, rect) {
+  const stored = toBoxPoints(points, rect);
+  if (stored.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)) return { points: stored };
+  return { points: stored, drawn: [round(rect.width || 1, 4), round(rect.height || 1, 4)] };
+}
+
+// Stored points → pixels from the box's corner. Inside the box they stretch with it; outside they keep their distance
+// in pixels from its nearest edge. Without `drawn` every point stretches. A hidden box measures 0 × 0 at the page's
+// corner: its ink collapses with it, or the far strokes would show up there.
+export function boxPoints({ points, drawn }, { width, height }) {
+  const [wide, tall] = drawn && (width || height) ? drawn : [];
+  const along = (value, live, then) => !then || (value >= 0 && value <= 1) ? value * live : value < 0 ? value * then : live + (value - 1) * then;
+  return points.map(([x, y, pressure]) => [along(x, width, wide), along(y, height, tall), pressure ?? 0.5]);
 }
 
 // Pen-only drawing once a stylus is present: palms and fingers never leave marks, and a

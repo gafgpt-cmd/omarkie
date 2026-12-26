@@ -2,7 +2,7 @@
 // Pure functions only; electron/glass-service.mjs owns the disk, the CLI and the tests share these.
 import { normalizeText, textHash } from "./anchor-core.mjs";
 import { parseCardLink } from "./glass-cards.mjs";
-import { inkPath } from "./ink-core.mjs";
+import { inkPath, validInkDrawn } from "./ink-core.mjs";
 
 export const mergeableKinds = ["sticky", "image", "ink", "card"];
 
@@ -141,7 +141,9 @@ export function inkSvg(fields) {
   for (const part of parts) {
     const points = Array.isArray(part?.points) ? part.points : [];
     if (!points.length) continue;
-    const scaled = points.map(([x, y, pressure]) => [x * scale, y * scale, pressure ?? 0.5]);
+    // The picture has no page to measure; ink that kept its box's size keeps its own proportions.
+    const tall = validInkDrawn(part.drawn) ? part.drawn[1] / part.drawn[0] : 1;
+    const scaled = points.map(([x, y, pressure]) => [x * scale, y * scale * tall, pressure ?? 0.5]);
     for (const [x, y] of scaled) {
       if (x < minX) minX = x;
       if (y < minY) minY = y;

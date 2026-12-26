@@ -1,6 +1,7 @@
 // Reads the ink on the live page: each stroke in page pixels and the words around it.
 import { htmlFragment } from "../../editor/htmlFragment";
 import { renderMarkdown } from "../../editor/markdown";
+import { boxPoints } from "../../../shared/ink-core.mjs";
 import { resolveBox } from "../../glass/ink-model";
 import type { PageInk, PageStroke, PageWord } from "./explode-ink";
 import type { ArtefactInput, PartInput } from "./explode-model";
@@ -64,7 +65,7 @@ export function readInk(page: HTMLElement, parts: readonly PartInput[], artefact
       if (!block || !rect?.width || !rect.height) continue;
       if (!words.has(item.line)) words.set(item.line, wordsOf(block));
       strokes.set(item.id, { id: item.id, stroke: item.id.replace(/:\d+$/u, ""), line: item.line, size: item.size, colour: item.colour, tool: item.tool,
-        points: item.points.map(([x, y, pressure]) => [rect.x + x * rect.width, rect.y + y * rect.height, pressure]) });
+        points: boxPoints({ points: item.points, drawn: item.drawn }, rect).map(([x, y, pressure]) => [rect.x + x, rect.y + y, pressure]) });
     }
   } finally { hidden?.remove(); }
   return { strokes, words };

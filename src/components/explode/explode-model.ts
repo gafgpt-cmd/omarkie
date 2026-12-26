@@ -2,9 +2,9 @@
 // beside the part they ride, by kind. Keys and clicks frame one thing (a part, an artefact, a section or the
 // whole note) at the zoom that thing reads best at; the mouse pans, zooms and moves cards freely in between.
 import { inkSvg } from "../../../shared/board-powers.mjs";
-import { inkPath } from "../../../shared/ink-core.mjs";
+import { boxPoints, inkPath } from "../../../shared/ink-core.mjs";
 import { imageAttributes } from "../../../shared/document-syntax.mjs";
-import type { InkBoxRef } from "../../../shared/ink-core.mjs";
+import type { InkBoxRef, InkDrawn } from "../../../shared/ink-core.mjs";
 
 export type PartKind = "heading" | "text" | "list" | "callout" | "code" | "table" | "image";
 export type ArtefactKind = "highlight" | "ink" | "card" | "note" | "question" | "clip" | "drawing" | "label";
@@ -34,7 +34,7 @@ export interface InkStrokeInput { id: string; points: InkPoints; size?: number; 
 export interface InkMarked { how: "under" | "on" | "beside"; words: string }
 // label: what a card with no words of its own is called. strokes: ink in page pixels, several when they make one mark
 // (`marked` words); group: the mark a stroke shown on its own came from.
-export interface ArtefactWords { text?: string; question?: string; answer?: string; label?: string; points?: InkPoints; size?: number; colour?: string; tool?: string; strokes?: InkStrokeInput[]; group?: string }
+export interface ArtefactWords { text?: string; question?: string; answer?: string; label?: string; points?: InkPoints; drawn?: InkDrawn; size?: number; colour?: string; tool?: string; strokes?: InkStrokeInput[]; group?: string }
 export interface ArtefactInput extends ArtefactWords { id: string; line: number; kind: ArtefactKind; box?: InkBoxRef; marked?: InkMarked }
 export interface InkLinkInput { id: string; from: string; to: string; label?: string; color?: string }
 
@@ -107,7 +107,7 @@ export function partKind(kind: string, source: string): PartKind | undefined {
 }
 
 // A Fold mark (study highlight, Glass magnet, ink part) as an artefact; a mark no paragraph holds stays in its tray.
-export interface MarkInput { id: string; kind: string; line: number | null; type?: string; text?: string; quote?: string; question?: string; answer?: string; colour?: string; ink?: { color?: string; size?: number; tool?: string; part?: { points: InkPoints; box?: InkBoxRef } } }
+export interface MarkInput { id: string; kind: string; line: number | null; type?: string; text?: string; quote?: string; question?: string; answer?: string; colour?: string; ink?: { color?: string; size?: number; tool?: string; part?: { points: InkPoints; drawn?: InkDrawn; box?: InkBoxRef } } }
 const magnetKinds: Readonly<Record<string, ArtefactKind>> = {
   clip: "clip", card: "card", image: "drawing", question: "question", label: "label", arrow: "label", comment: "note", voice: "note", other: "label",
 };
@@ -116,13 +116,13 @@ export function artefactFrom(mark: MarkInput): ArtefactInput | undefined {
   const kind: ArtefactKind | undefined = mark.kind === "highlight" ? "highlight" : mark.kind === "ink" ? "ink" : mark.kind === "sticky" ? "note"
     : mark.kind === "card" ? "card" : mark.kind === "magnet" ? magnetKinds[mark.type ?? "other"] ?? "label" : undefined;
   if (!kind) return undefined;
-  const question = mark.question?.trim(), answer = mark.answer?.trim(), points = mark.ink?.part?.points, size = mark.ink?.size;
+  const question = mark.question?.trim(), answer = mark.answer?.trim(), points = mark.ink?.part?.points, drawn = mark.ink?.part?.drawn, size = mark.ink?.size;
   let text = (mark.text || mark.quote || "").trim();
   // An untitled card is named after its question: say it once.
   if (question && question.replace(/\s+/gu, " ").slice(0, 120) === text) text = "";
   const colour = mark.ink?.color || mark.colour;
   return { id: mark.id, line: mark.line, kind, ...(text ? { text } : {}), ...(question ? { question } : {}), ...(answer ? { answer } : {}),
-    ...(points?.length ? { points, size } : {}), ...(mark.ink?.tool ? { tool: mark.ink.tool } : {}), ...(mark.ink?.part?.box ? { box: mark.ink.part.box } : {}), ...(colour ? { colour } : {}) };
+    ...(points?.length ? { points, size, ...(drawn ? { drawn } : {}) } : {}), ...(mark.ink?.tool ? { tool: mark.ink.tool } : {}), ...(mark.ink?.part?.box ? { box: mark.ink.part.box } : {}), ...(colour ? { colour } : {}) };
 }
 
 // Every stroke of a mark, as the page draws them together.
@@ -136,10 +136,10 @@ function strokesSvg(strokes: readonly InkStrokeInput[]) {
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}</svg>\n`, x, y, width, height };
 }
 
-// Ink points are fractions of the paragraph they were drawn on; drawn at that part's size.
-export function inkShape(artefact: ArtefactWords, part: Size) {
-  if (artefact.strokes?.length) return strokesSvg(artefact.strokes);
-  return artefact.points ? inkSvg(artefact.points.map(([x, y, pressure]) => [x * part.w, y * part.h, pressure]), { color: artefact.colour, size: artefact.size }) : null;
+// Ink rides the paragraph it was drawn on, at the size that part has here.
+export function inkShape({ strokes, points, drawn, colour, size }: ArtefactWords, part: Size) {
+  if (strokes?.length) return strokesSvg(strokes);
+  return points ? inkSvg(boxPoints({ points, drawn }, { width: part.w, height: part.h }), { color: colour, size }) : null;
 }
 
 const estimate = (part: PartInput): Size => ({
@@ -183,7 +183,7 @@ export function layoutExplode(parts: readonly PartInput[], artefacts: readonly A
       const top = Math.max(y, bottom[side] + stackGap);
       const item: PlacedArtefact = { id: artefactId, kind: artefact.kind, line: artefact.line, section, side, part: id,
         x: side === "right" ? column + dockGap : -dockGap - dock, y: top, w: dock, h: box.h,
-        text: artefact.text, question: artefact.question, answer: artefact.answer, label: artefact.label, points: artefact.points, size: artefact.size, colour: artefact.colour,
+        text: artefact.text, question: artefact.question, answer: artefact.answer, label: artefact.label, points: artefact.points, drawn: artefact.drawn, size: artefact.size, colour: artefact.colour,
         strokes: artefact.strokes, group: artefact.group };
       bottom[side] = top + box.h;
       placedArtefacts.push(item);
