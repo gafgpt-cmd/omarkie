@@ -89,7 +89,7 @@ export function helpTopics(): readonly HelpTopic[] {
     { id: "swap", section: "glass", feature: t("Element swap"), open: `${t("Draw", { context: "view" })} → ${t("X-ray")}`, who: "ai", detail: t("Find, generate or redraw a picture or passage; you review every candidate before it replaces anything."),
       needs: agent, goto: tutorSetup },
     { id: "sketch", section: "boards", feature: t("Sketch"), open: `${t("Draw", { context: "view" })} → ${t("Sketch")}`, was: `${oldName("Boards")} · ${oldName("Board add-on")}`, who: "you", detail: t("Draw a diagram on the Media layer; it saves as an SVG picture that stays editable.") },
-    { id: "note-board", section: "boards", feature: t("Note board"), was: `${oldName("Board")} · ${oldName("Board layer")}`, open: `${t("选区操作")} → ${t("Send to board")}`, who: "you", detail: t("A board of cards beside the note; each card links back to its words."),
+    { id: "note-board", section: "boards", feature: t("Note board"), was: `${oldName("Board")} · ${oldName("Board layer")}`, open: `${t("选区操作")} → ${t("Send to")} → ${t("Note board")}`, who: "you", detail: t("A board of cards beside the note; each card links back to its words."),
       needs: t("Needs cards sent to the board."), goto: sheets },
 
     { id: "cards", section: "cards", feature: t("学习卡片"), open: `${t("Top bar")} → ${t("Study", { context: "view" })} → ${t("Cards")}`, who: "you", detail: t("Add a New card manually, edit or delete saved cards, or draft cards from highlights, notes, and inline Q:/A: or :: pairs."),

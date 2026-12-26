@@ -1405,15 +1405,15 @@ export default function App() {
     if (document.activeElement?.closest('.menu-bar, .more-menu, [role="dialog"]') || document.querySelector('.menu-bar-panel, .more-menu, [role="dialog"]')) return;
     editor()?.focus();
   }, [editor]);
-  commands.current = ({ action, document: opened, anchor, line, message, note: boardNote, magnet: boardMagnet, stop }) => {
+  commands.current = ({ action, document: opened, anchor, line, message, note: boardNote, magnet: boardMagnet, stop, run }) => {
     if (["new", "newWindow", "newTab", "open"].includes(action) && window.desktop?.windowAction) { void host.windowAction(action).catch((error: Error) => session.setMessage(error.message)); return; }
     // Fold view writes nothing but study marks: Undo there takes back the last mark it made.
     if (action === "undo" && foldVisible) { const feed = foldMarks.get(); if (feed.canUndo) void feed.undo(); return; }
     const context = commandsByAction.get(action)?.context;
-    if (readOnly && ((context && context !== "document") || ["delete-word", "undo", "redo", "paste-plain", "image", "table", "link", "reference-link", "footnote", "copy-all-images", "move-all-images", "upload-all-images"].includes(action))) { session.setMessage(t("只读模式已开启，请先在插件管理中关闭或切换只读效果。")); return; }
+    if (readOnly && ((context && context !== "document") || ["delete-word", "edit-text", "undo", "redo", "paste-plain", "image", "table", "link", "reference-link", "footnote", "copy-all-images", "move-all-images", "upload-all-images"].includes(action))) { session.setMessage(t("只读模式已开启，请先在插件管理中关闭或切换只读效果。")); return; }
     // Learning mode reads the note: an edit command turns it off and then runs, instead of doing nothing.
-    if (learningNow() && active && !editor()?.composing() && (((context === "rich" || context === "table") && (!selectionActions.has(action) || action === "delete-word")) || ["cut", "paste", "paste-plain", "image", "table", "link", "reference-link", "footnote"].includes(action))) {
-      toggleReading({ action });
+    if (learningNow() && active && !editor()?.composing() && (((context === "rich" || context === "table") && (!selectionActions.has(action) || action === "delete-word")) || ["cut", "paste", "edit-text", "paste-plain", "image", "table", "link", "reference-link", "footnote"].includes(action))) {
+      toggleReading({ action, run });
       session.setMessage(t("Layers are closed so you can edit. Open them again to study."));
       return;
     }
@@ -1534,6 +1534,7 @@ export default function App() {
     else if (["preferences", "plugins", "quick-open", "statistics", "recent", "global-search", "user-guide", "keyboard-modifiers", "table", "link", "reference-link", "footnote"].includes(action)) {
       setSelectedText(editor()?.selectionText() || ""); setDialog(action as typeof dialog);
     }
+    else if (action === "edit-text") run?.();
     else if (action === "find") editor()?.find();
     else if (action === "find-next") editor()?.findNext();
     else if (action === "find-previous") editor()?.findNext(true);
@@ -1807,6 +1808,7 @@ export default function App() {
                   active={record.id === session.activeId}
                   readOnly={readOnly}
                   reading={learningEnabled}
+                  whenWritable={run => commands.current({ action: "edit-text", run })}
                   citationVault={painted && record.id === session.activeId && host.bibliography ? session.folder ?? undefined : undefined}
                   preferences={preferences}
                   remoteImages={remoteImages}

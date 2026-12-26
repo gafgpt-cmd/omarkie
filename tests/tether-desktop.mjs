@@ -46,6 +46,7 @@ try {
     await page.keyboard.press("Alt+Enter");
     await expect(actions).toBeVisible({ timeout: 500 });
   }).toPass();
+  await actions.locator("[data-send-to-menu]").click();
   await actions.locator("[data-pull-excerpt]").click();
 
   // OM-202: the excerpt stays pinned on its words; Explode is a lens opened by choice.
@@ -84,6 +85,12 @@ try {
   await expect(view).toHaveAttribute("data-focus", excerptFocus);
 
   // Press-and-hold on excerpt card -> flies to source; release -> flies back.
+  // The flight back is drawn by script, so settle() cannot see it: measured on the way, the card has left by the press.
+  await expect.poll(() => view.evaluate(element => {
+    const [x, y, zoom] = element.dataset.camera.split(" ").map(Number);
+    const drawn = new DOMMatrixReadOnly(getComputedStyle(element.querySelector(".react-flow__viewport")).transform);
+    return Math.max(Math.abs(drawn.e - x), Math.abs(drawn.f - y), Math.abs(drawn.a - zoom) * 100);
+  })).toBeLessThan(1);
   const box = await excerptCard.boundingBox();
   assert.ok(box, "excerpt card must have a bounding box");
   // The pointer still rests where the excerpt click left it; a move to that same spot can reuse the hover target the

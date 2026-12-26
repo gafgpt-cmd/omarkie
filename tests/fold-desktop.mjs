@@ -10,7 +10,7 @@ import { createTranslator } from "../shared/i18n.mjs";
 import { assertSameRawSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Shared driver for the Fold view desktop tests: a vault of `notes`, the first one active.
-export async function launch(language, notes, { preferences, silentErrors } = {}) {
+export async function launch(language, notes, { preferences, silentErrors, prepare } = {}) {
   const home = await realpath(await mkdtemp(path.join(os.tmpdir(), `omarkie-fold-${language}-`))), folder = path.join(home, "vault");
   await mkdir(folder, { recursive: true });
   const documents = [];
@@ -21,6 +21,7 @@ export async function launch(language, notes, { preferences, silentErrors } = {}
   }
   await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: documents[0].id, folder, documents }), "utf8");
   if (preferences) await writeFile(path.join(home, "preferences.json"), JSON.stringify(preferences), "utf8");
+  await prepare?.(home, folder);
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: language });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ args: [process.cwd(), ...headlessArguments], env, silentErrors });

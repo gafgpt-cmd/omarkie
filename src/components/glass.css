@@ -420,7 +420,9 @@
 .glass-tray [data-glass-trash] { position: relative; }
 .glass-tray-count { font-size: 11px; font-variant-numeric: tabular-nums; }
 .glass-tray-count[data-empty] { display: none; }
-:where(body:has([data-glass-tray])) .rich-document:where(:not(.fold-document)) { padding-bottom: calc(var(--glass-tray-height, 44px) + var(--glass-tray-bottom, 14px) + 18px); }
+/* Selecting words lengthens the character count, which can lift the case above it. The strip under the page already holds that lift,
+   so the room at the page's end stays the same, or the words slide under a drag. */
+:where(body:has([data-glass-tray])) .rich-document:where(:not(.fold-document)) { padding-bottom: calc(var(--glass-tray-height, 44px) + max(14px, calc(var(--glass-tray-bottom, 14px) - var(--bottom-strip, 0px))) + 18px); }
 body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-focus) { bottom: calc(var(--glass-tray-bottom, 14px) + var(--glass-tray-height, 38px) + 6px); }
 .glass-tray [aria-expanded="true"] { border-color: var(--accent, #326eaa); }
 @media (max-width: 1180px) { .glass-tray [data-glass-media] { width: auto; min-width: 28px; padding: 0 6px; gap: 3px; } .glass-tray [data-glass-media] .glass-tray-label { display: inline; } }

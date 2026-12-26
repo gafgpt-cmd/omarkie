@@ -67,7 +67,7 @@ try {
   await eye.click();
   await expect(eye).toHaveAttribute("aria-pressed", "true");
   await expect(ghost).toBeVisible();
-  await expect(ghost).toContainText("No cards yet. Select text, Send to board.");
+  await expect(ghost).toContainText("No cards yet. Select text, then Send to, Note board.");
   await expect(ghost.locator("[data-board-free]")).toHaveCount(0);
   assert.ok((await ghost.getAttribute("title"))?.trim());
   assert.ok((await ghost.locator("[data-board-open]").getAttribute("title"))?.trim());

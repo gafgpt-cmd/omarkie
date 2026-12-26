@@ -169,7 +169,7 @@ Open a Markdown file or a folder, or start from the Showcase examples (**Help �
 ### Spelling
 
 - On by default, offline. Typos get a red wavy underline in the rich and source views. Code, math, links and URLs are skipped.
-- Right-click an underlined word: pick a suggestion (undo reverses it) or **Add to dictionary**.
+- Right-click an underlined word: pick a suggestion (undo reverses it) or **Add to dictionary**. With Layers on and the word selected, the same menu also has the study actions.
 - Toggle: **Edit → Spell Check** (`F7`) or **Preferences**. Languages: **Preferences → Spellcheck languages**.
 
 ![Spelling suggestions](docs/images/spelling-suggestions.png)

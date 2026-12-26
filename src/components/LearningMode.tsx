@@ -1,16 +1,18 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, ChevronDown, Download, Ellipsis, Expand, Eye, EyeOff, FoldVertical, GraduationCap, Heading, HelpCircle, Highlighter, Layers2, LayoutDashboard, LockKeyhole, MessageSquare, PenTool, PencilLine, Redo2, Scissors, Search, Send, Sparkles, SquareStack, StickyNote, Undo2, X } from "lucide-react";
+import { BookmarkPlus, BookOpen, ChevronDown, CircleX, Download, Ellipsis, Expand, Eye, EyeOff, FoldVertical, GraduationCap, Heading, HelpCircle, Layers2, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, Redo2, Scissors, Search, Send, Sparkles, SquareStack, StickyNote, Undo2, X } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { studySheetLayer, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import type { ConfidenceLevel, ReadingAnchor, ReadingBlock, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
+import type { WordsMenu } from "../editor/SpellCheck";
 import { sourceOffset } from "../editor/model";
 import { host } from "../host";
 import { t } from "../i18n";
 import { defaultHighlightColour, highlightPresets } from "../../shared/highlight-colours.mjs";
 import { HighlightSwatches } from "./HighlightSwatches";
 import { Dialog } from "./Dialog";
+import { walkMenu } from "./walk-menu";
 import ElementHalo from "./ElementHalo";
 import GlassLayer from "./GlassLayer";
 import GlassLayers from "./GlassLayers";
@@ -149,7 +151,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   tutor?: { open: boolean; root: HTMLElement | null; preferences: Preferences; configure(): void; show(): void; close(): void };
 }) {
   const store = host.readingStore!;
-  const [selection, select] = useState<StudySelection & { payloadSource?: string }>(), [draft, setDraft] = useState<string>();
+  const [selection, select] = useState<StudySelection & { payloadSource?: string; edit?: WordsMenu["edit"] }>(), [draft, setDraft] = useState<string>();
   const [draftKind, setDraftKind] = useState<"note" | "doubt" | "ink">("note");
   const [study, setStudy] = useState(emptyStudy), [revision, invalidate] = useState(0);
   const [history, setHistory] = useState<StudyHistory>(), [picking, setPicking] = useState<Scrap>(), [peek, setPeek] = useState(false);
@@ -180,6 +182,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   }
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const popup = useRef<HTMLDivElement>(null), keyboardFocus = useRef(false);
+  const opened = useRef<{ selection: typeof selection; above: boolean; left: number; top: number }>(undefined);
   useLayoutEffect(() => {
     const element = popup.current;
     if (!element || !selection) return;
@@ -188,8 +191,18 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       const trayTop = document.querySelector<HTMLElement>("[data-glass-tray]")?.getBoundingClientRect().top;
       const limit = trayTop && trayTop > 120 ? Math.min(window.innerHeight, trayTop - 6) : window.innerHeight;
       element.style.maxHeight = "";
-      const { left, right } = element.getBoundingClientRect(), height = element.offsetHeight;
-      let top = Math.max(4, Math.min(selection.y + 6, limit - height - 4));
+      const height = element.offsetHeight, { box } = selection;
+      // Below the words, else above, else beside them: a right click on the words must reach the words, not the menu.
+      // The place is picked once, so a row that opens more rows stays under the pointer.
+      if (opened.current?.selection !== selection) {
+        const below = selection.y + 6 + height + 4 <= limit, above = !below && box.top - 6 - height >= 4;
+        const beside = !below && !above && box.right + 6 + element.offsetWidth + 4 <= window.innerWidth;
+        opened.current = { selection, above, left: beside ? box.right + 6 : selection.x, top: above ? box.top - 6 - height : selection.y + 6 };
+      }
+      const start = opened.current;
+      element.style.left = `${Math.max(4, Math.min(start.left, window.innerWidth - element.offsetWidth - 4))}px`;
+      const { left, right } = element.getBoundingClientRect();
+      let top = Math.max(4, Math.min(start.above ? Math.max(start.top, box.top - 6 - height) : start.top, limit - height - 4));
       const pill = document.querySelector<HTMLElement>(".element-halo-pill:not([hidden])")?.getBoundingClientRect();
       if (pill && pill.left < right && pill.right > left && pill.top < top + height && pill.bottom > top) {
         const under = limit - pill.bottom - 6, over = pill.top - 10;
@@ -202,8 +215,12 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       element.style.top = `${top}px`;
     };
     place();
+    // Spelling suggestions arrive after the menu opens and make it taller.
+    const grown = new ResizeObserver(place);
+    grown.observe(element);
+    window.addEventListener("resize", place);
     window.addEventListener("omarkie:element-pill", place);
-    return () => window.removeEventListener("omarkie:element-pill", place);
+    return () => { grown.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("omarkie:element-pill", place); };
   });
   const pending = useRef({ queue: Promise.resolve(true), count: 0 });
   const studiedNodes = useRef<NonNullable<ReturnType<EditorHandle["readingContext"]>>["nodes"]>(undefined);
@@ -432,12 +449,12 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       } catch { setError(t("Use an HTTPS image or paste a copy.")); }
     }
   });
-  const capture = useEffectEvent((surface: HTMLElement, keyboard: boolean, image?: HTMLImageElement) => {
-    if (draft !== undefined || picking || busy) return false;
+  const capture = useEffectEvent((surface: HTMLElement, keyboard: boolean, image?: HTMLImageElement, rightClick?: WordsMenu) => {
+    if (rightClick && bare || draft !== undefined || picking || busy) return false;
     const current = editor(), next = current && readingSelection(current, surface, image);
     const payloadSource = askPayload && !image ? current?.selectionText(true) : undefined;
     if (!next || (!saved && !payloadSource)) return false;
-    keyboardFocus.current = keyboard; select({ ...next, payloadSource }); setError("");
+    keyboardFocus.current = keyboard; select({ ...next, payloadSource, ...rightClick && { ...rightClick, box: { left: rightClick.x, right: rightClick.x, top: rightClick.y, bottom: rightClick.y } } }); setError("");
     return true;
   });
   const clearPointer = useEffectEvent((target: EventTarget | null) => {
@@ -504,11 +521,15 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       const element = parent?.closest<HTMLElement>(".rich-document,.cm-content");
       return element?.closest(".writing-area > .document-editor:not([hidden])") ? element : null;
     };
+    let released: number | undefined;
     const point = (event: PointerEvent) => {
       if (event.target instanceof Element && event.target.closest(".study-image")) return;
       if (event.button !== 0 || onMoveTarget(event.target)) return;
       const target = surface(event.target);
-      if (target) capture(target, false, event.target instanceof HTMLImageElement ? event.target : undefined);
+      const image = event.target instanceof HTMLImageElement ? event.target : undefined;
+      // A press inside selected words unselects them on mouseup, which follows pointerup in the same task:
+      // read any sooner, the menu would open for words that are no longer selected.
+      if (target) released = window.setTimeout(() => capture(target, false, image));
     };
     const up = (event: KeyboardEvent) => {
       if (event.key === "`") { setPeek(false); return; }
@@ -517,8 +538,12 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       const target = surface(event.target) || (keyboard ? surface(window.getSelection()?.focusNode ?? null) : null);
       if (target && (keyboard || event.shiftKey && /^(Arrow|Home|End|Page)/.test(event.key)) && capture(target, keyboard) && keyboard) event.preventDefault();
     };
+    const wordsMenu = (event: Event) => {
+      const target = surface(event.target);
+      if (target && capture(target, false, undefined, (event as CustomEvent<WordsMenu>).detail)) event.preventDefault();
+    };
     const down = (event: KeyboardEvent) => { if (saved) handleKeys(event); };
-    const dismiss = (event: PointerEvent) => clearPointer(event.target);
+    const dismiss = (event: PointerEvent) => { window.clearTimeout(released); clearPointer(event.target); };
     const blur = () => setPeek(false);
     const dragOver = (event: DragEvent) => {
       const types = event.dataTransfer?.types;
@@ -541,6 +566,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       document.addEventListener("dragend", dragEnd);
       document.addEventListener("dragstart", dragStart);
     }
+    document.addEventListener("omarkie:words-menu", wordsMenu);
     document.addEventListener("pointerup", point);
     document.addEventListener("pointerdown", dismiss, true);
     document.addEventListener("keyup", up);
@@ -549,8 +575,9 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     // Lazy chunk: these listeners exist only after it loads; mark readiness so tests cannot race the mount.
     document.documentElement.dataset.studySelection = "ready";
     return () => {
+      window.clearTimeout(released);
       delete document.documentElement.dataset.studySelection;
-      document.removeEventListener("pointerup", point); document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("omarkie:words-menu", wordsMenu); document.removeEventListener("pointerup", point); document.removeEventListener("pointerdown", dismiss, true);
       document.removeEventListener("keyup", up); document.removeEventListener("keydown", down);
       window.removeEventListener("blur", blur);
       document.removeEventListener("dragover", dragOver, true); document.removeEventListener("drop", drop, true);
@@ -1502,18 +1529,30 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
       <button type="button" data-selection-sent-undo title={t("Undo the send")} onClick={() => { const { undo } = sent; setSent(undefined); void undo().catch((failure: Error) => setError(t(failure.message))); }}><Undo2 size={14} aria-hidden="true" />{t("撤销")}</button>
     </div>}
     {!bare && selection && createPortal(<section aria-label={t("选区操作")}><div className="layers-selection" role="group" aria-label={t("选区操作")} ref={popup}
-      style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)) }}
-      onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); dismiss(true); } }}>
+      onKeyDown={event => {
+        if (event.key === "Escape") { event.stopPropagation(); dismiss(true); }
+        else walkMenu(event, ["ArrowUp", "ArrowLeft"], ["ArrowDown", "ArrowRight"]);
+      }}>
       {draft === undefined ? <>
-        {saved && <><button type="button" disabled={busy} data-layer-action={!['doubts', 'highlights'].includes(activeSheet ?? '') || undefined} onClick={() => beginDraft("note")}><StickyNote size={15} aria-hidden="true" />{t("Note")}<kbd className="layers-key" aria-hidden="true">N</kbd></button>
-        <button type="button" disabled={busy} data-layer-action={activeSheet === "doubts" || undefined} onClick={() => beginDraft("doubt")}><HelpCircle size={15} aria-hidden="true" />{t("Doubt")}<kbd className="layers-key" aria-hidden="true">D</kbd></button>
-        <button type="button" disabled={busy} onClick={() => beginDraft("ink")}><PenTool size={15} aria-hidden="true" />{t("This is wrong")}<kbd className="layers-key" aria-hidden="true">W</kbd></button>
-        {selection.range && <div className="study-actions layers-highlights" role="group" aria-label={t("高亮")}>
+        {selection.edit?.(dismiss)}
+        {saved && <>
+        {selection.range && <><div className="study-actions layers-highlights" role="group" aria-label={t("高亮")}>
           <HighlightSwatches look="study" disabled={busy} active={activeSheet === "highlights"} pick={mark} />
-        </div>}
-        {selection.range && <button type="button" disabled={busy} data-one-capture title={t("Highlight + card + review")} onClick={() => void captureOne()}><Highlighter size={15} aria-hidden="true" />{t("Capture")}</button>}
+        </div>
+        <button type="button" disabled={busy} data-one-capture title={t("Highlight + card + review")} onClick={() => void captureOne()}><BookmarkPlus size={15} aria-hidden="true" />{t("Capture")}</button>
+        <hr /></>}
+        <button type="button" disabled={busy} data-layer-action={!['doubts', 'highlights'].includes(activeSheet ?? '') || undefined} onClick={() => beginDraft("note")}><StickyNote size={15} aria-hidden="true" />{t("Note")}<kbd className="layers-key" aria-hidden="true">N</kbd></button>
+        <button type="button" disabled={busy} data-layer-action={activeSheet === "doubts" || undefined} onClick={() => beginDraft("doubt")}><HelpCircle size={15} aria-hidden="true" />{t("Doubt")}<kbd className="layers-key" aria-hidden="true">D</kbd></button>
+        <button type="button" disabled={busy} onClick={() => beginDraft("ink")}><CircleX size={15} aria-hidden="true" />{t("This is wrong")}<kbd className="layers-key" aria-hidden="true">W</kbd></button>
+        <button type="button" onClick={() => {
+          window.dispatchEvent(new CustomEvent("omarkie:comment-request", { detail: { line: selection.target.line, quote: selection.target.quote } }));
+          dismiss();
+        }}><MessageSquare size={15} aria-hidden="true" />{t("Comment")}</button>
+        <hr />
         <button type="button" onClick={() => { openCard(selection.target); dismiss(); }}><SquareStack size={15} aria-hidden="true" />{t("制作卡片")}<kbd className="layers-key" aria-hidden="true">C</kbd></button>
-        {note && (host.canvas || openBoard || (saved && window.desktop?.glass)) && <div className="layers-send">
+        {tutorParagraph && <button type="button" title={`${t("Ask Tutor")} (A / E / Q / P)`} onClick={() => askTutor()}><Sparkles size={15} aria-hidden="true" />{t("Ask Tutor")}<kbd className="layers-key" aria-hidden="true">A</kbd></button>}</>}
+        {askPayload && selection.payloadSource && <button type="button" onClick={() => { askPayload(selection.payloadSource!); dismiss(); }}><Sparkles size={15} aria-hidden="true" />{t("Payload")}</button>}
+        {saved && note && (host.canvas || openBoard || window.desktop?.glass) && <div className="layers-send">
           <button type="button" data-send-to-menu aria-haspopup="menu" aria-expanded={sendMenu} title={t("Send the selected words to a board or out as an excerpt")}
             onClick={() => setSendMenu(open => !open)}><Send size={15} aria-hidden="true" />{t("Send to")}<ChevronDown size={13} aria-hidden="true" /></button>
           {sendMenu && <div ref={sendMenuRef} role="menu" aria-label={t("Send to")} className="layers-send-menu" onKeyDown={event => {
@@ -1524,23 +1563,13 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
             else return;
             event.preventDefault(); event.stopPropagation();
           }}>
-            {host.canvas && <button type="button" role="menuitem" data-send-to="board" autoFocus title={t("Put the selected words on this note's board as a card that links back here")} onClick={() => sendSelection(false)}><LayoutDashboard size={14} aria-hidden="true" />{t("Note board")}</button>}
+            {host.canvas && <button type="button" role="menuitem" data-send-to="board" data-send-to-board autoFocus title={t("Put the selected words on this note's board as a card that links back here")} onClick={() => sendSelection(false)}><LayoutDashboard size={14} aria-hidden="true" />{t("Note board")}</button>}
             {openBoard && <button type="button" role="menuitem" data-send-to="canvas" autoFocus={!host.canvas} title={t("Copy the selected words to the board as a snapshot")} onClick={() => clipToBoard(false)}><Scissors size={14} aria-hidden="true" />{t("A board you pick")}</button>}
             {openBoard && selection.target.headings.length > 0 && <button type="button" role="menuitem" data-send-to="heading" title={t("Add this section to the board as a live card")} onClick={() => clipToBoard(true)}><Heading size={14} aria-hidden="true" />{t("Heading")}</button>}
-            {saved && window.desktop?.glass && <button type="button" role="menuitem" data-send-to="excerpt" title={t("Keep these words as an excerpt pinned on the page")} onClick={() => void pullExcerpt(selection.target, false, "excerpt", selection.range?.start)}><Expand size={14} aria-hidden="true" />{t("Excerpt")}</button>}
+            {window.desktop?.glass && <button type="button" role="menuitem" data-send-to="excerpt" data-pull-excerpt autoFocus={!host.canvas && !openBoard} title={t("Keep these words as an excerpt pinned on the page")} onClick={() => void pullExcerpt(selection.target, false, "excerpt", selection.range?.start)}><Expand size={14} aria-hidden="true" />{t("Excerpt")}</button>}
+            {window.desktop?.glass && <button type="button" role="menuitem" data-send-to="sticker" data-send-sticker title={t("Lift these words into a sticker over themselves; drag it off, it stays tethered")} onClick={() => void pullExcerpt(selection.target, false, "sticker", selection.range?.start)}><StickyNote size={14} aria-hidden="true" />{t("Sticker")}</button>}
           </div>}
         </div>}
-        {saved && note && window.desktop?.glass && <button type="button" data-pull-excerpt title={t("Keep these words as an excerpt pinned on the page")} onClick={() => void pullExcerpt(selection.target, false, "excerpt", selection.range?.start)}><Expand size={15} aria-hidden="true" />{t("Pull excerpt")}</button>}
-        {saved && note && window.desktop?.glass && <button type="button" data-send-sticker title={t("Lift these words into a sticker over themselves; drag it off, it stays tethered")} onClick={() => void pullExcerpt(selection.target, false, "sticker", selection.range?.start)}><StickyNote size={15} aria-hidden="true" />{t("Send to sticker")}</button>}
-        {host.canvas && note && <button type="button" data-send-to-board title={t("Put the selected words on this note's board as a card that links back here")} onClick={() => sendSelection(false)}><LayoutDashboard size={15} aria-hidden="true" />{t("Send to board")}</button>}
-        {openBoard && note && <button type="button" title={t("Copy the selected words to the board as a snapshot")} onClick={() => clipToBoard(false)}><Scissors size={15} aria-hidden="true" />{t("Clip to board")}</button>}
-        {openBoard && note && selection.target.headings.length > 0 && <button type="button" title={t("Add this section to the board as a live card")} onClick={() => clipToBoard(true)}><Heading size={15} aria-hidden="true" />{t("Heading to board")}</button>}
-        {saved && <button type="button" onClick={() => {
-          window.dispatchEvent(new CustomEvent("omarkie:comment-request", { detail: { line: selection.target.line, quote: selection.target.quote } }));
-          dismiss();
-        }}><MessageSquare size={15} aria-hidden="true" />{t("Comment")}</button>}
-        {tutorParagraph && <button type="button" title={`${t("Ask Tutor")} (A / E / Q / P)`} onClick={() => askTutor()}><Sparkles size={15} aria-hidden="true" />{t("Ask Tutor")}<kbd className="layers-key" aria-hidden="true">A</kbd></button>}</>}
-        {askPayload && selection.payloadSource && <button type="button" onClick={() => { askPayload(selection.payloadSource!); dismiss(); }}><Sparkles size={15} aria-hidden="true" />{t("Payload")}</button>}
       </> : <form onSubmit={event => { event.preventDefault(); void saveNote(); }}>
         <textarea aria-label={t(draftKind === "note" ? "Note" : draftKind === "doubt" ? "Doubt" : "Your correction")} autoFocus value={draft} maxLength={draftKind === "ink" ? 1000 : undefined} onChange={event => setDraft(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void saveNote(draftKind === "ink" && !!tutor && (event.metaKey || event.ctrlKey)); } }} />

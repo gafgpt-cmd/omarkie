@@ -137,19 +137,24 @@ A bar over the page. It takes no room from the text.
 - **Page without study notes**: hold the backtick key (outside text) to hide them for a moment.
 
 ### Selection Menu (`Alt+Enter` on selected text)
-With **Layers**, **Study** or **Draw** on, select any text (press `Alt+Enter` if the popup is not open):
+With **Layers**, **Study** or **Draw** on, select any text (press `Alt+Enter` if the popup is not open). Right-click the selected words for the same menu with **Cut**, **Copy**, **Paste** and **Select all** on top; a misspelled word shows its suggestions first. Cut, Paste and a suggestion close the layers so the text can change; undo reverses them.
+
+`↑`/`↓` walk the menu, `Enter` picks, `Esc` closes. From top to bottom:
+- **Highlight 1–8**: yellow, blue, pink, green, orange, purple, red, gray study highlights; the colour button opens a custom picker (hex, recent colours).
+- **Capture**: **one-capture**, a highlight that is immediately a flashcard in your FSRS review queue (no duplicate copy).
 - **Note** (`N`): attach a margin note.
 - **Doubt** (`D`): mark a question/confusion on the Doubts sheet.
 - **This is wrong** (`W`): draft an inline correction on the sheet (can ask Tutor to check).
-- **Highlight 1–8**: yellow, blue, pink, green, orange, purple, red, gray study highlights; the colour button opens a custom picker (hex, recent colours).
-- **Capture**: **one-capture** — creates a highlight that is immediately a flashcard in your FSRS review queue (no duplicate copy).
-- **Make it a card** (`C`): open Study cards with a pre-filled cloze draft.
-- **Send to** ▾: one menu for the selection: **Note board**, **A board you pick**, **Heading**, **Excerpt**. `Enter` opens, `↑`/`↓` walk, `Esc` closes. Note board and Excerpt leave an **Undo** pill for 8 s. The entries below stay too.
-- **Pull excerpt**: pull the selected quote into Explode view with a live tether.
-- **Clip to board / Heading to board**: send the quote or section to a Canvas board you pick.
-- **Send to board**: put the quote on this note's own board (Board layer). Ink, comments, voice memos, Timeline pins and tiles send too, each with **Undo**. On the board, **Fold board** shows it as a read-only outline. See [canvas](canvas.md).
 - **Comment**: open a Glass comment bubble on this block.
+- **Make it a card** (`C`): open Study cards with a pre-filled cloze draft.
 - **Ask Tutor** (`A`): open Tutor with this paragraph as context (`A` answer, `E` explain, `Q` quiz, `P` propose rewrite).
+- **AI summary**: summarise the selected words.
+- **Send to** ▾: `Enter` opens, `↑`/`↓` walk, `Esc` closes. Each one leaves an **Undo** pill for 8 s where it can be taken back.
+  - **Note board**: the quote on this note's own board (Board layer). Ink, comments, voice memos, Timeline pins and tiles send too, each with **Undo**. On the board, **Fold board** shows it as a read-only outline. See [canvas](canvas.md).
+  - **A board you pick**: the quote on a Canvas board you pick.
+  - **Heading**: the section on that board as a live card.
+  - **Excerpt**: pull the quote into Explode view with a live tether.
+  - **Sticker**: lift the words into a sticker over themselves; drag it off, it stays tethered.
 
 ---
 

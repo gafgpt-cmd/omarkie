@@ -216,7 +216,8 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
       if (event.target instanceof Element && event.target.closest("[data-glass='on'], [data-review-prompt], [data-swap-panel]")) return;
       if (document.querySelector('[role="dialog"], dialog[open], .fold-view, .explode-view')) return;
       if (event.key === "Escape") {
-        if (!selectElement.current) return;
+        // An open words menu lies over the frame: Escape closes it first.
+        if (!selectElement.current || document.querySelector(".layers-selection")) return;
         event.stopPropagation();
         clearSelection();
         return;

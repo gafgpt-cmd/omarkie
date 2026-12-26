@@ -85,6 +85,8 @@ interface Props {
   active?: boolean;
   readOnly?: boolean;
   reading?: boolean;
+  /** Leaves the reading views, then runs an edit once the text takes it. */
+  whenWritable?(run: () => void): void;
   citationVault?: string;
   preferences?: Preferences;
   remoteImages?: boolean;
@@ -100,7 +102,7 @@ interface Props {
 }
 export const MarkdownEditor = forwardRef<EditorHandle, Props>(
   function MarkdownEditor(
-    { document: record, rendered, active = true, readOnly: lockedProp = false, reading = false, citationVault, preferences, remoteImages = preferences?.remoteImages, typewriter = false, onChange, onError, onCursor, onSelection, onCompositionEnd, onReference, onReady, onSourceFallback },
+    { document: record, rendered, active = true, readOnly: lockedProp = false, reading = false, whenWritable, citationVault, preferences, remoteImages = preferences?.remoteImages, typewriter = false, onChange, onError, onCursor, onSelection, onCompositionEnd, onReference, onReady, onSourceFallback },
     ref,
   ) {
     // Locked while a disk reload waits for the guard probe: an edit must never land on the text it replaces.
@@ -251,10 +253,10 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     function textSurface() {
       if (activeMode.current) {
         const view = rich.current;
-        return view && { root: view.root, range: (from: number, to: number) => view.grammarRange(from, to) };
+        return view && { root: view.root, range: (from: number, to: number) => view.grammarRange(from, to), selectAll: () => window.getSelection()?.selectAllChildren(view.root) };
       }
       const view = source.current;
-      return view && { root: view.contentDOM, range: (from: number, to: number) => {
+      return view && { root: view.contentDOM, selectAll: () => view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } }), range: (from: number, to: number) => {
         if (!view.visibleRanges.some(range => from >= range.from && to <= range.to)) return null;
         const start = view.domAtPos(from), end = view.domAtPos(to);
         const range = document.createRange();
@@ -876,7 +878,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       >
         {active && readyMode && (window.desktop?.editRole || preferences?.spellcheck && host.spelling) && (
           <Suspense fallback={null}>
-            <SpellCheck key={readyMode} spelling={!!(preferences?.spellcheck && host.spelling)} languages={(preferences?.spellcheckLanguages ?? []).join()} readOnly={readOnly}
+            <SpellCheck key={readyMode} spelling={!!(preferences?.spellcheck && host.spelling)} languages={(preferences?.spellcheckLanguages ?? []).join()} locked={locked} reading={reading} whenWritable={whenWritable}
               snapshot={textSnapshot} surface={textSurface} apply={(text, range, replacement) => replaceText(text, range, replacement, "spelling-fix")} />
           </Suspense>
         )}

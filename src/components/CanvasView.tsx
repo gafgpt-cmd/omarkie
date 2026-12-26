@@ -1405,7 +1405,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, sho
           {nodes.length === 0 && !readOnly && <div className="canvas-empty" data-canvas-empty>
             <div className="canvas-empty-card">
               <strong>{t("Blank canvas board")}</strong>
-              <p>{t("Add a card, drag connection handles between ideas, or send passages and Glass notes here with Send to board.")}</p>
+              <p>{t("Add a card or drag connection handles between ideas. To send selected words here, use Send to, then Note board or A board you pick. To send Glass notes, use Send to board.")}</p>
               <button type="button" onClick={() => addText()}><StickyNote size={14} aria-hidden="true" />{t("Add text card")}</button>
             </div>
           </div>}

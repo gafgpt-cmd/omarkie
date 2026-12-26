@@ -1,13 +1,16 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { host } from "../host";
 import { t } from "../i18n";
 import { spellingScan } from "../../shared/spelling.mjs";
+import { walkMenu } from "../components/walk-menu";
 import "./grammar.css";
 
-type Surface = { root: HTMLElement; range(from: number, to: number): Range | null };
+type Surface = { root: HTMLElement; range(from: number, to: number): Range | null; selectAll(): void };
 type Word = { from: number; to: number; word: string };
 // The right-click menu of the text: spelling answers for a misspelled word, then cut, copy and paste.
-type Menu = { text: string; word: Word | null; x: number; y: number; suggestions: string[] | null; selection: Range | null; root: HTMLElement };
+type Menu = { text: string; word: Word | null; x: number; y: number; selection: Range | null };
+/** A right-click on selected words, offered to the study views first: they answer with their own menu and put `edit` on top. */
+export type WordsMenu = { x: number; y: number; edit(close: () => void): ReactNode };
 const editActions = [["cut", "剪切"], ["copy", "复制"], ["paste", "粘贴"], ["selectAll", "全选"]] as const;
 
 // Shared across editors: a word's verdict only changes with the dictionary language or "Add to dictionary".
@@ -35,16 +38,64 @@ async function scan(text: string): Promise<Scan> {
   return new Promise(resolve => { waiting.set(id, { text, resolve }); worker.postMessage({ id, text }); });
 }
 
-export default function SpellCheck({ spelling, languages, readOnly, snapshot, surface, apply }: {
-  spelling: boolean; languages: string; readOnly: boolean;
+interface EditRowsProps extends ComponentProps<"div"> {
+  menu: Menu; locked: boolean; close(): void;
+  pick(replacement: string): void; learn(word: string): void; edit(role: (typeof editActions)[number][0]): void;
+}
+function EditRows({ menu: { word, selection }, locked, close, pick, learn, edit, ...props }: EditRowsProps) {
+  const rows = useRef<HTMLDivElement>(null);
+  const [suggestions, setSuggestions] = useState<string[] | null>(word ? null : []);
+  useEffect(() => {
+    if (!word) return;
+    let open = true;
+    void host.spelling!({ suggest: word.word }).catch(() => []).then(found => { if (open) setSuggestions(Array.isArray(found) ? found.slice(0, 6) : []); });
+    return () => { open = false; };
+  }, [word]);
+  useLayoutEffect(() => { if (suggestions) rows.current?.querySelector<HTMLElement>("button:enabled")?.focus({ preventScroll: true }); }, [suggestions]);
+  const empty = selection?.collapsed ?? true;
+  return <div {...props} ref={rows} role="menu" aria-label={word ? t("Spelling suggestions") : t("编辑")}>
+    {word && suggestions?.length === 0 && <p>{t("No spelling suggestions")}</p>}
+    {!locked && suggestions?.map(word => <button type="button" key={word} role="menuitem" onClick={() => { close(); pick(word); }}>{word}</button>)}
+    {word && suggestions && <button type="button" role="menuitem" onClick={() => { close(); learn(word.word); }}>{t("Add to dictionary")}</button>}
+    {window.desktop?.editRole && <>
+      {word && <hr />}
+      <div className="edit-line">{editActions.map(([role, label]) => <button type="button" key={role} role="menuitem" onClick={() => { close(); edit(role); }}
+        disabled={locked && (role === "cut" || role === "paste") || empty && (role === "cut" || role === "copy")}>{t(label)}</button>)}</div>
+    </>}
+  </div>;
+}
+
+export default function SpellCheck({ spelling, languages, locked, reading, whenWritable, snapshot, surface, apply }: {
+  spelling: boolean; languages: string;
+  /** `locked`: the text cannot change at all. `reading`: it can, once `whenWritable` has closed the study views. */
+  locked: boolean; reading: boolean; whenWritable?(run: () => void): void;
   snapshot(): string | null; surface(): Surface | null;
   apply(text: string, word: Word, replacement: string): boolean;
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const popup = useRef<HTMLDivElement>(null);
-  const current = useRef({ snapshot, surface });
-  useLayoutEffect(() => { current.current = { snapshot, surface }; }, [snapshot, surface]);
+  const current = useRef({ snapshot, surface, locked, reading, whenWritable, apply });
+  useLayoutEffect(() => { current.current = { snapshot, surface, locked, reading, whenWritable, apply }; }, [snapshot, surface, locked, reading, whenWritable, apply]);
   const [learned, setLearned] = useState(0);
+  const change = (run: () => void) => { if (current.current.reading) current.current.whenWritable?.(run); else run(); };
+  const pick = ({ text, word }: Menu, replacement: string) => change(() => current.current.apply(text, word!, replacement));
+  const learn = (word: string) => void host.spelling!({ learn: word }).then(() => setLearned(value => value + 1)).catch(() => {});
+  const edit = ({ selection: range }: Menu, role: (typeof editActions)[number][0]) => {
+    const run = () => {
+      const view = current.current.surface();
+      if (!view) return;
+      view.root.focus({ preventScroll: true });
+      // Read-only text is not an editing host: the native role would take the whole window.
+      if (role === "selectAll" && current.current.reading) { view.selectAll(); return; }
+      // Leaving the study views can also switch rich text and source. The editor carries the selection over then, and this range belongs to the hidden view.
+      if (range && view.root.contains(range.commonAncestorContainer)) { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range); }
+      void window.desktop?.editRole(role);
+    };
+    if (role === "cut" || role === "paste") change(run); else run();
+  };
+  // Latest closures for the listeners below, which stay bound across renders.
+  const actions = useRef({ pick, learn, edit });
+  useLayoutEffect(() => { actions.current = { pick, learn, edit }; });
 
   useLayoutEffect(() => {
     verdicts.clear();
@@ -77,24 +128,29 @@ export default function SpellCheck({ spelling, languages, readOnly, snapshot, su
       paint();
     };
     const schedule = () => { clearTimeout(timer); timer = window.setTimeout(() => void check(), 250); };
-    const at = (event: MouseEvent) => {
-      const selection = window.getSelection();
-      return { x: event.clientX, y: event.clientY, root: view.root, selection: selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null };
+    const open = (event: MouseEvent, word: Word | null) => {
+      const selection = window.getSelection(), range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+      const menu: Menu = { text: text ?? "", word, x: event.clientX, y: event.clientY, selection: range };
+      // The menu key has no pointer to miss with: it acts on whatever is selected.
+      const onSelection = range && !range.collapsed && view.root.contains(range.commonAncestorContainer) && (event.button !== 2 ||
+        [...range.getClientRects()].some(rect => event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom));
+      const { locked } = current.current, detail: WordsMenu = { x: menu.x, y: menu.y, edit: close => <EditRows key={event.timeStamp} className="layers-edit" menu={menu} locked={locked} close={close}
+        pick={replacement => actions.current.pick(menu, replacement)} learn={word => actions.current.learn(word)} edit={role => actions.current.edit(menu, role)} /> };
+      if (onSelection && !view.root.dispatchEvent(new CustomEvent("omarkie:words-menu", { bubbles: true, cancelable: true, detail }))) setMenu(null);
+      else setMenu(menu);
     };
     // Pictures and anything that already answered the right click keep their own menu.
     const editMenu = (event: MouseEvent) => {
       if (event.defaultPrevented || !window.desktop?.editRole || (event.target as Element).closest("img, video, audio, [data-mark=image]")) return;
       event.preventDefault();
-      setMenu({ text: "", word: null, suggestions: [], ...at(event) });
+      open(event, null);
     };
     const contextMenu = (event: MouseEvent) => {
-      for (const item of ranges) {
-        for (const rect of item.range.getClientRects()) {
+      for (const { range, word } of ranges) {
+        for (const rect of range.getClientRects()) {
           if (event.clientX < rect.left || event.clientX > rect.right + 1 || event.clientY < rect.top || event.clientY > rect.bottom) continue;
           event.preventDefault(); event.stopPropagation();
-          const word = item.word, open = { text: text!, word, ...at(event) };
-          setMenu({ ...open, suggestions: null });
-          void host.spelling!({ suggest: word.word }).catch(() => []).then(found => setMenu(menu => menu?.word === word ? { ...menu, suggestions: Array.isArray(found) ? found.slice(0, 6) : [] } : menu));
+          open(event, word);
           return;
         }
       }
@@ -133,35 +189,10 @@ export default function SpellCheck({ spelling, languages, readOnly, snapshot, su
       window.removeEventListener("scroll", close, true);
     };
   }, [menu]);
-  useLayoutEffect(() => { if (menu?.suggestions) popup.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true }); }, [menu?.suggestions]);
 
   if (!menu) return null;
-  const choose = (replacement: string) => { apply(menu.text, menu.word!, replacement); setMenu(null); };
-  const edit = (role: (typeof editActions)[number][0]) => {
-    setMenu(null);
-    menu.root.focus({ preventScroll: true });
-    if (menu.selection) { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(menu.selection); }
-    void window.desktop?.editRole(role);
-  };
-  return <div ref={popup} role="menu" aria-label={menu.word ? t("Spelling suggestions") : t("编辑")} className="spelling-menu"
+  return <div ref={popup}><EditRows key={`${menu.x}:${menu.y}:${menu.word?.from}`} className="spelling-menu" menu={menu} locked={locked || reading} close={() => setMenu(null)}
+    pick={replacement => pick(menu, replacement)} learn={learn} edit={role => edit(menu, role)}
     style={{ left: Math.max(8, Math.min(menu.x, innerWidth - 230)), top: Math.max(8, Math.min(menu.y, innerHeight - 260)) }}
-    onKeyDown={event => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      event.preventDefault();
-      const items = [...popup.current!.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")], at = items.indexOf(document.activeElement as HTMLButtonElement);
-      items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
-    }}>
-    {menu.word && menu.suggestions?.length === 0 && <p>{t("No spelling suggestions")}</p>}
-    {!readOnly && menu.suggestions?.map(word => <button key={word} role="menuitem" onClick={() => choose(word)}>{word}</button>)}
-    {menu.word && menu.suggestions && <button role="menuitem" onClick={() => {
-      const word = menu.word!.word;
-      setMenu(null);
-      void host.spelling!({ learn: word }).then(() => setLearned(value => value + 1)).catch(() => {});
-    }}>{t("Add to dictionary")}</button>}
-    {window.desktop?.editRole && <>
-      {menu.word && <hr />}
-      {editActions.map(([role, label]) => <button key={role} role="menuitem" onClick={() => edit(role)}
-        disabled={readOnly && (role === "cut" || role === "paste") || (role === "cut" || role === "copy") && (menu.selection?.collapsed ?? true)}>{t(label)}</button>)}
-    </>}
-  </div>;
+    onKeyDown={event => walkMenu(event, ["ArrowUp"], ["ArrowDown"])} /></div>;
 }

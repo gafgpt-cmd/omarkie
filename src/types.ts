@@ -110,6 +110,8 @@ export interface Command {
   note?: string;
   magnet?: string;
   stop?: string;
+  /** The edit an `edit-text` command carries. */
+  run?: () => void;
 }
 export interface VaultNote { token: string; relative: string; content: string; path?: string }
 export interface VaultSnapshot { notes: VaultNote[]; assets: { relative: string }[]; truncated: boolean; folder?: string }

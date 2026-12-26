@@ -30,18 +30,19 @@ export function readingBlocks(context: ReadingContext): ReadingBlock[] {
   return blocks;
 }
 
-export interface StudySelection { target: ReadingTarget; x: number; y: number; range?: { start: number; end: number } }
+type Box = { left: number; right: number; top: number; bottom: number };
+export interface StudySelection { target: ReadingTarget; x: number; y: number; box: Box; range?: { start: number; end: number } }
 export function readingSelection(editor: EditorHandle, surface: HTMLElement, image?: HTMLImageElement): StudySelection | undefined {
   const rich = surface.matches(".rich-document"), native = window.getSelection(), context = editor.readingContext();
   if (!context) return;
-  let quote: string, rect: { bottom: number; left: number } | null;
+  let quote: string, rect: Box | null;
   const { from, to, index, nodes, text } = context;
   if (image && rich && (native?.isCollapsed ?? true)) {
     const id = image.closest<HTMLElement>("[data-cid]")?.dataset.cid;
     const node = id && nodes.find(node => node.id === id);
     if (!node) return;
     const rect = image.getBoundingClientRect();
-    return { target: { block: node.source, line: node.line, headings: paths(context)(node.line), quote: image.alt.trim() || node.source }, x: rect.left, y: rect.bottom };
+    return { target: { block: node.source, line: node.line, headings: paths(context)(node.line), quote: image.alt.trim() || node.source }, x: rect.left, y: rect.bottom, box: rect };
   }
   if (rich) {
     if (!native || native.isCollapsed || !surface.contains(native.anchorNode) || !surface.contains(native.focusNode)) return;
@@ -73,5 +74,5 @@ export function readingSelection(editor: EditorHandle, surface: HTMLElement, ima
     range = at >= 0 ? { start: at, end: at + normQuote.length } : undefined;
   }
   if (range && range.start >= range.end) range = undefined;
-  return { target: { block, line, headings: paths(context)(line), quote }, x: rect.left, y: rect.bottom, range };
+  return { target: { block, line, headings: paths(context)(line), quote }, x: rect.left, y: rect.bottom, box: rect, range };
 }

@@ -11,7 +11,7 @@
   "Free .canvas boards in the folder, the JSON Canvas format Obsidian uses: cards, notes, links, groups and arrows.": "Planșe .canvas libere din dosar, în formatul JSON Canvas folosit de Obsidian: fișe, note, linkuri, grupuri și săgeți.",
   "Local sketch · saved in .omarkie/assets": "Schiță locală · salvată în .omarkie/assets",
   "New sketch": "Schiță nouă",
-  "No cards yet. Select text, Send to board.": "Încă nu sunt fișe. Selectează text, apoi Trimite pe planșă.",
+  "No cards yet. Select text, then Send to, Note board.": "Încă nu sunt fișe. Selectează text, apoi Trimite la, Tabla notei.",
   "No cards yet: shows how to send one.": "Încă nu sunt fișe: arată cum trimiți una.",
   "Note board layer, {{number}} cards": "Stratul Planșa notei, {{number}} fișe",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Deschide planșa: toată planșa acestei note, cu nota în mijloc (Ctrl+rotiță în afară)",
