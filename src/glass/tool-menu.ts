@@ -1,12 +1,6 @@
 import type { Hand } from "./ink-tools";
 
-// The tool menu at rest, in order. A family button holds the tool of its group that was used last; Media and Page open a list.
-export const toolMenu = [
-  ["select", "sticky", "picture", "media"], ["pen", "highlighter", "eraser", "arrow", "sticker"],
-  ["card", "exam", "ask", "page"], ["undo", "redo", "trash", "help"],
-] as const;
-export type MenuButton = typeof toolMenu[number][number];
-
+// A family button holds the tool of its group that was used last; Media and Page open a list.
 export const families = {
   sticky: ["sticky", "clip", "extra-page", "cutout"],
   picture: ["image", "sketch", "label", "trace", "measure", "compare"],
@@ -14,6 +8,7 @@ export const families = {
 } as const;
 export type Family = keyof typeof families;
 export type FamilyTool = typeof families[Family][number];
+export type HandButton = Family | "select" | "media" | "pen" | "highlighter" | "eraser" | "arrow" | "sticker" | "card" | "page";
 export const familyNames = Object.keys(families) as Family[];
 export const familyOf = (tool: string): Family | undefined =>
   familyNames.find(name => (families[name] as readonly string[]).includes(tool));
@@ -34,7 +29,7 @@ export const shownTool = (name: Family, hand: Hand, last: LastUsed): FamilyTool 
 
 const mediaHands: readonly Hand[] = ["voice", "memo", "lecture"];
 // The one button that looks picked: the tool in hand, or the button whose list holds it. A page's own pen is picked on that page.
-export function pickedButton(hand: Hand, draw: "pen" | "highlighter" | "eraser"): MenuButton | undefined {
+export function pickedButton(hand: Hand, draw: "pen" | "highlighter" | "eraser"): HandButton | undefined {
   if (hand === "page-pen") return undefined;
   if (hand === "ink" || hand === "read" || hand === "board") return draw;
   if (hand === "tile") return "page";
