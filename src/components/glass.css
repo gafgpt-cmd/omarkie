@@ -441,9 +441,10 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 /* A wide window with both side columns open leaves a narrow page: the same icon-only bar as in a narrow window. */
 :root[data-glass-narrow-pane] .glass-tray-label { display: none; }
 :root[data-glass-narrow-pane] .glass-tray button:not([data-glass-trash], [data-glass-board], [data-glass-media], [data-glass-page], .glass-tray-more) { width: 28px; padding: 0; gap: 0; }
+/* Above the Exam and Study panels (60, 61): they stay open while a tool is picked from the menu below them. */
 .glass-media-menu {
   position: fixed;
-  z-index: 41;
+  z-index: 62;
   display: grid;
   width: 260px;
   box-sizing: border-box;

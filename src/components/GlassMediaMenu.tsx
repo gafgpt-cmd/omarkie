@@ -25,17 +25,20 @@ export interface ToolItem {
   // Ask AI reads the words selected on the page, so the button must not take the focus from them.
   keepsSelection?: boolean;
   // Sizes shown side by side on the item's own row, one of them on.
-  sizes?: readonly { id: string; name: string; label: string; on: boolean; pick(): void }[];
+  sizes?: readonly { id: string; name: string; label: string; on: boolean }[];
+  pickSize?(id: string): void;
   // `again` lets a second press on the tool in hand put it down.
   run?(again: boolean): void;
 }
 
+// A row that does not apply right now is `false`.
+type ListItems = readonly (ToolItem | false)[];
 type Opened = false | "pointer" | "keyboard";
 const itemSelector = '[role^="menuitem"]';
 
 // `spare` leaves room under the list for a row a switch may add, so no row moves from under the pointer.
 function ToolList({ open, opener, close, name, lead, hint, items, hook, again = true, spare = 0 }: {
-  open: Opened; opener: RefObject<HTMLButtonElement | null>; close(focus?: boolean): void; name: string; lead?: string; hint?: ReactNode; items: ToolItem[]; hook: Record<`data-${string}`, string | boolean>; again?: boolean; spare?: number;
+  open: Opened; opener: RefObject<HTMLButtonElement | null>; close(focus?: boolean): void; name: string; lead?: string; hint?: ReactNode; items: ListItems; hook: Record<`data-${string}`, string | boolean>; again?: boolean; spare?: number;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number }>();
@@ -74,7 +77,7 @@ function ToolList({ open, opener, close, name, lead, hint, items, hook, again = 
     if (item.sizes) return <div key={item.id} className="glass-tool-sizes" role="group" aria-label={item.label} aria-description={item.title} title={item.title} {...item.hook}>
       {item.icon}<span aria-hidden="true">{item.label}</span>
       <span>{item.sizes.map(size => <button type="button" role="menuitemradio" tabIndex={-1} key={size.id} data-grid-size={size.id}
-        aria-checked={size.on} aria-label={size.label} onClick={size.pick}>{size.name}</button>)}</span>
+        aria-checked={size.on} aria-label={size.label} onClick={() => item.pickSize?.(size.id)}>{size.name}</button>)}</span>
     </div>;
     const toggles = item.on !== undefined;
     return <button type="button" key={item.id} role={toggles ? "menuitemcheckbox" : "menuitem"} aria-checked={item.on} tabIndex={-1} title={item.title} {...item.hook}
@@ -106,12 +109,12 @@ function ToolList({ open, opener, close, name, lead, hint, items, hook, again = 
       event.preventDefault(); event.stopPropagation();
     }}>
     {lead && <p className="glass-tool-lead">{lead}</p>}
-    {items.map(item => [item.divider && <div role="separator" key={`${item.id}-rule`} />, row(item)])}
+    {items.map(item => item && [item.divider && <div role="separator" key={`${item.id}-rule`} />, row(item)])}
     {hint}
   </div>, document.body);
 }
 
-type ListProps = { name: string; lead?: string; hint?: ReactNode; items: ToolItem[]; hook: Record<`data-${string}`, string | boolean>; again?: boolean; spare?: number };
+type ListProps = { name: string; lead?: string; hint?: ReactNode; items: ListItems; hook: Record<`data-${string}`, string | boolean>; again?: boolean; spare?: number };
 function ListOpener({ list, children, ...button }: { list: ListProps } & ComponentProps<"button"> & Record<`data-${string}`, string | boolean | undefined>) {
   const [open, setOpen] = useState<Opened>(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -126,7 +129,7 @@ function ListOpener({ list, children, ...button }: { list: ListProps } & Compone
 
 // One plain list behind one button: Media and Page.
 export function GlassListButton({ name, title, icon, items, picked, dot, on, lead, hint, spare, hook, listHook }: {
-  name: string; title: string; icon: ReactNode; items: ToolItem[]; picked?: boolean; dot?: boolean; on?: string; lead?: string; hint?: ReactNode; spare?: number;
+  name: string; title: string; icon: ReactNode; items: ListItems; picked?: boolean; dot?: boolean; on?: string; lead?: string; hint?: ReactNode; spare?: number;
   hook: Record<`data-${string}`, string | boolean>; listHook: Record<`data-${string}`, string | boolean>;
 }) {
   return <div className="glass-tray-slot">

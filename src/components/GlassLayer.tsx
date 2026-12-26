@@ -738,8 +738,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (!mounted.current) performance.mark("omarkie:glass-open-extracted");
     performance.mark("omarkie:glass-extracted");
     index.current = indexBlocks(blocks.current);
-    performance.mark("omarkie:glass-indexed");
-    const indexedAt = performance.now();
+    const indexedAt = performance.mark("omarkie:glass-indexed").startTime;
     const byLine = new Map(blocks.current.map(block => [block.line, block]));
     const frame = surface.getBoundingClientRect();
     const places: Record<string, GlassPlacement> = {};
@@ -833,8 +832,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         }
       }
     }
-    performance.mark("omarkie:glass-placed");
-    const placedAt = performance.now();
+    const placedAt = performance.mark("omarkie:glass-placed").startTime;
     // A lifted mark has no landmarks and keeps the spot it stood on; it is a paper object, not a stray.
     const freeAt = (id: string, x: number, y: number, w: number, h: number) => {
       places[id] = { status: "resolved", x: rtl ? frame.width - w - x : x, y, width: w, height: h };
@@ -1088,7 +1086,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const standard = (glassLayerNames as Record<string, string>)[id];
     const name = stack.find(entry => entry.id === id)?.name;
     setNotice(t("{{layer}} layer shown again.", { layer: standard && (!name || name === standard) ? t(standard) : name ?? id }));
-  }, [glassCall, scope]);
+  }, [glassCall, scope, setNotice]);
 
   // One write at a time, in the order the hand made them: a fresh note must exist before its text lands.
   const pendingWrites = useRef(0);
@@ -1552,7 +1550,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const fields = cardFieldsOf(card);
     if (card.answer) { fields.answer = card.answer; fields.answerAt = card.answerAt; }
     return send({ action: "add", magnet: card.id, fields, historyGroup });
-  }, [cardRefusal, send]);
+  }, [cardRefusal, send, setNotice]);
 
   // One card unfolds at a time: a popup must not bury its neighbours under a stack of panels.
   const toggleCard = useCallback((id: string) => {
@@ -2375,7 +2373,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   const addTimeline = async (input: Omit<TimelineMark, "id" | "kind" | "anchor" | "x" | "y" | "w" | "h">, block: GlassBlock) => {
     if (lockedLayer("timeline")) { setNotice("Media layer is locked."); return; }
-    const id = `tl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const id = newVisualId("tl");
     const timeline: TimelineMark = { ...input, id, kind: "timeline", anchor: anchorOf(block), x: 32, y: 32, w: 380, h: 320 };
     setTimelines(current => [...current, timeline]);
     setSelected(id);
@@ -3097,12 +3095,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (!note || !host.canvas) return;
     void sendToBoard(vault, note, elementCard({ ...element, file: note, line: element.line ?? 1 }, t(label)))
       .then(ids => { setNotice(""); setBoardSent(ids); }, (failure: Error) => setNotice(failure.message));
-  }, [note, vault]);
+  }, [note, setNotice, vault]);
   const undoSend = useCallback(() => {
     if (!note || !boardSent) return;
     setBoardSent(undefined);
     void unsendFromBoard(note, boardSent).then(() => setNotice("Took the card off the board."), (failure: Error) => setNotice(failure.message));
-  }, [boardSent, note]);
+  }, [boardSent, note, setNotice]);
   useOneStep("send-glass", boardSent, undoSend);
   const boardLine = (anchor?: GlassAnchor) => anchor && (matchIndexed(index.current, anchor) ?? anchor.landmarks.find(landmark => landmark.kind === "block")?.line);
   const sendMark = useCallback((id: string) => {
@@ -3647,9 +3645,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [openTrash]);
   const scrubBox = useRef<HTMLDivElement>(null), boardBox = useRef<HTMLElement>(null);
   useDialogFocus(scrubBox, !!scrub, returnToNow,
-    { fallback: () => document.querySelector<HTMLElement>("[data-glass-scrub-open]") });
+    { fallback: () => document.querySelector<HTMLElement>("[data-glass-page]") });
   useDialogFocus(boardBox, boardPicker, () => setBoardPicker(false), { modal: true,
-    fallback: () => document.querySelector<HTMLElement>("[data-glass-board]") });
+    fallback: () => document.querySelector<HTMLElement>("[data-glass-board]") ?? document.querySelector<HTMLElement>('[data-glass-more="picture"]') });
 
   // The orphan tray sits on the document pane's start edge, clear of the rails beside it.
   useLayoutEffect(() => {
@@ -4085,7 +4083,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   ];
   // Pressing a button again puts its tool down; choosing a tool from a list always takes it.
   const handItem = (id: "sticky" | "clip" | "extra-page" | "cutout" | "label" | "trace" | "measure", label: string, word: string, title: string, icon: ToolItem["icon"], keys?: string): ToolItem =>
-    ({ id, label, word, title, icon, keys, hook: { "data-glass-tool": id }, picked: tool === id, run: again => pickTool(id, again) });
+    ({ id, label, word, title, icon, keys, hook: { "data-glass-tool": id }, picked: tool === id });
   const doItem = (id: string, label: string, word: string, title: string, icon: ToolItem["icon"], keys?: string): ToolItem =>
     ({ id, label, word, title, icon, keys, hook: { [`data-glass-${id}`]: true } });
   const startTrace = (again: boolean) => {
@@ -4105,16 +4103,16 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   };
   const familyItems: Record<Family, ToolItem[]> = {
     sticky: [
-      handItem("sticky", t("Sticky note"), t("Sticky"), t("Sticky note"), <StickyIcon size={15} />, "N"),
-      handItem("clip", t("Paper clip"), t("Clip", { context: "tool" }), t("Paper clip: a mini-page pinned to a paragraph"), <Paperclip size={15} />, shortcutLabel("Mod-Shift-K")),
-      handItem("extra-page", t("Extra page"), t("Extra", { context: "tool" }), t("Extra page: a blank sheet beside a paragraph"), <FileText size={15} />),
-      handItem("cutout", t("Scissors"), t("Cut"), t("Scissors: cut a rectangle or lasso from the page"), <Scissors size={15} />),
+      { ...handItem("sticky", t("Sticky note"), t("Sticky"), t("Sticky note"), <StickyIcon size={15} />, "N"), run: again => pickTool("sticky", again) },
+      { ...handItem("clip", t("Paper clip"), t("Clip", { context: "tool" }), t("Paper clip: a mini-page pinned to a paragraph"), <Paperclip size={15} />, shortcutLabel("Mod-Shift-K")), run: again => pickTool("clip", again) },
+      { ...handItem("extra-page", t("Extra page"), t("Extra", { context: "tool" }), t("Extra page: a blank sheet beside a paragraph"), <FileText size={15} />), run: again => pickTool("extra-page", again) },
+      { ...handItem("cutout", t("Scissors"), t("Cut"), t("Scissors: cut a rectangle or lasso from the page"), <Scissors size={15} />), run: again => pickTool("cutout", again) },
     ],
     picture: [
       { ...doItem("image", t("Image"), t("Image"), t("Image: drop, paste or choose a file"), <ImageIcon size={15} />), hook: { "data-glass-tool": "image" }, run: () => { usedTool("image"); picker.current?.click(); } },
       { ...doItem("sketch", t("Sketch"), t("Sketch"), t("Sketch: Excalidraw drawings kept with this note"), <LayoutGrid size={15} />),
         hook: { "data-glass-board": true }, count: boards.length, run: () => { usedTool("sketch"); if (boards.length) setBoardPicker(true); else void createBoard(); } },
-      handItem("label", t("Label"), t("Label"), t("Label: pin a name on a picture"), <Tag size={15} />),
+      { ...handItem("label", t("Label"), t("Label"), t("Label: pin a name on a picture"), <Tag size={15} />), run: again => pickTool("label", again) },
       { ...handItem("trace", t("Tracing sheet"), t("Trace"), t("Tracing sheets: draw over a picture"), <SheetsIcon size={15} />), run: startTrace },
       { ...handItem("measure", t("Ruler and angle"), t("Ruler", { context: "tool" }), t("Measure: set scale, then line or angle"), <Ruler size={15} />),
         run: again => { setMeasureMode(undefined); pickTool("measure", again); } },
@@ -4130,18 +4128,19 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     ],
   };
   const onInPage = [grid.on && t("Grid"), tilesOn && t("Glass tiles"), study.labelsHidden && t("Hide labels")].filter((name): name is string => !!name);
-  const pageItems: ToolItem[] = [
+  const pageItems: (ToolItem | false)[] = [
     { id: "grid", label: t("Grid"), title: t("Magnets line up with the grid, each other and the text column. Hold Alt to move free."), icon: <Grid3x3 size={15} />, hook: { "data-glass-grid": true },
-      sizes: [{ id: "off", name: t("Off"), label: t("Grid off"), on: !grid.on, pick: () => setGrid(current => ({ ...current, on: false })) },
-        ...snapDefaults.sizes.map(size => ({ id: String(size), name: String(size), label: t("Grid {{size}}", { size }), on: grid.on && grid.size === size, pick: () => setGrid({ on: true, size }) }))] },
+      sizes: [{ id: "off", name: t("Off"), label: t("Grid off"), on: !grid.on },
+        ...snapDefaults.sizes.map(size => ({ id: String(size), name: String(size), label: t("Grid {{size}}", { size }), on: grid.on && grid.size === size }))],
+      pickSize: id => setGrid(current => ({ on: id !== "off", size: snapDefaults.sizes.find(size => String(size) === id) ?? current.size })) },
     { id: "tiles", label: t("Glass tiles"), title: t("Glass tiles: a clear square of ice over every block"), icon: <Gem size={15} />, hook: { "data-glass-tiles": true }, on: tilesOn,
       run: () => { const next = !tilesOn; setTilesOn(next); writeGlassTiles(next); setSelectedTile(undefined); if (!next && tool === "tile") setTool("select"); } },
     { id: "labels", label: t("Hide labels"), title: t("Hide labels: quiz yourself on the pinned names"), icon: <EyeOff size={15} />, hook: { "data-labels-hide": true }, on: study.labelsHidden,
       run: () => setStudyMode({ labelsHidden: !study.labelsHidden }) },
-    ...tilesOn ? [{ id: "tile", label: t("Move tiles"), title: t("Move tiles: drag, size, turn and fuse the ice"), icon: <Move size={15} />, hook: { "data-glass-tool": "tile" }, picked: tool === "tile", divider: true,
-      run: () => { setSelectedTile(undefined); pickTool("tile"); } } satisfies ToolItem] : [],
-    ...floatingCount > 0 ? [{ id: "gather", label: t("Gather floating blocks"), title: t("Gather: every floating block flies home (one undo)"), icon: <Magnet size={15} />, hook: { "data-glass-gather": true },
-      count: floatingCount, divider: !tilesOn, run: () => void gather() } satisfies ToolItem] : [],
+    tilesOn && { id: "tile", label: t("Move tiles"), title: t("Move tiles: drag, size, turn and fuse the ice"), icon: <Move size={15} />, hook: { "data-glass-tool": "tile" }, picked: tool === "tile", divider: true,
+      run: () => { setSelectedTile(undefined); pickTool("tile"); } },
+    floatingCount > 0 && { id: "gather", label: t("Gather floating blocks"), title: t("Gather: every floating block flies home (one undo)"), icon: <Magnet size={15} />, hook: { "data-glass-gather": true },
+      count: floatingCount, divider: !tilesOn, run: () => void gather() },
     { id: "scrub", label: t("Time scrub"), title: t("Time scrub: replay how the glass grew"), icon: <History size={15} />, hook: { "data-glass-scrub-open": true }, divider: !tilesOn && floatingCount === 0, run: () => void openScrub() },
   ];
   // The arrow just drawn or picked, else the next one the Arrow tool will draw.
