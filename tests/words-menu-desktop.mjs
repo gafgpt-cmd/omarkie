@@ -188,9 +188,12 @@ const outcomes = {
   "This is wrong": written("Your correction", "The right words", { type: "ink", to: "The right words" }),
   Comment: async phrase => {
     const bubble = page.getByRole("dialog", { name: "Comment bubble" });
-    await bubble.getByRole("button", { name: "X-ray preview" }).click();
+    // By key: a click that meets the bubble while it still moves is retried after scrolling the bubble to the page's
+    // end, which takes its paragraph out of view, and a bubble without its paragraph hides.
+    await expect(bubble.getByRole("textbox", { name: "Question" })).toBeFocused();
+    await bubble.getByRole("button", { name: "X-ray preview" }).press("Enter");
     await expect(bubble.locator("[data-bubble-quote]")).toContainText(phrase);
-    await bubble.getByRole("button", { name: "Close comment" }).click();
+    await bubble.getByRole("button", { name: "Close comment" }).press("Enter");
     await expect(bubble).toHaveCount(0);
   },
   [t("制作卡片")]: card,
