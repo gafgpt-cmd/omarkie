@@ -47,6 +47,13 @@ export function quoteRange(block: HTMLElement, { anchor, start }: StudyMark) {
 
 export function LearningOverlays({ root, nodes, groups }: { root: HTMLElement; nodes: ReadingContext["nodes"]; groups: StudyOverlay[] }) {
   const mount = useRef<HTMLDivElement>(null);
+  // Each block given room under it, with the padding it had. The room stays between two runs of the effect below:
+  // taking it away and back shortens the page for one layout, and the browser then pulls the scroll position up.
+  const roomy = useRef(new Map<HTMLElement, string>());
+  useLayoutEffect(() => {
+    const blocks = roomy.current;
+    return () => { for (const [block, old] of blocks) block.style.paddingBottom = old; blocks.clear(); };
+  }, [root]);
   useLayoutEffect(() => {
     const layer = mount.current;
     if (!layer) return;
@@ -58,7 +65,7 @@ export function LearningOverlays({ root, nodes, groups }: { root: HTMLElement; n
       tuck: slot.querySelector<HTMLElement>(".study-tucks")!,
       marks: groups[index].marks,
     }));
-    const spaced = new Map<HTMLElement, string>();
+    const spaced = roomy.current;
     const painted = new Set<string>();
     let frame = 0;
     function update() {
@@ -101,7 +108,6 @@ export function LearningOverlays({ root, nodes, groups }: { root: HTMLElement; n
       cancelAnimationFrame(frame);
       resize.disconnect(); mutation.disconnect();
       root.removeEventListener("load", schedule, true);
-      for (const [block, old] of spaced) block.style.paddingBottom = old;
       paintHighlights("study", new Map(), painted);
     };
   }, [root, nodes, groups]);
