@@ -84,6 +84,8 @@ async function open(first) {
     }, [floated, lines[floated - 1]]);
     await page.reload();
   }
+  // Until the first paint the Draw button reads off, even when the tools were saved on: a press then would put them away.
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   const draw = page.getByTestId("draw-toggle");
   if (await draw.getAttribute("aria-pressed") !== "true") await draw.click();
   await expect(tray()).toBeVisible();

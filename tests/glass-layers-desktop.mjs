@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
-import { openLayerMore, openView } from "./shell-views.mjs";
+import { openLayerMore, openView, viewWord } from "./shell-views.mjs";
 import sharp from "sharp";
 import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
 import { toolSelector, useTool } from "./glass-tray.mjs";
@@ -203,7 +203,9 @@ try {
 
   await theme(page, "omarchy-light");
   await resize(app, page, 720);
-  // A narrow window keeps the same list, in the same place.
+  // A narrow window keeps the same list, in the same place. Crossing into it closes the list, after the new size reads:
+  // opening before then finds the list still open and presses nothing.
+  await expect(viewWord(page, "layers")).toHaveAttribute("aria-pressed", "false");
   await openView(page, "layers");
   await expect(rail.locator("[data-glass-layer-row]")).toHaveCount(5);
   await expect(rail.getByRole("button", { name: "Hide Notes & stickers layer", exact: true })).toBeVisible();
