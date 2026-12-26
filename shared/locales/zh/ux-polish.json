@@ -17,7 +17,7 @@
   "Confirm clear {{layer}} layer": "确认清空 {{layer}} 图层",
   "Confirm delete all ({{total}})": "确认删除全部 ({{total}})",
   "Delete all": "全部删除",
-  "Draw or highlight on the glass layer. With Smart ink on, circles become bubbles, underlines highlight, and arrows connect.": "在玻璃层书写或荧光标记。开启智能墨迹后，画圈变气泡、下划线变高亮、箭头自动连接。",
+  "Draw or highlight on the glass layer; the row above the tools says what the next stroke does. Smart ink offers to turn a circle into a comment, an underline into a highlight and a drawn arrow into an arrow mark: Off, Ask first or Automatic.": "在玻璃层书写或荧光标记；工具上方的一行会说明下一笔的效果。智能墨迹可把圆圈变成注释、下划线变成高亮、手绘箭头变成箭头：关闭、先询问或自动。",
   "Edit": "编辑",
   "Edit Markdown directly with live formatting, or toggle raw source mode anytime.": "以即时渲染直接编辑 Markdown，随时切换纯源码视图。",
   "Export & sync": "导出与同步",

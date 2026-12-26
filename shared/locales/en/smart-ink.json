@@ -1,3 +1,20 @@
 {
-  "Smart ink works with the Pen and pen highlighter": "Smart ink works with the Pen and pen highlighter"
+  "Colour": "Colour",
+  "Shape": "Shape",
+  "Head": "Head",
+  "This arrow": "This arrow",
+  "Next arrow": "Next arrow",
+  "Drawn ink": "Drawn ink",
+  "Freehand": "Freehand",
+  "Freehand: mark any shape": "Freehand: mark any shape",
+  "Straight_ink": "Straight",
+  "Straight line": "Straight line",
+  "Highlighter width {{width}}": "Highlighter width {{width}}",
+  "Merge": "Merge",
+  "To board": "To board",
+  "On for the page: {{names}}.": "On for the page: {{names}}.",
+  "Highlight these words?": "Highlight these words?",
+  "Comment on these words?": "Comment on these words?",
+  "Make this an arrow?": "Make this an arrow?",
+  "Make arrow": "Make arrow"
 }

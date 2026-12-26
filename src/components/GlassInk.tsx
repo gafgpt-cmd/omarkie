@@ -23,12 +23,16 @@ export interface InkPick { stroke: InkStroke; rect: { x: number; y: number; widt
 
 type InkEdit = { type: "del"; id: string } | { type: "set"; id: string; after: InkPart[] };
 
-interface Pending { pointerId: number; points: InkSample[]; eraser: boolean; historyGroup: string; straight: boolean }
+// The stroke keeps the ink it was pressed with: a tool or a colour picked before the release belongs to the next one.
+interface Pending { pointerId: number; points: InkSample[]; historyGroup: string; straight: boolean; line: boolean; note?: string;
+  tool: InkMode; color: string; size: number; eraser: "bite" | "stroke"; sheet?: HTMLElement }
 
-// Shift on the pen highlighter: one straight line from the press to the pointer, in 45° steps.
-// Samples every few pixels, so the line splits across paragraphs like any stroke.
+// One straight line from the press to the pointer, in 45° steps, sampled every few pixels so it splits across paragraphs
+// like any stroke. Pulling back a little shortens the line; a swipe there and back ends near its start and keeps its reach.
 function straightLine(points: readonly InkSample[]): InkSample[] {
-  const start = points[0], end = points.at(-1)!;
+  const start = points[0], reach = (point: InkSample) => Math.hypot(point.x - start.x, point.y - start.y);
+  const far = points.reduce((best, point) => reach(point) > reach(best) ? point : best);
+  const end = reach(points.at(-1)!) < reach(far) / 4 ? far : points.at(-1)!;
   const step = Math.PI / 4, angle = Math.round(Math.atan2(end.y - start.y, end.x - start.x) / step) * step;
   const length = (end.x - start.x) * Math.cos(angle) + (end.y - start.y) * Math.sin(angle);
   const count = Math.max(1, Math.ceil(Math.abs(length) / 6));
@@ -39,6 +43,10 @@ function straightLine(points: readonly InkSample[]): InkSample[] {
 const drawnPoints = (gesture: Pending) => gesture.straight && gesture.points.length > 1 ? straightLine(gesture.points) : gesture.points;
 
 const eraserRadius = 14;
+
+// What lies under the drawing surface, which covers the whole window.
+const underSurface = (surface: Element, x: number, y: number) =>
+  document.elementsFromPoint(x, y).find(element => element !== surface);
 
 const sampleOf = (event: PointerEvent | React.PointerEvent): InkSample => ({
   x: event.clientX, y: event.clientY, pressure: pressureOf(event.pointerType || "mouse", event.pressure),
@@ -134,7 +142,9 @@ const InkPaths = memo(function InkPaths({ placed, pathOf }: { placed: InkPlaceme
   return children;
 });
 
-export default function GlassInk({ editor, root, note, tool, color, size, eraser, api, onNotice, onStroke, ocr, ocrMiss = "Click an ink stroke to read it.", onOcrPick, magnets, send, reloadInk, saved, locked = false, onStart }: {
+export type GlassInkProps = Parameters<typeof GlassInk>[0];
+
+export default function GlassInk({ editor, root, note, tool, color, size, eraser, straight, api, onNotice, onStroke, onSheetStroke, onSheetErase, ocr, ocrMiss = "Click an ink stroke to read it.", onOcrPick, magnets, send, reloadInk, saved, locked = false, onStart }: {
   editor(): EditorHandle | undefined;
   root: HTMLElement;
   note?: string;
@@ -142,9 +152,13 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   color: string;
   size: number;
   eraser: "bite" | "stroke";
+  straight: boolean;
   api?: { current: InkApi | null };
   onNotice?(text: string): void;
   onStroke?(stroke: InkStroke, points: readonly InkSample[], historyGroup: string): void;
+  // Ink begun over an extra page or a clipped page belongs to that page, which would cover it on the note.
+  onSheetStroke?(sheet: HTMLElement, stroke: { tool: InkTool; color: string; size: number }, points: readonly InkSample[], historyGroup: string): void;
+  onSheetErase?(sheet: HTMLElement, point: { x: number; y: number }, radius: number, mode: "bite" | "stroke", historyGroup: string): void;
   ocr?: boolean;
   ocrMiss?: string;
   onOcrPick?(pick: InkPick): void;
@@ -166,17 +180,18 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const [orphans, setOrphans] = useState(0);
   const paths = useRef(new WeakMap<InkPart, { tool: InkTool; size: number; width: number; height: number; path: string }>());
   const pending = useRef<Pending | null>(null);
+  const [held, setHeld] = useState<{ tool: InkMode; color: string }>();
   const penSeen = useRef(false);
   const drawing = useRef(false);
   const placedRef = useRef<InkPlacement[]>([]);
-  const latest = useRef({ strokes, note, tool, color, size, eraser, editor, locked });
-  const callbacks = useRef({ onNotice, onStroke, onOcrPick, onStart });
+  const latest = useRef({ strokes, note, tool, color, size, eraser, straight, editor, locked });
+  const callbacks = useRef({ onNotice, onStroke, onSheetStroke, onSheetErase, onOcrPick, onStart });
   const reload = useRef(false);
   useLayoutEffect(() => {
-    latest.current = { strokes, note, tool, color, size, eraser, editor, locked };
-    callbacks.current = { onNotice, onStroke, onOcrPick, onStart };
+    latest.current = { strokes, note, tool, color, size, eraser, straight, editor, locked };
+    callbacks.current = { onNotice, onStroke, onSheetStroke, onSheetErase, onOcrPick, onStart };
     placedRef.current = placed;
-  }, [strokes, note, tool, color, size, eraser, editor, locked, onNotice, onStroke, onOcrPick, onStart, placed]);
+  }, [strokes, note, tool, color, size, eraser, straight, editor, locked, onNotice, onStroke, onSheetStroke, onSheetErase, onOcrPick, onStart, placed]);
 
   const measure = useCallback(() => {
     const element = svg.current;
@@ -364,8 +379,8 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const flushLive = useCallback(() => {
     const gesture = pending.current, path = live.current;
     if (!gesture || !path) return;
-    const tool = latest.current.tool === "eraser" ? "pen" : latest.current.tool ?? "pen";
-    path.setAttribute("d", inkPath(inkPoints(drawnPoints(gesture)), { tool, size: latest.current.size }));
+    if (gesture.tool === "eraser") return;
+    path.setAttribute("d", inkPath(inkPoints(drawnPoints(gesture)), { tool: gesture.tool, size: gesture.size }));
   }, []);
 
   const scheduleLive = useCallback(() => {
@@ -378,19 +393,20 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   useEffect(() => () => cancelAnimationFrame(liveFrame.current), []);
 
   const finishDraw = useCallback((gesture: Pending) => {
-    const points = drawnPoints(gesture);
-    if (!points.length || !latest.current.note) return;
+    const points = drawnPoints(gesture), { tool, color, size } = gesture;
+    if (tool === "eraser" || !points.length || !gesture.note || gesture.note !== latest.current.note) return;
+    if (gesture.sheet?.isConnected) { callbacks.current.onSheetStroke?.(gesture.sheet, { tool, color, size }, points, gesture.historyGroup); return; }
     const list = liveBlocks(latest.current.editor()?.readingContext(), root);
     const parts = splitStroke(points, liveBoxes(list), list);
     if (!parts.length) { callbacks.current.onNotice?.("Draw over the page so ink can follow a paragraph."); return; }
-    const tool = latest.current.tool;
-    if (!tool || tool === "eraser") return;
-    const stroke: InkStroke = { id: newInkId(), tool, color: latest.current.color, size: latest.current.size, parts };
+    const stroke: InkStroke = { id: newInkId(), tool, color, size, parts };
     addStroke(stroke, gesture.historyGroup);
     callbacks.current.onStroke?.(stroke, points, gesture.historyGroup);
   }, [addStroke, root]);
 
-  const applyErase = useCallback((point: { x: number; y: number }) => {
+  const applyErase = useCallback((gesture: Pending, point: { x: number; y: number }) => {
+    const sheet = surface.current && underSurface(surface.current, point.x, point.y)?.closest<HTMLElement>(".glass-sheet");
+    if (sheet) { callbacks.current.onSheetErase?.(sheet, point, eraserRadius, gesture.eraser, gesture.historyGroup); return; }
     const current = latest.current.strokes;
     const hits = new Map<string, Set<number>>();
     for (const placement of placedRef.current) {
@@ -414,7 +430,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     for (const [id, parts] of hits) {
       const stroke = current.find(item => item.id === id);
       if (!stroke) continue;
-      if (latest.current.eraser === "stroke") {
+      if (gesture.eraser === "stroke") {
         ops.push({ type: "del", id });
         continue;
       }
@@ -441,14 +457,14 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     reload.current = true;
   }, [applyEdit]);
 
-  const stopGesture = useCallback(() => {
+  const settleGesture = useCallback(() => {
     const gesture = pending.current;
     pending.current = null;
     drawing.current = false;
     cancelAnimationFrame(liveFrame.current);
     liveFrame.current = 0;
     live.current?.setAttribute("d", "");
-    if (gesture && !gesture.eraser) { finishDraw(gesture); reload.current = true; }
+    if (gesture && gesture.tool !== "eraser") { finishDraw(gesture); reload.current = true; }
     if (reload.current) {
       reload.current = false;
       // The read queues behind the add, so the snapshot it brings is authoritative for every stroke sent before it.
@@ -456,13 +472,14 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
       void Promise.resolve(reloadInk()).then(() => { for (const id of sent) pendingAdds.current.delete(id); });
     }
   }, [finishDraw, reloadInk]);
+  const stopGesture = useCallback(() => { settleGesture(); setHeld(undefined); }, [settleGesture]);
 
   const moveGesture = useCallback((event: PointerEvent) => {
     const gesture = pending.current;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
-    if (latest.current.tool === "eraser") { applyErase({ x: event.clientX, y: event.clientY }); return; }
+    if (gesture.tool === "eraser") { applyErase(gesture, { x: event.clientX, y: event.clientY }); return; }
     for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
-    gesture.straight = event.shiftKey && latest.current.tool === "highlighter";
+    gesture.straight = gesture.tool === "highlighter" && (gesture.line || event.shiftKey);
     // Pointer moves already arrive once per frame: drawing here puts the stroke in the frame being built,
     // where a scheduled frame would show it one refresh late.
     cancelAnimationFrame(liveFrame.current);
@@ -473,9 +490,9 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const endGesture = useCallback((event: PointerEvent) => {
     const gesture = pending.current;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
-    if (latest.current.tool !== "eraser") {
+    if (gesture.tool !== "eraser") {
       for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
-      gesture.straight = event.shiftKey && latest.current.tool === "highlighter";
+      gesture.straight = gesture.tool === "highlighter" && (gesture.line || event.shiftKey);
     }
     stopGesture();
   }, [stopGesture]);
@@ -483,18 +500,24 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const startGesture = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const type = event.pointerType || "mouse";
     if (type === "pen") penSeen.current = true;
-    if (pending.current || !latest.current.note) return;
+    const { tool, color, size, eraser, straight, note } = latest.current;
+    if (pending.current || !note || !tool) return;
     if (!drawsPointer(type, { penSeen: penSeen.current, drawing: drawing.current })) return;
     if (type === "mouse" && event.button !== 0) return;
     // A locked layer still owns the pointer: no stroke, no text selection underneath, and a word why.
     if (latest.current.locked) { event.preventDefault(); callbacks.current.onNotice?.("Ink layer is locked."); return; }
     event.preventDefault();
+    const under = underSurface(event.currentTarget, event.clientX, event.clientY);
+    const pageTool = under?.closest<HTMLButtonElement>("[data-sheet-ink-toggle]");
+    if (pageTool) { pageTool.click(); return; }
     const historyGroup = crypto.randomUUID();
     callbacks.current.onStart?.(historyGroup);
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }
     drawing.current = true;
-    pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], eraser: latest.current.tool === "eraser", historyGroup, straight: false };
-    if (latest.current.tool === "eraser") applyErase({ x: event.clientX, y: event.clientY });
+    pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], historyGroup, note, tool, color, size, eraser,
+      straight: straight && tool === "highlighter", line: straight, sheet: under?.closest<HTMLElement>(".glass-sheet") ?? undefined };
+    setHeld({ tool, color });
+    if (tool === "eraser") applyErase(pending.current, { x: event.clientX, y: event.clientY });
     else scheduleLive();
   }, [applyErase, scheduleLive]);
 
@@ -506,15 +529,10 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
 
   const active = tool !== null && !!note;
   useLayoutEffect(() => { if (active || ocr) measure(); }, [active, ocr, measure]);
-  // The surface leaves with the tool: a stroke still in hand has no pointerup left to end it.
-  useEffect(() => {
-    if (active) return;
-    pending.current = null;
-    drawing.current = false;
-    cancelAnimationFrame(liveFrame.current);
-    liveFrame.current = 0;
-    if (reload.current) { reload.current = false; void reloadInk(); }
-  }, [active, reloadInk]);
+  // The surface leaves with the tool: a stroke still in hand has no pointerup left, so it ends here as it was drawn.
+  if (!active && held) setHeld(undefined);
+  useEffect(() => { if (!active) settleGesture(); }, [active, settleGesture]);
+  const shown = held ?? { tool, color };
   return <>
     <svg ref={svg} className="glass-ink" data-glass-layer="ink" data-glass-ink={strokes.length} data-ink-orphans={orphans || undefined}
       data-ink-saved={saved} aria-hidden="true">
@@ -533,9 +551,9 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
           const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientHeight : 1;
           scroller.scrollBy({ top: event.deltaY * step, left: event.deltaX * step });
         }} onPointerLeave={() => { if (cursor.current) cursor.current.style.transform = "translate3d(-999px,-999px,0)"; }} />
-      <svg className="glass-ink-live" aria-hidden="true"><path ref={live} data-ink-live={tool} data-ink-colour={tool === "eraser" ? undefined : color}
-        fill={tool === "eraser" ? "none" : color} fillOpacity={tool === "highlighter" ? 0.42 : 1}
-        style={{ mixBlendMode: tool === "highlighter" ? "multiply" : "normal" }} /></svg>
+      <svg className="glass-ink-live" aria-hidden="true"><path ref={live} data-ink-live={shown.tool} data-ink-colour={shown.tool === "eraser" ? undefined : shown.color}
+        fill={shown.tool === "eraser" ? "none" : shown.color} fillOpacity={shown.tool === "highlighter" ? 0.42 : 1}
+        style={{ mixBlendMode: shown.tool === "highlighter" ? "multiply" : "normal" }} /></svg>
       {tool === "eraser" && <div ref={cursor} className="glass-ink-eraser" data-ink-eraser aria-hidden="true" />}
     </>, document.body)}
     {/* OCR reads one drawn stroke: the click chooses the region, no rectangle tool needed. */}

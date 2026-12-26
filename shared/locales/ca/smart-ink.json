@@ -1,3 +1,20 @@
 {
-  "Smart ink works with the Pen and pen highlighter": "La tinta intel·ligent funciona amb el Llapis i el Retolador"
+  "Colour": "Color",
+  "Shape": "Forma",
+  "Head": "Punta",
+  "This arrow": "Aquesta fletxa",
+  "Next arrow": "Pròxima fletxa",
+  "Drawn ink": "Tinta dibuixada",
+  "Freehand": "A mà alçada",
+  "Freehand: mark any shape": "A mà alçada: marca qualsevol forma",
+  "Straight_ink": "Recta",
+  "Straight line": "Línia recta",
+  "Highlighter width {{width}}": "Gruix del retolador {{width}}",
+  "Merge": "Integra",
+  "To board": "Al tauler",
+  "On for the page: {{names}}.": "Actiu a la pàgina: {{names}}.",
+  "Highlight these words?": "Vols ressaltar aquestes paraules?",
+  "Comment on these words?": "Vols comentar aquestes paraules?",
+  "Make this an arrow?": "Vols convertir-ho en fletxa?",
+  "Make arrow": "Crea la fletxa"
 }

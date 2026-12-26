@@ -84,7 +84,7 @@ try {
   // 3. At 660 px the pencil case wraps to two rows; the notice must clear it instead of covering it.
   await resize(app, page, 660);
   await page.waitForTimeout(300);
-  await page.locator("[data-glass-magic]").click();
+  await page.locator("[data-glass-scrub-open]").click();
   await expect(page.locator(".glass-notice")).toBeVisible();
   await page.waitForTimeout(150);
   const geometry = await page.evaluate(() => {

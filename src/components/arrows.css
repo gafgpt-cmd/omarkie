@@ -179,38 +179,6 @@
   transform: translate(-50%, -50%);
 }
 .glass-arrow-jump:hover, .glass-arrow-jump:focus-visible { background: color-mix(in srgb, var(--accent, #326eaa) 14%, var(--paper, #fff)); }
-.glass-arrow-tools {
-  position: absolute;
-  z-index: 8;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 5px 7px;
-  border: 1px solid var(--border, #ccc);
-  border-radius: 9px;
-  background: var(--paper, #fff);
-  color: var(--ink, #333);
-  box-shadow: 0 12px 26px -14px #000000a6;
-  transform: translate(-50%, -100%);
-  pointer-events: auto;
-  font: 12px/1 var(--interface-font, system-ui, sans-serif);
-}
-.glass-arrow-row { display: flex; align-items: center; gap: 2px; }
-.glass-arrow-tools button {
-  display: grid;
-  place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 3px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.glass-arrow-tools button:hover, .glass-arrow-tools button:focus-visible { background: color-mix(in srgb, var(--ink, #333) 10%, transparent); }
-.glass-arrow-tools button[aria-pressed="true"] { border-color: var(--accent, #326eaa); background: color-mix(in srgb, var(--accent, #326eaa) 14%, transparent); }
 .glass-arrow-swatch { font-size: 14px; line-height: 1; }
 .glass-arrow-label-input {
   width: 132px;

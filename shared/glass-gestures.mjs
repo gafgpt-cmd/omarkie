@@ -5,7 +5,7 @@
 export const gestureDefaults = {
   minLength: 24,
   minPoints: 4,
-  underline: { length: 16, flatness: 0.35, inside: 0.6 },
+  underline: { length: 16, flatness: 0.35, inside: 0.6, over: 0.2, foot: 0.72 },
   circle: { slack: 12, factor: 0.12, tight: 0.06, area: 600, size: 12 },
   arrow: { length: 56, chord: 36, head: 34, turn: 18 },
   confident: 0.8,
@@ -133,7 +133,7 @@ function underline(lines, points, length, box, options) {
     if (side < minSide) minSide = side;
     if (side > maxSide) maxSide = side;
   }
-  const spread = maxSide - minSide;
+  const spread = maxSide - minSide, level = (box.top + box.bottom) / 2;
   let best;
   for (const line of lines) {
     const top = line.top, bottom = line.bottom;
@@ -146,6 +146,11 @@ function underline(lines, points, length, box, options) {
     const flat = box.height <= Math.max(6, options.flatness * lineHeight)
       || (spread <= Math.max(6, options.flatness * lineHeight) && box.height <= Math.max(14, lineHeight * 0.7));
     if (inside < options.inside || !flat) continue;
+    // Through the letters is a crossing-out, whatever line sits above; over their tops belongs to the line above.
+    if (level < top + lineHeight * options.foot) {
+      if (level > top + lineHeight * options.over) return undefined;
+      continue;
+    }
     const score = inside - Math.max(0, (spread / Math.max(1, lineHeight)) * 0.5);
     if (!best || score > best.score) best = { score, inside, line, flat, spread };
   }

@@ -20,6 +20,8 @@ before(async () => {
   class Observer { observe() {} unobserve() {} disconnect() {} }
   window.ResizeObserver = Observer;
   window.Element.prototype.setPointerCapture = () => {};
+  // jsdom has no layout, so nothing lies under the drawing surface here.
+  window.document.elementsFromPoint = () => [];
   for (const key of Object.getOwnPropertyNames(window)) if (!(key in globalThis)) globalThis[key] = window[key];
   for (const key of ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "requestAnimationFrame", "cancelAnimationFrame"])
     Object.defineProperty(globalThis, key, { value: window[key], configurable: true, writable: true });
@@ -104,7 +106,7 @@ async function openInk(store, tool, extra = {}) {
   let props = { tool, eraser: "bite", ...extra }, magnets = await stored();
   const render = async more => {
     props = { ...props, ...more };
-    await act(async () => root.render(createElement(GlassInk, { editor, root: page, note, color: "#24292f", size: 4, saved: "saved", magnets, send,
+    await act(async () => root.render(createElement(GlassInk, { editor, root: page, note, color: "#24292f", size: 4, straight: false, saved: "saved", magnets, send,
       reloadInk: async () => { magnets = await stored(); await render({}); }, ...props })));
   };
   await render({});

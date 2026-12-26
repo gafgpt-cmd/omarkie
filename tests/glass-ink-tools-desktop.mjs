@@ -81,11 +81,10 @@ try {
   const tray = page.locator(".glass-tray");
   await expect(tray).toBeVisible();
 
-  // 1. Smart Ink: toggling on from Select arms Pen; natural mouse gestures convert cleanly.
-  await tray.locator("[data-glass-magic]").click();
-  await expect(tray.locator("[data-glass-magic]")).toHaveAttribute("aria-pressed", "false");
-  await tray.locator("[data-glass-magic]").click();
-  await expect(tray.locator("[data-glass-magic]")).toHaveAttribute("aria-pressed", "true");
+  // 1. Smart ink on Automatic: natural mouse gestures convert cleanly.
+  await tray.locator('[data-glass-tool="ink"]').click();
+  await page.locator('[data-glass-magic="auto"]').click();
+  await expect(page.locator('[data-glass-magic="auto"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-ink-surface]")).toHaveAttribute("data-ink-tool", "pen");
 
   const p1Box = await page.locator(".rich-document p[data-cid]").first().boundingBox();

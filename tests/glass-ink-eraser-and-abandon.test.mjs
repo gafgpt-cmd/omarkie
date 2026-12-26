@@ -20,6 +20,8 @@ before(async () => {
   class Observer { observe() {} unobserve() {} disconnect() {} }
   window.ResizeObserver = Observer;
   window.Element.prototype.setPointerCapture = () => {};
+  // jsdom has no layout, so nothing lies under the drawing surface here.
+  window.document.elementsFromPoint = () => [];
   for (const key of Object.getOwnPropertyNames(window)) if (!(key in globalThis)) globalThis[key] = window[key];
   for (const key of ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "requestAnimationFrame", "cancelAnimationFrame"])
     Object.defineProperty(globalThis, key, { value: window[key], configurable: true, writable: true });
@@ -104,7 +106,7 @@ async function openInk(store, tool) {
   let props = { tool, eraser: "bite" }, magnets = await stored();
   const render = async more => {
     props = { ...props, ...more };
-    await act(async () => root.render(createElement(GlassInk, { editor, root: page, note, color: "#24292f", size: 4, saved: "saved", magnets, send,
+    await act(async () => root.render(createElement(GlassInk, { editor, root: page, note, color: "#24292f", size: 4, straight: false, saved: "saved", magnets, send,
       reloadInk: async () => { magnets = await stored(); await render({}); }, ...props })));
   };
   await render({});
@@ -158,7 +160,9 @@ test("a press that has not moved yet still shows its dot on the next frame", asy
   assert.equal((await ink.stored()).length, 1, "the dot is kept as a stroke");
 });
 
-test("a stroke abandoned by leaving the pen tool does not bleed into the next stroke", async t => {
+// Source: the request that no ink tool changes another. Putting a tool down mid-stroke keeps what was drawn,
+// as it was drawn, and the next stroke starts clean.
+test("a stroke cut short by leaving the pen tool stays its own and does not bleed into the next stroke", async t => {
   const store = await vaultOf("abandon", paragraphs);
   t.after(() => store.service.close());
   const ink = await openInk(store, "pen");
@@ -175,9 +179,14 @@ test("a stroke abandoned by leaving the pen tool does not bleed into the next st
   await ink.settle();
 
   const strokes = await ink.stored();
-  assert.equal(strokes.length, 1);
-  const parts = strokes[0].fields.parts;
-  assert.deepEqual(parts.map(part => part.anchor.landmarks.find(landmark => landmark.kind === "quote")?.value.exact), [paragraphs[2]],
+  assert.equal(strokes.length, 2);
+  const blocksOf = stroke => stroke.fields.parts.map(part => part.anchor.landmarks.find(landmark => landmark.kind === "quote")?.value.exact);
+  const next = strokes.find(stroke => blocksOf(stroke).includes(paragraphs[2]));
+  const cut = strokes.find(stroke => stroke !== next);
+  assert.deepEqual(blocksOf(cut), [paragraphs[1]], "the stroke cut short stays on the second block");
+  assert.equal(cut.fields.parts[0].points.length, 1, "it holds only the press");
+  const parts = next.fields.parts;
+  assert.deepEqual(blocksOf(next), [paragraphs[2]],
     "the stroke lies on the third block only");
   const xs = parts[0].points.map(point => point[0]);
   assert.equal(xs.length, 3);

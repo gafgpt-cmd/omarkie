@@ -408,7 +408,8 @@ export default function App() {
     const stop = window.desktop!.onGlass?.((event: { visible?: boolean }) => glassActor.send({ type: "BROADCAST", value: event?.visible === true }));
     return () => { current = false; stop?.(); };
   }, [glassSupported, session.folder, glassActor]);
-  const endBorrowedReading = useEffectEvent(() => { if (borrowed) learningActor.send({ type: "DISABLE" }); });
+  // A tool opened before the read answered keeps its page.
+  const endBorrowedReading = useEffectEvent(() => { if (borrowed && !toolOpen) learningActor.send({ type: "DISABLE" }); });
   function toggleGlass() {
     if (!glassSupported) return;
     if (!glassActor.getSnapshot().context.value) performance.mark("omarkie:glass-toggle");

@@ -18,7 +18,7 @@
   "Confirm clear {{layer}} layer": "Confirm clear {{layer}} layer",
   "Confirm delete all ({{total}})": "Confirm delete all ({{total}})",
   "Delete all": "Delete all",
-  "Draw or highlight on the glass layer. With Smart ink on, circles become bubbles, underlines highlight, and arrows connect.": "Draw or highlight on the glass layer. With Smart ink on, circles become bubbles, underlines highlight, and arrows connect.",
+  "Draw or highlight on the glass layer; the row above the tools says what the next stroke does. Smart ink offers to turn a circle into a comment, an underline into a highlight and a drawn arrow into an arrow mark: Off, Ask first or Automatic.": "Draw or highlight on the glass layer; the row above the tools says what the next stroke does. Smart ink offers to turn a circle into a comment, an underline into a highlight and a drawn arrow into an arrow mark: Off, Ask first or Automatic.",
   "Edit": "Edit",
   "Edit Markdown directly with live formatting, or toggle raw source mode anytime.": "Edit Markdown directly with live formatting, or toggle raw source mode anytime.",
   "Export & sync": "Export & sync",

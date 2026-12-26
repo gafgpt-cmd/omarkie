@@ -1,3 +1,20 @@
 {
-  "Smart ink works with the Pen and pen highlighter": "La tinta inteligente funciona con el Lápiz y el Rotulador"
+  "Colour": "Color",
+  "Shape": "Forma",
+  "Head": "Punta",
+  "This arrow": "Esta flecha",
+  "Next arrow": "Próxima flecha",
+  "Drawn ink": "Tinta dibujada",
+  "Freehand": "A mano alzada",
+  "Freehand: mark any shape": "A mano alzada: marca cualquier forma",
+  "Straight_ink": "Recta",
+  "Straight line": "Línea recta",
+  "Highlighter width {{width}}": "Grosor del rotulador {{width}}",
+  "Merge": "Integrar",
+  "To board": "Al tablero",
+  "On for the page: {{names}}.": "Activo en la página: {{names}}.",
+  "Highlight these words?": "¿Resaltar estas palabras?",
+  "Comment on these words?": "¿Comentar estas palabras?",
+  "Make this an arrow?": "¿Convertirlo en flecha?",
+  "Make arrow": "Crear flecha"
 }

@@ -19,7 +19,7 @@
   "Confirm clear {{layer}} layer": "Confirmar vaciado de capa {{layer}}",
   "Confirm delete all ({{total}})": "Confirmar borrar todas ({{total}})",
   "Delete all": "Borrar todas",
-  "Draw or highlight on the glass layer. With Smart ink on, circles become bubbles, underlines highlight, and arrows connect.": "Dibuja o resalta sobre el cristal. Con tinta inteligente, los círculos crean burbujas, los subrayados resaltan y las flechas conectan.",
+  "Draw or highlight on the glass layer; the row above the tools says what the next stroke does. Smart ink offers to turn a circle into a comment, an underline into a highlight and a drawn arrow into an arrow mark: Off, Ask first or Automatic.": "Dibuja o resalta sobre el cristal; la fila sobre las herramientas dice qué hará el próximo trazo. La tinta inteligente ofrece convertir un círculo en comentario, un subrayado en resaltado y una flecha dibujada en flecha: Desactivado, Preguntar antes o Automática.",
   "Edit": "Editar",
   "Edit Markdown directly with live formatting, or toggle raw source mode anytime.": "Edita Markdown con vista inmediata o alterna el modo código fuente cuando quieras.",
   "Export & sync": "Exportar y sincronizar",

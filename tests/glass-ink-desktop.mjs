@@ -88,15 +88,13 @@ async function ready(page) {
   await expect(richOf(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
 }
-async function flip(page, label, settled) {
+async function flip(page, label, on, settled) {
   const item = page.getByRole("menuitemcheckbox", { name: label, exact: true });
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if (await settled()) return;
-    if (!(await item.isVisible().catch(() => false))) await page.getByRole("button", { name: "Display", exact: true }).click();
-    await item.click();
-    await page.waitForTimeout(150);
-  }
-  throw new Error(`The ${label} switch would not settle`);
+  if (!(await item.isVisible())) await page.getByRole("button", { name: "Display", exact: true }).click();
+  // The tick is right while the view is still opening; the page is not yet, and a click then would switch it back.
+  if ((await item.getAttribute("aria-checked")) !== String(on)) await item.click();
+  else await page.keyboard.press("Escape");
+  await expect.poll(settled, { message: `the ${label} switch settles` }).toBe(true);
 }
 async function learning(page, on) {
   if (process.platform !== "linux") {
@@ -106,7 +104,7 @@ async function learning(page, on) {
     return;
   }
   if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
-  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  await flip(page, "Layers", on, async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
 }
 async function glassMenu(page, on) {
   if (process.platform !== "linux") {
@@ -114,11 +112,11 @@ async function glassMenu(page, on) {
     await expect(glassOf(page)).toHaveCount(on ? 1 : 0);
     return;
   }
-  await flip(page, "Draw", async () => ((await glassOf(page).count()) > 0) === on);
+  await flip(page, "Draw", on, async () => ((await glassOf(page).count()) > 0) === on);
 }
 async function sourceMode(page, on) {
   if (process.platform !== "linux") return;
-  await flip(page, sourceModeLabel, async () => (await page.locator(".document-editor:not([hidden]) .cm-content").isVisible().catch(() => false)) === on);
+  await flip(page, sourceModeLabel, on, async () => (await page.locator(".document-editor:not([hidden]) .cm-content").isVisible().catch(() => false)) === on);
 }
 async function resize(app, page, width) {
   await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);
@@ -197,7 +195,8 @@ try {
   await expect(penColour).toHaveCount(3);
   await pick(page, "Highlighter");
   await expect(page.locator("[data-ink-palette] [data-ink-colour]")).toHaveCount(3);
-  await expect(page.locator("[data-ink-palette] [data-ink-width]")).toHaveCount(0);
+  for (const width of [16, 24]) await expect(palette.locator(`[data-ink-width="${width}"]`)).toBeVisible();
+  await expect(palette.locator("[data-ink-width]")).toHaveCount(2);
   await pick(page, "Eraser");
   await expect(palette.locator('[data-ink-eraser="bite"]')).toHaveAttribute("aria-pressed", "true");
   await expect(palette.locator('[data-ink-eraser="stroke"]')).toBeVisible();

@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowDownToLine, ArrowUpRight, AudioLines, BookOpenCheck, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, Magnet, MessageCircle, MessageSquarePlus, Mic, MonitorUp, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Video, Wand2 } from "lucide-react";
+import { ArrowUpRight, AudioLines, BookOpenCheck, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, Magnet, MessageCircle, MessageSquarePlus, Mic, MonitorUp, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Video } from "lucide-react";
 import { labelDefaults, magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import { youtubeId } from "../../shared/youtube.mjs";
@@ -10,7 +10,7 @@ import { markdownElements } from "../../shared/element-model.mjs";
 import { captureAnchor, indexBlocks, liveBlocks, matchIndexed, placeAnchor, resolveAnchor, textHash, type BlockIndex, type GlassAnchor, type GlassBlock, type GlassPlacement } from "../glass/anchor-map";
 import { bubbleBundle, bubblePayload, findIdentifiers, payloadText, type BubbleBundle, type BubblePayload, type IdentifierFlag } from "../../shared/bubble-context.mjs";
 import { centroid, classifyGesture } from "../../shared/glass-gestures.mjs";
-import { arrowEndKey, arrowStyles, customStickerBytes, type ArrowColor, type ArrowHead, type ArrowStyle } from "../../shared/glass-marks.mjs";
+import { arrowEndKey, customStickerBytes, type ArrowColor, type ArrowHead, type ArrowStyle } from "../../shared/glass-marks.mjs";
 import { anchorFrom, fixtureAnchor, glassFixture, rememberFixtureAnchor } from "../glass/glass-state";
 import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
 import { registerLayerRow } from "../glass/layer-rows";
@@ -19,15 +19,18 @@ import { modifierFor } from "../glass/modifiers";
 import { draftRows, gapRows, spreadNotes, type DraftRow, type GapRow } from "../../shared/glass-draft.mjs";
 import { DraftMarks, DraftTray, GapSheet } from "./GlassDrafts";
 import BubbleLayer from "./BubbleLayer";
-import ArrowOverlay, { arrowStyleInfo, type Hit } from "./ArrowOverlay";
+import ArrowOverlay, { ArrowRow, type Hit } from "./ArrowOverlay";
 import StickerView from "./StickerView";
 import StickerArt from "./StickerArt";
 import type { LiveTutor } from "./tutor-live";
 import type { TutorReply } from "./tutor-verbs";
 import { noteHead, readingSelection } from "./reading-selection";
 import type { ReadingTarget } from "../../shared/reading-store.ts";
-import GlassInk, { type InkApi, type InkPick } from "./GlassInk";
-import { inkColors, inkDefaults, inkWidths, type InkTool } from "../../shared/ink-core.mjs";
+import GlassInk, { type GlassInkProps, type InkApi, type InkPick } from "./GlassInk";
+import GlassInkRow from "./GlassInkRow";
+import { inkColourNames, inkToolsReducer, isOn, nextStroke, pickDraw, pickMode, pickPagePen, rowOf, smartInkFor, startInkTools, type DrawTool, type Hand, type InkTools } from "../glass/ink-tools";
+import { eraseSheetInk, sheetStrokeOf } from "../glass/sheet-ink";
+import { inkColors, inkDefaults, inkWidths } from "../../shared/ink-core.mjs";
 import type { InkSample, InkStroke } from "../glass/ink-model";
 import type { StudyOverlay } from "./learning-overlays";
 import {
@@ -57,7 +60,7 @@ import {
   clipDefaults, clipFields, clipFromMagnet, cutoutDefaults, cutoutFields, cutoutFromMagnet, extraPageDefaults,
   extraPageFields, extraPageFromMagnet, extraPagePapers, newClipId, type ClipPage, type Cutout, type ExtraPage,
 } from "../glass/clip-model";
-import { lassoOf, regionOf, sheetInkColors } from "../../shared/glass-clips.mjs";
+import { lassoOf, regionOf, sheetInkColors, validSheetStrokes, type SheetStroke } from "../../shared/glass-clips.mjs";
 import { bulkReanchor, reanchorThresholds, type ReanchorRow } from "../glass/reanchor";
 import { glassWindow } from "../glass/glass-window";
 import { formatTime, portableSrc, timelineDefaults, timelineFromMagnet, timestampFromMagnet, transcriptLine, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
@@ -225,15 +228,19 @@ const mediaSource = (media: HTMLElement) => isEmbed(media)
   : (media as HTMLMediaElement).currentSrc || (media as HTMLMediaElement).src || media.querySelector("source")?.src;
 const glassGridKey = "omarkie-glass-grid";
 const glassMagicKey = "omarkie-glass-magic";
+const pagePenSize = inkDefaults("pen").size;
 const lensRadius = 120;
 type GlassGrid = { on: boolean; size: number };
 function readGlassGrid(): GlassGrid {
   const off: GlassGrid = { on: false, size: snapDefaults.grid };
   try { return snapSetting(JSON.parse(localStorage.getItem(glassGridKey) ?? "null") ?? off); } catch { return off; }
 }
-function readGlassMagic(): boolean {
-  try { return localStorage.getItem(glassMagicKey) !== "off"; } catch { return true; }
+function savedInkTools(): InkTools {
+  try { return startInkTools(localStorage.getItem(glassMagicKey)); } catch { return startInkTools(); }
 }
+
+// A page's own pen works only inside that page: everywhere else the glass answers as it does to Select.
+const atRest = (hand: Hand) => hand === "select" || hand === "page-pen";
 function readHidden(key: string): boolean {
   try { return localStorage.getItem(key) === "1"; } catch { return false; }
 }
@@ -313,7 +320,6 @@ async function fileBase64(file: File) {
   for (let index = 0; index < bytes.length; index += 32_768) text += String.fromCharCode(...bytes.subarray(index, index + 32_768));
   return btoa(text);
 }
-const inkColourNames: Record<string, string> = { "#24292f": "Black", "#1d4ed8": "Blue", "#b42318": "Red", "#f5d547": "Yellow", "#f39bb8": "Pink", "#7cc7f5": "Blue" };
 const arrowKeys: Record<string, true> = { ArrowLeft: true, ArrowRight: true, ArrowUp: true, ArrowDown: true };
 function toolbarStop(element: HTMLDivElement, preferred = element.querySelector<HTMLButtonElement>("button[tabindex='0']")) {
   const buttons = element.querySelectorAll<HTMLButtonElement>("button");
@@ -474,10 +480,6 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const [ink, setInk] = useState<GlassMagnet[]>([]);
   // Once the pen was out on this note, the ink surface stays: a stroke still on its way to the journal must not unmount with the tool.
   const [inkNote, setInkNote] = useState<string>();
-  const [inkTool, setInkTool] = useState<InkTool | "eraser">("pen");
-  const [inkSize, setInkSize] = useState(inkDefaults("pen").size);
-  const [inkColor, setInkColor] = useState(inkDefaults("pen").color);
-  const [eraserMode, setEraserMode] = useState<"bite" | "stroke">("bite");
   const [historyState, setHistoryState] = useState(noHistory);
   // The Glass journal's depths as last heard; unknown until the first answer for this note.
   const historyNow = useRef<typeof noHistory | null>(null);
@@ -594,7 +596,11 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const [checksCollapsed, setChecksCollapsed] = useState(false);
   const [focusedMagnet, setFocusedMagnet] = useState<string | undefined>(undefined);
   const [offscreenOpen, setOffscreenOpen] = useState(false);
-  const [tool, setTool] = useState<"select" | "sticky" | "card" | "label" | "ink" | "sticker" | "arrow" | "grid" | "clip" | "extra-page" | "cutout" | "trace" | "measure" | "voice" | "memo" | "lecture" | "tile">("select");
+  // One state holds the tool in hand and each ink tool's own settings, so no pick can change another tool.
+  const [tools, setTool] = useReducer(inkToolsReducer, undefined, savedInkTools);
+  const tool = tools.hand;
+  const toolsRef = useRef(tools);
+  useLayoutEffect(() => { toolsRef.current = tools; }, [tools]);
   const toolRef = useRef(tool);
   useLayoutEffect(() => { toolRef.current = tool; }, [tool]);
   if (tool === "ink" && note && inkNote !== note) setInkNote(note);
@@ -616,13 +622,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const move = (value: number, delta: number) => grid.on ? (Math.round(value / grid.size) + Math.sign(delta)) * grid.size : value + delta;
     return { x: move(at.x, rtlNow() ? -dx : dx), y: move(at.y, dy) };
   };
-  const [magic, setMagic] = useState(readGlassMagic);
-  const magicRef = useRef(magic);
-  useLayoutEffect(() => { magicRef.current = magic; }, [magic]);
   const [lensOn, setLensOn] = useState(false);
   const [lens, setLens] = useState<{ x: number; y: number } | null>(null);
   const [ocrReady, setOcrReady] = useState(false);
-  const [ocrMode, setOcrMode] = useState(false);
   const [scrub, setScrub] = useState<ScrubView | null>(null);
   // The slider's requested stop while a long history replays it in the service; the next step starts from here.
   const [scrubAim, setScrubAim] = useState<number | null>(null);
@@ -2088,6 +2090,26 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (Object.keys(fields).length) void send({ action: "set", magnet: id, fields });
   }, [send]);
 
+  const editSheetInk = useCallback((sheet: HTMLElement, group: string, edit: (strokes: SheetStroke[], box: DOMRect) => SheetStroke[] | undefined) => {
+    const id = sheet.dataset.magnet, box = sheet.querySelector(".glass-sheet-ink")?.getBoundingClientRect();
+    const { clips, extraPages } = latest.current;
+    const clip = clips.find(item => item.id === id), page = clip ?? extraPages.find(item => item.id === id);
+    if (!id || !box || !page) return;
+    const strokes = edit(page.strokes, box);
+    if (!strokes) return;
+    if (!validSheetStrokes(strokes)) { setNotice("This page has no room for more ink. That stroke was not kept."); return; }
+    // An eraser moves several times before the next render: each move starts from what the last one left.
+    if (clip) latest.current.clips = clips.map(item => item.id === id ? { ...item, strokes } : item);
+    else latest.current.extraPages = extraPages.map(item => item.id === id ? { ...item, strokes } : item);
+    grouped(() => clip ? patchClip(id, { strokes }) : patchPage(id, { strokes }), group);
+  }, [grouped, patchClip, patchPage, setNotice]);
+  const drawOnSheet = useCallback<NonNullable<GlassInkProps["onSheetStroke"]>>((sheet, stroke, points, group) => editSheetInk(sheet, group, (strokes, box) => {
+    const drawn = sheetStrokeOf(box, stroke, points);
+    return drawn && [...strokes, drawn];
+  }), [editSheetInk]);
+  const eraseOnSheet = useCallback<NonNullable<GlassInkProps["onSheetErase"]>>((sheet, point, radius, mode, group) =>
+    editSheetInk(sheet, group, (strokes, box) => eraseSheetInk(strokes, box, point, radius, mode)), [editSheetInk]);
+
   // One new note per clip; a second press returns the same file, never a duplicate.
   const saveClip = useCallback(async (id: string) => {
     const path = latest.current.note;
@@ -2468,16 +2490,11 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     void send({ action: "delete", magnet: id });
   }, [send]);
 
-  const chooseInk = useCallback((next: InkTool | "eraser") => {
+  const chooseInk = useCallback((next: DrawTool) => {
     setOpenTrash(false);
     setNotice("");
-    if (tool === "ink" && inkTool === next) { setTool("select"); return; }
-    setTool("ink");
-    setInkTool(next);
-    if (next === "eraser") return;
-    setInkSize(current => inkWidths[next].includes(current) ? current : inkDefaults(next).size);
-    setInkColor(current => inkColors[next].includes(current) ? current : inkDefaults(next).color);
-  }, [inkTool, setNotice, tool]);
+    setTool({ change: state => pickDraw(state, next) });
+  }, [setNotice]);
 
 
   const stickyCascade = useRef(0);
@@ -2901,17 +2918,17 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [hitTest, measure]);
 
   // Circle = bubble on the enclosed words; underline = highlight; stroke between marks = connector.
-  // A weak guess never silently rewrites the page: its chip offers "use gesture" first.
+  // Ask first, and any weak guess, leave the stroke as drawn until the person takes the offer.
   const onInkStroke = useCallback((stroke: InkStroke, samples: readonly InkSample[], strokeGroup: string) => {
     setChip(null);
-    // Smart ink reads every freehand stroke: the Pen and the pen highlighter.
-    if (!magicRef.current || (stroke.tool !== "pen" && stroke.tool !== "highlighter")) return;
+    const smart = smartInkFor(toolsRef.current, stroke.tool);
+    if (smart === "off") return;
     const points = samples.map(sample => [sample.x, sample.y] as [number, number]);
     if (points.length < 3) return;
     const result = classifyGesture(points, { lines: lineRects(points) });
     if (result.kind === "none") return;
     const at = { x: points.at(-1)![0], y: points.at(-1)![1] };
-    const low = result.confidence < 0.8;
+    const low = smart === "ask" || result.confidence < 0.8;
     const chipKind = result.kind === "circle" ? "bubble" : result.kind === "underline" ? "highlight" : "connector";
     const startChip = (make: () => { apply: () => void; revert: () => void }) => {
       const actions = make();
@@ -3099,10 +3116,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     sendElement({ id: pin.id, kind: "timestamp", text, line: boardLine(timeline?.anchor), time: pin.t, timeline: pin.timeline }, "Timestamp");
   }, [sendElement, timelines]);
   // Ink has no words: the card names the passage the stroke sits beside, and Jump to source lands on it.
-  const [inkSend, setInkSend] = useState(false);
   const sendInk = useCallback((pick: InkPick) => {
     const block = nearestAt({ x: pick.rect.x + pick.rect.width / 2, y: pick.rect.y + pick.rect.height / 2 });
-    setInkSend(false);
+    setTool("select");
     sendElement({ id: pick.stroke.id, kind: "ink", text: block ? t("Ink beside: {{text}}", { text: block.block.slice(0, 280) }) : "", line: block?.line }, "Ink");
   }, [sendElement]);
   useEffect(() => {
@@ -3136,7 +3152,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       const value = await send({ action: "add", magnet: note.id, fields: stickyFields(note) });
       if (!value) { setMagnets(current => current.filter(item => item.id !== note.id)); setSelected(undefined); setEditing(undefined); return; }
       setNotice("Read the ink into a sticky note.");
-      setOcrMode(false);
+      setTool("select");
     } catch (error) { setNotice(message(error)); }
   }, [send]);
 
@@ -3261,16 +3277,20 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     return () => clearTimeout(timer);
   }, [playing, scrub, scrubTo]);
 
-  useEffect(() => { try { localStorage.setItem(glassMagicKey, magic ? "on" : "off"); } catch { /* private mode */ } }, [magic]);
+  useEffect(() => { try { localStorage.setItem(glassMagicKey, tools.smart); } catch { /* private mode */ } }, [tools.smart]);
 
-  if (tool !== "select" && (lensOn || lens)) { setLensOn(false); setLens(null); }
+  // A tool whose page or ink is gone has nothing left to act on.
+  if ((tool === "page-pen" && ![...clips, ...extraPages].some(page => page.id === tools.page))
+    || ((tool === "read" || tool === "board") && !ink.length)) setTool("select");
+
+  if (!atRest(tool) && (lensOn || lens)) { setLensOn(false); setLens(null); }
 
   // Hold Alt: a clear circle follows the pointer and hides the glass inside it. Alt while
   // dragging still means "no snap", so the lens waits for a free pointer.
   useEffect(() => {
     if (view) return;
     const down = (event: KeyboardEvent) => {
-      if (event.key !== "Alt" || event.repeat || latest.current.tool !== "select" || dragging.current) return;
+      if (event.key !== "Alt" || event.repeat || !atRest(latest.current.tool) || dragging.current) return;
       // Fold view hides the page; its own Rayos X lens owns Alt there.
       if (!root.getClientRects().length) return;
       // Over a floating block or its grip, Alt means "drag a copy" (modifier map), not the lens.
@@ -3299,7 +3319,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       pointer.current = { x: event.clientX, y: event.clientY };
       // The menu bar or the compositor can swallow Alt's keyup: the pointer says whether Alt is still held.
       if (lensOn && !event.altKey) { setLensOn(false); return; }
-      if (!lensOn || latest.current.tool !== "select" || dragging.current || lensFrame.current) return;
+      if (!lensOn || !atRest(latest.current.tool) || dragging.current || lensFrame.current) return;
       lensFrame.current = requestAnimationFrame(() => {
         lensFrame.current = 0;
         setLens(pointer.current ?? null);
@@ -3319,7 +3339,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   useLayoutEffect(() => {
     const surface = layer.current;
     if (!surface) return;
-    if (!lensOn || !lens || tool !== "select") {
+    if (!lensOn || !lens || !atRest(tool)) {
       surface.style.removeProperty("clip-path");
       delete surface.dataset.glassLens;
       return;
@@ -3550,7 +3570,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         setOpenTrash(false);
         setChip(null);
         setNotice("");
-        setTool(current => current === "ink" || current === "cutout" || !hadSelection ? "select" : current);
+        setTool(current => ["ink", "read", "board", "page-pen", "cutout"].includes(current) || !hadSelection ? "select" : current);
       }
       else if ((event.key === "Delete" || event.key === "Backspace") && selectedArrow) { event.preventDefault(); removeMark(selectedArrow); }
       else if ((event.key === "Delete" || event.key === "Backspace") && selected && stickers.some(item => item.id === selected)) {
@@ -3895,11 +3915,11 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   // Clicking empty document area in select mode clears mark selection without spawning anything.
   useEffect(() => {
     const clearSelection = (event: PointerEvent) => {
-      if (event.button !== 0 || latest.current.tool !== "select") return;
+      if (event.button !== 0 || !atRest(latest.current.tool)) return;
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
       // The path is fixed at dispatch: a mark's own handler may re-render first and detach the target (an image's placeholder swapping for its loaded picture).
-      const marks = "[data-magnet], .glass-note, .glass-sticker, .glass-image, .glass-clip, .glass-extra-page, .glass-cutout, .glass-label, .glass-card, .glass-timeline, .glass-voice, .glass-arrow, .glass-arrow-tools, .glass-arrow-handle, .glass-arrow-jump, .glass-tile, .glass-bubble, .bubble-chip, [role='dialog']";
+      const marks = "[data-magnet], .glass-note, .glass-sticker, .glass-image, .glass-clip, .glass-extra-page, .glass-cutout, .glass-label, .glass-card, .glass-timeline, .glass-voice, .glass-arrow, .glass-arrow-handle, .glass-arrow-jump, .glass-tile, .glass-bubble, .bubble-chip, [role='dialog']";
       if (event.composedPath().some(node => node instanceof Element && node.matches(marks))) return;
       setSelected(undefined);
       setSelectedArrow(undefined);
@@ -3919,6 +3939,11 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const style = document.documentElement.style;
     const trayEl = trayElement.current;
     const popEl = popoverElement.current;
+    const held = trayEl?.querySelector("[data-in-hand]");
+    if (popEl && held) {
+      const row = popEl.getBoundingClientRect(), button = held.getBoundingClientRect();
+      popEl.style.setProperty("--glass-row-caret", `${Math.round(Math.max(16, Math.min(row.width - 16, button.left + button.width / 2 - row.left)))}px`);
+    } else popEl?.style.removeProperty("--glass-row-caret");
     let trayW = 0;
     if (trayEl) {
       const box = trayEl.getBoundingClientRect();
@@ -3942,10 +3967,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       const popH = Math.round(box.height);
       const popW = Math.round(box.width);
       style.setProperty("--glass-popover-height", `${popH}px`);
+      style.setProperty("--glass-check-lift", popEl.classList.contains("glass-tool-row") ? `${popH + 6}px` : "0px");
       const clearsSide = trayW > 0 && (trayW - popW) / 2 >= 116;
       style.setProperty("--glass-selection-bottom-offset", clearsSide ? "6px" : `${popH + 12}px`);
     } else {
       style.setProperty("--glass-popover-height", "0px");
+      style.setProperty("--glass-check-lift", "0px");
       style.setProperty("--glass-selection-bottom-offset", "6px");
     }
   }, []);
@@ -3990,11 +4017,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     document.documentElement.style.removeProperty("--glass-tray-width");
     document.documentElement.style.removeProperty("--glass-tray-bottom");
     document.documentElement.style.removeProperty("--glass-popover-height");
+    document.documentElement.style.removeProperty("--glass-check-lift");
     document.documentElement.style.removeProperty("--glass-selection-bottom-offset");
   }, []);
-  useLayoutEffect(publishBottomLayout, [tool, publishBottomLayout]);
+  useLayoutEffect(publishBottomLayout, [tools, selectedArrow, publishBottomLayout]);
   useLayoutEffect(() => { if (trayElement.current) toolbarStop(trayElement.current); },
-    [voice.configured, looseMedia, boards.length, ocrReady, ink.length, canUndo, canRedo]);
+    [voice.configured, looseMedia, boards.length, canUndo, canRedo]);
 
   // Dragging the Card button onto the page drops the new card's corner where the pointer is let go.
   const dragCardTool = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -4048,6 +4076,17 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     else if (id === "attach") void attachTimeline();
     else if (id === "transcript") { if (transcriptTarget) startTranscribe(transcriptTarget); else setNotice("Select a Timeline first."); }
   };
+  // The arrow just drawn or picked, else the next one the Arrow tool will draw.
+  const arrowRow = tool === "arrow" || (atRest(tool) && !!selectedArrow && arrows.some(item => item.id === selectedArrow));
+  const pickInkMode = (mode: "read" | "board") => {
+    if (mode === "read" && !ocrReady) { setNotice(ocrSetup); return; }
+    setOpenTrash(false); setNotice(""); setChip(null);
+    setTool({ change: state => pickMode(state, mode) });
+  };
+  const changeInk = (edit: (state: InkTools) => InkTools) => {
+    setTool({ change: edit });
+    if (edit(tools).smart === "off") setChip(null);
+  };
   const tray = <div className="glass-tray" ref={measureTray} role="toolbar" aria-label={t("Pencil case")} aria-orientation="horizontal" data-glass-tray onPointerEnter={() => setStickersTucked(false)}
     onKeyDown={toolbarKey} onFocusCapture={event => { if (event.target instanceof HTMLButtonElement) toolbarStop(event.currentTarget, event.target); }}>
     <button type="button" data-glass-tool="select" aria-pressed={tool === "select"} aria-label={t("Select")} title={t("Select, move, resize")} onClick={() => pickTool("select")}><MousePointer2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Select")}</span></button>
@@ -4074,11 +4113,11 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         if (files.length) void addImages(files, { x: (surface?.left ?? 0) + 120, y: (surface?.top ?? 0) + 160 });
       }} />
     <span className="glass-tray-rule" aria-hidden="true" />
-    <button type="button" data-glass-tool="ink" aria-pressed={tool === "ink" && inkTool === "pen"} aria-label={t("Pen")} title={`${t("Pen")} (P)`} onClick={() => chooseInk("pen")}><PenLine size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Pen")}</span></button>
-    <button type="button" data-glass-tool="highlighter" aria-pressed={tool === "ink" && inkTool === "highlighter"} aria-label={t("Highlighter")} title={`${t("Highlighter")} (H) · ${t("{{keys}}: straight line", { keys: modifierFor("highlighter", "constrain")?.keys })}`} onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span></button>
-    <button type="button" data-glass-tool="eraser" aria-pressed={tool === "ink" && inkTool === "eraser"} aria-label={t("Eraser")} title={t("Eraser (E)")} onClick={() => chooseInk("eraser")}><Eraser size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Eraser")}</span></button>
+    <button type="button" data-glass-tool="ink" data-in-hand={rowOf(tools) === "pen" || undefined} aria-pressed={isOn(tools, "pen")} aria-label={t("Pen")} title={`${t("Pen")} (P)`} onClick={() => chooseInk("pen")}><PenLine size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Pen")}</span><span className="glass-ink-bar" data-ink-bar={tools.pen.color} style={{ "--ink-c": tools.pen.color } as React.CSSProperties} aria-hidden="true" /></button>
+    <button type="button" data-glass-tool="highlighter" data-in-hand={rowOf(tools) === "highlighter" || undefined} aria-pressed={isOn(tools, "highlighter")} aria-label={t("Highlighter")} title={`${t("Highlighter")} (H)${tools.highlighter.way === "freehand" ? ` · ${t("{{keys}}: straight line", { keys: modifierFor("highlighter", "constrain")?.keys })}` : ""}`} onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span><span className="glass-ink-bar" data-ink-bar={tools.highlighter.color} style={{ "--ink-c": tools.highlighter.color } as React.CSSProperties} aria-hidden="true" /></button>
+    <button type="button" data-glass-tool="eraser" data-in-hand={rowOf(tools) === "eraser" || undefined} aria-pressed={isOn(tools, "eraser")} aria-label={t("Eraser")} title={t("Eraser (E)")} onClick={() => chooseInk("eraser")}><Eraser size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Eraser")}</span></button>
     <button type="button" data-glass-tool="sticker" aria-pressed={tool === "sticker"} aria-label={t("Sticker")} title={t("Stickers")} onClick={() => pickTool("sticker")}><Star size={15} /></button>
-    <button type="button" data-glass-tool="arrow" aria-pressed={tool === "arrow"} aria-label={t("Arrow")} title={t("Arrow: drag from a word, corner or edge to another")} onClick={() => pickTool("arrow")}><ArrowUpRight size={15} /></button>
+    <button type="button" data-glass-tool="arrow" data-in-hand={arrowRow || undefined} aria-pressed={tool === "arrow"} aria-label={t("Arrow")} title={t("Arrow: drag from a word, corner or edge to another")} onClick={() => pickTool("arrow")}><ArrowUpRight size={15} /></button>
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-tool="clip" aria-pressed={tool === "clip"} aria-label={t("Paper clip")} title={t("Paper clip: a mini-page pinned to a paragraph (⌘⇧K)")} onClick={() => pickTool("clip")}><Paperclip size={15} /></button>
     <button type="button" data-glass-tool="extra-page" aria-pressed={tool === "extra-page"} aria-label={t("Extra page")} title={t("Extra page: a blank sheet beside a paragraph")} onClick={() => pickTool("extra-page")}><FileText size={15} /></button>
@@ -4111,34 +4150,16 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     {floatingCount > 0 && <button type="button" data-glass-gather aria-label={t("Gather floating blocks")} title={t("Gather: every floating block flies home (one undo)")}
       onClick={() => void gather()}><Magnet size={15} /><span className="glass-tray-count">{floatingCount}</span></button>}
     <span className="glass-tray-rule" aria-hidden="true" />
-    <button type="button" data-glass-magic aria-pressed={magic} aria-label={t("Smart ink")}
-      title={t(tool === "ink" && inkTool !== "eraser" ? "Smart ink: circle words, underline, draw an arrow" : "Smart ink works with the Pen and pen highlighter")}
-      onClick={() => {
-        const next = !magic;
-        setMagic(next);
-        if (!next) setChip(null);
-        else if (tool !== "ink") chooseInk("pen");
-        setNotice(t(next ? "Smart ink on: circles, underlines and arrows become glass." : "Smart ink off: every stroke stays ink."));
-      }}><Wand2 size={15} /></button>
     <button type="button" data-glass-ask-here aria-label={t("Ask here")} title={t("Ask here (Alt+?)")}
       onClick={() => askHere(pointer.current)}><MessageCircle size={15} /></button>
     <button type="button" data-glass-ask data-glass-ask-setup={!aiReady || undefined} aria-busy={summarizing || undefined} aria-label={t("Ask AI")}
       aria-description={aiReady ? undefined : aiSetup} title={aiReady ? t("Ask AI: summarize the selection, or the whole note") : `${t("Ask AI")}: ${aiSetup}`}
       onMouseDown={event => event.preventDefault()} onClick={askAi}><MessageSquarePlus size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Ask")}</span></button>
-    {note && host.canvas && ink.length > 0 && <button type="button" data-glass-send-ink aria-pressed={inkSend} aria-label={t("Send ink to board")} title={t("Click an ink stroke to put it on this note's board")}
-      onClick={() => { setInkSend(current => !current); setOcrMode(false); setTool("select"); setChip(null); setNotice(t(inkSend ? "Ink sending off." : "Click an ink stroke to send it to the board.")); }}><LayoutDashboard size={15} /></button>}
     <button type="button" data-glass-study-up aria-label={t("Study it up")} title={t("Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)")}
       onClick={() => void studyUp()}><BookOpenCheck size={15} /></button>
     <button type="button" data-glass-study-find aria-haspopup="dialog" aria-label={t("Find videos and pictures online")}
       title={t("Find videos and pictures online for this note. Shows the search words first; nothing leaves this computer until you say yes.")}
       onClick={() => void askFind()}><Globe size={15} /></button>
-    <button type="button" data-glass-ocr aria-pressed={ocrMode} aria-label={t("Read ink")}
-      aria-disabled={!ocrReady || undefined} aria-description={ocrReady ? undefined : ocrSetup}
-      title={ocrReady ? t("Read a drawn stroke with the OCR hook") : `${t("Read ink")}: ${ocrSetup}`}
-      onClick={() => {
-        if (!ocrReady) { setNotice(ocrSetup); return; }
-        setOcrMode(current => !current); setInkSend(false); setTool("select"); setChip(null); setNotice(t(ocrMode ? "Ink reading off." : "Click an ink stroke to read it."));
-      }}><ScanText size={15} /></button>
     <button type="button" data-glass-scrub-open aria-label={t("Time scrub")} title={t("Time scrub: replay how the glass grew")}
       onClick={() => void openScrub()}><History size={15} /></button>
     <span className="glass-tray-rule" aria-hidden="true" />
@@ -4156,11 +4177,6 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <button type="button" data-glass-redo aria-label={t("Redo Glass change")} title={t("Redo Glass change")} disabled={!canRedo}
       onClick={() => void stepHistory("redo")}><Redo2 size={15} /></button>
     <span className="glass-tray-rule" aria-hidden="true" />
-    {ink.length > 0 && <>
-      <button type="button" data-glass-merge-ink aria-label={t("Merge ink down")} title={t("Merge the newest ink stroke into the page")}
-        onClick={() => void openMerge(ink[ink.length - 1].id)}><ArrowDownToLine size={15} /></button>
-      <span className="glass-tray-rule" aria-hidden="true" />
-    </>}
     <button type="button" data-glass-trash aria-expanded={openTrash} aria-haspopup="dialog" aria-label={`${t("Glass trash")}, ${trash.length}`}
       title={t("Glass trash")} onClick={() => setOpenTrash(open => !open)}><Trash2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Trash")}</span><span className="glass-tray-count" data-glass-trash-count data-empty={trash.length === 0 || undefined}>{trash.length}</span></button>
     <HelpButton topic={glassToolTopic(tool)} />
@@ -4182,23 +4198,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       {customImage && <span className="glass-palette-hint">{t("Custom sticker ready")}</span>}
     </div>
     <p className="glass-palette-hint">{t("Pick a sticker, then click a paragraph.")}</p>
-  </div> : tool === "arrow" ? <div className="glass-palette" ref={measurePopover} role="group" aria-label={t("Arrows")} data-glass-palette="arrow">
-    <p className="glass-palette-title">{t("Arrows")}</p>
-    <div className="glass-palette-row">
-      {arrowStyles.map(style => <button type="button" key={style} data-arrow-style={style} aria-pressed={arrowStyle === style}
-        aria-label={arrowStyleInfo(style).label} title={arrowStyleInfo(style).title} onClick={() => setArrowStyle(style)}>{arrowStyleInfo(style).glyph}</button>)}
-      <span className="glass-tray-rule" aria-hidden="true" />
-      {(["ink", "red", "blue", "green"] as const).map(colour => <button type="button" key={colour} data-arrow-pick-colour={colour}
-        aria-pressed={arrowColor === colour} aria-label={t("{{color}} arrow", { color: t(colour) })} title={t("{{color}} arrow", { color: t(colour) })} className="glass-arrow-swatch"
-        style={{ color: colour === "red" ? "#cf3b32" : colour === "blue" ? "#2f6fb5" : colour === "green" ? "#2f9e5f" : "var(--ink, #333)" }}
-        onClick={() => setArrowColor(colour)}>●</button>)}
-      <span className="glass-tray-rule" aria-hidden="true" />
-      {(["solid", "open", "none"] as const).map(shape => <button type="button" key={shape} data-arrow-pick-head={shape}
-        aria-pressed={arrowHead === shape} aria-label={t("{{shape}} head", { shape: t(shape) })} title={t("{{shape}} head", { shape: t(shape) })} onClick={() => setArrowHead(shape)}>
-        {shape === "solid" ? "▸" : shape === "open" ? "›" : "—"}</button>)}
-    </div>
-    <p className="glass-palette-hint">{t("Drag from a word, corner, edge or any spot to another; the far end scrolls into view.")}</p>
-  </div> : tool === "grid" ? <div className="glass-palette" ref={measurePopover} role="group" aria-label={t("Grid")} data-glass-palette="grid">
+  </div> : arrowRow ? <ArrowRow arrow={arrows.find(item => item.id === selectedArrow)} next={{ style: arrowStyle, color: arrowColor, head: arrowHead }} box={measurePopover}
+    onNext={look => { if (look.style) setArrowStyle(look.style); if (look.color) setArrowColor(look.color); if (look.head) setArrowHead(look.head); }}
+    onUpdate={updateArrow} onDelete={removeMark} onClose={() => setSelectedArrow(undefined)} onXray={openXray} /> : tool === "grid" ? <div className="glass-palette" ref={measurePopover} role="group" aria-label={t("Grid")} data-glass-palette="grid">
     <p className="glass-palette-title">{t("Grid")}</p>
     <div className="glass-palette-row">
       <button type="button" data-grid-size="off" aria-pressed={!grid.on} onClick={() => setGrid(current => ({ ...current, on: false }))}>{t("Off")}</button>
@@ -4207,20 +4209,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     </div>
     <p className="glass-palette-hint">{t("Magnets line up with the grid, each other and the text column. Hold Alt to move free.")}</p>
   </div> : null;
-  const inkPalette = tool === "ink" ? <div className="glass-palette" ref={measurePopover} role="group" aria-label={t("Ink colours and widths")} data-ink-palette>
-    {inkTool === "eraser" ? <>
-      <button type="button" data-ink-eraser="bite" aria-pressed={eraserMode === "bite"} title={t("Rub out part of a stroke")} onClick={() => setEraserMode("bite")}>{t("Bite")}</button>
-      <button type="button" data-ink-eraser="stroke" aria-pressed={eraserMode === "stroke"} title={t("Rub out whole strokes")} onClick={() => setEraserMode("stroke")}>{t("Whole stroke")}</button>
-    </> : <>
-      {inkColors[inkTool].map(colour => <button type="button" key={colour} className="glass-palette-colour" data-ink-colour={colour}
-        aria-label={t("Ink {{color}}", { color: t(inkColourNames[colour]) })} title={t(inkColourNames[colour])} aria-pressed={inkColor === colour} style={{ background: colour }} onClick={() => setInkColor(colour)} />)}
-      {inkTool === "pen" && <span className="glass-tray-rule" aria-hidden="true" />}
-      {inkTool === "pen" && inkWidths.pen.map(width => <button type="button" key={width} data-ink-width={width}
-        aria-label={t("Pen width {{width}}", { width })} aria-pressed={inkSize === width} onClick={() => setInkSize(width)}>
-        <span className="glass-palette-tip" style={{ height: `${width}px` }} />
-      </button>)}
-    </>}
-  </div> : null;
+  const onForPage = [grid.on && t("Grid"), tilesOn && t("Glass tiles"), study.labelsHidden && t("Hide labels"), study.exam && t("Exam")].filter((name): name is string => !!name);
+  const inkPalette = rowOf(tools) ? <GlassInkRow tools={tools} change={changeInk} box={measurePopover} page={onForPage} ink={ink.length} board={!!(note && host.canvas)}
+    readSetup={ocrReady ? undefined : ocrSetup} onMode={pickInkMode} onMerge={() => void openMerge(ink[ink.length - 1].id)} /> : null;
   const cutoutPalette = tool === "cutout" ? <div className="glass-palette" ref={measurePopover} role="group" aria-label={t("Cut shape")} data-glass-palette="cutout">
     <p className="glass-palette-title">{t("Scissors")}</p>
     <div className="glass-palette-row">
@@ -4295,7 +4286,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       onClick={() => void (run.mode === "lecture" ? saveLecture() : finishVoice())}>{t(run.mode === "lecture" ? "Save" : "Stop")}</button>}
     <button type="button" data-voice-cancel onClick={cancelVoice}>{t("Cancel")}</button>
   </div> : null;
-  const panel = <>{tray}{!openTrash && voicePalette}{voicePill}{!openTrash && (inkPalette ?? marksPalette)}{!openTrash && (cutoutPalette ?? pagePalette ?? visualPalette)}{(selected || selectedArrow) && <div className="glass-selection-actions" role="group" aria-label={t("Selected mark")} data-glass-selection>
+  const next = nextStroke(tools);
+  const panel = <>{tray}{!openTrash && voicePalette}{voicePill}{!openTrash && (inkPalette ?? marksPalette)}{!openTrash && (cutoutPalette ?? pagePalette ?? visualPalette)}{(selected || (selectedArrow && !arrowRow)) && <div className="glass-selection-actions" role="group" aria-label={t("Selected mark")} data-glass-selection>
     <button type="button" data-glass-xray-open={selected ?? selectedArrow} aria-haspopup="dialog" title={t("X-ray: exactly what the agent will see")}
       onClick={() => { const id = selected ?? selectedArrow; if (id) openXray(id); }}><ScanEye size={14} /> {t("X-ray")}</button>
     {selected && note && host.canvas && [...magnets, ...stickers, ...cards, ...images, ...voices, ...clips.filter(item => item.pin)].some(item => item.id === selected) && <button type="button" data-glass-send-board={selected}
@@ -4478,7 +4470,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       {tilesOn && !study.exam && layout.tiles && <GlassTiles boxes={layout.tiles} band={tileBand(viewport)} scroller={scroller} editing={tool === "tile" && !scrub} selected={selectedTile}
         onSelect={setSelectedTile} onShape={shapeTile} onReset={resetTile} onSend={note && host.canvas ? sendTile : undefined} />}
       {note && !study.exam && <FloatingBlocks boxes={layout.tiles ?? []} blocks={() => blocks.current} root={root} layer={layerElement} scroller={scroller}
-        enabled={tool === "select" && !scrub} onShape={shapeTile} onHome={resetTile} />}
+        enabled={atRest(tool) && !scrub} onShape={shapeTile} onHome={resetTile} />}
       {grid.on && <div className="glass-grid" aria-hidden="true" data-glass-grid={grid.size} />}
       <div className="glass-guides" ref={guidesEl} aria-hidden="true" data-snap="off">
         <span className="glass-guide" data-guide="x" hidden />
@@ -4486,9 +4478,10 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         <span className="glass-guide" data-guide="spacing" hidden />
       </div>
       {(ink.length > 0 || tool === "ink" || (!!note && inkNote === note)) && <GlassInk
-        editor={editor} root={root} note={note} tool={scrub ? null : tool === "ink" ? inkTool : null} color={inkColor} size={inkSize}
-        magnets={ink} send={send} reloadInk={load} saved={saved} eraser={eraserMode} api={inkApi} onNotice={setNotice}
-        onStroke={onInkStroke} ocr={(ocrMode || inkSend) && !scrub} ocrMiss={inkSend ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={inkSend ? sendInk : ocrPick} locked={layers.ink.locked}
+        editor={editor} root={root} note={note} tool={scrub ? null : next.tool} color={next.color} size={next.size} straight={next.straight}
+        magnets={ink} send={send} reloadInk={load} saved={saved} eraser={next.eraser} api={inkApi} onNotice={setNotice}
+        onStroke={onInkStroke} ocr={(tool === "read" || tool === "board") && !scrub} ocrMiss={tool === "board" ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={tool === "board" ? sendInk : ocrPick}
+        onSheetStroke={drawOnSheet} onSheetErase={eraseOnSheet} locked={layers.ink.locked}
         onStart={group => revealLayer("ink", group)} />}
       {(tool === "sticky" || tool === "card" || tool === "sticker" || tool === "clip" || tool === "extra-page" || tool === "label" || tool === "voice" || tool === "memo" || tool === "lecture") && note && <div className="glass-surface" data-glass-surface data-placement={tool} data-glass-layer="notes"
         onPointerDown={event => {
@@ -4521,7 +4514,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           onHome={() => homePin(clip.id)} onCover={cover => patchClip(clip.id, { cover })} onDelete={() => removeMark(clip.id)}
           onNudge={(dx, dy) => patchClip(clip.id, { x: clip.x + dx, y: clip.y + dy })} />;
         return <ClipView key={clip.id} clip={clip} place={place} selected={selected === clip.id} savedNote={clip.notePath}
-          inkColor={sheetInkColors[0]} inkSize={inkSize}
+          inkColor={sheetInkColors[0]} inkSize={pagePenSize} ink={isOn(tools, { page: clip.id })} onInk={on => setTool({ change: state => pickPagePen(state, clip.id, on) })}
           onSelect={() => { setSelected(clip.id); setSelectedArrow(undefined); }}
           onText={text => patchClip(clip.id, { text })}
           onFold={() => patchClip(clip.id, { folded: !clip.folded })}
@@ -4531,7 +4524,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           onDelete={() => removeMark(clip.id)} />; })}
       {extraPages.map(page => { const place = layout.places[page.id]; return place?.status !== "resolved" ? null :
         <ExtraPageView key={page.id} page={page} place={place} selected={selected === page.id}
-          inkColor={sheetInkColors[1]} inkSize={inkSize}
+          inkColor={sheetInkColors[1]} inkSize={pagePenSize} ink={isOn(tools, { page: page.id })} onInk={on => setTool({ change: state => pickPagePen(state, page.id, on) })}
           onSelect={() => { setSelected(page.id); setSelectedArrow(undefined); }}
           onText={text => patchPage(page.id, { text })}
           onStrokes={strokes => patchPage(page.id, { strokes })} onInkFull={() => setNotice("This page has no room for more ink. That stroke was not kept.")}
@@ -4682,9 +4675,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       onApplied={async markdownChanged => { if (markdownChanged) await reloadNote?.(); await reloadAfterMutation(); }} />}
     {chip && createPortal(<div className="glass-chip" role="status" data-glass-gesture={chip.kind} data-glass-low={chip.low || undefined}
       style={{ left: `${chip.at.x}px`, top: `${chip.at.y}px` }}>
-      <span>{t(chip.low ? chip.kind === "bubble" ? "Possible bubble" : chip.kind === "highlight" ? "Possible highlight" : "Possible connector"
+      <span>{t(chip.low ? chip.kind === "bubble" ? "Comment on these words?" : chip.kind === "highlight" ? "Highlight these words?" : "Make this an arrow?"
         : chip.kind === "bubble" ? "Bubble on the circled words" : chip.kind === "highlight" ? "Underline became a highlight" : "Connector made")}</span>
-      {chip.low && chip.apply && <button type="button" data-gesture-use onClick={() => { chip.apply?.(); setChip(null); }}>{t("Use gesture")}</button>}
+      {chip.low && chip.apply && <button type="button" data-gesture-use onClick={() => { chip.apply?.(); setChip(null); }}>{t(chip.kind === "bubble" ? "Comment" : chip.kind === "highlight" ? "Highlight" : "Make arrow")}</button>}
       <button type="button" data-gesture-keep onClick={() => { chip.revert(); setChip(null); }}>{t("Keep as ink")}</button>
       {!chip.low && <button type="button" data-gesture-undo onClick={() => void changeHistory("undo")}>{t("Undo gesture")}</button>}
       <button type="button" data-gesture-dismiss aria-label={t("Dismiss gesture chip")} title={t("Dismiss")} onClick={() => setChip(null)}>×</button>

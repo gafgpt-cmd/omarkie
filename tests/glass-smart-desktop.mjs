@@ -71,15 +71,13 @@ async function ready(page) {
   await expect(richOf(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
 }
-async function flip(page, label, settled) {
+async function flip(page, label, on, settled) {
   const item = page.getByRole("menuitemcheckbox", { name: label, exact: true });
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if (await settled()) return;
-    if (!(await item.isVisible().catch(() => false))) await page.getByRole("button", { name: "Display", exact: true }).click();
-    await item.click();
-    await page.waitForTimeout(150);
-  }
-  throw new Error(`The ${label} switch would not settle`);
+  if (!(await item.isVisible())) await page.getByRole("button", { name: "Display", exact: true }).click();
+  // The tick is right while the view is still opening; the page is not yet, and a click then would switch it back.
+  if ((await item.getAttribute("aria-checked")) !== String(on)) await item.click();
+  else await page.keyboard.press("Escape");
+  await expect.poll(settled, { message: `the ${label} switch settles` }).toBe(true);
 }
 async function learning(page, on) {
   if (process.platform !== "linux") {
@@ -89,7 +87,7 @@ async function learning(page, on) {
     return;
   }
   if (!on) await closeView(page, "draw"); // drawing keeps the page read-only
-  await flip(page, "Layers", async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
+  await flip(page, "Layers", on, async () => (await richOf(page).getAttribute("contenteditable")) === String(!on));
 }
 async function glassMenu(page, on) {
   if (process.platform !== "linux") {
@@ -97,7 +95,7 @@ async function glassMenu(page, on) {
     await expect(glassOf(page)).toHaveCount(on ? 1 : 0);
     return;
   }
-  await flip(page, "Draw", async () => ((await glassOf(page).count()) > 0) === on);
+  await flip(page, "Draw", on, async () => ((await glassOf(page).count()) > 0) === on);
 }
 async function resize(app, page, width) {
   await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);
@@ -142,6 +140,7 @@ try {
   await expect(trayOf(page)).toBeVisible();
   await trayOf(page).getByRole("button", { name: "Pen", exact: true }).click();
   await expect(page.locator("[data-ink-surface]")).toHaveAttribute("data-ink-tool", "pen");
+  await page.locator('[data-glass-magic="auto"]').click();
   const paragraphRect = await rectOf(page, ".rich-document p[data-cid]");
   assert.ok(paragraphRect);
 
@@ -188,13 +187,13 @@ try {
 
   // Gestures off: a fresh underline stays pen ink and no chip appears.
   await page.locator("[data-glass-gesture] [data-gesture-dismiss]").click();
-  await trayOf(page).locator("[data-glass-magic]").click();
-  await expect(trayOf(page).locator("[data-glass-magic]")).toHaveAttribute("aria-pressed", "false");
+  await page.locator('[data-glass-magic="off"]').click();
+  await expect(page.locator('[data-glass-magic="off"]')).toHaveAttribute("aria-pressed", "true");
   const before = await page.locator(".glass-ink path").count();
   await stroke(page, underline.map(([x, y]) => [x, y + 34]), 15);
   await expect(page.locator(".glass-ink path")).toHaveCount(before + 1);
   await expect(page.locator("[data-glass-gesture]")).toHaveCount(0);
-  await trayOf(page).locator("[data-glass-magic]").click();
+  await page.locator('[data-glass-magic="auto"]').click();
   await trayOf(page).getByRole("button", { name: "Select", exact: true }).click();
 
   // Alt+? asks about the spot without any "?" recogniser.
@@ -214,14 +213,16 @@ try {
   await page.keyboard.up("Alt");
   await expect(glassOf(page)).not.toHaveAttribute("data-glass-lens", "on");
 
-  // OCR hook: the button exists only with OMARKIE_OCR and reads a stroke into a sticky.
-  await trayOf(page).locator("[data-glass-ocr]").click();
+  // OCR hook: Read sits in the row of the ink tool in hand and reads a stroke into a sticky.
+  await trayOf(page).getByRole("button", { name: "Pen", exact: true }).click();
+  await page.locator("[data-glass-ocr]").click();
+  await expect(page.locator("[data-glass-ocr]")).toHaveAttribute("aria-pressed", "true");
   const inkBox = await page.locator('.glass-ink path[data-ink-tool="highlighter"]').first().boundingBox();
   assert.ok(inkBox);
   await page.mouse.click(inkBox.x + inkBox.width / 2, inkBox.y + Math.min(4, inkBox.height / 2));
   await expect(page.locator(".glass-note textarea")).toHaveValue("read from ink");
   // The note shows before its write lands; until then a press still reads ink instead of lifting the note.
-  await expect(trayOf(page).locator("[data-glass-ocr]")).toHaveAttribute("aria-pressed", "false");
+  await expect(trayOf(page).getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
   const noteCard = page.locator(".glass-note").last();
   const grip = await noteCard.locator(".glass-note-head").boundingBox();
   assert.ok(grip);
@@ -284,11 +285,12 @@ try {
   await expect(page.locator("[data-arrow]")).toHaveCount(1);
   await closeElectron(app);
 
-  // Without OMARKIE_OCR the button still shows and says how to set the hook up; nothing is bundled.
+  // Without OMARKIE_OCR Read still shows and says how to set the hook up; nothing is bundled.
   ({ app, page, errors } = await launchApp({ OMARKIE_OCR: "" }));
   await resize(app, page, 1440);
   await ready(page);
   await glassMenu(page, true);
+  await trayOf(page).getByRole("button", { name: "Pen", exact: true }).click();
   const ocr = page.locator("[data-glass-ocr]");
   await expect(ocr).toHaveAttribute("aria-disabled", "true");
   await expect(ocr).toHaveAttribute("title", "Read ink: Reading ink needs a text recognition program, and none is set up on this computer.");

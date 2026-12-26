@@ -59,11 +59,19 @@ test("a tap shorter than the 24 px gate stays ink", () => {
 });
 
 test("a flat stroke under a text line is an underline", () => {
-  const line = [[100, 100], [150, 101], [220, 100], [300, 102]];
+  const line = [[100, 108], [150, 109], [220, 108], [300, 110]];
   const result = classifyGesture(line, { lines: [{ top: 90, bottom: 112 }] });
   assert.equal(result.kind, "underline");
   assert.equal(result.confidence, 0.9);
   assert.equal(gestureAction(result), "highlight");
+});
+
+// Intent: "a line across words stays ink, with no offer" (the ask behind the ink row).
+test("a flat stroke through the words of a line is a crossing-out, not an underline", () => {
+  const lines = [{ top: 90, bottom: 112, left: 80, right: 420 }, { top: 118, bottom: 140, left: 80, right: 420 }];
+  const across = y => classifyGesture([[100, y], [150, y + 1], [220, y], [300, y + 1]], { lines });
+  for (const y of [98, 101, 104, 129]) assert.equal(across(y).kind, "none", `crossed out at ${y}`);
+  for (const y of [110, 114, 138]) assert.equal(across(y).kind, "underline", `underlined at ${y}`);
 });
 
 test("the same flat stroke in blank margin is not an underline", () => {

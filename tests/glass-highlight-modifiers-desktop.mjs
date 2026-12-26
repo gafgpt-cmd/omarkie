@@ -127,10 +127,9 @@ try {
     await page.mouse.click(4, 450);
   }
 
-  // The pen highlighter: freehand by default, Shift = straight line in 45° steps. The tooltip says so.
+  // The pen highlighter starts on Straight; on Freehand, Shift = straight line in 45° steps, and only then the tooltip says so.
+  // Intent: "the Highlighter starts on Straight; Freehand is one click away and Shift still draws straight there".
   const tool = trayOf(page).locator('[data-glass-tool="highlighter"]');
-  const title = await tool.getAttribute("title");
-  verdict("pen highlighter tooltip names Shift", title === "Highlighter (H) · Shift: straight line", `title ${title}`);
   await tool.click();
   await expect(page.locator("[data-ink-surface]")).toHaveAttribute("data-ink-tool", "highlighter");
   const row = await charBox(page, "Hard wrapped", 0);
@@ -151,9 +150,15 @@ try {
     await expect.poll(async () => (id = (await inkBox(page)).ids.find(each => !ids.includes(each))), { timeout: 15_000 }).toBeTruthy();
     return inkBox(page, id);
   }
+  let box = await stroke(wave(row.left, row.bottom + 120), false);
+  verdict("pen highlighter on its first use: a wavy stroke lands straight and level", box.height <= 22 && box.width >= 150, `box ${box.width.toFixed(0)}x${box.height.toFixed(0)}`);
+  verdict("pen highlighter on Straight: no Shift in the tooltip", !/Shift/.test(await tool.getAttribute("title")), `title ${await tool.getAttribute("title")}`);
+  await page.locator('[data-ink-way="freehand"]').click();
+  const title = await tool.getAttribute("title");
+  verdict("pen highlighter tooltip names Shift", title === "Highlighter (H) · Shift: straight line", `title ${title}`);
   const free = await stroke(wave(row.left, row.bottom), false);
   verdict("pen highlighter freehand: a wavy stroke stays wavy", free.height >= 20, `box ${free.width.toFixed(0)}x${free.height.toFixed(0)}`);
-  let box = await stroke(wave(row.left, row.bottom + 40), true);
+  box = await stroke(wave(row.left, row.bottom + 40), true);
   const flat = free.height - box.height;
   verdict("pen highlighter + Shift: a wavy stroke lands straight and level", flat >= 6 && box.height <= 22 && box.width >= 150, `box ${box.width.toFixed(0)}x${box.height.toFixed(0)}`);
   box = await stroke(wave(row.left, row.bottom + 80, 0.85), true);
