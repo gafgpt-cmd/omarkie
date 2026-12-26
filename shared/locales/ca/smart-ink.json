@@ -16,5 +16,10 @@
   "Highlight these words?": "Vols ressaltar aquestes paraules?",
   "Comment on these words?": "Vols comentar aquestes paraules?",
   "Make this an arrow?": "Vols convertir-ho en fletxa?",
-  "Make arrow": "Crea la fletxa"
+  "Make arrow": "Crea la fletxa",
+  "Along words": "Sobre les paraules",
+  "Along words: colour the words themselves": "Sobre les paraules: acoloreix les mateixes paraules",
+  "{{tool}} marks words in {{colour}} as you drag.": "{{tool}} acoloreix de {{colour}} les paraules per on arrossegues.",
+  "Those words cannot take a highlight.": "Aquestes paraules no admeten ressaltat.",
+  "Finish the note you are writing first.": "Acaba abans la nota que estàs escrivint."
 }

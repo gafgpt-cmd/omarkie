@@ -448,11 +448,11 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
   useLayoutEffect(() => {
     if (!topicShown && (!document.activeElement || document.activeElement === document.body)) article.current?.focus({ preventScroll: true });
   }, [topicShown]);
-  const couldUndo = useRef(false);
+  const hadUndos = useRef(0);
   useEffect(() => {
     // Undo (menu, Ctrl+Z, or the toast) took the mark back: the toast goes with it.
-    const undone = couldUndo.current && !feed.canUndo;
-    couldUndo.current = feed.canUndo;
+    const undone = feed.undos < hadUndos.current;
+    hadUndos.current = feed.undos;
     if (!toast) return;
     if (undone) { setToast(false); return; }
     const timer = window.setTimeout(() => setToast(false), TOAST_MS);
@@ -1255,7 +1255,7 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
       </div>}
     </div>}
     {toast && <div className="fold-toast" role="status">{t("Highlight added")}
-      {feed.canUndo && <button type="button" onClick={undo}>{t("Undo")}</button>}</div>}
+      {feed.undos > 0 && <button type="button" onClick={undo}>{t("Undo")}</button>}</div>}
     <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick} close={close}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
       modes={squeezed.buttons(editing || estudioShown || !!growth)} player={lecture && <FoldAudio audio={player} />}

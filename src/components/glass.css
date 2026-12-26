@@ -714,6 +714,7 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 }
 .glass-ink-surface { position: fixed; inset: 0; z-index: 4; cursor: crosshair; touch-action: none; }
 .glass-ink-surface[data-ink-tool="eraser"] { cursor: none; }
+.glass-ink-surface[data-ink-words] { cursor: text; }
 .glass-ink-eraser {
   position: fixed;
   top: 0;
@@ -777,7 +778,7 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 .glass-tool-row button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent, #326eaa) 22%, var(--paper, #fff)); }
 .glass-tool-row button[data-ink-width][aria-pressed="true"] { border-color: var(--accent, #326eaa); }
 .glass-tool-row button[aria-disabled="true"] { opacity: 0.6; cursor: help; border-style: dashed; }
-.glass-palette-colour[data-ink-colour] { background: var(--ink-shown, var(--ink-c)) !important; }
+.glass-palette-colour:is([data-ink-colour], [data-word-colour]) { background: var(--ink-shown, var(--ink-c)) !important; }
 .glass-palette [data-cutout-cancel] { align-self: flex-end; }
 .glass-palette button[data-sticker] { width: 32px; height: 32px; min-width: 32px; padding: 3px; border-color: transparent; border-radius: 8px; transition: transform 110ms ease-out, background-color 110ms ease-out; }
 .glass-palette button[data-sticker]:hover, .glass-palette button[data-sticker]:focus-visible { transform: scale(1.08); }

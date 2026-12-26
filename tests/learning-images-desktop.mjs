@@ -51,16 +51,17 @@ try {
     await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);
     await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, 900]);
   }
-  async function send(target, { name, payload = base64, kind = "drop", edge = "left", html }) {
-    await target.evaluate((node, { name, kind, payload, edge, html }) => {
+  async function send(target, { name, payload = base64, kind = "drop", edge = "left", html, empty }) {
+    await target.evaluate((node, { name, kind, payload, edge, html, empty }) => {
       const transfer = new DataTransfer();
       if (html) transfer.setData("text/html", html);
       else transfer.items.add(new File([Uint8Array.from(atob(payload), c => c.charCodeAt(0))], name, { type: "image/png" }));
+      if (empty) transfer.items.add(new File([], empty, { type: "image/png" }));
       const rect = node.getBoundingClientRect();
       const event = kind === "paste" ? new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: transfer }) :
         new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer, clientX: edge === "left" ? rect.left + 4 : rect.right - 4, clientY: rect.top + 8 });
       node.dispatchEvent(event);
-    }, { name, kind, payload, edge, html });
+    }, { name, kind, payload, edge, html, empty });
   }
   const local = "Contour sketch.png", pasted = "Pasted figure.png", embedded = "Browser image";
   await resize(1440);
@@ -89,6 +90,17 @@ try {
   await expect(image(local)).toHaveAttribute("data-side", "left");
   await expect.poll(firstText).toBeGreaterThan(before + 96);
   assert.deepEqual(await readFile(path.join(blobs, hash)), png);
+  // AGENTS.md: an editing-history fix needs a regression test. The second file of this drop is empty, as an
+  // interrupted download leaves it: the first picture is kept, and is the one step Undo takes back.
+  const partial = "First of two.png";
+  await send(paragraph(second), { name: partial, empty: "Second of two.png" });
+  await expect(actualImage(partial)).toBeVisible();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(actualImage("Second of two.png")).toHaveCount(0);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(actualImage(partial)).toHaveCount(0);
+  await expect(actualImage(local)).toBeVisible();
   await send(paragraph(second), { name: pasted, kind: "paste" });
   await expect(actualImage(pasted)).toBeVisible();
   await expect(image(pasted)).toHaveAttribute("data-side", "right");

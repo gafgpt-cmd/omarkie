@@ -1,0 +1,4 @@
+{
+  "command": "node tests/highlighter-along-words-desktop.mjs",
+  "seconds": 28
+}

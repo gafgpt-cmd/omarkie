@@ -30,6 +30,7 @@ import GlassInk, { type GlassInkProps, type InkApi, type InkPick } from "./Glass
 import GlassInkRow from "./GlassInkRow";
 import { inkColourNames, inkToolsReducer, isOn, nextStroke, pickDraw, pickMode, pickPagePen, rowOf, smartInkFor, startInkTools, type DrawTool, type Hand, type InkTools } from "../glass/ink-tools";
 import { eraseSheetInk, sheetStrokeOf } from "../glass/sheet-ink";
+import { highlightHex } from "../../shared/highlight-colours.mjs";
 import { inkColors, inkDefaults, inkWidths } from "../../shared/ink-core.mjs";
 import type { InkSample, InkStroke } from "../glass/ink-model";
 import type { StudyOverlay } from "./learning-overlays";
@@ -231,6 +232,7 @@ const mediaSource = (media: HTMLElement) => isEmbed(media)
 const glassGridKey = "omarkie-glass-grid";
 const glassFamiliesKey = "omarkie-glass-families";
 const glassMagicKey = "omarkie-glass-magic";
+const highlighterWayKey = "omarkie-highlighter-way";
 const pagePenSize = inkDefaults("pen").size;
 const lensRadius = 120;
 type GlassGrid = { on: boolean; size: number };
@@ -242,7 +244,7 @@ const readLastUsed = () => {
   try { return lastUsedFrom(JSON.parse(localStorage.getItem(glassFamiliesKey) ?? "null")); } catch { return lastUsedFrom(null); }
 };
 function savedInkTools(): InkTools {
-  try { return startInkTools(localStorage.getItem(glassMagicKey)); } catch { return startInkTools(); }
+  try { return startInkTools(localStorage.getItem(glassMagicKey), localStorage.getItem(highlighterWayKey)); } catch { return startInkTools(); }
 }
 
 // A page's own pen works only inside that page: everywhere else the glass answers as it does to Select.
@@ -435,11 +437,12 @@ function MergeDiff({ rows, stamp }: { rows: MergeRow[]; stamp: string }) {
 const heldButton = () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]:not([data-exam-toggle])');
 const focusTray = () => heldButton()?.focus();
 
-export default function GlassLayer({ documentId, editor, root, nodes, groups, note, vault, saved: documentSaved, live, setupAi, reloadNote, boardRequest, remoteMedia = false, view = false }: {
+export default function GlassLayer({ documentId, editor, root, nodes, groups, note, vault, saved: documentSaved, live, setupAi, reloadNote, boardRequest, remoteMedia = false, view = false, onWords }: {
   documentId?: string; editor(): EditorHandle | undefined; root: HTMLElement; nodes: ReadingContext["nodes"]; groups: StudyOverlay[]; note?: string; vault: string | null; saved: boolean;
   live?: LiveTutor; setupAi?(): void; reloadNote?(): void | Promise<unknown>; boardRequest?: { note: string; magnet: string; at: number }; remoteMedia?: boolean;
   // Draw is off and the Layers list is open: the marks show and their eyes work, with no pens and no keys.
   view?: boolean;
+  onWords?: GlassInkProps["onWords"];
 }) {
   const scroller = root.parentElement!;
   // Stored x runs from the inline start; RTL notes mirror it at paint time, never in the journal.
@@ -3288,6 +3291,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [playing, scrub, scrubTo]);
 
   useEffect(() => { try { localStorage.setItem(glassMagicKey, tools.smart); } catch { /* private mode */ } }, [tools.smart]);
+  useEffect(() => { try { localStorage.setItem(highlighterWayKey, tools.highlighter.way); } catch { /* private mode */ } }, [tools.highlighter.way]);
 
   // A tool whose page or ink is gone has nothing left to act on.
   if ((tool === "page-pen" && ![...clips, ...extraPages].some(page => page.id === tools.page))
@@ -4155,6 +4159,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (edit(tools).smart === "off") setChip(null);
   };
   const picked = pickedButton(tool, tools.draw);
+  const highlighterShade = tools.highlighter.way === "words" ? highlightHex(tools.highlighter.words) : tools.highlighter.color;
   const tray = <div className="glass-tray" ref={measureTray} role="toolbar" aria-label={t("Pencil case")} aria-orientation="horizontal" data-glass-tray onPointerEnter={() => setStickersTucked(false)}
     onKeyDown={toolbarKey} onFocusCapture={event => { if (event.target instanceof HTMLButtonElement && event.currentTarget.contains(event.target)) toolbarStop(event.currentTarget, event.target); }}>
     <button type="button" data-glass-tool="select" aria-pressed={tool === "select"} aria-label={t("Select")} title={t("Select, move, resize")} onClick={() => pickTool("select")}><MousePointer2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Select")}</span></button>
@@ -4170,7 +4175,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       }} />
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-tool="ink" data-in-hand={picked === "pen" || undefined} aria-pressed={isOn(tools, "pen")} aria-label={t("Pen")} title={`${t("Pen")} (P)`} onClick={() => chooseInk("pen")}><PenLine size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Pen")}</span><span className="glass-ink-bar" data-ink-bar={tools.pen.color} style={{ "--ink-c": tools.pen.color } as React.CSSProperties} aria-hidden="true" /></button>
-    <button type="button" data-glass-tool="highlighter" data-in-hand={picked === "highlighter" || undefined} aria-pressed={isOn(tools, "highlighter")} aria-label={t("Highlighter")} title={`${t("Highlighter")} (H)${tools.highlighter.way === "freehand" ? ` · ${t("{{keys}}: straight line", { keys: modifierFor("highlighter", "constrain")?.keys })}` : ""}`} onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span><span className="glass-ink-bar" data-ink-bar={tools.highlighter.color} style={{ "--ink-c": tools.highlighter.color } as React.CSSProperties} aria-hidden="true" /></button>
+    <button type="button" data-glass-tool="highlighter" data-in-hand={picked === "highlighter" || undefined} aria-pressed={isOn(tools, "highlighter")} aria-label={t("Highlighter")} title={`${t("Highlighter")} (H)${tools.highlighter.way === "freehand" ? ` · ${t("{{keys}}: straight line", { keys: modifierFor("highlighter", "constrain")?.keys })}` : ""}`} onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span><span className="glass-ink-bar" data-ink-bar={highlighterShade} style={{ "--ink-c": highlighterShade } as React.CSSProperties} aria-hidden="true" /></button>
     <button type="button" data-glass-tool="eraser" data-in-hand={picked === "eraser" || undefined} aria-pressed={isOn(tools, "eraser")} aria-label={t("Eraser")} title={t("Eraser (E)")} onClick={() => chooseInk("eraser")}><Eraser size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Eraser")}</span></button>
     <button type="button" data-glass-tool="arrow" data-row-owner={arrowRow || undefined} aria-pressed={tool === "arrow"} aria-label={t("Arrow")} title={t("Arrow: drag from a word, corner or edge to another")} onClick={() => pickTool("arrow")}><ArrowUpRight size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Arrow")}</span></button>
     <button type="button" data-glass-tool="sticker" aria-pressed={tool === "sticker"} aria-label={t("Sticker")} title={t("Stickers")} onClick={() => pickTool("sticker")}><Star size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Sticker")}</span></button>
@@ -4482,7 +4487,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         <span className="glass-guide" data-guide="spacing" hidden />
       </div>
       {(ink.length > 0 || tool === "ink" || (!!note && inkNote === note)) && <GlassInk
-        editor={editor} root={root} note={note} tool={scrub ? null : next.tool} color={next.color} size={next.size} straight={next.straight}
+        editor={editor} root={root} note={note} tool={scrub ? null : next.tool} color={next.color} size={next.size} straight={next.straight} words={next.words} onWords={onWords}
         magnets={ink} send={send} reloadInk={load} saved={saved} eraser={next.eraser} api={inkApi} onNotice={setNotice}
         onStroke={onInkStroke} ocr={(tool === "read" || tool === "board") && !scrub} ocrMiss={tool === "board" ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={tool === "board" ? sendInk : ocrPick}
         onSheetStroke={drawOnSheet} onSheetErase={eraseOnSheet} locked={layers.ink.locked}

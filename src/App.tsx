@@ -1407,8 +1407,8 @@ export default function App() {
   }, [editor]);
   commands.current = ({ action, document: opened, anchor, line, message, note: boardNote, magnet: boardMagnet, stop, run }) => {
     if (["new", "newWindow", "newTab", "open"].includes(action) && window.desktop?.windowAction) { void host.windowAction(action).catch((error: Error) => session.setMessage(error.message)); return; }
-    // Fold view writes nothing but study marks: Undo there takes back the last mark it made.
-    if (action === "undo" && foldVisible) { const feed = foldMarks.get(); if (feed.canUndo) void feed.undo(); return; }
+    // Fold view writes nothing but study marks: each Undo there takes back one more study change, newest first.
+    if (action === "undo" && foldVisible) { const feed = foldMarks.get(); if (feed.undos) void feed.undo(); return; }
     const context = commandsByAction.get(action)?.context;
     if (readOnly && ((context && context !== "document") || ["delete-word", "edit-text", "undo", "redo", "paste-plain", "image", "table", "link", "reference-link", "footnote", "copy-all-images", "move-all-images", "upload-all-images"].includes(action))) { session.setMessage(t("只读模式已开启，请先在插件管理中关闭或切换只读效果。")); return; }
     // Learning mode reads the note: an edit command turns it off and then runs, instead of doing nothing.

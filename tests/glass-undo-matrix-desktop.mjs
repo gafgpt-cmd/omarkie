@@ -286,9 +286,9 @@ page.on("pageerror", error => errors.push(error.message));try {
   row("text", "Ctrl+Y redoes it", await expect.poll(text).toBe(typed[1]).then(() => true, () => false), (await text()).slice(-40));
   row("text", "text undo leaves the Glass stack alone", (await depth(page))[0] === glassBefore, JSON.stringify(await depth(page)));
 
-  // One history for the whole app. Five steps, each kept by a different part: a text edit, a Glass sticky,
-  // a side note peeled off the right panel, a card, a layer switch. The Undo button walks them back in exact
-  // reverse order and the Redo button forward; then Ctrl+Z and the redo keys do the same.
+  // One history for the whole app. Seven steps, kept by different parts: a text edit, a side note pinned,
+  // moved to the right panel and peeled off there, a card, a Glass sticky, a layer switch. The Undo button
+  // walks them back in exact reverse order and the Redo button forward; then Ctrl+Z and the redo keys do the same.
   await page.keyboard.type(" three", { delay: 15 });
   await page.waitForTimeout(1_200);
   await learning(page, true);
@@ -296,27 +296,33 @@ page.on("pageerror", error => errors.push(error.message));try {
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   const actions = page.getByRole("group", { name: "Selection actions", exact: true });
   const long = Array.from({ length: 12 }, (_, index) => `Point ${index + 1}: recall first, then check the source and note the gap.`).join(" ");
-  // The annotate preset hid the study sheets: the side note needs its sheet shown.
   const emptySheets = page.locator("[data-empty-sheets]");
   if (await emptySheets.count() && await emptySheets.getAttribute("aria-expanded") !== "true") await emptySheets.click();
   const notesSheet = page.locator('.study-sheet-row[data-sheet="notes"] .study-sheet-eye').first();
-  if (await notesSheet.getAttribute("aria-pressed") !== "true") await notesSheet.click();
+  const side = page.locator(".layers-right .study-tray"), sideNote = side.locator(".study-scrap", { hasText: "Point 12:" });
+  const hideInk = rail.locator('[data-glass-layer-row="ink"]').getByRole("button", { name: "Hide Ink layer", exact: true });
+  const look = async () => ({
+    text: (await text()).includes(" three"), pinned: await page.locator(".study-scrap", { hasText: "Point 12:" }).count(),
+    sideNote: await sideNote.count(), inkShown: await hideInk.count(), ...await screen(page),
+  });
+  // Every step from the typing on is listed, so an Undo that passes over one of them shows.
+  const looks = [{ ...await look(), text: false }, await look()], made = ["text edit"];
+  // The side note needs its sheet shown; showing it here would be one more step.
   await expect(notesSheet).toHaveAttribute("aria-pressed", "true");
   await richOf(page).getByText(first, { exact: true }).selectText();
   await page.keyboard.press("Alt+Enter");
   await actions.getByRole("button", { name: "Note", exact: true }).click();
   await actions.getByRole("textbox", { name: "Note", exact: true }).fill(long);
   await actions.getByRole("button", { name: "Pin note", exact: true }).click();
+  await expect(page.locator(".study-scrap", { hasText: "Point 12:" })).toHaveCount(1);
+  looks.push({ ...looks[1], pinned: 1 }); made.push("side note");
   await page.locator(".study-scrap", { hasText: "Point 12:" }).getByRole("button", { name: "Move", exact: true }).click();
-  const side = page.locator(".layers-right .study-tray");
   await side.getByRole("button", { name: "Move to tray", exact: true }).click();
-  const sideNote = side.locator(".study-scrap", { hasText: "Point 12:" });
   await expect(sideNote).toBeVisible();
   await tray.locator('[data-glass-tool="select"]').click();
   await releaseFocus(page);
-  const hideInk = rail.locator('[data-glass-layer-row="ink"]').getByRole("button", { name: "Hide Ink layer", exact: true });
-  const look = async () => ({ text: (await text()).includes(" three"), sideNote: await sideNote.count(), inkShown: await hideInk.count(), ...await screen(page) });
-  const looks = [{ ...await look(), text: false }, await look()], made = ["text edit"];
+  looks.push({ ...looks[1], pinned: 1, sideNote: 1 }); made.push("side note to tray");
+  assert.deepEqual(await look(), looks.at(-1));
   const make = async (name, act) => {
     await act();
     await releaseFocus(page);
@@ -399,13 +405,13 @@ page.on("pageerror", error => errors.push(error.message));try {
 
   // A note added while Clear layer is between two deletes: three steps, walked back one by one. The step under them is
   // not a Glass one, so an Undo too many shows as the side note coming back.
-  const between = "Clear layer, sticky note in between";
+  const between = "Clear layer, sticky note in between", stands = made.indexOf("side note delete"), gone = stands + 1;
   for (let index = 0; index < 4; index++) { await tray.locator("[data-glass-undo]").click(); await page.waitForTimeout(400); }
-  await arrive(2, between, "back to where the side note still stands");
+  await arrive(stands, between, "back to where the side note still stands");
   await sideNote.getByRole("button", { name: "Peel off", exact: true }).click();
-  await arrive(3, between, "the side note is gone");
+  await arrive(gone, between, "the side note is gone");
   const [under] = await depth(page), inkRow = rail.locator('[data-glass-layer-row="ink"]'), clear = inkRow.locator('[data-glass-layer-clear="ink"]');
-  assert.equal(looks[3].ink, 2, "two strokes to clear");
+  assert.equal(looks[gone].ink, 2, "two strokes to clear");
   await app.evaluate(() => {
     const held = new Promise(resolve => { globalThis.omarkieTestRelease = resolve; });
     globalThis.omarkieTestHeld = 0;
@@ -417,13 +423,13 @@ page.on("pageerror", error => errors.push(error.message));try {
   await expect.poll(() => app.evaluate(() => globalThis.omarkieTestHeld)).toBe(1);
   await releaseFocus(page);
   await page.keyboard.press("n");
-  await expect.poll(async () => (await screen(page)).notes).toBe(looks[3].notes + 1);
+  await expect.poll(async () => (await screen(page)).notes).toBe(looks[gone].notes + 1);
   await app.evaluate(() => { globalThis.omarkieTestGlassHold = undefined; globalThis.omarkieTestRelease(); });
   row(between, "three steps recorded", await settle(page, [under + 3, 0]), JSON.stringify(await depth(page)));
-  const { ink: _ink, notes: _notes, ...rest } = looks[3];
+  const { ink: _ink, notes: _notes, ...rest } = looks[gone];
   for (const [left, ink, notes, check] of [[3, 0, 1, "the layer is clear, the note stands"], [2, 1, 1, "Undo brings back the last stroke cleared"], [1, 1, 0, "Undo takes back the note"], [0, 2, 0, "Undo brings back the first stroke cleared"]]) {
     if (left < 3) { await releaseFocus(page); await tray.locator("[data-glass-undo]").click(); }
-    const want = { ...rest, ink, notes: looks[3].notes + notes };
+    const want = { ...rest, ink, notes: looks[gone].notes + notes };
     const same = await settle(page, [under + left, 3 - left]) && await expect.poll(look, { timeout: 6_000 }).toEqual(want).then(() => true, () => false);
     row(between, check, same, same ? "" : `depth ${JSON.stringify(await depth(page))}, ${JSON.stringify(await look())}, wanted ${JSON.stringify(want)}`);
   }

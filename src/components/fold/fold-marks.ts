@@ -53,7 +53,8 @@ export interface FoldMarksState {
   study: ReadonlyMap<number, readonly StudyMark[]>;
   // The reader's doubts, for the fold's Dudas box (? stickers arrive as marks of type "question").
   doubts: readonly FoldDoubt[];
-  canUndo: boolean;
+  // How many study changes Undo can still take back.
+  undos: number;
   // Make a highlight from author words inside these source lines; false when it was not saved.
   highlight(line: number, endLine: number, quote: string, colour: SheetColour): Promise<boolean>;
   // Take back the last study change.
@@ -71,7 +72,7 @@ export interface FoldMarks {
   subscribe(listener: () => void): () => void;
 }
 
-export const emptyFoldMarks: FoldMarksState = { marks: [], study: new Map(), doubts: [], canUndo: false, highlight: async () => false, undo: async () => false, uncarded: 0, makeCards: () => {}, growth: async () => null };
+export const emptyFoldMarks: FoldMarksState = { marks: [], study: new Map(), doubts: [], undos: 0, highlight: async () => false, undo: async () => false, uncarded: 0, makeCards: () => {}, growth: async () => null };
 
 export function createFoldMarks(): FoldMarks {
   let state = emptyFoldMarks;
