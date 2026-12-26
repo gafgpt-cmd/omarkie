@@ -1,5 +1,4 @@
-// Source: the 2026-12-24 request to fold the toolbar and right-click menus without losing any function, and its
-// approved plan: one menu for selected words, the same one on a right click, every row and key of before still there.
+// Guards one menu for selected words, the same one on a right click, with every row and key still reachable.
 import assert from "node:assert/strict";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";

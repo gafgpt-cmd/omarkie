@@ -105,6 +105,9 @@
 .layers-selection button { padding: 5px 8px; text-align: start; border-radius: 4px; }
 .layers-selection > button { display: flex; align-items: center; gap: 8px; }
 .layers-selection::-webkit-scrollbar { width: 6px; }
+/* The shared bar is painted 11px wide and would be cut in this 6px lane; the track margin keeps the bar off the rounded corners. */
+.layers-selection::-webkit-scrollbar-track { margin-block: 6px; }
+.layers-selection::-webkit-scrollbar-thumb:vertical { border-radius: 3px; background: var(--bar); }
 .layers-selection hr { width: 100%; margin: 3px 0; border: 0; border-top: 1px solid var(--border); }
 .layers-edit { display: grid; gap: 1px; padding-bottom: 3px; margin-bottom: 3px; border-bottom: 1px solid var(--border); }
 .layers-edit p { margin: 4px 8px; color: var(--muted); }
@@ -118,7 +121,7 @@
 .layers-key { margin-inline-start: auto; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--sidebar); color: var(--muted); font: 11px/1.3 var(--interface-font); }
 .study-actions.layers-highlights { flex-wrap: nowrap; justify-content: space-between; padding: 3px 6px 5px; }
 .study-actions.layers-highlights:has(.highlight-picker) { flex-wrap: wrap; }
-.layers-highlights > button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: var(--study-colour); }
+.study-actions.layers-highlights > button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: var(--study-colour); }
 .layers-highlights .study-swatch { display: none; }
 .layers-highlights .layers-key { margin: 0; padding: 0; border: 0; background: none; color: #1c1c1c; }
 .layers-highlights .highlight-custom-open { padding: 0 2px; }
