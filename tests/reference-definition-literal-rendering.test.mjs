@@ -13,7 +13,7 @@ function fixture(text) {
   const container = document.createElement("div"), root = document.createElement("div");
   container.append(root); document.body.append(container);
   const model = new MarkdownDocument(text, "\n");
-  const editor = new RichEditor(root, model, "fixture", { change() {}, cursor() {}, image() {}, link() {}, compositionFinished() {} });
+  const editor = new RichEditor(root, model, "fixture", { change() {}, cursor() {}, images() {}, link() {}, compositionFinished() {} });
   return { root, model, close() { editor.destroy(); container.remove(); } };
 }
 // A note that holds only link reference definitions has no Markdown block; its last line is shown as a literal line.

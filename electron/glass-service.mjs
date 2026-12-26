@@ -1273,14 +1273,19 @@ export class GlassService {
     const store = path.join(storeHome(this.root), "store.jsonl");
     const metadata = await info(store).catch(() => null);
     if (!metadata?.isFile() || metadata.isSymbolicLink()) return false;
-    const text = await readFile(store, "utf8").catch(() => "");
-    return text.split("\n").some(line => {
-      if (!line.trim()) return false;
-      try {
-        const entry = JSON.parse(line)?.entry;
-        return entry?.type === "scrap" && !entry.deleted && !!entry.image?.hash && entry.document === name;
-      } catch { return false; }
-    });
+    return this.imageScraps(await readFile(store, "utf8").catch(() => ""), name).length > 0;
+  }
+
+  // Learning mode's store only grows, so a scrap's last line is what it is now: an earlier one may be a picture since taken away.
+  imageScraps(text, name) {
+    const latest = new Map();
+    for (const line of text.split("\n")) {
+      if (!line.trim()) continue;
+      let entry;
+      try { entry = JSON.parse(line)?.entry; } catch { continue; }
+      if (entry?.type === "scrap") latest.set(entry.id, entry);
+    }
+    return [...latest.values()].filter(entry => !entry.deleted && entry.image?.hash && entry.document === name);
   }
 
   // Learning mode's image scraps become glass images in place; scraps and their blobs are left alone.
@@ -1294,15 +1299,7 @@ export class GlassService {
     if (this.scrapImports.get(note.id) === signature) return 0;
     const text = await readFile(store, "utf8");
     if (!text) return 0;
-    const scraps = [];
-    for (const line of text.split("\n")) {
-      if (!line.trim()) continue;
-      let row;
-      try { row = JSON.parse(line); } catch { continue; }
-      const entry = row?.entry;
-      if (entry?.type !== "scrap" || entry.deleted || !entry.image?.hash || entry.document !== note.path) continue;
-      scraps.push(entry);
-    }
+    const scraps = this.imageScraps(text, note.path);
     if (!scraps.length) { this.scrapImports.set(note.id, signature); return 0; }
     const file = this.journalFor(note), directory = this.assetDir(file);
     await mkdir(directory, { recursive: true, mode: 0o700 });

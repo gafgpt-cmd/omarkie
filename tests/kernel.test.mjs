@@ -42,7 +42,7 @@ function fixture(text) {
   const editor = new RichEditor(root, model, "fixture", {
     change: () => changes++,
     cursor() {},
-    image() {},
+    images() {},
     link() {},
     compositionFinished() {},
   });

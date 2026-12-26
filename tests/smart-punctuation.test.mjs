@@ -44,7 +44,7 @@ function reading(style) {
   container.append(root); document.body.append(container);
   const model = new MarkdownDocument(source, "\n");
   let changes = 0;
-  const editor = new RichEditor(root, model, "fixture", { change: () => changes++, cursor() {}, image() {}, link() {}, compositionFinished() {} });
+  const editor = new RichEditor(root, model, "fixture", { change: () => changes++, cursor() {}, images() {}, link() {}, compositionFinished() {} });
   editor.setOptions({ spellcheck: false, tabSize: 2, typewriter: false, readOnly: true, smartPunctuation: style });
   editor.render(false);
   return { root, model, editor, changes: () => changes, close() { editor.destroy(); container.remove(); } };

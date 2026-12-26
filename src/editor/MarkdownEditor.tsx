@@ -346,9 +346,16 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         if (!anywhere) focusEditor();
       }
     }
-    function insertImage(file: File) { imageQueue.current = imageQueue.current.then(() => insertImageNow(file)); return imageQueue.current; }
-    async function insertImageNow(file: File) {
-      if (viewOptions.current.readOnly) return;
+    // Pictures that arrive together go in as one edit, so one Undo takes all of them back.
+    function insertImages(files: File[]) {
+      imageQueue.current = imageQueue.current.then(async () => {
+        if (viewOptions.current.readOnly) return;
+        let markdown = "";
+        for (const file of files) markdown += await importImage(file);
+        if (markdown) insert(markdown, "paste");
+      }).catch((error: Error) => callbacks.current.onError(error.message));
+    }
+    async function importImage(file: File) {
       try {
         let relative = await host.importImage(
           initial.current.id,
@@ -356,9 +363,10 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           file.name, { ...viewOptions.current.preferences, source: model.current?.toMarkdown() },
         );
         if (viewOptions.current.preferences?.imageAutoUpload) { try { const mapped = await host.imageAction(initial.current.id, [relative], "upload", { ...viewOptions.current.preferences }); if (mapped?.[relative]) relative = mapped[relative]; } catch (e) { callbacks.current.onError(t("上传失败，已保留本地图片：{{message}}", { message: (e as Error).message })); } }
-        insert(`![${file.name.replace(/[[\]]/g, "")}](${relative})`, "paste");
+        return `![${file.name.replace(/[[\]]/g, "")}](${relative})`;
       } catch (error) {
         callbacks.current.onError((error as Error).message);
+        return "";
       }
     }
     function insert(text: string, kind = "command") {
@@ -511,7 +519,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
                 );
                 if (!images.length) return false;
                 event.preventDefault();
-                for (const image of images) void insertImage(image);
+                insertImages(images);
                 return true;
               },
               drop(event, view) {
@@ -529,7 +537,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
                 );
                 if (!images.length) return false;
                 event.preventDefault();
-                for (const image of images) void insertImage(image);
+                insertImages(images);
                 return true;
               },
               compositionstart() {
@@ -576,7 +584,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           rich.current = new RichEditor(root.current!, doc, initial.current.id, {
             change: publish,
             cursor: (line, column) => { callbacks.current.onCursor(line, column); callbacks.current.onSelection?.(rich.current?.clipboard().plain || ""); if (citationEnabled.current) citation.current.cursor(); historyState(); },
-            image: file => void insertImage(file),
+            images: insertImages,
             link: url => void (callbacks.current.onReference && !/^(?:https?:|mailto:)/i.test(url) ? callbacks.current.onReference(url) : /^(?:https?:|mailto:)/i.test(url) ? host.openLink(url) : host.openDocumentLink(initial.current.id, url)).catch(error => callbacks.current.onError(error.message)),
             compositionFinished,
           }, richOptions());

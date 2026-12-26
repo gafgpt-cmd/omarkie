@@ -2524,6 +2524,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const addImages = useCallback(async (files: File[], point: { x: number; y: number }) => {
     if (lockedLayer("image")) { setNotice("Media layer is locked."); return; }
     if (!latest.current.note) { setNotice("Save this note first"); return; }
+    // Pictures that arrive together are one step: one Undo takes all of them back.
+    const historyGroup = crypto.randomUUID();
     for (const file of files) {
       if (file.size > imageDefaults.maxBytes) { setNotice(t("{{name}} is larger than {{size}} MB.", { name: file.name, size: Math.round(imageDefaults.maxBytes / 1024 / 1024) })); continue; }
       const block = nearestAt(point) ?? blocks.current[0];
@@ -2547,7 +2549,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       setSelectedArrow(undefined);
       // The add is queued in the same tick as the draft: a list read already in flight goes stale instead of dropping the draft.
       try {
-        const value = await send({ action: "add", magnet: id, fields: { anchor: draft.anchor, w: width, aspect },
+        const value = await send({ action: "add", magnet: id, historyGroup, fields: { anchor: draft.anchor, w: width, aspect },
           image: { base64, name: file.name, displayBase64: display, wrap } });
         if (!value) { setImages(current => current.filter(item => item.id !== id)); continue; }
         const stored = value.magnet && imageFromMagnet(value.magnet);

@@ -23,7 +23,7 @@ function fixture(text, { viewport = { top: 0, height: 400 }, estimate = 50, thre
     measure: element => heightByKind[element.dataset.kind] || 40,
     estimate: () => estimate,
   };
-  editor = new RichEditor(root, model, "fixture", { change() {}, cursor() {}, image() {}, link() {}, compositionFinished() {} });
+  editor = new RichEditor(root, model, "fixture", { change() {}, cursor() {}, images() {}, link() {}, compositionFinished() {} });
   Object.assign(editor.layout, layout, threshold === undefined ? {} : { threshold });
   editor.render(false);
   return { root, model, editor, state, spacers: () => [...root.querySelectorAll(".md-window-spacer")], blocks: () => [...root.querySelectorAll("[data-cid]")], close() { editor.destroy(); container.remove(); } };
