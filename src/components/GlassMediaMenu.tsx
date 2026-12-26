@@ -37,8 +37,8 @@ type Opened = false | "pointer" | "keyboard";
 const itemSelector = '[role^="menuitem"]';
 
 // `spare` leaves room under the list for a row a switch may add, so no row moves from under the pointer.
-function ToolList({ open, opener, close, name, lead, hint, items, hook, again = true, spare = 0 }: {
-  open: Opened; opener: RefObject<HTMLButtonElement | null>; close(focus?: boolean): void; name: string; lead?: string; hint?: ReactNode; items: ListItems; hook: Record<`data-${string}`, string | boolean>; again?: boolean; spare?: number;
+function ToolList({ open, host, opener, close, name, lead, hint, items, hook, again = true, spare = 0 }: {
+  open: Opened; host: Element; opener: RefObject<HTMLButtonElement | null>; close(focus?: boolean): void; name: string; lead?: string; hint?: ReactNode; items: ListItems; hook: Record<`data-${string}`, string | boolean>; again?: boolean; spare?: number;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number }>();
@@ -91,6 +91,7 @@ function ToolList({ open, opener, close, name, lead, hint, items, hook, again = 
     </button>;
   };
   // Outside the tray: its transform would move a fixed list, and a short window's tray would cut it off.
+  // Inside the tray's landmark, so a screen reader finds the list where its button is.
   return createPortal(<div ref={menu} className="glass-media-menu" role="menu" aria-label={name} data-glass-tool-list {...hook}
     style={place ?? { visibility: "hidden", left: 0, top: 0 }} onMouseDown={event => event.preventDefault()}
     onKeyDown={event => {
@@ -111,19 +112,21 @@ function ToolList({ open, opener, close, name, lead, hint, items, hook, again = 
     {lead && <p className="glass-tool-lead">{lead}</p>}
     {items.map(item => item && [item.divider && <div role="separator" key={`${item.id}-rule`} />, row(item)])}
     {hint}
-  </div>, document.body);
+  </div>, host);
 }
 
 type ListProps = { name: string; lead?: string; hint?: ReactNode; items: ListItems; hook: Record<`data-${string}`, string | boolean>; again?: boolean; spare?: number };
 function ListOpener({ list, children, ...button }: { list: ListProps } & ComponentProps<"button"> & Record<`data-${string}`, string | boolean | undefined>) {
   const [open, setOpen] = useState<Opened>(false);
+  const [host, setHost] = useState<Element>(document.body);
+  const show = (button: HTMLElement, by: Opened) => { setHost(button.closest('[role="complementary"]') ?? document.body); setOpen(by); };
   const opener = useRef<HTMLButtonElement>(null);
   const close = (focus = false) => { setOpen(false); if (focus) opener.current?.focus(); };
   return <>
     <button {...button} type="button" ref={opener} aria-haspopup="menu" aria-expanded={!!open}
-      onClick={event => setOpen(open ? false : event.detail === 0 ? "keyboard" : "pointer")}
-      onKeyDown={event => { if (event.key === "ArrowDown" && !open) { event.preventDefault(); event.stopPropagation(); setOpen("keyboard"); } }}>{children}</button>
-    {open && <ToolList {...list} open={open} opener={opener} close={close} />}
+      onClick={event => show(event.currentTarget, open ? false : event.detail === 0 ? "keyboard" : "pointer")}
+      onKeyDown={event => { if (event.key === "ArrowDown" && !open) { event.preventDefault(); event.stopPropagation(); show(event.currentTarget, "keyboard"); } }}>{children}</button>
+    {open && <ToolList {...list} open={open} host={host} opener={opener} close={close} />}
   </>;
 }
 
