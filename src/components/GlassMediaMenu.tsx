@@ -83,7 +83,7 @@ function ToolList({ open, host, opener, close, name, lead, hint, items, hook, ag
     return <button type="button" key={item.id} role={toggles ? "menuitemcheckbox" : "menuitem"} aria-checked={item.on} tabIndex={-1} title={item.title} {...item.hook}
       aria-disabled={item.disabled || undefined} aria-busy={item.busy || undefined} aria-description={item.note} aria-haspopup={item.dialog ? "dialog" : undefined}
       data-active={item.picked || undefined} aria-current={item.picked || undefined}
-      onClick={() => { if (!toggles) close(!item.keepsSelection); item.run?.(again); }}>
+      onClick={() => { if (!toggles) close(open === "keyboard" || !item.keepsSelection); item.run?.(again); }}>
       {item.icon}<span>{item.label}</span>
       {item.count ? <span className="glass-tray-count">{item.count}</span> : null}
       {item.keys && <kbd>{item.keys}</kbd>}
@@ -97,11 +97,12 @@ function ToolList({ open, host, opener, close, name, lead, hint, items, hook, ag
     onKeyDown={event => {
       const all = [...menu.current!.querySelectorAll<HTMLElement>(itemSelector)], at = all.indexOf(document.activeElement as HTMLElement);
       const go = (index: number) => all[(index + all.length) % all.length]?.focus();
-      const sideways = document.activeElement?.getAttribute("role") === "menuitemradio" && (event.key === "ArrowLeft" || event.key === "ArrowRight");
+      const sizes = document.activeElement?.getAttribute("role") === "menuitemradio";
       const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
       if (event.key === "ArrowDown") go(at + 1);
       else if (event.key === "ArrowUp") go(at < 0 ? -1 : at - 1);
-      else if (sideways) go(at + ((event.key === "ArrowRight") === rtl ? -1 : 1));
+      // Kept here on every row: the tray would move the focus to another button behind the open list.
+      else if (event.key === "ArrowLeft" || event.key === "ArrowRight") { if (sizes) go(at + ((event.key === "ArrowRight") === rtl ? -1 : 1)); }
       else if (event.key === "Home") go(0);
       else if (event.key === "End") go(all.length - 1);
       else if (event.key === "Tab") close(true);
