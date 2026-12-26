@@ -398,9 +398,11 @@ export default function App() {
     if (!glassSupported) return;
     let current = true;
     // A toggle pressed while the read was in flight owns the state; the older read must not undo it.
-    const generation = glassActor.getSnapshot().context.generation;
+    const generation = glassActor.getSnapshot().context.generation, studying = studyBarOpen();
     void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "read" }).then(response => {
       if (current && response?.ok) glassActor.send({ type: "LOADED", value: response.value?.visible === true, generation });
+      // Study pressed while the read was in flight puts Draw away, as it does once the answer is in.
+      if (current && response?.ok && !studying && studyBarOpen() && glassActor.getSnapshot().context.value) glassActor.send({ type: "TOGGLE" });
       // The last session ended inside a tool that does not come back: the note opens editable.
       if (current && response?.ok && response.value?.visible !== true && generation === 0) endBorrowedReading();
     }).catch(() => {});
@@ -408,6 +410,7 @@ export default function App() {
     const stop = window.desktop!.onGlass?.((event: { visible?: boolean }) => glassActor.send({ type: "BROADCAST", value: event?.visible === true }));
     return () => { current = false; stop?.(); };
   }, [glassSupported, session.folder, glassActor]);
+  const studyBarOpen = useEffectEvent(() => studyBar);
   // A tool opened before the read answered keeps its page.
   const endBorrowedReading = useEffectEvent(() => { if (borrowed && !toolOpen) learningActor.send({ type: "DISABLE" }); });
   function toggleGlass() {

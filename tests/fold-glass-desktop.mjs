@@ -69,11 +69,23 @@ async function selectWords(page, line, text) {
   }, { line, text });
   await page.locator(".fold-scroller").dispatchEvent("pointerup");
 }
+// The notice stays 6 s, and a stalled app can hold up every look from here for longer: the page watches for it itself, from before the press.
+async function addHighlight(page, t, press) {
+  const notice = await page.evaluateHandle(text => ({ seen: new Promise(resolve => {
+    const observer = new MutationObserver(() => {
+      if (![...document.querySelectorAll('[role="status"]')].some(node => node.textContent.includes(text) && node.checkVisibility({ visibilityProperty: true }))) return;
+      observer.disconnect();
+      resolve(true);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }) }), t("Highlight added"));
+  await press();
+  assert.ok(await notice.evaluate(({ seen }) => Promise.race([seen, new Promise(resolve => setTimeout(resolve, 5_000))])), "the page says the highlight was added");
+}
 async function highlightWords(page, t, line, text, colour) {
   await selectWords(page, line, text);
   const pick = page.getByRole("group", { name: t("选区操作"), exact: true });
-  await pick.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t(colour) }), exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: t("Highlight added") })).toBeVisible();
+  await addHighlight(page, t, () => pick.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t(colour) }), exact: true }).click());
 }
 // Words of a line carrying a mark, and whether any of them is folded away.
 const tinted = (page, line) => unit(page, line).evaluate(root => {
@@ -106,8 +118,7 @@ async function mark(page, t) {
   await unit(page, ASSESSMENT).focus();
   await page.keyboard.press("h");
   await expect(page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("yellow") }), exact: true })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: t("Highlight added") })).toBeVisible();
+  await addHighlight(page, t, () => page.keyboard.press("Enter"));
   await expect.poll(() => tinted(page, ASSESSMENT)).toEqual({ text: FIRST_HOUR, hidden: false });
   await stop(page, "1", "full");
   await highlightWords(page, t, PITFALLS, NEGATION, "pink");

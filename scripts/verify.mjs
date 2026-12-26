@@ -125,10 +125,10 @@ function shardNeeds(steps) {
 }
 
 // Suites that assert timing budgets only hold them on an uncontended host: frame and long-task budgets
-// (tests/frame-cadence.mjs), launch/open medians (tests/perf-budgets.json), in-test asserts naming a budget or p95
-// or bounding an elapsed time, and budget() helpers.
+// (tests/frame-cadence.mjs), launch/open medians (tests/perf-budgets.json), in-test asserts naming a budget or p95,
+// bounding an elapsed time or reporting a measured `${…} ms`, and budget() helpers.
 const frameBudgets = path.join(root, "tests", "frame-cadence.mjs");
-const timingBudget = /\bfrom\s+["']\.\/perf-budgets\.json["']|\bassert(?:\.\w+)?\([^;]*(?<!\.)(?:budget|p95)|\bassert(?:\.\w+)?\(\s*\w*elapsed\w*\s*<|\bbudget\(/i;
+const timingBudget = /\bfrom\s+["']\.\/perf-budgets\.json["']|\bassert(?:\.\w+)?\([^;]*(?<!\.)(?:budget|p95)|\bassert(?:\.\w+)?\(\s*\w*elapsed\w*\s*<|\bassert(?:\.\w+)?\([^;]*\} ms\b|\bbudget\(/i;
 const measuresTime = command => {
   const closure = testClosure([command]);
   return closure.has(frameBudgets) || [...closure.values()].some(source => timingBudget.test(source));

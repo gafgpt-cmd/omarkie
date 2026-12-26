@@ -41,7 +41,8 @@ async function open(name) {
   return before;
 }
 
-// Round trips to the page while the note opens: a frozen renderer shows up as one long gap.
+// Round trips to the page while the note opens: a frozen renderer shows up as one long gap. A freeze can also start just
+// after the look that finds the editor, so the first click, which waits it out, counts too.
 async function longestStall(before) {
   let worst = 0;
   const deadline = Date.now() + 30_000;
@@ -52,14 +53,17 @@ async function longestStall(before) {
       return all.length > before && !all[all.length - 1].hidden && !!document.querySelector(`${scope} .cm-content, ${scope} .rich-document > *`);
     }, [editor, before]);
     worst = Math.max(worst, Date.now() - started);
-    if (done) return worst;
+    if (done) {
+      const clicked = Date.now();
+      await page.locator(`${editor} .cm-content:visible, ${editor} .rich-document:visible`).first().click({ position: { x: 5, y: 5 } });
+      return Math.max(worst, Date.now() - clicked);
+    }
     await page.waitForTimeout(50);
   }
   throw new Error("editor did not open");
 }
 
 async function typingLatency() {
-  await page.locator(`${editor} .cm-content:visible, ${editor} .rich-document:visible`).first().click({ position: { x: 5, y: 5 } });
   const started = Date.now();
   await page.keyboard.press("Z");
   await page.waitForFunction(scope => document.querySelector(`${scope} .cm-content:not([hidden]), ${scope} .rich-scroller:not([hidden]) .rich-document`)?.textContent.includes("Z"), editor, { polling: 20, timeout: 60_000 });

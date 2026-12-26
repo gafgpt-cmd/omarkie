@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { pinProbeTime } from "./large-note-probe.mjs";
 
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 try {
@@ -28,6 +29,7 @@ try {
       await fullSize(application, page);
       await expect(page.getByRole("heading", { name: "Start", exact: true })).toBeVisible();
       await expect(page.locator(".document-editor")).toHaveCount(1);
+      await pinProbeTime(page);
       let loading = false;
       await page.route("**/assets/codeMirror-*.js", async route => { loading = true; await delayed; await route.continue(); });
       const send = command => application.evaluate(({ BrowserWindow }, command) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", command), command);

@@ -42,14 +42,16 @@ async function camera(page, id) {
 }
 // Wait until the flight lands on the frame the view says it rests at.
 async function landed(page) {
-  let before = "";
   await expect.poll(async () => {
     const [x, y, zoom] = (await view(page).getAttribute("data-camera")).split(" ").map(Number);
-    const drawn = await page.locator(".explode-view .react-flow__viewport").evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform));
-    // Near its goal the flight still moves a little, and a drag begun then changes the zoom.
-    const still = `${drawn}` === before;
-    before = `${drawn}`;
-    return still && Math.abs(drawn.a - zoom) < 0.002 && Math.abs(drawn.e - x) < 1 && Math.abs(drawn.f - y) < 1;
+    // Near its goal the flight still moves a little, and a drag begun then changes the zoom. Only two drawn frames tell:
+    // on a busy computer two looks 50 ms apart can fall in one frame.
+    const [before, drawn] = await page.locator(".explode-view .react-flow__viewport").evaluate(async element => {
+      const frame = () => new Promise(resolve => requestAnimationFrame(() => { const { a, e, f } = new DOMMatrixReadOnly(getComputedStyle(element).transform); resolve([a, e, f]); }));
+      return [await frame(), await frame()];
+    });
+    // data-camera rounds the zoom to four decimals, the drawn style to six digits.
+    return `${drawn}` === `${before}` && Math.abs(drawn[0] - zoom) < 0.00006 && Math.abs(drawn[1] - x) < 1 && Math.abs(drawn[2] - y) < 1;
   }, { intervals: [50] }).toBe(true);
 }
 const viewport = page => page.locator(".explode-view .react-flow__viewport").evaluate(element => { const { a, e, f } = new DOMMatrixReadOnly(getComputedStyle(element).transform); return { x: e, y: f, zoom: a }; });
