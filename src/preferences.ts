@@ -27,14 +27,13 @@ export interface Preferences extends FontPreferences {
   backgroundPosition: "center" | "top" | "bottom" | "left" | "right";
   backgroundSize: "cover" | "contain" | "repeat";
   highlight: boolean; subscript: boolean; superscript: boolean; emoji: boolean; inlineMath: boolean;
-  looseMediaButtons: boolean;
   smartPunctuation: SmartStyle;
   /** What Focus mode keeps bright around the caret. */
   focusScope: FocusScope;
   /** Custom highlight colours from the picker, most recent first. */
   highlightSwatches: string[];
 }
-export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, toolbarTransparency: 8, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, looseMediaButtons: false, smartPunctuation: "off", focusScope: "line",
+export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, toolbarTransparency: 8, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, smartPunctuation: "off", focusScope: "line",
   standaloneImageScale: 2,
   payloadBaseUrl: "http://127.0.0.1:11434/v1", payloadModel: "", payloadAllowedOrigins: [], payloadModernLimit: false,
   foldSlots: defaultFoldSlots(), foldDefaultStop: "key", foldAutoRefold: {}, highlightSwatches: [] };
@@ -52,7 +51,7 @@ export function readPreferences(): { preferences: Preferences; retired: boolean 
     if (Number.isFinite(saved.backgroundBlur)) next.backgroundBlur = Math.max(0,Math.min(30,saved.backgroundBlur));
     if (["center","top","bottom","left","right"].includes(saved.backgroundPosition)) next.backgroundPosition = saved.backgroundPosition;
     if (["cover","contain","repeat"].includes(saved.backgroundSize)) next.backgroundSize = saved.backgroundSize;
-    for (const key of ["imageAutoUpload", "remoteImages", "imagePrefix", "imageEscape", "sourceLineNumbers", "codeLineNumbers", "spellcheck", "autoPair", "highlight", "subscript", "superscript", "emoji", "inlineMath", "looseMediaButtons"] as const) if (typeof saved[key] === "boolean") next[key] = saved[key];
+    for (const key of ["imageAutoUpload", "remoteImages", "imagePrefix", "imageEscape", "sourceLineNumbers", "codeLineNumbers", "spellcheck", "autoPair", "highlight", "subscript", "superscript", "emoji", "inlineMath"] as const) if (typeof saved[key] === "boolean") next[key] = saved[key];
     for (const key of ["imageUploader", "imageFolder", "pdfHeader", "pdfFooter"] as const) if (typeof saved[key] === "string" && saved[key].length <= 500) next[key] = saved[key];
     if (typeof saved.payloadModernLimit === "boolean") next.payloadModernLimit = saved.payloadModernLimit;
     if (typeof saved.payloadBaseUrl === "string" && saved.payloadBaseUrl.length <= 2048) next.payloadBaseUrl = saved.payloadBaseUrl;

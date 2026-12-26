@@ -5,7 +5,6 @@
   "Saved as {{note}}": "已另存为 {{note}}",
   "{{name}} is larger than {{size}} MB.": "{{name}} 超过 {{size}} MB。",
   "{{name}} is not an image Omarkie can store.": "Omarkie 无法将 {{name}} 存储为图片。",
-  "Show labels": "显示标签",
   "Hide labels": "隐藏标签",
   "Hide labels: quiz yourself on the pinned names": "隐藏标签：自测固定的名称",
   "Tracing pen": "描图笔",
