@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { ArrowDownToLine, LayoutDashboard, ScanText } from "lucide-react";
 import { t } from "../i18n";
+import { highlightPresets } from "../../shared/highlight-colours.mjs";
 import { inkColors, inkWidths } from "../../shared/ink-core.mjs";
-import { eraserWay, highlighterWay, inkColour, inkColourName, inkWidth, isOn, rowLine, rowOf, smartWay, type InkTools } from "../glass/ink-tools";
+import { eraserWay, highlighterWay, inkColour, inkColourName, inkWidth, isOn, rowLine, rowOf, smartWay, wordColour, type InkTools } from "../glass/ink-tools";
+import { presetName } from "./HighlightSwatches";
 
 const darkNow = () => document.documentElement.dataset.appearance === "dark";
 
@@ -30,7 +32,7 @@ export default function GlassInkRow({ tools, change, box, page, ink, board, read
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-appearance"] });
     return () => observer.disconnect();
   }, []);
-  const row = rowOf(tools), line = rowLine(tools, dark);
+  const row = rowOf(tools), line = rowLine(tools, dark), words = row === "highlighter" && tools.highlighter.way === "words";
   if (!row || !line) return null;
   // The tool's name is set in bold wherever the language puts it.
   const [before, after = ""] = t(line.key, { tool: "\0", shape: line.shape ? t(line.shape) : "", colour: line.colour ? t(line.colour).toLocaleLowerCase() : "" }).split("\0");
@@ -42,6 +44,9 @@ export default function GlassInkRow({ tools, change, box, page, ink, board, read
         <button type="button" data-ink-eraser="bite" aria-pressed={tools.eraser === "bite"} title={t("Rub out part of a stroke")} onClick={() => change(state => eraserWay(state, "bite"))}>{t("Bite")}</button>
         <button type="button" data-ink-eraser="stroke" aria-pressed={tools.eraser === "stroke"} title={t("Rub out whole strokes")} onClick={() => change(state => eraserWay(state, "stroke"))}>{t("Whole stroke")}</button>
       </span> : <>
+        {words ? <span className="glass-tool-group">{highlightPresets.map(({ id, hex }) => <button type="button" key={id} className="glass-palette-colour" data-word-colour={id}
+          aria-label={t("Highlight: {{colour}}", { colour: presetName(id) })} title={presetName(id)} aria-pressed={tools.highlighter.words === id}
+          style={{ "--ink-c": hex } as React.CSSProperties} onClick={() => change(state => wordColour(state, id))} />)}</span> : <>
         <span className="glass-tool-group">{inkColors[row].map(colour => <button type="button" key={colour} className="glass-palette-colour" data-ink-colour={colour}
           aria-label={t("Ink {{color}}", { color: t(inkColourName(colour, dark)) })} title={t(inkColourName(colour, dark))} aria-pressed={tools[row].color === colour}
           style={{ "--ink-c": colour } as React.CSSProperties} onClick={() => change(state => inkColour(state, row, colour))} />)}</span>
@@ -49,9 +54,11 @@ export default function GlassInkRow({ tools, change, box, page, ink, board, read
           aria-label={t(row === "pen" ? "Pen width {{width}}" : "Highlighter width {{width}}", { width })} title={t(row === "pen" ? "Pen width {{width}}" : "Highlighter width {{width}}", { width })}
           aria-pressed={tools[row].size === width} onClick={() => change(state => inkWidth(state, row, width))}>
           <span className="glass-palette-tip" style={{ height: `${row === "pen" ? width : width / 2}px` }} /></button>)}</span>
+        </>}
         {row === "highlighter" && <span className="glass-tool-group">
           <button type="button" data-ink-way="straight" aria-pressed={tools.highlighter.way === "straight"} title={t("Straight line")} onClick={() => change(state => highlighterWay(state, "straight"))}>{t("Straight", { context: "ink" })}</button>
           <button type="button" data-ink-way="freehand" aria-pressed={tools.highlighter.way === "freehand"} title={t("Freehand: mark any shape")} onClick={() => change(state => highlighterWay(state, "freehand"))}>{t("Freehand")}</button>
+          <button type="button" data-ink-way="words" aria-pressed={words} title={t("Along words: colour the words themselves")} onClick={() => change(state => highlighterWay(state, "words"))}>{t("Along words")}</button>
         </span>}
         {(row === "pen" || tools.highlighter.way === "freehand") && <span className="glass-tool-group" role="group" aria-label={t("Smart ink")} data-smart-ink={tools.smart}>
           <span className="glass-tool-name" aria-hidden="true">{t("Smart ink")}</span>

@@ -7,7 +7,7 @@ import "./highlight-swatches.css";
 // The picker and its library load on first open only.
 const HighlightPicker = lazy(() => import("./HighlightPicker"));
 
-function presetName(id: HighlightPresetId) {
+export function presetName(id: HighlightPresetId) {
   return ({ yellow: t("yellow"), blue: t("blue"), pink: t("pink"), green: t("green"), orange: t("orange"), purple: t("purple"), red: t("red"), gray: t("gray") })[id];
 }
 

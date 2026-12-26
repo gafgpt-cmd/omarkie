@@ -1,8 +1,10 @@
+import { defaultHighlightColour, highlightPresets, type HighlightPresetId } from "../../shared/highlight-colours.mjs";
 import { inkColors, inkDefaults, inkWidths, type InkTool } from "../../shared/ink-core.mjs";
 
 export type DrawTool = InkTool | "eraser";
 export type SmartInk = "off" | "ask" | "auto";
-export type HighlighterWay = "straight" | "freehand";
+// "words" colours the words themselves, as the menu for selected words does; the other two draw ink.
+export type HighlighterWay = "straight" | "freehand" | "words";
 export type EraserMode = "bite" | "stroke";
 // What the hand holds, one thing at a time. "ink" is the drawing tool named by `draw`; "page-pen" is the pen of `page`.
 export type Hand = "select" | "sticky" | "card" | "label" | "ink" | "read" | "board" | "page-pen" | "sticker" | "arrow" | "clip"
@@ -14,7 +16,7 @@ export interface InkTools {
   readonly draw: DrawTool;
   readonly page?: string;
   readonly pen: { readonly color: string; readonly size: number };
-  readonly highlighter: { readonly color: string; readonly size: number; readonly way: HighlighterWay };
+  readonly highlighter: { readonly color: string; readonly size: number; readonly way: HighlighterWay; readonly words: HighlightPresetId };
   readonly eraser: EraserMode;
   readonly smart: SmartInk;
 }
@@ -22,11 +24,11 @@ export interface InkTools {
 // A saved "on" is from when Smart ink changed strokes unasked: it becomes Ask first, and off stays off.
 export const smartInkFrom = (saved: string | null | undefined): SmartInk => saved === "off" || saved === "auto" ? saved : "ask";
 
-export const startInkTools = (saved?: string | null): InkTools => {
+export const startInkTools = (saved?: string | null, way?: string | null): InkTools => {
   const pen = inkDefaults("pen"), highlighter = inkDefaults("highlighter");
   return {
     hand: "select", draw: "pen", pen: { color: pen.color, size: pen.size },
-    highlighter: { color: highlighter.color, size: highlighter.size, way: "straight" }, eraser: "bite", smart: smartInkFrom(saved),
+    highlighter: { color: highlighter.color, size: highlighter.size, way: way === "freehand" || way === "words" ? way : "straight", words: defaultHighlightColour }, eraser: "bite", smart: smartInkFrom(saved),
   };
 };
 
@@ -55,6 +57,8 @@ export const inkColour = (state: InkTools, tool: InkTool, color: string): InkToo
   inkColors[tool].includes(color) ? { ...state, [tool]: { ...state[tool], color } } : state;
 export const inkWidth = (state: InkTools, tool: InkTool, size: number): InkTools =>
   inkWidths[tool].includes(size) ? { ...state, [tool]: { ...state[tool], size } } : state;
+export const wordColour = (state: InkTools, words: HighlightPresetId): InkTools =>
+  highlightPresets.some(preset => preset.id === words) ? { ...state, highlighter: { ...state.highlighter, words } } : state;
 export const highlighterWay = (state: InkTools, way: HighlighterWay): InkTools =>
   ({ ...state, highlighter: { ...state.highlighter, way } });
 export const eraserWay = (state: InkTools, eraser: EraserMode): InkTools => ({ ...state, eraser });
@@ -64,17 +68,18 @@ export const smartWay = (state: InkTools, smart: SmartInk): InkTools => ({ ...st
 export const rowOf = (state: InkTools): DrawTool | undefined =>
   state.hand === "ink" || state.hand === "read" || state.hand === "board" ? state.draw : undefined;
 
-export interface NextStroke { tool: DrawTool | null; color: string; size: number; straight: boolean; eraser: EraserMode }
+export interface NextStroke { tool: DrawTool | null; color: string; size: number; straight: boolean; eraser: EraserMode; words?: HighlightPresetId }
 // What the drawing surface is given. Holding Shift still makes a freehand highlight straight there.
 export const nextStroke = (state: InkTools): NextStroke => {
   const ink = state[state.draw === "highlighter" ? "highlighter" : "pen"];
   return { tool: state.hand === "ink" ? state.draw : null, color: ink.color, size: ink.size,
-    straight: state.draw === "highlighter" && state.highlighter.way === "straight", eraser: state.eraser };
+    straight: state.draw === "highlighter" && state.highlighter.way === "straight", eraser: state.eraser,
+    words: state.draw === "highlighter" && state.highlighter.way === "words" ? state.highlighter.words : undefined };
 };
 
-// A straight highlight already is the change Smart ink would make.
+// A straight highlight already is the change Smart ink would make, and coloured words are not ink.
 export const smartInkFor = (state: InkTools, tool: InkTool): SmartInk =>
-  tool === "highlighter" && state.highlighter.way === "straight" ? "off" : state.smart;
+  tool === "highlighter" && state.highlighter.way !== "freehand" ? "off" : state.smart;
 
 export const inkColourNames: Record<string, string> = { "#24292f": "Black", "#1d4ed8": "Blue", "#b42318": "Red", "#f5d547": "Yellow", "#f39bb8": "Pink", "#7cc7f5": "Blue" };
 // Black ink turns light on a dark page.
@@ -94,6 +99,7 @@ export function rowLine(state: InkTools, dark = false): RowLine | undefined {
   if (state.hand === "read") return { key: "{{tool}} turns the line you click into text.", tool: "Read" };
   const next = nextStroke(state);
   if (row === "eraser") return { key: next.eraser === "bite" ? "{{tool}} rubs out the part you touch." : "{{tool}} takes away the whole line you touch.", tool: "Eraser" };
+  if (row === "highlighter" && next.words) return { key: "{{tool}} colours the words you drag over {{colour}}.", tool: "Highlighter", colour: next.words };
   return {
     key: "{{tool}} draws a {{shape}} {{colour}} line.", tool: row === "pen" ? "Pen" : "Highlighter",
     shape: row === "pen" ? penShapes[next.size] : next.straight ? "straight" : "freehand",

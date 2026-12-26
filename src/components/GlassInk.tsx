@@ -3,6 +3,9 @@ import { createPortal } from "react-dom";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { liveBlocks } from "../glass/anchor-map";
 import type { GlassMagnet } from "../glass/glass-model";
+import { dragWords, type WordDrag } from "../glass/word-drag";
+import { paintHighlights } from "../highlight-style";
+import type { HighlightPresetId } from "../../shared/highlight-colours.mjs";
 import {
   inkFields, inkStrokeFromMagnet, liveBoxes, newInkId, placeInk, splitStroke,
   type InkPart, type InkPlacement, type InkSample, type InkStroke,
@@ -25,7 +28,7 @@ type InkEdit = { type: "del"; id: string } | { type: "set"; id: string; after: I
 
 // The stroke keeps the ink it was pressed with: a tool or a colour picked before the release belongs to the next one.
 interface Pending { pointerId: number; points: InkSample[]; historyGroup: string; straight: boolean; line: boolean; note?: string;
-  tool: InkMode; color: string; size: number; eraser: "bite" | "stroke"; sheet?: HTMLElement }
+  tool: InkMode; color: string; size: number; eraser: "bite" | "stroke"; sheet?: HTMLElement; words?: { colour: HighlightPresetId; drag: WordDrag } }
 
 // One straight line from the press to the pointer, in 45° steps, sampled every few pixels so it splits across paragraphs
 // like any stroke. Pulling back a little shortens the line; a swipe there and back ends near its start and keeps its reach.
@@ -144,7 +147,7 @@ const InkPaths = memo(function InkPaths({ placed, pathOf }: { placed: InkPlaceme
 
 export type GlassInkProps = Parameters<typeof GlassInk>[0];
 
-export default function GlassInk({ editor, root, note, tool, color, size, eraser, straight, api, onNotice, onStroke, onSheetStroke, onSheetErase, ocr, ocrMiss = "Click an ink stroke to read it.", onOcrPick, magnets, send, reloadInk, saved, locked = false, onStart }: {
+export default function GlassInk({ editor, root, note, tool, color, size, eraser, straight, words, onWords, api, onNotice, onStroke, onSheetStroke, onSheetErase, ocr, ocrMiss = "Click an ink stroke to read it.", onOcrPick, magnets, send, reloadInk, saved, locked = false, onStart }: {
   editor(): EditorHandle | undefined;
   root: HTMLElement;
   note?: string;
@@ -153,6 +156,10 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   size: number;
   eraser: "bite" | "stroke";
   straight: boolean;
+  // Set while the Highlighter colours the words themselves: the drag is handed over as a range and leaves no ink.
+  words?: HighlightPresetId;
+  // Resolves once the highlight is kept and drawn, with the reason when it was refused.
+  onWords?(range: Range, colour: HighlightPresetId): Promise<string | undefined>;
   api?: { current: InkApi | null };
   onNotice?(text: string): void;
   onStroke?(stroke: InkStroke, points: readonly InkSample[], historyGroup: string): void;
@@ -184,14 +191,14 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const penSeen = useRef(false);
   const drawing = useRef(false);
   const placedRef = useRef<InkPlacement[]>([]);
-  const latest = useRef({ strokes, note, tool, color, size, eraser, straight, editor, locked });
-  const callbacks = useRef({ onNotice, onStroke, onSheetStroke, onSheetErase, onOcrPick, onStart });
+  const latest = useRef({ strokes, note, tool, color, size, eraser, straight, words, editor, locked });
+  const callbacks = useRef({ onNotice, onStroke, onSheetStroke, onSheetErase, onOcrPick, onStart, onWords });
   const reload = useRef(false);
   useLayoutEffect(() => {
-    latest.current = { strokes, note, tool, color, size, eraser, straight, editor, locked };
-    callbacks.current = { onNotice, onStroke, onSheetStroke, onSheetErase, onOcrPick, onStart };
+    latest.current = { strokes, note, tool, color, size, eraser, straight, words, editor, locked };
+    callbacks.current = { onNotice, onStroke, onSheetStroke, onSheetErase, onOcrPick, onStart, onWords };
     placedRef.current = placed;
-  }, [strokes, note, tool, color, size, eraser, straight, editor, locked, onNotice, onStroke, onSheetStroke, onSheetErase, onOcrPick, onStart, placed]);
+  }, [strokes, note, tool, color, size, eraser, straight, words, editor, locked, onNotice, onStroke, onSheetStroke, onSheetErase, onOcrPick, onStart, onWords, placed]);
 
   const measure = useCallback(() => {
     const element = svg.current;
@@ -376,12 +383,18 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   useImperativeHandle(api, () => ({ remove: removeStroke, restore: restoreStroke, setFields: setStrokeFields, pngOf: rasterStroke }),
     [removeStroke, restoreStroke, setStrokeFields, rasterStroke]);
 
+  const painted = useRef(new Set<string>());
+  const paintWords = useCallback((range?: Range, colour?: HighlightPresetId) =>
+    paintHighlights("words", new Map(range && colour ? [[colour, [range]]] : []), painted.current), []);
+  useEffect(() => () => paintWords(), [paintWords]);
+
   const flushLive = useCallback(() => {
     const gesture = pending.current, path = live.current;
+    if (gesture?.words) { paintWords(gesture.words.drag.range(), gesture.words.colour); return; }
     if (!gesture || !path) return;
     if (gesture.tool === "eraser") return;
     path.setAttribute("d", inkPath(inkPoints(drawnPoints(gesture)), { tool: gesture.tool, size: gesture.size }));
-  }, []);
+  }, [paintWords]);
 
   const scheduleLive = useCallback(() => {
     if (liveFrame.current) return;
@@ -403,6 +416,16 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     addStroke(stroke, gesture.historyGroup);
     callbacks.current.onStroke?.(stroke, points, gesture.historyGroup);
   }, [addStroke, root]);
+
+  const finishWords = useCallback(async ({ note, words }: Pending) => {
+    const range = note === latest.current.note ? words!.drag.range() : undefined;
+    paintWords(range, words!.colour);
+    if (!range) return;
+    const refused = await callbacks.current.onWords?.(range, words!.colour);
+    if (refused) callbacks.current.onNotice?.(refused);
+    // A drag begun meanwhile owns the paint.
+    if (!pending.current?.words) paintWords();
+  }, [paintWords]);
 
   const applyErase = useCallback((gesture: Pending, point: { x: number; y: number }) => {
     const sheet = surface.current && underSurface(surface.current, point.x, point.y)?.closest<HTMLElement>(".glass-sheet");
@@ -464,21 +487,23 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     cancelAnimationFrame(liveFrame.current);
     liveFrame.current = 0;
     live.current?.setAttribute("d", "");
-    if (gesture && gesture.tool !== "eraser") { finishDraw(gesture); reload.current = true; }
+    if (gesture?.words) void finishWords(gesture);
+    else if (gesture && gesture.tool !== "eraser") { finishDraw(gesture); reload.current = true; }
     if (reload.current) {
       reload.current = false;
       // The read queues behind the add, so the snapshot it brings is authoritative for every stroke sent before it.
       const sent = [...pendingAdds.current.keys()];
       void Promise.resolve(reloadInk()).then(() => { for (const id of sent) pendingAdds.current.delete(id); });
     }
-  }, [finishDraw, reloadInk]);
+  }, [finishDraw, finishWords, reloadInk]);
   const stopGesture = useCallback(() => { settleGesture(); setHeld(undefined); }, [settleGesture]);
 
   const moveGesture = useCallback((event: PointerEvent) => {
     const gesture = pending.current;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     if (gesture.tool === "eraser") { applyErase(gesture, { x: event.clientX, y: event.clientY }); return; }
-    for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
+    if (gesture.words) gesture.words.drag.to(event.clientX, event.clientY);
+    else for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
     gesture.straight = gesture.tool === "highlighter" && (gesture.line || event.shiftKey);
     // Pointer moves already arrive once per frame: drawing here puts the stroke in the frame being built,
     // where a scheduled frame would show it one refresh late.
@@ -490,36 +515,41 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const endGesture = useCallback((event: PointerEvent) => {
     const gesture = pending.current;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
-    if (gesture.tool !== "eraser") {
+    if (gesture.words) {
+      // The system took the pointer away: words nobody let go of are not coloured.
+      if (event.type === "pointercancel") { pending.current = null; paintWords(); }
+      else gesture.words.drag.to(event.clientX, event.clientY);
+    } else if (gesture.tool !== "eraser") {
       for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
       gesture.straight = gesture.tool === "highlighter" && (gesture.line || event.shiftKey);
     }
     stopGesture();
-  }, [stopGesture]);
+  }, [paintWords, stopGesture]);
 
   const startGesture = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const type = event.pointerType || "mouse";
     if (type === "pen") penSeen.current = true;
-    const { tool, color, size, eraser, straight, note } = latest.current;
+    const { tool, color, size, eraser, straight, words, note } = latest.current;
     if (pending.current || !note || !tool) return;
     if (!drawsPointer(type, { penSeen: penSeen.current, drawing: drawing.current })) return;
     if (type === "mouse" && event.button !== 0) return;
-    // A locked layer still owns the pointer: no stroke, no text selection underneath, and a word why.
-    if (latest.current.locked) { event.preventDefault(); callbacks.current.onNotice?.("Ink layer is locked."); return; }
+    // A locked layer still owns the pointer: no stroke, no text selection underneath, and a word why. Coloured words are not on it.
+    if (!words && latest.current.locked) { event.preventDefault(); callbacks.current.onNotice?.("Ink layer is locked."); return; }
     event.preventDefault();
     const under = underSurface(event.currentTarget, event.clientX, event.clientY);
     const pageTool = under?.closest<HTMLButtonElement>("[data-sheet-ink-toggle]");
     if (pageTool) { pageTool.click(); return; }
     const historyGroup = crypto.randomUUID();
-    callbacks.current.onStart?.(historyGroup);
+    if (!words) callbacks.current.onStart?.(historyGroup);
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }
     drawing.current = true;
     pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], historyGroup, note, tool, color, size, eraser,
-      straight: straight && tool === "highlighter", line: straight, sheet: under?.closest<HTMLElement>(".glass-sheet") ?? undefined };
+      straight: straight && tool === "highlighter", line: straight, sheet: under?.closest<HTMLElement>(".glass-sheet") ?? undefined,
+      words: words && { colour: words, drag: dragWords(root, event.currentTarget, event.clientX, event.clientY) } };
     setHeld({ tool, color });
     if (tool === "eraser") applyErase(pending.current, { x: event.clientX, y: event.clientY });
     else scheduleLive();
-  }, [applyErase, scheduleLive]);
+  }, [applyErase, root, scheduleLive]);
 
   const trackCursor = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const element = cursor.current;
@@ -539,7 +569,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
       <InkPaths placed={placed} pathOf={pathOf} />
     </svg>
     {active && createPortal(<>
-      <div ref={surface} className="glass-ink-surface" data-ink-surface data-ink-tool={tool} data-ink-mode={tool === "eraser" ? eraser : undefined}
+      <div ref={surface} className="glass-ink-surface" data-ink-surface data-ink-tool={tool} data-ink-mode={tool === "eraser" ? eraser : undefined} data-ink-words={words}
         onPointerDown={startGesture}
         onPointerMove={event => { trackCursor(event); moveGesture(event.nativeEvent); }}
         onPointerUp={event => endGesture(event.nativeEvent)}

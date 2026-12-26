@@ -250,6 +250,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   // The read in flight, for a reader that must not work from the state before the reader's own last write.
   const studyRead = useRef<Promise<ReadingResults["study"] | undefined>>(undefined);
   const [readRevision, setReadRevision] = useState(revision);
+  const readBack = useRef<(() => void)[]>([]);
   useEffect(() => {
     studyRead.current = undefined;
     if (!saved || !ready) return;
@@ -1040,10 +1041,31 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     </section>;
   }
 
-  function mark(colour: SheetColour) {
-    if (!selection?.range || selection.range.start >= selection.range.end) return;
-    const item = { type: "mark", id: crypto.randomUUID(), sheet: activeSheet ?? "highlights", anchor: selection.target, colour, ...selection.range } as const;
-    void write(item, { ...item, deleted: true }, true);
+  function mark(colour: SheetColour, words = selection, focus = true) {
+    if (!words?.range || words.range.start >= words.range.end) return;
+    const item = { type: "mark", id: crypto.randomUUID(), sheet: activeSheet ?? "highlights", anchor: words.target, colour, ...words.range } as const;
+    return write(item, { ...item, deleted: true }, focus);
+  }
+  // The Highlighter's words are read through the selection, as the menu reads them, so both save the same highlight.
+  async function markWords(range: Range, colour: SheetColour) {
+    if (!saved) return "Save the note first.";
+    if (draft !== undefined) return "Finish the note you are writing first.";
+    const current = editor(), native = window.getSelection();
+    if (!current || !root || !native) return;
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = native;
+    native.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
+    const words = readingSelection(current, root);
+    if (anchorNode && focusNode) native.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+    else native.removeAllRanges();
+    if (!words?.range) return "Those words cannot take a highlight.";
+    const sheet = sheetById.get(activeSheet ?? "highlights");
+    if (sheet && !visibleSheet(sheet.id)) {
+      // Shown first, so the highlight stays the one step Undo takes back.
+      if (!sheet.visible) void write({ ...sheet, visible: true }, sheet, false, true);
+      setSolo(undefined);
+    }
+    // The drag's own paint stays until the kept highlight is drawn, or the words would blink between the two.
+    if (await mark(colour, words, false)) await new Promise<void>(done => { readBack.current.push(done); });
   }
   // OM-151: one capture = highlight + card + FSRS review item (same object, no copy).
   async function captureOne() {
@@ -1334,6 +1356,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   const startSavingWorkspace = () => setSavingWorkspace({ name: "", slot: workspaceSlots.find(slot => !workspaces[slot]) ?? workspaceSlots[0] });
   const waitingWorkspace = useRef<string | null>(null);
   const sheetsMoving = busy || saved && ready && readRevision !== revision;
+  useEffect(() => { if (!sheetsMoving) for (const done of readBack.current.splice(0)) done(); }, [sheetsMoving]);
   const onWorkspace = useEffectEvent((action: string) => {
     if (action === "workspace-save") {
       startSavingWorkspace();
@@ -1497,7 +1520,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     {root && !pageOnly.on && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && !pageOnly.on && (glass || layersOpen
       ? <><GlassLayer key={`${id}:${glass}`} documentId={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved} view={!glass}
-          live={live} setupAi={tutor && (() => void goTo(agentSetup))} reloadNote={reloadNote} boardRequest={glass ? boardRequest : undefined} remoteMedia={remoteMedia} />
+          live={live} setupAi={tutor && (() => void goTo(agentSetup))} reloadNote={reloadNote} boardRequest={glass ? boardRequest : undefined} remoteMedia={remoteMedia} onWords={markWords} />
         {glass && <ElementHalo key={`halo:${id}`} root={root} editor={editor} />}</>
       : groups.length > 0 && <LearningOverlays root={root} nodes={context.nodes} groups={groups} />)}
     {root && floats.length > 0 && <FloatImages root={root} images={floats} />}

@@ -16,5 +16,10 @@
   "Highlight these words?": "高亮这些文字？",
   "Comment on these words?": "为这些文字添加注释？",
   "Make this an arrow?": "把它变成箭头？",
-  "Make arrow": "变成箭头"
+  "Make arrow": "变成箭头",
+  "Along words": "沿文字",
+  "Along words: colour the words themselves": "沿文字：直接为文字上色",
+  "{{tool}} colours the words you drag over {{colour}}.": "{{tool}}会把你拖过的文字标为{{colour}}。",
+  "Those words cannot take a highlight.": "这些文字无法高亮。",
+  "Finish the note you are writing first.": "请先写完当前的笔记。"
 }

@@ -16,5 +16,10 @@
   "Highlight these words?": "Highlight these words?",
   "Comment on these words?": "Comment on these words?",
   "Make this an arrow?": "Make this an arrow?",
-  "Make arrow": "Make arrow"
+  "Make arrow": "Make arrow",
+  "Along words": "Along words",
+  "Along words: colour the words themselves": "Along words: colour the words themselves",
+  "{{tool}} colours the words you drag over {{colour}}.": "{{tool}} colours the words you drag over {{colour}}.",
+  "Those words cannot take a highlight.": "Those words cannot take a highlight.",
+  "Finish the note you are writing first.": "Finish the note you are writing first."
 }
