@@ -67,7 +67,7 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
   const [removed, setRemoved] = useState<ReadingEntry[] | null>(null);
   const [pending, setPending] = useState<FlashcardPanel | null>(panel.start === "auto" || panel.generate ? panel : null);
   const [loadedFor, setLoadedFor] = useState<FlashcardPanel | null>(null);
-  const locked = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
+  const locked = useRef(false), focusWasHere = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
   const region = useRef<HTMLElement>(null);
   const activePanel = useRef(panel);
   useLayoutEffect(() => { activePanel.current = panel; }, [panel]);
@@ -172,6 +172,16 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
   }, []);
 
   useEffect(() => { if (!busy) action.current?.focus(); }, [busy, card?.id, session?.revealed]);
+  // A save disables or removes the control that started it, and the browser then drops focus on the page body, where
+  // Escape closes the Study bar behind this panel. A frame later, so a step that ends at once leaves focus where it was.
+  useEffect(() => {
+    if (!focusWasHere.current) return;
+    const frame = requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (!now || now === document.body || now.matches(":disabled")) region.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [busy]);
   useEffect(() => { shown.current = performance.now(); }, [card?.id, session?.rated]);
 
   // Until the answer shows, the page under the card could give it away: drop the selection and veil the page.
@@ -186,6 +196,7 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
   async function run(operation: () => void | Promise<void>) {
     if (locked.current) return;
     locked.current = true;
+    focusWasHere.current = !!region.current?.contains(document.activeElement);
     setBusy(true); setError("");
     try { await operation(); }
     catch (error) { setError((error as Error).message); }
@@ -416,9 +427,10 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
   </ul>;
   return <aside className="layers-cards" aria-label={title} ref={region} tabIndex={-1}
     onKeyDown={event => {
-      if (event.key === "Escape" && !locked.current) {
+      if (event.key === "Escape") {
+        // During a save the panel stays, as its x does, and the key still ends here: passed on, it closes the Study bar.
         event.stopPropagation();
-        close();
+        if (!locked.current) close();
       } else if (card && session?.revealed && !locked.current && /^[1-4]$/.test(event.key)
         && !event.defaultPrevented && !event.repeat && !event.nativeEvent.isComposing
         && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {

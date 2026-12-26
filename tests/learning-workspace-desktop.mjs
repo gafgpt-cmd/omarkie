@@ -177,7 +177,7 @@ try {
   await expect(cards.getByRole("textbox", { name: "Answer", exact: true })).toHaveValue("Correct: the slope is steep.");
   await button(cards, "Save selected cards").press("Enter");
   await expect.poll(async () => (await rows()).filter(item => item?.type === "card").length).toBe(1);
-  // A row is readable before its sync returns. Escape during that save closes the Study bar instead of the cards.
+  // A row is readable before its sync returns, and the panel ignores Escape until that save ends.
   await expect(cards.locator(".flashcards")).toHaveAttribute("aria-busy", "false");
   await cards.press("Escape");
 
