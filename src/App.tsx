@@ -845,6 +845,13 @@ export default function App() {
   const escapeView = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || drawVisible || foldVisible || pageOnly) return;
     if (event.target instanceof Element && event.target.closest(`${typingField},[contenteditable="true"],[role="dialog"],[role="menu"]`)) return;
+    // The Clean preview covers the other views. The key lands here, not on the preview, once focus has left it:
+    // baking disables the button that held it, and a click on its heading drops it. A bake cannot be called off, so it stays.
+    if (cleanVisible) {
+      event.preventDefault();
+      if (!document.querySelector('.clean-layer[aria-busy="true"]')) closeClean();
+      return;
+    }
     const tutorFirst = tutorVisible && (lastView.current === "tutor" || !studyVisible);
     if (!tutorFirst && !studyVisible) return;
     event.preventDefault();

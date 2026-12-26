@@ -55,7 +55,12 @@ export function CleanLayer({ record, current, editor, canBake, close }: {
     catch (error) { setError((error as Error).message); }
     finally { setBaking(false); }
   }
-  return <section className="clean-layer" aria-label={t("清理图层预览")} onKeyDown={event => { if (event.key === "Escape" && !baking) close(); }}>
+  return <section className="clean-layer" aria-label={t("清理图层预览")} aria-busy={baking} onKeyDown={event => {
+    if (event.key !== "Escape") return;
+    // The key ends here even while baking, when nothing closes: passed on, it closes the Study bar or Tutor behind.
+    event.stopPropagation();
+    if (!baking) close();
+  }}>
     <div className="clean-layer-bar">
       <h1>{t("清理图层预览")}</h1>
       <button ref={back} type="button" data-testid="clean-back" onClick={close} disabled={baking}>{t("返回源文档")}</button>

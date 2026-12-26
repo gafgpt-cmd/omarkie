@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { openView, studyBar } from "./shell-views.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dir = await mkdtemp(path.join(os.tmpdir(), "omarkie-clean-ui-"));
@@ -67,11 +68,57 @@ try {
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(disk).toBe(source);
 
+  // One Escape closes one view: the preview goes and the Study bar behind it stays, from the preview's own button and from
+  // its heading, where a click leaves the focus on no control.
+  await openView(page, "study");
+  await expect(studyBar(page)).toBeVisible();
+  await open();
+  await expect(preview.getByTestId("clean-back")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(studyBar(page)).toBeVisible();
+  await open();
+  await preview.getByRole("heading", { name: "Clean layer preview", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(studyBar(page)).toBeVisible();
+
+  // A slow disk: the bake's file check is held, so Escape lands while the result is being applied. Neither view closes.
+  await app.evaluate(({ ipcMain }) => {
+    const channel = "document:check", original = ipcMain._invokeHandlers.get(channel);
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    globalThis.releaseCheck = () => { ipcMain.removeHandler(channel); ipcMain.handle(channel, original); release(); };
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, async (...args) => {
+      const value = await original(...args);
+      await gate;
+      return value;
+    });
+  });
+  await open();
+  await bake.focus();
+  await page.keyboard.press("Enter");
+  await expect(bake).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await preview.locator(".clean-layer-scroll").focus();
+  await page.keyboard.press("Escape");
+  await expect(studyBar(page)).toBeVisible();
+  await expect(preview).toBeVisible();
+  await expect(bake).toBeDisabled();
+  await app.evaluate(() => globalThis.releaseCheck());
+  await expect(preview).toBeHidden();
+  await expect(rich.getByRole("heading", { name: "Methods", exact: true })).toBeVisible();
+  await expect(studyBar(page)).toBeVisible();
+  await rich.click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(rich.getByText("publisher artifact", { exact: true })).toBeVisible();
+
   await open();
   const edited = source + "\nAn external edit.\n";
   await writeFile(file, edited);
   await bake.click();
   await expect(preview.getByRole("alert")).toHaveText("The source changed. Reopen the preview.");
   assert.equal(await disk(), edited);
-  console.log("PASS: lazy clean layer, non-destructive preview, diff, bake, save, undo, and stale source rejection");
+  console.log("PASS: lazy clean layer, non-destructive preview, diff, bake, save, undo, Escape closing only the preview, and stale source rejection");
 } finally { await closeElectron(app); }
