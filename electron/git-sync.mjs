@@ -20,6 +20,29 @@ const machineLocal = /(^|\/)\.omarkie\/(?:writer|journal)\.lock$/;
 const settingsPath = ".omarkie/settings.json";
 const running = new Map();
 
+// Node's shared connection pool drops a request after 5 s of silence, which a slow but working server exceeds.
+// Kept below the 120 s the command line waits for one sync.
+const silenceMs = 60_000;
+// Node counts an HTTPS upload that is still moving as silence, so what is sent adds its own time, at 256 kbit/s.
+const uploadBytesPerMs = 32;
+
+export function patientHttp(client = httpAdapter, silence = silenceMs) {
+  return { request: async request => {
+    const upload = Array.isArray(request.body) ? request.body.reduce((total, part) => total + part.length, 0) : 0;
+    const response = await client.request({
+      ...request,
+      // The client never ends a compressed answer that stops midway; a plain one fails with an error.
+      headers: { ...request.headers, "accept-encoding": "identity" },
+      fetchOptions: { timeout: silence + Math.ceil(upload / uploadBytesPerMs) },
+    });
+    // isomorphic-git takes that error for the end of the answer: a branch list cut short would pass for an empty remote.
+    const parts = [];
+    for await (const part of response.body) parts.push(part);
+    // Handed on part by part, so a large pack is not held twice.
+    return { ...response, body: (function* () { while (parts.length) yield parts.shift(); })() };
+  } };
+}
+
 const noteFile = /\.(md|markdown|mdown)$/i;
 
 // The remote's version of a note, set beside it for the compare dialog. It waits there for a person, so it is never committed.
@@ -88,6 +111,10 @@ function syncError(code, message) {
 }
 
 function classify(error) {
+  // The HTTP client gives its own time-out no code.
+  if (error?.message === "Request timed out") {
+    return syncError("SYNC_TIMEOUT", "The server took too long to answer. It may be slow or offline. Work stays local; try again later.");
+  }
   if (!error || !error.code) return error;
   if (String(error.code).startsWith("TOKEN_")) return error;
   if (error.code === "HttpError") {
@@ -123,7 +150,7 @@ function safeRemote(value) {
 }
 
 export class GitSync {
-  constructor({ root, appData, service = null, store = null, tokenStore, http = httpAdapter, fs = null, now = () => new Date() }) {
+  constructor({ root, appData, service = null, store = null, tokenStore, http = patientHttp(), fs = null, now = () => new Date() }) {
     if (!root || !appData || !tokenStore) throw new Error("Git sync needs a vault, app data and a token store.");
     this.root = root;
     this.appData = appData;
@@ -591,7 +618,7 @@ export class GitSync {
     try {
       return await this.#push(branch);
     } catch (error) {
-      if (error.code === "SYNC_AUTH" || error.code === "SYNC_OFFLINE" || error.code === "SYNC_REMOTE_NOT_FOUND") throw error;
+      if (["SYNC_AUTH", "SYNC_OFFLINE", "SYNC_TIMEOUT", "SYNC_REMOTE_NOT_FOUND"].includes(error.code)) throw error;
       const fetched = await this.#fetch(branch);
       if (!fetched?.fetchHead) throw error;
       const local = await this.#head();

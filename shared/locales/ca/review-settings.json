@@ -18,6 +18,7 @@
   "Remote refused the token. Save a current token in Sync settings.": "El remot ha rebutjat el testimoni. Deseu-ne un de vigent als ajustos de sincronització.",
   "Remote repository was not found.": "No s'ha trobat el repositori remot.",
   "Remote is unreachable. Work stays local; try again when online.": "No es pot accedir al remot. La feina es queda en aquest equip; torneu-ho a provar amb connexió.",
+  "The server took too long to answer. It may be slow or offline. Work stays local; try again later.": "El servidor ha trigat massa a respondre. Pot ser que vagi lent o que no tingui connexió. La feina es queda en aquest equip; torneu-ho a provar més tard.",
   "Remove the user name or token from the remote URL.": "Traieu l'usuari o el testimoni de l'adreça del remot.",
   "Sync needs an HTTPS git remote. Set one in Sync settings.": "La sincronització necessita un remot git HTTPS. Configureu-lo als ajustos de sincronització.",
   "Use the repository address that starts with https://.": "Feu servir l'adreça del repositori que comença per https://.",

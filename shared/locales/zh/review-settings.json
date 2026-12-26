@@ -18,6 +18,7 @@
   "Remote refused the token. Save a current token in Sync settings.": "远程拒绝了令牌。请在同步设置中保存有效令牌。",
   "Remote repository was not found.": "找不到远程仓库。",
   "Remote is unreachable. Work stays local; try again when online.": "无法连接远程。内容保留在本机；联网后重试。",
+  "The server took too long to answer. It may be slow or offline. Work stays local; try again later.": "服务器响应时间过长，可能速度较慢或已离线。内容保留在本机；请稍后重试。",
   "Remove the user name or token from the remote URL.": "请从远程地址中删除用户名或令牌。",
   "Sync needs an HTTPS git remote. Set one in Sync settings.": "同步需要 HTTPS git 远程。请在同步设置中设置。",
   "Use the repository address that starts with https://.": "请使用以 https:// 开头的仓库地址。",
