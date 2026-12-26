@@ -750,7 +750,9 @@ const handlers = {
     if (Array.isArray(languages) && process.platform !== "darwin") session.defaultSession.setSpellCheckerLanguages([...new Set(languages.filter(code => typeof code === "string" && available.includes(code)))]);
     return available;
   },
+  // No word: every word added so far, the ones from earlier runs included.
   spelling: (_, word) => {
+    if (word === undefined) return session.defaultSession.listWordsInSpellCheckerDictionary();
     if (typeof word !== "string" || !word.trim() || word.length > 100) throw new Error(t("单词无效。"));
     return session.defaultSession.addWordToSpellCheckerDictionary(word.trim());
   },

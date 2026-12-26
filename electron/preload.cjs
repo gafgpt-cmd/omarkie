@@ -3,6 +3,19 @@ const call = (name, ...args) => ipcRenderer.invoke(`document:${name}`, ...args);
 // A quit asks for the Glass writes the page still holds; with nothing held the answer is immediate.
 let glassDrain = null;
 ipcRenderer.on("glass:drain", (_, id) => { void Promise.resolve().then(() => glassDrain?.()).catch(() => {}).then(() => ipcRenderer.send("glass:drained", id)); });
+// The frame's checker answers from the language dictionaries alone, never from "Add to dictionary": those words are read once and kept here.
+let learned = null;
+const learnedWords = () => learned ??= call("spelling").then(reply => new Set(reply.value));
+async function learnWord(word) {
+  const reply = await call("spelling", word);
+  if (reply.ok) (await learnedWords()).add(word.trim());
+  return reply;
+}
+async function misspelled(words) {
+  const known = await learnedWords();
+  // A learned word is right at the start of a sentence too; a learned name keeps its capital.
+  return words.map(word => typeof word === "string" && !known.has(word) && !known.has(word.charAt(0).toLowerCase() + word.slice(1)) && webFrame.isWordMisspelled(word));
+}
 contextBridge.exposeInMainWorld("desktop", {
   viewState: (focus, typewriter, sidebar, checked, disabled, context) => call("viewState", focus, typewriter, sidebar, checked, disabled, context),
   language: () => ipcRenderer.sendSync("app:language"), setLanguage: choice => call("setLanguage", choice),
@@ -26,9 +39,9 @@ contextBridge.exposeInMainWorld("desktop", {
   themes: () => call("themes"), omarchyTheme: () => call("omarchyTheme"), editRole: role => call("editRole", role), setRemoteImages: (value, embeds) => call("setRemoteImages", value, embeds), installTheme: () => call("installTheme"), removeTheme: id => call("removeTheme", id), conversionSettings: choose => call("conversionSettings", choose), importDocument: () => call("importDocument"), exportConverted: (id, format, source, html, options) => call("exportConverted", id, format, source, html, options), imageAction: (id, sources, action, options) => call("imageAction", id, sources, action, options),
   spellcheckLanguages: languages => call("spellcheckLanguages", languages),
   // The editor draws its own text, so Chromium never marks it: the page asks the frame's checker word by word.
-  spelling: request => typeof request?.learn === "string" ? call("spelling", request.learn)
-    : Promise.resolve({ ok: true, value: Array.isArray(request?.words) ? request.words.map(word => typeof word === "string" && webFrame.isWordMisspelled(word))
-      : typeof request?.suggest === "string" ? webFrame.getWordSuggestions(request.suggest) : null }),
+  spelling: async request => typeof request?.learn === "string" ? learnWord(request.learn)
+    : { ok: true, value: Array.isArray(request?.words) ? await misspelled(request.words)
+      : typeof request?.suggest === "string" ? webFrame.getWordSuggestions(request.suggest) : null },
   readAloud: text => call("readAloud", text),
   voice: request => call("voice", request),
   checkGrammar: (url, approvedOrigin, text, language) => call("checkGrammar", url, approvedOrigin, text, language),
