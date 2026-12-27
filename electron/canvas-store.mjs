@@ -7,6 +7,7 @@ import { atomicWrite, digest } from "./store.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
 import { findInVault, vaultRoot } from "./vault.mjs";
 import { linkKey } from "../shared/board-links.mjs";
+import { takenOffKey } from "../shared/board-off.mjs";
 import { clipKey } from "../shared/papercut.mjs";
 import { canvasLimits, emptyCanvas, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 
@@ -324,7 +325,9 @@ async function repoint(file, target) {
     const next = target(holder[key]);
     if (next !== holder[key]) { holder[key] = next; changed = true; }
   };
-  for (const node of Array.isArray(board?.nodes) ? board.nodes : []) {
+  // A card taken off the board follows too, so Bring back returns it pointing at the note as it is named now.
+  const off = Array.isArray(board?.[takenOffKey]) ? board[takenOffKey].map(entry => entry?.node) : [];
+  for (const node of [...(Array.isArray(board?.nodes) ? board.nodes : []), ...off]) {
     if (node?.type === "file") follow(node, "file");
     follow(node?.[linkKey], "file");
     follow(node?.[clipKey], "file");

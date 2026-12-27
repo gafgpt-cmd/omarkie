@@ -1,5 +1,5 @@
 {
-  "A board of cards beside the note; each card links back to its words.": "A board of cards beside the note; each card links back to its words.",
+  "The note's own board opens filled with its parts, highlights and ink. A part you take off stays off until Bring back; the note never changes.": "The note's own board opens filled with its parts, highlights and ink. A part you take off stays off until Bring back; the note never changes.",
   "A free board of notes, cards and links saved as a JSON Canvas file in the folder.": "A free board of notes, cards and links saved as a JSON Canvas file in the folder.",
   "AI does": "AI does",
   "An AI card needs a connected agent; the others work alone.": "An AI card needs a connected agent; the others work alone.",
@@ -34,7 +34,6 @@
   "Needs a saved note in a folder.": "Needs a saved note in a folder.",
   "Needs a text selection.": "Needs a text selection.",
   "Needs a voice memo or lecture on the note.": "Needs a voice memo or lecture on the note.",
-  "Needs cards sent to the board.": "Needs cards sent to the board.",
   "Needs Glass on.": "Needs Glass on.",
   "Needs headings or text in the note.": "Needs headings or text in the note.",
   "Needs marked phrases (highlights).": "Needs marked phrases (highlights).",

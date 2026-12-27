@@ -9,8 +9,6 @@
   "Hide board cards on the page": "Ocultar tarjetas del tablero en la página",
   "Hide cards from the {{layer}} layer": "Ocultar tarjetas de la capa {{layer}}",
   "Kept with this note's layers in app data": "Guardado con las capas de esta nota en los datos de la app",
-  "Lay these pages out on this note's board and open it": "Coloca estas páginas en el tablero de esta nota y ábrelo",
-  "Note board: {{note}}": "Tablero de la nota: {{note}}",
   "Note text": "Texto de la nota",
   "Put the selected words on this note's board as a card that links back here": "Pon las palabras seleccionadas en el tablero de esta nota como tarjeta que enlaza aquí",
   "Put this mark on this note's board as a card that links back here": "Pon esta marca en el tablero de esta nota como tarjeta que enlaza aquí",
@@ -20,8 +18,6 @@
   "Show board cards beside the text they came from": "Mostrar tarjetas del tablero junto al texto de origen",
   "Show cards by layer": "Mostrar tarjetas por capa",
   "Show cards from the {{layer}} layer": "Mostrar tarjetas de la capa {{layer}}",
-  "Spread board": "Desplegar tablero",
-  "Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)": "Desplegar: abre el tablero completo de esta nota, con la nota en el centro (Ctrl+rueda hacia fuera)",
   "Note board": "Tablero de la nota",
   "Alt-click: show only this layer.": "Alt+clic: muestra solo esta capa."
 }

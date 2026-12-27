@@ -3,7 +3,6 @@
   "Canvas": "Canvas",
   "Canvas: lay out cards and marks on a free board.": "Canvas: lay out cards and marks on a free board.",
   "Canvas: lay out freely": "Canvas: lay out freely",
-  "Canvas: open the free board used last in this folder": "Canvas: open the free board used last in this folder",
   "Canvas…": "Canvas…",
   "Cards on the board: {{number}}": "Cards on the board: {{number}}",
   "Cards sent from this note: {{number}}": "Cards sent from this note: {{number}}",
@@ -17,5 +16,6 @@
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)",
   "Sketch: Excalidraw drawings kept with this note": "Sketch: Excalidraw drawings kept with this note",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.",
-  "Was: {{names}}": "Was: {{names}}"
+  "Was: {{names}}": "Was: {{names}}",
+  "Explode": "Explode"
 }

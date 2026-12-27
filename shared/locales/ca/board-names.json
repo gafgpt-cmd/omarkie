@@ -3,7 +3,6 @@
   "Canvas": "Canvas",
   "Canvas: lay out cards and marks on a free board.": "Canvas: col·loca targetes i marques en un tauler lliure.",
   "Canvas: lay out freely": "Canvas: col·loca lliurement",
-  "Canvas: open the free board used last in this folder": "Canvas: obre l'últim tauler lliure usat en aquesta carpeta",
   "Canvas…": "Canvas…",
   "Cards on the board: {{number}}": "Targetes al tauler: {{number}}",
   "Cards sent from this note: {{number}}": "Targetes enviades des d'aquesta nota: {{number}}",
@@ -17,5 +16,6 @@
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Obre el tauler: el tauler sencer d'aquesta nota, amb la nota al mig (Ctrl+roda enfora)",
   "Sketch: Excalidraw drawings kept with this note": "Esbós: dibuixos d'Excalidraw desats amb aquesta nota",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "El tauler propi d'aquesta nota com a capa: les targetes que envies suren al costat de les seves paraules. Encara sense targetes: l'ull mostra com enviar-ne una i Obre el tauler.",
-  "Was: {{names}}": "Abans: {{names}}"
+  "Was: {{names}}": "Abans: {{names}}",
+  "Explode": "Desplegar"
 }

@@ -218,13 +218,13 @@ test("a card keeps both sides, ink keeps its strokes, a footnote is a part, and 
 });
 
 test("a board made before marks showed their words keeps its old cards as they are", () => {
-  const old = (id, key, text) => ({ id, type: "text", text, x: 40, y: 400, width: 200, height: 100, color: "3", "x-omarkie-explode": key });
+  const old = (id, key, text) => ({ id, type: "text", text, x: 40, y: 400, width: 200, height: 100, color: "3", "x-omarkie-explode-id": key });
   const existing = { nodes: [old("ink-card", "a:i", "ink"), old("dose-card", "a:c", "Dose")], edges: [] };
   const layout = layoutExplode(parts, [{ id: "c", line: 3, kind: "card", question: "Dose?", answer: "40 mg" },
     { id: "i", line: 3, kind: "ink", points: [[0.1, 0.2, 0.5], [0.5, 0.6, 0.5]], size: 4 }], "kind");
   const nodes = explodeToCanvas(layout, "ward.md", structuredClone(existing)).canvas.nodes;
   for (const card of existing.nodes) assert.deepEqual(nodes.find(node => node.id === card.id), card);
-  assert.equal(nodes.filter(node => ["a:i", "a:c"].includes(node["x-omarkie-explode"])).length, 2, "no twin beside an old card");
+  assert.equal(nodes.filter(node => ["a:i", "a:c"].includes(node["x-omarkie-explode-id"])).length, 2, "no twin beside an old card");
 });
 
 // A paragraph of two lines, each word 40 px wide and 20 px tall, lines 30 px apart.
@@ -291,7 +291,7 @@ test("the mouse pans freely but never loses the note; the wheel zooms at the poi
   assert.equal(zoomAt(free, pointer, 0.0001, 0.2).zoom, 0.2);
 });
 
-test("the free board gets moved cards at their place and every stroke once", () => {
+test("the board gets a dragged card at its place once, and every stroke once", () => {
   const strokes = ["a:0", "b:0"].map(id => across(id, 0, 60, 23));
   const drawn = files => new Map(files.map(id => [id, { file: `ward files/${id.replaceAll(":", "-")}.svg`, width: 120, height: 60 }]));
   const group = strokes => layoutExplode(parts, [{ id: strokes[0].id, line: 3, kind: "ink", strokes }], "kind");
@@ -302,9 +302,10 @@ test("the free board gets moved cards at their place and every stroke once", () 
   const second = explodeToCanvas(again, "ward.md", first, drawn(["a:e:0"])).canvas;
   assert.equal(second.nodes.filter(node => node.file).length, 2);
 
+  // One Board plan: a card dragged in Read starts there on a new board, and a card already on the board never moves.
   const place = canvas => canvas.nodes.find(node => node["x-omarkie-explode-id"] === "a:h1");
   const board = explodeToCanvas(layout, "ward.md").canvas, dragged = placeMoved(layout, new Map([["a:h1", { x: 2000, y: 400 }]]));
-  const after = place(explodeToCanvas(dragged, "ward.md", structuredClone(board)).canvas);
-  assert.ok(Math.abs(after.x - 2000) <= 20 && Math.abs(after.y - 400) <= 20, JSON.stringify(after));
-  assert.equal(after.id, place(board).id);
+  const fresh = place(explodeToCanvas(dragged, "ward.md").canvas);
+  assert.deepEqual([fresh.x, fresh.y], [2000, 400]);
+  assert.deepEqual(place(explodeToCanvas(dragged, "ward.md", structuredClone(board)).canvas), place(board));
 });

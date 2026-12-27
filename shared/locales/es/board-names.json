@@ -3,7 +3,6 @@
   "Canvas": "Canvas",
   "Canvas: lay out cards and marks on a free board.": "Canvas: coloca tarjetas y marcas en un tablero libre.",
   "Canvas: lay out freely": "Canvas: coloca a tu aire",
-  "Canvas: open the free board used last in this folder": "Canvas: abre el último tablero libre usado en esta carpeta",
   "Canvas…": "Canvas…",
   "Cards on the board: {{number}}": "Tarjetas en el tablero: {{number}}",
   "Cards sent from this note: {{number}}": "Tarjetas enviadas desde esta nota: {{number}}",
@@ -17,5 +16,6 @@
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Abrir tablero: el tablero completo de esta nota, con la nota en el centro (Ctrl+rueda hacia fuera)",
   "Sketch: Excalidraw drawings kept with this note": "Boceto: dibujos de Excalidraw guardados con esta nota",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "El tablero propio de esta nota como capa: las tarjetas que envías flotan junto a sus palabras. Sin tarjetas aún: el ojo muestra cómo enviar una y Abrir tablero.",
-  "Was: {{names}}": "Antes: {{names}}"
+  "Was: {{names}}": "Antes: {{names}}",
+  "Explode": "Desplegar"
 }

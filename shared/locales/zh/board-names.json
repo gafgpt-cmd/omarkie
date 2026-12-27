@@ -3,7 +3,6 @@
   "Canvas": "画布",
   "Canvas: lay out cards and marks on a free board.": "画布：在自由白板上排布卡片和标记。",
   "Canvas: lay out freely": "画布：自由排布",
-  "Canvas: open the free board used last in this folder": "画布：打开此文件夹中上次使用的自由白板",
   "Canvas…": "画布…",
   "Cards on the board: {{number}}": "白板上的卡片：{{number}}",
   "Cards sent from this note: {{number}}": "从这篇笔记发送的卡片：{{number}}",
@@ -17,5 +16,6 @@
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "打开白板：这篇笔记的完整白板，笔记居中（Ctrl+滚轮向外）",
   "Sketch: Excalidraw drawings kept with this note": "草图：与这篇笔记一起保存的 Excalidraw 绘图",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "这篇笔记自己的白板，作为图层：发送的卡片浮在原文旁边。还没有卡片时，眼睛按钮会显示如何发送一张，以及打开白板。",
-  "Was: {{names}}": "旧名：{{names}}"
+  "Was: {{names}}": "旧名：{{names}}",
+  "Explode": "展开"
 }

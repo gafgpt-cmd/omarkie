@@ -60,7 +60,7 @@ try {
     else if (before !== "true" && await word(id).getAttribute("aria-pressed") === "true") await word(id).click();
   }
 
-  await word("explode").click();
+  await word("board").click();
   await expect(explode).toBeVisible();
   await pressEvery("explode", explode);
   await trigger("Display").click();
@@ -68,11 +68,11 @@ try {
   await expect(panel.locator("button:focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(explode).toBeVisible();
-  await word("explode").click();
+  await word("board").click();
   await expect(explode).toHaveCount(0);
 
   const openBoard = async () => {
-    await word("canvas").click();
+    await item("Display", "Canvas…");
     const choice = page.locator(".canvas-picker li button", { hasText: "Plan" });
     await expect(choice.or(board).first()).toBeVisible();
     if (await choice.isVisible()) await choice.click();
@@ -116,10 +116,17 @@ try {
   await page.keyboard.press("Escape");
 
   // Something that works on the page writes the board, puts it away and then happens.
-  await word("explode").click();
+  await word("study").click();
   await expect(board).toHaveCount(0);
+  await expect(page.locator("[data-study-bar]")).toBeVisible();
+  await word("study").click();
+  // Board puts away the board it opened; with the note showing, it opens Read.
+  await openBoard();
+  await word("board").click();
+  await expect(board).toHaveCount(0);
+  await word("board").click();
   await expect(explode).toBeVisible();
-  await word("explode").click();
+  await word("board").click();
   await expect(explode).toHaveCount(0);
   await openBoard();
   await item("File", "Properties…").catch(async () => { throw new Error(`File menu: ${await panel.innerText()}`); });
@@ -127,7 +134,7 @@ try {
   await expect(page.getByRole("dialog").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await openBoard();
-  await word("canvas").click();
+  await word("board").click();
   await expect(board).toHaveCount(0);
 
   assert.equal(await readFile(file, "utf8"), source);

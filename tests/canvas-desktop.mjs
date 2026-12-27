@@ -72,7 +72,8 @@ async function run(language, steps) {
         return popup;
       },
       async pickMapa() {
-        const picker = page.getByRole("dialog", { name: "Canvas", exact: true });
+        const picker = page.getByRole("dialog", { name: L("All boards"), exact: true });
+        await picker.locator(".canvas-new").click();
         const name = picker.getByRole("textbox", { name: L("New board name"), exact: true });
         await expect(name).toBeFocused();
         assert.deepEqual(await name.evaluate(input => {
@@ -88,6 +89,7 @@ async function run(language, steps) {
         await picker.getByRole("button", { name: /^Mapa/ }).click();
         await expect(ui.dialog).toBeVisible();
       },
+      async openMapa() { await ui.display("Canvas…"); await ui.pickMapa(); },
       async settle() { await expect(ui.dialog.locator(".board-status")).toHaveText(L("Saved"), { timeout: 10_000 }); },
     };
     await ui.display("Layers", "menuitemcheckbox");
@@ -99,10 +101,8 @@ async function run(language, steps) {
   }
 }
 
-await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPassage, pickMapa, settle, boardPath, notePath }) => {
-  // Open the board from the Learning rail: no board used yet, so the picker asks.
-  await page.getByRole("button", { name: "Canvas", exact: true }).click();
-  await pickMapa();
+await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPassage, openMapa, settle, boardPath, notePath }) => {
+  await openMapa();
   await page.evaluate(await readFile(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") + "\n;undefined");
   assert.deepEqual(await page.evaluate(async () => (await window.axe.run({ runOnly: ["landmark-no-duplicate-banner"] })).violations.flatMap(issue => issue.nodes.map(node => node.target))), []);
   await expect(node("file1")).toContainText("El bloqueig redueix el dolor postoperatori durant 24 hores.");
@@ -207,8 +207,7 @@ await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPass
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest("p")?.textContent ?? "")).toContain("La cirugía de hombro");
 
   // Reopen: the board is restored; a note edit updates the live card, never the snapshot.
-  await page.getByRole("button", { name: "Canvas", exact: true }).click();
-  await expect(dialog).toBeVisible();
+  await openMapa();
   await expect(node(clip.id)).toContainText(passage);
   const frozen = (await disk()).nodes.find(item => item.id === clip.id);
   await writeFile(notePath, note.replace("24 hores", "12 a 24 hores").replace("hombro", "hombro derecho"));
@@ -223,8 +222,7 @@ await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPass
 
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
   await theme("dark");
-  await page.getByRole("button", { name: "Canvas", exact: true }).click();
-  await expect(dialog).toBeVisible();
+  await openMapa();
   await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
   await capture("board-dark");
 
@@ -252,7 +250,7 @@ await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPass
 });
 
 await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMapa, display }) => {
-  await expect(page.getByRole("button", { name: "Canvas", exact: true })).toBeVisible();
+  await expect(page.locator("[data-view=board]")).toBeVisible();
   await page.getByRole("button", { name: L("显示"), exact: true }).click();
   await page.getByRole("menuitem", { name: "Canvas…", exact: true }).click();
   await pickMapa();
@@ -280,8 +278,9 @@ await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMap
 await run("en", async ({ page, L, dialog, node, disk, pickMapa, display, vault }) => {
   // Live pass 2 (2026-12-10): an empty board says how to start, has no empty overview box, and a card
   // added at the edge of the view lands whole inside it, clear of the toolbar, controls and overview.
-  await page.getByRole("button", { name: "Canvas", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Canvas", exact: true });
+  await display("Canvas…");
+  const picker = page.getByRole("dialog", { name: L("All boards"), exact: true });
+  await picker.locator(".canvas-new").click();
   await picker.getByRole("textbox", { name: L("New board name"), exact: true }).fill("Vacío");
   await picker.getByRole("button", { name: L("New board"), exact: true }).click();
   const empty = page.getByRole("dialog", { name: "Vacío.canvas", exact: true });
@@ -425,8 +424,7 @@ await run("en", async ({ page, L, dialog, node, disk, pickMapa, display, vault }
   await expect(dialog).toBeHidden();
 });
 // Nothing typed on a board is lost, whichever way the board is left.
-await run("en", async ({ app, page, L, dialog, disk, pickMapa, vault, boardPath }) => {
-  const rail = page.getByRole("button", { name: "Canvas", exact: true });
+await run("en", async ({ app, page, L, dialog, disk, openMapa, display, vault, boardPath }) => {
   const editor = dialog.getByRole("textbox", { name: L("Card text") });
   const close = dialog.getByRole("button", { name: L("Close board"), exact: true });
   const has = async text => (await disk()).nodes.some(item => item.text === text);
@@ -440,8 +438,7 @@ await run("en", async ({ app, page, L, dialog, disk, pickMapa, vault, boardPath 
   const asked = () => page.evaluate(() => window.asked);
   const answer = value => page.evaluate(next => { window.answer = next; }, value);
 
-  await rail.click();
-  await pickMapa();
+  await openMapa();
 
   // A drawn sketch is only dropped after asking, and Escape never takes the board with it.
   await dialog.locator('[data-board-tool="sketch"]').click();
@@ -495,8 +492,7 @@ await run("en", async ({ app, page, L, dialog, disk, pickMapa, vault, boardPath 
     await expect(dialog).toBeHidden();
     assert.equal(await count(), before + 2);
     if (text === "Renamed away") await rename(`${boardPath}.moved`, boardPath);
-    await rail.click();
-    await expect(dialog).toBeVisible();
+    await openMapa();
   }
 
   // A disk that refuses the write; once it can write again, closing saves without asking.
@@ -509,8 +505,7 @@ await run("en", async ({ app, page, L, dialog, disk, pickMapa, vault, boardPath 
     assert.equal(await has("Refused by the disk"), true);
 
     // A save that had already failed by itself: the first close asks at once, and refusing keeps the board.
-    await rail.click();
-    await expect(dialog).toBeVisible();
+    await openMapa();
     await chmod(boardFolder, 0o500);
     await answer(false);
     await dialog.getByRole("button", { name: L("Text card"), exact: true }).click();
@@ -543,16 +538,16 @@ await run("en", async ({ app, page, L, dialog, disk, pickMapa, vault, boardPath 
   const other = path.join(path.dirname(vault), "other");
   await mkdir(other);
   await app.evaluate(({ dialog: native }, folder) => { native.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, other);
-  await rail.click();
-  await expect(dialog).toBeVisible();
+  await openMapa();
   await type("Typed before the folder switch");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "folder" }));
   await expect.poll(() => has("Typed before the folder switch")).toBe(true);
   await expect(dialog).toBeHidden();
 
   // Quitting writes it before the window goes. A board of the folder now open.
-  const picker = page.getByRole("dialog", { name: "Canvas", exact: true });
-  await expect.poll(async () => { if (!await picker.isVisible()) await rail.click({ timeout: 1000 }).catch(() => {}); return picker.isVisible(); }).toBe(true);
+  const picker = page.getByRole("dialog", { name: L("All boards"), exact: true });
+  await expect.poll(async () => { if (!await picker.isVisible()) await display("Canvas…").catch(() => {}); return picker.isVisible(); }).toBe(true);
+  await picker.locator(".canvas-new").click();
   await picker.getByRole("textbox", { name: L("New board name"), exact: true }).fill("Last");
   await picker.getByRole("button", { name: L("New board"), exact: true }).click();
   const last = page.getByRole("dialog", { name: "Last.canvas", exact: true });
@@ -582,7 +577,8 @@ await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, vault, boar
     globalThis.opened = [];
     shell.openPath = async file => { globalThis.opened.push(file); return ""; };
   }, path.join(vault, "Otra.md"));
-  const rail = page.getByRole("button", { name: "Canvas", exact: true });
+  const rail = page.locator("[data-all-boards]");
+  await page.locator("[data-view=board]").click();
   await rail.click();
   await pickMapa();
   await expect.poll(() => node("shot").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
@@ -614,7 +610,7 @@ await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, vault, boar
   await expect.poll(async () => readFile(path.join(vault, "Cursos", "Renamed.canvas"), "utf8").then(text => JSON.parse(text).nodes[0].file).catch(() => "")).toBe("Cursos/Renamed.md");
 });
 // Pictures found as the note finds them, dropped files, a card pointed at any kind of file, and old cards left alone.
-await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, settle, vault, boardPath }) => {
+await run("en", async ({ app, page, L, dialog, node, disk, openMapa, settle, vault, boardPath }) => {
   const gif = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
   const outside = path.join(path.dirname(vault), "outside");
   await mkdir(outside, { recursive: true });
@@ -632,8 +628,7 @@ await run("en", async ({ app, page, L, dialog, node, disk, pickMapa, settle, vau
     { id: "far", type: "text", x: 0, y: 240, width: 200, height: 120, text: "![far](far.gif)", [clipKey]: { file: "Cursos/Mòdul 3.md", quote: "far", line: 1 } },
     { id: "gone", type: "file", x: 320, y: 0, width: 300, height: 200, file: "Gone.md" }];
   await writeFile(boardPath, JSON.stringify({ nodes: before, edges: [] }));
-  await page.getByRole("button", { name: "Canvas", exact: true }).click();
-  await pickMapa();
+  await openMapa();
   const cards = async () => (await disk()).nodes;
   await expect.poll(() => node("far").locator("img").evaluate(image => image.naturalWidth)).toBe(1);
 

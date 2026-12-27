@@ -1,5 +1,5 @@
 {
-  "A board of cards beside the note; each card links back to its words.": "笔记旁的卡片板；每张卡片都链接回原文。",
+  "The note's own board opens filled with its parts, highlights and ink. A part you take off stays off until Bring back; the note never changes.": "笔记自己的画板打开时已填入各部分、高亮和墨迹。移除的部分在你放回之前不会出现；笔记本身永不改动。",
   "A free board of notes, cards and links saved as a JSON Canvas file in the folder.": "自由画板，放笔记、卡片和链接，以 JSON Canvas 文件保存在文件夹中。",
   "AI does": "AI 完成",
   "An AI card needs a connected agent; the others work alone.": "AI 卡片需要已连接的智能体；其他卡片可独立使用。",
@@ -34,7 +34,6 @@
   "Needs a saved note in a folder.": "需要已保存在文件夹中的笔记。",
   "Needs a text selection.": "需要选中文本。",
   "Needs a voice memo or lecture on the note.": "需要笔记上有语音备忘或课堂录音。",
-  "Needs cards sent to the board.": "需要已发送到板上的卡片。",
   "Needs Glass on.": "需要开启 Glass。",
   "Needs headings or text in the note.": "需要笔记中有标题或文本。",
   "Needs marked phrases (highlights).": "需要已标记的短语（高亮）。",

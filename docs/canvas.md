@@ -2,8 +2,8 @@
 
 `.canvas` files in the open folder, in the [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/) format Obsidian uses.
 
-- Open **Display → Canvas…** or choose **Canvas** in the Learning rail to reopen the last board in the folder. Old name: Canvas board.
-  Explode **Open free board** opens the note's paired board ([document-workflows](document-workflows.md)).
+- Top bar **Board** (`X`): with a note open, **Read**, the note pulled apart ([document-workflows](document-workflows.md)). **Arrange** there opens the note's own board, filled. With no note open, **Board** opens the board used last.
+- Every board in the folder: **All boards** in Read or on a board, or **Display → Canvas…**. An empty board is **New empty board** there. Old name: Canvas board.
 - Cards: text (Markdown), note (live, optional `#Heading` subpath), link, group. Edges keep sides, ends, colour, label.
 - Save: after a short pause; closing flushes. Writes are atomic and check the file hash first.
 - Off until opened: the board UI is a lazy chunk; no `.canvas` read at startup.
@@ -14,10 +14,11 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 
 | Where | Does |
 |---|---|
-| Layers panel, **Note board** row | eye: board cards float beside the text they came from; none yet: an empty card says how to send one + **Open board**; count: cards from this note, `0` included; slider: their opacity; **Spread**: the whole board |
-| Ctrl+wheel out on the page (Board eye on) | Spread |
+| Layers panel, **Note board** row | eye: board cards float beside the text they came from; none yet: an empty card says how to send one + **Open board**; count: cards from this note, `0` included; slider: their opacity; **Open the filled board**: the whole board |
+| Ctrl+wheel out on the page (Board eye on), or in Read from the whole note | the filled board |
+| Study plan, a weak spot | the filled board, at the part it comes from |
 | **Display → Note board** | the note's board |
-| Explode **Open free board** | lays the pages out on the same board |
+| **Board**, then **Arrange** | the filled board; **Read** there goes back |
 | Selection popup **Send to** ▾ → **Note board** | quote card, linked back; Undo pill |
 | Selection popup **Send to** ▾ → **A board you pick** / **Heading** | a card on that board |
 | Glass: select a sticky, sticker, AI card, image or voice memo → **Send to board** | element card, linked back |
@@ -33,13 +34,33 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 - Opening a board: spinner; Esc or click outside cancels. No answer in 10 s: picker back with **Opening the board took too long. Try again.**
 
 - Storage: `<note>.canvas` beside the note. Loose notes (Downloads, home): app data `boards/`, never the folder.
-- Made on first send or first open (Spread, Open board, Explode). Showing the layer or counting never writes a file.
+- Made on first send or first open (Arrange, Open board, a weak spot). Read, showing the layer or counting never writes a file.
 - First sent card adds the note itself as a card; sent cards stack to its right.
 - Link: `x-omarkie-link` on the card (note, line, layer, element id). Obsidian ignores it.
 - Card click (page or board **Jump to source**): goes to its place in the note; Glass elements get selected.
-- Delete on the board: board only. Delete in the note: card stays, marked **Gone from note**.
+- Delete on the board: board only. A part of the note is **Take off** ([filling](#filling)). Delete in the note: card stays, marked **Gone from note**.
 - Board toolbar: show/hide cards per source layer (Note text, Ink, Notes, Media, Cards, Comments). Page cards also hide with their Glass layer.
-- Old paths kept: **Canvas…** picker (was Canvas board…), rail **Canvas**.
+- Old path kept: **Canvas…** picker (was Canvas board…).
+
+## Filling
+
+Opening a note's board fills it: one card for each part, highlight, Glass item and ink drawing that has none.
+
+| Rule | How |
+|---|---|
+| Only what is missing is added | a card is matched to its part by its words, then by its place in the note |
+| No card moves | a new card goes beside its neighbour, or in a free column on the right |
+| A part edited in the note | its card follows, unless the card was rewritten on the board |
+| A part deleted from the note | its card stays |
+| **Take off** (`Delete`) | the part leaves the board and no later fill returns it |
+| **Bring back** | every part taken off returns to its place, with its connections |
+| Undo | one step for each |
+
+- The note is never written.
+- The list of parts taken off is in the board file, `x-omarkie-taken-off`; Obsidian ignores it.
+- Equal paragraphs: of two with the same words side by side, the board cannot tell which one left the note.
+- A board changed by another app while it fills is read again and filled once more, never written over.
+- A note that cannot be read in time: its board opens as saved and says so. A board over the card limit stays as it was.
 
 ## Board powers
 

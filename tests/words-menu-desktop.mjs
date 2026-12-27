@@ -201,7 +201,7 @@ const outcomes = {
   [t("Payload")]: panel(t("Payload"), t("Close Payload"), async side => { await expect(side.getByRole("textbox", { name: "Ask one question about this text" })).toBeVisible(); assert.deepEqual(requests, [], "opening the summary sends nothing"); }),
 };
 const pick = found => async phrase => {
-  const picker = page.getByRole("dialog", { name: "Canvas", exact: true }), round = page.getByRole("dialog", { name: "Round.canvas", exact: true });
+  const picker = page.getByRole("dialog", { name: "All boards", exact: true }), round = page.getByRole("dialog", { name: "Round.canvas", exact: true });
   await expect(picker.or(round)).toBeVisible();
   if (await picker.isVisible()) await picker.getByRole("button", { name: /^Round/ }).click();
   await expect.poll(async () => (await board("Round.canvas")).some(node => found(node, phrase))).toBe(true);

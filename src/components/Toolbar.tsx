@@ -13,7 +13,6 @@ import {
   Sun,
   History,
   BookOpenText,
-  Expand,
   FolderOpen,
   GraduationCap,
   LayoutDashboard,
@@ -30,7 +29,7 @@ import "./view-words.css";
 // A docked panel sits beside the page, so its button toggles it rather than opening a dialog.
 interface Panel { open: boolean; show(): void; reason?: string; docked?: boolean }
 // One word per view of the note: a press shows it, the next press takes it away.
-export type ViewId = "files" | "layers" | "study" | "draw" | "explode" | "canvas" | "reader" | "tutor" | "outline";
+export type ViewId = "files" | "layers" | "study" | "draw" | "board" | "reader" | "tutor" | "outline";
 export interface View { on: boolean; press(): void; reason?: string }
 // A press is applied at once, so the next one, however fast, reads the state it left.
 const viewWords: { id: ViewId; label: string; action?: string; hint?: string; testId: string; icon: typeof Layers }[] = [
@@ -38,8 +37,7 @@ const viewWords: { id: ViewId; label: string; action?: string; hint?: string; te
   { id: "layers", label: "Layers", action: "reading-layers", testId: "learning-mode-toggle", icon: Layers },
   { id: "study", label: "Study", action: "study-bar", testId: "study-toggle", icon: GraduationCap },
   { id: "draw", label: "Draw", action: "glass", testId: "draw-toggle", icon: PenTool },
-  { id: "explode", label: "Explode", hint: "X", testId: "explode-toggle", icon: Expand },
-  { id: "canvas", label: "Canvas", action: "canvas-boards", testId: "canvas-toggle", icon: LayoutDashboard },
+  { id: "board", label: "Board", hint: "X", testId: "board-toggle", icon: LayoutDashboard },
   { id: "reader", label: "Reader", action: "page-only", testId: "page-only-toggle", icon: BookOpenText },
   { id: "tutor", label: "Tutor", testId: "tutor-toggle", icon: Sparkles },
   { id: "outline", label: "Outline", testId: "outline-toggle", icon: ListTree },
@@ -104,8 +102,8 @@ export function Toolbar(props: Props) {
               aria-pressed={view.on} aria-disabled={!!view.reason || undefined} aria-description={view.reason}
               onClick={() => {
                 if (view.reason) return;
-                // Over a board, another view's button puts the board away and then shows that view; Canvas keeps its own press.
-                if (props.overBoard && !(id === "canvas" && view.on)) props.leaveBoard(() => { if (!view.on) view.press(); });
+                // Over a board, another view's button puts the board away and then shows that view; Board keeps its own press.
+                if (props.overBoard && !(id === "board" && view.on)) props.leaveBoard(() => { if (!view.on) view.press(); });
                 else flushSync(() => view.press());
               }}><Icon size={15} aria-hidden="true" /><span className="toolbar-label">{name}</span></button>;
           })}

@@ -3,7 +3,6 @@
   "Canvas": "Canvas",
   "Canvas: lay out cards and marks on a free board.": "Canvas: așază fișe și marcaje pe o planșă liberă.",
   "Canvas: lay out freely": "Canvas: așază liber",
-  "Canvas: open the free board used last in this folder": "Canvas: deschide ultima planșă liberă folosită în acest dosar",
   "Canvas…": "Canvas…",
   "Cards on the board: {{number}}": "Fișe pe planșă: {{number}}",
   "Cards sent from this note: {{number}}": "Fișe trimise din această notă: {{number}}",
@@ -17,5 +16,6 @@
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Deschide planșa: toată planșa acestei note, cu nota în mijloc (Ctrl+rotiță în afară)",
   "Sketch: Excalidraw drawings kept with this note": "Schiță: desene Excalidraw păstrate cu această notă",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "Planșa proprie a acestei note, ca strat: fișele trimise plutesc lângă cuvintele lor. Fără fișe încă: ochiul arată cum trimiți una și Deschide planșa.",
-  "Was: {{names}}": "Înainte: {{names}}"
+  "Was: {{names}}": "Înainte: {{names}}",
+  "Explode": "Desfășurare"
 }

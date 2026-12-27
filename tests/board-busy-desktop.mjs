@@ -1,5 +1,5 @@
 // A busy overlay never outlives its operation. In Learning mode the one wheel path to a dim, centred wait is the note board:
-// with the Board layer shown, a zoom-out stroke over the note (Ctrl+wheel down, also how a touchpad pinch arrives) spreads to
+// with the Board layer shown, a zoom-out stroke over the note (Ctrl+wheel down, also how a touchpad pinch arrives) opens
 // the full board, and the window stays covered until the host answers. A host that never answers used to leave that wait up
 // with no way out. Shift+wheel alone must not open it; once open, the wait closes on Esc, on a click outside, or by itself.
 import assert from "node:assert/strict";

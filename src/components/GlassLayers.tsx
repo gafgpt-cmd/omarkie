@@ -43,7 +43,7 @@ const autoHints: Record<GlassLayerId, string> = {
   ink: "Pen and highlighter strokes.",
   notes: "Sticky notes and stickers.",
   media: "Photos, clips and audio.",
-  cards: "Cards from the tutor, Fold and Explode.",
+  cards: "Cards from the tutor, Fold and Board.",
   comments: "Comment threads.",
 };
 

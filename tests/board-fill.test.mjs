@@ -1,0 +1,117 @@
+// The rules of filling a note's board, from the feature's own request: a fill only adds what is missing, no card moves,
+// and a part taken off never returns by itself. Every case up to the bound below runs on the real code.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { layoutExplode } from "../src/components/explode/explode-model.ts";
+import { explodeToCanvas } from "../src/components/explode/explode-canvas.ts";
+import { bringBack, takeOff } from "../shared/board-off.mjs";
+import { canvasEdges, canvasLimits, canvasNodes, emptyCanvas, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
+
+const NOTE = "ward.md", PARTS = 3, STEPS = 2;
+const texts = ["## Fluids", "Give furosemide in the morning.", "Weigh the patient every day."];
+const inserted = "Ask about the inhaler.";
+const byPlace = parts => new Map(parts.map((part, index) => [2 * index + 1, part]));
+const layoutOf = parts => layoutExplode(parts.map((part, index) => ({ line: 2 * index + 1, kind: part.source.startsWith("#") ? "heading" : "text", source: part.source })),
+  parts.flatMap((part, index) => part.mark ? [{ id: "sticky-1", line: 2 * index + 1, kind: "note", text: "Check potassium" }] : []), "kind");
+const box = ({ x, y, width, height }) => ({ x, y, width, height });
+const cross = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const change = (board, id, patch) => ({ ...board, nodes: canvasNodes(board).map(node => node.id === id ? { ...node, ...patch } : node) });
+
+function notes() {
+  const all = [];
+  const grow = list => {
+    if (list.length) all.push(list.map((source, index) => ({ source, mark: index === list.length - 1 })));
+    if (list.length < PARTS) for (const source of texts) grow([...list, source]);
+  };
+  grow([]);
+  return all;
+}
+
+// What a writer can do between two fills. `added` is how many cards the next fill owes them; `gone` holds the parts that
+// left the note, whose card waits on the board, or off it, for the same words to return.
+function actions({ parts, board, cards, off, gone }) {
+  const list = [], twins = part => parts.filter(other => other.source === part.source);
+  for (const part of parts) {
+    const card = cards.get(part), index = parts.indexOf(part), rest = parts.filter(other => other !== part);
+    // Which of two neighbours with the same words was removed cannot be told once one of them is off the board.
+    const clear = twins(part).length === 1 || !twins(part).some(twin => off.has(twin));
+    if (card && off.has(part) === false) {
+      list.push([`take off part ${index}`, () => ({ parts, board: takeOff(board, [card]), off: new Set([...off, part]), added: 0 })]);
+      list.push([`move part ${index}`, () => ({ parts, board: change(board, card, { x: 2000, y: -400 }), off, added: 0 })]);
+      list.push([`rewrite the card of part ${index}`, () => ({ parts, board: change(board, card, { text: "My own words." }), off, added: 0 })]);
+    }
+    {
+      const edited = { ...part, source: `${part.source} Twice.` };
+      const own = card && canvasNodes(board).find(node => node.id === card)?.text === "My own words.";
+      list.push([`edit part ${index}`, () => ({ parts: parts.map(other => other === part ? edited : other), board, off: new Set([...off].map(other => other === part ? edited : other)), added: own ? 1 : 0, gone: own ? [...gone, part] : gone })]);
+      if (clear && !part.mark) list.push([`remove part ${index}`, () => ({ parts: rest, board, off, added: 0, gone: [...gone, part] })]);
+    }
+  }
+  for (let index = 0; index <= parts.length; index++) for (const source of [inserted, texts[1]]) {
+    if (parts.some(part => part.source === source && off.has(part))) continue;
+    const back = gone.find(part => part.source === source), part = back ?? { source, mark: false };
+    list.push([`insert "${source}" at ${index}`, () => ({ parts: [...parts.slice(0, index), part, ...parts.slice(index)], board, off, added: back ? 0 : 1, gone: gone.filter(other => other !== back) })]);
+  }
+  const mark = cards.get("mark");
+  if (mark && !off.has("mark")) list.push(["take off the mark", () => ({ parts, board: takeOff(board, [mark]), off: new Set([...off, "mark"]), added: 0 })]);
+  if (off.size) list.push(["bring back", () => ({ parts, board: bringBack(board), off: new Set(), added: 0 })]);
+  return list;
+}
+
+function fill(state, trail, first = false) {
+  const { parts, off } = state, held = canvasNodes(state.board), layout = layoutOf(parts);
+  const { canvas, focusMap } = explodeToCanvas(layout, NOTE, state.board), now = new Map(canvasNodes(canvas).map(node => [node.id, node]));
+  const say = rule => `${rule}: ${JSON.stringify(parts.map(part => part.source))} after ${trail.join(", ") || "opening"}`;
+  // Saving and reading the file in between is part of filling it again.
+  const saved = parseCanvas(serializeCanvas(canvas)).canvas;
+  assert.equal(serializeCanvas(explodeToCanvas(layout, NOTE, saved).canvas), serializeCanvas(canvas), say("filling twice equals filling once"));
+  for (const node of held) {
+    assert.ok(now.has(node.id), say("no card is lost"));
+    assert.deepEqual(box(now.get(node.id)), box(node), say("no card moves"));
+    if (node.id === "mine" || node.text === "My own words.") assert.equal(now.get(node.id).text, node.text, say("a card's own words stay"));
+  }
+  for (const edge of canvasEdges(state.board)) assert.ok(canvasEdges(canvas).some(other => other.id === edge.id), say("no connection is lost"));
+  const fresh = canvasNodes(canvas).filter(node => !held.some(old => old.id === node.id));
+  if (!first) assert.equal(fresh.length, state.added, say("a part taken off stays off, and only what is missing is added"));
+  if (held.length) for (const node of fresh) assert.ok(!held.some(old => cross(node, old)), say("a new card covers no card"));
+  const cards = new Map(), places = byPlace(parts);
+  for (const [line, part] of places) {
+    const card = focusMap[`p:${line}`];
+    assert.equal(card !== undefined && now.has(card), !off.has(part), say(`part ${line} has a card unless it is off`));
+    if (card) cards.set(part, card);
+  }
+  const mark = focusMap["a:sticky-1"];
+  assert.equal(mark !== undefined, !off.has("mark"), say("the mark has a card unless it is off"));
+  if (mark) cards.set("mark", mark);
+  return { parts, board: saved, off, cards, gone: state.gone };
+}
+
+test("every fill of a note's board: filling twice equals once, no card moves or goes, a part taken off stays off", () => {
+  let cases = 0;
+  const walk = (state, trail) => {
+    if (trail.length === STEPS) return;
+    for (const [name, act] of actions(state)) { cases += 1; const next = [...trail, name]; walk(fill({ gone: state.gone, ...act() }, next), next); }
+  };
+  for (const parts of notes()) for (const mine of [false, true]) {
+    // A card made by hand sits exactly where the first new card would go.
+    const spot = canvasNodes(explodeToCanvas(layoutOf(parts), NOTE).canvas)[0];
+    const board = mine ? { ...emptyCanvas(), nodes: [{ id: "mine", type: "text", text: "Mine", ...box(spot) }] } : emptyCanvas();
+    walk(fill({ parts, board, off: new Set(), gone: [] }, [], true), []);
+  }
+  assert.ok(cases > 30_000, `only ${cases} cases ran`);
+});
+
+test("words that left the note and come back take their own card again, not a second one", () => {
+  // Found by the check above at three changes: one of two equal paragraphs removed, the other edited, the words written again.
+  const [, dose] = texts, edited = `${dose} Twice.`;
+  let board;
+  for (const parts of [[dose, dose], [dose], [edited], [dose, edited]]) board = explodeToCanvas(layoutOf(parts.map(source => ({ source }))), NOTE, board).canvas;
+  assert.deepEqual(canvasNodes(board).map(node => node.text).sort(), [dose, edited]);
+});
+
+test("a board with no room left refuses the fill and keeps every card it had", () => {
+  const nodes = Array.from({ length: canvasLimits.nodes }, (_, index) => ({ id: `n${index}`, type: "text", text: "Mine", x: (index % 60) * 300, y: Math.floor(index / 60) * 200, width: 240, height: 120 }));
+  const board = { ...emptyCanvas(), nodes }, before = serializeCanvas(board);
+  assert.throws(() => explodeToCanvas(layoutOf([{ source: texts[1], mark: false }]), NOTE, board), { code: "CANVAS_TOO_LARGE" });
+  assert.equal(serializeCanvas(board), before);
+});

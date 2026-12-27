@@ -1,5 +1,5 @@
 {
-  "A board of cards beside the note; each card links back to its words.": "O tablă de carduri lângă notă; fiecare card trimite înapoi la cuvintele sale.",
+  "The note's own board opens filled with its parts, highlights and ink. A part you take off stays off until Bring back; the note never changes.": "Tabla notei se deschide completată cu părțile, evidențierile și cerneala ei. O parte scoasă nu revine până nu o aduci înapoi; nota nu se schimbă niciodată.",
   "A free board of notes, cards and links saved as a JSON Canvas file in the folder.": "O tablă liberă de note, carduri și legături, salvată ca fișier JSON Canvas în dosar.",
   "AI does": "Face AI-ul",
   "An AI card needs a connected agent; the others work alone.": "Un card AI are nevoie de un agent conectat; celelalte merg singure.",
@@ -34,7 +34,6 @@
   "Needs a saved note in a folder.": "Are nevoie de o notă salvată într-un dosar.",
   "Needs a text selection.": "Are nevoie de o selecție de text.",
   "Needs a voice memo or lecture on the note.": "Are nevoie de o notă vocală sau un curs pe notă.",
-  "Needs cards sent to the board.": "Are nevoie de carduri trimise pe tablă.",
   "Needs Glass on.": "Are nevoie de Glass pornit.",
   "Needs headings or text in the note.": "Are nevoie de titluri sau text în notă.",
   "Needs marked phrases (highlights).": "Are nevoie de fraze marcate (evidențieri).",

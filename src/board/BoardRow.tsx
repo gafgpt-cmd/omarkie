@@ -1,11 +1,11 @@
-import { Ellipsis, Eye, EyeOff, Maximize2 } from "lucide-react";
+import { Ellipsis, Eye, EyeOff, LayoutDashboard } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { glassScope, soloGlassLayer, useGlassLayerSnapshot } from "../glass/layers";
 import { boardChangedEvent, boardSolo, noteBoardCards, setBoardLayer, useBoardLayer } from "./note-board";
 
 // The Note board layer sits on top of the stack: eye shows the board's cards beside the text they came
-// from, opacity fades them, Spread opens the whole board with the note in the middle.
+// from, opacity fades them, Open shows the whole board.
 export default function BoardRow({ note, vault, shortcut, onSpread }: { note: string; vault: string | null; shortcut?: number; onSpread?(): void }) {
   const layer = useBoardLayer(vault, note);
   const scope = glassScope(vault, note);
@@ -43,8 +43,8 @@ export default function BoardRow({ note, vault, shortcut, onSpread }: { note: st
     <span className="glass-layer-name">{name}</span>
     <small aria-hidden="true" data-board-count={cards} title={t("Cards sent from this note: {{number}}", { number: cards })}>{cards}</small>
     {onSpread && <button type="button" className="glass-layer-spread" data-board-spread onClick={onSpread}
-      aria-label={t("Spread board")} title={t("Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)")}>
-      <Maximize2 size={13} aria-hidden="true" />
+      aria-label={t("Open the filled board")} title={`${t("Open the filled board")} (Ctrl+wheel)`}>
+      <LayoutDashboard size={13} aria-hidden="true" />
     </button>}
     <button type="button" className="glass-layer-more" data-layer-more="board" aria-expanded={open} aria-label={t("More for {{layer}}", { layer: name })} title={t("Opacity")}
       onClick={() => setOpen(value => !value)}><Ellipsis size={14} aria-hidden="true" /></button>

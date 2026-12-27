@@ -352,7 +352,7 @@ try {
   await expect(view(page)).toBeFocused();
 
   // D turns the dial and lands in the bar; the bar + layer controls keep their own Tab ring; Esc returns to the canvas.
-  const dial = page.locator("[data-explode-side]"), whole = page.locator(".explode-bar").getByRole("button", { name: t("Whole note") });
+  const dial = page.locator("[data-explode-side]");
   const close = page.locator(".explode-bar").getByRole("button", { name: t("Back to the page") });
   const layers = page.locator(".explode-layers button");
   const layerCount = await layers.count();
@@ -365,7 +365,7 @@ try {
   await page.keyboard.press("Enter");
   await expect(view(page)).toHaveAttribute("data-side-mode", "kind");
   await page.keyboard.press("Tab");
-  await expect(page.locator("[data-explode-board]")).toBeFocused();
+  await expect(page.locator("[data-all-boards]")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
   const helps = page.locator(".explode-bar [data-help]");
@@ -378,7 +378,7 @@ try {
     await expect(layers.nth(i)).toBeFocused();
   }
   await page.keyboard.press("Tab");
-  await expect(whole).toBeFocused();
+  await expect(page.locator("[data-board-mode=read]")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(lastControl).toBeFocused();
   const held = await view(page).getAttribute("data-focus");
@@ -402,14 +402,14 @@ try {
   }, lines[PITFALLS - 1].slice(0, 30))).toBe(true);
 
   // Esc closes it too when focus is not in the view, as after a click in a sidebar.
-  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=board]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press("Escape");
   await expect(view(page)).toHaveCount(0);
 
   // A double click on a part goes to it on the page.
-  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=board]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
   await view(page).press("Home");
   await landed(page);
@@ -426,7 +426,7 @@ try {
 
   // Reduced motion: the camera jumps straight to each frame.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=board]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
   const opened = await view(page).getAttribute("data-focus");
   await page.keyboard.press("ArrowRight");
@@ -439,9 +439,9 @@ try {
   await expect(view(page)).toHaveCount(0);
 
   // The free board holds the card's words and the drawing, never a kind's name.
-  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=board]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
-  await page.locator("[data-explode-board]").click();
+  await page.locator("[data-board-mode=arrange]").click();
   const cards = () => readFile(path.join(folder, "ward.canvas"), "utf8").then(text => JSON.parse(text).nodes).catch(() => []);
   await expect.poll(async () => (await cards()).some(card => card.type === "file" && /\.svg$/.test(card.file))).toBe(true);
   const written = (await cards()).map(card => card.text);
@@ -456,7 +456,7 @@ try {
     shell.openExternal = async url => { globalThis.explodeOpened.push(url); };
   });
   const followed = () => app.evaluate(() => globalThis.explodeOpened);
-  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=board]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
   const home = async () => { await view(page).focus(); await page.keyboard.press("Home"); await landed(page); };
   await home();
@@ -489,7 +489,7 @@ try {
   // An empty note says so.
   await page.keyboard.press("Control+n");
   await expect(rich(page)).toContainText("Untitled");
-  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=board]").filter({ visible: true }).first().click();
   await expect(view(page)).toContainText(t("Nothing to explode yet"));
   assert.deepEqual(errors, []);
 } finally { await closeElectron(app); }

@@ -1,3 +1,17 @@
 {
-  "Open free board": "Abrir tablero libre"
+  "Arrange_board": "Organizar",
+  "Read_board": "Leer",
+  "Board view": "Vista del tablero",
+  "Back on the board.": "De vuelta en el tablero.",
+  "Bring back {{count}}_one": "Recuperar {{count}}",
+  "Bring back {{count}}_many": "Recuperar {{count}}",
+  "Bring back {{count}}_other": "Recuperar {{count}}",
+  "New empty board": "Tablero vacío nuevo",
+  "Off the board, and it stays off. The note is unchanged.": "Fuera del tablero, y no volverá solo. La nota no cambia.",
+  "Open the filled board": "Abrir el tablero lleno",
+  "Open this on the note's board": "Abrir esto en el tablero de la nota",
+  "Return every part taken off this board to its place": "Devuelve a su sitio cada parte quitada de este tablero",
+  "Take off": "Quitar",
+  "This board opened as it was saved. The note could not be read in time to fill it.": "Este tablero se abrió tal como se guardó. La nota no se pudo leer a tiempo para llenarlo.",
+  "This note's board": "Tablero de esta nota"
 }

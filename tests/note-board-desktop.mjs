@@ -90,7 +90,8 @@ try {
   await ghost.locator("[data-board-open]").click();
   const shell = page.locator(".canvas-shell");
   await expect(shell).toBeVisible();
-  await expect(shell).toContainText("Note board: empty");
+  await expect(shell).toContainText("empty.canvas");
+  await expect(shell.locator(".react-flow__node")).not.toHaveCount(0);
   await expect.poll(boards).toEqual(["vault/cards.canvas", "vault/empty.canvas", "vault/free.canvas"]);
   await page.keyboard.press("Escape");
   await expect(shell).toBeHidden();

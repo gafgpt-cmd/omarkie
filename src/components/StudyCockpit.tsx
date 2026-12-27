@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BookOpen, NotebookTabs, X } from "lucide-react";
+import { BookOpen, LayoutDashboard, NotebookTabs, X } from "lucide-react";
 import { MISS_STORE, READ_STORE, readKeys, readMisses, type PersonalQuote } from "../../shared/fold-personal.mjs";
 import { noteMasteryMap, selectMasteryNote, type MasteryCardSample, type RetentionSummary } from "../../shared/mastery-map.mjs";
 import { studyMemory, type StudySection } from "../../shared/study-sections.mjs";
@@ -75,8 +75,8 @@ function Lane<T>({ id, icon, title, empty, rows, action, row }: {
 
 // `note` is the note on screen: its unread sections lead the list.
 // The plan docks beside the page: an item moves the page to its place and the plan stays open; Esc or × closes it.
-export default function StudyCockpit({ vault, note: current, close, openSource, go }: {
-  vault: string; note?: string | null; close(): void; openSource(target: CockpitTarget): Promise<void>; go?(place: StudyPlace): void;
+export default function StudyCockpit({ vault, note: current, close, openSource, openBoard, go }: {
+  vault: string; note?: string | null; close(): void; openSource(target: CockpitTarget): Promise<void>; openBoard?(target: CockpitTarget): Promise<void>; go?(place: StudyPlace): void;
 }) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [onNote, setOnNote] = useState<NoteCounts>();
@@ -179,9 +179,9 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
   // A step or pill with cards due starts the inline review; focus comes back to the button that started it.
   function startHere() { const at = document.activeElement; if (at instanceof HTMLButtonElement) start(at); }
 
-  async function jump(target: CockpitTarget, key: string, place: string) {
+  async function jump(target: CockpitTarget, key: string, place: string, open = openSource) {
     setJumping(true); setJumpError("");
-    try { await openSource(target); setShown({ key, place, note: target.note }); }
+    try { await open(target); setShown({ key, place, note: target.note }); }
     catch (failure) { setJumpError((failure as Error).message); }
     finally { setJumping(false); }
   }
@@ -287,9 +287,9 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
               </div>}
               row={card => <li key={card.id}><button type="button" onClick={event => start(event.currentTarget, card.id)}><strong>{card.front}</strong><small>{card.note}</small></button></li>} />
             <Lane id="weak" icon={<Bolt />} title={t("Weak spots")} empty={t("No weak spots yet.")} rows={snapshot.weak}
-              row={spot => <li key={JSON.stringify([spot.kind, spot.note, spot.id])}><button type="button" disabled={jumping} title={t("Go to where this comes from in the note")}
-                aria-current={here(JSON.stringify([spot.kind, spot.note, spot.id]))} onClick={() => void jump(spot, JSON.stringify([spot.kind, spot.note, spot.id]), spot.front)}>
-                <strong>{spot.front}</strong><small>{spot.note}</small><small className="cockpit-weight">{spot.kind === "card" ? t("Forgot {{count}} times in review", { count: spot.weight }) : t("Missed {{count}} times in the quiz", { count: spot.weight })}</small>
+              row={spot => <li key={JSON.stringify([spot.kind, spot.note, spot.id])}><button type="button" disabled={jumping} title={t(openBoard ? "Open this on the note's board" : "Go to where this comes from in the note")}
+                aria-current={here(JSON.stringify([spot.kind, spot.note, spot.id]))} onClick={() => void jump(spot, JSON.stringify([spot.kind, spot.note, spot.id]), spot.front, openBoard)}>
+                {openBoard && <LayoutDashboard className="cockpit-board-icon" size={14} aria-hidden="true" />}<strong>{spot.front}</strong><small>{spot.note}</small><small className="cockpit-weight">{spot.kind === "card" ? t("Forgot {{count}} times in review", { count: spot.weight }) : t("Missed {{count}} times in the quiz", { count: spot.weight })}</small>
               </button></li>} />
             <Lane id="unread" icon={<BookOpen size={16} aria-hidden="true" />} title={t("Unread sections")} empty={t("No unread sections.")} rows={[...snapshot.unread.filter(row => row.note === current), ...snapshot.unread.filter(row => row.note !== current)]}
               row={({ note, section }) => <li key={JSON.stringify([note, section.key])}><button type="button" disabled={jumping} title={t("Go to this section in the note")}

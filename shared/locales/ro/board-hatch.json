@@ -1,3 +1,17 @@
 {
-  "Open free board": "Deschide tabla liberă"
+  "Arrange_board": "Aranjează",
+  "Read_board": "Citește",
+  "Board view": "Vedere tablă",
+  "Back on the board.": "Înapoi pe tablă.",
+  "Bring back {{count}}_one": "Adu înapoi {{count}}",
+  "Bring back {{count}}_few": "Adu înapoi {{count}}",
+  "Bring back {{count}}_other": "Adu înapoi {{count}}",
+  "New empty board": "Tablă goală nouă",
+  "Off the board, and it stays off. The note is unchanged.": "Scos de pe tablă și nu revine singur. Nota rămâne neschimbată.",
+  "Open the filled board": "Deschide tabla completată",
+  "Open this on the note's board": "Deschide pe tabla notei",
+  "Return every part taken off this board to its place": "Pune la loc fiecare parte scoasă de pe această tablă",
+  "Take off": "Scoate",
+  "This board opened as it was saved. The note could not be read in time to fill it.": "Tabla s-a deschis așa cum a fost salvată. Nota nu a putut fi citită la timp pentru a o completa.",
+  "This note's board": "Tabla acestei note"
 }

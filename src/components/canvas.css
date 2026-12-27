@@ -61,6 +61,8 @@ input.canvas-editor{flex:0 0 auto;padding:2px 6px}
 .canvas-preview-actions .canvas-primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .canvas-picker li button{display:flex;flex-direction:column;gap:2px}
 .canvas-picker li button span{font-size:12px;color:var(--muted)}
+.canvas-new{display:inline-flex;align-items:center;gap:6px;padding:4px 6px;border:0;border-radius:5px;background:none;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer}
+.canvas-new:hover,.canvas-new:focus-visible{background:var(--selected);color:var(--ink)}
 .canvas-picker form{display:flex;flex-direction:column;gap:8px}
 .canvas-picker input{font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:5px;background:var(--paper);color:var(--ink)}
 .canvas-flow .react-flow__minimap{border:1px solid var(--border);border-radius:6px}
