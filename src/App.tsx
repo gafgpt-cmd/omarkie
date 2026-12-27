@@ -773,6 +773,38 @@ export default function App() {
     setShowFiles(sidebar);
     learningActor.send({ type: "ENABLE" });
   }
+  // Study's file loads on first use, for as long as a busy computer needs: the last key pressed for it waits here until it listens.
+  const studyListening = useRef(false), studyKey = useRef<string | null>(null);
+  const scratchpadTurnedStudyOn = useRef(false);
+  function sendStudyKey(action: string) {
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent(action === "scratchpad" ? "omarkie:scratchpad" : "omarkie:workspace", { detail: action })));
+  }
+  function pressStudyKey(action: string) {
+    const wasOn = learningNow();
+    if (!wasOn) { if (/^workspace-[4-9]$/.test(action)) toggleReading(); else borrowReading(); }
+    else if (focus) setFocus(false);
+    if (!learningNow()) return;
+    // The scratchpad hands the mode back as it was; a workspace stays in Learning mode.
+    scratchpadTurnedStudyOn.current = action === "scratchpad" && (!wasOn || scratchpadTurnedStudyOn.current);
+    if (studyListening.current) sendStudyKey(action); else studyKey.current = action;
+  }
+  function studyListens() {
+    studyListening.current = true;
+    if (studyKey.current) sendStudyKey(studyKey.current);
+    studyKey.current = null;
+    return () => { studyListening.current = false; };
+  }
+  // Study closed, or hidden by Focus mode, before it could listen: its key must not act the next time Study opens.
+  useEffect(() => { if (!readingVisible) { studyKey.current = null; scratchpadTurnedStudyOn.current = false; } }, [readingVisible]);
+  const scratchpadClosed = useEffectEvent(() => {
+    if (scratchpadTurnedStudyOn.current && learningNow()) learningActor.send({ type: "DISABLE" });
+    scratchpadTurnedStudyOn.current = false;
+  });
+  useEffect(() => {
+    const closed = () => scratchpadClosed();
+    window.addEventListener("omarkie:scratchpad-closed", closed);
+    return () => window.removeEventListener("omarkie:scratchpad-closed", closed);
+  }, []);
   function pressLayers() {
     if (!readingSupported || editor()?.composing()) return;
     if (!layersVisible || !learningNow()) {
@@ -1470,16 +1502,9 @@ export default function App() {
     else if (action === "glass-flatten") pressFlatten();
     else if (action === "fold") { leavePageOnly(); if (!pageOnly || !foldVisible) toggleFold(); }
     else if (action === "glass") pressDraw();
-    else if (action === "workspace-1" && !learningNow()) commands.current({ action: "page-only" });
-    else if ((action === "scratchpad" || action.startsWith("workspace-")) && active) {
-      // Both live in Learning mode: turn it on first, then hand the key over once the rail has mounted.
-      const wasOn = learningNow();
-      if (!wasOn) { if (/^workspace-[4-9]$/.test(action)) toggleReading(); else borrowReading(); }
-      // The scratchpad hands the mode back as it was; a workspace stays in Learning mode.
-      if (!wasOn && action === "scratchpad") window.addEventListener("omarkie:scratchpad-closed", () => { if (learningNow()) learningActor.send({ type: "DISABLE" }); }, { once: true });
-      const name = action === "scratchpad" ? "omarkie:scratchpad" : "omarkie:workspace";
-      window.setTimeout(() => window.dispatchEvent(new CustomEvent(name, { detail: action })), wasOn ? 0 : 400);
-    }
+    // Reader needs nothing from Study, so it never waits for it to load.
+    else if (action === "workspace-1" && (!learningNow() || !studyListening.current)) { studyKey.current = null; commands.current({ action: "page-only" }); }
+    else if ((action === "scratchpad" || action.startsWith("workspace-")) && active) pressStudyKey(action);
     else if (action === "layer-next" || action === "layer-previous") { if (!stepLayer(action, readingVisible)) session.setMessage(t("Glass is off. Press G to show glass, then its layers.")); }
     else if (action === "pane-next" || action === "pane-previous") stepPane(action === "pane-next" ? 1 : -1);
     else if (action === "side-tile") swapSideTile();
@@ -1881,7 +1906,7 @@ export default function App() {
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}
-              ready={!!activeEditorReady} rendered={activeEditorReady === "rich"} sheetsRoot={sheetsRoot}
+              ready={!!activeEditorReady} rendered={activeEditorReady === "rich"} sheetsRoot={sheetsRoot} onListening={studyListens}
               canWrite={!readOnly && !active.conflict && !session.fileOperationBusy}
               tutor={tutorKey ? { open: tutorOpen, root: shell.current, preferences, show: openTutor, close: closeTutor,
                 configure: () => setDialog("preferences") } : undefined}

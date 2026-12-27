@@ -149,12 +149,12 @@ function measureStudyBar(bar: HTMLDivElement | null) {
   return () => { observer.disconnect(); area.style.removeProperty("--study-bar-height"); };
 }
 
-export default function LearningMode({ id, draftKey, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, tutorRequest, recallTutor, followReference }: {
+export default function LearningMode({ id, draftKey, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, onListening, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, tutorRequest, recallTutor, followReference }: {
   id: string; draftKey: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   followReference(url: string): void;
-  layersOpen: boolean; studyBar: { open: boolean; set(open: boolean): void }; explodeSoon: boolean; onExplode(open: boolean): void; flattenSoon: boolean; onFlatten(open: boolean): void;
+  layersOpen: boolean; studyBar: { open: boolean; set(open: boolean): void }; explodeSoon: boolean; onExplode(open: boolean): void; flattenSoon: boolean; onFlatten(open: boolean): void; onListening(): () => void;
   askPayload?(source: string): void;
   cleanVisible: boolean; pageOnly: { on: boolean; enter(): void; leave(): void }; cardsKind?: "cards" | "study"; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: (number | string)[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardRequest?: { note: string; magnet: string; at: number }; remoteMedia?: boolean;
@@ -262,7 +262,8 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   }, [context]);
   // The read in flight, for a reader that must not work from the state before the reader's own last write.
   const studyRead = useRef<Promise<ReadingResults["study"] | undefined>>(undefined);
-  const [readRevision, setReadRevision] = useState(revision);
+  // No revision has been read until the first read returns, however soon a key asks for the sheets.
+  const [readRevision, setReadRevision] = useState(-1);
   const readBack = useRef<(() => void)[]>([]);
   useEffect(() => {
     studyRead.current = undefined;
@@ -1390,7 +1391,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
   }
   const startSavingWorkspace = () => setSavingWorkspace({ name: "", slot: workspaceSlots.find(slot => !workspaces[slot]) ?? workspaceSlots[0] });
   const waitingWorkspace = useRef<string | null>(null);
-  const sheetsMoving = busy || saved && ready && readRevision !== revision;
+  const sheetsMoving = busy || saved && (!ready || readRevision !== revision);
   useEffect(() => { if (!sheetsMoving) for (const done of readBack.current.splice(0)) done(); }, [sheetsMoving]);
   const onWorkspace = useEffectEvent((action: string) => {
     if (action === "workspace-save") {
@@ -1415,6 +1416,9 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     return () => window.removeEventListener("omarkie:workspace", listen);
   }, []);
   useEffect(() => { if (!sheetsMoving && waitingWorkspace.current) onWorkspace(waitingWorkspace.current); }, [sheetsMoving]);
+  // After every effect that listens for the app's keys, the Scratchpad's among them: the app sends a key that waited as soon as it hears this.
+  const listening = useEffectEvent(() => onListening());
+  useEffect(() => listening(), []);
   const workspaceDialog = savingWorkspace && <Dialog title={t("Save workspace")} close={() => setSavingWorkspace(null)}>
     <form className="workspace-save" data-workspace-form onSubmit={event => {
       event.preventDefault();
