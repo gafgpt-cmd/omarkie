@@ -6,7 +6,7 @@ import { smartPunctuationRule } from "./smartPunctuation.ts";
 export interface DocumentHeading { line: number; level: number; text: string; id: string }
 export interface FootnoteDefinition { id: string; text: string; line: number }
 interface SyntaxEnvironment {
-  fragment?: boolean; lineOffset?: number; headings?: DocumentHeading[];
+  fragment?: boolean; lineOffset?: number; cautious?: boolean; headingsOnly?: boolean; unread?: boolean; headings?: DocumentHeading[];
   footnoteDefinitions?: Record<string, FootnoteDefinition>; footnoteNumbers?: Record<string, number>;
 }
 const ALERT_ICONS: Record<string, string> = {

@@ -1,6 +1,7 @@
 // Hostile Markdown never freezes the window: each large pathological input opens like a person would
 // (file argument), the window keeps answering while it loads, and a keystroke lands within 2 s.
 // Notes that would freeze a view open as plain source with a notice; the person can still ask for the rich view.
+// A busy computer then opens a harmless large note in the view a quiet one gives it, and a hostile note just as responsively.
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
@@ -24,18 +25,49 @@ const notes = {
   "guarded but renderable": `${wordy} ${"*".repeat(400)}deep${"*".repeat(400)}\n`,
   "ordinary long paragraph": `# Long\n\n${wordy}\n`,
 };
+const paragraph = length => Array.from({ length }, (_, index) => `word${index}`).join(" ");
+const busyNotes = {
+  // The window itself once read this one, in the rich view's model and again on every keystroke.
+  "repeated embeds": "![[](".repeat(50_000),
+  // No paragraph here is large enough to be refused alone.
+  "many hostile paragraphs": `${"![> ".repeat(1_975)}\n\n`.repeat(120),
+  "large harmless paragraph": `# Study notes\n\n${paragraph(7_000)}\n`,
+  // Over the rich view's size limit: source on every computer, without the freeze notice.
+  "oversized harmless paragraph": `# Study notes\n\n${paragraph(38_000)}\n`,
+};
+const all = { ...notes, ...busyNotes };
 const only = process.env.OMARKIE_GUARD_INPUTS?.split(",");
 
-const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: path.join(directory, "profile"), OMARKIE_LANGUAGE: "en" });
-delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
-const app = await electron.launch({ args: [root, ...headlessArguments], env }), page = await app.firstWindow(), errors = [];
-page.on("pageerror", error => errors.push(error.message));
-await fullSize(app, page);
+let app, page, errors;
+async function launch(profile) {
+  const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: path.join(directory, profile), OMARKIE_LANGUAGE: "en" });
+  delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
+  app = await electron.launch({ args: [root, ...headlessArguments], env }); page = await app.firstWindow(); errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await fullSize(app, page);
+}
+await launch("profile");
+
+// The window runs four times slower, and the worker that judges large notes sees every read take a hundred times as long.
+// The page's script policy lets no worker import a blob, so the clock goes into the worker's own source.
+async function slowDown() {
+  await page.evaluate(() => {
+    const Real = window.Blob;
+    window.Blob = class extends Real {
+      constructor(parts = [], options) {
+        const worker = parts.some(part => typeof part === "string" && part.includes("revokeObjectURL"));
+        if (worker) window.slowedJudge = true;
+        super(worker ? ["{ const now = performance.now.bind(performance); performance.now = () => now() * 100; }", ...parts] : parts, options);
+      }
+    };
+  });
+  await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
+}
 
 // Opened from the file manager while the app runs: the desktop shell hands the path to the open window.
 async function open(name) {
-  const file = path.join(directory, `${Object.keys(notes).indexOf(name)}-${name.replace(/\W+/g, "-")}.md`);
-  await writeFile(file, notes[name]);
+  const file = path.join(directory, `${Object.keys(all).indexOf(name)}-${name.replace(/\W+/g, "-")}.md`);
+  await writeFile(file, all[name]);
   const before = await page.locator(".document-editor").count();
   await app.evaluate(({ app }, argv) => app.emit("second-instance", {}, argv, process.cwd()), [process.execPath, root, file]);
   return before;
@@ -134,6 +166,19 @@ try {
     console.log(JSON.stringify({ name: "reloaded from disk", typed }));
     assert.ok(typed < latencyMs, `reloaded from disk: keystroke took ${typed} ms`);
     assert.deepEqual(errors.slice(failures), [], "reloaded from disk: renderer errors");
+  }
+  const busy = Object.keys(busyNotes).filter(name => !only || only.includes(name));
+  if (busy.length) { await app.close(); await launch("busy-profile"); await slowDown(); }
+  for (const name of busy) {
+    const stall = await longestStall(await open(name)), typed = await typingLatency();
+    const banner = page.locator(`${editor} .markdown-guard-banner`), guarded = await banner.isVisible(), rich = await page.locator(`${editor} .rich-scroller`).isVisible();
+    results[name] = { guarded, stall, typed };
+    console.log(JSON.stringify({ name: `busy computer: ${name}`, guarded, rich, stall, typed }));
+    assert.deepEqual({ guarded, rich }, { guarded: ["repeated embeds", "many hostile paragraphs"].includes(name), rich: name === "large harmless paragraph" }, `busy computer: ${name}: the view a quiet computer gives`);
+    assert.ok(stall < latencyMs, `busy computer: ${name}: window stalled ${stall} ms while opening`);
+    assert.ok(typed < latencyMs, `busy computer: ${name}: keystroke took ${typed} ms`);
+    assert.deepEqual(errors, [], `busy computer: ${name}: renderer errors`);
+    assert.equal(await page.evaluate(() => window.slowedJudge), true, "the slow clock reached the worker that judges large notes");
   }
 } catch (error) {
   await page.screenshot({ path: path.join(directory, "failure.png") });

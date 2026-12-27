@@ -150,13 +150,20 @@ export class MarkdownDocument {
     return (redo ? this.redoStack : this.undoStack).at(-1)?.kind === "reading-command";
   }
   lineEnding: string;
-  constructor(source: string, lineEnding = "\n") {
+  // On while the text is not known to be safe: inline text that would hold the window stays unread (a heading shows it raw).
+  cautious: boolean;
+  constructor(source: string, lineEnding = "\n", cautious = false) {
+    this.cautious = cautious;
     this.lineEnding = lineEnding;
     this.original = source;
     if (nonDefaultEndings(source, lineEnding)) this.rawSource = source;
     this.text = source.replace(/\r\n?/g, "\n");
     this.selection = { anchor: this.text.length, head: this.text.length };
     this.parse();
+  }
+  trust() {
+    this.cautious = false;
+    if (this.environment.unread) this.parse();
   }
   // The block tree always covers the text exactly (tests/model-fastpath asserts it).
   serialize() {
@@ -187,8 +194,10 @@ export class MarkdownDocument {
     const offsets = [0];
     for (let at = this.text.indexOf("\n"); at >= 0; at = this.text.indexOf("\n", at + 1)) offsets.push(at + 1);
     this.lines = offsets.length;
-    this.environment = {};
+    this.environment = { cautious: this.cautious };
     const blocks = parseBlocks(this.text, this.environment), ids = assignIds(old, blocks);
+    // The rich view renders each block with this environment, and what it shows must be read in full.
+    delete this.environment.cautious;
     this.nodes = blocks.map((block, index) => ({
       id: ids[index],
       from: offsets[block.fromLine - 1],
@@ -355,8 +364,9 @@ export class MarkdownDocument {
     if (openFrontMatter.test(this.text) && old[0].kind !== "frontmatter" && frontMatterCloser.test(source)) return false;
     // An indented first line may continue the previous list item; the windowed parse decides.
     if (/^[ \t]/.test(source) || /^[ \t]/.test(node.source)) return false;
-    const blocks = parseBlocks(source, {});
+    const environment: { cautious: boolean; unread?: boolean } = { cautious: this.cautious }, blocks = parseBlocks(source, environment);
     if (blocks.length !== 1 || blocks[0].kind !== "paragraph_open" || blocks[0].source !== source) return false;
+    if (environment.unread) this.environment.unread = true;
     node.to += delta;
     node.source = source;
     for (let at = index + 1; at < old.length; at++) { const item = old[at]; item.from += delta; item.to += delta; }
@@ -395,7 +405,7 @@ export class MarkdownDocument {
     if (global.test(oldSlice) || global.test(newSlice) || displayMath.test(oldSlice) || displayMath.test(newSlice)) return false;
     if (/^\uFEFF?---/.test(oldSlice) || /^\uFEFF?---/.test(newSlice) || (openFrontMatter.test(this.text) && old[0].kind !== "frontmatter" && frontMatterCloser.test(newSlice))) return false;
     const lineBase = s === 0 ? 1 : old[s].line, oldLastLine = lineBase + newlines(oldSlice) - (oldSlice.endsWith("\n") ? 1 : 0);
-    const environment: { headings?: DocumentHeading[] } = {};
+    const environment: { headings?: DocumentHeading[]; cautious: boolean; unread?: boolean } = { cautious: this.cautious };
     const blocks = parseBlocks(newSlice, environment);
     const offsets = [0];
     for (let at = newSlice.indexOf("\n"); at >= 0; at = newSlice.indexOf("\n", at + 1)) offsets.push(at + 1);
@@ -418,6 +428,7 @@ export class MarkdownDocument {
     const rest = old.slice(e + 1);
     for (const node of rest) { node.from += delta; node.to += delta; node.line += lineDelta; }
     this.lines += lineDelta;
+    if (environment.unread) this.environment.unread = true;
     this.nodes = [...old.slice(0, s), ...mapped.map((block, index) => ({ id: ids[index], ...block })), ...rest];
     this.finish(trailing?.id);
     if (this.environment.headings) {

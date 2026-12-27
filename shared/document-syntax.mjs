@@ -1,5 +1,9 @@
 import { wikiSyntax, headingText, headingSlug } from "./wiki-syntax.mjs";
 import { inlineDestination } from "./link-destination.mjs";
+// Reading the inline text of a paragraph can take time in the square of its length. Up to this length both parsers stay
+// under a tenth of a second whatever it holds; headings, which the outline reads even in a hostile note, get less.
+export const guardBlockSize = 8_000;
+const guardHeadingSize = 1_000;
 export function imageAttributes(source) {
   const match = /^\{([^{}\n]*)\}/.exec(source);
   if (!match) return null;
@@ -134,6 +138,21 @@ export function configureDocumentSyntax(md) {
     }
     state.env.footnoteDefinitions = definitions;
     if (!env.fragment) state.env.footnoteNumbers = {};
+  });
+  // env.cautious: the text may be hostile, so inline text that would hold the window stays one plain run and
+  // env.unread is set. The clock only ends the reading here; it never says whether the text is safe to show.
+  md.core.ruler.at("inline", state => {
+    const { env, tokens } = state, started = env.cautious ? performance.now() : 0;
+    let read = 0;
+    for (const [index, token] of tokens.entries()) {
+      if (token.type !== "inline") continue;
+      const heading = tokens[index - 1]?.type === "heading_open", size = token.content.length;
+      // Half a second, and several times what ordinary text of the length read so far needs.
+      if (env.cautious && (heading ? size > guardHeadingSize : env.headingsOnly || size > guardBlockSize || performance.now() - started > 500 + read / 3_000)) {
+        const text = new state.Token("text", "", 0); text.content = token.content;
+        token.children = [text]; token.content = ""; env.unread = true;
+      } else { read += size; state.md.inline.parse(token.content, state.md, env, token.children); }
+    }
   });
   md.core.ruler.after("inline", "footnote_numbers", state => {
     const env = state.env, numbers = env.footnoteNumbers || {};

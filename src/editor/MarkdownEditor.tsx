@@ -30,9 +30,10 @@ import { didStep, redidStep, undidStep } from "../app-history";
 import type { Heading } from "./markdown.ts";
 import { localImageSources, numberedBlocks, rememberImageSizes, speechText } from "./markdown.ts";
 import { ttsTextLimit } from "../../shared/tts.mjs";
-import { guardBlockSize, probeMarkdown } from "./markdownGuard.ts";
-// Blocks the guard must probe; null when the text is past the rich limit and is never highlighted.
-const guardBlocks = (doc: MarkdownDocument) => doc.text.length > richTextLimit ? null : doc.nodes.filter(node => node.source.length > guardBlockSize).map(node => node.source);
+import { guardBlockSize } from "../../shared/document-syntax.mjs";
+import { probeMarkdown } from "./markdownGuard.ts";
+// What the guard must judge: the whole note once any of it was left unread. Null when the text is past the rich limit and is never highlighted.
+const guardBlocks = (doc: MarkdownDocument) => doc.text.length > richTextLimit ? null : doc.environment.unread || doc.nodes.some(node => node.source.length > guardBlockSize) ? doc.nodes.map(node => node.source) : [];
 export interface ReadingContext {
   nodes: readonly DocumentNode[];
   headings: readonly Heading[];
@@ -221,6 +222,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     function setGuard(on: boolean) {
       guard.current = on;
       setGuarded(on);
+      if (!on) model.current?.trust();
       source.current?.dispatch({ effects: sourceHighlight.current!.reconfigure(highlighting()) });
     }
     function tryRichView() {
@@ -756,6 +758,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       model.current = new MarkdownDocument(
         original.content,
         original.lineEnding || "\n",
+        true,
       );
       // The app history keeps the order of steps across panels; only the document on screen is edited.
       model.current.onHistory = (step, kind = "", inserted = false) => {
@@ -786,14 +789,13 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         }
       };
       // Large blocks are probed off the main thread before either view parses them.
-      const large = guardBlocks(model.current);
-      if (!large) { applyGuard(true); open(); }
-      else if (!large.length) open();
-      else void probeMarkdown(large).then(verdict => {
+      const large = guardBlocks(model.current), judged = (safe: boolean) => {
         if (cancelled) return;
-        if (!verdict.rich || !verdict.source) applyGuard(true);
+        if (safe) model.current!.trust(); else applyGuard(true);
         open();
-      });
+      };
+      if (!large?.length) judged(!!large);
+      else void probeMarkdown(large).then(judged);
       return () => {
         cancelled = true;
         starting.current = true;
@@ -819,21 +821,21 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         return;
       const doc = model.current, content = record.content, lineEnding = record.lineEnding;
       let stale = false;
-      const replace = (hostile: boolean) => {
+      const replace = (safe: boolean) => {
         if (stale) return;
         setReloading(false);
+        doc.cautious = !safe || guard.current;
         doc.replaceExternal(content, lineEnding);
         advanceEditRevision();
-        if (hostile) { applyGuard(true); applyMode(false); rich.current?.destroy(); rich.current = null; }
+        if (!safe) { applyGuard(true); applyMode(false); rich.current?.destroy(); rich.current = null; }
         if (activeMode.current) rich.current?.render(false);
         else syncSource();
         historyState();
       };
       // The note on screen stays as it was until the probe has judged the incoming text.
-      const large = guard.current || content.length <= guardBlockSize ? [] : guardBlocks(new MarkdownDocument(content, lineEnding || "\n"));
-      if (!large) replace(true);
-      else if (!large.length) replace(false);
-      else { setReloading(true); void probeMarkdown(large).then(verdict => replace(!verdict.rich || !verdict.source)); }
+      const large = guard.current || content.length <= guardBlockSize ? [] : guardBlocks(new MarkdownDocument(content, lineEnding || "\n", true));
+      if (!large?.length) replace(!!large);
+      else { setReloading(true); void probeMarkdown(large).then(replace); }
       return () => { stale = true; setReloading(false); };
     }, [record.content, record.lineEnding]);
     useEffect(() => {
