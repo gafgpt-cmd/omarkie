@@ -27,17 +27,16 @@ try {
     // Chromium marks a native chooser's cancel trusted; the harness's comes from script.
     document.addEventListener("cancel", event => { if (event.target instanceof HTMLInputElement && event.target.type === "file") window.fileCancels.push({ input: event.target, trusted: event.isTrusted }); }, true);
   });
-  const click = async selector => {
-    const control = page.locator(selector).first();
-    await control.waitFor({ state: "visible", timeout: 10_000 });
-    const box = await control.boundingBox();
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  };
+  // The page learns its new size after setContentSize returns, and the buttons move with it.
+  await page.waitForFunction(() => innerWidth === 1440 && innerHeight === 900, null, { timeout: 10_000 });
+  // Playwright's click is a real pointer click too, and it checks that the control is what the pointer hits.
+  const click = selector => page.locator(selector).first().click({ timeout: 10_000 });
   // A chooser left open sends no cancel event: the wait times out, or the app dies first.
   const cancelled = (input, count) => page.waitForFunction(([selector, count]) => window.fileCancels.filter(cancel => cancel.input.matches(selector)).length >= count,
     [input, count], { timeout: 10_000 }).catch(error => { throw new Error(`${input}: chooser ${count} was not answered cancel${exited ? `; Electron exited ${JSON.stringify(exited)}` : ""} (${error.message.split("\n")[0]})`); });
 
   await click('[data-view="draw"][aria-pressed="false"]');
+  assert.equal(await page.locator('[data-view="draw"]').first().getAttribute("aria-pressed"), "true", "the press on Draw did not turn Draw on");
   await click('[data-glass-tray] [data-glass-tool="image"]');
   await cancelled("[data-glass-file]", 1);
   console.log("PASS: Glass Image: the harness answers the chooser cancel");
