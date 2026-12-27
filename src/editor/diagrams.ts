@@ -28,7 +28,8 @@ export async function refreshDiagrams() {
     await renderDiagrams(container);
   }
 }
-export async function renderDiagrams(container: HTMLElement) {
+// `onPaper` is a dark theme's PDF: the page is white there, so its diagrams use Mermaid's print set.
+export async function renderDiagrams(container: HTMLElement, onPaper = false) {
   const targets = [
     ...container.querySelectorAll<HTMLElement>(".mermaid-block"),
   ].filter((element) => !element.dataset.ready);
@@ -41,7 +42,7 @@ export async function renderDiagrams(container: HTMLElement) {
       securityLevel: "strict",
       htmlLabels: false,
       handDrawnSeed: 1,
-      ...diagramTheme(),
+      ...(onPaper ? { theme: "neutral" as const, themeVariables: { fontFamily: getComputedStyle(document.documentElement).getPropertyValue("--document-font").trim() || "sans-serif" } } : diagramTheme()),
       flowchart: { htmlLabels: false },
     });
     for (const element of targets) {

@@ -12,6 +12,7 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { pdfReading } from "./pdf-reading.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 import { cardFields } from "../shared/glass-cards.mjs";
 import { stickerFields } from "../src/glass/sticker-model.ts";
@@ -67,6 +68,8 @@ const sharedBytes = await readFile(path.join(vault, ".omarkie", "glass", journal
 await writeFile(sharedJournal, sharedBytes);
 await writeFile(path.join(vault, ".omarkie", "share", "notes.jsonl"), await readFile(path.join(vault, ".omarkie", "notes.jsonl")));
 const before = await checksums(vault);
+await mkdir(path.join(home, "themes"));
+await writeFile(path.join(home, "themes", "ember.css"), ":root{--bg-color:#221d1a;--text-color:#e8dcd2;--primary-color:#ff9e64}#write{color:#e8dcd2;background:#221d1a}#write h1{color:#fff3e8;border-bottom:2px solid #ff9e64}.md-fences{background:#2f2824!important;color:#ffd7b8}");
 
 const out = path.join(home, "out");
 await mkdir(out, { recursive: true });
@@ -105,6 +108,32 @@ try {
   }
   async function saveNext(filePath) {
     await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, filePath);
+  }
+  async function savePdf(route, name) {
+    const pdf = path.join(out, `${name}.pdf`);
+    await saveNext(pdf);
+    if (route === "Export PDF…") {
+      await key("File").click();
+      await page.getByRole("menuitem", { name: route, exact: true }).click();
+    } else {
+      const dialog = await openExport();
+      await dialog.getByLabel("Format").selectOption("pdf");
+      await chooseMode(dialog, route);
+      await dialog.getByRole("button", { name: "Export", exact: true }).click();
+    }
+    await expect.poll(async () => (await readFile(pdf).catch(() => Buffer.alloc(0))).length).toBeGreaterThan(1000);
+    await expect(page.locator("body")).not.toHaveClass(/\bprinting\b/);
+    return pdf;
+  }
+  // Read from the rendered pages: margins, page and text each take their colour from a different rule.
+  async function readsEasily(theme, route, paper) {
+    const pdf = await savePdf(route, `${theme}-${route}`.replace(/\W+/g, "-"));
+    for (const [index, { edge, words }] of (await pdfReading(pdf)).entries()) {
+      const place = `${theme}, ${route}, page ${index + 1}`;
+      assert.deepEqual(edge, [paper], `${place}: one paper colour to the edges`);
+      assert.ok(words.some(word => word.back === paper), `${place}: the text sits on that paper`);
+      assert.deepEqual(words.filter(word => word.contrast < 3).map(word => `${word.text} ${word.contrast.toFixed(2)}`), [], `${place}: every word stands out from what is behind it`);
+    }
   }
   async function openNext(folder) {
     await app.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, folder);
@@ -210,19 +239,7 @@ try {
     ["Glass handout", "practice-handout", [sticky, "Spacing"], [heading]],
     ["Export PDF…", "practice-menu", [heading, first, second], [sticky]],
   ]) {
-    const pdf = path.join(out, `${name}.pdf`);
-    await saveNext(pdf);
-    if (route === "Export PDF…") {
-      await key("File").click();
-      await page.getByRole("menuitem", { name: route, exact: true }).click();
-    } else {
-      const dialog = await openExport();
-      await dialog.getByLabel("Format").selectOption("pdf");
-      await chooseMode(dialog, route);
-      await dialog.getByRole("button", { name: "Export", exact: true }).click();
-    }
-    await expect.poll(async () => (await readFile(pdf).catch(() => Buffer.alloc(0))).length).toBeGreaterThan(1000);
-    await expect(page.locator("body")).not.toHaveClass(/\bprinting\b/);
+    const pdf = await savePdf(route, name);
     await expect(page.locator(".utility-dialog")).toHaveCount(0);
     const { stdout: text } = await exec("pdftotext", [pdf, "-"]);
     for (const word of words) assert.ok(text.includes(word), `${route}: the PDF holds "${word}"\n${text}`);
@@ -291,14 +308,17 @@ try {
     await shot(`dialog-${theme}-${width}`);
   }
 
+  // The last theme above is dark, and so is the custom one below: their PDFs are for paper.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".utility-dialog")).toHaveCount(0);
+  for (const [route, paper] of [["Page and glass", "#ffffff"], ["Glass handout", "#fbf7ee"]]) await readsEasily("omarchy-dark", route, paper);
+
   const outside = await checksums(vault);
   for (const [name, digest] of before) {
     if (name === "practice.md" || name === ".obsidian/app.json") assert.equal(outside.get(name) ?? digest, digest, `vault file unchanged: ${name}`);
   }
   // A note with no glass offers the page alone, and says why.
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".utility-dialog")).toHaveCount(0);
-  await writeFile(path.join(vault, "plain.md"), "# Plain\n\nNo glass here.\n");
+  await writeFile(path.join(vault, "plain.md"), "# Plain\n\nNo glass here, but a [link](https://example.com), a ==mark== and `code`.\n\n> [!WARNING]\n> A callout.\n\n```js\nconst label = \"next\"; // later\n```\n\n```mermaid\nflowchart LR\n  A[Read] -->|then| B[Recall]\n```\n");
   await openNext(path.join(vault, "plain.md"));
   await page.keyboard.press("Control+o");
   await expect(rich.getByRole("heading", { name: "Plain", exact: true })).toBeVisible();
@@ -307,9 +327,22 @@ try {
   await expect(plain.getByRole("radio", { name: "Page only" })).toBeChecked();
   await expect(plain.getByRole("radio", { name: "Cheatsheet" })).toBeDisabled();
   await page.keyboard.press("Escape");
+  await expect(page.locator(".utility-dialog")).toHaveCount(0);
+  const diagram = rich.locator(".mermaid-block svg");
+  await expect(diagram).toBeVisible();
+  const onScreen = () => rich.evaluate(note => [getComputedStyle(document.body).backgroundColor, getComputedStyle(note.querySelector("h1")).color, getComputedStyle(note.querySelector(".mermaid-block svg .nodeLabel, .mermaid-block svg text")).fill]);
+  const screen = await onScreen();
+  await readsEasily("omarchy-dark", "Export PDF…", "#ffffff");
+  assert.deepEqual(await onScreen(), screen, "the note on screen keeps the dark theme's colours");
+  await page.evaluate(() => localStorage.setItem("omarkie-theme", "custom:ember.css"));
+  await page.reload();
+  await expect(rich.getByRole("heading", { name: "Plain", exact: true })).toBeVisible();
+  await expect(rich.getByRole("heading", { name: "Plain", exact: true })).toHaveCSS("color", "rgb(255, 243, 232)");
+  await expect(diagram).toBeVisible();
+  await readsEasily("custom", "Export PDF…", "#ffffff");
 
   assert.deepEqual(errors, [], "no page errors");
-  console.log(JSON.stringify({ passed: ["shared-layer", "cheatsheet-order", "page", "flat", "handout", "pdf", "bundle-round-trip", "baselines"], errors }, null, 2));
+  console.log(JSON.stringify({ passed: ["shared-layer", "cheatsheet-order", "page", "flat", "handout", "pdf", "pdf-dark-theme", "bundle-round-trip", "baselines"], errors }, null, 2));
 } finally {
   await closeElectron(app);
 }
