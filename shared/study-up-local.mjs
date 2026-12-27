@@ -128,27 +128,55 @@ export function localStudyUp(markdown, options = {}) {
 }
 
 // Agent tier: the agent replies with plain pieces quoting the note ("near"); each one lands on the one paragraph that holds
-// the quote, or is skipped. Facts stay anchored to the note's own words.
+// the quote, or is skipped. A piece that draws on more places quotes those too ("from"). Facts stay anchored to the note's own words.
 const agentKinds = new Set(["sticky", "highlight", "cover", "link", "sticker", "card"]);
 const agentNeeds = { sticky: ["text"], card: ["question", "answer"], link: ["url"] };
 const short = (value, max) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
+const sectionOf = headings => headings.join("\u0000");
+// NFKC reads a subscript or superscript digit as the digit, and 1,4 and 1.4 are one number.
+const numbersIn = text => (String(text).normalize("NFKC").match(/\d+(?:[.,]\d+)*/g) ?? []).map(value => value.replaceAll(",", "."));
+// A list marker ("2. ") counts the lines of the reply; it is no claim about the note.
+const claimedNumbers = text => numbersIn(String(text).replace(/^\s*\d{1,2}[.)]\s+/gm, ""));
 export function agentStudyPieces(markdown, raw, limit = 40) {
-  const { blocks } = parseBlocks(markdown);
+  const { blocks, tables } = parseBlocks(markdown);
+  const known = new Set(numbersIn(markdown));
+  const places = [...blocks, ...tables.flatMap(table => table.rows.map(row => ({ raw: row.raw, text: row.raw, headings: table.headings })))];
+  const holding = (list, quote) => list.filter(place => place.raw.includes(quote) || plain(place.text).includes(quote));
   const pieces = [], skipped = [];
   for (const item of Array.isArray(raw) ? raw.slice(0, limit) : []) {
     const kind = item?.kind, near = short(item?.near, 400);
-    const holders = near ? blocks.filter(block => block.raw.includes(near) || plain(block.text).includes(near)) : [];
-    if (!agentKinds.has(kind) || holders.length !== 1) { skipped.push(kind); continue; }
+    const holders = near ? holding(blocks, near) : [];
+    const from = Array.isArray(item?.from) ? item.from.map(quote => short(quote, 400)) : [];
+    const sources = from.map(quote => quote ? holding(places, quote) : []);
+    if (!agentKinds.has(kind) || holders.length !== 1 || sources.some(found => !found.length)) { skipped.push(kind); continue; }
     const anchor = anchorOf(holders[0]);
     const fields = kind === "sticky" ? { kind, text: short(item.text, 2000), color: short(item.color, 20) ?? "yellow", gap: short(item.gap, 120), anchor, folded: false }
       : kind === "card" ? { kind, card: "prompt", title: "", question: short(item.question, 2000), answer: short(item.answer, 2000), anchor, x: 0, y: 0, w: 300, folded: true }
         : kind === "sticker" ? { kind, sticker: short(item.sticker, 40) ?? "star", anchor }
           : { kind, quote: near, anchor, ...(item.color ? { color: short(item.color, 20) } : {}), ...(kind === "link" ? { url: short(item.url, 2000), title: short(item.title, 200) } : {}) };
-    if ((agentNeeds[kind] ?? []).some(key => fields[key] === undefined)) { skipped.push(kind); continue; }
+    if ((agentNeeds[kind] ?? []).some(key => fields[key] === undefined)
+      || [fields.text, fields.question, fields.answer, fields.gap].some(text => text && claimedNumbers(text).some(value => !known.has(value)))) { skipped.push(kind); continue; }
     for (const key of Object.keys(fields)) if (fields[key] === undefined) delete fields[key];
-    pieces.push({ type: kind === "link" && /youtu\.?be|vimeo/i.test(String(item.url)) ? "video" : fields.gap ? "gap" : kind, fields });
+    // A quote found in two sections does not say which one the piece covers.
+    const sections = [holders, ...sources].map(found => [...new Set(found.map(place => sectionOf(place.headings)))]).filter(found => found.length === 1).flat();
+    pieces.push({ type: kind === "link" && /youtu\.?be|vimeo/i.test(String(item.url)) ? "video" : fields.gap ? "gap" : kind, fields, sections: [...new Set(sections)] });
   }
   return { pieces, skipped };
+}
+
+// Which local drafts of a run the agent's landed pieces stand in for, section by section. Its cards and side notes replace
+// the local questions, takeaways and gaps there. Highlights go only when it marked the page itself, and the never-do list
+// only when it wrote its own, so no kind of draft leaves the page without a counterpart.
+export function replacedDrafts(markdown, drafts, landed) {
+  const covered = types => landed.filter(piece => types.includes(piece.type)).flatMap(piece => piece.sections);
+  const taught = new Set(covered(["card", "sticky"])), marks = covered(["highlight"]), marked = new Set(marks.length ? [...marks, ...taught] : []);
+  const never = landed.some(piece => piece.type === "sticky" && piece.fields.color === "rose");
+  const whole = parseBlocks(markdown).blocks.every(block => !block.headings.length || taught.has(sectionOf(block.headings)));
+  return drafts.filter(({ type, fields }) => {
+    if (type === "traps") return never;
+    if (type === "outline") return whole;
+    return (type === "highlight" ? marked : taught).has(sectionOf(fields.anchor.landmarks[0].headings));
+  });
 }
 
 // Prepared board: the note as a key card, one card per section with its first sentence, an arrow to each.

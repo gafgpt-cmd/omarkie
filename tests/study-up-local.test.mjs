@@ -4,8 +4,9 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import fc from "fast-check";
 import { GlassService } from "../electron/glass-service.mjs";
-import { localStudyUp } from "../shared/study-up-local.mjs";
+import { agentStudyPieces, localStudyUp } from "../shared/study-up-local.mjs";
 
 const scratch = [];
 after(async () => { for (const root of scratch) await rm(root, { recursive: true, force: true }); });
@@ -85,7 +86,6 @@ test("one sentence keeps or drops piece families and sets the level", async () =
 });
 
 test("agent pieces land only on words the note holds, in one paragraph", async () => {
-  const { agentStudyPieces } = await import("../shared/study-up-local.mjs");
   const { pieces, skipped } = agentStudyPieces(note, [
     { kind: "sticky", near: "qSOFA", text: "Three bedside signs." },
     { kind: "highlight", near: "30 mL/kg", color: "rose" },
@@ -262,4 +262,94 @@ test("self-test: a blood pressure blanks whole, a findings list is no trap, a th
   const cards = pieces.filter(piece => piece.type.startsWith("question")).map(piece => [piece.fields.question, piece.fields.answer]);
   assert.deepEqual(cards, [["Tensión arterial […] con frecuencia cardiaca irregular.", "152/88 mmHg"]]);
   assert.deepEqual(pieces.filter(piece => piece.type === "takeaway").map(piece => piece.fields.question), ["No dolor torácico, no palpitaciones, no fiebre."]);
+});
+
+// Study board plan, better draft cards: "allow no claim that is not in the note".
+test("an agent piece that draws on more places quotes each one, and a number the note lacks drops the piece", () => {
+  const card = (answer, extra) => ({ kind: "card", near: "first 3 hours", question: "What next?", answer, ...extra });
+  const landed = pieces => agentStudyPieces(note, pieces).pieces.map(piece => piece.fields.answer ?? piece.fields.text);
+  assert.deepEqual(landed([
+    card("Norepinephrine below 65 mmHg.", { from: ["below 65 mmHg after fluids", "| Norepinephrine | alpha-1 |"] }),
+    card("Quoted from nowhere.", { from: ["below 65 mmHg after fluids", "dobutamine is second line"] }),
+    card("Norepinephrine below 60 mmHg."),
+    { kind: "sticky", near: "qSOFA", text: "1. Screen\n2. Give 30 mL/kg" },
+    { kind: "sticky", near: "qSOFA", text: "Repeat after 6 hours" },
+  ]), ["Norepinephrine below 65 mmHg.", "1. Screen\n2. Give 30 mL/kg"]);
+});
+
+test("property: an agent piece lands exactly when every number it shows is in the note", () => {
+  const number = fc.tuple(fc.integer({ min: 0, max: 999 }), fc.option(fc.integer({ min: 0, max: 99 }), { nil: null }))
+    .map(([whole, part]) => ({ whole, part, value: part === null ? `${whole}` : `${whole}.${part}` }));
+  const written = ({ whole, part }, comma) => part === null ? `${whole}` : `${whole}${comma ? "," : "."}${part}`;
+  const unit = fc.constantFrom("mg/kg", " mmol/L", " %", " horas", "");
+  const place = fc.constantFrom("text", "question", "answer", "gap");
+  fc.assert(fc.property(fc.uniqueArray(number, { minLength: 2, maxLength: 6, selector: item => item.value }), fc.integer({ min: 1, max: 5 }), fc.array(fc.nat(5), { minLength: 1, maxLength: 4 }), unit, fc.boolean(), fc.boolean(), place,
+    (pool, split, picks, suffix, noteComma, pieceComma, where) => {
+      const cut = Math.min(split, pool.length - 1), inNote = pool.slice(0, cut);
+      const markdown = `# Pauta\n\nThe anchor sits here. ${inNote.map(item => `Dar ${written(item, noteComma)}${suffix} y revisar.`).join(" ")}\n`;
+      const shown = picks.map(index => pool[index % pool.length]);
+      const claim = `Dar ${shown.map(item => `${written(item, pieceComma)}${suffix}`).join(" o ")}`;
+      const near = "The anchor sits here";
+      const piece = where === "text" ? { kind: "sticky", near, text: claim } : where === "gap" ? { kind: "sticky", near, text: "¿Qué es?", gap: claim }
+        : { kind: "card", near, question: "¿Cuánto?", answer: "Lo de la nota.", [where]: claim };
+      const honest = shown.every(item => pool.indexOf(item) < cut);
+      assert.equal(agentStudyPieces(markdown, [piece]).pieces.length, honest ? 1 : 0, `${markdown}\n${claim}`);
+    }), { seed: 0x5eed2026, numRuns: 1000, endOnFailure: false });
+});
+
+// Same plan: "when AI covers a section, drop the simple local cards for it in the same run"; one Undo clears a run.
+test("property: an agent's answer replaces only the run's untouched local drafts in sections it covers, and one Undo clears the run", async () => {
+  const drugs = ["Dantrolene", "Esmolol", "Bisoprolol", "Metformin"];
+  const answers = { none: [], card: ["card"], sticky: ["sticky"], gap: ["gap"], highlight: ["highlight"], both: ["card", "highlight"] };
+  const scenario = fc.record({
+    sections: fc.array(fc.constantFrom(...Object.keys(answers)), { minLength: 2, maxLength: 4 }),
+    touches: fc.option(fc.array(fc.constantFrom("leave", "leave", "open", "edit", "accept", "remove"), { minLength: 1, maxLength: 12 }), { nil: null }),
+  });
+  let kept = 0, dropped = 0;
+  await fc.assert(fc.asyncProperty(scenario, async ({ sections, touches }) => {
+    const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-study-up-")));
+    scratch.push(home);
+    const body = sections.map((_, index) => `## ${drugs[index]}\n\nGive **${drugs[index]}** at ${index + 2} mg/kg within ${index + 11} minutes of the first sign.\n`).join("\n");
+    await writeFile(path.join(home, "n.md"), `# Doses\n\n${body}`, "utf8");
+    const service = await new GlassService({ root: home, appData: path.join(home, ".app") }).open();
+    try {
+      const all = async () => (await service.request({ action: "list", note: "n.md" })).magnets;
+      const run = { action: "study-up", note: "n.md", run: "run-prop01", historyGroup: "run-prop01" };
+      await service.request(run);
+      const local = await all(), did = new Map();
+      for (const [index, magnet] of local.entries()) {
+        const card = magnet.fields.kind === "card";
+        let touch = touches?.[index % touches.length] ?? "leave";
+        if (!card && (touch === "open" || touch === "edit")) touch = "accept";
+        did.set(magnet.id, touch);
+        if (touch === "remove") await service.request({ action: "delete", note: "n.md", magnet: magnet.id });
+        else if (touch !== "leave") await service.request({ action: "set", note: "n.md", magnet: magnet.id, fields: touch === "open" ? { folded: false } : touch === "edit" ? { question: "Mine now" } : { proposed: false } });
+      }
+      const pieces = sections.flatMap((answer, index) => answers[answer].map(kind => {
+        const near = `${index + 2} mg/kg within`;
+        return kind === "card" ? { kind, near, question: "How much?", answer: `${index + 2} mg/kg` } : kind === "highlight" ? { kind, near }
+          : { kind: "sticky", near, text: "See the dose.", ...(kind === "gap" ? { gap: "first sign" } : {}) };
+      }));
+      await service.request({ ...run, tier: "agent", by: "Test agent", pieces });
+      const now = new Map((await all()).map(magnet => [magnet.id, magnet]));
+      const taught = name => ["card", "sticky", "both"].includes(sections[drugs.indexOf(name)]);
+      const marked = name => ["highlight", "both"].includes(sections[drugs.indexOf(name)]);
+      const anyMark = drugs.some(marked), everySection = sections.every((_, index) => taught(drugs[index]));
+      for (const magnet of local) {
+        const touch = did.get(magnet.id), name = magnet.fields.anchor.landmarks[0].headings.at(-1), { kind } = magnet.fields;
+        const covered = magnet.fields.text?.startsWith("Outline") ? everySection : kind === "highlight" ? anyMark && (taught(name) || marked(name)) : taught(name);
+        const stays = touch === "edit" || touch === "accept" || touch !== "remove" && !covered;
+        const there = now.has(magnet.id) && !now.get(magnet.id).deleted;
+        assert.equal(there, stays, `${kind} "${magnet.fields.question ?? magnet.fields.quote ?? magnet.fields.text}" in ${name}: ${touch}, ${sections}`);
+        if (stays) kept++; else dropped++;
+      }
+      if (!touches) {
+        await service.request({ action: "undo", note: "n.md" });
+        assert.equal((await all()).filter(magnet => !magnet.deleted).length, 0, "one Undo clears both tiers and brings no replaced draft back");
+      }
+    } finally {
+      await service.close();
+    }
+  }), { seed: 0x5eed2026, numRuns: 24, endOnFailure: true });
+  assert.ok(kept > 50 && dropped > 50, `both outcomes met: ${kept} kept, ${dropped} dropped`);
 });

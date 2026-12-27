@@ -1,0 +1,125 @@
+{
+  "pieces": [
+    {
+      "kind": "sticky",
+      "near": "disnea progresiva de tres semanas",
+      "from": [
+        "Insuficiencia cardiaca aguda descompensada",
+        "balance hídrico estricto",
+        "Se mantiene estable"
+      ],
+      "text": "Mujer de 68 años (caso ficticio, ingreso simulado 12/03/2026): insuficiencia cardiaca con FE preservada → descompensación aguda + lesión renal aguda\nSecuencia: disnea y edemas → ingreso → furosemida IV + restricción de sodio y líquidos → mejoría → furosemida oral",
+      "color": "yellow"
+    },
+    {
+      "kind": "card",
+      "near": "Creatinina desciende a 1,2 mg/dL",
+      "from": [
+        "Creatinina 1,4 mg/dL",
+        "clase funcional III-IV",
+        "Furosemida intravenosa 40 mg"
+      ],
+      "question": "Ingreso vs 48 horas: ¿qué cambia?",
+      "answer": "| Dato | Ingreso | 48 horas |\n|---|---|---|\n| Clase funcional | III-IV (NYHA) | **II** |\n| Creatinina | 1,4 mg/dL (previa 1,1) | **1,2 mg/dL** |\n| Sodio | 134 mEq/L | 137 mEq/L |\n| Furosemida | IV 40 mg cada 12 horas | **oral 20 mg cada 12 horas** |"
+    },
+    {
+      "kind": "card",
+      "near": "Suspensión transitoria de metformina",
+      "from": [
+        "metformina 850 mg cada 12 horas"
+      ],
+      "question": "Enalapril vs metformina vs apixabán: ¿qué se hace con cada uno al ingreso?",
+      "answer": "| Fármaco | Dosis previa | Para | Al ingreso |\n|---|---|---|---|\n| Enalapril | 10 mg cada 12 horas | hipertensión | **mantener**, vigilar creatinina y potasio |\n| Metformina | 850 mg cada 12 horas | diabetes tipo 2 | **suspender** transitoriamente |\n| Apixabán | 5 mg cada 12 horas | fibrilación auricular | **sin cambios** |"
+    },
+    {
+      "kind": "card",
+      "near": "probablemente de origen cardiorenal",
+      "from": [
+        "Insuficiencia cardiaca aguda descompensada",
+        "sin datos de sangrado",
+        "Hipertensión arterial mal controlada",
+        "diagnosticada hace cuatro años"
+      ],
+      "question": "Los diagnósticos del ingreso: antecedente vs situación actual",
+      "answer": "| Problema | Antecedente | Ahora |\n|---|---|---|\n| Insuficiencia cardiaca | FE preservada, hace cuatro años | **aguda descompensada** |\n| Riñón | enfermedad renal crónica | **lesión aguda**, probablemente cardiorenal |\n| Fibrilación auricular | permanente, anticoagulada | sin datos de sangrado |\n| Hipertensión | larga evolución | **mal controlada** |\n| Diabetes | tipo 2 | — |"
+    },
+    {
+      "kind": "card",
+      "near": "cardiomegalia con congestión hiliar bilateral",
+      "question": "Radiografía vs electrocardiograma vs ecocardiograma: ¿qué muestra cada uno?",
+      "answer": "| Prueba | Hallazgos |\n|---|---|\n| Radiografía de tórax | cardiomegalia, **congestión hiliar bilateral**, derrame pleural derecho laminar |\n| Electrocardiograma | fibrilación auricular a 95 lpm, **sin cambios isquémicos agudos** |\n| Ecocardiograma transtorácico | **FEVI 55 %**, hipertrofia concéntrica moderada, aurícula izquierda dilatada, presión sistólica pulmonar estimada 45 mmHg |"
+    },
+    {
+      "kind": "sticky",
+      "near": "NT-proBNP 4.800 pg/mL",
+      "from": [
+        "Tensión arterial 152/88 mmHg",
+        "Restricción de sodio a 2 g al día",
+        "pérdida de 1,8 kg"
+      ],
+      "text": "Constantes: TA 152/88 mmHg · FC 96 lpm irregular · 36,4 °C · SatO2 91 % con aire ambiente\nNT-proBNP 4.800 pg/mL · filtrado estimado 42 mL/min/1,73 m² · potasio 4,6 mEq/L\nHemoglobina 11,8 g/dL · leucocitos 7.200/µL · plaquetas 210.000/µL\nRestricción: sodio 2 g al día, líquidos 1,5 litros\nVigilar: balance hídrico estricto + peso diario; analítica a las 24 y 72 horas\nRespuesta a las 48 horas: diuresis 2.800 mL en 24 horas, pérdida de 1,8 kg\nAl alta: educación (signos de alarma, adherencia); ecocardiograma ambulatorio en un mes",
+      "color": "green"
+    },
+    {
+      "kind": "sticky",
+      "near": "ortopnea de dos almohadas",
+      "from": [
+        "Ingurgitación yugular a 45 grados",
+        "Ex fumadora de 20 paquetes-año"
+      ],
+      "text": "Síntomas: disnea → de reposo en la última semana; ortopnea de dos almohadas; nocturia de tres veces con diuresis conservada; ganancia de cuatro kilogramos en tres semanas\nNo: dolor torácico, palpitaciones ni fiebre; tolera dieta blanda\nExploración: ingurgitación yugular a 45 grados; crepitantes bibasales hasta campos medios; hepatomegalia de dos traveses; edemas con fóvea hasta tercio medio de ambas piernas\nResto: consciente y orientada; arrítmica sin soplos; abdomen blando no doloroso; pulsos pedios simétricos\nFondo: ex fumadora de 20 paquetes-año; sin alergias medicamentosas conocidas",
+      "color": "blue"
+    },
+    {
+      "kind": "card",
+      "near": "Continuar apixabán sin cambios",
+      "question": "Con la insuficiencia renal, ¿qué fármaco se suspende: metformina o apixabán?",
+      "answer": "Metformina, de forma transitoria; apixabán continúa sin cambios."
+    },
+    {
+      "kind": "card",
+      "near": "valorar sacubitrilo-valsartán al estabilizar",
+      "question": "¿Cuándo se valora sacubitrilo-valsartán y qué se hace mientras tanto?",
+      "answer": "Al estabilizar; mientras tanto, enalapril con vigilancia de creatinina y potasio."
+    },
+    {
+      "kind": "card",
+      "near": "fracción de eyección del ventrículo izquierdo 55 %",
+      "from": [
+        "Insuficiencia cardiaca aguda descompensada"
+      ],
+      "question": "FEVI 55 %: ¿descarta la insuficiencia cardiaca en esta paciente?",
+      "answer": "No: el diagnóstico es insuficiencia cardiaca aguda descompensada con fracción de eyección preservada."
+    },
+    {
+      "kind": "card",
+      "near": "con ajuste según diuresis y función renal",
+      "from": [
+        "Se reduce furosemida a 20 mg"
+      ],
+      "question": "¿Qué dos datos guían el ajuste de furosemida y cuál es el paso a las 48 horas?",
+      "answer": "Diuresis y función renal; a las 48 horas se reduce la dosis y se pasa a vía oral."
+    },
+    {
+      "kind": "card",
+      "near": "Troponina ultrasensible negativa en dos determinaciones",
+      "question": "¿Qué resultados hay de troponina y de isquemia aguda en el electrocardiograma?",
+      "answer": "Troponina ultrasensible negativa en dos determinaciones; electrocardiograma sin cambios isquémicos agudos."
+    },
+    {
+      "kind": "highlight",
+      "near": "Insuficiencia cardiaca aguda descompensada",
+      "color": "amber"
+    },
+    {
+      "kind": "highlight",
+      "near": "Suspensión transitoria de metformina",
+      "color": "rose"
+    },
+    {
+      "kind": "highlight",
+      "near": "mejoría de la disnea a clase funcional II",
+      "color": "green"
+    }
+  ]
+}

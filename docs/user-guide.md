@@ -188,7 +188,7 @@ The menu has 17 buttons: Select, Sticky, Picture, Media, Pen, Highlight, Eraser,
 | **Exam** | **Exam** button | Self-quiz all Glass cards, bubbles, and labels (`Space` reveal, `1–4` preview grade). |
 | **Ask → Ask AI** | **Ask** | Connected agent summarizes the selection into an AI card beside it. Nothing selected: confirm, then a whole-note summary pins at the top. Over ~24 KB only the start goes; the card title says so. One Undo removes it. No agent: opens Tutor setup. |
 | **Ask → Ask here** | `Alt+?` | Drop a comment bubble at the pointer and ask a connected local agent. |
-| **Ask → Study it up / Find videos and pictures online** | Click, then review | Draft questions, highlights and gaps from the note offline, or search online after you say yes. |
+| **Ask → Study it up / Find videos and pictures online** | Click, then review | Draft questions, highlights and gaps from the note offline, or search online after you say yes. With an AI agent connected, its cards replace the offline ones in the sections it covers; drafts you accepted or edited stay. |
 | **Page → Grid / Glass tiles / Hide labels** | Switches; the list stays open | Snap marks to a grid of 8, 16 or 24, show translucent tiles over every block, or hide picture labels. They work with every tool and never change the tool in hand. |
 | **Page → Move tiles / Gather floating blocks** | Shown while tiles are on, or a block floats | Drag, size, turn and fuse the tiles, or send every floating block home. |
 | **Page → Time scrub** | Click **Time scrub** | Replay how your Glass annotations grew over time. |

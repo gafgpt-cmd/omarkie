@@ -1,0 +1,123 @@
+{
+  "pieces": [
+    {
+      "kind": "sticky",
+      "near": "es una crisis hipermetabólica farmacogenética",
+      "from": [
+        "El primer signo más sensible en quirófano",
+        "Pedir ayuda, solicitar el carro",
+        "Administrar dantroleno sódico",
+        "vigilar en UCI"
+      ],
+      "text": "Hipertermia maligna = crisis hipermetabólica farmacogenética por halogenados o succinilcolina en susceptibles.\nEtCO2 en ascenso → ayuda + carro → suspender desencadenantes → hiperventilar con O2 + filtros de carbón → dantroleno → enfriar, tratar hiperpotasemia, forzar diuresis → UCI → confirmar susceptibilidad",
+      "color": "yellow"
+    },
+    {
+      "kind": "card",
+      "near": "El óxido nitroso y el propofol no la desencadenan",
+      "question": "Fármacos desencadenantes vs no desencadenantes de hipertermia maligna",
+      "answer": "| Grupo | Anestésicos | Bloqueantes neuromusculares | Otros |\n|---|---|---|---|\n| **Desencadenan** | volátiles halogenados: sevoflurano, desflurano, isoflurano | **succinilcolina** | — |\n| **No desencadenan** | óxido nitroso, propofol, anestésicos locales | **no despolarizantes** | opioides, benzodiacepinas |"
+    },
+    {
+      "kind": "card",
+      "near": "En fases avanzadas aparecen acidosis mixta",
+      "from": [
+        "La hipertermia elevada"
+      ],
+      "question": "Signos precoces vs tardíos de la crisis",
+      "answer": "| Fase | Respiratorio / metabólico | Cardíaco | Muscular | Otros |\n|---|---|---|---|---|\n| Precoz | **EtCO2 ↑ progresivo, no responde a ↑ ventilación minuto** (suele ser el más sensible) | taquicardia sinusal inexplicable | rigidez del masetero tras succinilcolina | — |\n| Tardía / avanzada | acidosis mixta (respiratoria y láctica), hiperpotasemia grave | arritmias ventriculares | mioglobinuria | **hipertermia >40 °C**, coagulación intravascular diseminada |"
+    },
+    {
+      "kind": "card",
+      "near": "repetible cada 5-10 minutos",
+      "from": [
+        "manteniendo dantroleno 1 mg/kg IV"
+      ],
+      "question": "Dantroleno en la crisis vs en la recrudescencia",
+      "answer": "| Momento | Dosis IV | Intervalo | Condición / límite |\n|---|---|---|---|\n| Crisis | **2,5 mg/kg** en bolo rápido | cada 5-10 minutos | acumulada habitual 10 mg/kg; puede requerirse más si persisten los signos |\n| Tras la crisis | **1 mg/kg** | cada 6 horas | si reaparecen signos de hipermetabolismo |"
+    },
+    {
+      "kind": "sticky",
+      "near": "Iniciar enfriamiento activo",
+      "from": [
+        "Hiperventilar con oxígeno al 100 %",
+        "forzar diuresis",
+        "vigilar en UCI"
+      ],
+      "text": "O2 al 100 %, ≥10 L/min → hiperventilar\n>39 °C → enfriar: salino frío IV + lavado de cavidades\n38 °C → detener enfriamiento\nDiuresis ≥1-2 mL/kg/h → protege el riñón de la mioglobinuria\nUCI al menos 24 horas → riesgo de recrudescencia (hasta 25 %)",
+      "color": "green"
+    },
+    {
+      "kind": "sticky",
+      "near": "No administrar bloqueantes de los canales de calcio",
+      "from": [
+        "nunca esperes a la fiebre",
+        "no perder tiempo cambiando la máquina",
+        "detener el enfriamiento al alcanzar"
+      ],
+      "text": "Nunca esperar a la fiebre para tratar → es signo tardío\nNo cambiar la máquina antes del dantroleno → se pierde tiempo\nNo enfriar de más → hipotermia\nNo verapamilo ni diltiazem (bloqueantes de canales de calcio) con dantroleno → pueden precipitar hiperpotasemia grave y colapso cardiovascular",
+      "color": "rose"
+    },
+    {
+      "kind": "sticky",
+      "near": "receptor de rianodina RYR1",
+      "from": [
+        "Tratar la hiperpotasemia con calcio IV",
+        "Confirmar la susceptibilidad posteriormente"
+      ],
+      "text": "Susceptible → habitualmente mutación autosómica dominante en RYR1; menos frecuente CACNA1S\nCalcio descontrolado desde el retículo sarcoplásmico → contracción sostenida + consumo extremo de ATP + rabdomiólisis\nHiperpotasemia → calcio IV, insulina con glucosa, bicarbonato según gasometría\nConfirmar después → contractura cafeína-halotano en biopsia muscular o estudio genético de RYR1",
+      "color": "blue"
+    },
+    {
+      "kind": "card",
+      "near": "que no responde al aumentar la ventilación minuto",
+      "from": [
+        "Pedir ayuda, solicitar el carro"
+      ],
+      "question": "EtCO2 en ascenso pese a más ventilación, taquicardia inexplicable y masetero rígido tras succinilcolina, sin fiebre: ¿esperas o actúas?",
+      "answer": "Actuar ya: pedir ayuda y el carro, y suspender volátiles y succinilcolina; la fiebre es tardía."
+    },
+    {
+      "kind": "card",
+      "near": "colocar filtros de carbón activado",
+      "question": "¿Cambiar la máquina de anestesia o dar dantroleno primero?",
+      "answer": "Dantroleno primero; en el circuito se colocan filtros de carbón activado."
+    },
+    {
+      "kind": "card",
+      "near": "lavado de cavidades",
+      "question": "Enfriamiento activo: ¿qué cambia por encima de 39 °C y al llegar a 38 °C?",
+      "answer": "Por encima de 39 °C se inicia; al alcanzar 38 °C se detiene para evitar hipotermia."
+    },
+    {
+      "kind": "card",
+      "near": "hasta una dosis acumulada habitual",
+      "question": "Se alcanzaron 10 mg/kg acumulados de dantroleno y los signos persisten: ¿es un tope absoluto?",
+      "answer": "No: es la dosis acumulada habitual y puede requerirse más si los signos persisten."
+    },
+    {
+      "kind": "card",
+      "near": "como verapamilo o diltiazem",
+      "from": [
+        "Tratar la hiperpotasemia con calcio IV"
+      ],
+      "question": "Con dantroleno en curso: ¿calcio IV o bloqueantes de los canales de calcio?",
+      "answer": "Calcio IV sí, para la hiperpotasemia; verapamilo o diltiazem no se administran junto con dantroleno."
+    },
+    {
+      "kind": "highlight",
+      "near": "aumento progresivo del EtCO2",
+      "color": "amber"
+    },
+    {
+      "kind": "highlight",
+      "near": "nunca esperes a la fiebre",
+      "color": "rose"
+    },
+    {
+      "kind": "highlight",
+      "near": "dantroleno sódico 2,5 mg/kg IV",
+      "color": "green"
+    }
+  ]
+}

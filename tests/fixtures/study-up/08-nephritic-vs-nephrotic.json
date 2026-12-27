@@ -1,0 +1,101 @@
+{
+  "pieces": [
+    {
+      "kind": "sticky",
+      "near": "Glomerular disease divides clinically",
+      "from": [
+        "Nephritic syndrome results from inflammatory damage",
+        "Nephrotic syndrome reflects podocyte foot-process effacement"
+      ],
+      "text": "Glomerular disease → nephritic (inflammation, capillary wall damage) or nephrotic (podocyte injury, filtration barrier lost)\nWhich dominates? → directs biopsy timing, serology, complication prophylaxis",
+      "color": "yellow"
+    },
+    {
+      "kind": "card",
+      "near": "Impaired glomerular filtration leads to oliguria",
+      "from": [
+        "Urinalysis reveals fatty casts, oval fat bodies"
+      ],
+      "question": "Nephritic vs nephrotic syndrome: what separates them?",
+      "answer": "| | Nephritic | Nephrotic |\n|---|---|---|\n| Damage | inflamed glomerular basement membrane | foot-process effacement, no prominent inflammation |\n| Proteinuria | **<3.5 g/day** | **≥3.5 g/day** (protein-to-creatinine ratio ≥3.5 g/g) |\n| Urine look | cola-coloured | frothy |\n| Urinalysis | dysmorphic RBCs (acanthocytes), **RBC casts** | fatty casts, oval fat bodies, Maltese crosses (polarised light), **no RBC casts** |\n| Oedema | mild-to-moderate, periorbital | marked, dependent or periorbital (anasarca) |\n| Blood and filtration | oliguria, azotaemia (BUN and creatinine up), salt retention, hypertension | albumin <3.0 g/dL, hyperlipidaemia |"
+    },
+    {
+      "kind": "card",
+      "near": "Key prototypes include post-streptococcal glomerulonephritis",
+      "question": "Post-streptococcal GN vs IgA nephropathy vs rapidly progressive GN",
+      "answer": "| | Timing | Telling finding |\n|---|---|---|\n| Post-streptococcal GN | **2-4 weeks** after pharyngitis or impetigo | **low C3**, subepithelial humps |\n| IgA nephropathy | synpharyngitic haematuria **within 1-3 days** | normal complement |\n| Rapidly progressive GN | renal failure over days to weeks | **crescents** on biopsy |"
+    },
+    {
+      "kind": "card",
+      "near": "Key prototypes include minimal change disease",
+      "question": "Minimal change disease vs FSGS vs membranous nephropathy",
+      "answer": "| | Most common in | Telling finding | Steroid response |\n|---|---|---|---|\n| Minimal change disease | children | normal light microscopy | **responsive** |\n| FSGS | adults of African ancestry | — | **poor** |\n| Membranous nephropathy | — | **anti-PLA2R antibodies**, spike-and-dome subepithelial deposits | — |"
+    },
+    {
+      "kind": "card",
+      "near": "Urinary loss of antithrombin III",
+      "question": "Nephrotic losses: albumin vs antithrombin III vs immunoglobulins",
+      "answer": "| Lost | Consequence |\n|---|---|\n| Albumin | hepatic lipoprotein synthesis up → **hyperlipidaemia** |\n| Antithrombin III | hypercoagulable → **renal vein thrombosis**, especially in membranous nephropathy |\n| Immunoglobulins | more susceptible to **encapsulated bacteria**, such as Streptococcus pneumoniae |"
+    },
+    {
+      "kind": "sticky",
+      "near": "Do not overlook overlap presentations",
+      "text": "Never diagnose nephrotic on dipstick alone → quantify proteinuria first\nNever overlook overlap → membranoproliferative GN and diffuse proliferative lupus nephritis can show both pictures at once",
+      "color": "rose"
+    },
+    {
+      "kind": "sticky",
+      "near": "Use the mnemonic PHARAOH",
+      "text": "PHARAOH → nephritic\nP: Proteinuria (below nephrotic range)\nH: Haematuria\nA: Azotaemia\nR: RBC casts\nA: Antistreptolysin O / low complement in PSGN\nO: Oliguria\nH: Hypertension",
+      "color": "blue"
+    },
+    {
+      "kind": "card",
+      "near": "Proteinuria stays below 3.5 g/day",
+      "from": [
+        "Hallmark proteinuria is ≥3.5 g/day"
+      ],
+      "question": "Which syndrome does proteinuria point to below 3.5 g/day, and which at ≥3.5 g/day?",
+      "answer": "Below → nephritic range; at or above → nephrotic hallmark."
+    },
+    {
+      "kind": "card",
+      "near": "synpharyngitic haematuria within 1-3 days",
+      "question": "Haematuria after pharyngitis: what do 1-3 days and 2-4 weeks each suggest, and how does complement differ?",
+      "answer": "1-3 days → IgA nephropathy, normal complement; 2-4 weeks → post-streptococcal GN, low C3."
+    },
+    {
+      "kind": "card",
+      "near": "Do not diagnose nephrotic syndrome on dipstick alone",
+      "question": "The dipstick suggests nephrotic syndrome: what is needed before the diagnosis?",
+      "answer": "Quantify the proteinuria: it must be ≥3.5 g/day."
+    },
+    {
+      "kind": "card",
+      "near": "can display both nephritic and nephrotic features",
+      "question": "Nephritic and nephrotic features appear together: which two diseases can do this?",
+      "answer": "Membranoproliferative GN and diffuse proliferative lupus nephritis."
+    },
+    {
+      "kind": "card",
+      "near": "steroid-responsive",
+      "question": "Minimal change disease vs FSGS: how does the steroid response differ?",
+      "answer": "Minimal change disease → responsive; FSGS → poor response."
+    },
+    {
+      "kind": "highlight",
+      "near": "red blood cell casts, producing cola-coloured haematuria",
+      "color": "rose"
+    },
+    {
+      "kind": "highlight",
+      "near": "Hallmark proteinuria is ≥3.5 g/day",
+      "color": "amber"
+    },
+    {
+      "kind": "highlight",
+      "near": "without quantifying proteinuria",
+      "color": "blue"
+    }
+  ]
+}

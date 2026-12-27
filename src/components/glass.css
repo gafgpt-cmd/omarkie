@@ -980,6 +980,11 @@ body:has([data-glass-tray]) :is(.focus-controls, :not(.focus-controls) > .leave-
 .glass-prompt .glass-card-heading { color: var(--muted); font-size: 11px; font-weight: 600; }
 .glass-prompt .glass-prompt-question { font-size: 14px; font-weight: 600; }
 .glass-prompt .glass-prompt-answer { margin-block: 10px 8px; padding-inline-start: 8px; border-inline-start: 2px solid var(--accent); }
+.card-answer-table { overflow-x: auto; }
+.card-answer-table > :first-child { margin-top: 0; }
+.card-answer-table > :last-child { margin-bottom: 0; }
+.card-answer-table table { width: 100%; border-collapse: collapse; }
+.card-answer-table :is(th, td) { padding: 4px 6px; border: 1px solid var(--border); text-align: start; vertical-align: top; }
 .glass-prompt-actions, .glass-prompt-status { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .glass-prompt-actions .glass-card-ask { min-height: 28px; font: inherit; }
 .glass-prompt-status { color: var(--muted); }
