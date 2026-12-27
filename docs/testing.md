@@ -5,7 +5,7 @@
 - Install the Node version pinned in `tests/visual-runtime.json`.
 - Run `npm ci`.
 - Install Semgrep 1.187.0 in an isolated environment.
-- Run `npm run lint` for types, ESLint, Knip, security and spec traceability, plus the security, regression-proof, mutation harness and targeted-verify self-tests and the regression manifest's fix-commit check.
+- Run `npm run lint` for types, ESLint, Knip, security and spec traceability, plus the security, regression-proof, mutation harness and targeted-verify self-tests and the regression manifest's fix-commit and test-name checks.
 - Lint is a ratchet. Findings that predate the gate are counted in `scripts/eslint-suppressions.json` and `scripts/security-suppressions.json`; new ones fail. A recorded security count above what the scan finds also fails (`security.stale-suppression`).
 - An npm advisory is counted in `scripts/security-suppressions.json` only when no patched version fits the dependency tree and review shows the locked version lacks the vulnerable code; the commit that adds the count records that review.
 - Fixing a counted finding: prune with `npx eslint --config scripts/eslint.config.mjs --prune-suppressions --suppressions-location scripts/eslint-suppressions.json .` or `node scripts/security.mjs suppress`.
@@ -86,6 +86,10 @@
 - `npm run test:regressions`: named consumer assertions must fail on the real pre-fix parent and pass after the fix.
 - Every fix in `tests/regression-manifest.json` names commits that are in main, or adds `"pr": <number>` for the pull request whose head keeps them after a squash merge. `node scripts/regression-proof.mjs --check-refs` checks this offline and reports `degraded` for what the checkout cannot prove; `--check-refs --remote` checks against GitHub; `--fetch-refs` fetches the named history before a run.
 - A fix whose parent is older than a window redesign adds `"casesFrom": <full SHA in main>`, the last commit whose cases drive the old window. The parent runs those; the fixed app always runs the current cases.
+- The proof runs each case by its test's exact name. `node scripts/regression-proof.mjs --check-names` (in `npm run lint`) fails and names the case when that test was renamed or removed. No test runs.
+  - A name written out in the file is read from its source. A `node:test` name built at run time comes from loading the file, so run `node scripts/locales.mjs` first in a fresh checkout.
+  - A desktop or measured name built at run time is matched by its fixed parts: a change to only the variable part, or to a repeat number such as `#2`, still shows only in the deep checks.
+  - With `casesFrom` the test must have the same name in that commit's copy. Renaming today's test and its case together therefore fails. A shallow checkout reports `degraded`; on a pull request `--check-refs --remote` reads the copy from GitHub.
 - `npm run test:flakes`: five consecutive executions; any inconsistent result fails.
 - `node tests/monkey-desktop.mjs`: seeded monkey, fast-check actions played by Playwright, one fresh app per mode (rich, source, focus, learning).
   - Edits on `oracle.md` first (typing, Markdown chars, Enter, paste, undo/redo, mode switch), then chaos (clicks, keys, Shift+wheel, Learning 2-4 presses fast, fast tab close).
