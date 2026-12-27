@@ -4,7 +4,7 @@ import { rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -17,7 +17,9 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { openLayerMore } from "./shell-views.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { cardLink } from "../shared/board-links.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
+import { parseCanvas } from "../shared/json-canvas.mjs";
 import { encodeVoiceWav } from "../shared/voice.mjs";
 import { arrow, placeSticker } from "./glass-proof.mjs";
 import { closeList, findTool, toolList, toolSelector, useTool } from "./glass-tray.mjs";
@@ -1151,6 +1153,146 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       } finally {
         const created = (await listed(page)).filter(mark => !before.has(mark.id)).map(mark => mark.id);
         await removeFixtures(page, ["shared-history-note", ...created]);
+        await reload(page);
+      }
+    });
+
+    const inkOf = tool => page.locator(".glass-ink path[data-ink]").evaluateAll((paths, tool) => paths.filter(path => path.dataset.inkTool === tool)
+      .map(path => { const { x, y, width, height } = path.getBoundingClientRect(); return { id: path.dataset.ink, x, y, width, height }; }), tool);
+    const dragThrough = async points => {
+      await page.mouse.move(...points[0]);
+      await page.mouse.down();
+      for (const point of points.slice(1)) await page.mouse.move(...point);
+      await page.mouse.up();
+    };
+    const inkWay = async selector => {
+      await page.locator(`button${selector}`).click();
+      await expect(page.locator(`button${selector}`)).toHaveAttribute("aria-pressed", "true");
+    };
+
+    await check("Highlighter: Straight levels a wavering drag, Freehand keeps it, and Along words colours the words and draws nothing", async () => {
+      const before = new Set((await listed(page)).map(mark => mark.id));
+      const painted = () => page.evaluate(() => [...CSS.highlights].filter(([name]) => name.startsWith("study-"))
+        .flatMap(([name, ranges]) => [...ranges].map(range => `${name.slice(6)}: ${range.toString()}`)));
+      try {
+        const paragraph = rich.getByText(filler[20], { exact: true });
+        await paragraph.scrollIntoViewIfNeeded();
+        await page.locator('[data-glass-tool="highlighter"]').click();
+        const rect = await paragraph.boundingBox();
+        const waver = Array.from({ length: 25 }, (_, index) => [rect.x + 60 + index * 10, rect.y + 12 + Math.round(Math.sin(index * Math.PI / 6) * 24)]);
+        const fresh = async () => (await inkOf("highlighter")).filter(stroke => !before.has(stroke.id));
+        const span = strokes => ({ width: Math.max(...strokes.map(item => item.x + item.width)) - Math.min(...strokes.map(item => item.x)),
+          height: Math.max(...strokes.map(item => item.y + item.height)) - Math.min(...strokes.map(item => item.y)) });
+
+        await inkWay('[data-ink-way="straight"]');
+        await dragThrough(waver);
+        await expect.poll(async () => new Set((await fresh()).map(stroke => stroke.id)).size).toBe(1);
+        const straight = await fresh(), line = span(straight);
+        assert.ok(line.width >= 230, `the straight line keeps the drag's length: ${line.width}`);
+        assert.ok(line.height <= 30, `a hand wavering 48 px still draws a level line: ${line.height}`);
+
+        await inkWay('[data-ink-way="freehand"]');
+        await dragThrough(waver);
+        const free = async () => (await fresh()).filter(stroke => stroke.id !== straight[0].id);
+        await expect.poll(async () => new Set((await free()).map(stroke => stroke.id)).size).toBe(1);
+        assert.ok(span(await free()).height >= 48, "Freehand keeps the hand's own shape");
+
+        const ink = await count(page, "ink"), marks = await painted();
+        await inkWay('[data-ink-way="words"]');
+        await inkWay('[data-word-colour="green"]');
+        const [from, to] = await paragraph.evaluate(element => {
+          const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode(), start = text.textContent.indexOf("worked examples");
+          return [start + 2, start + 11].map(at => {
+            const range = document.createRange();
+            range.setStart(text, at); range.setEnd(text, at + 1);
+            const box = range.getBoundingClientRect();
+            return [box.x + box.width / 2, box.y + box.height / 2];
+          });
+        });
+        await dragThrough([from, [(from[0] + to[0]) / 2, from[1]], to]);
+        await expect.poll(async () => (await painted()).filter(mark => !marks.includes(mark))).toEqual(["green: worked examples"]);
+        assert.equal(await count(page, "ink"), ink, "colouring words stores no ink");
+        await page.locator("[data-glass-undo]").click();
+        await expect.poll(painted).toEqual(marks);
+      } finally {
+        await inkWay('[data-ink-way="straight"]');
+        await page.locator('[data-glass-tool="select"]').click();
+        await removeFixtures(page, (await listed(page)).filter(mark => !before.has(mark.id)).map(mark => mark.id));
+        await reload(page);
+      }
+    });
+
+    await check("Eraser: Bite cuts a gap in the line it crosses, Whole stroke takes the line away, and undo brings each back", async () => {
+      const before = new Set((await listed(page)).map(mark => mark.id));
+      const stored = async () => (await listed(page)).filter(mark => mark.fields.kind === "ink" && !before.has(mark.id));
+      try {
+        const paragraph = rich.getByText(filler[20], { exact: true });
+        await paragraph.scrollIntoViewIfNeeded();
+        await page.locator('[data-glass-tool="ink"]').click();
+        const rect = await paragraph.boundingBox(), y = rect.y + 12;
+        await dragThrough(Array.from({ length: 21 }, (_, index) => [rect.x + 80 + index * 12, y]));
+        await expect.poll(async () => (await stored()).length).toBe(1);
+        const [whole] = await stored(), across = [[rect.x + 200, y - 30], [rect.x + 200, y], [rect.x + 200, y + 30]];
+
+        await page.locator('[data-glass-tool="eraser"]').click();
+        await inkWay('[data-ink-eraser="bite"]');
+        await dragThrough(across);
+        await expect.poll(async () => (await stored())[0]?.fields.parts.length).toBe(2);
+        assert.equal((await stored())[0].id, whole.id, "the two halves are still one stroke");
+        await page.locator("[data-glass-undo]").click();
+        await expect.poll(async () => (await stored())[0]?.fields.parts).toEqual(whole.fields.parts);
+
+        await inkWay('[data-ink-eraser="stroke"]');
+        await dragThrough(across);
+        await expect(page.locator(`.glass-ink [data-ink="${whole.id}"]`)).toHaveCount(0);
+        await expect.poll(async () => (await stored()).length).toBe(0);
+        await page.locator("[data-glass-undo]").click();
+        await expect(page.locator(`.glass-ink [data-ink="${whole.id}"]`).first()).toBeVisible();
+        assert.deepEqual((await stored())[0].fields.parts, whole.fields.parts);
+        await inkWay('[data-ink-eraser="bite"]');
+      } finally {
+        await page.locator('[data-glass-tool="select"]').click();
+        await removeFixtures(page, (await stored()).map(mark => mark.id));
+        await reload(page);
+      }
+    });
+
+    await check("Pen in hand: the wheel still scrolls the note, and To board takes the clicked stroke and nothing on a miss", async () => {
+      const before = new Set((await listed(page)).map(mark => mark.id));
+      const boards = async () => (await readdir(vault)).filter(name => name.endsWith(".canvas"));
+      const sent = async () => (await Promise.all((await boards()).map(async name => parseCanvas(await readFile(path.join(vault, name), "utf8")).canvas.nodes)))
+        .flat().map(node => cardLink(node)).filter(link => link?.kind === "ink").map(link => link.id);
+      try {
+        await scroller.evaluate(element => { element.scrollTop = 0; });
+        await page.locator('[data-glass-tool="ink"]').click();
+        await expect(page.locator("[data-ink-surface]")).toBeVisible();
+        const view = await scroller.boundingBox();
+        await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
+        // Chromium opens a wheel gesture on its first event and scrolls on the next.
+        await page.mouse.wheel(0, 300);
+        await page.waitForTimeout(150);
+        await page.mouse.wheel(0, 300);
+        await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+
+        const paragraph = rich.getByText(filler[20], { exact: true });
+        // Already in view after the wheel, it could still lie under the tool menu.
+        await paragraph.evaluate(element => element.scrollIntoView({ block: "center" }));
+        const rect = await paragraph.boundingBox(), y = rect.y + 12;
+        await dragThrough(Array.from({ length: 11 }, (_, index) => [rect.x + 80 + index * 12, y]));
+        const drawn = async () => (await listed(page)).filter(mark => mark.fields.kind === "ink" && !before.has(mark.id));
+        await expect.poll(async () => (await drawn()).length).toBe(1);
+        const [stroke] = await drawn();
+        await page.locator("[data-glass-send-ink]").click();
+        await page.mouse.click(rect.x + 140, y + 60);
+        await expect(page.locator(".glass-notice")).toHaveText("Click an ink stroke to send it to the board.");
+        assert.deepEqual(await sent(), [], "a click beside the stroke sends nothing");
+        await page.mouse.click(rect.x + 140, y);
+        await expect.poll(sent).toEqual([stroke.id]);
+        await page.locator("[data-glass-board-undo]").click();
+        await expect.poll(sent).toEqual([]);
+      } finally {
+        await page.locator('[data-glass-tool="select"]').click();
+        await removeFixtures(page, (await listed(page)).filter(mark => !before.has(mark.id)).map(mark => mark.id));
         await reload(page);
       }
     });
