@@ -129,12 +129,12 @@ try {
   async function readsEasily(theme, route, paper) {
     await paperReadsEasily(`${theme}, ${route}`, await savePdf(route, `${theme}-${route}`.replace(/\W+/g, "-")), paper);
   }
-  async function paperReadsEasily(route, pdf, paper, faint = []) {
+  async function paperReadsEasily(route, pdf, paper, least = 3) {
     for (const [index, { edge, words }] of (await pdfReading(pdf)).entries()) {
       const place = `${route}, page ${index + 1}`;
       assert.deepEqual(edge, [paper], `${place}: one paper colour to the edges`);
       assert.ok(words.some(word => word.back === paper), `${place}: the text sits on that paper`);
-      assert.deepEqual(words.filter(word => word.contrast < 3 && !faint.includes(word.text)).map(word => `${word.text} ${word.contrast.toFixed(2)}`), [], `${place}: every word stands out from what is behind it`);
+      assert.deepEqual(words.filter(word => word.contrast < least).map(word => `${word.text} ${word.contrast.toFixed(2)}`), [], `${place}: every word stands out from what is behind it`);
     }
   }
   // Intent: a file exported for white paper while a dark theme is on draws its diagrams in colours that read well there.
@@ -153,9 +153,13 @@ try {
     return target;
   }
   const appMenu = id => app.evaluate(({ Menu }, id) => Menu.getApplicationMenu().getMenuItemById(id).click(), id);
+  // Intent: a converted diagram has no caption, since the writer wrote none; screen readers still hear what the picture is.
+  const uncaptioned = (route, text) => assert.doesNotMatch(text, /流程图|Diagram/, `${route}: the diagram has no caption the writer did not write`);
   async function wordDiagram(docx) {
     const media = `${docx}-media`;
-    await exec("pandoc", [docx, "--to=plain", `--extract-media=${media}`]);
+    const { stdout } = await exec("pandoc", [docx, "--to=html", `--extract-media=${media}`]);
+    uncaptioned(path.basename(docx), stdout.replace(/<[^>]+>/g, ""));
+    assert.match(stdout, /<img\s[^>]*alt="Diagram"/, `${path.basename(docx)}: the diagram is described for screen readers`);
     const pictures = (await readdir(media, { recursive: true })).filter(name => name.endsWith(".png"));
     assert.equal(pictures.length, 1, `${path.basename(docx)}: one picture, the diagram`);
     return path.join(media, pictures[0]);
@@ -343,7 +347,7 @@ try {
     if (name === "practice.md" || name === ".obsidian/app.json") assert.equal(outside.get(name) ?? digest, digest, `vault file unchanged: ${name}`);
   }
   // A note with no glass offers the page alone, and says why.
-  await writeFile(path.join(vault, "plain.md"), "# Plain\n\nNo glass here, but a [link](https://example.com), a ==mark== and `code`.\n\n> [!WARNING]\n> A callout.\n\n```js\nconst label = \"next\"; // later\n```\n\n```mermaid\nflowchart LR\n  A[Read] -->|then| B[Recall]\n```\n");
+  await writeFile(path.join(vault, "plain.md"), "# Plain\n\nNo glass here, but a [link](https://example.com), a ==mark== and `code`.\n\n> [!WARNING]\n> A callout.\n\n```js\nconst label = \"next\"; // later, 2 TODO\nlet days = 7;\n```\n\n```mermaid\nflowchart LR\n  A[Read] -->|then| B[Recall]\n```\n");
   await openNext(path.join(vault, "plain.md"));
   await page.keyboard.press("Control+o");
   await expect(rich.getByRole("heading", { name: "Plain", exact: true })).toBeVisible();
@@ -373,11 +377,13 @@ try {
   const toolExport = name => tools.getByRole("button", { name, exact: true }).click();
   await diagramReadsEasily("omarchy-dark, letterhead Word", await wordDiagram(await saveAs("letterhead.docx", () => toolExport("Export letterhead DOCX"))));
   await diagramReadsEasily("omarchy-dark, project Word", await wordDiagram(await saveAs("project.docx", () => toolExport("Export project as DOCX"))));
-  const letterhead = await saveAs("letterhead.pdf", () => toolExport("Export letterhead PDF"));
-  // Pandoc gives code comments its own faint colour in every theme.
-  await paperReadsEasily("omarchy-dark, letterhead PDF", letterhead, "#ffffff", ["//", "later"]);
-  await exec("pdfimages", ["-png", letterhead, path.join(out, "letterhead")]);
-  await diagramReadsEasily("omarchy-dark, letterhead PDF", path.join(out, "letterhead-000.png"));
+  for (const [route, name, button] of [["omarchy-dark, letterhead PDF", "letterhead", "Export letterhead PDF"], ["omarchy-dark, project PDF", "project", "Export project as PDF"]]) {
+    const pdf = await saveAs(`${name}.pdf`, () => toolExport(button));
+    await paperReadsEasily(route, pdf, "#ffffff", 4.5);
+    uncaptioned(route, (await exec("pdftotext", [pdf, "-"])).stdout);
+    await exec("pdfimages", ["-png", pdf, path.join(out, name)]);
+    await diagramReadsEasily(route, path.join(out, `${name}-000.png`));
+  }
   await page.keyboard.press("Escape");
   await expect(tools).toBeHidden();
   assert.deepEqual(await onScreen(), screen, "the note on screen keeps the dark theme's colours");

@@ -5,6 +5,7 @@ import path from "node:path";
 import os from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { strFromU8, unzipSync } from "fflate";
 import { frontmatter, properties, setProperties, makeReady, validateOKF } from "../shared/frontmatter.mjs";
 import { newNote } from "../shared/new-note.mjs";
 import { references, referenceIndex, bundlePlan } from "../shared/references.mjs";
@@ -237,4 +238,20 @@ test("actual Pandoc citeproc creates Vancouver references and neutral letterhead
   const bytes = await readFile(destination); assert.equal(bytes.subarray(0, 2).toString(), "PK");
   const { stdout } = await exec(pandoc, [destination, "--to=plain"]);
   assert.match(stdout, /Example Organization/); assert.match(stdout, /Document service/); assert.match(stdout, /Synthetic evidence/); assert.match(stdout, /Supported statement\s*\(1\)/); assert.doesNotMatch(stdout, /@reference/);
+});
+// 4.5 is the WCAG AA contrast for text. The colours come from the exported file, so one a later Pandoc adds is measured too.
+test("every colour of code reads well on white paper in a Word file and in a letterhead or project PDF", { skip: !(await pandocPath()) }, async t => {
+  const root = await fixture(t), code = "```js\nconst count = 42; // TODO later\n```\n", letterhead = { name: "Example Organization", detail: "Document service" };
+  const luminance = color => color.match(/../g).reduce((sum, pair, index) => { const value = parseInt(pair, 16) / 255; return sum + [0.2126, 0.7152, 0.0722][index] * (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4); }, 0);
+  const colors = {
+    docx: async file => [...strFromU8(unzipSync(await readFile(file))["word/styles.xml"]).matchAll(/w:styleId="(\w+)Tok".*?<\/w:style>/gs)].map(([style, name]) => [name, style.match(/<w:color w:val="(\w{6})"/)?.[1]]),
+    pdf: async file => [...(await readFile(file, "utf8")).matchAll(/code span\.\w+ *\{([^}]*)\} *\/\* (\w+) \*\//g)].map(([, style, name]) => [name, style.match(/(?:^|[ ;])color: *#(\w{6})/)?.[1]]),
+  };
+  for (const [route, source, options] of [["note", code, {}], ["letterhead", code, { letterhead }], ["project", ["# One\n", code], {}]]) for (const format of ["docx", "pdf"]) {
+    const file = path.join(root, `${route}.${format}`);
+    await convertExport(root, format, source, "", file, options, readFile);
+    const found = await colors[format](file);
+    assert.ok(["Comment", "DecVal", "Alert", "Keyword"].every(name => found.some(([known, color]) => known === name && color)), `${route} ${format}: the code colours are in the file (${found})`);
+    assert.deepEqual(found.filter(([, color]) => color && 1.05 / (luminance(color) + 0.05) < 4.5), [], `${route} ${format}: no code colour is too faint for white paper`);
+  }
 });

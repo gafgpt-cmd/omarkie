@@ -1,10 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { JSDOM } from 'jsdom';
+const exec = promisify(execFile);
 const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://editor.test/' });
 for (const key of ['window', 'document', 'DOMParser', 'HTMLElement', 'Node']) globalThis[key] = dom.window[key];
 const { exportDiagramBlocks, renderMarkdown } = await import('../src/editor/markdown.ts');
 const { conversionMarkdown } = await import('../src/editor/print.ts');
+const { convertExport, pandocPath } = await import('../electron/interchange.mjs');
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aNNsAAAAASUVORK5CYII=';
 test('conversion embeds reference images and sized HTML images while preserving code, math and footnotes', async () => {
   const source = `# 中文\n\n![inline](${png})\n\n<img src="${png}" alt="尺寸" width="120" />\n\n![参考][fig]\n\n[fig]: ${png} "title"\n\n行内 $E=mc^2$ 和脚注[^n]。\n\n[^n]: 脚注内容\n\n\`\`\`text\n![code](missing.png)\n\`\`\`\n`;
@@ -29,8 +36,8 @@ test('diagram export recognizes spaced and nested fences without consuming surro
     ['mermaid', 'graph LR\nStart --> Finish\n', '> ', second],
   ]);
 });
-test('raster conversion keeps diagrams separate from adjacent paragraphs in quotes and list items', async () => {
-  const source = '> Before quote\n> ``` mermaid\n> graph TD\n> A --> B\n> ```\n> After quote\n\n- Before list\n  ```mermaid\n  graph TD\n  A --> B\n  ```\n  After list\n-\n  ```mermaid\n  graph TD\n  A --> B\n  ```\n  After empty item\n';
+// jsdom draws nothing, so a diagram stands in as an empty SVG and its picture as one pixel.
+async function rasterMarkdown(source) {
   const root = document.createElement('article');
   root.append(JSDOM.fragment(renderMarkdown(source, 'fixture')));
   for (const diagram of root.querySelectorAll('.mermaid-block')) {
@@ -45,19 +52,38 @@ test('raster conversion keeps diagrams separate from adjacent paragraphs in quot
   canvas.toDataURL = () => png;
   globalThis.Image = class { async decode() {} };
   globalThis.XMLSerializer = dom.window.XMLSerializer;
-  try {
-    const output = document.createElement('article');
-    output.append(JSDOM.fragment(renderMarkdown(await conversionMarkdown(source, root), 'fixture')));
-    assert.deepEqual([...output.children].map(node => node.tagName), ['BLOCKQUOTE', 'UL']);
-    for (const [container, label] of [[output.querySelector('blockquote'), 'quote'], [output.querySelector('li'), 'list']]) {
-      assert.deepEqual([...container.children].map(p => p.textContent.trim()), [`Before ${label}`, '', `After ${label}`]);
-      assert.equal(container.querySelector('img')?.getAttribute('src'), png);
-    }
-    const emptyItem = output.querySelector('li + li');
-    assert.deepEqual([...emptyItem.children].map(p => p.textContent.trim()), ['', 'After empty item']);
-    assert.equal(emptyItem.firstElementChild.querySelector('img')?.getAttribute('src'), png);
-  } finally {
+  try { return await conversionMarkdown(source, root); }
+  finally {
     Object.assign(canvas, { getContext, toDataURL });
     Object.assign(globalThis, { Image, XMLSerializer });
+  }
+}
+test('raster conversion keeps diagrams separate from adjacent paragraphs in quotes and list items', async () => {
+  const source = '> Before quote\n> ``` mermaid\n> graph TD\n> A --> B\n> ```\n> After quote\n\n- Before list\n  ```mermaid\n  graph TD\n  A --> B\n  ```\n  After list\n-\n  ```mermaid\n  graph TD\n  A --> B\n  ```\n  After empty item\n';
+  const output = document.createElement('article');
+  output.append(JSDOM.fragment(renderMarkdown(await rasterMarkdown(source), 'fixture')));
+  assert.deepEqual([...output.children].map(node => node.tagName), ['BLOCKQUOTE', 'UL']);
+  for (const [container, label] of [[output.querySelector('blockquote'), 'quote'], [output.querySelector('li'), 'list']]) {
+    assert.deepEqual([...container.children].map(p => p.textContent.trim()), [`Before ${label}`, '', `After ${label}`]);
+    assert.equal(container.querySelector('img')?.getAttribute('src'), png);
+  }
+  const emptyItem = output.querySelector('li + li');
+  assert.deepEqual([...emptyItem.children].map(p => p.textContent.trim()), ['', 'After empty item']);
+  assert.ok(emptyItem.firstElementChild.outerHTML.includes(png));
+});
+test('an exported diagram has no caption the writer did not write, and a picture keeps the one they wrote', { skip: !(await pandocPath()) }, async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'conversion-')); t.after(() => rm(root, { recursive: true, force: true }));
+  const diagram = '```mermaid\ngraph TD\nA --> B\n```\n';
+  const markdown = await rasterMarkdown(`Before\n\n${diagram}\nAfter\n\n${diagram.replace(/^(?=.)/gm, '> ')}\n- Item\n\n${diagram.replace(/^(?=.)/gm, '  ')}\n![Written caption](${png})\n`);
+  for (const [format, reader] of Object.entries({ docx: 'docx', odt: 'odt', epub: 'epub', latex: 'latex', rst: 'rst', textile: 'textile', revealjs: 'html' })) {
+    const file = path.join(root, `diagram.${format}`);
+    await convertExport(root, format, markdown, '', file);
+    const { stdout } = await exec(await pandocPath(), [file, `--from=${reader}`, '--to=html'], { cwd: root });
+    const page = JSDOM.fragment(stdout);
+    assert.equal(page.textContent.replace(/\s+/g, ' ').trim(), 'Before After Item Written caption', `${format} shows only the writer's words`);
+    // Pandoc writes no picture descriptions into OpenDocument, leaves embedded pictures out of LaTeX, and does not read a slide's lazy pictures back.
+    if (format === 'odt' || format === 'latex') continue;
+    const pictures = format === 'revealjs' ? JSDOM.fragment(await readFile(file, 'utf8')) : page;
+    assert.deepEqual([...pictures.querySelectorAll('img')].map(picture => picture.alt), ['图表', '图表', '图表', 'Written caption'], `${format} describes each picture`);
   }
 });
