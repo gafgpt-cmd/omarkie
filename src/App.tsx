@@ -1362,7 +1362,8 @@ export default function App() {
     if (editor()?.composing()) { session.setMessage(t("请先完成当前输入法组合输入，再导出。")); return; }
     exportingRef.current = true; setExporting(true); document.body.classList.add("printing");
     if (glassScope === "handout") document.body.classList.add("printing-handout");
-    const light = builtInThemes.find(theme => theme.id === "light"), onPaper = kind === "pdf" && darkThemeActive();
+    // HTML and a picture in the active theme keep that theme's page; every other export lands on white paper.
+    const light = builtInThemes.find(theme => theme.id === "light"), onPaper = (kind === "png" ? !!image?.light : kind !== "html") && darkThemeActive();
     try {
       await host.persist({ documents: session.documents, activeId: session.activeId });
       await loadHighlighting();
@@ -1379,7 +1380,7 @@ export default function App() {
       }
       // Image export never fetches: remote pictures become their alt text.
       if (kind === "png") for (const remote of printDocument.current.querySelectorAll<HTMLImageElement>('img[src^="http:" i],img[src^="https:" i]')) remote.replaceWith(remote.alt);
-      const result = kind === "png" ? await (host.exportImage ? host.exportImage(active.name, imagePage(await portableHtml(printDocument.current, active.name, image?.light ? light : undefined)), { scale: image?.scale ?? 1 }) : Promise.reject(new Error(t("Image export needs the desktop app.")))) : options ? await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name), options) : kind === "pdf" ? await host.exportPdf(exportHtml(printDocument.current, onPaper ? light : undefined), { paper: preferences.pdfPaper, margin: preferences.pdfMargin, header: preferences.pdfHeader, footer: preferences.pdfFooter, title: active.name }) : kind === "html" ? await host.exportHtml(active.name, await portableHtml(printDocument.current, active.name)) : await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name));
+      const result = kind === "png" ? await (host.exportImage ? host.exportImage(active.name, imagePage(await portableHtml(printDocument.current, active.name, image?.light ? light : undefined)), { scale: image?.scale ?? 1 }) : Promise.reject(new Error(t("Image export needs the desktop app.")))) : options ? await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name, onPaper ? light : undefined), options) : kind === "pdf" ? await host.exportPdf(exportHtml(printDocument.current, onPaper ? light : undefined), { paper: preferences.pdfPaper, margin: preferences.pdfMargin, header: preferences.pdfHeader, footer: preferences.pdfFooter, title: active.name }) : kind === "html" ? await host.exportHtml(active.name, await portableHtml(printDocument.current, active.name)) : await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name, onPaper ? light : undefined));
       if (result) session.setMessage(t("{{format}} 已导出。", { format: kind.toUpperCase() }));
     } catch (error) { session.setMessage(fileError(error, t("This file could not be written."))); }
     finally { document.body.classList.remove("printing", "printing-handout"); exportingRef.current = false; setExporting(false); }

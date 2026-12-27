@@ -170,7 +170,7 @@ test("--needs reports every tool a shard's suites reach, on whichever shard they
     "tests/interchange.test.mjs": ["pandoc", "libreoffice"],
     "tests/smart-punctuation-desktop.mjs": ["poppler"],
     "tests/bibliography-desktop.mjs": ["poppler"],
-    "tests/glass-export-desktop.mjs": ["poppler"],
+    "tests/glass-export-desktop.mjs": ["pandoc", "poppler"],
     "tests/companion-browser.mjs": ["chromium"],
     "tests/browser-startup.mjs": ["chromium"],
     "tests/fold-proof-core-desktop.mjs": ["ffmpeg"],

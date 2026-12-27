@@ -45,3 +45,30 @@ async function readPages(pdf, directory) {
     return { edge: [...edge].map(value => hex(channels(value))), words };
   }));
 }
+
+/**
+ * How well a diagram reads in an exported picture on white paper: the contrast of each word in `flowchart LR; A -->|label| B`
+ * against the colour behind it, and of the arrow against the paper. The diagram is the last thing in the picture, so a
+ * picture of a whole note works too. It reads pixels, because a picture holds no words or colours to ask for.
+ */
+export async function diagramReading(picture) {
+  const { data, info: { width, height } } = await sharp(picture).flatten({ background: "#ffffff" }).raw().toBuffer({ resolveWithObject: true });
+  const at = (x, y) => [...data.subarray((y * width + x) * 3, (y * width + x) * 3 + 3)], paper = [255, 255, 255];
+  const drawn = (x, y) => at(x, y).some(value => value < 255), rowDrawn = y => { for (let x = 0; x < width; x++) if (drawn(x, y)) return true; return false; };
+  let bottom = height - 1; while (bottom > 0 && !rowDrawn(bottom)) bottom--;
+  let top = bottom; while (top > 0 && rowDrawn(top - 1)) top--;
+  // Near the top of the boxes nothing but the boxes is drawn: the arrow and the words sit lower.
+  const tall = bottom - top, boxes = [], line = top + Math.round(tall * .15);
+  for (let x = 0; x < width; x++) if (drawn(x, line)) { if (x && drawn(x - 1, line)) boxes.at(-1)[1] = x; else boxes.push([x, x]); }
+  if (boxes.length !== 2) throw new Error(`two boxes expected in ${picture}, found ${JSON.stringify(boxes)}`);
+  const [[start, left], [right, end]] = boxes, middle = top + tall / 2;
+  const colours = (from, to, rows) => {
+    const counts = new Map();
+    for (let y = top; y <= bottom; y++) if (rows((y - middle) / tall)) for (let x = Math.round(from); x <= to; x++) { const key = at(x, y).join(); counts.set(key, (counts.get(key) ?? 0) + 1); }
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([key]) => key.split(",").map(Number));
+  };
+  const strongest = (found, back) => Math.max(...found.map(value => contrast(value, back)));
+  // The words are looked for above and below the arrow's own row, so the arrow never passes for one.
+  const word = (from, to) => { const found = colours(from + (to - from) * .3, to - (to - from) * .3, off => Math.abs(off) > .06 && Math.abs(off) < .25); return strongest(found, found[0]); };
+  return { words: [word(start, left), word(left, right), word(right, end)], arrow: strongest(colours(left + (right - left) * .1, left + (right - left) * .2, off => Math.abs(off) < .1), paper) };
+}
