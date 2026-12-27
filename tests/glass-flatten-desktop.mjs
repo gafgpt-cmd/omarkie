@@ -148,7 +148,8 @@ try {
   assert.ok(await undo.getAttribute("title"));
   await undo.click();
   await expect.poll(text).toBe(source);
-  assert.deepEqual(await magnets(), ["m-comment", "m-ink", "m-prompt", "m-sticky"]);
+  // The undo restores the note's text before its marks, so a changed text does not mean the marks are back yet.
+  await expect.poll(magnets).toEqual(["m-comment", "m-ink", "m-prompt", "m-sticky"]);
   await expect.poll(() => liveMarks(page)).toEqual(["mark-salt"]);
   await expect(panel).toHaveCount(0);
 
@@ -179,7 +180,7 @@ try {
   await trayUndo.click();
   await expect.poll(text).toBe(source);
   await expect.poll(() => liveMarks(page)).toEqual(["mark-salt"]);
-  assert.deepEqual(await magnets(), ["m-comment", "m-ink", "m-prompt", "m-sticky"]);
+  await expect.poll(magnets).toEqual(["m-comment", "m-ink", "m-prompt", "m-sticky"]);
 
   // Accept takes every written mark off the page and out of its layer's count at once; Undo flatten draws them again.
   const drawn = () => page.evaluate(() => ({
