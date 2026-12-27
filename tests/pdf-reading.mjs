@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, readdir } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -19,13 +19,16 @@ const hex = channels => `#${channels.map(value => value.toString(16).padStart(2,
  */
 export async function pdfReading(pdf) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-pdf-reading-"));
+  try { return await readPages(pdf, directory); } finally { await rm(directory, { recursive: true, force: true }); }
+}
+
+async function readPages(pdf, directory) {
   await exec("pdftoppm", ["-r", String(dpi), "-png", pdf, path.join(directory, "page")]);
   await exec("pdftotext", ["-bbox", pdf, path.join(directory, "words.html")]);
   const layout = (await readFile(path.join(directory, "words.html"), "utf8")).split("<page ").slice(1);
   const pictures = (await readdir(directory)).filter(name => name.endsWith(".png")).sort();
   return Promise.all(pictures.map(async (name, index) => {
-    const picture = path.join(directory, name);
-    const { data, info: { width, height } } = await sharp(picture).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const { data, info: { width, height } } = await sharp(path.join(directory, name)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const pixel = (x, y) => { const at = (y * width + x) * 3; return data[at] << 16 | data[at + 1] << 8 | data[at + 2]; };
     const channels = value => [value >> 16, value >> 8 & 255, value & 255];
     const edge = new Set(), margin = Math.round(band * scale);
@@ -39,6 +42,6 @@ export async function pdfReading(pdf) {
       const back = channels([...counts].sort((a, b) => b[1] - a[1])[0][0]);
       return { text: match[5].replace(/&(?:amp|lt|gt|quot|#39);/g, entity => entities[entity]), back: hex(back), contrast: Math.max(...[...counts.keys()].map(value => contrast(channels(value), back))) };
     });
-    return { picture, edge: [...edge].map(value => hex(channels(value))), words };
+    return { edge: [...edge].map(value => hex(channels(value))), words };
   }));
 }
