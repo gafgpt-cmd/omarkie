@@ -832,6 +832,28 @@ test("Classic reading takes a second press back, and preference fields hold only
   await expect(preferences.locator(".theme-settings + [role=alert]")).toContainText("CSS");
 });
 
+test("A dark custom theme prints in the Light theme's colours and a light one keeps its own", async () => {
+  const themeFolder = path.join(path.dirname(folder), "themes");
+  await mkdir(themeFolder, { recursive: true });
+  // Neither file says whether it is dark: only its text and page colours do.
+  await writeFile(path.join(themeFolder, "ember.css"), "#write{color:#e8dcd2;background:#221d1a}:root{--bg-color:#221d1a;--text-color:#e8dcd2}");
+  await writeFile(path.join(themeFolder, "linen.css"), "#write{color:#3a2f22;background:#f4ead8}:root{--bg-color:#f4ead8;--text-color:#3a2f22}");
+  await page.reload(); await appReady(application, page);
+  await page.keyboard.press("Control+,");
+  const choice = page.getByRole("dialog", { name: t("偏好设置"), exact: true }).getByRole("combobox", { name: t("主题"), exact: true });
+  const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const text = () => rich().evaluate(note => getComputedStyle(note).color);
+  for (const [name, ink, printed] of [["ember", "rgb(232, 220, 210)", "rgb(255, 255, 255)"], ["linen", "rgb(58, 47, 34)", "rgb(244, 234, 216)"]]) {
+    await choice.selectOption({ label: name });
+    await expect.poll(text, { message: `${name}: its own text colour on screen` }).toBe(ink);
+    await page.emulateMedia({ media: "print" });
+    await expect.poll(paper, { message: `${name}: paper colour in print` }).toBe(printed);
+    if (name === "ember") assert.notEqual(await text(), ink, "light text does not reach white paper");
+    await page.emulateMedia({ media: null });
+    await expect.poll(text, { message: `${name}: back on screen after printing` }).toBe(ink);
+  }
+});
+
 test("Plugin settings refuse a wrong kind of value and reset both ways", async () => {
   await page.keyboard.press("Control+,");
   await page.getByRole("button", { name: t("管理插件…"), exact: true }).click();
