@@ -34,11 +34,23 @@ try {
   }));
   const reachable = where => expect.poll(unreachable, { message: `every button of the bubble takes a press, ${where}`, timeout: 10_000 }).toEqual([]);
   const press = async locator => { const box = await locator.boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
+  await page.evaluate(() => {
+    window.pillSpot = pill => { const { left, top } = pill.getBoundingClientRect(); return [Math.round(left), Math.round(top)]; };
+    new MutationObserver(records => {
+      const pill = records.flatMap(record => [...record.addedNodes]).find(node => node.classList?.contains("element-halo-pill"));
+      if (pill) window.firstPillSpot = window.pillSpot(pill);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   const comment = async (index, bottom) => {
     await paragraph(index).evaluate((element, bottom) => { const scroller = element.closest(".rich-scroller"); scroller.scrollTop += element.getBoundingClientRect().bottom - bottom; }, bottom);
     await settle(page);
     await press(paragraph(index));
     await expect(page.locator(".element-halo-pill")).toBeVisible();
+    const spots = await page.evaluate(async () => {
+      await new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); setTimeout(resolve, 200); });
+      return { first: window.firstPillSpot, final: window.pillSpot(document.querySelector(".element-halo-pill")) };
+    });
+    assert.deepEqual(spots.first, spots.final, `the block's buttons show in their place at once, so a quick press lands on them: paragraph ${index}`);
     await press(page.locator('[data-element-action="comment"]'));
     await expect(bubble.getByRole("textbox", { name: "Question" })).toBeFocused();
   };

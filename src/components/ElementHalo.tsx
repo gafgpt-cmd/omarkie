@@ -180,6 +180,9 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
     layout();
   }
   useLayoutEffect(() => { drawRef.current = draw; });
+  const placeSelected = useEffectEvent(layout);
+  // The pill is placed in the commit that shows it: left to the next frame, it first stands in the page's corner and a quick press misses it.
+  useLayoutEffect(() => { if (selected) placeSelected(); }, [selected]);
   const clearSelection = useEffectEvent(clear);
   const stepSelection = useEffectEvent(step);
   const pickTarget = useEffectEvent((target: Element) => {
