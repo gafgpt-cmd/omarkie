@@ -162,7 +162,8 @@ test("a press that has not moved yet still shows its dot on the next frame", asy
 
 // Source: the request that no ink tool changes another. Putting a tool down mid-stroke keeps what was drawn,
 // as it was drawn, and the next stroke starts clean.
-test("a stroke cut short by leaving the pen tool stays its own and does not bleed into the next stroke", async t => {
+// tests/regression-manifest.json runs this test by name in an older copy of this file too, so the name stays as it was there.
+test("a stroke abandoned by leaving the pen tool does not bleed into the next stroke", async t => {
   const store = await vaultOf("abandon", paragraphs);
   t.after(() => store.service.close());
   const ink = await openInk(store, "pen");
