@@ -263,6 +263,8 @@
 .fold-toast button { padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
 
 /* Evidence peek: the line's Full source, inline under it. */
+/* The lines below glide past a card that just opened. A gliding line paints over what stands still and takes the press meant for the card's button, so the card's line stands above them. */
+.fold-unit:has(> .fold-peek) { z-index: 1; }
 .fold-peek-card { margin: 6px 0 12px; padding: 8px 12px 6px; border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); border-radius: 6px; background: var(--sidebar); }
 .fold-peek-quote { color: var(--ink); }
 .fold-peek-quote > :first-child { margin-top: 0; }
