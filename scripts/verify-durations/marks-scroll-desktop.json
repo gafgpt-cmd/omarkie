@@ -1,3 +1,4 @@
 {
-  "command": "node tests/marks-scroll-desktop.mjs"
+  "command": "node tests/marks-scroll-desktop.mjs",
+  "seconds": 38
 }

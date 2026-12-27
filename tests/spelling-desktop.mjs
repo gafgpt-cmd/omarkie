@@ -28,6 +28,8 @@ try {
   application = await electron.launch({ args: [root, ...headlessArguments], env });
   const page = await application.firstWindow(), errors = [];
   page.on("pageerror", error => errors.push(error.message));
+  // A narrow window has no note tabs, and a display without a window manager opens a narrow one.
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const marks = (shown = page) => shown.evaluate(() => Array.from(CSS.highlights.get("omarkie-spelling") ?? [], range => range.toString()).sort());
   await expect(rich.getByRole("heading", { name: "Plain note" })).toBeVisible();

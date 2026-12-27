@@ -92,8 +92,8 @@ try {
     for (let at = 0; ;) {
       const end = await scroller.evaluate(element => Math.round(element.scrollHeight - element.clientHeight));
       if (at >= end - 1) break;
-      const next = Math.min(at + 320, end);
-      await page.mouse.wheel(0, 320);
+      const next = Math.min(at + 640, end);
+      await page.mouse.wheel(0, 640);
       await expect.poll(stands, { message: `${name}: the wheel moves the page from ${at} by one turn`, timeout: 10_000 }).toBe(next);
       assert.deepEqual(await held(), [next], `${name}: the page stays where the wheel left it, at ${next} of ${end}`);
       at = next;
