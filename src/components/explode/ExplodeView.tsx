@@ -15,6 +15,7 @@ import { imageFromMagnet } from "../../glass/image-model";
 import { stickerFromMagnet, stickerName } from "../../glass/sticker-model";
 import { t } from "../../i18n";
 import { foldDragType } from "../fold/drag";
+import { CardAnswer } from "../CardAnswer";
 import { HelpButton } from "../HelpButton";
 import StickerArt from "../StickerArt";
 import { inkCards, placeName } from "./explode-ink";
@@ -186,7 +187,7 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
     </div>
     {artefact.text && <p>{artefact.text}</p>}
     {artefact.question && <p className="explode-question">{artefact.question}</p>}
-    {artefact.answer && <p className="explode-answer">{artefact.answer}</p>}
+    {artefact.answer && <CardAnswer className="explode-answer" text={artefact.answer} />}
     <Picture id={rawId} />
     {data.ink ? <img className="explode-ink" draggable={false} alt={artefact.label ?? t(kindLabel.ink)} width={data.ink.width} height={data.ink.height} src={`data:image/svg+xml,${encodeURIComponent(data.ink.svg)}`} />
       : !artefact.text && !artefact.question && !artefact.label && <span className="explode-swatch" aria-hidden="true" />}

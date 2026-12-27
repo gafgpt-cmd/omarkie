@@ -1,0 +1,113 @@
+{
+  "pieces": [
+    {
+      "kind": "sticky",
+      "near": "Always evaluate the primary disorder first",
+      "from": [
+        "Calculate the serum anion gap in every metabolic acidosis",
+        "calculate the delta-delta ratio to uncover hidden mixed metabolic disorders"
+      ],
+      "text": "Acid-base = primary disorder first, then check compensation against the expected formula\nMetabolic acidosis: anion gap → correct for albumin → Winter's → if high gap, delta-delta ratio for hidden mixed disorders",
+      "color": "yellow"
+    },
+    {
+      "kind": "card",
+      "near": "Normal anion gap (hyperchloraemic) metabolic acidosis results from",
+      "question": "High vs normal anion gap metabolic acidosis: gap and causes?",
+      "answer": "| Type | Anion gap | Causes |\n| --- | --- | --- |\n| High anion gap | **>12 mEq/L** | methanol, uraemia, diabetic ketoacidosis, propylene glycol, isoniazid or iron, lactic acidosis, ethylene glycol, salicylates |\n| Normal anion gap | **hyperchloraemic** | renal tubular acidosis, diarrhoea, excessive 0.9% saline infusion |"
+    },
+    {
+      "kind": "card",
+      "near": "PaCO2 rises by approximately 0.7 mmHg",
+      "from": [
+        "Winter's formula predicts respiratory compensation"
+      ],
+      "question": "Metabolic acidosis vs metabolic alkalosis: expected PaCO2?",
+      "answer": "| Disorder | Expected PaCO2 | Limits |\n| --- | --- | --- |\n| Metabolic acidosis | **1.5 × HCO3- + 8** (Winter's) | ± 2 mmHg |\n| Metabolic alkalosis | **↑ approximately 0.7 mmHg** per 1 mEq/L HCO3- above 24 mEq/L | typically capped below 55 mmHg (hypoxaemia limits hypoventilation) |"
+    },
+    {
+      "kind": "card",
+      "near": "If measured PaCO2 is higher than Winter's upper limit",
+      "question": "Metabolic acidosis: measured PaCO2 above vs below Winter's range?",
+      "answer": "| Measured PaCO2 | Concomitant disorder |\n| --- | --- |\n| Higher than upper limit | **respiratory acidosis** |\n| Lower than lower limit | **respiratory alkalosis** |"
+    },
+    {
+      "kind": "card",
+      "near": "renal HCO3- compensation depends on chronicity",
+      "question": "Respiratory acidosis vs alkalosis: HCO3- change per 10 mmHg PaCO2, acute vs chronic?",
+      "answer": "| Primary disorder | PaCO2 | Acute | Chronic (>3-5 days) |\n| --- | --- | --- | --- |\n| Respiratory acidosis | ↑ | ↑ 1 mEq/L | **↑ 3.5 to 4 mEq/L** |\n| Respiratory alkalosis | ↓ | ↓ 2 mEq/L | **↓ 4 to 5 mEq/L** |"
+    },
+    {
+      "kind": "card",
+      "near": "a ratio between 1 and 2 indicates a pure high anion gap metabolic acidosis",
+      "question": "Delta-delta ratio <1 vs 1 to 2 vs >2: what does each indicate?",
+      "answer": "| Ratio | Indicates |\n| --- | --- |\n| <1 | concurrent **non-anion-gap metabolic acidosis** |\n| between 1 and 2 | **pure** high anion gap metabolic acidosis |\n| >2 | concurrent **metabolic alkalosis** or pre-existing chronic respiratory acidosis |"
+    },
+    {
+      "kind": "sticky",
+      "near": "Normal arterial blood gas values are",
+      "from": [
+        "The normal anion gap is 8 to 12 mEq/L",
+        "Calculate the serum anion gap in every metabolic acidosis",
+        "calculate the delta-delta ratio to uncover hidden mixed metabolic disorders"
+      ],
+      "text": "Normal arterial: pH 7.35 to 7.45, PaCO2 35 to 45 mmHg, HCO3- 22 to 26 mEq/L\npH <7.35 → acidaemia\npH >7.45 → alkalaemia\nAG = Na+ - (Cl- + HCO3-), normal 8 to 12 mEq/L\nAlbumin below 4.0 g/dL → add 2.5 mEq/L to AG per 1.0 g/dL decrease\nDelta-delta (high AG) = (corrected AG - 12) / (24 - HCO3-)",
+      "color": "green"
+    },
+    {
+      "kind": "sticky",
+      "near": "Do not assume a normal pH excludes an acid-base disorder",
+      "from": [
+        "compensation never fully normalises pH",
+        "hypoalbuminaemia hides an elevated anion gap"
+      ],
+      "text": "Never take normal pH as no disorder: with abnormal PaCO2 and HCO3- → proves mixed disorder\nCompensation never fully normalises pH; possible exception: mild chronic respiratory alkalosis\nLow albumin (major unmeasured anion) → hides elevated AG\nNever rapidly overcorrect chronic respiratory acidosis with aggressive ventilation → post-hypercapnic metabolic alkalosis → can precipitate arrhythmias, seizures",
+      "color": "rose"
+    },
+    {
+      "kind": "card",
+      "near": "a normal pH with abnormal PaCO2 and HCO3-",
+      "question": "pH is normal but PaCO2 and HCO3- are abnormal: full compensation or mixed disorder?",
+      "answer": "Mixed disorder: this pattern proves it."
+    },
+    {
+      "kind": "card",
+      "near": "add 2.5 mEq/L to the observed anion gap",
+      "question": "Metabolic acidosis with low albumin: what must you do before trusting the observed anion gap?",
+      "answer": "Correct it: add 2.5 mEq/L for every 1.0 g/dL albumin decrease below 4.0 g/dL."
+    },
+    {
+      "kind": "card",
+      "near": "except possibly in mild chronic respiratory alkalosis",
+      "question": "In which disorder might compensation alone fully normalise pH?",
+      "answer": "Possibly mild chronic respiratory alkalosis; otherwise never."
+    },
+    {
+      "kind": "card",
+      "near": "In high anion gap metabolic acidosis, calculate",
+      "question": "High anion gap metabolic acidosis confirmed: which calculation looks for a hidden mixed metabolic disorder?",
+      "answer": "The delta-delta ratio, using the corrected anion gap."
+    },
+    {
+      "kind": "card",
+      "near": "Do not rapidly overcorrect chronic respiratory acidosis",
+      "question": "Ventilating chronic respiratory acidosis: what must you avoid, and which disorder follows if you do not?",
+      "answer": "Avoid rapid overcorrection → post-hypercapnic metabolic alkalosis."
+    },
+    {
+      "kind": "highlight",
+      "near": "evaluate the primary disorder first",
+      "color": "amber"
+    },
+    {
+      "kind": "highlight",
+      "near": "hides an elevated anion gap",
+      "color": "blue"
+    },
+    {
+      "kind": "highlight",
+      "near": "proves a mixed disorder",
+      "color": "rose"
+    }
+  ]
+}

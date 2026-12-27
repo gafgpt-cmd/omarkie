@@ -1,0 +1,108 @@
+{
+  "pieces": [
+    {
+      "kind": "sticky",
+      "near": "rapid onset of symptoms and signs",
+      "from": [
+        "Assess perfusion and congestion",
+        "Reassess urine output and symptoms"
+      ],
+      "text": "ADHF = rapid onset of congestion or hypoperfusion signs at rest\nSequence: assess perfusion + congestion → treat by profile → reassess urine output + symptoms → adjust",
+      "color": "yellow"
+    },
+    {
+      "kind": "card",
+      "near": "Cold and wet means low output",
+      "question": "Cold and wet vs warm and wet vs warm and dry vs cold and dry: meaning and action?",
+      "answer": "| Profile | Meaning | Action |\n| --- | --- | --- |\n| Cold and wet | low output + congestion | diuretics, **consider inotropes** |\n| Warm and wet | congestion, adequate output | diurese + **vasodilate** |\n| Warm and dry | — | **no decongestion** |\n| Cold and dry | hypovolaemic or low output | **echocardiography** |"
+    },
+    {
+      "kind": "card",
+      "near": "starting dose for a patient",
+      "question": "Furosemide: not on diuretics vs already taking furosemide?",
+      "answer": "| Patient | Dose |\n| --- | --- |\n| Not on diuretics | **40 mg** IV |\n| Already taking furosemide | **double** the home oral dose |"
+    },
+    {
+      "kind": "card",
+      "near": "Nitrates reduce preload",
+      "from": [
+        "Add a thiazide when",
+        "Non-invasive ventilation is for",
+        "Inotropes are for cardiogenic shock"
+      ],
+      "question": "Nitrates vs thiazide vs non-invasive ventilation vs inotropes: when is each used?",
+      "answer": "| Treatment | When |\n| --- | --- |\n| Nitrates (reduce preload) | **first line** when blood pressure allows |\n| Thiazide | added if **poor response after 6 hours** |\n| Non-invasive ventilation | respiratory distress **with acidosis or hypoxaemia** |\n| Inotropes | **cardiogenic shock**, not congestion alone |"
+    },
+    {
+      "kind": "sticky",
+      "near": "Sodium excretion below",
+      "from": [
+        "supports the diagnosis",
+        "within the first hour",
+        "then every 6 hours"
+      ],
+      "text": "BNP >100 pg/mL → supports diagnosis\nNT-proBNP >300 pg/mL → listed threshold\nFirst hour → initial assessment done\n2 hours, then every 6 hours → reassess\nSodium excretion <50 mmol/L at 6 hours → predicts diuretic resistance",
+      "color": "green"
+    },
+    {
+      "kind": "sticky",
+      "near": "Do not give fluids",
+      "text": "Low BP + congestion → no fluids\nBeta blockers → no abrupt stop, unless shock\nEvery diuretic dose change → check potassium + renal function; hypokalaemia or worsening renal function → plan changes",
+      "color": "rose"
+    },
+    {
+      "kind": "sticky",
+      "near": "bedside triad",
+      "from": [
+        "The dose-response curve is flat"
+      ],
+      "text": "Dyspnoea + orthopnoea + elevated jugular venous pressure → bedside triad\nObesity → lowers BNP\nRenal failure → raises BNP\nUrinary sodium not yet rising → flat dose-response curve",
+      "color": "blue"
+    },
+    {
+      "kind": "card",
+      "near": "low blood pressure that comes with congestion",
+      "question": "Low blood pressure with congestion: give fluids or not?",
+      "answer": "No fluids when the low blood pressure comes with congestion."
+    },
+    {
+      "kind": "card",
+      "near": "Do not stop beta blockers abruptly",
+      "question": "What is the one exception to not stopping beta blockers abruptly?",
+      "answer": "Shock."
+    },
+    {
+      "kind": "card",
+      "near": "when the response is poor",
+      "question": "Poor diuretic response after 6 hours: what is the next step?",
+      "answer": "Add a thiazide."
+    },
+    {
+      "kind": "card",
+      "near": "predicts diuretic resistance",
+      "question": "At 6 hours, what does sodium excretion below 50 mmol/L tell you?",
+      "answer": "It predicts diuretic resistance."
+    },
+    {
+      "kind": "card",
+      "near": "obesity lowers it",
+      "question": "BNP in obesity vs renal failure: which way does each shift it?",
+      "answer": "Obesity lowers BNP; renal failure raises it."
+    },
+    {
+      "kind": "highlight",
+      "near": "not for congestion alone",
+      "color": "rose"
+    },
+    {
+      "kind": "highlight",
+      "near": "Double the home oral dose",
+      "color": "amber"
+    },
+    {
+      "kind": "highlight",
+      "near": "after every diuretic dose change",
+      "color": "blue"
+    }
+  ]
+}

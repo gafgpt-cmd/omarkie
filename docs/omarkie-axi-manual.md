@@ -96,7 +96,7 @@ omarkie-axi export --note <note.md> --mode cheatsheet --out <out.md> --vault <va
 | `board add` / `board open` | Pin or open an Excalidraw board magnet | `--note <note.md> --near <quote>` |
 | `board add --scene <file>` | Pin a board that already holds your sketch (Excalidraw scene JSON) | `--note <note.md> --near <quote> --scene <file>` |
 | `canvas card\|edge\|group add` | Add a card, an arrow or a group to the note's JSON Canvas board | `--note <note.md> --text <md>`; `--from <id> --to <id>`; `--nodes <id,id>` |
-| `study up` | Study it up, local tier: questions, highlights, Fold takeaways, outline, gaps (listed under What is missing) and a prepared note board, as one draft run | `--note <note.md> [--sentence "only cards"] [--run <id>]`; then add your own pieces with the same `--run` |
+| `study up` | Study it up, local tier: questions, highlights, Fold takeaways, outline, gaps (listed under What is missing) and a prepared note board, as one draft run | `--note <note.md> [--sentence "only cards"] [--run <id>]`; then add your own pieces with the same `--run` (those stand beside the local drafts) |
 | `glass add --kind highlight\|cover\|link` | Mark the exact words: highlight, hide for recall, or attach a link/video | `--note <note.md> --near <words> [--color yellow\|blue\|pink\|green\|orange\|purple\|red\|gray\|#rrggbb] [--url <url>]` |
 
 ## Where the User Sees It (Omarkie Window)
@@ -127,7 +127,7 @@ Use these names when telling the user where to click. Same names as the menu bar
 | Calculator / flow cards | `glass card add --card calc` lands as `status: proposed; Accept it in Omarkie` until the user clicks Accept. |
 | Quote marks | `--near` must be the exact words on the page; highlight/cover/link sit on them. `--url` http(s) only. |
 | Agent runs | Same `--run <id>` on `study up`, `glass add`, `board add`, `canvas ... add` = one Undo for the whole run. |
-| Tutor "Study it up" | Reply JSON only: `{"pieces":[{"kind":"sticky\|highlight\|cover\|card\|sticker","near":"exact words",...}]}`; Omarkie lands them as drafts in the run. A `near` that matches no paragraph, or more than one, is skipped. |
+| Tutor "Study it up" | Reply JSON only: `{"pieces":[{"kind":"sticky\|highlight\|cover\|card\|sticker","near":"exact words","from":["exact words",...],...}]}`; Omarkie lands them as drafts in the run. A `near` that matches no paragraph, or more than one, is skipped; so is a piece with a `from` quote the note lacks, or a number the note lacks. In the sections they cover, the pieces replace the run's local drafts the user has not touched. |
 | Drafts | Stay out of SRS (`srs-card` refuses), export and Send to board until accepted. Credits: http(s) links only. |
 | Five fixed layers | `ink`, `notes`, `media`, `cards`, `comments`. Never create per-element layers. |
 | Bulk delete via CLI | Run `glass list`, filter by layer/kind, call `glass delete --magnet <id>` per target (all land safely in Glass Trash, undoable). |

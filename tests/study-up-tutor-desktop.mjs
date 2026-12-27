@@ -54,6 +54,7 @@ const agentPieces = [
   { kind: "cover", near: "30 mL/kg" },
   { kind: "sticker", near: "norepinephrine is first line", sticker: "star" },
   { kind: "card", near: "within the first hour", question: "When do antibiotics start?", answer: "Within the first hour, after cultures." },
+  { kind: "card", near: "norepinephrine is first line", question: "Which vasopressor, in which order?", answer: "| Order | Drug |\n|---|---|\n| First | norepinephrine |\n| Second | vasopressin |" },
   { kind: "link", near: "Drain the abscess", url: "https://youtu.be/abc123", title: "Source control" },
 ];
 
@@ -112,6 +113,14 @@ try {
   assert.ok(marks.some(magnet => magnet.fields.by === "local") && marks.some(magnet => magnet.fields.by === "Test agent"));
   await expect(page.locator("[data-draft-tray-toggle]")).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("[data-draft-tray-toggle]")).toBeInViewport();
+
+  // Better draft cards: the study task lets a card answer with a table, so it shows as one; a plain answer stays as typed.
+  const prompt = question => page.getByRole("region", { name: question, exact: true });
+  await prompt("Which vasopressor, in which order?").getByRole("button", { name: "Show answer", exact: true }).click();
+  await expect(prompt("Which vasopressor, in which order?").getByRole("row", { name: "Second vasopressin", exact: true })).toBeVisible();
+  await prompt("When do antibiotics start?").getByRole("button", { name: "Show answer", exact: true }).click();
+  await expect(prompt("When do antibiotics start?").getByText("Within the first hour, after cultures.", { exact: true })).toBeVisible();
+  await expect(prompt("When do antibiotics start?").getByRole("table")).toHaveCount(0);
 
   // One Undo takes the whole run back; the note never changed.
   await page.locator("[data-glass-undo]").click();

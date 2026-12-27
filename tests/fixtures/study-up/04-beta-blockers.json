@@ -1,0 +1,104 @@
+{
+  "pieces": [
+    {
+      "kind": "sticky",
+      "near": "competitively antagonise beta-adrenergic receptors",
+      "from": [
+        "reduce myocardial oxygen demand",
+        "Abrupt withdrawal causes rebound tachycardia"
+      ],
+      "text": "Beta-blockers = competitive beta-receptor antagonists → ↓ cyclic AMP, ↓ intracellular calcium (cardiac myocytes, vascular smooth muscle)\nTypical case: ischaemic heart disease / post-MI → slower rate, less contractility → ↓ myocardial oxygen demand",
+      "color": "yellow"
+    },
+    {
+      "kind": "card",
+      "near": "largely sparing beta-2 bronchial receptors",
+      "question": "Cardioselective vs non-selective vs mixed alpha-1/beta vs ISA beta-blockers: agents and what sets them apart?",
+      "answer": "| Subclass | Agents | Blocks / acts on | Distinguishing effect |\n|---|---|---|---|\n| Cardioselective | metoprolol, bisoprolol, atenolol, esmolol | beta-1 | ↓ heart rate, contractility, AV conduction, renin; **largely spares bronchial beta-2 at standard doses, lost at high doses** |\n| Non-selective | propranolol, nadolol, timolol | beta-1 + beta-2 | **also blocks peripheral vasodilation, bronchodilation, glycogenolysis** |\n| Mixed | carvedilol, labetalol | alpha-1 + beta | **peripheral vasodilation → ↓ afterload** |\n| ISA | pindolol, acebutolol | partial agonist | **less resting bradycardia** |"
+    },
+    {
+      "kind": "card",
+      "near": "reduce mortality once the patient is euvolaemic",
+      "from": [
+        "slow AV nodal conduction in atrial fibrillation",
+        "lowers shear stress and blood pressure",
+        "propranolol treats essential tremor"
+      ],
+      "question": "HFrEF vs rate control vs hypertensive emergency/dissection vs non-cardiac uses: which agent, and why?",
+      "answer": "| Use | Agent | Effect or condition |\n|---|---|---|\n| Chronic HFrEF | **bisoprolol, carvedilol, metoprolol succinate** | ↓ mortality, once euvolaemic |\n| AF, SVT | — | slows AV nodal conduction |\n| Acute perioperative control | **esmolol** | ultra-short half-life, 9 minutes |\n| Hypertensive emergency, aortic dissection | **IV labetalol or esmolol** | ↓ shear stress, ↓ blood pressure |\n| Essential tremor, migraine prophylaxis | **propranolol** | — |\n| Thyroid storm | **propranolol** | inhibits peripheral T4 to T3 conversion |\n| Portal hypertension | **propranolol** | prophylaxis against variceal bleeding |"
+    },
+    {
+      "kind": "sticky",
+      "near": "severe symptomatic bradycardia (heart rate <50 bpm)",
+      "from": [
+        "taper over 1 to 2 weeks"
+      ],
+      "text": "Heart rate <50 bpm + severe symptomatic bradycardia → do not give\n1 to 2 weeks → taper length when stopping",
+      "color": "green"
+    },
+    {
+      "kind": "sticky",
+      "near": "Do not give beta-blockers in second- or third-degree AV block",
+      "from": [
+        "never start in acute decompensated shock",
+        "unopposed alpha-1 vasoconstriction"
+      ],
+      "text": "Never:\nNon-selective agent in asthma → severe bronchospasm (beta-2 blockade; reactive COPD also at risk)\nPure beta blockade in cocaine toxicity or untreated phaeochromocytoma → unopposed alpha-1 vasoconstriction, dangerous hypertension\nAbrupt stop → rebound tachycardia, angina (receptor upregulation)\n2nd/3rd-degree AV block without pacemaker → do not give\nCardiogenic shock, overt decompensated HF → do not give; never start in acute decompensated shock",
+      "color": "rose"
+    },
+    {
+      "kind": "sticky",
+      "near": "Overdose presents with refractory bradycardia",
+      "text": "Refractory bradycardia + hypotension + hypoglycaemia → overdose\nDiabetic on a beta-blocker, sweating without tremor or palpitations → hypoglycaemia may be masked",
+      "color": "blue"
+    },
+    {
+      "kind": "card",
+      "near": "diaphoresis persists because sweating is cholinergic",
+      "question": "Hypoglycaemia on a beta-blocker: which warning signs are masked, which one persists, and why?",
+      "answer": "Tremor and palpitations (adrenergic) are masked; diaphoresis persists because sweating is cholinergic."
+    },
+    {
+      "kind": "card",
+      "near": "treat with intravenous glucagon",
+      "question": "Beta-blocker overdose: what is the treatment, and why does glucagon work despite the blockade?",
+      "answer": "IV glucagon, atropine and high-dose insulin euglycaemia; glucagon activates adenylyl cyclase independent of beta receptors."
+    },
+    {
+      "kind": "card",
+      "near": "bisoprolol, carvedilol, and metoprolol succinate",
+      "from": [
+        "overt decompensated heart failure"
+      ],
+      "question": "Heart failure: when does a beta-blocker help, and when must it not be given?",
+      "answer": "Chronic HFrEF once euvolaemic → reduces mortality; overt decompensated failure or shock → do not give."
+    },
+    {
+      "kind": "card",
+      "near": "selectivity is lost at high doses",
+      "question": "Cardioselective agent: standard dose vs high dose, what changes at the bronchi?",
+      "answer": "Standard dose largely spares beta-2 bronchial receptors; at high doses that selectivity is lost."
+    },
+    {
+      "kind": "card",
+      "near": "without a pacemaker",
+      "question": "Which exception applies to the ban on beta-blockers in second- or third-degree AV block?",
+      "answer": "The ban applies when there is no pacemaker."
+    },
+    {
+      "kind": "highlight",
+      "near": "once the patient is euvolaemic",
+      "color": "amber"
+    },
+    {
+      "kind": "highlight",
+      "near": "unopposed alpha-1 vasoconstriction",
+      "color": "rose"
+    },
+    {
+      "kind": "highlight",
+      "near": "taper over 1 to 2 weeks",
+      "color": "green"
+    }
+  ]
+}

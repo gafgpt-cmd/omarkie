@@ -1,0 +1,86 @@
+{
+  "pieces": [
+    {
+      "kind": "sticky",
+      "near": "Metformina debe ajustarse estrictamente",
+      "from": [
+        "Suspender metformina de forma transitoria",
+        "El uso prolongado de metformina"
+      ],
+      "text": "Metformina en ERC: la dosis se ajusta estrictamente según el eGFR\nSecuencia: mirar eGFR → fijar dosis y control → suspender si situación aguda o según contraste → vigilar B12 a largo plazo",
+      "color": "yellow"
+    },
+    {
+      "kind": "card",
+      "near": "puede utilizarse a dosis plena",
+      "from": [
+        "se recomienda reducir la dosis al 50 %"
+      ],
+      "question": "Metformina según eGFR (mL/min/1,73 m²): ≥60 vs 45-59 vs 30-44 vs <30",
+      "answer": "| eGFR | Dosis | Control | Nota |\n|---|---|---|---|\n| ≥60 | **Plena** (hasta 2.000-2.550 mg/día) | Función renal anual | — |\n| 45 y 59 | **Suele mantenerse la habitual** | Cada 3-6 meses | Revisar riesgos de hipoperfusión |\n| 30 y 44 | **Reducir al 50 %** (máximo 1.000 mg/día) | eGFR cada 3 meses | No iniciar tratamiento nuevo |\n| <30 | **Contraindicada** | — | Riesgo de acidosis láctica (MALA) |"
+    },
+    {
+      "kind": "card",
+      "near": "En procedimientos con contraste yodado intravascular",
+      "question": "Contraste yodado: suspender metformina vs no suspenderla de rutina",
+      "answer": "| Situación | Metformina | Después |\n|---|---|---|\n| eGFR <45 mL/min/1,73 m² o vía intraarterial | **Suspender en el momento de la prueba** | Reanudar solo tras 48 horas, si función renal estable |\n| eGFR ≥45 mL/min/1,73 m² + vía intravenosa + sin factores de riesgo agudos | **No suspender de rutina** | — |"
+    },
+    {
+      "kind": "sticky",
+      "near": "ante cualquier situación de hipoperfusión",
+      "text": "Suspender de forma transitoria, sea cual sea el eGFR basal, si hay:\n- hipoperfusión\n- hipoxia\n- sepsis\n- insuficiencia cardiaca aguda descompensada\n- deshidratación grave\n- lesión renal aguda",
+      "color": "rose"
+    },
+    {
+      "kind": "sticky",
+      "near": "puede causar déficit de vitamina B12",
+      "text": "Uso prolongado → puede causar déficit de B12\nMás riesgo: dosis altas o varios años de tratamiento\nMedir B12 periódicamente\nAnemia o neuropatía periférica → sobre todo entonces, medir B12",
+      "color": "blue"
+    },
+    {
+      "kind": "card",
+      "near": "no iniciar tratamiento nuevo con metformina en este rango",
+      "question": "eGFR 30-44: ¿qué cambia entre quien ya toma metformina y quien aún no la toma?",
+      "answer": "Ya la toma → reducir al 50 %; no la toma → no iniciarla."
+    },
+    {
+      "kind": "card",
+      "near": "metformina está estrictamente contraindicada",
+      "question": "¿Qué cambia al bajar el eGFR de 30 mL/min/1,73 m²?",
+      "answer": "De dosis reducida → a contraindicación estricta, por riesgo de MALA."
+    },
+    {
+      "kind": "card",
+      "near": "independientemente del eGFR basal",
+      "question": "Paciente con sepsis y eGFR ≥60: ¿mantener o suspender metformina?",
+      "answer": "Suspender de forma transitoria: el eGFR basal no cambia la decisión."
+    },
+    {
+      "kind": "card",
+      "near": "o en administración intraarterial",
+      "question": "Contraste con eGFR ≥45: ¿qué vía obliga a suspender metformina?",
+      "answer": "La intraarterial; por vía intravenosa sin factores de riesgo agudos no se suspende de rutina."
+    },
+    {
+      "kind": "card",
+      "near": "reanudarla únicamente tras 48 horas",
+      "question": "Tras suspenderla por contraste, ¿bastan 48 horas para reanudar metformina?",
+      "answer": "No: además hay que comprobar que la función renal permanece estable."
+    },
+    {
+      "kind": "highlight",
+      "near": "estrictamente contraindicada",
+      "color": "rose"
+    },
+    {
+      "kind": "highlight",
+      "near": "reducir la dosis al 50 %",
+      "color": "amber"
+    },
+    {
+      "kind": "highlight",
+      "near": "independientemente del eGFR basal",
+      "color": "blue"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "pieces": [
+    {
+      "kind": "sticky",
+      "near": "activar el sistema de emergencias",
+      "from": [
+        "reanudar de inmediato las compresiones torácicas",
+        "tan pronto como se disponga de acceso vascular",
+        "Buscar y tratar activamente las causas reversibles"
+      ],
+      "text": "Parada → RCP de alta calidad inmediata; el ritmo decide la rama\nCompresiones → ritmo: desfibrilable (descarga) / no desfibrilable (adrenalina) → reevaluar → tratar causas reversibles en todo momento",
+      "color": "yellow"
+    },
+    {
+      "kind": "card",
+      "near": "descarga bifásica de 150-200 J",
+      "from": [
+        "Evaluar el ritmo a los 2 minutos",
+        "Tras la tercera descarga",
+        "comprobar pulso únicamente si aparece"
+      ],
+      "question": "FV / TV sin pulso vs asistolia / AESP: ¿en qué cambia el manejo?",
+      "answer": "| Rama | Descarga | RCP y ritmo | Inicio de adrenalina | Comprobar pulso |\n|---|---|---|---|---|\n| FV / TV sin pulso | **Sí**, bifásica 150-200 J | RCP 2 minutos → evaluar; si persiste, segunda descarga + 2 minutos de RCP | **Tras la tercera descarga** | No inmediatamente tras la descarga |\n| Asistolia / AESP | **No** | RCP 2 minutos → reevaluar cada 2 minutos | **En cuanto haya acceso vascular** | Solo si ritmo organizado compatible con perfusión |"
+    },
+    {
+      "kind": "card",
+      "near": "amiodarona 300 mg IV/IO en bolo",
+      "from": [
+        "segunda dosis de amiodarona de 150 mg IV/IO"
+      ],
+      "question": "Adrenalina vs amiodarona vs lidocaína: ¿dosis inicial y siguiente?",
+      "answer": "| Fármaco | Dosis inicial | Dosis siguiente |\n|---|---|---|\n| Adrenalina | 1 mg IV/IO | Repetir **cada 3 a 5 minutos** |\n| Amiodarona | **300 mg** IV/IO en bolo, tras la tercera descarga | **150 mg** IV/IO, si persiste tras la quinta descarga |\n| Lidocaína (alternativa) | 1-1,5 mg/kg | 0,5-0,75 mg/kg adicional |"
+    },
+    {
+      "kind": "card",
+      "near": "30 compresiones por 2 ventilaciones",
+      "question": "Sin vía aérea avanzada vs con vía aérea avanzada: ¿cómo ventilar?",
+      "answer": "| Vía aérea | Coordinación | Pauta |\n|---|---|---|\n| Sin avanzada | Alternando con compresiones | **30 compresiones : 2 ventilaciones** |\n| Avanzada asegurada | **Asíncrona** | 10 respiraciones por minuto (una cada 6 segundos) |"
+    },
+    {
+      "kind": "card",
+      "near": "EtCO2 inferior a 10 mmHg",
+      "question": "EtCO2 bajo vs aumento brusco del EtCO2 en la RCP: ¿qué indica cada uno?",
+      "answer": "| EtCO2 | Condición | Indica | Acción |\n|---|---|---|---|\n| **Inferior a 10 mmHg** | Tras 20 minutos de RCP | Perfusión muy pobre | Mejorar las compresiones |\n| **Por encima de 40 mmHg** | Aumento brusco | Sugiere RCE | — |"
+    },
+    {
+      "kind": "card",
+      "near": "las 4 H (hipoxia",
+      "question": "4 H vs 4 T: ¿qué causas reversibles incluye cada grupo?",
+      "answer": "| Grupo | Causas |\n|---|---|\n| **4 H** | Hipoxia; hipovolemia; hipo/hiperpotasemia y alteraciones metabólicas; hipotermia |\n| **4 T** | Neumotórax a tensión; taponamiento cardiaco; tóxicos; trombosis coronaria o pulmonar |"
+    },
+    {
+      "kind": "sticky",
+      "near": "100 a 120 por minuto",
+      "text": "Compresiones de calidad:\n100 a 120 por minuto → frecuencia\n5 a 6 cm → profundidad, con reexpansión torácica completa\nCada 2 minutos → cambiar de reanimador (evitar fatiga)",
+      "color": "green"
+    },
+    {
+      "kind": "sticky",
+      "near": "Nunca interrumpir las compresiones",
+      "from": [
+        "sin comprobar el pulso inmediatamente después",
+        "No desfibrilar la asistolia"
+      ],
+      "text": "Nunca:\nPausar compresiones más de 10 segundos\nHiperventilar con vía aérea avanzada\nBuscar pulso justo tras la descarga → reanudar compresiones\nDesfibrilar asistolia o AESP",
+      "color": "rose"
+    },
+    {
+      "kind": "sticky",
+      "near": "presenta respiración agónica",
+      "text": "Inconsciente + no respira o respiración agónica → activar emergencias, pedir desfibrilador, compresiones ya",
+      "color": "blue"
+    },
+    {
+      "kind": "card",
+      "near": "si persiste FV o TV sin pulso",
+      "from": [
+        "Tras la tercera descarga"
+      ],
+      "question": "FV que persiste a los 2 minutos de la primera descarga: ¿toca ya adrenalina?",
+      "answer": "No: segunda descarga y 2 minutos de RCP; la adrenalina va tras la tercera descarga."
+    },
+    {
+      "kind": "card",
+      "near": "reanudar de inmediato las compresiones torácicas",
+      "question": "Acabas de dar la descarga: ¿cuál es el paso siguiente?",
+      "answer": "Compresiones de inmediato durante 2 minutos, sin comprobar antes el pulso; después, evaluar el ritmo."
+    },
+    {
+      "kind": "card",
+      "near": "tan pronto como se disponga de acceso vascular",
+      "question": "AESP con acceso vascular recién conseguido: ¿adrenalina ahora o esperar?",
+      "answer": "Ahora, sin esperar a ninguna descarga: en esta rama no se desfibrila."
+    },
+    {
+      "kind": "card",
+      "near": "Si el ritmo desfibrilable persiste tras la quinta descarga",
+      "question": "El ritmo desfibrilable persiste tras la quinta descarga: ¿qué antiarrítmico y a qué dosis?",
+      "answer": "Segunda dosis de amiodarona, 150 mg IV/IO (no 300 mg); alternativa: lidocaína."
+    },
+    {
+      "kind": "card",
+      "near": "ritmo eléctrico organizado compatible con perfusión",
+      "question": "Rama no desfibrilable: al reevaluar el ritmo, ¿cuándo se comprueba el pulso y cuándo no?",
+      "answer": "Solo si aparece un ritmo eléctrico organizado compatible con perfusión; si no aparece, no se comprueba."
+    },
+    {
+      "kind": "highlight",
+      "near": "más de 10 segundos",
+      "color": "rose"
+    },
+    {
+      "kind": "highlight",
+      "near": "Tras la tercera descarga",
+      "color": "amber"
+    },
+    {
+      "kind": "highlight",
+      "near": "No desfibrilar la asistolia ni la actividad eléctrica sin pulso",
+      "color": "rose"
+    }
+  ]
+}

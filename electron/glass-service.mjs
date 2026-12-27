@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { imageSize } from "image-size";
 import {
   anchorVersion, assertNoStoreSecrets, clockSkewLimit, conflictLine, createClock, glassFileName, glassVersion, journalOpId, magnetView, newMagnetId, parseClock, parseJournalText,
@@ -53,7 +54,7 @@ import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
 import { glassLayerOf, layerCounts, layerMembers, layerPatch, layerStack, layerStates, manualLayerId, validLayerId } from "../shared/glass-layers.mjs";
 import { isDraft, splitDraftFields, validRunId } from "../shared/glass-draft.mjs";
-import { agentStudyPieces, localStudyUp, studyBoard, studyQueries } from "../shared/study-up-local.mjs";
+import { agentStudyPieces, localStudyUp, replacedDrafts, studyBoard, studyQueries } from "../shared/study-up-local.mjs";
 import { searchVideos } from "./study-find.mjs";
 import { keepsFamily, readStudySentence, studyFamily } from "../shared/study-up-sentence.mjs";
 import { isQuoteMark, quoteMarkFields } from "../shared/glass-quote-marks.mjs";
@@ -157,6 +158,8 @@ export class GlassService {
     this.t = t ?? createTranslator(resolveLanguage(language ?? process.env.OMARKIE_LANGUAGE ?? "en"));
     this.deviceName = device;
     this.pending = [];
+    // Local drafts as they landed, by run, until the same run's agent tier answers. A restart forgets them, and then none is replaced.
+    this.studyRuns = new Map();
     this.memory = new Map();
     this.cache = new Map();
     this.sizes = new Map();
@@ -3019,17 +3022,38 @@ export class GlassService {
       : agentStudyPieces(text, request.pieces);
     const pieces = found.pieces.filter(piece => keepsFamily(recipe, studyFamily(piece.type)));
     const counts = {}, skipped = [...found.skipped];
+    const landed = [];
     for (const piece of pieces) {
-      try { await this.add({ note: request.note, fields: { ...piece.fields, proposed: true, by, run } }); }
+      try { landed.push({ ...piece, magnet: (await this.add({ note: request.note, fields: { ...piece.fields, proposed: true, by, run } })).magnet }); }
       catch (error) { if (tier === "local") throw error; skipped.push(piece.type); continue; }
       counts[piece.type] = (counts[piece.type] ?? 0) + 1;
     }
+    if (tier === "local") this.studyRuns.set(run, landed);
+    const replaced = tier === "agent" ? await this.replaceLocalDrafts(request.note, text, run, landed) : 0;
     const added = Object.values(counts).reduce((sum, count) => sum + count, 0);
     // The vault remembers the last sentence's recipe, so "like last time" means the same mix.
     if (fresh && saved()) await writeFileAtomic(saved(), `${JSON.stringify({ version: 1, sentence: request.sentence.trim(), recipe }, null, 2)}\n`);
     // The prepared board is a Canvas file the app writes after the drafts, in the same history group.
     const board = tier === "local" && keepsFamily(recipe, "board") ? studyBoard(text, request.note) : null;
-    return { note: request.note, run, tier, added, counts, recipe, ...(board?.cards.length ? { board } : {}), ...(skipped.length ? { skipped: skipped.length } : {}) };
+    return { note: request.note, run, tier, added, counts, recipe, ...(replaced ? { replaced } : {}), ...(board?.cards.length ? { board } : {}), ...(skipped.length ? { skipped: skipped.length } : {}) };
+  }
+
+  // The run's local drafts give way to the agent's pieces on the same sections. One the user accepted, edited or removed
+  // meanwhile is theirs and stays as it is; opening a card to read it is no edit.
+  async replaceLocalDrafts(note, text, run, landed) {
+    const drafts = this.studyRuns.get(run) ?? [];
+    this.studyRuns.delete(run);
+    if (!drafts.length || !landed.length) return 0;
+    const now = new Map((await this.list({ note })).magnets.map(magnet => [magnet.id, magnet]));
+    const content = magnet => ({ ...magnet.fields, folded: null });
+    let replaced = 0;
+    for (const { magnet } of replacedDrafts(text, drafts, landed)) {
+      const current = now.get(magnet.id);
+      if (!current || current.deleted || !isDeepStrictEqual(content(current), content(magnet))) continue;
+      await this.delete({ note, magnet: magnet.id });
+      replaced++;
+    }
+    return replaced;
   }
 
   // Online tier: preview shows the queries (headings only) and touches no network; a search needs the window's one-shot

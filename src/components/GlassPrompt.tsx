@@ -3,6 +3,7 @@ import { CircleHelp, Trash2 } from "lucide-react";
 import type { GlassCard } from "../glass/card-model";
 import type { SrsGrade } from "../glass/srs-model";
 import { language, t } from "../i18n";
+import { CardAnswer } from "./CardAnswer";
 
 const grades = ["again", "hard", "good", "easy"] as const;
 const gradeLabel = (grade: SrsGrade) => grade === "again" ? t("Again") : grade === "hard" ? t("Hard") : grade === "good" ? t("Good") : t("Easy");
@@ -79,7 +80,7 @@ export default function GlassPrompt({ card, due, preview, locked, onGrade, onDel
       </small>}
     </div>
     <div id={`${id}-answer`} hidden={!revealed}>
-      {revealed && <><p className="glass-prompt-answer" dir="auto">{card.answer}</p>
+      {revealed && <><CardAnswer className="glass-prompt-answer" text={card.answer} />
         {ready && <div className="glass-prompt-actions" role="group" aria-label={t("Grade recall")}>
           {grades.map((value, index) => <button key={value} type="button" className="glass-card-ask" aria-disabled={busy || undefined}
             aria-keyshortcuts={String(index + 1)} onClick={() => void grade(value)}>{gradeLabel(value)}</button>)}
