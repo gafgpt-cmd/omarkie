@@ -6,12 +6,13 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
+import { copiedNames, currentNames } from "./regression-names.mjs";
 import visualRuntime from "../tests/visual-runtime.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const self = fileURLToPath(import.meta.url);
 const manifestPath = path.join(root, "tests/regression-manifest.json");
-const usage = "node scripts/regression-proof.mjs [--list | --self-test | --check-refs [--remote]] [--fetch-refs] [--scratch <outside-checkout>] [--manifest <file>] [--shard <k>/<N>] [--case <id>]...";
+const usage = "node scripts/regression-proof.mjs [--list | --self-test | --check-names | --check-refs [--remote]] [--fetch-refs] [--scratch <outside-checkout>] [--manifest <file>] [--shard <k>/<N>] [--case <id>]...";
 const remote = "origin", mainBranch = "main", refSpace = "refs/regression-proof";
 const environmentError = /ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|ERR_DLOPEN_FAILED|NODE_MODULE_VERSION|Cannot find (?:module|package)|SyntaxError:|hookFailed|before hook|after hook|(?:browserType|electron)\.launch:|Failed to launch|Missing X server|error while loading shared libraries|EACCES:|ENOSPC:|JavaScript heap out of memory|(?:spawn(?:Sync)?|execFile) [^\n]+ ENOENT|(?:npm|node|git): (?:not found|command not found)/;
 const safeFile = name => !name.split("/").some(part => /^(?:\.|\.\.|\.env(?:\..*)?|\.git|node_modules|\.?(?:secrets?|credentials?|private|vaults?)(?:\..*)?)$/i.test(part)
@@ -34,7 +35,7 @@ export function options(args, flakes = false) {
   if (args.length === 1 && args[0] === "-V") return { version: true };
   const { values } = parseArgs({ args, strict: true, allowPositionals: false, options: {
     help: { type: "boolean" }, version: { type: "boolean", short: "v" }, list: { type: "boolean" },
-    "self-test": { type: "boolean" }, "check-refs": { type: "boolean" }, "fetch-refs": { type: "boolean" }, remote: { type: "boolean" },
+    "self-test": { type: "boolean" }, "check-refs": { type: "boolean" }, "check-names": { type: "boolean" }, "fetch-refs": { type: "boolean" }, remote: { type: "boolean" },
     scratch: { type: "string" }, manifest: { type: "string" }, shard: { type: "string" }, case: { type: "string", multiple: true },
     changed: { type: "string" },
   } });
@@ -42,10 +43,11 @@ export function options(args, flakes = false) {
   if (!flakes && values.changed !== undefined) throw new Error("--changed belongs to test-flakes.mjs");
   if (values.changed !== undefined && !values.changed) throw new Error("--changed needs a git ref");
   if (values.changed !== undefined && values.shard !== undefined) throw new Error("--changed and --shard do not combine");
-  for (const name of ["self-test", "check-refs", "fetch-refs", "remote"]) if (flakes && values[name]) throw new Error(`--${name} belongs to regression-proof.mjs`);
+  for (const name of ["self-test", "check-refs", "check-names", "fetch-refs", "remote"]) if (flakes && values[name]) throw new Error(`--${name} belongs to regression-proof.mjs`);
   if (values.remote && !values["check-refs"]) throw new Error("--remote belongs to --check-refs");
   if (values.remote && values["fetch-refs"]) throw new Error("--remote checks a throwaway mirror and --fetch-refs updates the checkout; choose one");
   if (values["check-refs"] && (values.list || values["self-test"])) throw new Error("--check-refs runs alone");
+  if (values["check-names"] && (values.list || values["self-test"] || values["check-refs"] || values["fetch-refs"])) throw new Error("--check-names runs alone");
   if (values.scratch !== undefined && !values.scratch) throw new Error("--scratch needs a non-empty directory");
   if (values.shard !== undefined) {
     const match = /^(\d+)\/(\d+)$/.exec(values.shard);
@@ -96,7 +98,7 @@ export async function inventory(file = manifestPath, ids, includeControls = fals
     assert.ok(!seen.has(entry.id), `duplicate case ${entry.id}`); seen.add(entry.id);
     assert.ok(typeof entry.file === "string" && safeFile(entry.file) && entry.file.startsWith("tests/") && entry.file.endsWith(".mjs"), `${entry.id}: unsafe or missing test file`);
     if (!checkedFiles.has(entry.file)) {
-      assert.ok((await lstat(path.join(root, entry.file))).isFile(), `${entry.id}: test file is missing or symlinked`);
+      assert.ok((await lstat(path.join(root, entry.file)).catch(() => null))?.isFile(), `${entry.id}: test file is missing or symlinked`);
       checkedFiles.add(entry.file);
     }
     assert.ok(["node", "desktop", "gates", "playwright"].includes(entry.runner), `${entry.id}: unknown runner`);
@@ -232,11 +234,11 @@ async function resolveFixes(fixes, repo = root) {
 }
 
 async function checkRefs(manifest, fetch, mirrored) {
-  let repo = root, mirror;
+  let repo = root, mirror, url;
   try {
     if (mirrored) {
       // Commits only, in a throwaway mirror: a shallow checkout stays exactly as it was.
-      const url = (await quietGit(root, ["config", "--get", `remote.${remote}.url`])).stdout;
+      url = (await quietGit(root, ["config", "--get", `remote.${remote}.url`])).stdout;
       assert.ok(url, `remote ${remote} has no URL`);
       repo = mirror = await mkdtemp(path.join(tmpdir(), "regression-refs-"));
       for (const args of [["init", "--quiet", "--bare"], ["remote", "add", remote, url]]) {
@@ -258,7 +260,41 @@ async function checkRefs(manifest, fetch, mirrored) {
     if (failed.length) console.log(`help: ${JSON.stringify(`each fix needs its real commit and parent, in ${mainBranch} or in the head of the pull request it declares as "pr": <number>`)}`);
     else if (unverified.length) console.log(`degraded: ${unverified.length} of ${results.length} fixes were not checked against Git history${strict ? "" : "; not a pass"}\nhelp: ${JSON.stringify("node scripts/regression-proof.mjs --check-refs --remote")}`);
     if (failed.length || (strict && unverified.length)) process.exitCode = 1;
+    else if (mirrored) await checkMirroredCopies(manifest, url);
   } finally { if (mirror) await rm(mirror, { recursive: true, force: true }); }
+}
+
+// The case files older fixes take from casesFrom, read from GitHub. They need whole commits, and Git cannot add those to the
+// commits-only mirror: a second filter in one repository aborts its pack-objects.
+async function checkMirroredCopies(manifest, url) {
+  const commits = [...new Set(Object.values(manifest.fixes).map(fix => fix.casesFrom).filter(Boolean))];
+  if (!commits.length) return;
+  const mirror = await mkdtemp(path.join(tmpdir(), "regression-copies-"));
+  try {
+    for (const args of [["init", "--quiet", "--bare"], ["fetch", "--quiet", "--no-tags", "--depth=1", url, ...commits]]) {
+      const result = await quietGit(mirror, args);
+      assert.ok(result.ok, `git ${args[0]} failed: ${result.stderr}`);
+    }
+    const { missing, unverified, cases } = await copiedNames(manifest, (...args) => quietGit(mirror, args));
+    reportNames({ source: `${remote} copies of older case files`, cases, missing, unverified, strict: true });
+  } finally { await rm(mirror, { recursive: true, force: true }); }
+}
+
+async function checkNames(manifest) {
+  const missing = await currentNames(manifest.cases);
+  const copies = await copiedNames(manifest, (...args) => quietGit(root, args));
+  reportNames({ source: "checkout, offline", cases: manifest.cases.length, missing: [...missing, ...copies.missing], unverified: copies.unverified });
+}
+
+function reportNames({ source, cases, missing, unverified, strict = false }) {
+  console.log(`check_names: ${missing.length ? "fail" : unverified.length ? "degraded" : "pass"}\nsource: ${source}\ncases: ${cases}`);
+  if (missing.length) {
+    console.log(`missing[${missing.length}]:`);
+    for (const { id, file, name, problem } of missing) console.log(`  ${id}: ${file} ${problem ? `cannot be loaded (${problem}) to find` : "has no test named"} ${JSON.stringify(name)}`);
+    console.log(`help: ${JSON.stringify("the regression proof runs each case by its test's exact name: keep the name, or update the case in tests/regression-manifest.json; a fix with casesFrom also runs that commit's copy, so its names stay as they are there")}`);
+  }
+  if (unverified.length) console.log(`unverified[${unverified.length}]:\n${unverified.map(line => `  ${line}`).join("\n")}\nhelp: ${JSON.stringify("node scripts/regression-proof.mjs --check-refs --remote")}`);
+  if (missing.length || (strict && unverified.length)) process.exitCode = 1;
 }
 
 function verdict(entry, result, events, text, baseline, playwrightReport) {
@@ -790,9 +826,10 @@ async function main() {
   let config;
   try { config = options(process.argv.slice(2)); } catch (error) { console.log(`error: ${JSON.stringify(error.message)}\nhelp: ${JSON.stringify(usage)}`); process.exitCode = 2; return; }
   if (config.version) { console.log("1.0.0"); return; }
-  if (config.help) { console.log(`usage: ${JSON.stringify(usage)}\ndescription: Prove each named regression fails its real parent assertion and passes fixed source.\ndefault: Execute selected cases; only explicit --list lists them.\nscratch: --scratch, OMARKIE_REGRESSION_SCRATCH, or the OS temp directory; creates a unique private sandbox.\nevidence: results.json, snapshot.json, command logs and native captures; setup/import failures are not proof.\ncanonical: Visual measurement cases require the actual pinned container, OMARKIE_VISUAL_CANONICAL_IMAGE and SOURCE_DATE_EPOCH. Measurement-only is not a PNG/visual-regression pass.\nrefs: Each fix names commits in ${mainBranch}, or the pr whose head keeps them. --check-refs verifies that offline and reports degraded for what the checkout cannot prove; --check-refs --remote asks ${remote}; --fetch-refs fetches the named history into the checkout.\nexamples[2]:\n  node scripts/regression-proof.mjs --list\n  node scripts/regression-proof.mjs --scratch <evidence-directory> --case <id>`); return; }
+  if (config.help) { console.log(`usage: ${JSON.stringify(usage)}\ndescription: Prove each named regression fails its real parent assertion and passes fixed source.\ndefault: Execute selected cases; only explicit --list lists them.\nscratch: --scratch, OMARKIE_REGRESSION_SCRATCH, or the OS temp directory; creates a unique private sandbox.\nevidence: results.json, snapshot.json, command logs and native captures; setup/import failures are not proof.\ncanonical: Visual measurement cases require the actual pinned container, OMARKIE_VISUAL_CANONICAL_IMAGE and SOURCE_DATE_EPOCH. Measurement-only is not a PNG/visual-regression pass.\nrefs: Each fix names commits in ${mainBranch}, or the pr whose head keeps them. --check-refs verifies that offline and reports degraded for what the checkout cannot prove; --check-refs --remote asks ${remote}; --fetch-refs fetches the named history into the checkout.\nnames: --check-names fails when a case's test was renamed or removed, in today's file or in the casesFrom copy its parent runs; no test runs. --check-refs --remote reads those copies from ${remote}.\nexamples[2]:\n  node scripts/regression-proof.mjs --list\n  node scripts/regression-proof.mjs --scratch <evidence-directory> --case <id>`); return; }
   if (config["self-test"]) { await selfTest(config.scratch); return; }
   if (config["check-refs"]) { await checkRefs(await inventory(config.manifest), config["fetch-refs"], config.remote); return; }
+  if (config["check-names"]) { await checkNames(await inventory(config.manifest, config.case, true, config.shard)); return; }
   const manifest = await inventory(config.manifest, config.case, false, config.shard);
   if (config.list) { list(manifest); return; }
   if (config["fetch-refs"]) await fetchFixRefs(manifest.fixes, root);
