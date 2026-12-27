@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 // Real-app regressions for editor and host fixes that unit tests reach only below the UI:
 // a restored disk conflict that ends, Enter after a lone CR in source mode, an IME commit in source mode
-// followed by rich mode, and Code Block on a word selected inside a paragraph.
+// followed by rich mode, typing in source mode at a caret scrolled out of view, and Code Block on a word selected inside a paragraph.
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
@@ -101,6 +101,17 @@ await session(editing, async ({ rich, source, prose, cdp, mode, open }) => {
     await mode("rich");
     await expect(prose).toHaveText(["你 world wonderful"]);
     assert.equal(await readFile(file, "utf8"), after);
+  });
+
+  await check("source mode: typing after scrolling the caret far out of view reaches the note", async () => {
+    const lines = Array.from({ length: 600 }, (_, index) => `Line ${index + 1} of a long note.`);
+    const before = lines.join("\n") + "\n", after = before.replace("Line 1 of a long note.", "Line 1 of a long note. typed"), file = await open("far-caret.md", before);
+    await mode("source");
+    await source.locator(".cm-line").first().click(); await page.keyboard.press("End");
+    await page.mouse.wheel(0, 6000);
+    // The editor keeps only the caret's line above the lines on screen, with a gap widget on each side of it.
+    await expect.poll(() => source.locator(".cm-line").evaluateAll(nodes => nodes.slice(0, 2).map(node => node.nextElementSibling?.className))).toEqual(["cm-gap", "cm-line"]);
+    await saved(app, file, after, () => page.keyboard.type(" typed"));
   });
 
   await check("a right panel: the status bar stays on the page side of it", async () => {
