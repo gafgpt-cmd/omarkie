@@ -12,18 +12,18 @@ export default function BoardRow({ note, vault, shortcut, onSpread }: { note: st
   const { solo } = useGlassLayerSnapshot(scope);
   const [draft, setDraft] = useState<number>();
   const [open, setOpen] = useState(false);
-  const [count, setCount] = useState<{ note: string; cards: number }>();
+  const [count, setCount] = useState<{ note: string; cards: number; sent: number }>();
   // Counted whether shown or not: a peek never makes the board file.
   useEffect(() => {
     let current = true;
-    const load = () => void noteBoardCards(note).then(board => { if (current) setCount({ note, cards: board.cards.length }); }).catch(() => undefined);
+    const load = () => void noteBoardCards(note).then(board => { if (current) setCount({ note, cards: board.cards.length + board.parts, sent: board.cards.length }); }).catch(() => undefined);
     load();
     const changed = (event: Event) => { if ((event as CustomEvent<{ note?: string }>).detail?.note === note) load(); };
     window.addEventListener(boardChangedEvent, changed);
     window.addEventListener("focus", load);
     return () => { current = false; window.removeEventListener(boardChangedEvent, changed); window.removeEventListener("focus", load); };
   }, [note]);
-  const cards = count?.note === note ? count.cards : 0;
+  const { cards, sent } = count?.note === note ? count : { cards: 0, sent: 0 };
   const commit = () => {
     if (draft !== undefined && draft !== layer.opacity) setBoardLayer(vault, note, { opacity: draft });
     setDraft(undefined);
@@ -33,7 +33,7 @@ export default function BoardRow({ note, vault, shortcut, onSpread }: { note: st
     <button type="button" className="glass-layer-eye" aria-pressed={layer.visible} data-solo={solo === boardSolo || undefined}
       data-layer-key={shortcut} aria-keyshortcuts={shortcut === undefined ? undefined : `Alt+${shortcut}`}
       aria-label={t(layer.visible ? "Hide {{layer}} layer" : "Show {{layer}} layer", { layer: name })}
-      title={`${t(layer.visible ? "Hide board cards on the page" : "Show board cards beside the text they came from")} ${cards ? "" : `${t("No cards yet: shows how to send one.")} `}${t("Alt-click: show only this layer.")}${shortcut === undefined ? "" : ` · Alt+${shortcut}`}`}
+      title={`${t(layer.visible ? "Hide board cards on the page" : "Show board cards beside the text they came from")} ${sent ? "" : `${t("No cards yet: shows how to send one.")} `}${t("Alt-click: show only this layer.")}${shortcut === undefined ? "" : ` · Alt+${shortcut}`}`}
       onClick={event => {
         if (event.altKey && scope) { if (!layer.visible) setBoardLayer(vault, note, { visible: true }); soloGlassLayer(scope, solo === boardSolo ? undefined : boardSolo); return; }
         setBoardLayer(vault, note, { visible: !layer.visible });
@@ -41,7 +41,7 @@ export default function BoardRow({ note, vault, shortcut, onSpread }: { note: st
       {layer.visible ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
     </button>
     <span className="glass-layer-name">{name}</span>
-    <small aria-hidden="true" data-board-count={cards} title={t("Cards sent from this note: {{number}}", { number: cards })}>{cards}</small>
+    <small aria-hidden="true" data-board-count={cards} title={t("Cards from this note: {{number}}", { number: cards })}>{cards}</small>
     {onSpread && <button type="button" className="glass-layer-spread" data-board-spread onClick={onSpread}
       aria-label={t("Open the filled board")} title={`${t("Open the filled board")} (Ctrl+wheel)`}>
       <LayoutDashboard size={13} aria-hidden="true" />

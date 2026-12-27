@@ -40,12 +40,10 @@ function actions({ parts, board, cards, off, gone }) {
       list.push([`move part ${index}`, () => ({ parts, board: change(board, card, { x: 2000, y: -400 }), off, added: 0 })]);
       list.push([`rewrite the card of part ${index}`, () => ({ parts, board: change(board, card, { text: "My own words." }), off, added: 0 })]);
     }
-    {
-      const edited = { ...part, source: `${part.source} Twice.` };
-      const own = card && canvasNodes(board).find(node => node.id === card)?.text === "My own words.";
-      list.push([`edit part ${index}`, () => ({ parts: parts.map(other => other === part ? edited : other), board, off: new Set([...off].map(other => other === part ? edited : other)), added: own ? 1 : 0, gone: own ? [...gone, part] : gone })]);
-      if (clear && !part.mark) list.push([`remove part ${index}`, () => ({ parts: rest, board, off, added: 0, gone: [...gone, part] })]);
-    }
+    const edited = { ...part, source: `${part.source} Twice.` };
+    const own = card && canvasNodes(board).find(node => node.id === card)?.text === "My own words.";
+    list.push([`edit part ${index}`, () => ({ parts: parts.map(other => other === part ? edited : other), board, off: new Set([...off].map(other => other === part ? edited : other)), added: own ? 1 : 0, gone: own ? [...gone, part] : gone })]);
+    if (clear && !part.mark) list.push([`remove part ${index}`, () => ({ parts: rest, board, off, added: 0, gone: [...gone, part] })]);
   }
   for (let index = 0; index <= parts.length; index++) for (const source of [inserted, texts[1]]) {
     if (parts.some(part => part.source === source && off.has(part))) continue;

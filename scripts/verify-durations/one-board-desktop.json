@@ -1,0 +1,4 @@
+{
+  "command": "node tests/one-board-desktop.mjs",
+  "seconds": 38
+}

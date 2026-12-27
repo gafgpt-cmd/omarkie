@@ -5,7 +5,7 @@
   "Canvas: lay out freely": "Canvas: col·loca lliurement",
   "Canvas…": "Canvas…",
   "Cards on the board: {{number}}": "Targetes al tauler: {{number}}",
-  "Cards sent from this note: {{number}}": "Targetes enviades des d'aquesta nota: {{number}}",
+  "Cards from this note: {{number}}": "Targetes d'aquesta nota: {{number}}",
   "Close Sketch": "Tanca Esbós",
   "Free .canvas boards in the folder, the JSON Canvas format Obsidian uses: cards, notes, links, groups and arrows.": "Taulers .canvas lliures de la carpeta, en el format JSON Canvas d'Obsidian: targetes, notes, enllaços, grups i fletxes.",
   "Local sketch · saved in .omarkie/assets": "Esbós local · desat a .omarkie/assets",

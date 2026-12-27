@@ -5,7 +5,7 @@
   "Canvas: lay out freely": "Canvas: coloca a tu aire",
   "Canvas…": "Canvas…",
   "Cards on the board: {{number}}": "Tarjetas en el tablero: {{number}}",
-  "Cards sent from this note: {{number}}": "Tarjetas enviadas desde esta nota: {{number}}",
+  "Cards from this note: {{number}}": "Tarjetas de esta nota: {{number}}",
   "Close Sketch": "Cerrar Boceto",
   "Free .canvas boards in the folder, the JSON Canvas format Obsidian uses: cards, notes, links, groups and arrows.": "Tableros .canvas libres de la carpeta, en el formato JSON Canvas de Obsidian: tarjetas, notas, enlaces, grupos y flechas.",
   "Local sketch · saved in .omarkie/assets": "Boceto local · guardado en .omarkie/assets",

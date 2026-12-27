@@ -1,5 +1,6 @@
 // The note board as a layer: its eye and opacity per note, and sending cards to the paired board.
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { partKeys } from "../../shared/board-off.mjs";
 import { cardLink, relinkCard, sendCard, type CardLink } from "../../shared/board-links.mjs";
 import { canvasNodes, parseCanvas, removeItems, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { host } from "../host";
@@ -41,17 +42,21 @@ export function useBoardLayer(vault: string | null, note: string | undefined): B
 
 export interface LinkedCard { node: CanvasNode & { text?: string }; link: CardLink }
 // Cards on this note's board that came from this note, and how many other cards the board holds (not
-// the note's own card, not groups). Pairing makes the board on first use; a peek never does.
-async function boardCards(note: string, peek: boolean): Promise<{ cards: LinkedCard[]; free: number }> {
+// the note's own card, not groups); `parts` of those stand for a part or mark of the note. Pairing makes the board on
+// first use; a peek never does.
+async function boardCards(note: string, peek: boolean): Promise<{ cards: LinkedCard[]; free: number; parts: number }> {
   const board = await host.canvas!({ action: peek ? "peek" : "pair", note });
   const cards: LinkedCard[] = [];
-  let free = 0;
+  let free = 0, parts = 0;
   for (const node of canvasNodes(parseCanvas(board.text).canvas)) {
     const link = cardLink(node);
     if (link?.file === note) cards.push({ node, link });
-    else if (node.type !== "group" && !("file" in node && node.file === note)) free++;
+    else if (node.type !== "group" && !("file" in node && node.file === note)) {
+      free++;
+      if (partKeys(node).length) parts++;
+    }
   }
-  return { cards, free };
+  return { cards, free, parts };
 }
 export const noteBoardCards = (note: string) => boardCards(note, true);
 export const linkedCards = async (note: string, peek = false) => (await boardCards(note, peek)).cards;

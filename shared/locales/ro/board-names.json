@@ -5,7 +5,7 @@
   "Canvas: lay out freely": "Canvas: așază liber",
   "Canvas…": "Canvas…",
   "Cards on the board: {{number}}": "Fișe pe planșă: {{number}}",
-  "Cards sent from this note: {{number}}": "Fișe trimise din această notă: {{number}}",
+  "Cards from this note: {{number}}": "Fișe din această notă: {{number}}",
   "Close Sketch": "Închide Schița",
   "Free .canvas boards in the folder, the JSON Canvas format Obsidian uses: cards, notes, links, groups and arrows.": "Planșe .canvas libere din dosar, în formatul JSON Canvas folosit de Obsidian: fișe, note, linkuri, grupuri și săgeți.",
   "Local sketch · saved in .omarkie/assets": "Schiță locală · salvată în .omarkie/assets",
