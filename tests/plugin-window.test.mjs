@@ -52,7 +52,7 @@ async function fixture({ retain } = {}) {
   const container = document.querySelector(".document-editor"), root = document.createElement("div");
   root.className = "rich-document"; container.append(root);
   const model = new MarkdownDocument(bigDocument()), state = { viewport: { top: 0, height: 400 } };
-  const editor = new RichEditor(root, model, "fixture", { change() {}, cursor() {}, image() {}, link() {}, compositionFinished() {} });
+  const editor = new RichEditor(root, model, "fixture", { change() {}, cursor() {}, images() {}, link() {}, compositionFinished() {} });
   Object.assign(editor.layout, { viewport: () => state.viewport, measure: element => heightByKind[element.dataset.kind] || 40, estimate: () => 50, threshold: 0 }, retain === undefined ? {} : { retain });
   editor.render(false);
   assert.equal(editor.windowed, true);
@@ -80,7 +80,7 @@ test("window spacers never receive Typora block markers, focus or plugin styles"
 test("auto_number seeds every spacer with what its CSS counts in the blocks the spacer hides: top-level headings, fences and images", async () => {
   const f = await fixture();
   const full = document.createElement("div"); full.className = "rich-document"; document.querySelector(".document-editor").append(full);
-  const reference = new RichEditor(full, new MarkdownDocument(f.model.text), "reference", { change() {}, cursor() {}, image() {}, link() {}, compositionFinished() {} });
+  const reference = new RichEditor(full, new MarkdownDocument(f.model.text), "reference", { change() {}, cursor() {}, images() {}, link() {}, compositionFinished() {} });
   Object.assign(reference.layout, { threshold: Infinity }); reference.render(false);
   const blocks = [...full.children].map(element => ({ line: Number(element.dataset.line), element }));
   for (const selector of [".md-fence.md-math", ".md-fence.md-html", "li .md-fence", "blockquote h2"]) assert.ok(full.querySelector(selector), selector);

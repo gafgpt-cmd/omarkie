@@ -1,0 +1,4 @@
+{
+  "command": "node tests/bubble-tray-desktop.mjs",
+  "seconds": 11
+}

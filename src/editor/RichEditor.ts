@@ -35,7 +35,7 @@ import { foldBlock, readFoldTransfer } from "../components/fold/drag.ts";
 export interface RichCallbacks {
   change(): void;
   cursor(line: number, column: number): void;
-  image(file: File): void;
+  images(files: File[]): void;
   link(url: string): void;
   compositionFinished(): void;
 }
@@ -1104,7 +1104,7 @@ export class RichEditor {
     if (images.length) {
       event.preventDefault();
       this.model.selection = this.bookmark();
-      for (const image of images) this.callbacks.image(image);
+      this.callbacks.images(images);
       return;
     }
     const html = event.clipboardData?.getData("text/html");
@@ -1245,7 +1245,7 @@ export class RichEditor {
     if (images.length) {
       event.preventDefault();
       this.model.selection = this.bookmark();
-      for (const image of images) this.callbacks.image(image);
+      this.callbacks.images(images);
     }
   };
   private click = (event: MouseEvent) => {

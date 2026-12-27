@@ -68,7 +68,8 @@ async function seed(page) {
     const ok = async (name, request) => { const reply = await request; if (!reply.ok) throw new Error(`${name}: ${reply.error}`); };
     await ok("sticky", window.desktop.glass({ action: "add", note: doc, magnet: "m-sticky",
       fields: { kind: "sticky", text: "Remember this.", color: "yellow", w: 232, h: 168, folded: false, x: 0, y: 0, anchor: anchors.first } }));
-    await ok("comment", window.desktop.glass({ action: "add", note: doc, magnet: "m-comment", fields: { kind: "comment", text: "Shorten this.", anchor: anchors.last } }));
+    await ok("comment", window.desktop.glass({ action: "add", note: doc, magnet: "m-comment",
+      fields: { kind: "comment", text: "Shorten this.", element: "last", elementKind: "paragraph", line: 5, headings: [heading], thread: [], anchor: anchors.last } }));
     await ok("ink", window.desktop.glass({ action: "add", note: doc, magnet: "m-ink", fields: { kind: "ink", layer: "ink", tool: "pen", color: "#1d4ed8", size: 4,
       parts: [{ box: { kind: "block" }, anchor: anchors.last, points: [[0.1, 0.1, 0.5], [0.3, 0.4, 0.5]] }] } }));
     await ok("prompt", window.desktop.glass({ action: "add", note: doc, magnet: "m-prompt",
@@ -147,7 +148,8 @@ try {
   assert.ok(await undo.getAttribute("title"));
   await undo.click();
   await expect.poll(text).toBe(source);
-  assert.deepEqual(await magnets(), ["m-comment", "m-ink", "m-prompt", "m-sticky"]);
+  // The undo restores the note's text before its marks, so a changed text does not mean the marks are back yet.
+  await expect.poll(magnets).toEqual(["m-comment", "m-ink", "m-prompt", "m-sticky"]);
   await expect.poll(() => liveMarks(page)).toEqual(["mark-salt"]);
   await expect(panel).toHaveCount(0);
 
@@ -178,7 +180,31 @@ try {
   await trayUndo.click();
   await expect.poll(text).toBe(source);
   await expect.poll(() => liveMarks(page)).toEqual(["mark-salt"]);
-  assert.deepEqual(await magnets(), ["m-comment", "m-ink", "m-prompt", "m-sticky"]);
+  await expect.poll(magnets).toEqual(["m-comment", "m-ink", "m-prompt", "m-sticky"]);
+
+  // Accept takes every written mark off the page and out of its layer's count at once; Undo flatten draws them again.
+  const drawn = () => page.evaluate(() => ({
+    sticky: document.querySelectorAll('.glass-note[data-magnet="m-sticky"]').length,
+    comment: document.querySelectorAll('[data-bubble="m-comment"]').length,
+    ink: document.querySelectorAll('.glass-ink path[data-ink="m-ink"]').length,
+    counts: Object.fromEntries(["notes", "comments", "ink"].map(layer => [layer, document.querySelector(`[data-glass-layer-row="${layer}"] > small`)?.textContent ?? ""])),
+  }));
+  // The Ink layer counts the stroke and the highlight.
+  const whole = { sticky: 1, comment: 1, ink: 1, counts: { notes: "1", comments: "1", ink: "2" } };
+  await expect.poll(drawn).toEqual(whole);
+  await open.click();
+  await expect(panel.locator("[data-glass-flatten-accept]")).toHaveText("Accept 4");
+  await shot(page, "flatten-all-before");
+  await panel.locator("[data-glass-flatten-accept]").click();
+  await expect(panel.locator("[data-glass-flatten-done]")).toBeVisible();
+  await expect.poll(text).toContain("Shorten this.");
+  await expect.poll(drawn, { message: "every flattened mark leaves the page and its count" }).toEqual({ sticky: 0, comment: 0, ink: 0, counts: { notes: "", comments: "", ink: "" } });
+  await shot(page, "flatten-all-done");
+  await undo.click();
+  await expect.poll(text).toBe(source);
+  await expect(panel).toHaveCount(0);
+  await expect.poll(drawn, { message: "Undo flatten draws them again" }).toEqual(whole);
+  await shot(page, "flatten-all-undone");
 
   // A note changed on disk while previewing: no blind write, a fresh preview instead.
   await open.click();

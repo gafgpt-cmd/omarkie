@@ -40,7 +40,7 @@ export async function roundTrip(bytes) {
   let rich, source;
   try {
     if (richAllowed) {
-      rich = new RichEditor(root, doc, record.id, { change() {}, cursor() {}, image() {}, link() {}, compositionFinished() {} });
+      rich = new RichEditor(root, doc, record.id, { change() {}, cursor() {}, images() {}, link() {}, compositionFinished() {} });
       // Rich -> source.
       doc.closeGroup();
       doc.selection = rich.bookmark();

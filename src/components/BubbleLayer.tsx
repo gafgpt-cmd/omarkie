@@ -61,13 +61,17 @@ function bubbleFrom(magnet: GlassMagnet): Bubble | undefined {
 }
 
 // One positioner per bubble part: Floating UI follows scroll, resize and reflow.
-function Anchored({ node, bound, placement, gap, along = 0, children }: { node: HTMLElement; bound: HTMLElement; placement: Placement; gap: number; along?: number; children: ReactNode }) {
+function Anchored({ node, bound, placement, gap, along = 0, clear = false, children }: { node: HTMLElement; bound: HTMLElement; placement: Placement; gap: number; along?: number; clear?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const floating = box.current;
     if (!floating || !node.isConnected) return;
     const update = () => {
-      void computePosition(node, floating, { placement, strategy: "absolute", middleware: [offset({ mainAxis: gap, crossAxis: along }), flip({ padding: 8, fallbackStrategy: "initialPlacement" }), shift({ padding: 8 })] })
+      // The pencil case and the bars over it lie above the page: a part that must stay clear of them ends where they start.
+      const bars = clear ? Array.from(document.querySelectorAll("[data-glass-tray], [data-glass-selection], .glass-tool-row"), bar => bar.getBoundingClientRect().top) : [];
+      const shown = bound.getBoundingClientRect(), edge = Math.min(window.innerHeight, shown.bottom), floor = Math.min(window.innerHeight - 8, shown.bottom, ...bars.map(top => top - 8));
+      if (clear) floating.style.setProperty("--bubble-room", `${Math.max(160, Math.floor(floor - Math.max(8, shown.top)))}px`);
+      void computePosition(node, floating, { placement, strategy: "absolute", middleware: [offset({ mainAxis: gap, crossAxis: along }), flip({ padding: { top: 8, left: 8, right: 8, bottom: Math.max(8, edge - floor) }, fallbackStrategy: "initialPlacement" }), shift({ padding: 8 })] })
         .then(({ x, y }) => {
           if (!floating.isConnected) return;
           // Clipping ancestors can be wider than the window (narrow layouts), so clamp to the visible edge;
@@ -78,12 +82,16 @@ function Anchored({ node, bound, placement, gap, along = 0, children }: { node: 
           floating.style.visibility = anchor.bottom <= view.top || anchor.top >= view.bottom ? "hidden" : "";
           const left = frame?.left ?? 0, least = 8 - left, most = right - 8 - left - floating.offsetWidth;
           floating.style.left = `${most >= least ? Math.min(Math.max(x, least), most) : least}px`;
-          const top = frame?.top ?? 0, highest = Math.max(8, view.top) - top, lowest = Math.min(window.innerHeight - 8, view.bottom) - top - floating.offsetHeight;
+          const top = frame?.top ?? 0, highest = Math.max(8, view.top) - top, lowest = floor - top - floating.offsetHeight;
           floating.style.top = `${lowest >= highest ? Math.min(Math.max(y, highest), lowest) : highest}px`;
         });
     };
-    return autoUpdate(node, floating, update);
-  }, [node, bound, placement, gap, along]);
+    const stop = autoUpdate(node, floating, update);
+    // GlassLayer publishes the case's size and place, and the row over it, on the root element.
+    const bars = clear ? new MutationObserver(update) : undefined;
+    bars?.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    return () => { stop(); bars?.disconnect(); };
+  }, [node, bound, placement, gap, along, clear]);
   return <div className="bubble-anchor" ref={box}>{children}</div>;
 }
 
@@ -100,7 +108,7 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
   const [xray, setXray] = useState(false), [confirmed, setConfirmed] = useState<Set<string>>(new Set());
   const [asking, setAsking] = useState(false), [error, setError] = useState(""), [pinned, setPinned] = useState<Set<string>>(new Set());
   const [tick, setTick] = useState(0);
-  const frame = useRef(0), textarea = useRef<HTMLTextAreaElement>(null);
+  const frame = useRef(0), textarea = useRef<HTMLTextAreaElement>(null), body = useRef<HTMLDivElement>(null);
   // G21: speaking into the bubble only fills the question; Send still needs the X-ray pass.
   const recorder = useRef<VoiceRecorder | undefined>(undefined);
   const [mic, setMic] = useState<"idle" | "recording" | "transcribing">("idle");
@@ -278,6 +286,12 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
   }
 
   const current = shown.find(item => item.bubble.id === openId);
+  const entries = current?.bubble.thread.length ?? 0;
+  // The question box stays put under the thread, so the newest entry is brought into view beside it.
+  useLayoutEffect(() => {
+    const last = body.current?.querySelector<HTMLElement>(".bubble-thread > li:last-child");
+    if (last) body.current!.scrollTop = last.offsetTop - body.current!.offsetTop;
+  }, [openId, entries]);
   // The quote is what the user sends: a selected range, or the editable text once redacted.
   const quote = current?.bubble.selection ?? sentText.trim().slice(0, 240);
   const payload = current ? { ...bubblePayload(current.bundle, question, sentText)!, quote } : undefined;
@@ -354,7 +368,7 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
           {t("Comment")}{bubble.thread.length ? <small>{bubble.thread.length}</small> : null}
         </button>
       </Anchored>
-      {openId === bubble.id && <Anchored node={node} bound={scroller} placement="bottom-start" gap={8}>
+      {openId === bubble.id && <Anchored node={node} bound={scroller} placement="bottom-start" gap={8} clear>
         <div className="glass-bubble" role="dialog" aria-label={t("Comment bubble")} data-bubble-panel={bubble.id}>
           <header className="bubble-head">
             <span className="bubble-kind">{t(elementKindName(bubble.elementKind))}</span>
@@ -369,24 +383,26 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
               onClick={() => onDelete(bubble.id)}><Trash2 size={13} aria-hidden="true" /></button>
             <button type="button" className="bubble-close" aria-label={t("Close comment")} onClick={() => void close()}>×</button>
           </header>
-          <details className="bubble-context" data-bubble-context={bubble.element}>
-            <summary>{t("Context bundle")}</summary>
-            <p className="bubble-quote">{bundle.quote}</p>
-            {bundle.neighbours.before && <p className="bubble-neighbour"><strong>{t("Before")}</strong>{bundle.neighbours.before}</p>}
-            {bundle.neighbours.after && <p className="bubble-neighbour"><strong>{t("After")}</strong>{bundle.neighbours.after}</p>}
-            {bundle.images.length > 0 && <p className="bubble-images">{t("Images")}: {bundle.images.join(", ")}</p>}
-          </details>
-          {bubble.thread.length > 0 && <ol className="bubble-thread">
-            {bubble.thread.map((entry, index) => <li key={`${entry.at}:${index}`} data-bubble-role={entry.role}>
-              {entry.role === "agent"
-                ? <RenderedHtml className="payload-result" html={renderPayload(entry.text)} />
-                : <p>{entry.text}</p>}
-              {entry.role === "agent" && <button type="button" className="bubble-pin"
-                disabled={pinned.has(`${bubble.id}:${index}`)} onClick={() => void card(entry, index)}>
-                {pinned.has(`${bubble.id}:${index}`) ? t("Pinned as card") : t("Pin as cue card")}
-              </button>}
-            </li>)}
-          </ol>}
+          <div className="bubble-body" ref={body}>
+            <details className="bubble-context" data-bubble-context={bubble.element}>
+              <summary>{t("Context bundle")}</summary>
+              <p className="bubble-quote">{bundle.quote}</p>
+              {bundle.neighbours.before && <p className="bubble-neighbour"><strong>{t("Before")}</strong>{bundle.neighbours.before}</p>}
+              {bundle.neighbours.after && <p className="bubble-neighbour"><strong>{t("After")}</strong>{bundle.neighbours.after}</p>}
+              {bundle.images.length > 0 && <p className="bubble-images">{t("Images")}: {bundle.images.join(", ")}</p>}
+            </details>
+            {bubble.thread.length > 0 && <ol className="bubble-thread">
+              {bubble.thread.map((entry, index) => <li key={`${entry.at}:${index}`} data-bubble-role={entry.role}>
+                {entry.role === "agent"
+                  ? <RenderedHtml className="payload-result" html={renderPayload(entry.text)} />
+                  : <p>{entry.text}</p>}
+                {entry.role === "agent" && <button type="button" className="bubble-pin"
+                  disabled={pinned.has(`${bubble.id}:${index}`)} onClick={() => void card(entry, index)}>
+                  {pinned.has(`${bubble.id}:${index}`) ? t("Pinned as card") : t("Pin as cue card")}
+                </button>}
+              </li>)}
+            </ol>}
+          </div>
           <form className="bubble-form" onSubmit={event => void (live ? send(event) : comment(event))}>
             <label className="bubble-question">{t("Question")}
               <textarea ref={textarea} value={question} maxLength={maxQuestion} rows={2} onChange={event => setQuestion(event.target.value)}

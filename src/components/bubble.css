@@ -32,10 +32,11 @@
 .bubble-chip:focus-visible { background: var(--accent); color: var(--paper); }
 .bubble-chip small { font-size: 10px; }
 .glass-bubble {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   width: min(352px, calc(100vw - 32px));
-  max-height: min(64vh, 560px);
+  max-height: min(64vh, 560px, var(--bubble-room, 100vh));
   overflow: auto;
   padding: 10px 12px 12px;
   border: 1px solid var(--border);
@@ -45,6 +46,20 @@
   box-shadow: 0 8px 28px rgb(0 0 0 / 20%);
   font: 12px/1.5 var(--interface-font, system-ui);
 }
+/* The thread and the X-ray scroll; the header and the question with its buttons keep their place. */
+.glass-bubble > * { flex: none; }
+.glass-bubble > :is(.bubble-body, .bubble-xray) { flex: 0 1 auto; overflow: auto; }
+.bubble-body {
+  display: grid;
+  gap: 8px;
+  min-height: 26px;
+  /* Room for the focus ring, which the scroll box would cut. */
+  margin: -4px;
+  padding: 4px;
+}
+:is(.glass-bubble, .bubble-body, .bubble-xray)::-webkit-scrollbar { width: 6px; }
+:is(.glass-bubble, .bubble-body, .bubble-xray)::-webkit-scrollbar-track { margin-block: 6px; }
+:is(.glass-bubble, .bubble-body, .bubble-xray)::-webkit-scrollbar-thumb:vertical { border-radius: 3px; background: var(--bar); }
 .bubble-head {
   display: flex;
   align-items: baseline;
@@ -179,6 +194,7 @@
 .bubble-blocked { color: var(--error, #b3261e); }
 .bubble-xray {
   display: grid;
+  min-height: 72px;
   gap: 6px;
   padding: 8px;
   border: 1px dashed var(--border);

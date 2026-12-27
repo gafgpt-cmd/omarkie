@@ -312,7 +312,7 @@ test("read-only Tab remains native even when an emoji menu was open before the m
   const container = document.createElement("div"), element = document.createElement("div");
   container.append(element); document.body.append(container);
   const model = new MarkdownDocument(":smi\n", "\n"), options = { spellcheck: false, tabSize: 2, typewriter: false, emoji: true };
-  const editor = new RichEditor(element, model, "readonly-tab", { change() {}, cursor() {}, image() {}, link() {}, compositionFinished() {} }, options);
+  const editor = new RichEditor(element, model, "readonly-tab", { change() {}, cursor() {}, images() {}, link() {}, compositionFinished() {} }, options);
   try {
     editor.select({ anchor: 4, head: 4 });
     assert.equal(container.querySelector(".emoji-completion").hidden, false, "a real cursor opens the existing emoji menu");

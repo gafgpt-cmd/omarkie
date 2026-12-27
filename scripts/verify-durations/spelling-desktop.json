@@ -1,0 +1,4 @@
+{
+  "command": "node tests/spelling-desktop.mjs",
+  "seconds": 10
+}

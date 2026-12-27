@@ -1,0 +1,4 @@
+{
+  "command": "node tests/study-close-undo-desktop.mjs",
+  "seconds": 10
+}

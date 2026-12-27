@@ -153,6 +153,21 @@ test("concurrent readers see a complete legacy image in a scraps-only vault", as
   await service.close();
 });
 
+test("a study picture taken away again is not imported", async () => {
+  const hash = "d".repeat(64);
+  const scrap = (id, deleted) => JSON.stringify({ v: 1, entry: { id, type: "scrap", document: "notes/Photo note.md", deleted, body: "Cell membrane",
+    image: { hash, width: 200, height: 100, side: "left" }, anchor: { block: "One paragraph under the picture.", line: 2, headings: ["Photo"] } } });
+  // The store only grows: an Undo, and the Redo after it, each write the scrap again.
+  const rows = [scrap("undone", false), scrap("redone", false), scrap("undone", true), scrap("redone", true), scrap("redone", false)];
+  const environment = await vault({ ".omarkie/store.jsonl": `${rows.join("\n")}\n`, [`.omarkie/scraps/${hash}`]: png });
+  await mkdir(path.join(environment.folder, "notes"), { recursive: true });
+  await writeFile(path.join(environment.folder, "notes/Photo note.md"), "# Photo\n\nOne paragraph under the picture.\n");
+  const service = await new GlassService({ root: environment.folder, appData: environment.data, device: "test-device" }).open();
+  const listed = await service.request({ action: "list", note: "notes/Photo note.md" });
+  assert.deepEqual(listed.magnets.map(magnet => magnet.id), ["m-scrap-redone"]);
+  await service.close();
+});
+
 test("learning mode scraps migrate once and keep their blob", async () => {
   const hash = "a".repeat(64);
   const store = { v: 1, entry: { id: "legacy-1", type: "scrap", document: "notes/Photo note.md", deleted: false, body: "Cell membrane",
