@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "playwright/test";
-import { closedNote, isOpenNote, isScrap, isScraps, overlaps } from "../shared/board-notes.mjs";
+import { closedNote, isOpenNote, isScrap, isScraps, overlaps, toScraps } from "../shared/board-notes.mjs";
 import { canvasEdges, canvasNodes, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 import { launch, resize } from "./fold-desktop.mjs";
@@ -23,6 +23,12 @@ const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 
 // Six cards across 4,000 points: wider than any window at a readable size.
 const wide = { nodes: Array.from({ length: 6 }, (_, index) => ({ id: `w${index}`, type: "text", text: `Ward round question ${index + 1}`, x: index * 750, y: (index % 2) * 300, width: 260, height: 100 })), edges: [] };
+// Two cards at opposite corners, as far apart as the room between the tools at that window width: Fit then puts one in the corner where Scraps stands.
+const corners = [[660, 1200], [1440, 2200]].map(([width, across]) => [width, toScraps({ nodes: [
+  { id: "low", type: "text", text: "Weigh every morning", x: 0, y: 880, width: 300, height: 120 },
+  { id: "high", type: "text", text: "Check potassium", x: across - 300, y: 0, width: 300, height: 120 },
+  ...["Ask about sodium at home", "Old echo report: where?"].map((text, index) => ({ id: `scrap${index}`, type: "text", text, x: 0, y: 0, width: 240, height: 100 })),
+], edges: [] }, ["scrap0", "scrap1"])]);
 const large = { nodes: [
   { id: "kidney", type: "file", file: "kidney.md", x: 0, y: 0, width: 240, height: 100 },
   { id: "exam", type: "group", label: "Exam", x: 280, y: -40, width: 580, height: 300 },
@@ -32,6 +38,7 @@ const large = { nodes: [
 const { app, page, t, errors, folder } = await launch("en", { "start.md": notes["start.md"] }, { prepare: async (home, vault) => {
   for (const [name, text] of Object.entries(notes)) if (name !== "start.md") await writeFile(path.join(vault, name), text, "utf8");
   await writeFile(path.join(vault, "Wide.canvas"), serializeCanvas(wide), "utf8");
+  for (const [width, board] of corners) await writeFile(path.join(vault, `Corners ${width}.canvas`), serializeCanvas(board), "utf8");
   await writeFile(path.join(vault, "Large.canvas"), serializeCanvas(large), "utf8");
   await writeFile(path.join(home, "ward round.png"), pixel);
 } });
@@ -347,14 +354,6 @@ try {
   await expect(outline).not.toContainText("Assess perfusion");
   await outline.locator("[data-canvas-outline-close]").click();
 
-  // Bug: Fit left cards under the open Scraps list.
-  await expect(corner.locator("[data-scrap]")).toHaveCount(2);
-  for (const width of [660, 1440]) {
-    await resize(app, page, width);
-    await fit();
-    await allInView(`Fit beside two scraps at ${width}`);
-  }
-
   // Play: the chain over three notes, two of them closed, forward and back. The linked scrap is no step, and nothing is written.
   assert.equal(isOpen(board, kidney) || isOpen(board, drugs), false);
   const before = await bytes(), chain = [furosemide, creatinine, urine, dose];
@@ -381,8 +380,16 @@ try {
   await expect(shell).toHaveCount(0);
   assert.equal(await bytes(), before, "Play writes nothing");
 
-  // A board wider than the window opens at a readable size, and Fit then brings all of it into view, in a narrow window too.
   await arrange();
+  // Bug: Fit left cards under the open Scraps list.
+  for (const [width] of corners) {
+    await openBoard(`Corners ${width}`);
+    await resize(app, page, width);
+    await expect(corner.locator("[data-scrap]")).toHaveCount(2);
+    await fit();
+    await allInView(`Fit beside two scraps at ${width}`);
+  }
+  // A board wider than the window opens at a readable size, and Fit then brings all of it into view, in a narrow window too.
   await openBoard("Wide");
   assert.ok((await camera()).zoom >= 0.75, "a wide board opens readable");
   for (const width of [1440, 660]) {
