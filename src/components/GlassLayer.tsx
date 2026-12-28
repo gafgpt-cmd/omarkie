@@ -680,7 +680,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   useLayoutEffect(() => { afterPage.current = notKept; }, [notKept]);
   useLayoutEffect(() => { onPage.current = true; return () => { onPage.current = false; }; }, []);
   // One turn late: a stroke that ends because its page is going can be refused before the page has gone.
-  const refuse = useCallback((reason: string) => queueMicrotask(() => { if (onPage.current) setNotice(reason); else afterPage.current?.(reason); }), []);
+  const refuse = useCallback((reason: string) => queueMicrotask(() => { if (onPage.current) setNotice(reason); else afterPage.current?.(reason); }), [setNotice]);
   const [swapTarget, setSwapTarget] = useState<{ id: string; kind: string; line: number }>();
   // Each open gets its own panel instance, so re-opening the same element reads the journal again.
   const [swapOpen, setSwapOpen] = useState(0);
