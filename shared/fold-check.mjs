@@ -1711,7 +1711,7 @@ const sameLimit = (a, b) => (a.direction === null && b.direction === null && a.a
   : limitReadings(a).some(reading => limitReadings(b).includes(reading)));
 const EURO_THOUSANDS_DOT_RE = /^[-−]?[1-9]\d{0,2}\.\d{3}$/;
 function rawDotThousands(token) {
-  const digits = String(token.raw ?? "").replace(/^[>=<≥≤↑↓€$£\s]+|[€$£%\s\p{L}\/²³µμ.-]+$/gu, "");
+  const digits = String(token.raw ?? "").replace(/^[>=<≥≤↑↓€$£\s]+|[€$£%\s\p{L}/²³µμ.-]+$/gu, "");
   if (!EURO_THOUSANDS_DOT_RE.test(digits)) return null;
   const sign = digits.startsWith("-") || digits.startsWith("−") ? -1 : 1;
   return sign * Number(digits.replace(/^[-−]/, "").replace(/\./g, ""));
