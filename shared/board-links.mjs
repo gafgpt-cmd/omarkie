@@ -55,6 +55,9 @@ export function elementCard({ file, id, kind, text, line, layer, time, timeline 
   };
 }
 
+/** A sent card's words, without the line naming its note that elementCard ends it with. */
+export const sentWords = node => String(node.text ?? "").replace(/\n\n[^\n]*\[\[[^\n]*\]\]\s*$/, "");
+
 // The note as a card, so the spread board reads around it. Left of anything already on the board.
 function noteCard(canvas, file) {
   const bounds = nodeBounds(canvasNodes(canvas));

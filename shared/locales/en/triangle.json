@@ -14,6 +14,7 @@
   "Tile": "Tile",
   "Timestamp": "Timestamp",
   "Took the card off the board.": "Took the card off the board.",
+  "Already on this note's board.": "Already on this note's board.",
   "Fold board": "Fold board",
   "Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows": "Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows",
   "Board outline": "Board outline",

@@ -208,6 +208,19 @@ try {
       .toContain(words);
   }
 
+  // The board was filled when it opened, so it holds every block: sending one again says so and adds no card.
+  const filled = (await board()).nodes.length;
+  await openView(page, "draw");
+  await useTool(page, "[data-glass-tiles]");
+  await useTool(page, '[data-glass-tool="tile"]');
+  await tile.focus();
+  await tileBoard.click();
+  await expect(page.locator(".glass-notice")).toHaveText(t("Already on this note's board."));
+  await expect(undo).toHaveCount(0);
+  assert.equal((await board()).nodes.length, filled);
+  await page.locator('[data-glass-tool="select"]').click().catch(() => {});
+  await closeView(page, "draw");
+
   // A chip whose recording is gone says so and leaves nothing waiting to play later.
   const boardFile = path.join(folder, (await readdir(folder)).find(name => name.endsWith(".canvas")));
   const boardText = await readFile(boardFile, "utf8"), goneBoard = JSON.parse(boardText);
