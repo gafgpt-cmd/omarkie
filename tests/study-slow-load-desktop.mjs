@@ -1,8 +1,8 @@
-// Real app: a Scratchpad or workspace key pressed while Study is still loading does its work once Study is there.
-// Study's own file is held back until the key has been down for longer than any fixed delay would wait.
+// Real app: while Study is still loading, the Scratchpad opens at its key and takes every letter; what it saves and a workspace
+// key do their work once Study is there. Study's own file is held back for longer than any fixed delay would wait.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
@@ -43,11 +43,13 @@ async function check(label, run) {
       throw error;
     } finally { await closeElectron(app); }
   }
-  try { await run(start); console.log(`PASS: ${label}`); }
+  try { await run(start, file); console.log(`PASS: ${label}`); }
   catch (error) { failures.push(label); console.log(`FAIL: ${label}\n${error.stack || error}`); }
 }
 
 const pad = page => page.locator("[data-scratchpad] input");
+const doubt = (page, text) => page.getByRole("article", { name: text, exact: true });
+const studyLoaded = page => expect(page.locator(".glass-layers")).toBeAttached();
 const study = page => page.locator(".app-shell.learning-mode");
 const scratchpadKey = page => page.keyboard.press("Control+Shift+J");
 const workspaceKey = (page, digit) => page.keyboard.press(`Control+Alt+${digit}`);
@@ -61,11 +63,11 @@ async function startOverHoldingStudy({ page, app }) {
   await appReady(app, page);
   return {
     // A key sent to nobody leaves no trace to wait for, so the hold outlasts any delay the app could count on.
-    async whileLoading(press) {
-      await press();
+    async whileLoading(act) {
+      await act();
       await expect.poll(() => asked, "the app asks for Study's file").toBe(true);
       await page.waitForTimeout(1_000);
-      await expect(page.locator(".study-rail, [data-scratchpad], .fold-document")).toHaveCount(0);
+      await expect(page.locator(".glass-layers, .study-rail, .fold-document")).toHaveCount(0);
     },
     release,
   };
@@ -75,7 +77,7 @@ async function studyOn(page) {
   await expect(page.getByRole("region", { name: "Layers", exact: true })).toBeVisible();
 }
 
-await check("Scratchpad key after a restart opens the kept draft once a slow Study has loaded", async start => {
+await check("Scratchpad key after a restart opens the kept draft at once, before a slow Study has loaded", async start => {
   await start(async ({ page }) => {
     await scratchpadKey(page);
     await pad(page).fill("half a thought");
@@ -85,8 +87,11 @@ await check("Scratchpad key after a restart opens the kept draft once a slow Stu
     await expect(study(page)).toHaveCount(0);
     await held.whileLoading(() => scratchpadKey(page));
     if (evidence) await page.screenshot({ path: path.join(evidence, "scratchpad-key-study-loading.png") });
+    await expect(pad(page)).toHaveValue("half a thought");
+    await expect(pad(page)).toBeFocused();
     held.release();
-    if (evidence) { await page.locator(".study-notes, [data-scratchpad]").first().waitFor({ timeout: 3_000 }).catch(() => {}); await page.screenshot({ path: path.join(evidence, "scratchpad-key-study-loaded.png") }); }
+    await studyLoaded(page);
+    if (evidence) await page.screenshot({ path: path.join(evidence, "scratchpad-key-study-loaded.png") });
     await expect(pad(page)).toHaveValue("half a thought");
     await expect(pad(page)).toBeFocused();
     await page.keyboard.press("Escape");
@@ -95,31 +100,68 @@ await check("Scratchpad key after a restart opens the kept draft once a slow Stu
   });
 });
 
-await check("Scratchpad key opens while a Study left on is still loading, pressed once or twice", start => start(async ({ page, app }) => {
+for (const view of ["formatted", "Markdown source"]) await check(`every letter typed right after the Scratchpad key reaches the box, from the ${view} view`, (start, file) => start(async ({ page, app }) => {
+  const held = await startOverHoldingStudy({ page, app });
+  if (view === "formatted") await page.locator(".rich-document p").first().click();
+  else { await page.keyboard.press("Control+/"); await page.locator(".cm-content").click(); }
+  await held.whileLoading(async () => { await scratchpadKey(page); await page.keyboard.type("half a thought"); });
+  await expect(pad(page)).toHaveValue("half a thought");
+  held.release();
+  await studyLoaded(page);
+  await page.keyboard.type(", then the rest");
+  await expect(pad(page)).toHaveValue("half a thought, then the rest");
+  await page.keyboard.press("Enter");
+  await expect(pad(page)).toHaveCount(0);
   await studyOn(page);
-  for (const presses of [1, 2]) {
-    const held = await startOverHoldingStudy({ page, app });
-    await expect(study(page)).toHaveCount(1);
-    await held.whileLoading(async () => { for (let press = 0; press < presses; press++) await scratchpadKey(page); });
-    held.release();
-    await expect(pad(page), `${presses} presses`).toBeFocused();
-    await scratchpadKey(page);
-    await expect(pad(page)).toHaveCount(0);
-    await expect(study(page), "Study stays on").toHaveCount(1);
-    await page.unrouteAll();
-  }
+  await expect(doubt(page, "half a thought, then the rest")).toHaveCount(1);
+  assert.equal(await readFile(file, "utf8"), source, "the note itself is unchanged");
 }));
 
-await check("Scratchpad key does not outlive a Study closed before it had loaded", start => start(async ({ page, app }) => {
-  await studyOn(page);
+await check("Enter in the Scratchpad while Study is still loading saves once Study is there", start => start(async ({ page, app }) => {
   const held = await startOverHoldingStudy({ page, app });
-  await held.whileLoading(() => scratchpadKey(page));
-  await page.keyboard.press("Control+Shift+Y");
-  await expect(study(page)).toHaveCount(0);
+  await held.whileLoading(async () => { await scratchpadKey(page); await page.keyboard.type("Why is this so?"); await page.keyboard.press("Enter"); await page.keyboard.press("Enter"); });
+  await expect(page.locator("[data-scratchpad]").getByRole("status")).toHaveText("Saving…");
   held.release();
+  await expect(pad(page)).toHaveCount(0);
+  await studyOn(page);
+  await expect(doubt(page, "Why is this so?")).toHaveCount(1);
+}));
+
+await check("typing on, or Escape, takes back an Enter that waits for Study", start => start(async ({ page, app }) => {
+  const typed = await startOverHoldingStudy({ page, app });
+  await typed.whileLoading(async () => { await scratchpadKey(page); await page.keyboard.type("Why is"); await page.keyboard.press("Enter"); await page.keyboard.type(" this so?"); });
+  typed.release();
+  await studyLoaded(page);
+  await page.waitForTimeout(500);
+  await expect(pad(page)).toHaveValue("Why is this so?");
+  await page.keyboard.press("Escape");
+  await page.unrouteAll();
+
+  const left = await startOverHoldingStudy({ page, app });
+  await left.whileLoading(async () => { await scratchpadKey(page); await page.keyboard.press("Enter"); await page.keyboard.press("Escape"); });
+  await expect(pad(page)).toHaveCount(0);
+  await expect(study(page)).toHaveCount(0);
+  left.release();
   await studyOn(page);
   await page.waitForTimeout(500);
+  await expect(pad(page), "a closed Scratchpad stays closed").toHaveCount(0);
+  await expect(page.getByRole("article", { name: "Why is" }), "nothing was saved").toHaveCount(0);
+  await scratchpadKey(page);
+  await expect(pad(page), "the text is kept").toHaveValue("Why is this so?");
+}));
+
+await check("Scratchpad key opens and closes while a Study left on is still loading, and Study stays on", start => start(async ({ page, app }) => {
+  await studyOn(page);
+  const held = await startOverHoldingStudy({ page, app });
+  await expect(study(page)).toHaveCount(1);
+  await held.whileLoading(() => scratchpadKey(page));
+  await expect(pad(page)).toBeFocused();
+  held.release();
+  await studyLoaded(page);
+  await expect(pad(page)).toBeFocused();
+  await scratchpadKey(page);
   await expect(pad(page)).toHaveCount(0);
+  await expect(study(page)).toHaveCount(1);
 }));
 
 await check("Scratchpad key leaves focus mode, where Study is not on screen", start => start(async ({ page }) => {
@@ -128,6 +170,42 @@ await check("Scratchpad key leaves focus mode, where Study is not on screen", st
   await expect(study(page)).toHaveCount(0);
   await scratchpadKey(page);
   await expect(pad(page)).toBeFocused();
+}));
+
+await check("workspace key does not outlive a Study closed before it had loaded", start => start(async ({ page, app }) => {
+  await studyOn(page);
+  const held = await startOverHoldingStudy({ page, app });
+  await held.whileLoading(() => workspaceKey(page, 3));
+  await page.keyboard.press("Control+Shift+Y");
+  await expect(study(page)).toHaveCount(0);
+  held.release();
+  await studyOn(page);
+  await page.waitForTimeout(500);
+  await expect(viewWord(page, "draw")).toHaveAttribute("aria-pressed", "false");
+}));
+
+await check("Reader workspace key acts at once while Study is still loading, and drops the key that waited", start => start(async ({ page, app }) => {
+  const reader = page.locator(".app-shell.page-only");
+  await studyOn(page);
+  const held = await startOverHoldingStudy({ page, app });
+  await held.whileLoading(() => workspaceKey(page, 2));
+  await workspaceKey(page, 1);
+  await expect(reader).toHaveCount(1);
+  held.release();
+  await studyLoaded(page);
+  await page.waitForTimeout(500);
+  await expect(page.locator(".fold-document")).toHaveCount(0);
+  await expect(reader).toHaveCount(1);
+}));
+
+await check("Scratchpad keeps the caret when a workspace key pressed before it acts", start => start(async ({ page, app }) => {
+  const held = await startOverHoldingStudy({ page, app });
+  await held.whileLoading(async () => { await workspaceKey(page, 2); await scratchpadKey(page); await page.keyboard.type("half a"); });
+  held.release();
+  await expect(page.locator(".fold-document")).toHaveCount(1);
+  await page.waitForTimeout(500);
+  await page.keyboard.type(" thought");
+  await expect(pad(page)).toHaveValue("half a thought");
 }));
 
 await check("workspace keys set the note's own sheets once a slow Study has loaded", start => start(async ({ page, app }) => {

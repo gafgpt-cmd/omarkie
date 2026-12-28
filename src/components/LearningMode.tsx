@@ -66,7 +66,7 @@ import { cardAnchor, newCardId } from "../glass/card-model";
 import { useRightPanel } from "./right-panel";
 import { HelpButton } from "./HelpButton";
 import { helpTopic } from "../help/help-topics";
-import Scratchpad, { type ScratchKind } from "./Scratchpad";
+import type { ScratchSave } from "./Scratchpad";
 import { queueLayerRestore, readViewBefore, readWorkspaces, saveViewBefore, saveWorkspace, workspaceSlots, type ViewBefore, type Workspace } from "./workspaces";
 import { glassScope, readGlassLayers } from "../glass/layers";
 import { didStep, forgetSteps, historyList, kept, ownHistory, redidStep, undidStep, useOneStep } from "../app-history";
@@ -149,12 +149,12 @@ function measureStudyBar(bar: HTMLDivElement | null) {
   return () => { observer.disconnect(); area.style.removeProperty("--study-bar-height"); };
 }
 
-export default function LearningMode({ id, draftKey, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, onListening, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, tutorRequest, recallTutor, followReference }: {
-  id: string; draftKey: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
+export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, onListening, scratch, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, tutorRequest, recallTutor, followReference }: {
+  id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   followReference(url: string): void;
-  layersOpen: boolean; studyBar: { open: boolean; set(open: boolean): void }; explodeSoon: boolean; onExplode(open: boolean): void; flattenSoon: boolean; onFlatten(open: boolean): void; onListening(): () => void;
+  layersOpen: boolean; studyBar: { open: boolean; set(open: boolean): void }; explodeSoon: boolean; onExplode(open: boolean): void; flattenSoon: boolean; onFlatten(open: boolean): void; onListening(): () => void; scratch: ScratchSave | null;
   askPayload?(source: string): void;
   cleanVisible: boolean; pageOnly: { on: boolean; enter(): void; leave(): void }; cardsKind?: "cards" | "study"; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: (number | string)[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardRequest?: { note: string; magnet: string; at: number }; remoteMedia?: boolean;
@@ -1121,7 +1121,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     if (await write(item, { ...item, deleted: true }, !check) && check) tutorAt(anchor, "check", body);
   }
   // Scratchpad: the passage in view is the first block on screen that the reading model can anchor to.
-  async function scratchSave(kind: ScratchKind, body: string) {
+  async function scratchSave({ kind, body }: ScratchSave) {
     if (!saved) { setError(t("请先打开文件夹并保存文档。")); return false; }
     const scroller = document.querySelector<HTMLElement>(pageScroller), context = editor()?.readingContext();
     const top = scroller?.getBoundingClientRect().top ?? 0;
@@ -1131,6 +1131,14 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     const item = { type: "scrap", id: crypto.randomUUID(), sheet: kind === "doubt" ? "doubts" : activeSheet ?? "notes", kind, anchor, body, stackOf: null, folded: false } as const;
     return write(item, { ...item, deleted: true });
   }
+  // The box is the app's own and opens before Study has loaded: a save reaches Study as a request, taken once.
+  const takenScratch = useRef<ScratchSave | null>(null);
+  const onScratch = useEffectEvent((request: ScratchSave) => { void scratchSave(request).then(request.done); });
+  useEffect(() => {
+    if (!scratch || takenScratch.current === scratch) return;
+    takenScratch.current = scratch;
+    onScratch(scratch);
+  }, [scratch]);
   function drag(event: React.DragEvent, scrap: Scrap) {
     if (busy) { event.preventDefault(); return; }
     event.dataTransfer.setData(scrapDrag, scrap.id);
@@ -1416,7 +1424,7 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
     return () => window.removeEventListener("omarkie:workspace", listen);
   }, []);
   useEffect(() => { if (!sheetsMoving && waitingWorkspace.current) onWorkspace(waitingWorkspace.current); }, [sheetsMoving]);
-  // After every effect that listens for the app's keys, the Scratchpad's among them: the app sends a key that waited as soon as it hears this.
+  // After the effect that listens for the workspace keys: the app sends one that waited as soon as it hears this.
   const listening = useEffectEvent(() => onListening());
   useEffect(() => listening(), []);
   const workspaceDialog = savingWorkspace && <Dialog title={t("Save workspace")} close={() => setSavingWorkspace(null)}>
@@ -1641,7 +1649,6 @@ export default function LearningMode({ id, draftKey, content, editor, note, vaul
           <button type="submit" disabled={busy || !draft.trim()}>{t(draftKind === "ink" ? "Keep on sheet" : "固定笔记")}</button></div>
       </form>}
     </div></section>, document.body)}
-    <Scratchpad draftKey={draftKey} save={scratchSave} />
     {workspaceDialog}
   </>;
 }
