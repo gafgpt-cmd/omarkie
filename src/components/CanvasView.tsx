@@ -742,12 +742,21 @@ function Board({board: initial, parsed, vault, clips, study, focusId, problem = 
     setStatus("saved");
   }, []);
 
+  // Undefined when the answer is out of date: a save, reload or copy ended since the read began, or a save is still running.
+  // Compared by identity, not hash: undoing back to the first text gives the same hash again. Dropping the answer hides no
+  // outside change, since every save checks the disk itself.
+  const reread = useCallback(async (): Promise<CanvasBoard | undefined> => {
+    const from = metaRef.current;
+    const board: CanvasBoard = await host.canvas!({ action: "read", ...where, file: from.file });
+    return closed.current || saving.current || metaRef.current !== from ? undefined : board;
+  }, [where]);
+
   // Another app may edit the board: a clean board follows the disk, a dirty one asks first.
   useEffect(() => {
     const check = () => {
       if (closed.current || saving.current || conflictRef.current) return;
-      void host.canvas!({ action: "read", ...where, file: metaRef.current.file }).then((board: CanvasBoard) => {
-        if (closed.current || board.hash === metaRef.current.hash) return;
+      void reread().then(board => {
+        if (!board || board.hash === metaRef.current.hash) return;
         if (dirty()) { setConflict(true); return; }
         reload(board);
         setNotice(t("Reloaded the board from disk."));
@@ -757,11 +766,12 @@ function Board({board: initial, parsed, vault, clips, study, focusId, problem = 
     };
     window.addEventListener("focus", check);
     return () => window.removeEventListener("focus", check);
-  }, [loadNotes, noteFiles, reload, where, checkGone]);
+  }, [loadNotes, noteFiles, reload, reread, checkGone]);
 
   const keepMine = async () => {
     try {
-      const disk: CanvasBoard = await host.canvas!({ action: "read", ...where, file: metaRef.current.file });
+      const disk = await reread();
+      if (!disk) return;
       metaRef.current = { ...metaRef.current, hash: disk.hash };
       conflictRef.current = false;
       setConflict(false);
@@ -770,7 +780,12 @@ function Board({board: initial, parsed, vault, clips, study, focusId, problem = 
     } catch (failure) { setError(errorText(failure)); }
   };
   const loadDisk = async () => {
-    try { reload(await host.canvas!({ action: "read", ...where, file: metaRef.current.file })); setNotice(t("Reloaded the board from disk.")); }
+    try {
+      const disk = await reread();
+      if (!disk) return;
+      reload(disk);
+      setNotice(t("Reloaded the board from disk."));
+    }
     catch (failure) { setError(errorText(failure)); }
   };
   const saveCopy = async () => {

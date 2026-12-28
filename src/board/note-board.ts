@@ -41,11 +41,11 @@ export function useBoardLayer(vault: string | null, note: string | undefined): B
 }
 
 export interface LinkedCard { node: CanvasNode & { text?: string }; link: CardLink }
+export interface BoardLook { cards: LinkedCard[]; free: number; parts: number }
 // Cards on this note's board that came from this note, and how many other cards the board holds (not
-// the note's own card, not groups); `parts` of those stand for a part or mark of the note. Pairing makes the board on
-// first use; a peek never does.
-async function boardCards(note: string, peek: boolean): Promise<{ cards: LinkedCard[]; free: number; parts: number }> {
-  const board = await host.canvas!({ action: peek ? "peek" : "pair", note });
+// the note's own card, not groups); `parts` of those stand for a part or mark of the note. Reading never makes the board.
+async function noteBoardCards(note: string): Promise<BoardLook> {
+  const board = await host.canvas!({ action: "peek", note });
   const cards: LinkedCard[] = [];
   let free = 0, parts = 0;
   for (const node of canvasNodes(parseCanvas(board.text).canvas)) {
@@ -58,21 +58,27 @@ async function boardCards(note: string, peek: boolean): Promise<{ cards: LinkedC
   }
   return { cards, free, parts };
 }
-export const noteBoardCards = (note: string) => boardCards(note, true);
-export const linkedCards = async (note: string, peek = false) => (await boardCards(note, peek)).cards;
+
+// Shows the note's board now, on every change to it and on window focus, until the returned stop is called.
+// Reads can answer out of order: one older than the answer on screen is dropped, so a read that began before a save never undoes it.
+export function followBoard(note: string, show: (board: BoardLook) => void, failed?: (failure: unknown) => void): () => void {
+  let current = true, asked = 0, shown = 0;
+  const load = () => {
+    const turn = ++asked, wanted = () => current && turn > shown;
+    void noteBoardCards(note).then(board => { if (wanted()) { shown = turn; show(board); } }, failure => { if (wanted()) failed?.(failure); });
+  };
+  const changed = (event: Event) => { if ((event as CustomEvent<{ note?: string }>).detail?.note === note) load(); };
+  load();
+  window.addEventListener(boardChangedEvent, changed);
+  window.addEventListener("focus", load);
+  return () => { current = false; window.removeEventListener(boardChangedEvent, changed); window.removeEventListener("focus", load); };
+}
 
 // The note's linked cards, read without making a board, again on every board change; [] while `note` is unset.
 export function useLinkedCards(note: string | undefined): LinkedCard[] {
   const [cards, setCards] = useState<{ note?: string; list: LinkedCard[] }>({ list: [] });
   useEffect(() => {
-    if (!note || !host.canvas) return;
-    let current = true;
-    const load = () => void linkedCards(note, true).then(list => { if (current) setCards({ note, list }); }).catch(() => undefined);
-    load();
-    const changed = (event: Event) => { if ((event as CustomEvent<{ note?: string }>).detail?.note === note) load(); };
-    window.addEventListener(boardChangedEvent, changed);
-    window.addEventListener("focus", load);
-    return () => { current = false; window.removeEventListener(boardChangedEvent, changed); window.removeEventListener("focus", load); };
+    if (note && host.canvas) return followBoard(note, board => setCards({ note, list: board.cards }));
   }, [note]);
   return note && cards.note === note ? cards.list : none;
 }

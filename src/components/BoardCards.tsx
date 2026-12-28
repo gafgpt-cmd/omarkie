@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { glassLayerIds, glassLayerNames, type GlassLayerId } from "../../shared/glass-layers.mjs";
-import { boardChangedEvent, boardSolo, cardWords, noteBoardCards, reanchorCard, useBoardLayer, type LinkedCard } from "../board/note-board";
+import { boardSolo, cardWords, followBoard, reanchorCard, useBoardLayer, type LinkedCard } from "../board/note-board";
 import { playInNote } from "../board/note-requests";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { glassScope, useGlassLayerSnapshot } from "../glass/layers";
@@ -41,14 +41,8 @@ export default function BoardCards({ root, editor, note, vault, spread }: Props)
 
   useEffect(() => {
     if (!layer.visible) return;
-    let current = true;
-    const load = () => void noteBoardCards(note).then(board => { if (current) { setCards(board.cards); setFree(board.free); setError(""); } })
-      .catch((failure: unknown) => { if (current) setError(failure instanceof Error ? failure.message : String(failure)); });
-    load();
-    const changed = (event: Event) => { if ((event as CustomEvent<{ note?: string }>).detail?.note === note) load(); };
-    window.addEventListener(boardChangedEvent, changed);
-    window.addEventListener("focus", load);
-    return () => { current = false; window.removeEventListener(boardChangedEvent, changed); window.removeEventListener("focus", load); };
+    return followBoard(note, board => { setCards(board.cards); setFree(board.free); setError(""); },
+      failure => setError(failure instanceof Error ? failure.message : String(failure)));
   }, [layer.visible, note]);
 
   const place = useCallback(() => {
