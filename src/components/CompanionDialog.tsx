@@ -33,18 +33,18 @@ export default function CompanionDialog({ close, notify, mounted, showFolder }: 
     setPending(null);
     (kind === "folder" ? folderInput : zipInput).current?.click();
   }
-  function imported(count: { notes: number; images: number; skipped: number }) {
+  function imported(count: companion.ImportCount) {
     showFolder();
-    return t("Import finished: notes {{notes}}, photos {{images}}, other files skipped {{skipped}}.", count);
+    return t("Import finished: notes {{notes}}, boards {{boards}}, Bases {{bases}}, pictures {{images}}, other files skipped {{skipped}}.", { ...count });
   }
-  async function exportChanges() {
+  async function exportChanges(again = false) {
     await run(async () => {
-      const result = await companion.exportChanges();
+      const result = await companion.exportChanges(again);
       if (!result) return t("No changes to export.");
       const url = URL.createObjectURL(new Blob([result.bytes.slice()], { type: "application/zip" })), anchor = document.createElement("a");
       anchor.href = url; anchor.download = result.name; anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      return t("Exported the changed notes to {{name}}.", { name: result.name });
+      return t("Exported to {{name}}. Files: {{files}}.", { name: result.name, files: result.files });
     });
   }
   const when = (time: number | null) => time ? new Date(time).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" }) : t("Never");
@@ -55,7 +55,9 @@ export default function CompanionDialog({ close, notify, mounted, showFolder }: 
       {state === undefined ? <p className="sync-muted" role="status">{t("Reading this device…")}</p> : state ? <dl className="sync-status" aria-label={t("Vault on this device")}>
         <dt>{t("Vault")}</dt><dd>{state.name}</dd>
         <dt>{t("Notes")}</dt><dd>{state.notes}</dd>
-        <dt>{t("Photos")}</dt><dd>{state.images}</dd>
+        <dt>{t("Boards")}</dt><dd>{state.boards}</dd>
+        <dt>{t("Bases")}</dt><dd>{state.bases}</dd>
+        <dt>{t("Pictures")}</dt><dd>{state.images}</dd>
         <dt>{t("Imported")}</dt><dd>{when(state.importedAt)}</dd>
         <dt>{t("Last export")}</dt><dd>{when(state.exportedAt)}</dd>
         <dt>{t("Changed, not exported")}</dt><dd>{state.changed}</dd>
@@ -63,10 +65,10 @@ export default function CompanionDialog({ close, notify, mounted, showFolder }: 
       <input ref={folderInput} type="file" multiple hidden onChange={event => { const files = event.target.files; if (files?.length) void run(async () => imported(await companion.importFolder(files))); event.target.value = ""; }} />
       <input ref={zipInput} type="file" accept=".zip,application/zip" hidden onChange={event => { const file = event.target.files?.[0]; if (file) void run(async () => imported(await companion.importZip(file))); event.target.value = ""; }} />
       {pending && <p className="sync-warning" role="alert">{pending !== "forget"
-        ? t("Some changed notes are not exported yet. Importing replaces them.")
+        ? t("Some changes are not exported yet. Importing replaces them.")
         : state?.changed ? t("Remove this vault from this device? Changes not exported yet are lost.") : t("Remove this vault from this device?")}</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <p className="dialog-note">{t("Export saves changed notes as conflict copies in a zip. Unzip it into the desktop vault: Omarkie offers to compare each one with its note.")}</p>
+      <p className="dialog-note">{t("Export puts changed and new files in a zip. Unzip it into the desktop vault: each arrives as a copy beside its original, so nothing is overwritten. Omarkie offers to compare each note.")}</p>
       <div className="dialog-actions companion-actions">
         {pending ? <>
           <button type="button" disabled={busy} onClick={() => setPending(null)}>{t("取消")}</button>
@@ -77,7 +79,7 @@ export default function CompanionDialog({ close, notify, mounted, showFolder }: 
           {state && <button type="button" disabled={busy} onClick={() => setPending("forget")}>{t("Remove from this device")}</button>}
           <button type="button" disabled={busy} onClick={() => pick("folder")}>{t("Import folder…")}</button>
           <button type="button" disabled={busy} onClick={() => pick("zip")}>{t("Import .zip…")}</button>
-          {state && <button type="button" className="primary-button" disabled={busy || !state.changed} onClick={() => void exportChanges()}>{t("Export changes")}</button>}
+          {state && <button type="button" className="primary-button" disabled={busy || !state.changed && !state.again} onClick={() => void exportChanges(!state.changed)}>{state.changed || !state.again ? t("Export changes") : t("Export again")}</button>}
         </>}
       </div>
     </div>

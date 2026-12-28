@@ -1,0 +1,4 @@
+{
+  "command": "node tests/companion-storage-browser.mjs",
+  "seconds": 25
+}

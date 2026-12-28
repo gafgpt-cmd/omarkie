@@ -1,0 +1,107 @@
+# The public phone page: main's browser build on GitHub Pages, published each time main's checks pass.
+# The page is the empty app. Notes stay in the browser that imported them (docs/folder-sync.md#phone-companion).
+name: pages
+run-name: Phone page ${{ github.event.workflow_run.head_sha }}
+
+on:
+  # Only pushes to this repository's main whose CI succeeded (publish job's condition): never code from a pull request.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One publication at a time: the order check below compares with the version online.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 20
+    outputs:
+      publish: ${{ steps.order.outputs.publish }}
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # main's CI runs can finish out of order: an older commit never replaces a newer page.
+      - id: order
+        env:
+          PAGE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          RUN: ${{ github.run_id }}
+        run: |
+          online=$(curl -fsS --retry 3 "${PAGE}commit.txt?run=$RUN" || true)
+          publish=true
+          if [[ "$online" =~ ^[0-9a-f]{40}$ ]] && [ "$online" != "$COMMIT" ] && git merge-base --is-ancestor "$COMMIT" "$online"; then
+            echo "The page already runs a newer commit: $online"
+            publish=false
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        if: steps.order.outputs.publish == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.order.outputs.publish == 'true'
+        run: |
+          npm ci
+          npm run build
+          printf '%s\n' "$COMMIT" > dist/commit.txt
+          node scripts/check-public-page.mjs dist
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.order.outputs.publish == 'true'
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # The phone-size round trip on the published address itself, offline included.
+  live:
+    needs: deploy
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 20
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      OMARKIE_COMPANION_URL: ${{ needs.deploy.outputs.page }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci && npx playwright install --with-deps chromium
+      - name: Wait until the address serves this commit
+        run: |
+          for attempt in $(seq 1 40); do
+            [ "$(curl -fsS "${OMARKIE_COMPANION_URL}commit.txt?try=$attempt" || true)" = "$COMMIT" ] && exit 0
+            sleep 15
+          done
+          echo "::error::The address still serves another commit"; exit 1
+      - run: node tests/companion-browser.mjs

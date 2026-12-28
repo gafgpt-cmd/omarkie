@@ -68,6 +68,7 @@ Steps: build/unit in `verify:steps` (package.json); each standalone suite is one
 Pull requests that touch a catalogue or a `t()` call site also run `npm run test:locales` first: the translation contract alone, about a minute.
 CI caches Electron's release zip by OS, CPU and locked version, and Ubuntu package files by runner image and package set, never `node_modules`. The [browser setup pilot](.github/workflows/browser-setup-pilot.yml) measures that cache, a browser cache and the official Playwright image whenever the setup changes.
 The two macOS suites below run only on manual CI dispatch (not the dispatch that checks a dependency update branch), with Pandoc installed. They do not build or test the installer.
+The [pages workflow](.github/workflows/pages.yml) publishes the browser build as the public [phone page](docs/folder-sync.md#phone-companion) after each green push to `main`, scans the files with `scripts/check-public-page.mjs`, then runs `tests/companion-browser.mjs` on the address (`OMARKIE_COMPANION_URL`).
 Platform package checks run in the [release workflow](#publish-a-release).
 
 Linux CI-equivalent invocation:

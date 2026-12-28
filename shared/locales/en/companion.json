@@ -1,0 +1,15 @@
+{
+  "Base source": "Base source",
+  "Bases": "Bases",
+  "Choose another name.": "Choose another name.",
+  "Edit source": "Edit source",
+  "Export again": "Export again",
+  "Export puts changed and new files in a zip. Unzip it into the desktop vault: each arrives as a copy beside its original, so nothing is overwritten. Omarkie offers to compare each note.": "Export puts changed and new files in a zip. Unzip it into the desktop vault: each arrives as a copy beside its original, so nothing is overwritten. Omarkie offers to compare each note.",
+  "Exported to {{name}}. Files: {{files}}.": "Exported to {{name}}. Files: {{files}}.",
+  "Import finished: notes {{notes}}, boards {{boards}}, Bases {{bases}}, pictures {{images}}, other files skipped {{skipped}}.": "Import finished: notes {{notes}}, boards {{boards}}, Bases {{bases}}, pictures {{images}}, other files skipped {{skipped}}.",
+  "No notes, boards or Bases found to import.": "No notes, boards or Bases found to import.",
+  "Some changes are not exported yet. Importing replaces them.": "Some changes are not exported yet. Importing replaces them.",
+  "This file changed in another tab. Your edits are kept.": "This file changed in another tab. Your edits are kept.",
+  "This needs the desktop app.": "This needs the desktop app.",
+  "This text is not a valid Base.": "This text is not a valid Base."
+}

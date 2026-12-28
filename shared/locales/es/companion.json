@@ -1,0 +1,15 @@
+{
+  "Base source": "Texto de la Base",
+  "Bases": "Bases",
+  "Choose another name.": "Elige otro nombre.",
+  "Edit source": "Editar el texto",
+  "Export again": "Exportar otra vez",
+  "Export puts changed and new files in a zip. Unzip it into the desktop vault: each arrives as a copy beside its original, so nothing is overwritten. Omarkie offers to compare each note.": "Exportar mete en un zip los archivos cambiados y nuevos. Descomprímelo en la bóveda del escritorio: cada uno llega como copia junto a su original, así que no se sobrescribe nada. Omarkie te ofrece comparar cada nota.",
+  "Exported to {{name}}. Files: {{files}}.": "Exportado a {{name}}. Archivos: {{files}}.",
+  "Import finished: notes {{notes}}, boards {{boards}}, Bases {{bases}}, pictures {{images}}, other files skipped {{skipped}}.": "Importación terminada: notas {{notes}}, tableros {{boards}}, Bases {{bases}}, imágenes {{images}}, otros archivos omitidos {{skipped}}.",
+  "No notes, boards or Bases found to import.": "No se encontraron notas, tableros ni Bases para importar.",
+  "Some changes are not exported yet. Importing replaces them.": "Hay cambios sin exportar. Importar los sustituye.",
+  "This file changed in another tab. Your edits are kept.": "Este archivo cambió en otra pestaña. Tus cambios se conservan.",
+  "This needs the desktop app.": "Esto necesita la aplicación de escritorio.",
+  "This text is not a valid Base.": "Este texto no es una Base válida."
+}

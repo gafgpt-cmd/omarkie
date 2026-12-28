@@ -4,7 +4,10 @@ import { t } from "./i18n";
 import { bundledImageUrls } from "./editor/htmlResources";
 import { localImageSources } from "./editor/markdown";
 import * as companion from "./companion";
+import { boardWords, companionCanvas, findPicture } from "./companionCanvas";
 const browserRecords = new Map<string, DocumentRecord>();
+// Closed tabs: a note opened again reads its stored text, one still open keeps the text its draft started from.
+const closedRecords = new Set<string>();
 const showcaseImages = new Map(Object.entries(import.meta.glob<string>("../docs/showcase/images/*", { query: "?url", import: "default", eager: true }))
   .map(([file, url]) => [file.replace("../docs/showcase/", ""), url]));
 const showcase = Object.entries(import.meta.glob<string>("../docs/showcase/*.md", { query: "?raw", import: "default", eager: true }))
@@ -42,10 +45,11 @@ let imageUrls: Map<string, string> | null = null;
 async function companionFolder(): Promise<FolderResult | null> {
   const vault = await companion.status();
   if (!vault) return null;
-  const root = `/${vault.name}`, rows = await companion.notes(), folders = new Set<string>();
+  // Boards open from the board list, as on the desktop: the file tree shows notes and Bases.
+  const root = `/${vault.name}`, rows = (await companion.texts()).filter(row => !companion.boardFile.test(row.path)), folders = new Set<string>();
   for (const row of rows) { const parts = row.path.split("/"); for (let depth = 1; depth < parts.length; depth++) folders.add(parts.slice(0, depth).join("/")); }
-  const entry = (relative: string, directory: boolean): FileEntry => ({ token: directory ? `folder:${relative}` : relative, name: relative.split("/").pop()!, relative, path: `${root}/${relative}`, ...(directory ? { isDirectory: "true" } : {}) });
-  return { folder: root, files: [...[...folders].map(relative => entry(relative, true)), ...rows.map(row => entry(row.path, false))], truncated: false };
+  const entry = (relative: string, directory: boolean, modified?: number): FileEntry => ({ token: directory ? `folder:${relative}` : relative, name: relative.split("/").pop()!, relative, path: `${root}/${relative}`, ...(directory ? { isDirectory: "true" } : {}), ...(modified ? { modified: String(modified / 1000) } : {}) });
+  return { folder: root, files: [...[...folders].map(relative => entry(relative, true)), ...rows.map(row => entry(row.path, false, row.modified))], truncated: false };
 }
 // Relative images in a companion note resolve to the photos imported with it, as blob URLs.
 async function registerCompanionImages(record: DocumentRecord) {
@@ -55,10 +59,8 @@ async function registerCompanionImages(record: DocumentRecord) {
   const folder = relative.split("/").slice(0, -1);
   for (const source of localImageSources(record.content)) {
     let decoded = source;
-    try { decoded = decodeURI(source); } catch { /* Malformed escapes: match the raw source path instead. */ }
-    const parts = [...(decoded.startsWith("/") ? [] : folder), ...decoded.split(/[?#]/)[0].split("/")].reduce<string[]>((path, part) => part === ".." ? path.slice(0, -1) : part && part !== "." ? [...path, part] : path, []);
-    const name = parts.at(-1), candidates = [...imageUrls.keys()].filter(path => path.split("/").pop() === name);
-    const url = imageUrls.get(parts.join("/")) ?? (candidates.length === 1 ? imageUrls.get(candidates[0]) : undefined);
+    try { decoded = decodeURI(source); } catch { /* Malformed escapes: the raw source is the only key. */ }
+    const url = imageUrls.get(findPicture(source, folder, [...imageUrls.keys()]) ?? "");
     if (url) for (const key of new Set([source, encodeURI(decoded)])) bundledImageUrls.set(`omarkie-asset://local/${encodeURIComponent(record.id)}/${encodeURIComponent(key)}`, url);
   }
 }
@@ -108,9 +110,11 @@ const browser: Host = {
     session.documents = await Promise.all(session.documents.map(async record => {
       const relative = companionPath(record);
       if (!relative) return record;
-      const row = folder && record.path!.startsWith(folder.folder + "/") ? await companion.note(relative).catch(() => undefined) : undefined;
+      const row = folder && record.path!.startsWith(folder.folder + "/") ? await companion.text(relative).catch(() => undefined) : undefined;
       if (!row) return { ...record, path: null, diskHash: null, savedContent: "" };
-      return record.content === record.savedContent ? { ...record, content: row.text, savedContent: row.text } : { ...record, savedContent: row.text };
+      return record.content === record.savedContent ? { ...record, content: row.text, savedContent: row.text, conflict: false }
+        // Another tab or a new import changed the note under this draft: the reader chooses which one stays.
+        : { ...record, savedContent: row.text, conflict: record.conflict || record.savedContent !== row.text };
     }));
     for (const record of session.documents) {
       browserRecords.set(record.id, record);
@@ -169,7 +173,7 @@ const browser: Host = {
     if (!query || query.length > 1000) return { matches: [], truncated: false, skipped: 0 };
     const vault = await companion.status();
     if (!vault) return { matches: [], truncated: false, skipped: 0 };
-    const notes = await companion.notes(), worker = new Worker(new URL("./companionSearch.worker.ts", import.meta.url), { type: "module" });
+    const notes = (await companion.texts()).map(row => ({ path: row.path, text: companion.boardFile.test(row.path) ? boardWords(row.text) : row.text })), worker = new Worker(new URL("./companionSearch.worker.ts", import.meta.url), { type: "module" });
     try {
       const reply = await new Promise<Partial<SearchResult> & { error?: string; timedOut?: boolean }>(resolve => {
         const timer = setTimeout(() => resolve({ matches: [], truncated: true, timedOut: true }), 5000);
@@ -186,38 +190,62 @@ const browser: Host = {
   },
   async adoptFolder() { return null; },
   async openToken(token) {
-    const [vault, row] = await Promise.all([companion.status(), companion.note(token)]);
+    const [vault, row] = await Promise.all([companion.status(), companion.text(token)]);
     if (!vault || !row) throw new Error(t("目录已更新，请刷新后重试。"));
     const path = `/${vault.name}/${token}`, existing = [...browserRecords.values()].find(record => record.path === path);
-    if (existing) return existing;
-    const record = { ...draft(token.split("/").pop()!, row.text), path };
+    if (existing && !closedRecords.delete(existing.id)) return existing;
+    const record = { ...draft(token.split("/").pop()!, row.text), path, ...(existing ? { id: existing.id } : {}) };
     browserRecords.set(record.id, record);
     await registerCompanionImages(record);
     return record;
   },
-  async reopen(id) { const record = browserRecords.get(id); if (!record) throw new Error(t("文档已不可用。")); return record; },
+  async reopen(id) { if (!browserRecords.has(id)) throw new Error(t("文档已不可用。")); closedRecords.delete(id); return browser.reload(id); },
   chooseImage: (id) => new Promise(resolve => {
     const input = document.createElement("input"); input.type = "file"; input.accept = "image/png,image/jpeg,image/gif,image/webp";
     input.onchange = async () => { const file = input.files?.[0]; resolve(file ? { path: await browser.importImage(id, new Uint8Array(await file.arrayBuffer()), file.name), alt: file.name } : null); };
     input.addEventListener("cancel", () => resolve(null)); input.click();
   }),
-  async save(id, text) {
+  async save(id, text, saveAs, force) {
     const record = browserRecords.get(id)!, relative = companionPath(record);
-    if (relative) await companion.saveNote(relative, text);
+    let { path, name } = record;
+    if (relative && saveAs) {
+      const stem = relative.replace(companion.noteFile, ""), extension = relative.slice(stem.length);
+      const copy = await companion.createText(Array.from({ length: 200 }, (_, index) => `${stem} ${index + 2}${extension}`), text);
+      if (!copy) throw new Error(t("Choose another name."));
+      path = record.path!.slice(0, -relative.length) + copy; name = copy.split("/").pop()!;
+    } else if (relative) await companion.saveText(relative, text, force ? undefined : record.savedContent);
     else download(record.name, text);
-    const next = { ...record, content: text, savedContent: text };
+    const next = { ...record, path, name, content: text, savedContent: text, conflict: false };
     browserRecords.set(id, next);
     return next;
   },
   async persist(session: SessionSnapshot) {
+    if (session.closedId) closedRecords.add(session.closedId);
     localStorage.setItem(key, JSON.stringify(session));
   },
   async check() {
     return null;
   },
   async reload(id) {
-    return browserRecords.get(id)!;
+    const record = browserRecords.get(id)!, relative = companionPath(record), row = relative ? await companion.text(relative) : undefined;
+    if (!row) return record;
+    const next = { ...record, content: row.text, savedContent: row.text, conflict: false };
+    browserRecords.set(id, next);
+    return next;
   },
+  canvas: companionCanvas,
+  // Same reply and limits as the desktop: notes and Bases, an unreadable one skipped.
+  async readNotes(relatives) {
+    const found: { relative: string; content: string }[] = [];
+    let total = 0;
+    for (const relative of relatives) {
+      const row = companion.boardFile.test(relative) ? undefined : await companion.text(relative);
+      if (!row || row.text.length > 8 * 1024 * 1024 || (total += row.text.length) > 16 * 1024 * 1024) continue;
+      found.push({ relative, content: row.text });
+    }
+    return found;
+  },
+  saveBase: (relative, text, base) => companion.saveText(relative, text, base),
   async acceptDisk(id) {
     return browserRecords.get(id)!;
   },
@@ -267,7 +295,7 @@ export const host: Host = window.desktop
         if ((name === "exportGlass" || name === "importGlass" || name === "sharedGlass" || name === "sharedGlassState") && !window.desktop![name]) return undefined;
         if ((name === "checkGrammar" || name === "glass" || name === "onGlassStorage" || name === "sync") && !window.desktop![name]) return undefined;
         if (name === "courseRecall" && !window.desktop?.courseRecall) return undefined;
-        if ((name === "bibliography" || name === "tutorBridge" || name === "learningSearch" || name === "peek" || name === "resolveConflict" || name === "canvas" || name === "canvasDrop") && !window.desktop?.[name]) return undefined;
+        if ((name === "bibliography" || name === "tutorBridge" || name === "learningSearch" || name === "peek" || name === "resolveConflict" || name === "canvas" || name === "canvasDrop" || name === "saveBase") && !window.desktop?.[name]) return undefined;
         if ((name === "foldGet" || name === "foldRun" || name === "foldCancel" || name === "foldAsk" || name === "foldVerify" || name === "onFoldProgress") && !window.desktop?.[name]) return undefined;
         if ((name === "readPdf" || name === "openPdfExternal") && !window.desktop?.[name]) return undefined;
         if (name === "onCommand" || name === "onFileOperation" || name === "onTutor" || name === "onGlassStorage" || name === "onFoldProgress" || name === "closeWindow")

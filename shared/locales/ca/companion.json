@@ -1,0 +1,15 @@
+{
+  "Base source": "Text de la Base",
+  "Bases": "Bases",
+  "Choose another name.": "Tria un altre nom.",
+  "Edit source": "Edita el text",
+  "Export again": "Exporta una altra vegada",
+  "Export puts changed and new files in a zip. Unzip it into the desktop vault: each arrives as a copy beside its original, so nothing is overwritten. Omarkie offers to compare each note.": "Exportar posa en un zip els fitxers canviats i nous. Descomprimeix-lo a la caixa forta de l'escriptori: cadascun arriba com a còpia al costat de l'original, així que no se sobreescriu res. Omarkie t'ofereix comparar cada nota.",
+  "Exported to {{name}}. Files: {{files}}.": "Exportat a {{name}}. Fitxers: {{files}}.",
+  "Import finished: notes {{notes}}, boards {{boards}}, Bases {{bases}}, pictures {{images}}, other files skipped {{skipped}}.": "Importació acabada: notes {{notes}}, taulers {{boards}}, Bases {{bases}}, imatges {{images}}, altres fitxers omesos {{skipped}}.",
+  "No notes, boards or Bases found to import.": "No s'han trobat notes, taulers ni Bases per importar.",
+  "Some changes are not exported yet. Importing replaces them.": "Hi ha canvis sense exportar. Importar els substitueix.",
+  "This file changed in another tab. Your edits are kept.": "Aquest fitxer ha canviat en una altra pestanya. Els teus canvis es conserven.",
+  "This needs the desktop app.": "Això necessita l'aplicació d'escriptori.",
+  "This text is not a valid Base.": "Aquest text no és una Base vàlida."
+}
