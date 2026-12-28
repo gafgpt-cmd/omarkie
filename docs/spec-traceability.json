@@ -6,7 +6,7 @@
       "id": "fold-design",
       "path": "docs/specs/fold-design.md",
       "origin": "planning/fold/fold-design.md",
-      "sha256": "444ff90146e6758b6eddeef60793343ef410120084d35879b367e72030a3e79f"
+      "sha256": "7118d1c99d570b1ed6d920d25ae75f7acc3d56d6b277f35d4be4ab85d9c2ce7c"
     },
     {
       "id": "glass-fold-magic",
@@ -4441,7 +4441,7 @@
       "gaps": []
     },
     {
-      "id": "fold-design-9472135f6f86d8a6",
+      "id": "fold-design-ea5fd410e99433e7",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
@@ -4449,8 +4449,8 @@
         250
       ],
       "kind": "table-row",
-      "text": "| negation | no, nunca, sin, salvo, excepto, not, never, without, contraindicad* | polarity in line = polarity in evidence | retry once with the missing token named; else line = Brief words + ⚠ |",
-      "sourceText": "| negation | no, nunca, sin, salvo, excepto, not, never, without, contraindicad* | polarity in line = polarity in evidence | retry once with the missing token named; else line = Brief words + ⚠ |",
+      "text": "| negation | no, nunca, sin, salvo, excepto, not, never, without, contraindicad* | polarity in line = polarity in evidence | retry once naming the words to put back apart from the words to take out; else line = Brief words + ⚠ |",
+      "sourceText": "| negation | no, nunca, sin, salvo, excepto, not, never, without, contraindicad* | polarity in line = polarity in evidence | retry once naming the words to put back apart from the words to take out; else line = Brief words + ⚠ |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -4483,6 +4483,12 @@
           "case": "payload loss: a dropped negation retries once naming it, then shows the author's words (fixtures 3, 7, 10, 14)",
           "evidence": "ASSERT-69ebe1ed93d5303c",
           "scope": "Missing negations retry once and restore the author fallback."
+        },
+        {
+          "file": "tests/fold-ladder.test.mjs",
+          "case": "payload loss: the retry names the words to put back apart from the words to take out",
+          "evidence": "ASSERT-6bdad38096c429a2",
+          "scope": "The retry lists missing words apart from added ones, and a corrected line is kept."
         },
         {
           "file": "tests/fold-ladder.test.mjs",
@@ -6343,7 +6349,7 @@
       "gaps": []
     },
     {
-      "id": "fold-design-7f425b043fa314a3",
+      "id": "fold-design-c5f230580199992f",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.2 Schema `omarkie/fold-estudio` v1",
       "lines": [
@@ -6351,8 +6357,8 @@
         318
       ],
       "kind": "prose",
-      "text": "chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps).",
-      "sourceText": "chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps).",
+      "text": "chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps; prohibitions have no cap).",
+      "sourceText": "chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps; prohibitions have no cap).",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -6366,7 +6372,7 @@
           "file": "tests/fold-estudio.test.mjs",
           "case": "Estudio merge: duplicates fold together, order never matters, caps keep the starred, the one-liner is the most starred",
           "evidence": "ASSERT-324024285ee73cc9",
-          "scope": "Deterministic source-order merge, duplicate collapse and star selection on synthetic inputs."
+          "scope": "Deterministic source-order merge, duplicate collapse, star selection and no count on prohibitions, on synthetic inputs."
         }
       ],
       "gaps": [
@@ -31176,7 +31182,7 @@
     },
     {
       "id": "GAP-fold-design-39c28c3e468ed279",
-      "requirement": "fold-design-7f425b043fa314a3",
+      "requirement": "fold-design-c5f230580199992f",
       "kind": "assertion-trace",
       "reason": "Schema/merge examples are traced; additionalProperties:false, exact Dice threshold, every chunk order/cap boundary and absence of an extra merge route call are not all asserted by the linked cases.",
       "resolution": "Close the stated residual against the full quoted 5.2 Schema `omarkie/fold-estudio` v1 contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -35686,6 +35692,15 @@
         "assert.equal(entry.checks.negation, \"fail\")",
         "assert.ok(result.warnings >= 1)",
         "assert.ok(cases >= 8, `negation cases found: ${cases}`)"
+      ]
+    },
+    {
+      "id": "ASSERT-6bdad38096c429a2",
+      "file": "tests/fold-ladder.test.mjs",
+      "case": "payload loss: the retry names the words to put back apart from the words to take out",
+      "assertions": [
+        "assert.deepEqual(asked, [null, { [unit.elementId]: { lost: [\"before\"], added: [\"after\"] } }])",
+        "assert.deepEqual([written[0].key.by, written[0].key.text], [\"model\", source])"
       ]
     },
     {
