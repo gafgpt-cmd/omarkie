@@ -218,7 +218,7 @@ export interface Host {
   studyPlanGet?(request: { vault: string; notes: string[] }): Promise<StudyPlanPicks>;
   studyPlanRun?(request: { id: string; vault: string; program: string; notes: string[]; hashes: string[] }): Promise<StudyPlanResult>;
   studyPlanLocal?(request: { vault: string; notes: string[] }): Promise<StudyPlanResult>;
-  studyPlanCancel?(): Promise<{ cancelled: boolean }>;
+  studyPlanCancel?(request: { id: string }): Promise<{ cancelled: boolean }>;
   onStudyPlanProgress?(callback: (event: StudyPlanProgress) => void): () => void;
   plugins(): Promise<{ id: string; name: string; url: string }[]>;
   installPlugin(folder?: boolean): Promise<{ id: string; name: string; url: string } | null>;

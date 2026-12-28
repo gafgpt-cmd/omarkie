@@ -113,7 +113,7 @@ contextBridge.exposeInMainWorld("desktop", {
   studyPlanGet: request => ipcRenderer.invoke("study-plan:get", request),
   studyPlanRun: request => ipcRenderer.invoke("study-plan:run", request),
   studyPlanLocal: request => ipcRenderer.invoke("study-plan:local", request),
-  studyPlanCancel: () => ipcRenderer.invoke("study-plan:cancel"),
+  studyPlanCancel: request => ipcRenderer.invoke("study-plan:cancel", request),
   onStudyPlanProgress: callback => {
     const listener = (_, event) => callback(event);
     ipcRenderer.on("study-plan:progress", listener);

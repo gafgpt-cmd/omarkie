@@ -1,7 +1,7 @@
 .ai-plan { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-wrap: anywhere; }
 .ai-plan-body { flex: 1 1 auto; min-height: 0; padding: 14px 16px; overflow: auto; }
 .ai-plan > footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px; border-block-start: 1px solid var(--border); }
-.ai-plan > footer p { flex-basis: 100%; margin: 0; }
+.ai-plan > footer p { flex-basis: 100%; box-sizing: border-box; margin: 0; }
 /* Out of the row while empty, but still there for a screen reader to hear the next words. */
 .ai-plan > footer p:empty { position: absolute; }
 .ai-plan :is(h3, h4) { margin: 0 0 8px; font-size: 15px; }

@@ -8,7 +8,7 @@ const fs = require("node:fs"), path = require("node:path");
 const bin = ${JSON.stringify(bin)}, name = ${JSON.stringify(name)}, args = process.argv.slice(2);
 const mode = fs.readFileSync(path.join(bin, "mode"), "utf8");
 const files = fs.readdirSync(".", { recursive: true });
-const log = stdin => fs.appendFileSync(path.join(bin, "log.jsonl"), JSON.stringify({ name, args, stdin, env: process.env, files }) + "\\n");
+const log = stdin => fs.appendFileSync(path.join(bin, "log.jsonl"), JSON.stringify({ name, args, stdin, env: process.env, files, folder: process.cwd(), pid: process.pid }) + "\\n");
 const stop = (code, out, err) => { process.stdout.write(out || ""); process.stderr.write(err || ""); process.exitCode = code; };
 if (args[1] === "status") {
   log("");

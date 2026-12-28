@@ -444,9 +444,9 @@ function closeGlassRuntime() { return trackGlass(closeGlassRuntimeNow()); }
 async function closeGlassRuntimeNow() {
   if (glassRetry) { clearTimeout(glassRetry); glassRetry = null; }
   glassRetries = 0;
-  const current = glassRuntime, fold = foldRuntime;
-  foldRuntime = null;
-  await quitWait("Fold", fold?.then(host => host.close()))?.catch(() => {});
+  const current = glassRuntime, readers = { Fold: foldRuntime, "Study plan": studyPlanRuntime };
+  foldRuntime = studyPlanRuntime = null;
+  await Promise.all(Object.entries(readers).map(([name, reader]) => quitWait(name, reader?.then(host => host.close()))?.catch(() => {})));
   glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, priority: null, started: Promise.resolve() };
   current.driveEngine?.close();
   await quitWait("Glass start", current.started)?.catch(() => {});

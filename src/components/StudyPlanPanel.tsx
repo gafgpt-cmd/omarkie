@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, NotebookTabs, X } from "lucide-react";
 import { courseNotes } from "../../shared/fold-course.mjs";
-import { decide, type PlanAction, type PlanItem, type StudyPlan } from "../../shared/study-plan.mjs";
+import { decide, quoteWords, type PlanAction, type PlanItem, type StudyPlan } from "../../shared/study-plan.mjs";
 import { host } from "../host";
 import { t } from "../i18n";
 import type { FileEntry, StudyPlanPicks, StudyPlanProgress, StudyPlanResult } from "../types";
@@ -32,7 +32,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
   const [step, setStep] = useState<Step>({ at: "pick" }), [states, setStates] = useState<Record<string, NoteState>>({}), [linking, setLinking] = useState(false);
   const [rejected, setRejected] = useState<ReadonlySet<PlanItem>>(new Set()), [saving, setSaving] = useState(false), [error, setError] = useState("");
   const [said, setSaid] = useState<{ words: string; items: readonly PlanItem[] }>();
-  const run = useRef<string | null>(null), root = useRef<HTMLDivElement>(null);
+  const run = useRef<string | null>(null), root = useRef<HTMLDivElement>(null), pressed = useRef("");
 
   const directories = useMemo(() => files.filter(file => file.isDirectory === "true").map(relativeOf), [files]);
   const shownFolder = directories.includes(folder) ? folder : "";
@@ -61,12 +61,14 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
     setStates(before => ({ ...before, [event.note]: event.state === "reading" ? { state: "reading", part: event.part, parts: event.parts } : { ...waiting, state: event.state } }));
   }), []);
   // Closing the panel stops the program: its answer would have nowhere to go.
-  useEffect(() => () => { if (run.current) void host.studyPlanCancel?.(); }, []);
+  useEffect(() => () => { if (run.current) void host.studyPlanCancel?.({ id: run.current }); }, []);
   // The pressed button leaves with its choice: the next one takes its place, so the keyboard and Undo go on from here.
   useEffect(() => {
     // The board takes a lost focus too, so it may already hold it.
     if (step.at !== "review" || saving || document.activeElement && !document.activeElement.contains(root.current)) return;
-    root.current?.querySelector<HTMLElement>(".ai-plan-choice button, footer button")?.focus();
+    const items = [...root.current?.querySelectorAll<HTMLElement>("[data-plan-item]") ?? []], at = Math.max(0, items.findIndex(item => item.dataset.planItem === pressed.current));
+    const next = [...items.slice(at), ...items.slice(0, at)].flatMap(item => item.querySelector<HTMLElement>(".ai-plan-choice button") ?? [])[0];
+    (next ?? root.current?.querySelector<HTMLElement>("footer button"))?.focus();
   }, [accepted, rejected, saving, step.at]);
   useEffect(() => { root.current?.querySelector<HTMLElement>("[data-plan-step]")?.focus({ preventScroll: true }); }, [step.at]);
 
@@ -102,6 +104,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
     if (saving) return;
     const before = decisions(plan), next = decide(plan, before, action);
     setError("");
+    pressed.current = "id" in action ? action.id : "";
     if (!next.save.length) {
       const out = piecesOf(plan).filter(item => next.decided[item.id] === "rejected");
       setRejected(new Set([...rejected, ...out]));
@@ -136,7 +139,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
       })}
       {picked.length > 1 && <p className="ai-plan-mute" role="status">{linking ? t("Now one last request orders and links them, from titles and quotes only.") : t("Then one last request orders and links them, from titles and quotes only.")}</p>}
     </div>
-    <footer><button type="button" onClick={() => void host.studyPlanCancel!()}>{t("Cancel")}</button></footer>
+    <footer><button type="button" onClick={() => { if (run.current) void host.studyPlanCancel!({ id: run.current }); }}>{t("Cancel")}</button></footer>
   </div>;
 
   if (step.at === "review") {
@@ -152,28 +155,29 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
     return <div className="ai-plan" ref={root}>
       <div className="ai-plan-body">
         {head(t("3. Accept or reject"), left ? t("{{count}} left", { count: left }) : t("all decided"))}
-        {alert}
         {unread.length > 0 && <p className="ai-plan-mute">{t("No usable answer came back for: {{notes}}", { notes: unread.map(nameOf).join(", ") })}</p>}
         {dropped > 0 && <p className="ai-plan-mute">{t("{{count}} links or cards left out: they did not hold up against the notes.", { count: dropped })}</p>}
         <h4>{t("Reading order")}</h4>
         <ul>{item("order", t("Reading order"), <>
-          <ol>{plan.order.notes.map(({ note, quote }) => <li key={note}>{nameOf(note)}{quote && <q dir="auto">{quote}</q>}</li>)}</ol>
+          <ol>{plan.order.notes.map(({ note, quote }) => <li key={note}>{nameOf(note)}{quote && <q dir="auto">{quoteWords(quote)}</q>}</li>)}</ol>
           {!ai && <p className="ai-plan-mute">{t("The folder's own order.")}</p>}
         </>)}</ul>
         <h4>{t("Links between notes")} {ai && <span>{plan.links.length}</span>}</h4>
         {plan.links.length > 0 ? <ul>{plan.links.map(link => item(link.id, link.why, <>
           <p><b>{nameOf(link.from.note)}</b> → <b>{nameOf(link.to.note)}</b></p>
           <p dir="auto">{link.why}</p>
-          <q dir="auto">{link.from.quote}</q><q dir="auto">{link.to.quote}</q>
+          <q dir="auto">{quoteWords(link.from.quote)}</q><q dir="auto">{quoteWords(link.to.quote)}</q>
         </>))}</ul> : <p className="ai-plan-mute">{ai ? t("Links need two notes that touch the same idea.") : t("Links between notes need AI. You can draw your own.")}</p>}
         <h4>{t("Draft cards")} <span>{plan.cards.length}</span></h4>
         {plan.cards.length > 0 ? <ul>{plan.cards.map(card => item(card.id, card.fields.question, <>
           <p dir="auto"><b>{card.fields.question}</b></p>
           <CardAnswer className="ai-plan-answer" text={card.fields.answer} />
-          <p className="ai-plan-source">{nameOf(card.note)}: <q dir="auto">{card.quote}</q></p>
+          <p className="ai-plan-source">{nameOf(card.note)}: <q dir="auto">{quoteWords(card.quote)}</q></p>
         </>))}</ul> : <p className="ai-plan-mute">{t("No card in these notes held up against their text.")}</p>}
       </div>
       <footer>
+        {/* Down here, since the piece that failed may be far down the list. */}
+        {alert}
         {/* An Undo takes the piece out again, and what was said of it with it. */}
         <p role="status">{said?.items.every(item => decided[item.id]) && said.words}</p>
         {left ? <>

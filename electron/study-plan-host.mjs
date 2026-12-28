@@ -81,6 +81,7 @@ export class StudyPlanHost {
   constructor({ glass, send, appData, online = () => true, env = process.env, platform = process.platform, limitMs = requestLimitMs }) {
     Object.assign(this, { glass, send, appData, online, env, platform, limitMs });
     this.running = null;
+    this.settled = this.stopped = null;
     // Answers of a run that stopped halfway, so sending again does not spend the plan twice on the same text.
     this.answers = { root: null, byText: new Map() };
   }
@@ -131,15 +132,25 @@ export class StudyPlanHost {
     return { plan: localPlan(notes, { labels: { placeholder: "[…]" } }), unread: [], dropped: 0 };
   }
 
-  cancel() {
+  cancel(request) {
+    // A run still waiting for its folder to open is not here yet: its id stops it on arrival.
+    this.stopped = request?.id ?? null;
     this.running?.abort();
     return { cancelled: this.running !== null };
+  }
+
+  /** Stops the program, and waits until its temporary folder is gone. */
+  async close() {
+    this.cancel();
+    await this.settled;
   }
 
   /** `run {vault, program, notes, hashes}`: sends the picked notes. `hashes` are the ones the panel counted. */
   async run(request) {
     if (this.running) throw fail(t("A study plan is already being made."), "PLAN_BUSY");
-    const controller = this.running = new AbortController();
+    const controller = this.running = new AbortController(), { promise, resolve } = Promise.withResolvers();
+    this.settled = promise;
+    if (request?.id && request.id === this.stopped) controller.abort();
     let folder = null;
     try {
       const glass = this.#vault(request?.vault), names = this.#picked(request);
@@ -216,6 +227,7 @@ export class StudyPlanHost {
     } finally {
       this.running = null;
       if (folder) await rm(folder, { recursive: true, force: true }).catch(() => { /* an empty temporary folder the system clears later */ });
+      resolve();
     }
   }
 

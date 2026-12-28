@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { getViewportForBounds, useReactFlow } from "@xyflow/react";
 import { X } from "lucide-react";
 import type { JsonCanvas } from "../../shared/json-canvas.mjs";
-import type { PlanItem } from "../../shared/study-plan.mjs";
+import { quoteWords, type PlanItem } from "../../shared/study-plan.mjs";
 import type { FoldStudyCard } from "../components/fold/estudio-study";
 import { glassCall } from "../components/SrsPanel";
 import { host } from "../host";
@@ -22,7 +22,7 @@ interface Accept { id: string; items: readonly PlanItem[]; queued: Queued[]; app
 
 // Narrower than this beside the panel, a board in pixels shows no card worth moving to.
 const leastView = 240;
-const lost = (note: string, quote: string) => new Error(t("“{{quote}}” is no longer in {{note}}. Reject it, or plan again.", { quote, note }));
+const lost = (note: string, quote: string) => new Error(t("“{{quote}}” is no longer in {{note}}. Reject it, or plan again.", { quote: quoteWords(quote), note }));
 
 /**
  * The AI study plan beside the board. One accept is one step of the board's own Undo: the step carries the accept's id, and

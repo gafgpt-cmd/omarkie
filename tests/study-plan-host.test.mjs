@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -141,6 +142,27 @@ test("Cancel stops the program and sends nothing more", posix, async () => {
   await assert.rejects(host.run(await request()), { code: "PLAN_CANCELLED" });
   assert.ok((await texts()).length <= 1);
   assert.deepEqual(host.cancel(), { cancelled: false });
+});
+
+// The app opens the folder before it hands the run over, so the panel's Cancel can be answered first.
+test("Cancel pressed before the run has started still sends nothing", posix, async () => {
+  const { host, request, calls } = await setup(), ready = await request();
+  host.cancel({ id: ready.id });
+  await assert.rejects(host.run(ready), { code: "PLAN_CANCELLED" });
+  assert.deepEqual(await calls(), []);
+  assert.deepEqual((await host.run({ ...ready, id: "two" })).unread, [], "the next Send runs");
+});
+
+test("closing the folder or the app stops the program and leaves no temporary folder", posix, async () => {
+  const { host, request, texts } = await setup({ mode: "hang" });
+  const run = assert.rejects(host.run(await request()), { code: "PLAN_CANCELLED" }), until = async done => { while (!await done()) await new Promise(resolve => setTimeout(resolve, 20)); };
+  await until(async () => (await texts()).length);
+  const [{ folder, pid }] = await texts();
+  assert.ok(existsSync(folder));
+  await host.close();
+  assert.ok(!existsSync(folder));
+  await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } });
+  await run;
 });
 
 test("a folder marked never online halfway sends no further note", posix, async () => {

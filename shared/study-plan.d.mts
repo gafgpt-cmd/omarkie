@@ -23,6 +23,8 @@ export declare function noteSize(markdown: string): { characters: number; reques
 export declare function noteTitle(note: string, text: string): string;
 export declare function replyObject(reply: string): Record<string, unknown> | null;
 export declare function readNoteReply(markdown: string, sent: string, reply: string): (Pick<ReadNote, "quotes" | "cards"> & { dropped: number }) | null;
+/** A quote as the reader sees it, without the marks of the list, table or emphasis it stands in. */
+export declare function quoteWords(quote: string): string;
 /** The line that holds the quote word for word now, nearest to its anchor; null when the note no longer says it. */
 export declare function quotedLine(markdown: string, quote: string, anchor: PlanAnchor): number | null;
 export declare function linkRequest(notes: readonly ReadNote[], limit?: number): { text: string; ids: QuoteIds };

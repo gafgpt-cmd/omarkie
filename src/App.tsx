@@ -464,7 +464,6 @@ export default function App() {
   const active = session.active;
   const [compare, setCompare] = useState<"disk" | "copy" | null>(null);
   const activePath = active?.path;
-  // Conflict copies exist only where the folder scan saw them; hosts without conflict tools skip the banners.
   // The study plan reads notes from disk, so open edits of a picked note go there first.
   const savePicked = useCallback(async (notes: string[]) => {
     const { documents, folder, save } = embedSession.current;
@@ -474,6 +473,7 @@ export default function App() {
       if (!await save(false, record.id)) throw new Error(t("{{note}} has edits that could not be saved. Save it, then plan again.", { note }));
     }
   }, []);
+  // Conflict copies exist only where the folder scan saw them; hosts without conflict tools skip the banners.
   const folderNotes = useMemo(() => session.files.filter(entry => entry.isDirectory !== "true" && /\.(md|markdown|mdown)$/i.test(entry.name)).map(entry => entry.relative.replaceAll("\\", "/")), [session.files]);
   const conflictCopies = useMemo(() => activePath && host.resolveConflict ? copiesOf(activePath, session.files) : [], [activePath, session.files]);
   // Versions set aside by the conflict the user just settled are still listed in Compare, but raise no banner.

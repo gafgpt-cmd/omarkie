@@ -164,6 +164,18 @@ try {
   await expect(panel).toContainText(t("The folder's own order."));
   assert.equal((await programs.calls()).length, before);
   await shot("panel-local");
+  // A card whose words left the note since is refused where the reader is looking, far down the list.
+  const changed = path.join(folder, "course", "fasting.md"), words = await readFile(changed, "utf8");
+  await writeFile(changed, "# Fasting\n", "utf8");
+  const last = panel.getByRole("button", { name: /^Accept: / }).last();
+  await last.click();
+  await expect(panel.getByRole("alert")).toContainText(/is no longer in/);
+  await expect(panel.getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  assert.deepEqual([await board(), await due()], [kept, ["course/fasting.md", "course/metformin.md"]], "a refused card leaves nothing");
+  await shot("panel-refused");
+  await writeFile(changed, words, "utf8");
   await button(t("Reject the rest")).click();
   await expect(panel).toContainText(t("The rest is rejected and leaves nothing behind."));
   assert.deepEqual([await board(), await due()], [kept, ["course/fasting.md", "course/metformin.md"]], "a rejected plan leaves nothing");

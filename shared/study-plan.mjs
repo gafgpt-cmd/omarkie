@@ -118,6 +118,9 @@ const sourceOf = markdown => ({ lines: String(markdown).replace(/\r\n?/g, "\n").
   blocks: new Map(parseBlocks(markdown).blocks.map(block => [block.line, block])) });
 const holds = (line, quote) => line.includes(quote) || plain(line).includes(quote);
 
+/** A quote as the reader sees it: its words, without the marks of the list, table or emphasis they stand in. */
+export const quoteWords = quote => plain(quote.trim().replace(/^[-*+]\s+/, "").replace(/^\|\s*|\s*\|$/g, "")).replace(/\s*\|\s*/g, "\u2003");
+
 /** The line of a note that holds a quote word for word now, the nearest one to where it was read. Null when none does. */
 export function quotedLine(markdown, quote, anchor) {
   const was = anchor.landmarks[0]?.line ?? 1, lines = String(markdown).replace(/\r\n?/g, "\n").split("\n");
