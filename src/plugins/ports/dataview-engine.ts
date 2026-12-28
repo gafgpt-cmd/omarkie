@@ -1,6 +1,6 @@
 // Dataview evaluator and query engine, ported from blacksmithgu/obsidian-dataview (MIT)
 // src/expression/{context,binaryop,functions}.ts, src/query/engine.ts, src/data-index/resolver.ts
-// and the frontmatter typing of src/data-import/markdown-file.ts. Provenance: third-party/obsidian-ports/NOTICE.
+// and the frontmatter typing of src/data-import/markdown-file.ts; dataview-notes.ts reads note bodies. Provenance: third-party/obsidian-ports/NOTICE.
 // Pages come from an in-memory snapshot of the open folder; nothing here reads files, the network or the DOM.
 import { t } from "../../i18n.ts";
 import { referenceIndex } from "../../../shared/references.mjs";
@@ -8,6 +8,7 @@ import { properties } from "../../../shared/frontmatter.mjs";
 import type { PortSnapshot } from "./capabilities.ts";
 import type { VaultSnapshot } from "../../types.ts";
 import { compareValue, Duration, DvDate, isTruthy, Link, typeOf, valueText, type Callable, type Literal, type LiteralType } from "./dataview-values.ts";
+import { addField, fieldValues, listItem, readNote, type FieldGroups } from "./dataview-notes.ts";
 import { parseDate, parseDatePlus, parseDuration, parseEmbedLink, QueryError, type BinaryOp, type Field, type Query, type Source } from "./dataview-query.ts";
 
 type Data = Record<string, Literal>;
@@ -18,22 +19,19 @@ export interface DataviewIndex {
   /** Resolve a link target written in `origin` to a page path. */
   resolve(origin: string, target: string): string | null;
 }
-export type QueryOutput = ({ type: "table"; names: string[]; rows: Literal[][] } | { type: "list"; items: { id?: Literal; value: Literal }[] }) & { warnings: string[]; scanned: number };
+/** A task to list, or a GROUP BY group holding tasks or further groups. */
+export type TaskEntry = { task: Data } | { key: Literal; entries: TaskEntry[] };
+export type QueryOutput = ({ type: "task"; entries: TaskEntry[]; total: number } | { type: "table"; names: string[]; rows: Literal[][] } | { type: "list"; items: { id?: Literal; value: Literal }[] }) & { warnings: string[]; scanned: number };
 
 /** Aborts the whole query rather than one row: budget exhaustion and source errors. */
 class QueryAbort extends QueryError {}
 
 const STEP_LIMIT = 2_000_000, DEPTH_LIMIT = 256, TEXT_LIMIT = 1_000_000;
 const MARKDOWN = /\.(md|markdown|mdown)$/i;
-const UNAVAILABLE_FILE_FIELDS: Record<string, true> = { ctime: true, cday: true, mtime: true, mday: true, starred: true, lists: true, tasks: true };
+const UNAVAILABLE_FILE_FIELDS: Record<string, true> = { ctime: true, cday: true, mtime: true, mday: true, starred: true };
 
 // ---------------------------------------------------------------------------------------------
-// Index: snapshot -> Dataview pages (file.* metadata plus typed frontmatter).
-
-/** Canonical variable name, as Dataview's canonicalizeVarName: lower case, spaces to dashes, symbols dropped. */
-export function canonicalName(name: string) {
-  return name.replace(/\p{Extended_Pictographic}|[0-9\p{L}_-]+|\s|./gsu, part => /^\p{Extended_Pictographic}$/u.test(part) ? part : /^[0-9\p{L}_-]+$/u.test(part) ? part.toLocaleLowerCase() : /^\s$/.test(part) ? "-" : "");
-}
+// Index: snapshot -> Dataview pages (file.* metadata plus typed frontmatter and inline fields).
 
 /** Plain YAML value as a Dataview literal: dates, durations and links in strings are typed. */
 export function frontmatterValue(value: unknown): Literal {
@@ -71,7 +69,7 @@ function fileDay(name: string, fields: Data): Literal {
 }
 
 /** Shape used from shared/references.mjs referenceIndex(); vendor.d.ts declares it untyped. */
-interface ReferenceNote { relative: string; content: string; tags: string[]; headings: unknown[] }
+interface ReferenceNote { relative: string; content: string; tags: string[]; headings: { title: string; line: number }[] }
 interface References {
   notes: ReferenceNote[];
   edges: { source: ReferenceNote; ref: { target: string; image: boolean }; state: string; candidates: { relative: string }[] }[];
@@ -104,9 +102,9 @@ export function buildIndex(snapshot: PortSnapshot): DataviewIndex {
     notes.set(relative, note);
     let metadata: Record<string, unknown> = {};
     try { metadata = properties(note.content); } catch { /* Invalid YAML reads as no frontmatter, as in Dataview. */ }
-    const fields: Data = {};
-    for (const [key, value] of Object.entries(metadata)) fields[key] = frontmatterValue(value);
-    for (const [key, value] of Object.entries(fields)) { const name = canonicalName(key); if (name && !(name in fields)) fields[name] = value; }
+    const groups: FieldGroups = new Map();
+    for (const [key, value] of Object.entries(metadata)) addField(groups, key, frontmatterValue(value));
+    const lists = readNote(relative, note.content, note.headings, groups), fields = fieldValues(groups);
     const tagKeys = Object.keys(metadata).filter(key => /^tags?$/i.test(key));
     const explicit = [...new Set([...(note.tags as string[]).map(tag => "#" + tag), ...tagKeys.flatMap(key => splitList(metadata[key], /[,\s]+/)).map(tag => tag.startsWith("#") ? tag : "#" + tag)])];
     const expanded = [...new Set(explicit.flatMap(tag => tag.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"))))];
@@ -116,6 +114,7 @@ export function buildIndex(snapshot: PortSnapshot): DataviewIndex {
       path: relative, folder: relative.split("/").slice(0, -1).join("/"), name, link: new Link(relative), ext: relative.split(".").at(-1)!.toLowerCase(),
       size: new TextEncoder().encode(note.content).length, outlinks: entry?.links ?? [], inlinks: [...incoming.get(relative) ?? []].sort().map(source => new Link(source)),
       etags: explicit, tags: expanded, aliases, frontmatter: rawValue(metadata), day: fileDay(name, fields),
+      lists, tasks: lists.filter(item => item.task),
     };
     pages.set(relative, { relative, data: { ...fields, file }, outgoing: entry?.resolved ?? [], unresolved: entry?.unresolved ?? [] });
   }
@@ -164,6 +163,9 @@ export function formatDate(date: DvDate, format: string, locale: string): string
 // ---------------------------------------------------------------------------------------------
 // Evaluation context.
 
+/** Only what a note or query wrote: `file.constructor` is no field, and must not hand a query a native function. */
+const own = (data: Data, key: string): Literal => Object.hasOwn(data, key) ? data[key] ?? null : null;
+
 type Impl = (context: Context, ...args: Literal[]) => Literal;
 /** A typed variant: FunctionBuilder checks argument types before calling it, so parameters may be narrowed. */
 type Variant = (context: Context, ...args: never[]) => Literal;
@@ -190,7 +192,7 @@ export class Context {
   private evaluateField(field: Field, data: Data): Literal {
     switch (field.type) {
       case "literal": return field.value;
-      case "variable": return field.name in data ? data[field.name] : field.name in this.globals ? this.globals[field.name] : null;
+      case "variable": return Object.hasOwn(data, field.name) ? data[field.name] : Object.hasOwn(this.globals, field.name) ? this.globals[field.name] : null;
       case "negated": return !isTruthy(this.evaluate(field.child, data));
       case "binaryop": return binaryOp(field.op, this.evaluate(field.left, data), this.evaluate(field.right, data), this);
       case "list": return field.values.map(child => this.evaluate(child, data));
@@ -225,10 +227,10 @@ export class Context {
 
   indexValue(object: Literal, index: string | number): Literal {
     switch (typeOf(object)) {
-      case "object": return typeof index === "string" ? (object as Data)[index] ?? null : (() => { throw new QueryError(t("Objects are indexed with text, like a.b or a[\"b\"].")); })();
+      case "object": return typeof index === "string" ? own(object as Data, index) : (() => { throw new QueryError(t("Objects are indexed with text, like a.b or a[\"b\"].")); })();
       case "link": {
         if (typeof index !== "string") throw new QueryError(t("Links are indexed with text, like link.field."));
-        return this.page(object as Link)?.[index] ?? null;
+        return own(this.page(object as Link) ?? {}, index);
       }
       case "array": {
         const list = object as Literal[];
@@ -684,11 +686,29 @@ function unavailableFields(query: Query): string[] {
   return [...found];
 }
 
-/** Run a parsed TABLE or LIST query against the index, from the note at `origin`. */
+/** The tasks behind result rows, keeping GROUP BY nesting; rows a query turned into something else hold none. */
+function taskEntries(rows: Data[]): TaskEntry[] {
+  return rows.flatMap((row): TaskEntry[] => {
+    const task = listItem(row) ?? listItem(row.rows);
+    if (task) return [{ task }];
+    return Array.isArray(row.rows) ? [{ key: row.key, entries: taskEntries(row.rows as Data[]) }] : [];
+  });
+}
+const taskCount = (entries: TaskEntry[]): number => entries.reduce((count, entry) => count + ("task" in entry ? 1 : taskCount(entry.entries)), 0);
+
+/** Run a parsed TABLE, LIST or TASK query against the index, from the note at `origin`. */
 export function executeQuery(query: Query, index: DataviewIndex, origin: string, locale: string): QueryOutput {
   const context = new Context(index, origin, locale, { this: index.pages.get(origin)?.data ?? {} });
   const pages = [...sourcePaths(query.source, index, origin)].map(path => index.pages.get(path)!).filter(Boolean)
     .map(page => ({ id: page.data.file && (page.data.file as Data).link, data: page.data }) as Row);
+  const warnings = unavailableFields(query).map(name => t("{{name}} is not available in Omarkie and reads as empty.", { name }));
+  if (index.truncated) warnings.push(t("The folder is too large to index completely; results may be partial."));
+  if (query.header.type === "task") {
+    // A task sees its note's fields under its own, so `WHERE status = " "` reads the task and `WHERE project` the note.
+    const tasks = pages.flatMap(page => ((page.data.file as Data).tasks as Data[]).map(task => ({ id: task.link, data: { ...page.data, ...task } })));
+    const entries = taskEntries(executeCore(tasks, context, query).rows.map(row => row.data));
+    return { type: "task", entries, total: taskCount(entries), warnings, scanned: index.pages.size };
+  }
   const core = executeCore(pages, context, query);
   const fields = query.header.type === "table" ? query.header.fields : query.header.format ? [{ name: "target", field: query.header.format }] : [];
   const extracted: Row[] = [], errors: string[] = [];
@@ -697,8 +717,6 @@ export function executeQuery(query: Query, index: DataviewIndex, origin: string,
     catch (error) { rowError(error, errors); }
   }
   if (core.rows.length > 0 && errors.length >= core.rows.length) failAll(t("columns"), errors);
-  const warnings = unavailableFields(query).map(name => t("{{name}} is not available in Omarkie and reads as empty.", { name }));
-  if (index.truncated) warnings.push(t("The folder is too large to index completely; results may be partial."));
   if (query.header.type === "table") {
     const header = query.header;
     const names = [...header.showId ? [core.group ?? t("File")] : [], ...header.fields.map(field => field.name)];

@@ -19,10 +19,11 @@ dueDay.setHours(0, 0, 0, 0);
 dueDay.setDate(dueDay.getDate() + 9);
 const dueText = [dueDay.getFullYear(), String(dueDay.getMonth() + 1).padStart(2, "0"), String(dueDay.getDate()).padStart(2, "0")].join("-");
 const files = {
-  "dashboard.md": "# Dashboard\n\n```dataview\nTABLE status, due FROM \"projects\" WHERE status = \"active\" SORT due ASC\n```\n\n```dataview\nLIST FROM #archive\n```\n",
+  "dashboard.md": "# Dashboard\n\n```dataview\nTABLE status, due FROM \"projects\" WHERE status = \"active\" SORT due ASC\n```\n\n```dataview\nLIST FROM #archive\n```\n\n```dataview\nTASK WHERE !completed\n```\n\n```dataview\nTABLE dose WHERE dose > 10\n```\n",
   "projects/alpha.md": "---\nstatus: active\ndue: 2026-03-01\n---\n# Alpha\n\nSee [[beta]].\n",
   "projects/beta.md": "---\nstatus: done\ndue: 2026-02-01\ntags: [archive]\n---\n# Beta\n",
-  "projects/gamma.md": "---\nstatus: active\ndue: 2026-01-15\n---\n# Gamma\n\nGamma body.\n",
+  "projects/gamma.md": "---\nstatus: active\ndue: 2026-01-15\n---\n# Gamma\n\nGamma body, [dose:: 40] mg.\n",
+  "tasks.md": `# Tasks\n\n${"Filler paragraph.\n\n".repeat(80)}- [ ] Call the ward [owner:: Ana]\n  - [x] Find the number\n- [x] Already done\n`,
   "cards.md": `# Cells\n\nMitochondria::Powerhouse of the cell <!--SR:!${dueText},12,270-->\n\nWhat is ATP?\n?\nEnergy currency\n<!--SR:!someday,4,270-->\n\nThe ==nucleus== holds DNA.\n`,
 };
 await mkdir(path.join(vault, "projects"), { recursive: true });
@@ -74,7 +75,7 @@ try {
   await expect(table.getByRole("row")).toHaveCount(3);
   await expect(table.getByRole("row").nth(1)).toContainText("gamma");
   await expect(table.getByRole("row").nth(2)).toContainText("alpha");
-  await expect(results.first()).toContainText("Results: 2 · Notes: 5");
+  await expect(results.first()).toContainText("Results: 2 · Notes: 6");
   await expect(results.nth(1).getByRole("listitem")).toHaveText(["beta"]);
   assert.ok(requests.some(url => /\/dataview-[^/]+\.js$/.test(url)) && !requests.some(url => /\/spaced_repetition-[^/]+\.js$/.test(url)));
 
@@ -82,6 +83,20 @@ try {
   await table.getByRole("button", { name: "gamma", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(rich.getByRole("heading", { name: "Gamma" })).toBeVisible();
+  await open("dashboard.md");
+  await expect(results.first().getByRole("table")).toBeVisible();
+
+  // Inline fields and tasks: the task opens its note at its own line, far below the first screen, and results tick nothing.
+  await expect(results.nth(3).getByRole("table").getByRole("row").nth(1)).toContainText("gamma40");
+  const tasks = results.nth(2);
+  await expect(tasks.getByRole("button")).toHaveText(["Call the ward owner: Ana", "Find the number"]);
+  await expect(tasks.getByRole("img", { name: "Task not done", exact: true })).toHaveCount(1);
+  await expect(tasks.getByRole("img", { name: "Task done", exact: true })).toHaveCount(1);
+  await expect(tasks.getByRole("checkbox")).toHaveCount(0);
+  await expect(tasks.getByRole("button").first()).toHaveAttribute("title", "tasks.md, line 163");
+  await tasks.getByRole("button", { name: "Call the ward owner: Ana", exact: true }).click();
+  await expect(rich.getByRole("heading", { name: "Tasks", exact: true })).toBeAttached();
+  await expect(rich.getByText("Call the ward")).toBeInViewport();
   await open("dashboard.md");
   await expect(results.first().getByRole("table")).toBeVisible();
 
@@ -152,5 +167,5 @@ try {
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   await expect(page.locator(".toast", { hasText: /permission|not available|turned off/ })).toHaveCount(0);
-  console.log("PASS: Dataview tables and links, Spaced Repetition import/review, capability-scoped ports, unload on disable, notes untouched, chunks after paint");
+  console.log("PASS: Dataview tables, tasks, inline fields and links, Spaced Repetition import/review, capability-scoped ports, unload on disable, notes untouched, chunks after paint");
 } finally { await closeElectron(app); }

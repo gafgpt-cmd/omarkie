@@ -1,10 +1,11 @@
-// Dataview port: renders ```dataview fences (TABLE and LIST over frontmatter) as read-only previews.
+// Dataview port: renders ```dataview fences (TABLE, LIST and TASK over frontmatter, inline fields and list items) as read-only previews.
 // Query language from blacksmithgu/obsidian-dataview (MIT); see third-party/obsidian-ports/NOTICE.
 // Reads notes only through utils.ports; clicking a fence still opens its source for editing.
 import { language, t } from "../../i18n.ts";
 import { button } from "../reading/dom.ts";
 import type { PortContext, PortSnapshot } from "./capabilities.ts";
-import { buildIndex, executeQuery, type DataviewIndex, type QueryOutput } from "./dataview-engine.ts";
+import { buildIndex, executeQuery, type DataviewIndex, type QueryOutput, type TaskEntry } from "./dataview-engine.ts";
+import { itemText, listItem } from "./dataview-notes.ts";
 import { parseInnerLink, parseQuery } from "./dataview-query.ts";
 import { isObject, Link, valueText, type Literal } from "./dataview-values.ts";
 
@@ -15,6 +16,11 @@ const STYLE = `.dataview-result{cursor:default;margin:0}
 .dataview-result table{margin:0}
 .dataview-result td>ul,.dataview-result li>ul{margin:0;padding-left:1.2em}
 .dataview-result .dataview-list{margin:0;padding-left:1.4em}
+.dataview-result .dataview-group{margin:.8em 0 .3em;font-weight:600}
+.dataview-result .dataview-group:first-child{margin-top:0}
+.dataview-result .dataview-tasks,.dataview-result .dataview-tasks ul{list-style:none;margin:0;padding-left:1.7em}
+.dataview-result .dataview-task{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:1em;height:1em;margin:0 .5em 0 -1.5em;border:1.5px solid var(--muted);border-radius:3px;font-size:.9em;line-height:1;vertical-align:-.1em}
+.dataview-result .dataview-task.is-done{border-color:var(--accent);background:var(--accent);color:var(--paper)}
 .dataview-result button.dataview-link{border:0;background:none;padding:0;margin:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-align:left}
 .dataview-result button.dataview-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
 .dataview-result .dataview-empty{color:var(--muted)}
@@ -42,8 +48,8 @@ export default ({ BasePlugin, utils }: PortContext) => class Dataview extends Ba
     let generation = 0, disposed = false, timer = 0;
     utils.insertStyle("dataview", STYLE);
 
-    const open = (target: string) => {
-      ports.note.open(target).then(opened => { if (!opened) utils.notification.show(t("Could not open “{{path}}”.", { path: target })); },
+    const open = (target: string, line?: number) => {
+      ports.note.open(target, line).then(opened => { if (!opened) utils.notification.show(t("Could not open “{{path}}”.", { path: target })); },
         (error: Error) => utils.notification.show(error.message));
     };
 
@@ -90,12 +96,56 @@ export default ({ BasePlugin, utils }: PortContext) => class Dataview extends Ba
       if (last < value.length) parent.appendChild(document.createTextNode(value.slice(last)));
     };
 
+    // The mark is drawn, not a checkbox: the editor makes every checkbox in the note clickable, and results never change notes.
+    const taskMark = (status: string) => {
+      const node = document.createElement("span"), done = /^x$/i.test(status);
+      node.className = "dataview-task"; node.classList.toggle("is-done", done);
+      node.setAttribute("role", "img"); node.setAttribute("aria-label", done ? t("Task done") : t("Task not done"));
+      node.textContent = done ? "✓" : status.trim();
+      return node;
+    };
+
+    const items = (tasks: Record<string, Literal>[]) => {
+      const list = document.createElement("ul"), nested = new Set<Record<string, Literal>>();
+      const nest = (item: Record<string, Literal>) => { for (const child of item.children as Record<string, Literal>[]) if (!nested.has(child)) { nested.add(child); nest(child); } };
+      tasks.forEach(nest);
+      list.className = "dataview-tasks";
+      for (const item of tasks) {
+        if (nested.has(item)) continue;
+        const entry = document.createElement("li"), line = Number(item.line) + 1, place = t("line {{line}}", { line });
+        const node = button(itemText(item) || place, () => open(String(item.path), line));
+        node.classList.add("dataview-link");
+        node.title = `${item.path}, ${place}`;
+        if (item.task) entry.appendChild(taskMark(String(item.status)));
+        entry.appendChild(node);
+        if ((item.children as Literal[]).length) entry.appendChild(items(item.children as Record<string, Literal>[]));
+        list.appendChild(entry);
+      }
+      return list;
+    };
+
+    const taskResults = (entries: TaskEntry[], parent: Node, index: DataviewIndex, origin: string, budget: { left: number }) => {
+      const tasks = entries.flatMap(entry => "task" in entry ? [entry.task] : []).slice(0, budget.left);
+      budget.left -= tasks.length;
+      if (tasks.length) parent.appendChild(items(tasks));
+      for (const entry of entries) {
+        if ("task" in entry || !budget.left) continue;
+        const heading = document.createElement("p"), group = document.createElement("div");
+        heading.className = "dataview-group"; group.className = "dataview-entries";
+        cell(entry.key, heading, index, origin);
+        taskResults(entry.entries, group, index, origin, budget);
+        parent.appendChild(heading); parent.appendChild(group);
+      }
+    };
+
     const cell = (value: Literal | undefined, parent: Node, index: DataviewIndex, origin: string) => {
       if (value === null || value === undefined || (Array.isArray(value) && !value.length)) {
         const empty = document.createElement("span");
         empty.className = "dataview-empty"; empty.textContent = "–"; empty.setAttribute("aria-label", t("Empty"));
         parent.appendChild(empty);
       } else if (value instanceof Link) parent.appendChild(link(value, index, origin));
+      else if (listItem(value)) parent.appendChild(items([listItem(value)!]));
+      else if (Array.isArray(value) && value.every(listItem)) parent.appendChild(items(value.map(item => listItem(item)!)));
       else if (Array.isArray(value) || isObject(value)) {
         const list = document.createElement("ul");
         for (const [key, item] of Array.isArray(value) ? value.map(item => [null, item] as const) : Object.entries(value)) {
@@ -110,8 +160,9 @@ export default ({ BasePlugin, utils }: PortContext) => class Dataview extends Ba
     };
 
     const output = (node: HTMLElement, result: QueryOutput, index: DataviewIndex, origin: string) => {
-      const total = result.type === "table" ? result.rows.length : result.items.length;
+      const total = result.type === "task" ? result.total : result.type === "table" ? result.rows.length : result.items.length;
       if (!total) node.appendChild(paragraph("dataview-status", t("No results."), "status"));
+      else if (result.type === "task") taskResults(result.entries, node, index, origin, { left: ROW_LIMIT });
       else if (result.type === "table") {
         const table = document.createElement("table"), head = table.createTHead().insertRow(), body = table.createTBody();
         for (const name of result.names) { const header = document.createElement("th"); header.scope = "col"; header.textContent = name; head.appendChild(header); }

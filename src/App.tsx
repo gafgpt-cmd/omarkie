@@ -1300,10 +1300,12 @@ export default function App() {
           const { active, editor, session } = pluginContext.current;
           return { relative: vaultRelative(session.folder, active?.path) ?? null, content: editor()?.markdown() ?? active?.content ?? "" };
         },
-        open: async relative => {
+        open: async (relative, line) => {
           const { session } = pluginContext.current;
           const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === relative);
-          return !!file && !!await session.openToken(file.token);
+          const record = file && await session.openToken(file.token);
+          if (record && line) jumpTo(record.id, line);
+          return !!record;
         },
         draftCards: (drafts, found) => pluginContext.current.importCards(drafts, found),
       },

@@ -44,12 +44,14 @@ Two Obsidian plugins are rewritten as first-party Omarkie modules in `src/plugin
 
 | Port | Does | Access | Default shortcut |
 | --- | --- | --- | --- |
-| Dataview | Renders ` ```dataview ` `TABLE` / `LIST` fences as tables over frontmatter of notes in the open folder. Click a result to open that note; click the block to edit the query. Unsaved edits count. **Refresh Dataview queries** re-reads the folder | read folder, read current note, open notes | Mod+Alt+Shift+Q |
+| Dataview | Renders ` ```dataview ` `TABLE` / `LIST` / `TASK` fences over the notes in the open folder: frontmatter, inline fields, list items and tasks. Click a result to open that note, click a task to open its line; click the block to edit the query. Unsaved edits count. **Refresh Dataview queries** re-reads the folder | read folder, read current note, open notes | Mod+Alt+Shift+Q |
 | Spaced Repetition | **Import flashcards from this note** parses `Question::Answer`, `:::` reversed, multiline `?` / `??` and `==cloze==` cards, then opens **Study cards** with them as drafts. A card reviewed in Obsidian keeps its due date and interval. Review, edit, save; **Test me** schedules them | read current note, propose cards | Mod+Alt+Shift+C |
 
 - Ports see only `utils.ports`, gated by their catalog `capabilities`. Network, file writes, Node/shell, `App`/workspace internals, DOM/CSS/editor extensions: refused with a message naming the call. Turning a port off ends its access, removes its output and stops its events.
 - Notes are never written. Removing or disabling a port leaves them byte-identical.
-- Dataview not supported: `TASK`, `CALENDAR`, `csv()`, DataviewJS, inline `key:: value` fields, regex functions, `elink()`, `hash()`, `durationformat()`. `file.mtime` / `file.ctime` read as empty with a warning. Results cap at 500 rows.
+- Dataview inline fields: `key:: value` on its own line, `[key:: value]` and `(key:: value)` inside text. A field on a task belongs to that task; every other one also belongs to its note. Text in code, formulas and HTML blocks is never a field or a task.
+- Dataview `TASK` lists each task with its status and its subtasks. Marks in results are read-only: open the task to tick it in its note.
+- Dataview not supported: `CALENDAR`, `csv()`, DataviewJS, inline queries, regex functions, `elink()`, `hash()`, `durationformat()`. `file.mtime` / `file.ctime` read as empty with a warning. Results cap at 500 rows.
 - Spaced Repetition: an imported card starts from its `<!--SR:…-->` comment, in the plugin's SM-2 or FSRS form: due date and interval as written, ease converted to FSRS difficulty. No comment: the card starts new. A comment that cannot be read: the card starts new and its draft says so; no date is guessed. Past answers and lapses are not carried. Already-saved cards keep the schedule they have and are skipped on re-import; a note holds at most 10 cards. Bold and `{{curly}}` cloze patterns: enable in **Plugin settings** (`BOLD_CLOZE`, `CURLY_CLOZE`).
 
 ## Installing another plugin
