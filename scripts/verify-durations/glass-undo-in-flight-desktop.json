@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-undo-in-flight-desktop.mjs",
+  "seconds": 20
+}

@@ -12,7 +12,7 @@ import { propertyOptions, scheduleSteps, scheduledCall } from "./race-harness.mj
 const dom = new JSDOM("<!doctype html><body></body>", { url: "https://glass.test/" });
 for (const key of ["window", "document", "Element", "MutationObserver"]) globalThis[key] = dom.window[key];
 const { forgetGlassLayers, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers } = await import("../src/glass/layers.ts");
-const { didStep, forgetSteps, ownHistory, redidStep, redoLast, undidStep, undoLast } = await import("../src/app-history.ts");
+const { didStep, forgetSteps, goToStep, historyList, historyPlace, ownHistory, redidStep, redoLast, stepComing, undidStep, undoLast } = await import("../src/app-history.ts");
 
 const settle = async s => { do { await s.waitIdle(); await new Promise(resolve => setImmediate(resolve)); } while (s.count() > 0); };
 
@@ -62,6 +62,94 @@ test("app undo and redo never take back more than one owner step per press, and 
       forgetSteps();
     }
   }), propertyOptions(t, { numRuns: 200 }));
+});
+
+// The page records a letter at once; Glass and the highlights record a mark when its write lands, or never when it fails.
+// The person makes a few steps and presses the keys before any of them landed: the end must be what the keys would do with nothing slow.
+test("undo and redo follow the order the steps were made in, however late their writes land and whichever of them fail", async t => {
+  const edit = fc.record({ owner: fc.constantFrom("page", "glass", "study"), captured: fc.boolean(), lands: fc.oneof({ weight: 4, arbitrary: fc.constant(true) }, { weight: 1, arbitrary: fc.constant(false) }) });
+  const round = fc.record({ edits: fc.array(edit, { maxLength: 4 }), presses: fc.array(fc.constantFrom("undo", "undo", "redo"), { maxLength: 4 }) });
+  await fc.assert(fc.asyncProperty(fc.scheduler(), fc.array(round, { minLength: 1, maxLength: 5 }), async (s, rounds) => {
+    const owners = new Map(), releases = [];
+    for (const name of ["page", "glass", "study"]) {
+      const own = { done: [], undone: [], tail: Promise.resolve() };
+      own.queue = (label, run) => own.tail = own.tail.then(() => s.schedule(Promise.resolve(), `${name} ${label}`)).then(run);
+      owners.set(name, own);
+      const replay = (from, to, tell) => own.queue("replay", () => { if (from.length) { to.push(from.pop()); tell(name); } });
+      releases.push(ownHistory(name, { undo: () => replay(own.done, own.undone, undidStep), redo: () => replay(own.undone, own.done, redidStep) }));
+    }
+    let past = [], future = [], id = 0;
+    try {
+      for (const { edits, presses } of rounds) {
+        for (const [index, { owner, captured, lands }] of edits.entries()) {
+          const own = owners.get(owner), step = { owner, id: ++id, lands: lands || owner === "page" };
+          const land = () => { if (step.lands) { own.done.push(step.id); own.undone.length = 0; didStep(owner); } return step.lands; };
+          // A cutout is captured before its write is queued, and its write fails or its capture does.
+          if (owner === "page") land();
+          else if (owner === "glass" && captured && !edits.slice(index + 1).some(later => later.owner === "glass")) {
+            const place = historyPlace(), write = () => stepComing(owner, own.queue("write", land), place);
+            void stepComing(undefined, s.schedule(Promise.resolve(), "capture").then(() => lands || step.id % 2 ? write() : undefined), place);
+          } else void stepComing(owner, own.queue("write", land));
+          past.push(step);
+          if (step.lands) future = [];
+        }
+        for (const press of presses) {
+          void (press === "undo" ? undoLast() : redoLast());
+          if (press === "undo") { const step = past.pop(); if (step?.lands) future.push(step); }
+          else { past = past.filter(step => step.lands); if (future.length) past.push(future.pop()); }
+        }
+        await settle(s);
+        past = past.filter(step => step.lands);
+        for (const [name, own] of owners) assert.deepEqual(own.done, past.filter(step => step.owner === name).map(step => step.id), `${name} holds what the keys left`);
+        assert.deepEqual(historyList().steps.map(step => step.owner), [...past, ...future.toReversed()].map(step => step.owner), "the History panel lists the steps in the order they were made");
+        assert.equal(historyList().at, past.length);
+      }
+    } finally {
+      for (const release of releases) release();
+      forgetSteps();
+    }
+  }), propertyOptions(t, { numRuns: 300 }));
+});
+
+test("a step on its way holds a History jump back, keeps later steps ready for Redo, and ends with its document", async () => {
+  const done = [], undone = [];
+  const release = ownHistory("page", { undo: () => { undone.push(done.pop()); undidStep("page"); }, redo: () => { done.push(undone.pop()); redidStep("page"); } });
+  const type = value => { done.push(value); undone.length = 0; didStep("page"); };
+  const cut = () => { const write = Promise.withResolvers(); void stepComing("glass", write.promise); return { land() { didStep("glass", "Cut out"); write.resolve(true); }, fail: () => write.reject(new Error("The capture came back empty.")) }; };
+  try {
+    type("a");
+    const failing = cut(), jump = goToStep();
+    failing.fail();
+    assert.equal(await jump, true);
+    assert.deepEqual(done, [], "the jump goes on once the step on its way is settled");
+    await redoLast();
+
+    const slow = cut();
+    type("b");
+    assert.equal(await undoLast(), true, "a step made after the one on its way goes at once");
+    assert.deepEqual(done, ["a"]);
+    slow.land();
+    await redoLast();
+    assert.deepEqual(done, ["a", "b"], "and Redo still puts it back once the older step landed");
+    assert.deepEqual(historyList().steps.map(step => step.name ?? step.owner), ["page", "Cut out", "page"]);
+
+    // A picture still being read, then a letter and a stroke: Glass holds the stroke under the picture, so the list does too.
+    const picture = Promise.withResolvers(), place = historyPlace();
+    void stepComing(undefined, picture.promise, place);
+    type("d");
+    cut().land();
+    await stepComing("glass", (async () => didStep("glass", "Add picture") ?? true)(), place);
+    picture.resolve(true);
+    assert.deepEqual(historyList().steps.slice(3).map(step => step.name ?? step.owner), ["page", "Cut out", "Add picture"]);
+
+    const left = cut();
+    const press = undoLast();
+    forgetSteps();
+    type("c");
+    left.fail();
+    assert.equal(await press, true);
+    assert.deepEqual(done, ["a", "b", "d", "c"], "an Undo pressed in one document takes nothing from the next");
+  } finally { release(); forgetSteps(); }
 });
 
 // The layer panel toggles first on screen, writes behind a per-note queue, then reloads; a reload reply that left before a newer

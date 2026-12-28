@@ -68,7 +68,7 @@ import { formatTime, portableSrc, timelineDefaults, timelineFromMagnet, timestam
 import GlassTimeline from "./GlassTimeline";
 import { attachMedia, mediaCues, transcribeMedia, type AttachedMedia } from "../voice/media-client";
 import { useTimelineDock } from "../glass/side-tile";
-import { appHistory, didStep, kept as stepKept, ownHistory, redidStep, redoLast, undidStep, undoLast, useAppHistory, useOneStep } from "../app-history";
+import { appHistory, didStep, historyPlace, kept as stepKept, ownHistory, placeStands, redidStep, redoLast, stepComing, undidStep, undoLast, useAppHistory, useOneStep, type HistoryPlace } from "../app-history";
 import GlassTiles, { type TileShape } from "./GlassTiles";
 import FloatingBlocks from "./FloatingBlocks";
 import { glassTilesEvent, newTileId, plainTile, readGlassTiles, tileAt, tileBand, tileBoxes, tileFields, tileFromMagnet, writeGlassTiles, type TileBox, type TileMark, type TileRect } from "../glass/tile-model";
@@ -695,16 +695,19 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const shownBlocks = useRef<GlassBlock[]>([]);
   const fingerprint = useRef(""), mounted = useRef(false), ready = useRef(false), loaded = useRef(!note), loadedNote = useRef<string | undefined>(undefined), dragging = useRef(false);
   useLayoutEffect(() => { latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool, drafts }; });
+  // Whether an answer still moves the open document's steps. Closing Draw does not end that when the request came before it.
+  const counts = useCallback((path: unknown, place?: HistoryPlace) => path === latest.current.note
+    && (owner.current === scope || owner.current === undefined && !!place && placeStands(place)), [scope]);
   // A write clears the gesture chip only when it was issued after the chip appeared, outside the chip's group.
-  const glassCall = useCallback(async (request: Record<string, unknown>, chipAtStart = chipGroup.current) => {
+  const glassCall = useCallback(async (request: Record<string, unknown>, chipAtStart = chipGroup.current, place?: HistoryPlace) => {
     const value = await requestGlass({ ...request, vault });
-    if (value.undoState && owner.current === scope && request.note === latest.current.note) {
+    if (value.undoState && counts(request.note, place)) {
       acceptHistory(value.undoState, request.action === "history" ? undefined : request.action === "undo" || request.action === "redo" ? "replay" : "write", glassStepName(request));
       if (request.action !== "undo" && request.action !== "redo") historyConflict.current = undefined;
       if (chipAtStart && chipGroup.current === chipAtStart && request.historyGroup !== chipAtStart) { chipGroup.current = undefined; setChip(null); }
     }
     return value;
-  }, [acceptHistory, scope, setChip, vault]);
+  }, [acceptHistory, counts, setChip, vault]);
 
   // A wrapped picture reserves its box in the paragraph, so the page text flows around it.
   const flow = useCallback((image: GlassImage, element: HTMLElement, width = image.w, height = image.h) => {
@@ -1093,10 +1096,15 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   // One write at a time, in the order the hand made them: a fresh note must exist before its text lands.
   const pendingWrites = useRef(0);
-  const send = useCallback((request: Record<string, unknown>) => {
+  const readDepths = useCallback(async (path: string) => {
+    const value = await glassCall({ note: path, action: "history" });
+    if ((owner.current ?? scope) === scope) acceptHistory(value);
+  }, [acceptHistory, glassCall, scope]);
+  const send = useCallback((request: Record<string, unknown>, place = historyPlace()) => {
     const path = latest.current.note;
     if (!path || !scope) return Promise.resolve(undefined);
-    if (request.action !== "undo" && request.action !== "redo") historyConflict.current = undefined;
+    const replay = request.action === "undo" || request.action === "redo";
+    if (!replay) historyConflict.current = undefined;
     const mutation: Record<string, unknown> = { note: path, ...request };
     // The pencil on a layer a person made sends new marks there; ink keeps its shared surface.
     const active = activeGlassLayer(scope);
@@ -1115,10 +1123,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const chipAtSend = chipGroup.current;
     pendingWrites.current += 1;
     setSaved("saving");
-    return queueGlassWrite(scope, async () => {
+    const write = queueGlassWrite(scope, async () => {
       try {
-        const value = await glassCall(mutation, chipAtSend);
-        if (owner.current === scope && latest.current.note === path && (request.action === "undo" || request.action === "redo")) acceptHistory(value, "replay");
+        // Without the depths before it, a replay cannot be told from a step that was already gone.
+        if (replay && !historyNow.current) await readDepths(path);
+        const value = await glassCall(mutation, chipAtSend, place);
+        if (replay && counts(path, place)) acceptHistory(value, "replay");
         if (Array.isArray(value.trash)) setTrash(value.trash);
         pendingWrites.current = Math.max(0, pendingWrites.current - 1);
         if (pendingWrites.current === 0) setSaved("saved");
@@ -1131,7 +1141,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         return undefined;
       }
     });
-  }, [acceptHistory, glassCall, recount, revealLayer, scope, setNotice]);
+    // An online search counts when its finds land: Undo must not wait on the network for something not on the page yet.
+    return replay || request.action === "study-find" ? write : stepComing("glass", write, place);
+  }, [acceptHistory, counts, glassCall, readDepths, recount, revealLayer, scope, setNotice]);
 
   const loadSeq = useRef(0);
   // One mapping from stored magnets to the live layers; the scrub replays the same shapes
@@ -1300,13 +1312,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (document.activeElement === document.body) trayElement.current?.querySelector<HTMLButtonElement>("button[tabindex='0']")?.focus();
   }, [send, load, reloadNote, scope, setNotice, setChip, setSwapTarget, setSelected, setSelectedArrow]);
   useEffect(() => ownHistory("glass", {
-    undo: () => historyNow.current?.canUndo && changeHistory("undo"),
-    redo: () => historyNow.current?.canRedo && changeHistory("redo"),
+    undo: () => historyNow.current?.canUndo !== false && changeHistory("undo"),
+    redo: () => historyNow.current?.canRedo !== false && changeHistory("redo"),
   }), [changeHistory]);
   // The Undo and Redo buttons and keys: the newest step of the whole app first, the Glass journal when none is recorded.
   const stepHistory = useCallback(async (action: "undo" | "redo") => {
-    const steps = appHistory(), redo = action === "redo";
-    if ((redo ? steps.canRedo : steps.canUndo) && await (redo ? redoLast() : undoLast())) {
+    const redo = action === "redo";
+    if (await (redo ? redoLast() : undoLast())) {
       if (document.activeElement === document.body) trayElement.current?.querySelector<HTMLButtonElement>("button[tabindex='0']")?.focus();
       return;
     }
@@ -1318,6 +1330,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     owner.current = scope;
     historyConflict.current = undefined;
     historyNow.current = null;
+    // Ahead of the page's marks, and never skipped as a read is: a mark made while they load is counted against these depths.
+    if (note && scope) void queueGlassWrite(scope, () => readDepths(note)).catch(() => undefined);
     void load();
     const subscribe = window.desktop?.onGlassChanged;
     const stop = subscribe?.((event: { note?: string; action?: string; markdownChanged?: boolean } | undefined) => {
@@ -1344,7 +1358,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       scrubSession.current = null;
       window.removeEventListener("focus", onFocus); window.removeEventListener("omarkie:glass-history", onHistory);
     };
-  }, [acceptHistory, load, scope, vault]);
+  }, [acceptHistory, load, note, readDepths, scope, vault]);
 
   if (boardRequest && boardRequest.note === note && handledBoard !== boardRequest.at) {
     const board = boards.find(item => item.id === boardRequest.magnet);
@@ -2128,7 +2142,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const path = latest.current.note;
     if (!path || !scope) return;
     try {
-      const value = await queueGlassWrite(scope, () => glassCall({ note: path, action: "clip-save", magnet: id }));
+      const value = await stepComing("glass", queueGlassWrite(scope, () => glassCall({ note: path, action: "clip-save", magnet: id })));
       const saved = typeof value.path === "string" ? value.path : "";
       const savedAt = value.magnet?.fields?.savedAt;
       setClips(current => current.map(item => item.id === id
@@ -2148,7 +2162,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [editor, scroller]);
 
   // Scissors: rectangle or freehand lasso. Image sources keep fractions; page regions use a small snapshot.
-  const cutoutAt = useCallback(async (rawBox: { x: number; y: number; width: number; height: number }, rawLasso: [number, number][]) => {
+  // Answers the stored cutout, or nothing when none was made.
+  const cutoutAt = useCallback(async (rawBox: { x: number; y: number; width: number; height: number }, rawLasso: [number, number][], place: HistoryPlace) => {
     if (!latest.current.note) { setNotice("Save this note first"); return; }
     if (lockedLayer("cutout")) { setNotice("Media layer is locked."); return; }
     const left = Math.max(0, Math.min(innerWidth, rawBox.x));
@@ -2184,12 +2199,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const fields = cutoutFields(draft);
     try {
       if (picture) {
-        const value = await send({ action: "add", magnet: id, fields });
+        const value = await send({ action: "add", magnet: id, fields }, place);
         if (!value) { setCutouts(current => current.filter(item => item.id !== id)); return; }
         const stored = value.magnet && cutoutFromMagnet(value.magnet);
         if (stored) setCutouts(current => current.map(item => item.id === id ? stored : item));
         setTool(current => current === "cutout" ? "select" : current);
-        return;
+        return value;
       }
       setCapturing(true);
       document.documentElement.classList.add("glass-capturing");
@@ -2207,12 +2222,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         setCapturing(false);
       }
       const value = await send({ action: "add", magnet: id, fields,
-        image: { base64: snapshot, name: `${draft.name}.png`, width: w } });
+        image: { base64: snapshot, name: `${draft.name}.png`, width: w } }, place);
       if (!value) { setCutouts(current => current.filter(item => item.id !== id)); return; }
       const stored = value.magnet && cutoutFromMagnet(value.magnet);
       if (stored) setCutouts(current => current.map(item => item.id === id ? stored : item));
       else setNotice("The cutout was saved without its picture.");
       setTool(current => current === "cutout" ? "select" : current);
+      return value;
     } catch (error) {
       setCutouts(current => current.filter(item => item.id !== id));
       setNotice(message(error));
@@ -2521,11 +2537,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [create]);
 
   // Drop, paste or choose a file: the original is kept and a light copy is made for big photos.
-  const addImages = useCallback(async (files: File[], point: { x: number; y: number }) => {
+  // Answers whether any was stored.
+  const storeImages = useCallback(async (files: File[], point: { x: number; y: number }, place: HistoryPlace) => {
     if (lockedLayer("image")) { setNotice("Media layer is locked."); return; }
     if (!latest.current.note) { setNotice("Save this note first"); return; }
     // Pictures that arrive together are one step: one Undo takes all of them back.
     const historyGroup = crypto.randomUUID();
+    let landed = false;
     for (const file of files) {
       if (file.size > imageDefaults.maxBytes) { setNotice(t("{{name}} is larger than {{size}} MB.", { name: file.name, size: Math.round(imageDefaults.maxBytes / 1024 / 1024) })); continue; }
       const block = nearestAt(point) ?? blocks.current[0];
@@ -2550,8 +2568,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       // The add is queued in the same tick as the draft: a list read already in flight goes stale instead of dropping the draft.
       try {
         const value = await send({ action: "add", magnet: id, historyGroup, fields: { anchor: draft.anchor, w: width, aspect },
-          image: { base64, name: file.name, displayBase64: display, wrap } });
+          image: { base64, name: file.name, displayBase64: display, wrap } }, place);
         if (!value) { setImages(current => current.filter(item => item.id !== id)); continue; }
+        landed = true;
         const stored = value.magnet && imageFromMagnet(value.magnet);
         // Edits made while the picture was storing (a sheet, a size) are queued behind this add: keep them over its echo.
         if (stored) setImages(current => current.map(item => item.id === id
@@ -2562,7 +2581,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         setNotice(message(error));
       }
     }
+    return landed;
   }, [send]);
+  const addImages = useCallback((files: File[], point: { x: number; y: number }) => {
+    const place = historyPlace();
+    void stepComing(undefined, storeImages(files, point, place), place);
+  }, [storeImages]);
 
   useEffect(() => {
     if (!note || view) return;
@@ -2600,7 +2624,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       if (!files.length) return;
       event.preventDefault();
       event.stopPropagation();
-      void addImages(files, { x: event.clientX, y: event.clientY });
+      addImages(files, { x: event.clientX, y: event.clientY });
     };
     const paste = (event: ClipboardEvent) => {
       const files = images(event.clipboardData);
@@ -2608,7 +2632,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       event.preventDefault();
       event.stopPropagation();
       const box = (layer.current?.getBoundingClientRect() ?? { left: 0, top: 0 });
-      void addImages(files, { x: box.left + 120, y: box.top + 160 });
+      addImages(files, { x: box.left + 120, y: box.top + 160 });
     };
     scroller.addEventListener("dragover", over, true);
     scroller.addEventListener("drop", drop, true);
@@ -3472,7 +3496,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (!path || !scope || !detail.id) return;
     if (!documentSaved) { setNotice("Save the note before lifting an element."); return; }
     try {
-      const value = await queueGlassWrite(scope, () => glassCall({ note: path, action: "lift-up", element: detail.id }));
+      const value = await stepComing("glass", queueGlassWrite(scope, () => glassCall({ note: path, action: "lift-up", element: detail.id })));
       if (!value?.magnet) return;
       await load();
       setNotice("Lifted onto the glass. The page is unchanged.");
@@ -4173,7 +4197,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         const files = [...(event.target.files ?? [])];
         event.target.value = "";
         const surface = layer.current?.getBoundingClientRect();
-        if (files.length) void addImages(files, { x: (surface?.left ?? 0) + 120, y: (surface?.top ?? 0) + 160 });
+        if (files.length) addImages(files, { x: (surface?.left ?? 0) + 120, y: (surface?.top ?? 0) + 160 });
       }} />
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-tool="ink" data-in-hand={picked === "pen" || undefined} aria-pressed={isOn(tools, "pen")} aria-label={t("Pen")} title={`${t("Pen")} (P)`} onClick={() => chooseInk("pen")}><PenLine size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Pen")}</span><span className="glass-ink-bar" data-ink-bar={tools.pen.color} style={{ "--ink-c": tools.pen.color } as React.CSSProperties} aria-hidden="true" /></button>
@@ -4448,7 +4472,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         const box = { x: left, y: top, width: right - left, height: bottom - top };
         const rawLasso = current.model === "lasso" && points.length >= 3 ? points : [];
         setCutDrag(undefined);
-        void cutoutAt(box, rawLasso);
+        const place = historyPlace();
+        void stepComing(undefined, cutoutAt(box, rawLasso, place), place);
       }}
       onPointerCancel={() => { cutDraftRef.current = undefined; setCutDrag(undefined); }}>
       {cutDrag && cutDrag.model === "rect"
