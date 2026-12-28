@@ -69,9 +69,14 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
   let values: Record<string, unknown> = {}; let yamlError = "";
   try { values = properties(record.content); } catch (error) { yamlError = (error as Error).message; }
   const target = request?.startsWith("omarkie-wiki:") ? decoded(request.slice(13)) : request && !request.startsWith("omarkie-tag:") ? request : "";
-  const resolution = index && current && target ? index.resolve(current, target, request?.startsWith("omarkie-wiki:")) : null;
+  const wiki = !!request?.startsWith("omarkie-wiki:");
+  const found = index && current && target ? index.resolve(current, target, wiki) : null;
+  // A broad folder (home, Downloads) indexes only the notes opened on their own, so a target missing there may still be on
+  // disk: the desktop app looks for that one file.
+  const unlisted = !!target && !wiki && (!current || !!snapshot?.pinned && found?.state === "missing");
+  const resolution = unlisted ? null : found;
   const openRequestedLink = useEffectEvent(() => {
-    if (target && !current && !request?.startsWith("omarkie-wiki:")) return run(async () => { await host.openDocumentLink(record.id, target); close(); });
+    if (unlisted) return run(async () => { await host.openDocumentLink(record.id, target); close(); });
     const token = resolution?.state === "resolved" ? resolution.candidates[0]?.token : undefined;
     if (resolution && token) return run(async () => { await open(token, resolution.line); close(); });
   });

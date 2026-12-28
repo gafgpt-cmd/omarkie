@@ -1,7 +1,7 @@
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, readFile, realpath } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, realpath, symlink } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import os from "node:os";
@@ -180,3 +180,52 @@ try {
   await expect(page.getByText("2 paragraphs in Sleep.md share ^stages. Give each its own id.")).toBeVisible();
   console.log("PASS: from a note outside the open folder, a Markdown link lands at its heading or paragraph, and a repeated id says so");
 } finally { await closeElectron(single); }
+
+// Asked for: the same links work from a note opened alone in a folder the app never lists whole (Home, Downloads, Desktop or
+// over 500 entries). The neighbour opens at its place, the folder stays unlisted, and what a note may open stays the same.
+const loner = path.join(root, "loner"), home = path.join(root, "home"), downloads = path.join(home, "Downloads"), crowded = path.join(root, "crowded");
+for (const folder of [loner, downloads, crowded]) await mkdir(folder, { recursive: true });
+const start = "# Guide\n\n[night signal](Sleep.md#Se%C3%B1al%20nocturna), [cycle length](Sleep.md#%5Ecycles), [diary](Diary), [lost](Lost.md) and [elsewhere](Elsewhere.md)\n";
+const lone = [];
+for (const folder of [downloads, crowded]) {
+  for (const [name, content] of Object.entries({ "Guide.md": start, "Sleep.md": notes["Sleep.md"], "Diary.md": "# Diary\n\nSlept well.\n" })) await writeFile(path.join(folder, name), content);
+  lone.push({ ...record("Guide.md", start), id: folder, path: path.join(folder, "Guide.md") });
+}
+await Promise.all(Array.from({ length: 501 }, (_, index) => writeFile(path.join(crowded, `Receipt ${index + 1}.txt`), "")));
+await symlink(path.join(vault, "home.md"), path.join(crowded, "Elsewhere.md"));
+await writeFile(path.join(loner, "session.json"), JSON.stringify({ version: 1, folder: null, activeId: downloads, documents: lone }));
+const lonely = await electron.launch({ args: [process.cwd(), ...headlessArguments], env: { ...await isolatedEnvironment({ ...env, OMARKIE_DATA_DIR: loner }), HOME: home } });
+try {
+  const page = await lonely.firstWindow();
+  await fullSize(lonely, page);
+  const rich = page.locator(".document-editor:not([hidden]) .rich-document"), title = rich.getByRole("heading", { level: 1 }).first();
+  const listed = async (folder, names) => {
+    await expect(page.locator(".sidebar .sidebar-section-label > span")).toHaveText(path.basename(folder));
+    await expect(page.locator(".sidebar .file-row .file-select")).toHaveText(names);
+  };
+  const follow = async (folder, link) => {
+    await lonely.evaluate(({ BrowserWindow }, document) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "opened", document }), lone.find(item => item.id === folder));
+    await expect(title).toHaveText("Guide");
+    await expect(page.locator(".sidebar .sidebar-section-label > span")).toHaveText(path.basename(folder));
+    await rich.locator("a", { hasText: link }).click({ modifiers: ["ControlOrMeta"] });
+  };
+  await listed(downloads, ["Guide.md", "Guide.md"]);
+  await follow(downloads, "night signal");
+  await expect(title).toHaveText("Sleep");
+  await expect(rich.getByRole("heading", { name: "Señal nocturna", exact: true })).toBeInViewport();
+  await follow(crowded, "cycle length");
+  await expect(title).toHaveText("Sleep");
+  await expect(rich.locator("p", { hasText: "One cycle lasts" })).toBeInViewport();
+  await follow(crowded, "diary");
+  await expect(title).toHaveText("Diary");
+  await listed(crowded, ["Guide.md", "Guide.md", "Sleep.md", "Sleep.md", "Diary.md"]);
+  const tools = page.getByRole("dialog", { name: "Document tools", exact: true });
+  for (const [link, reason] of [["lost", "Target not found"], ["elsewhere", "The link is outside the current document's folder. Use \"Open File\" to choose the target."]]) {
+    await follow(crowded, link);
+    await expect(tools.getByRole("alert")).toHaveText(reason);
+    await page.keyboard.press("Escape");
+    await expect(tools).toBeHidden();
+    await expect(title).toHaveText("Guide");
+  }
+  console.log("PASS: from a note alone in Downloads or a crowded folder, a Markdown link opens its neighbour at its place, lists nothing else, and a missing or outside target says so");
+} finally { await closeElectron(lonely); }

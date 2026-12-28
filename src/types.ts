@@ -114,7 +114,7 @@ export interface Command {
   run?: () => void;
 }
 export interface VaultNote { token: string; relative: string; content: string; path?: string }
-export interface VaultSnapshot { notes: VaultNote[]; assets: { relative: string }[]; truncated: boolean; folder?: string }
+export interface VaultSnapshot { notes: VaultNote[]; assets: { relative: string }[]; truncated: boolean; folder?: string; pinned?: boolean }
 export interface BundlePayload { notes: VaultNote[]; assets: { source: string; relative: string }[]; index: string; log: string }
 export interface ConversionOptions { bibliography?: string; style?: "vancouver"; letterhead?: { name: string; detail: string } }
 export interface PayloadRequest {
