@@ -93,7 +93,7 @@ test("EN shell: T1 centered title, T2 sentence-case menus, T3 dialog spacing, T4
 
     // Tab walks the view words in the order they are read, then enters the left column.
     await viewWord(page, "files").focus();
-    for (const id of ["layers", "study", "draw", "explode", "canvas", "reader", "tutor", "outline"]) {
+    for (const id of ["layers", "study", "draw", "board", "reader", "tutor", "outline"]) {
       await page.keyboard.press("Tab");
       await expect(viewWord(page, id)).toBeFocused();
     }
