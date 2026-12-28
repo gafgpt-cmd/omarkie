@@ -45,6 +45,36 @@ export async function vaultSnapshot(store, chaptersOnly = false) {
   return { notes, assets, truncated };
 }
 
+// The graph draws every note, so one that cannot be read, or lies past the limits, comes back without text and is counted in `unread`:
+// it has no links in the graph instead of missing from it.
+export async function wholeVault(store, { bytes: budget = 128 * 1024 * 1024, milliseconds = 30_000 } = {}) {
+  if (!store.folder) throw new Error(t("请先打开文件夹"));
+  const inventory = await store.scanWhole(), root = inventory.folder;
+  const listed = inventory.files.filter(entry => entry.isDirectory !== "true" && note.test(entry.name)), notes = new Array(listed.length);
+  const encodings = new Map([...store.records.values()].filter(record => record.path).map(record => [record.path, record.encoding]));
+  const deadline = Date.now() + milliseconds;
+  let unread = 0, total = 0, next = 0;
+  async function text(entry) {
+    if (Date.now() > deadline) return null;
+    try {
+      const info = await lstat(entry.path);
+      if (!info.isFile() || await realpath(entry.path) !== entry.path || info.size > 8 * 1024 * 1024 || total + info.size > budget) return null;
+      total += info.size;
+      const bytes = await readFile(entry.path);
+      return decodeText(bytes, store.hasBOM(bytes) ? undefined : encodings.get(entry.path)).content;
+    } catch { return null; }
+  }
+  async function read() {
+    while (next < listed.length) {
+      const at = next++, entry = listed[at], content = await text(entry);
+      if (content === null) unread++;
+      notes[at] = { token: entry.token, relative: path.relative(root, entry.path).split(path.sep).join("/"), content: content ?? "", path: entry.path };
+    }
+  }
+  await Promise.all(Array.from({ length: 32 }, read));
+  return { notes, truncated: inventory.truncated || inventory.skipped > 0, unread };
+}
+
 // Note embeds and Bases read vault text by vault-relative path: Markdown and `.base` only, inside the open folder, 8 MiB each, 16 MiB per call.
 export async function readNotes(store, relatives, expectedFolder) {
   const folder = store.folder;

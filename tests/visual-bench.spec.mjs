@@ -97,7 +97,7 @@ test("shell", async ({}, info) => twice(info, async () => {
     await expect(graph).toBeVisible();
     await refresh.click();
     await expect(refresh).toBeEnabled();
-    await expect(graph).toBeVisible();
+    await expect(graph).toHaveAttribute("aria-busy", "false");
     await page.mouse.move(0, 0);
     await capture("vault-graph");
     await page.keyboard.press("Escape");

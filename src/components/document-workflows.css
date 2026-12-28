@@ -7,7 +7,15 @@
 .utility-dialog:has(.workflow-tabs) pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; padding: 12px; border: 1px solid var(--border); }
 .utility-dialog:has(.workflow-tabs) button { margin: 4px; }
 .utility-dialog:has(.workflow-tabs) dd { overflow-wrap: anywhere; }
-.utility-dialog:has(.workflow-tabs) svg g[role="button"] { cursor: pointer; }
-.utility-dialog:has(.workflow-tabs) svg g:focus { outline: 2px solid currentColor; }
-.vault-graph-crowded text { opacity: 0; paint-order: stroke; stroke: Canvas; stroke-width: 3px; pointer-events: none; }
-.vault-graph-crowded g:is(:hover, :focus) text { opacity: 1; }
+.vault-graph-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.utility-dialog .vault-graph-controls input[type="search"] { flex: 1 1 260px; width: auto; }
+.vault-graph-controls button[aria-pressed="true"] { font-weight: 700; outline: 2px solid currentColor; }
+.utility-dialog .vault-graph-controls label:not(.checkbox-option) { flex-direction: row; align-items: center; gap: 8px; margin: 0; }
+.utility-dialog .vault-graph-controls select { width: auto; }
+.vault-graph-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.vault-graph-stage { position: relative; }
+.vault-graph-stage canvas { display: block; width: 100%; height: calc(100vh - 480px); min-height: 260px; touch-action: none; cursor: grab; }
+.vault-graph-stage canvas:active { cursor: grabbing; }
+.vault-graph-stage canvas:focus-visible { outline: var(--focus-ring); }
+.vault-graph-zoom { position: absolute; right: 0; bottom: 0; display: flex; flex-direction: column; }
+.vault-graph-zoom button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; background: var(--paper); border: 1px solid var(--border); border-radius: 4px; }

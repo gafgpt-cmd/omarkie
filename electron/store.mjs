@@ -105,6 +105,8 @@ export function encodeText(text, encoding = "utf-8", bom = false) {
 export class DocumentStore {
   records = new Map();
   fileTokens = new Map();
+  // Notes the graph lists beyond the folder listing's limits: they open like listed ones.
+  wholeTokens = new Map();
   folder = null;
   // Notes opened on their own in a folder too broad to scan (home, Downloads, a crowded folder): the folder
   // lists only these, and nothing walks it.
@@ -249,9 +251,28 @@ export class DocumentStore {
   }
   async scanFolder(folder = this.folder, pinned = null) {
     if (!folder) return { folder: null, files: [], truncated: false, skipped: 0 };
-    const root = await realpath(folder), tokens = new Map(), files = [];
+    const root = await realpath(folder);
     const only = pinned ? new Set([...pinned].filter(file => path.dirname(file) === root)) : null;
     const readingRecoveryWarning = root !== this.folder && await (await import("./reading-store.mjs")).recoverReadingVault(root);
+    const { files, tokens, truncated, skipped } = await this.listFolder(root, only, { entries: 1000, depth: 8 });
+    // A failed root scan must retain the last usable folder and token grants.
+    if (root !== this.folder) this.wholeTokens = new Map();
+    this.folder = root;
+    this.fileTokens = tokens;
+    this.pinned = only;
+    return { folder: root, files, truncated, skipped, readingRecoveryWarning, ...only && { pinned: true } };
+  }
+  // Every note of the open folder, for the graph. The folder listing and its tokens stay as they are.
+  async scanWhole() {
+    const root = this.folder;
+    const { files, tokens, truncated, skipped } = await this.listFolder(root, this.pinned, { entries: 50_000, depth: 32 });
+    // The folder changed during the walk: these tokens would open notes outside the one now selected.
+    if (this.folder !== root) throw new Error(t("目录已更新，请刷新后重试。"));
+    this.wholeTokens = tokens;
+    return { folder: root, files, truncated, skipped };
+  }
+  async listFolder(root, only, limits) {
+    const tokens = new Map(), files = [];
     let truncated = false, skipped = 0;
     const walk = async (directory, depth) => {
       let entries;
@@ -271,7 +292,7 @@ export class DocumentStore {
           !(entry.isDirectory() || entry.isFile() && listed.test(entry.name))
         )
           continue;
-        if (files.length >= 1000) {
+        if (files.length >= limits.entries) {
           truncated = true;
           return;
         }
@@ -288,18 +309,14 @@ export class DocumentStore {
           relative: path.relative(root, file),
           path: file, isDirectory: String(metadata.isDirectory()), modified: String(metadata.mtimeMs / 1000), created: String(metadata.birthtimeMs / 1000),
         });
-        if (metadata.isDirectory()) { if (depth < 8) await walk(file, depth + 1); else truncated = true; }
+        if (metadata.isDirectory()) { if (depth < limits.depth) await walk(file, depth + 1); else truncated = true; }
       }
     };
     await walk(root, 0);
-    // A failed root scan must retain the last usable folder and token grants.
-    this.folder = root;
-    this.fileTokens = tokens;
-    this.pinned = only;
-    return { folder: root, files, truncated, skipped, readingRecoveryWarning, ...only && { pinned: true } };
+    return { files, tokens, truncated, skipped };
   }
   async openToken(token) {
-    const file = this.fileTokens.get(token);
+    const file = this.fileTokens.get(token) ?? this.wholeTokens.get(token);
     if (!file) throw new Error(t("目录已更新，请刷新后重试。"));
     return this.open(file);
   }

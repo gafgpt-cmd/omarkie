@@ -7,7 +7,21 @@
 - Heading and paragraph fragments (`[[Note#Heading]]`, `[[Note#^id]]`) open their target line.
 - A note opened alone in Home, Downloads, Desktop or a folder of over 500 entries: Markdown and wiki links open neighbouring notes in that folder or below it. The folder is not indexed, so a wiki link to a note not yet opened needs its exact file name and path: capitals count, aliases and subfolder searches do not.
 - Open a folder before vault search, linked mentions or graph.
-- Graph loads only when opened. First 200 notes; reports use the bounded inventory below.
+- Graph: see [Vault graph](#vault-graph). Reports use the bounded inventory below.
+
+## Vault graph
+
+- File → Vault graph. Loads only when opened. Every note of the folder is one dot; a line joins two notes when either links to the other.
+- Bigger dot: more links. Open note: accent colour with a ring.
+- Hover a dot: its path and its links. Click it: opens the note.
+- Zoom: wheel, pinch or the corner buttons. Drag to move. Keyboard, with the picture focused: arrows move, `+` and `-` zoom, `0` fits.
+- Filter: every word must match the path, an alias or a tag. `#word` looks at tags only. Case and accents are ignored.
+- **Around the open note**: notes up to 1, 2 or 3 links away, laid out on their own.
+- The list below the picture holds the same notes, 100 at a time, for keyboard and screen reader.
+- A link that several notes could answer draws no line. Images draw none.
+- Reduced motion: only the settled picture shows.
+- Unsaved drafts count. Nothing is written.
+- macOS app: draws the bounded inventory below and says when it is incomplete.
 
 ## Section embeds
 
@@ -288,6 +302,7 @@ These rules cover a picture alone on its line with no size of its own:
 
 - Selected folder only; no symlink traversal or ancestor-vault grants.
 - Existing tree inventory: 1,000 entries; depth 8.
+- Graph inventory: 50,000 entries; depth 32; 8 MiB/note; 128 MiB text; 30 seconds. Notes past the text limits stay in the graph without links, and the graph says how many.
 - Reference scan: 8 MiB/note; 64 MiB text; 5 seconds.
 - Assets: 50,000 entries; depth 12.
 - Incomplete inventory is visible; copied bundle export refuses it.
@@ -350,6 +365,7 @@ These rules cover a picture alone on its line with no size of its own:
 - Markdown parsing: existing markdown-it, MIT.
 - YAML CST/ranges: yaml, ISC; loaded with document tools.
 - Markdown checks: markdownlint, MIT; loaded on request.
+- Graph layout and zoom: d3-force 3.0.1, d3-zoom 3.0.1, d3-selection 3.0.1 (exact pins), ISC; no install scripts, no network calls.
 - Link/backlink model informed by Foam graph/workspace, MIT. No Foam source copied.
 - Zotero interoperability: Better BibTeX (MIT), documented Better CSL JSON export and postscript APIs. Zettlr (GPL-3.0) citation UX reference only; no code copied.
 - OKF: official v0.2 §§4, 8, 9, 11; https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md

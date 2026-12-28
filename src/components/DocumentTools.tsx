@@ -3,7 +3,7 @@ import { Dialog } from "./Dialog";
 import "./document-workflows.css";
 import { t } from "../i18n";
 import { host } from "../host";
-import type { BibliographyInfo, ConversionOptions, DocumentRecord, VaultSnapshot, FileEntry } from "../types";
+import type { BibliographyInfo, ConversionOptions, DocumentRecord, VaultNote, VaultSnapshot, WholeVault, FileEntry } from "../types";
 import type { Preferences } from "../preferences";
 import { makeReady, properties, setProperties, validateOKF } from "../../shared/frontmatter.mjs";
 import { referenceIndex, bundlePlan, type ReferenceNote } from "../../shared/references.mjs";
@@ -24,7 +24,7 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
   change(change: Change): Promise<void>; create(name: string, content: string): Promise<void>;
   convert(format: string, options: ConversionOptions): Promise<void>;
 }) {
-  const [tab, setTab] = useState(initial), [snapshot, setSnapshot] = useState<VaultSnapshot | null>(null), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
+  const [tab, setTab] = useState(initial), [snapshot, setSnapshot] = useState<VaultSnapshot | null>(null), [whole, setWhole] = useState<WholeVault | null>(null), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const [preview, setPreview] = useState<Change[]>([]), [report, setReport] = useState<string[]>([]), [tag, setTag] = useState(request?.startsWith("omarkie-tag:") ? decoded(request.slice(12)) : "");
   const [propertyKey, setPropertyKey] = useState("type"), [propertyValue, setPropertyValue] = useState("\"Reference\"");
   const [savedTemplates, setSavedTemplates] = useState(templates), [templateName, setTemplateName] = useState("");
@@ -47,15 +47,20 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
     return () => { active = false; unsubscribe(); };
   }, [folder, tab, vaultBibliography]);
   async function run(task: () => Promise<unknown> | unknown) { setBusy(true); setMessage(""); try { await task(); } catch (error) { setMessage(t((error as Error).message)); } finally { setBusy(false); } }
+  const pathOf = (note: { path?: string; token: string }) => note.path || files.find(file => file.token === note.token)?.path;
+  function withDrafts<T extends { notes: VaultNote[] }>(value: T): T {
+    const drafts = new Map(documents.filter(document => document.path).map(document => [document.path, document.content]));
+    return { ...value, notes: value.notes.map(note => ({ ...note, content: drafts.get(pathOf(note) ?? null) ?? note.content })) };
+  }
   async function scan() {
-    const value = await host.vaultSnapshot();
-    value.notes = value.notes.map(note => {
-      const draft = documents.find(document => document.path === (note.path || files.find(file => file.token === note.token)?.path));
-      return draft ? { ...note, content: draft.content } : note;
-    });
+    const value = withDrafts(await host.vaultSnapshot());
     setSnapshot(value); return value;
   }
-  const loadIndex = useEffectEvent(() => snapshot ? undefined : run(scan));
+  async function scanWhole() {
+    // A desktop build without the whole listing (macOS) draws its bounded one and says when that is incomplete.
+    setWhole(withDrafts(host.wholeVault ? await host.wholeVault() : { ...await host.vaultSnapshot(), unread: 0 }));
+  }
+  const loadIndex = useEffectEvent(() => tab === "graph" ? whole ? undefined : run(scanWhole) : snapshot ? undefined : run(scan));
   useEffect(() => {
     if (!["references", "backlinks", "graph"].includes(tab)) return;
     let active = true;
@@ -63,9 +68,9 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
     return () => { active = false; };
   }, [tab]);
   const { highlight, subscript, superscript, emoji, inlineMath } = preferences;
-  const index = useMemo(() => snapshot && referenceIndex(snapshot, { highlight, subscript, superscript, emoji, inlineMath }),
-    [snapshot, highlight, subscript, superscript, emoji, inlineMath]);
-  const current = index?.notes.find(note => record.path && record.path === (note.path || files.find(file => file.token === note.token)?.path));
+  const syntax = useMemo(() => ({ highlight, subscript, superscript, emoji, inlineMath }), [highlight, subscript, superscript, emoji, inlineMath]);
+  const index = useMemo(() => snapshot && referenceIndex(snapshot, syntax), [snapshot, syntax]);
+  const current = index?.notes.find(note => record.path && record.path === pathOf(note));
   let values: Record<string, unknown> = {}; let yamlError = "";
   try { values = properties(record.content); } catch (error) { yamlError = (error as Error).message; }
   const target = request?.startsWith("omarkie-wiki:") ? decoded(request.slice(13)) : request && !request.startsWith("omarkie-tag:") ? request : "";
@@ -109,7 +114,7 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
     <nav className="workflow-tabs" aria-label={t("文档工具")}>{(["properties", "references", "backlinks", "graph", "okf", "writing", "checks"] as ToolTab[]).map(value => <button key={value} data-tab={value} aria-pressed={tab === value} disabled={busy} onClick={() => { setTab(value); setPreview([]); setReport([]); }}>{labels[value]}</button>)}</nav>
     {message && <p role="alert">{message}</p>}
     {busy && <p role="status">{t("处理中…")}</p>}
-    {snapshot?.truncated && <p role="alert">{t("清点不完整，请缩小文件夹范围后再转换或导出。")}</p>}
+    {snapshot?.truncated && tab !== "graph" && <p role="alert">{t("清点不完整，请缩小文件夹范围后再转换或导出。")}</p>}
     {tab === "properties" && <section>
       <p>{t("修改明确可见且可撤销。未知字段、注释与正文保持原样。")}</p>
       {yamlError ? <p role="alert">{yamlError}</p> : <dl>{Object.entries(values).map(([key, value]) => <div key={key}><dt>{key}</dt><dd><code>{jsonValue(value) ?? t("请在源码模式下编辑此 YAML 引用。")}</code><button disabled={busy || jsonValue(value) === undefined} onClick={() => { setPropertyKey(key); setPropertyValue(jsonValue(value)!); }}>{t("编辑属性")}</button></dd></div>)}</dl>}
@@ -118,7 +123,7 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
       <button disabled={busy || !!yamlError || !propertyKey.trim()} onClick={() => void run(() => { setPreview([{ relative: record.name, before: record.content, after: setProperties(record.content, { [propertyKey.trim()]: JSON.parse(propertyValue) }) }]); })}>{t("预览属性修改")}</button>
     </section>}
     {["references", "backlinks", "graph"].includes(tab) && <section>
-      <button disabled={busy} onClick={() => void run(scan)}>{t("刷新知识库索引")}</button>
+      <button disabled={busy} onClick={() => void run(tab === "graph" ? scanWhole : scan)}>{t("刷新知识库索引")}</button>
       {tab === "references" && <>
         {resolution && <><p>{t("链接状态：{{state}}", { state: states[resolution.state] || resolution.state })}</p><ul>{resolution.candidates.filter((note): note is ReferenceNote => !!note.token).map(note => <li key={note.token}><button onClick={() => void run(async () => { await open(note.token, resolution.line); close(); })}>{note.relative}</button></li>)}</ul></>}
         <label>{t("标签搜索")}<input value={tag} onChange={event => setTag(event.target.value.replace(/^#/, ""))} /></label>
@@ -126,7 +131,7 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
         <ul>{(tag ? index?.tags(tag) || [] : target ? [] : index?.notes || []).map(note => <li key={note.token}><button onClick={() => void run(async () => { await open(note.token); close(); })}>{note.relative}</button></li>)}</ul>
       </>}
       {tab === "backlinks" && <><h3>{t("反向链接")}</h3><ul>{(current && index ? index.backlinks(current) : []).map((edge, at) => <li key={at}><button onClick={() => void run(async () => { await open(edge.source.token, edge.ref.line); close(); })}>{edge.source.relative}:{edge.ref.line}</button><blockquote>{sourceLines(edge.source.content).lines[edge.ref.line - 1]}</blockquote></li>)}</ul></>}
-      {tab === "graph" && index && <Suspense fallback={null}><VaultGraph index={index} open={token => void run(async () => { await open(token); close(); })} /></Suspense>}
+      {tab === "graph" && whole && <Suspense fallback={null}><VaultGraph vault={whole} syntax={syntax} current={whole.notes.find(note => record.path && record.path === pathOf(note))?.token} open={token => void run(async () => { await open(token); close(); })} /></Suspense>}
     </section>}
     {tab === "okf" && <section>
       <p>{t("OKF v0.2：type 为必填项；允许未知的类型与属性。已有笔记不会自动迁移。")}</p>

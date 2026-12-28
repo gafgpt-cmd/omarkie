@@ -1,0 +1,17 @@
+{
+  "Filter by name, folder, alias or #tag": "Filtra per nom, carpeta, àlies o #etiqueta",
+  "Notes shown": "Notes mostrades",
+  "Every note": "Totes les notes",
+  "Around the open note": "Al voltant de la nota oberta",
+  "Links away": "Enllaços de distància",
+  "The graph could not be drawn. Refresh the vault index to try again.": "No s'ha pogut dibuixar el graf. Actualitza l'índex de la cambra per tornar-ho a provar.",
+  "Part of this folder could not be listed, so some notes may be missing here.": "No s'ha pogut llegir part d'aquesta carpeta, així que hi poden faltar notes.",
+  "Notes whose text could not be read, shown without links: {{number}}": "Notes amb text que no s'ha pogut llegir, mostrades sense enllaços: {{number}}",
+  "Reading links…": "Llegint enllaços…",
+  "No notes match this filter.": "Cap nota coincideix amb aquest filtre.",
+  "Notes: {{shown}} of {{total}}": "Notes: {{shown}} de {{total}}",
+  "Links: {{links}}": "Enllaços: {{links}}",
+  "Graph picture. Arrow keys move it, + and - zoom, 0 fits it. The notes are listed below.": "Imatge del graf. Les fletxes la mouen, + i - canvien el zoom, 0 l'ajusta. Les notes són a la llista de sota.",
+  "Fit the graph": "Ajusta el graf",
+  "Show more notes ({{number}} left)": "Mostra més notes (en queden {{number}})"
+}
