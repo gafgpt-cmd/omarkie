@@ -1778,6 +1778,7 @@ export function checkLine(line, evidence, options = {}) {
       fallback: null,
       warning: false,
       retryTokens: [],
+      addedTokens: [],
       outOfFold: pinRes.outOfFold,
       evidenceValid: true,
     };
@@ -1853,16 +1854,10 @@ export function checkLine(line, evidence, options = {}) {
     checks.scope === "fail" ||
     checks.attribution === "fail";
 
-  const retryTokens = [];
-  if (semanticFailed) {
-    for (const f of findings) {
-      if (f.action === "retry" || f.action === "fallback_brief") {
-        for (const tok of f.missing ?? []) retryTokens.push(tok);
-        for (const tok of f.extra ?? []) retryTokens.push(tok);
-      }
-    }
-  }
-  const uniqueRetryTokens = [...new Set(retryTokens)];
+  // Words to put back and words to take out ask for opposite repairs, so a retry never gets them in one list.
+  const tokens = field => (semanticFailed
+    ? [...new Set(findings.filter(f => f.action === "retry" || f.action === "fallback_brief").flatMap(f => f[field] ?? []))]
+    : []);
 
   const mustFallbackToBrief = (!evidenceValid) || (!workingText.trim()) || (semanticFailed && !retryAvailable);
   const safeUnitFallback = typeof unitText === "string" ? unitText.trim() : "";
@@ -1891,7 +1886,8 @@ export function checkLine(line, evidence, options = {}) {
     resolved,
     fallback,
     warning,
-    retryTokens: uniqueRetryTokens,
+    retryTokens: tokens("missing"),
+    addedTokens: tokens("extra"),
     outOfFold: pinRes.outOfFold,
     evidenceValid,
   };
@@ -1960,6 +1956,12 @@ export function checkWrittenUnit(unit, options = {}) {
   };
 }
 
+/** The words one retry entry names: `lost` to put back, `added` to take out; an empty list is left out. */
+export function retryWords(parts) {
+  const words = ["lost", "added"].map(field => [field, [...new Set(parts.flatMap(part => part?.[field] ?? []))]]);
+  return Object.fromEntries(words.filter(([, list]) => list.length));
+}
+
 // --- Written ladder validator (OM-112): one chunk's model reply → the lines Fold may show ---
 const LADDER_STOPS = ["key", "takeaway", "topic"];
 const SECTION_STOPS = ["takeaway", "topic"];
@@ -1975,10 +1977,10 @@ const hasWords = text => /[\p{L}\p{N}]/u.test(String(text ?? ""));
 
 /**
  * Written ladder validator (design §4.4). `ask(retry)` calls the model for this chunk: `retry` null on the first
- * call, else `{ elementId: lostTokens[] }`; it resolves to the reply, or null when the retry call failed.
+ * call, else `{ elementId: { lost?, added? } }` (`retryWords`); it resolves to the reply, or null when the retry call failed.
  * A stop outside the contract (malformed, evidence outside its own unit or off its offsets, author words the
  * author never wrote, markup a model that obeyed the note would add: fixture 14) shows the unit's Brief words;
- * a stop that loses payload retries once naming the lost tokens, then shows Brief words; numbers it invented
+ * a stop that loses or adds payload retries once naming those tokens, then shows Brief words; numbers it invented
  * become gaps; Key ≤ Brief ≤ Full, Takeaway ≤ Key, Topic ≤ Takeaway. Raw, unknown and duplicate units are dropped.
  * Section lines are model lines quoting units of their own section, else the heading's local stop.
  * A chunk with nothing to fold makes no call; a reply that leaves no usable line throws `FOLD_INVALID`.
@@ -2034,7 +2036,7 @@ export async function checkLadderChunk(ask, { units, stops, pins = [], sectionId
   const accepted = accept(first);
   const results = new Map([...accepted].map(([id, entry]) => [id, check(entry, true)]));
   const retry = Object.fromEntries([...results].filter(([, result]) => lost(result))
-    .map(([id, result]) => [id, [...new Set(LADDER_STOPS.flatMap(stop => result.stops[stop].retryTokens))]]));
+    .map(([id, result]) => [id, retryWords(LADDER_STOPS.map(stop => ({ lost: result.stops[stop].retryTokens, added: result.stops[stop].addedTokens })))]));
   const retried = Object.keys(retry);
   if (retried.length) {
     const second = accept(await ask(retry));

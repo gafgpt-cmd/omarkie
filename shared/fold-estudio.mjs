@@ -2,14 +2,13 @@
 // checked chunk sheets into one sheet. No model call merges: dedupe, caps and order are code, so the same chunk
 // sheets give the same sheet whatever order they arrive in.
 
-import { NUMBER_GAP, checkFormat, checkLine, checkPins, countWords } from "./fold-check.mjs";
+import { NUMBER_GAP, checkFormat, checkLine, checkPins, countWords, retryWords } from "./fold-check.mjs";
 import {
   ESTUDIO_BLOCKS, ESTUDIO_FORMAT, ESTUDIO_LIMITS, ESTUDIO_REPLY_SCHEMA, ESTUDIO_VERSION,
   anchorQuote, estudioEvidence, estudioShapeProblems, evidenceFits, jsonSchemaProblems,
 } from "./fold-format.mjs";
 
 const L = ESTUDIO_LIMITS;
-const SEMANTIC = ["negation", "restriction", "condition", "uncertainty", "scope", "attribution"];
 const SCHEMA = ESTUDIO_REPLY_SCHEMA.properties;
 const DUPLICATE = 0.8;
 
@@ -17,8 +16,8 @@ const DUPLICATE = 0.8;
 export function estudioElements(units) {
   const elements = new Map();
   units.forEach((unit, index) => {
-    elements.set(unit.elementId, { text: unit.text, unitId: unit.elementId, order: index });
     const cells = unit.cells ?? [];
+    elements.set(unit.elementId, { text: unit.text, unitId: unit.elementId, order: index, table: cells.length > 0 });
     const headerRow = Math.min(...cells.map(cell => cell.row));
     cells.forEach((cell, at) => elements.set(cell.elementId, { text: cell.text, unitId: unit.elementId, order: index + (at + 1) / (cells.length + 1), row: cell.row, header: cell.row === headerRow }));
   });
@@ -31,6 +30,18 @@ const overlaps = (a, b) => a.elementId === b.elementId && a.start < b.end && b.s
 const evidenceKey = entry => `${entry.elementId}\u0001${entry.start}\u0001${entry.end}`;
 const unionEvidence = (...lists) => [...new Map(lists.flat().map(entry => [evidenceKey(entry), entry])).values()];
 
+// Every passage once: a quote that overlaps another of the same element joins it, so a "not" two quotes share counts once.
+function passagesOnce(evidence) {
+  let once = [];
+  for (const entry of evidence) {
+    const met = once.filter(other => overlaps(other, entry));
+    const joined = [...met, entry].sort((a, b) => a.start - b.start)
+      .reduce((all, next) => (next.end <= all.end ? all : { ...all, quote: all.quote + next.quote.slice(all.end - next.start), end: next.end }));
+    once = [...once.filter(other => !met.includes(other)), joined];
+  }
+  return once;
+}
+
 const TEXT_SKIP = new Set(["evidence", "elementId", "quote", "id", "from", "to", "kind"]);
 // The words of an item: every text field, ids and quotes left out.
 function wordsOf(value, out = []) {
@@ -42,6 +53,7 @@ function wordsOf(value, out = []) {
 /** The words of an item as one line, without ids and quotes. */
 export const textOf = value => wordsOf(value).filter(Boolean).join("; ");
 
+const sameWords = (a, b) => folded(a) === folded(b);
 const folded = text => String(text ?? "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 function grams(text) {
   const source = ` ${folded(text)} `, counts = new Map();
@@ -85,17 +97,26 @@ const ITEM_SCHEMA = Object.freeze({
   ...Object.fromEntries(["caso", "numeros", "nunca", "buzzwords", "cards", "gaps"].map(block => [block, SCHEMA[block].items])),
 });
 
-function semanticLoss(text, evidence) {
-  const result = checkLine(text, evidence);
-  const failed = SEMANTIC.filter(cls => result.checks[cls] === "fail");
-  return failed.length ? (result.retryTokens.length ? result.retryTokens : failed) : null;
+// The payload words that refuse some items: `lost` to put back, `added` to take out; null when there are none.
+function lossOf(parts) {
+  const words = retryWords(parts);
+  return Object.keys(words).length ? words : null;
 }
 
+// A passage two quotes share needs its "not" said once, yet two cells quoting one "when" may each say it: words are
+// lost against every passage once, added against every quote.
+const semanticLoss = (text, evidence) => lossOf([{ lost: checkLine(text, passagesOnce(evidence)).retryTokens, added: checkLine(text, evidence).addedTokens }]);
+
+// A second row under the label of `kept` is no second fact when `kept` shows all of it: the same numbers, the same quoted
+// words, and every "never" or "only if" those quotes hold. A short quote ("Yes") may be anchored at an earlier "Yes" of
+// its paragraph, so words one quote holds of the other count too.
+const repeats = (row, kept) => numbersOf(row) === numbersOf(kept)
+  && evidenceOf(row).every(entry => evidenceOf(kept).some(other => entry.elementId === other.elementId
+    && (overlaps(entry, other) || entry.quote.includes(other.quote) || other.quote.includes(entry.quote))))
+  && !semanticLoss(textOf(kept), evidenceOf(row))?.lost;
+
 // An arrow label names a branch; its nodes carry the payload, so a label may add none of its own.
-function addedPayload(text, evidence) {
-  const added = checkLine(text, evidence).findings.filter(finding => SEMANTIC.includes(finding.class) && finding.extra?.length).flatMap(finding => finding.extra);
-  return added.length ? [...new Set(added)] : null;
-}
+const addedPayload = (text, evidence) => lossOf([{ added: checkLine(text, evidence).addedTokens }]);
 
 // Numbers no quote holds become the visible gap "—?"; the field keeps every other word.
 const grounded = (text, evidence) => (text ? checkLine(text, evidence).text : text);
@@ -111,7 +132,7 @@ function unitOnce(item) {
 }
 
 /**
- * Checks one line item: `{ item }` passes (invented numbers gapped), `{ lost, item }` dropped payload words,
+ * Checks one line item: `{ item }` passes (invented numbers gapped), `{ loss, item }` lost or added payload words,
  * `{ long, item }` runs over its word cap, `{ drop }` cannot stand (bad shape, quote, markup).
  */
 function checkItem(kind, item, fits, schema = ITEM_SCHEMA[kind]) {
@@ -128,8 +149,8 @@ function checkItem(kind, item, fits, schema = ITEM_SCHEMA[kind]) {
     if (checkLine([amount.trim(), item.unit, aside].filter(Boolean).join(" "), item.evidence).checks.number === "fail") fixed.value = NUMBER_GAP;
   }
   if (!spec.plain) {
-    const lost = semanticLoss(spec.fields.map(field => item[field]).filter(Boolean).join("; "), item.evidence);
-    if (lost) return { lost, item: fixed };
+    const loss = semanticLoss(spec.fields.map(field => item[field]).filter(Boolean).join("; "), item.evidence);
+    if (loss) return { loss, item: fixed };
   }
   if (spec.long && countWords(fixed[spec.long[0]]) > spec.long[1]) return { long: spec.long[1], item: fixed };
   return { item: fixed };
@@ -138,14 +159,15 @@ function checkItem(kind, item, fits, schema = ITEM_SCHEMA[kind]) {
 // Reads `parts` (results of checkItem) of one nested item: any drop drops it, any loss retries it.
 const nested = parts => ({
   drop: parts.some(part => part.drop),
-  lost: parts.some(part => part.lost) ? [...new Set(parts.flatMap(part => part.lost ?? []))] : null,
+  loss: lossOf(parts.map(part => part.loss)),
 });
 
 /**
  * Checks one reply against the chunk's elements: the passing items as a sheet, the items to retry (each with its
- * sheet fragment, its lost words or word cap), and the items dropped with the evidence they quoted.
+ * sheet fragment, its lost and added words or word cap), and the items dropped with the evidence they quoted. A table
+ * row `onSheet` knows is skipped.
  */
-function checkReply(reply, elements) {
+function checkReply(reply, elements, onSheet = () => false) {
   const anchor = value => (Array.isArray(value) ? value.map(anchor)
     : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key,
       key === "evidence" && Array.isArray(item) ? item.map(entry => anchorQuote(entry, elements.get(entry?.elementId)?.text)) : anchor(item)]))
@@ -158,14 +180,14 @@ function checkReply(reply, elements) {
     if (evidence.length) dropped.push({ block, evidence });
   };
   const hold = (block, fragment, result) => pending.push({
-    block, fragment, reason: result.lost ? "lost" : "long",
-    retry: { block, text: textOf(fragment), ...(result.lost ? { lost: result.lost } : { words: result.long }) },
+    block, fragment, reason: result.loss ? "loss" : "long",
+    retry: { block, text: textOf(fragment), ...(result.loss ?? { words: result.long }) },
   });
   // `block` names the sheet block the reader and the stored sheet know; `kind` the line shape inside it.
   const flat = (block, item, place, fragment, kind = block) => {
     const result = checkItem(kind, item, fits);
     if (result.drop) return drop(block, item);
-    if (result.lost || result.long) return hold(block, fragment(result.item), result);
+    if (result.loss || result.long) return hold(block, fragment(result.item), result);
     place(result.item);
   };
   const value = anchor(reply ?? {});
@@ -187,7 +209,7 @@ function checkReply(reply, elements) {
     if (jsonSchemaProblems(SCHEMA[block].items, item, block).length || estudioShapeProblems({ [block]: [item] }).length) return drop(block, item);
     const result = check(item);
     if (result.drop || (result.item && estudioShapeProblems({ [block]: [result.item] }).length)) return drop(block, item);
-    if (result.lost) return hold(block, { [block]: [result.item] }, result);
+    if (result.loss) return hold(block, { [block]: [result.item] }, result);
     if (result.item) sheet[block].push(result.item);
   };
   for (const table of list("vs")) {
@@ -200,23 +222,26 @@ function checkReply(reply, elements) {
         .map(([elementId, element]) => ({ elementId, quote: element.text, start: 0, end: element.text.length }));
       const sourceRows = entries => new Set(entries.map(entry => elements.get(entry.elementId)).filter(element => element?.row !== undefined)
         .map(element => `${element.unitId}\u0001${element.row}`));
+      // "At 48 hours" stands once in a paragraph whose later values fill the column: the paragraphs a column's cells
+      // quote ground its heading, a row's its label, and all of them the title.
+      const passages = entries => [...new Set(entries.map(entry => entry.elementId))].map(elementId => ({ elementId, quote: elements.get(elementId)?.text ?? "" }));
       const rows = [];
       for (const row of table.rows) {
+        if (onSheet(table.title, row)) continue;
         const cells = row.cells.map(cell => checkItem("cell", cell, fits, null));
         const verdict = nested(cells);
         if (verdict.drop || markup(row.label)) { drop("vs", row); continue; }
-        const own = sourceRows(evidenceOf(row));
-        const rowEvidence = [...evidenceOf(row), ...sourceCells(element => own.has(`${element.unitId}\u0001${element.row}`))];
-        const fixed = { ...row, label: grounded(row.label, rowEvidence), cells: cells.map(cell => cell.item) };
-        const lost = semanticLoss([row.label, ...row.cells.map(cell => cell.text)].filter(Boolean).join("; "), rowEvidence);
-        if (lost) hold("vs", { vs: [{ ...table, rows: [fixed] }] }, { lost });
+        const quoted = evidenceOf(row), own = sourceRows(quoted);
+        const rowEvidence = [...quoted, ...sourceCells(element => own.has(`${element.unitId}\u0001${element.row}`))];
+        // A whole table holds the other rows' numbers too, so it grounds no label.
+        const label = grounded(row.label, [...rowEvidence, ...passages(quoted.filter(entry => !elements.get(entry.elementId).table))]);
+        const fixed = { ...row, label, cells: cells.map(cell => cell.item) };
+        const loss = semanticLoss([row.label, ...row.cells.map(cell => cell.text)].filter(Boolean).join("; "), rowEvidence);
+        if (loss) hold("vs", { vs: [{ ...table, rows: [fixed] }] }, { loss });
         else rows.push(fixed);
       }
       const tablesOf = new Set(evidence.map(entry => elements.get(entry.elementId)?.unitId));
       const headers = sourceCells(element => element.header && tablesOf.has(element.unitId));
-      // "At 48 hours" stands once in a paragraph whose later values fill the column: the paragraphs a column's cells
-      // quote ground its heading, and all of them the title.
-      const passages = entries => [...new Set(entries.map(entry => entry.elementId))].map(elementId => ({ elementId, quote: elements.get(elementId)?.text ?? "" }));
       const columns = table.columns.map((column, at) => grounded(column, [...evidence, ...headers, ...passages(table.rows.flatMap(row => row.cells[at]?.evidence ?? []))]));
       return { item: rows.length ? { title: grounded(table.title, [...evidence, ...passages(evidence)]), columns, rows } : null };
     });
@@ -231,10 +256,9 @@ function checkReply(reply, elements) {
       const edges = flow.edges.map(edge => {
         if (!edge.label) return { edge };
         const evidence = [...byId.get(edge.from).evidence, ...byId.get(edge.to).evidence];
-        return { edge: { ...edge, label: grounded(edge.label, evidence) }, lost: addedPayload(edge.label, evidence) };
+        return { edge: { ...edge, label: grounded(edge.label, evidence) }, loss: addedPayload(edge.label, evidence) };
       });
-      const lost = verdict.lost || edges.some(edge => edge.lost) ? [...new Set([...(verdict.lost ?? []), ...edges.flatMap(edge => edge.lost ?? [])])] : null;
-      return { lost, item: { title: grounded(flow.title, evidenceOf(flow)), nodes: nodes.map(node => node.item), edges: edges.map(edge => edge.edge) } };
+      return { loss: lossOf([verdict.loss, ...edges.map(edge => edge.loss)]), item: { title: grounded(flow.title, evidenceOf(flow)), nodes: nodes.map(node => node.item), edges: edges.map(edge => edge.edge) } };
     });
   }
   for (const mnemonic of list("mnemonics")) {
@@ -242,7 +266,7 @@ function checkReply(reply, elements) {
       if (markup(mnemonic.label, mnemonic.word, ...mnemonic.items.map(item => item.letter))) return { drop: true };
       const items = mnemonic.items.map(item => checkItem("letter", item, fits, null));
       const verdict = nested(items);
-      return verdict.drop ? { drop: true } : { lost: verdict.lost, item: { ...mnemonic, items: items.map(item => item.item) } };
+      return verdict.drop ? { drop: true } : { loss: verdict.loss, item: { ...mnemonic, items: items.map(item => item.item) } };
     });
   }
   return { sheet, pending, dropped };
@@ -251,8 +275,8 @@ function checkReply(reply, elements) {
 /**
  * Checks one Estudio chunk (design §4.6 classes on every item): `ask(retry)` returns a reply object, `retry` null
  * first, then the list of refused items. Every item must quote its own unit or table cell word for word. An invented
- * number becomes the gap "—?". An item that dropped payload, or runs over its word cap, is asked for once more by
- * name; payload still lost then drops it (never a fake), a long line stays and counts as long. Markup or a bad quote
+ * number becomes the gap "—?". An item that lost or added payload, or runs over its word cap, is asked for once more by
+ * name; payload still wrong then drops it (never a fake), a long line stays and counts as long. Markup or a bad quote
  * drops the item. A dropped item keeps its evidence in `checks.dropped`, so the reader can open the source.
  */
 export async function checkEstudioChunk(ask, { units, pins = [] }) {
@@ -260,11 +284,12 @@ export async function checkEstudioChunk(ask, { units, pins = [] }) {
   const first = checkReply(await ask(null), elements);
   const parts = [first.sheet], dropped = [...first.dropped];
   if (first.pending.length) {
-    const second = checkReply(await ask(first.pending.map(entry => entry.retry)), elements);
-    // A table needs two rows, so a retry of one refused row brings a passed row back with it: that row is no second fact.
-    const passed = new Set(first.sheet.vs.flatMap(table => table.rows.map(row => textOf([table.title, row]))));
-    const resent = table => ({ ...table, rows: table.rows.filter(row => !passed.has(textOf([table.title, row]))) });
-    parts.push({ ...second.sheet, vs: second.sheet.vs.map(resent).filter(table => table.rows.length) });
+    // A table needs two rows, so a retry of one refused row brings a passed row back with it, at times reworded: that
+    // row is no second fact, whatever the check would say of it.
+    const passed = first.sheet.vs.flatMap(table => table.rows.map(row => ({ title: table.title, row })));
+    const onSheet = (title, row) => passed.some(entry => sameWords(entry.title, title) && sameWords(entry.row.label, row.label) && repeats(row, entry.row));
+    const second = checkReply(await ask(first.pending.map(entry => entry.retry)), elements, onSheet);
+    parts.push(second.sheet);
     dropped.push(...second.dropped);
     const answered = [...evidenceOf(second.sheet), ...second.pending.flatMap(entry => evidenceOf(entry.fragment))];
     // A refused item the retry answered (same quoted words) gives way to the answer; else a long line stays as it was.
@@ -282,12 +307,12 @@ export async function checkEstudioChunk(ask, { units, pins = [] }) {
 
 const starsOf = value => Math.max(value.stars ?? 0, ...(value.rows ?? value.bullets ?? []).map(starsOf), 0);
 
-// Folds later items into the first that says the same thing: higher stars win, evidence joins; `merged` sees each folded item.
+// Folds later items into the first that says the same thing: higher stars win, evidence joins; `merged` sees each folded item and the one it folds into.
 function dedupe(list, same, merged = () => {}) {
   const kept = [];
   for (const item of list) {
     const at = kept.findIndex(other => same(other, item));
-    if (at >= 0) merged(item);
+    if (at >= 0) merged(item, kept[at]);
     if (at < 0) kept.push(item);
     else if ("evidence" in item) kept[at] = { ...kept[at], ...("stars" in item ? { stars: Math.max(kept[at].stars, item.stars) } : {}), evidence: unionEvidence(kept[at].evidence, item.evidence) };
     else if ("stars" in item) kept[at] = { ...kept[at], stars: Math.max(kept[at].stars, item.stars) };
@@ -329,8 +354,8 @@ function sheetLines(sheet) {
  * Merges checked sheets (chunk sheets, carried items, retry answers; any block may be missing) into one sheet.
  * With `elements` items sort into reading order by their first quote first, so the arrival order of chunks does not
  * matter. Duplicates (overlapping quotes of one element and 3-gram Dice > 0.8) fold into the first; caps keep the
- * most-starred items and list the rest in `checks.dropped`, so a fact never leaves without a trace. The one-liner is
- * the most-starred, the first on a tie.
+ * most-starred items and list the rest in `checks.dropped`, so a fact never leaves without a trace. Prohibitions have
+ * no cap: a missing "never" can do harm. The one-liner is the most-starred, the first on a tie.
  */
 export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = {}) {
   const parts = sheets.filter(Boolean);
@@ -347,7 +372,6 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
     : list);
   const all = block => ordered(parts.flatMap(part => part[block] ?? []));
   const dropped = [...parts.flatMap(part => part.checks?.dropped ?? [])];
-  const sameWords = (a, b) => folded(a) === folded(b);
   const merged = block => item => dropped.push({ block, evidence: unionEvidence(evidenceOf(item)) });
 
   // Titles match word for word: "Nephritic" and "Nephrotic prototypes" are near in letters, and a merge would file one
@@ -361,7 +385,8 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
   }
   const vs = [];
   for (const table of tables) {
-    const rows = capped(dedupe(table.rows, (a, b) => sameWords(a.label, b.label), merged("vs")), L.vsRows, merged("vs"));
+    const folds = (row, kept) => { if (!repeats(row, kept)) merged("vs")(row); };
+    const rows = capped(dedupe(table.rows, (a, b) => sameWords(a.label, b.label), folds), L.vsRows, merged("vs"));
     if (rows.length >= 2) vs.push({ ...table, rows });
     else dropped.push({ block: "vs", evidence: unionEvidence(evidenceOf(rows)) });
   }
@@ -380,7 +405,7 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
     numeros: besideSame(capped(dedupe(all("numeros"), sameItem, merged("numeros")), L.numeros, merged("numeros"))),
     flujo: capped(dedupe(all("flujo"), sameItem, merged("flujo")), L.flujo, merged("flujo")),
     bloques: [...kinds].map(([kind, bullets]) => ({ kind, bullets: capped(dedupe(ordered(bullets.filter(saysMore)), sameItem, merged("bloques")), L.bullets, merged("bloques")) })).filter(bloque => bloque.bullets.length),
-    nunca: capped(dedupe(all("nunca"), sameItem, merged("nunca")), L.nunca, merged("nunca")),
+    nunca: dedupe(all("nunca"), sameItem, merged("nunca")),
     buzzwords: capped(dedupe(all("buzzwords"), (a, b) => sameWords(a.term, b.term) || sameItem(a, b), merged("buzzwords")), L.buzzwords, merged("buzzwords")),
     mnemonics: capped(dedupe(all("mnemonics"), (a, b) => sameWords(a.word, b.word), merged("mnemonics")), L.mnemonics, merged("mnemonics")),
     cards: capped(dedupe(all("cards"), sameItem, merged("cards")), L.cards, merged("cards")),

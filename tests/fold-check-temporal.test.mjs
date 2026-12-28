@@ -68,7 +68,7 @@ test("the recorded beta-blocker Numbers item retries and drops its unsupported a
   const { estudio } = await checkEstudioChunk(async retry => { asked.push(retry); return reply; }, { units: [unit] });
   assert.equal(asked.length, 2);
   assert.equal(asked[0], null);
-  assert.deepEqual(asked[1].map(entry => [entry.block, entry.lost]), [["numeros", ["after"]]]);
+  assert.deepEqual(asked[1].map(entry => [entry.block, entry.lost, entry.added]), [["numeros", undefined, ["after"]]]);
   assert.deepEqual(estudio.numeros, []);
   assert.deepEqual(estudio.checks.dropped.map(entry => [entry.block, entry.evidence.map(entry => entry.quote)]), [["numeros", [quote]]]);
 });

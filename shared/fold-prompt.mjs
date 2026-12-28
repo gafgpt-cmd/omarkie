@@ -1,4 +1,4 @@
-// Fold prompts (design §4.4-4.5): the written-ladder instruction (v2, OM-112) and the Estudio instruction (v2,
+// Fold prompts (design §4.4-4.5): the written-ladder instruction (v2, OM-112) and the Estudio instruction (v3,
 // OM-114), their reply schemas and deterministic contract checks, the chunk as JSON data, and the reply parse both
 // routes share. Note text travels only inside JSON string fields, so it reads as data, never as instructions.
 
@@ -11,7 +11,7 @@ import {
 
 export const FOLD_PROMPT_VERSION = 2;
 export const FOLD_SCHEMA_VERSION = 1;
-export const ESTUDIO_PROMPT_VERSION = 2;
+export const ESTUDIO_PROMPT_VERSION = 3;
 export const ESTUDIO_SCHEMA_VERSION = ESTUDIO_VERSION;
 export const FOLD_REPLY_BYTES = 512 * 1024;
 
@@ -86,7 +86,7 @@ export function foldInstruction({ outLang }) {
     "pins: words the reader marked as must-keep; that unit's key keeps them.",
     `role, one per unit: ${ROLES.map(role => `${role} (${ROLE_HINTS[role]})`).join(", ")}.`,
     `Write model lines in language "${outLang}". Evidence quotes and author lines stay in the source language.`,
-    "retry: each listed unit lost those words last time; keep them, or make that stop an author line with the brief.",
+    "retry: each listed unit was refused last time. lost: words its lines dropped, put them back. added: words its lines say more often than the note does, take them out. If that breaks a stop, make it an author line with the brief.",
   ].join("\n");
 }
 
@@ -145,7 +145,7 @@ export function estudioInstruction({ outLang }) {
     "Say only what the quoted words say: no inference, no cause the note does not give, no stronger or weaker wording (keep probable, usual, suggests). First, early, most or often stays with the one finding the note gives it to, and a group is named as narrowly as the note names it. Never add a fact, a number, a link, a URL, HTML, an image or Markdown markup. Leave a block empty rather than invent: empty lists are fine.",
     "pins: words the reader marked as must-keep; keep them in some item.",
     `Write items in language "${outLang}". Evidence quotes stay in the source language.`,
-    "retry: items the checker refused last time, with the words they lost or their word limit. Resend only those items, fixed, every other list empty and oneLiner null; leave out an item you cannot fix.",
+    "retry: items the checker refused last time and why. lost: words the quotes hold and the item dropped, put them back. added: words the item says more often than its quotes do, take them out, or quote the note's words that say them. words: the item's word limit. Resend only those items, fixed, every other list empty and oneLiner null; leave out an item you cannot fix.",
   ].join("\n");
 }
 

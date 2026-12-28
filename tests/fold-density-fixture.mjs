@@ -38,7 +38,7 @@ export function recorded(id, record = "estudio-reply.json") {
     assert.ok(item, "the recorded unsupported after label remains unchanged");
     item.refused = 0;
     const { label, value, unit, consequence, evidence } = item.value;
-    refusals.push({ block: "numeros", text: [label, value, unit, consequence].join("; "), lost: ["after"], evidence });
+    refusals.push({ block: "numeros", text: [label, value, unit, consequence].join("; "), added: ["after"], evidence });
   }
   return { markdown, items, reply, refusals };
 }

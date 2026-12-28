@@ -35679,7 +35679,7 @@
         "assert.notEqual(lossy, phrase, `${id}: ${token}`)",
         "assert.deepEqual(result.retried, [target.elementId], `${id} ${token}: ${phrase}`)",
         "assert.equal(result.asked.length, 2)",
-        "assert.ok(result.asked[1][target.elementId].length > 0, `${id} ${token}: the retry names the lost words`)",
+        "assert.ok(result.asked[1][target.elementId].lost.length > 0, `${id} ${token}: the retry names the lost words`)",
         "assert.deepEqual([entry.key.by, entry.key.text], [\"model\", phrase], `${id} ${token}`)",
         "assert.equal(entry.checks.negation, \"pass\")",
         "assert.deepEqual(entry.key, { by: \"author\", text: stops.get(target.elementId).brief }, `${id} ${token}: ${phrase}`)",
@@ -35970,7 +35970,8 @@
         "assert.equal(merged.oneLiner.text, \"Convulsiones: suero hipertónico\")",
         "assert.equal(mergeEstudio([sheet({ oneLiner: b.oneLiner }), sheet({ oneLiner: { ...a.oneLiner, stars: 2 } })], { elements: noteElements }).oneLiner.text, \"Corrección lenta del sodio\", \"a tie goes to reading order\")",
         "assert.deepEqual(estudioProblems(merged), [])",
-        "assert.deepEqual(capped.map(item => item.text), [\"alfa\", \"bravo\", \"charlie\", \"delta\", \"echo\", \"foxtrot\", \"golf\", \"juliett\"].slice(0, ESTUDIO_LIMITS.nunca), \"the starred item survives the cap\")",
+        "assert.deepEqual(capped.bullets.map(item => item.text), [\"alfa\", \"bravo\", \"charlie\", \"delta\", \"echo\", \"foxtrot\", \"golf\", \"juliett\"], \"the starred item survives the cap\")",
+        "assert.deepEqual(nunca.map(item => item.text), names, \"no count drops a prohibition\")",
         "assert.deepEqual([kept.oneLiner, kept.cards.map(item => item.q)], [null, [\"¿Límite?\"]])",
         "assert.deepEqual(estudioOutOfFold(merged, [{ elementId: at(LIMIT).elementId, quote: \"No corregir más de 8 mmol/L en 24 horas\" }]), [])",
         "assert.equal(estudioOutOfFold(kept, [{ elementId: at(\"15 mg\").elementId, quote: \"15 mg\" }]).length, 1)"
