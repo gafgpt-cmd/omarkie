@@ -337,7 +337,7 @@ test("Spanish catalogs never fall back to English UI labels", () => {
   const english = JSON.parse(readFileSync(new URL("en.json", catalogs), "utf8"));
 
   const unchanged = new Map([
-    ["Base", "Spanish cognate"], ["Kraft", "Spanish paper name"], ["Corte", "Spanish source mode name"], ["Estudio", "Spanish mode name"],
+    ["Base", "Spanish cognate"], ["Bases", "Spanish cognate"], ["Kraft", "Spanish paper name"], ["Corte", "Spanish source mode name"], ["Estudio", "Spanish mode name"],
     ["No", "Spanish negation"], ["Clip_tool", "Spanish cognate"], ["Extra_tool", "Spanish cognate"], ["Tutor", "Spanish cognate"], ["Tutor_view", "Spanish cognate"], ["Canvas_view", "feature name"], ["local", "Spanish cognate"], ["variable", "Spanish cognate"],
     ["排版", "Visual is a Spanish adjective"], ["编辑器", "Editor is a Spanish noun"],
     ["Dataview", "plugin name"], ["Glass", "feature name"], ["Canvas", "feature name (JSON Canvas board)"], ["Canvas…", "feature name (JSON Canvas board)"], ["Payload", "feature name"], ["OKF", "format identifier"], ["HTML", "format identifier"], ["Markdown", "format identifier"], ["Marp", "format identifier"],
