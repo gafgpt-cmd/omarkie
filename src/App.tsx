@@ -29,7 +29,8 @@ import { headingSlug } from "../shared/wiki-syntax.mjs";
 import { parsePdfLink } from "../shared/pdf-link.mjs";
 import { parseMediaLink } from "../shared/media-link.mjs";
 import { blockNotice } from "./editor/blockNotice";
-import { configureEmbeds, embeddedMarkdown, freezeEmbeds, openVaultNote, renderEmbeds, unresolvedEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
+import type { BaseFiles } from "./editor/base-history";
+import { configureEmbeds, embeddedMarkdown, embedFileWritten, freezeEmbeds, openVaultNote, renderEmbeds, unresolvedEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines, settleImages } from "./editor/print";
 import { commandForKey, commandKey, commandsByAction } from "./commands";
 import { focusScopes, loadPreferences, readPreferences } from "./preferences";
@@ -199,7 +200,7 @@ export default function App() {
     },
     sizes: (id, sources) => host.imageSizes(id, sources),
     open: async (relative, line) => {
-      if (/\.base$/i.test(relative)) { setBaseOpen(relative); return; }
+      if (/\.base$/i.test(relative)) { setBaseOpen({ relative }); return; }
       const file =embedSession.current.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === relative);
       const record = file && await embedSession.current.openToken(file.token);
       if (record) jumpTo(record.id, line);
@@ -351,14 +352,39 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const cockpitOpen = !!cockpitVault && cockpitVault === session.folder;
   if (!cockpitOpen && cockpitVault) setCockpitVault(null);
-  // Bases (`.base`) in the file list open as read-only views; everything else opens as a document.
-  const [baseOpen, setBaseOpen] = useState<string | null>(null);
+  // Bases (`.base`) in the file list open as tables or cards; everything else opens as a document.
+  const [baseOpen, setBaseOpen] = useState<{ relative: string; fresh?: boolean } | null>(null);
   function openListed(token: string) {
     showPicked();
     const file = session.files.find(item => item.token === token), relative = file?.relative.replaceAll("\\", "/");
-    if (relative && /\.base$/i.test(relative)) { setBaseOpen(relative); return Promise.resolve(true); }
+    if (relative && /\.base$/i.test(relative)) { setBaseOpen({ relative }); return Promise.resolve(true); }
     return session.openToken(token);
   }
+  // A new Base opens on its columns, once the naming dialog has given its place back.
+  async function runFileOperation(operation: FileOperation) {
+    const result = await session.fileOperation(operation), relative = operation.action === "new-base" && vaultRelative(session.folder, result?.newPath);
+    if (relative) return () => setBaseOpen({ relative, fresh: true });
+  }
+  // A Base writes to a note where it is: in its editor while one is open there, so its unsaved words and its own Undo stay.
+  const baseFolder = session.folder, writeNote = host.writeNote?.bind(host);
+  const openNote = (relative: string) => embedSession.current.documents.find(record => vaultRelative(baseFolder, record.path) === relative);
+  const baseFiles: BaseFiles | undefined = !readOnly && baseFolder && writeNote ? {
+    folder: baseFolder,
+    read: async relative => {
+      const record = openNote(relative);
+      if (record) return editors.current.get(record.id)?.markdown() ?? record.content;
+      return (await host.readNotes?.([relative], baseFolder))?.[0]?.content ?? null;
+    },
+    write: async (relative, before, after) => {
+      const session = embedSession.current, record = openNote(relative);
+      if (!record) { await writeNote(relative, before, after, baseFolder); embedFileWritten(relative); void session.refresh(); return; }
+      const target = editors.current.get(record.id);
+      if (session.fileOperationBusy || record.conflict || target?.composing()) throw new Error(t("当前不可编辑"));
+      if (!target) { session.update(record.id, { content: after }); return; }
+      if (target.markdown() === before) target.transform(() => after);
+      if (target.markdown() !== after) throw new Error(t("当前不可编辑"));
+    },
+  } : undefined;
   const [boardRequest, setBoardRequest] = useState<{ note: string; magnet: string; at: number }>();
   const [canvasRequest, setCanvasRequest] = useState<CanvasRequest | null>(null);
   const [sideTile, setSideTile] = useState<Exclude<SideTileKind, "tutor"> | null>(null);
@@ -1714,7 +1740,7 @@ export default function App() {
         });
       } catch (error) { session.setMessage((error as Error).message); }
     }
-    else if (action === "new-file" || action === "new-folder") setFileOperation({ action, path: session.folder || undefined, name: action === "new-file" ? t("未命名.md") : t("新文件夹") });
+    else if (action === "new-file" || action === "new-folder" || action === "new-base") setFileOperation({ action, path: session.folder || undefined, name: action === "new-file" ? t("未命名.md") : action === "new-base" ? t("Table") : t("新文件夹") });
     else if (action === "undo-file") void session.fileOperation({ action: "undo" }).catch(e => session.setMessage(e.message));
     else if (["preferences", "plugins", "quick-open", "statistics", "recent", "global-search", "user-guide", "keyboard-modifiers", "table", "link", "reference-link", "footnote"].includes(action)) {
       setSelectedText(editor()?.selectionText() || ""); setDialog(action as typeof dialog);
@@ -1897,6 +1923,7 @@ export default function App() {
         </div>
       )}
       <Sidebar
+        newBase={!!host.writeNote}
         operation={operation => { if (operation.action === "trash" || operation.action === "undo" || operation.target) void session.fileOperation(operation).catch(e => session.setMessage(e.message)); else setFileOperation(operation); }}
         search={() => setDialog("global-search")} recent={() => setDialog("recent")} notify={session.setMessage}
         documents={session.documents}
@@ -2166,7 +2193,7 @@ export default function App() {
         create={async (name, content) => { const record = { id: crypto.randomUUID(), path: null, name, content, savedContent: "", diskHash: null, lineEnding: "\n" }; await host.registerDraft(record); await session.add(record); }}
         convert={async (format, options) => { if (session.activeId !== tools.id) throw new Error(t("请先选择原笔记再导出")); await exportDocument(format, options); }}
       />}</Suspense>
-      {fileOperation && <FileOperationDialog operation={fileOperation} files={session.files} folder={session.folder} run={session.fileOperation} close={() => setFileOperation(null)} />}
+      {fileOperation && <FileOperationDialog operation={fileOperation} files={session.files} folder={session.folder} run={runFileOperation} close={() => setFileOperation(null)} />}
       {course && course.vault === session.folder && <Suspense fallback={null}><FoldCourse
         key={course.vault} vault={course.vault} initialFolder={course.folder} files={session.files} documents={session.documents}
         inventoryIncomplete={session.inventoryIncomplete} close={() => setCourse(null)} open={openCourseSource}
@@ -2178,7 +2205,7 @@ export default function App() {
       {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => {
         showPicked();
         if (/\.canvas$/i.test(match.token)) return openCanvas(undefined, false, { file: match.token });
-        if (/\.base$/i.test(match.token)) return setBaseOpen(match.token);
+        if (/\.base$/i.test(match.token)) return setBaseOpen({ relative: match.token });
         const record = await session.openToken(match.token); if (record) jumpTo(record.id, match.line);
       }} />}
       {dialog === "user-guide" && <Suspense fallback={null}><UserGuideDialog close={closeDialog} /></Suspense>}
@@ -2210,7 +2237,7 @@ export default function App() {
       </Suspense>
       <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} defaults={id => ({ ...[...bundledPlugins, ...installedPlugins].find(item => item.id === id)?.config, ...defaultPluginConfig(id) })} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
       {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} rendered={renderedView} disabled={!active} context={editor()?.context() || ""} close={closeDialog} />}
-      <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen} relative={baseOpen} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} saved={() => void session.refresh()} />}</Suspense>
+      <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen.relative} relative={baseOpen.relative} fresh={baseOpen.fresh} files={baseFiles} notify={session.setMessage} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} saved={() => void session.refresh()} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {
         if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "link").replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);
         else editor()?.command(dialog, value);

@@ -11,7 +11,7 @@ import { frontmatter, properties, setProperties, makeReady, validateOKF } from "
 import { newNote } from "../shared/new-note.mjs";
 import { references, referenceIndex, bundlePlan } from "../shared/references.mjs";
 import { DocumentStore, digest } from "../electron/store.mjs";
-import { vaultSnapshot, exportBundle, readNotes } from "../electron/document-workflows.mjs";
+import { vaultSnapshot, exportBundle, readNotes, writeNote } from "../electron/document-workflows.mjs";
 import { conversionOptions, convertExport, pandocPath } from "../electron/interchange.mjs";
 const exec = promisify(execFile);
 async function fixture(t) { const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "document-workflows-"))); t.after(() => rm(root, { recursive: true, force: true })); return root; }
@@ -193,6 +193,22 @@ test("host snapshot/export uses selected-folder scope, bounded copied output and
   await assert.rejects(exportBundle(store, { ...plan, assets: [{ source: "../outside.md", relative: "assets/escape.md" }] }, output));
   await assert.rejects(exportBundle(store, { ...plan, notes: [{ ...plan.notes[0], relative: "../escape.md" }] }, output));
   await assert.rejects(exportBundle(store, { ...plan, notes: [{ ...plan.notes[0], token: "unowned" }] }, output));
+});
+test("a Base writes a note only over the text it read, in the note's own encoding and inside the vault", async t => {
+  const root = await fixture(t), vault = path.join(root, "vault"), file = path.join(vault, "dose.md");
+  await mkdir(vault);
+  const before = "---\r\ndose: 1\r\n---\r\nPropofol, 2 µg.\r\n", after = before.replace("dose: 1", "dose: 2"), utf16 = text => Buffer.from("\uFEFF" + text, "utf16le");
+  await writeFile(file, utf16(before)); await writeFile(path.join(root, "outside.md"), before); await writeFile(path.join(vault, "plain.txt"), before);
+  await symlink(path.join(root, "outside.md"), path.join(vault, "link.md"));
+  const store = new DocumentStore(path.join(root, "session")); await store.scan(vault);
+  const [read] = await readNotes(store, ["dose.md"]);
+  await writeNote(store, "dose.md", read.content, read.content.replace("dose: 1", "dose: 2"), vault);
+  assert.deepEqual(await readFile(file), utf16(after));
+  await assert.rejects(writeNote(store, "dose.md", before, before.replace("dose: 1", "dose: 3"), vault), /Nothing was written|未写入|没有写入/);
+  await assert.rejects(writeNote(store, "dose.md", after, before, root));
+  for (const relative of ["../outside.md", "link.md", "plain.txt", "missing.md"]) await assert.rejects(writeNote(store, relative, before, after, vault), relative);
+  assert.deepEqual(await readFile(file), utf16(after));
+  for (const untouched of [path.join(root, "outside.md"), path.join(vault, "plain.txt")]) assert.equal(await readFile(untouched, "utf8"), before);
 });
 test("default pasted attachments are inventoried and copied without admitting hidden files or symlinks", async t => {
   const root = await fixture(t), vault = path.join(root, "vault"), output = path.join(root, "output");

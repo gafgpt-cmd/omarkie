@@ -1,6 +1,7 @@
-import { readFile, realpath, stat, mkdir, copyFile, open } from "node:fs/promises";
+import { readFile, realpath, stat, mkdir, copyFile, open, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { newNote } from "../shared/new-note.mjs";
+import { newBase } from "../shared/base-edit.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
 import vm from "node:vm";
 import { atomicWrite, encodeText, decodeText } from "./store.mjs";
@@ -39,15 +40,16 @@ export class Workspace {
   async execute(operation, store, trash, move = moveExclusive) {
     const action = operation.action;
     if (action === "undo") { if (this.undo?.trashed) throw new Error(t("A file in the trash is restored from the system trash.")); if (!this.undo) throw new Error(t("没有可撤销的文件操作。")); const { from, to } = this.undo; await this.absent(to); await move(from, to); this.undo = null; return { fromPath: from, toPath: to }; }
-    const source = await this.authorize(operation.path || store.folder || "", store, ["new-file", "new-folder"].includes(action));
+    const source = await this.authorize(operation.path || store.folder || "", store, ["new-file", "new-folder", "new-base"].includes(action));
     if (source === store.folder && ["rename", "move", "trash"].includes(action)) throw new Error(t("不能移动或删除根文件夹。"));
     if (action === "trash") { if (!trash) throw new Error(t("当前宿主未提供废纸篓。")); await trash(source); this.undo = { trashed: true }; return { removedPath: source }; }
     let destination;
     if (action === "move") destination = path.join(await this.authorize(operation.target, store, true), path.basename(source));
-    else { let name = operation.name; if (name && ["new-file", "rename", "duplicate"].includes(action)) name = await noteName(name, action === "new-file" ? null : source); if (!name || name.startsWith(".") || /[/\\:\0]/.test(name) || Buffer.byteLength(name) > 240) throw new Error(t("文件名称无效。")); destination = path.join(["new-file", "new-folder"].includes(action) ? source : path.dirname(source), name); }
-    await this.absent(destination); if (under(source, destination) && !["new-file", "new-folder"].includes(action)) throw new Error(t("目标位于自身内部。"));
+    else { let name = operation.name; if (name && ["new-file", "rename", "duplicate"].includes(action)) name = await noteName(name, action === "new-file" ? null : source); if (name && action === "new-base" && !/\.base$/i.test(name)) name += ".base"; if (!name || name.startsWith(".") || /[/\\:\0]/.test(name) || Buffer.byteLength(name) > 240) throw new Error(t("文件名称无效。")); destination = path.join(["new-file", "new-folder", "new-base"].includes(action) ? source : path.dirname(source), name); }
+    await this.absent(destination); if (under(source, destination) && !["new-file", "new-folder", "new-base"].includes(action)) throw new Error(t("目标位于自身内部。"));
     if (action === "new-folder") await mkdir(destination);
     else if (action === "new-file") { const handle = await open(destination, "wx", 0o600); try { await handle.writeFile(newNote(path.basename(destination)), "utf8"); } finally { await handle.close(); } }
+    else if (action === "new-base") await writeFile(destination, newBase(path.relative(store.folder, source).split(path.sep).join("/"), t("Table")), { flag: "wx", mode: 0o600 });
     else if (action === "duplicate") { const record = [...store.records.values()].find(item => item.path === source), bytes = record && encodeText(record.content, record.encoding, record.bom); await copyFile(source, destination, 1); if (bytes) await atomicWrite(destination, bytes); }
     else if (["move", "rename"].includes(action)) { await move(source, destination); this.undo = { from: destination, to: source, folder: store.folder }; return { fromPath: source, toPath: destination }; }
     else throw new Error(t("文件操作无效。"));

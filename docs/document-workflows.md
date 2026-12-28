@@ -52,8 +52,17 @@
 
 ## Bases
 
-Obsidian `.base` files: read-only table or cards of vault notes.
+Obsidian `.base` files: a table or cards of vault notes, with values you can change in place.
 
+- New: File → New Base…, or right-click in the file list. It lists the notes in that folder and the folders inside it.
+- **Columns and groups**: add or remove columns, pick a total for each, group the notes and set the group order. Each choice is saved in the `.base` file; everything else in the file stays as written.
+- Change a value: click it. Enter saves, Tab saves and goes to the next one, Escape leaves it. A tick box changes on the click.
+  - By keyboard: Right (F2 in cards) goes from a row to its values, Enter types, Left goes back.
+  - The value is written to that note's properties. The rest of the note stays byte for byte.
+  - A note open in the editor takes the value into its draft, and is saved as you save that note.
+  - `file.*` columns and nested values cannot be typed.
+- Undo and Redo: Ctrl+Z, Ctrl+Shift+Z or the buttons, for values and for columns and groups. They stay after the Base closes, until the app does.
+- A value that changed in the file meanwhile is not overwritten: a notice says nothing was written.
 - Open from the file list or Quick Open. View tabs on top.
 - Keyboard: Left/Right/Home/End switch views; Tab into rows or cards; Up/Down/Left/Right/Home/End move; Enter or Space opens the note.
 - Embed in a note: `![[file.base]]` (first view) or `![[file.base#View]]`.
@@ -62,7 +71,7 @@ Obsidian `.base` files: read-only table or cards of vault notes.
   - Unknown view: notice, first view shown. Missing or ambiguous file: notice.
   - HTML export keeps the rows as drawn. Word and the other Pandoc formats get them as a table; an unknown view stops the export.
 - Live: drafts, external edits, renames and deletes update rows. No reindex, no save needed.
-- The table never writes the `.base` file. In the [phone companion](folder-sync.md#phone-companion), **Edit source** changes its text. No network. No JS, DataviewJS, remote data or executable formulas.
+- Opening a Base writes nothing; only a change you make does. In the [phone companion](folder-sync.md#phone-companion), **Edit source** changes its text. No network. No JS, DataviewJS, remote data or executable formulas.
 
 | Part | Supported |
 | --- | --- |
@@ -72,9 +81,11 @@ Obsidian `.base` files: read-only table or cards of vault notes.
 | Columns (`order`) | `file.name/basename/path/folder/ext/size/ctime/mtime/tags`, note properties (`author`, `note.author`, `note["x y"]`) |
 | `properties.*.displayName` | column titles |
 | `sort`, `limit` | yes; empties last, then path order |
+| `groupBy` | one property, `ASC` or `DESC`; notes without it come last under "No value" |
+| `summaries` | Sum, Average, Median, Min, Max, Range, Stddev, Earliest, Latest, Checked, Unchecked, Filled, Empty, Unique; per group and for all notes |
 | View types | `table`, `cards` (title + property list); others shown as a table |
 
-Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknown keys, unknown functions or fields (e.g. `file.backlinks`).
+Not supported, with a visible notice: `formulas`, custom `summaries` formulas, unknown keys, unknown functions or fields (e.g. `file.backlinks`).
 
 - Unsupported filter part: not applied, never hides rows. View flagged "may list extra notes".
 - `limit` cut: count shows "Showing N of M".

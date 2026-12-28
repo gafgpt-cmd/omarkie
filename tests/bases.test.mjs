@@ -45,12 +45,13 @@ const projects = [
   note("Work/Note.md", fm(["priority: 9"])),
 ];
 
-test("projects.base: or-global, dates against date(), booleans, numeric text, ungrouped warning and incomplete views", async () => {
+test("projects.base: or-global, dates against date(), booleans, numeric text, grouped rows and incomplete views", async () => {
   const base = parseBase(await fixture("projects.base"));
-  assert.deepEqual(codes(base), ["group-by:Active:", "filter:Linked:file.backlinks.length > 0 || priority >= 3"]);
+  assert.deepEqual(codes(base), ["filter:Linked:file.backlinks.length > 0 || priority >= 3"]);
   const active = run(base, "Active", projects);
   assert.deepEqual(active.rows.map(row => row.path), ["Work/Delta.md", "Work/Alpha.md"]);
   assert.deepEqual(active.rows.map(row => row.values.map(cell => cell.value)), [["Delta.md", "2026-01-15", "4", false, null], ["Alpha.md", "2026-05-01", 2, false, null]]);
+  assert.deepEqual(active.groups.map(group => [group.text, group.count]), [["4", 1], ["2", 1]]);
   assert.equal(active.incomplete, false);
   const linked = run(base, "Linked", projects);
   assert.equal(linked.incomplete, true, "an unsupported filter keeps rows and says the view is incomplete");

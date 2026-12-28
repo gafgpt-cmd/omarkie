@@ -401,6 +401,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       const scanned = await host.scan(), entry = scanned.files.find(file => file.path === result.newPath);
       if (entry) await add(await host.openToken(entry.token));
     }
+    return result;
   }
   async function recentAction(action: string, path?: string) {
     if (!await leaveBoards()) return;

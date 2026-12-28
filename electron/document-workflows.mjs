@@ -1,7 +1,7 @@
 import { readdir, readFile, realpath, lstat, mkdir, writeFile, copyFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { decodeText } from "./store.mjs";
+import { atomicWrite, decodeText, encodeText } from "./store.mjs";
 import { t } from "./i18n.mjs";
 const asset = /\.(png|jpe?g|gif|webp|avif|svg|mp4|webm|ogg|mp3|wav|m4a)$/i, note = /\.(md|markdown|mdown)$/i;
 const inside = (root, file) => { const relative = path.relative(root, file); return relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative); };
@@ -95,6 +95,22 @@ export async function readNotes(store, relatives, expectedFolder) {
     }
   }
   return notes;
+}
+
+// A Base writes one property into a note that is not open. The renderer sends the text it read and the text it wants,
+// so a note changed on disk in between keeps that change. The file keeps its encoding and byte order mark.
+export async function writeNote(store, relative, before, after, expectedFolder) {
+  const folder = store.folder;
+  if (!folder || expectedFolder !== folder) throw new Error(t("Linked note is not in this folder."));
+  if (!/\.(?:md|markdown|mdown|base)$/i.test(String(relative)) || typeof before !== "string" || typeof after !== "string" || after.length > 8 * 1024 * 1024) throw new Error(t("知识库路径无效"));
+  const file = await owned(await realpath(folder), relative), known = [...store.records.values()].find(record => record.path === file)?.encoding;
+  const read = async () => { const bytes = await readFile(file); return decodeText(bytes, store.hasBOM(bytes) ? undefined : known); };
+  const unchanged = async () => { const found = await read().catch(() => null); if (found?.content !== before) throw new Error(t("This file changed on disk just now. Nothing was written.")); return found; };
+  return store.withWrites(async () => {
+    const { encoding, bom } = await unchanged();
+    await atomicWrite(file, encodeText(after, encoding, bom), unchanged);
+    return true;
+  });
 }
 
 export async function projectDestination(root, selected, format) {

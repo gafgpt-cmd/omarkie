@@ -114,6 +114,15 @@ export function createEmbedSource({ read }) {
       if (paths) index = null;
       return { changed, paths };
     },
+    // The app wrote this file itself: its new text counts at once, before the next look through the folder. A new stamp,
+    // not only a dropped cache entry, keeps a read already under way from storing the text it found before the write.
+    written(relative) {
+      const file = files.get(relative), modified = String(Date.now() / 1000);
+      files.set(relative, { created: file?.created ?? modified, modified });
+      cache.delete(relative);
+      if (!file) index = null;
+      return { changed: [relative], paths: !file };
+    },
     setDrafts(list) {
       const next = new Map(list.filter(draft => draft.relative).map(draft => [draft.relative, draft.content]));
       const changed = [];

@@ -60,7 +60,7 @@ export interface CanvasReplies {
   print: { file: string } | null;
 }
 export interface RecentEntry { path: string; name: string; folder: boolean; pinned: boolean }
-export interface FileOperation { action: "new-file" | "new-folder" | "duplicate" | "rename" | "move" | "trash" | "undo"; path?: string; name?: string; target?: string }
+export interface FileOperation { action: "new-file" | "new-folder" | "new-base" | "duplicate" | "rename" | "move" | "trash" | "undo"; path?: string; name?: string; target?: string }
 export interface PathChange { fromPath?: string; toPath?: string; removedPath?: string; newPath?: string }
 export interface SearchMatch { token: string; path: string; name: string; line: number; column: number; length: number; preview: string }
 export interface SearchResult { matches: SearchMatch[]; truncated: boolean; skipped: number }
@@ -185,6 +185,7 @@ export interface Host {
   readNotes?(relatives: string[], expectedFolder?: string): Promise<{ relative: string; content: string }[]>;
   /** Saves the text of a `.base` file; refused with EXTERNAL_CHANGE when it no longer reads `base`. */
   saveBase?(relative: string, text: string, base: string): Promise<void>;
+  writeNote?(relative: string, before: string, after: string, expectedFolder: string): Promise<boolean>;
   courseRecall?(vault: string, notes: string[]): Promise<{ cards: CourseCard[]; incomplete: boolean }>;
   bibliography?<T extends keyof BibliographyOperations>(folder: string, action: T, value?: string): Promise<BibliographyOperations[T]>;
   exportBundle(payload: BundlePayload): Promise<string | null>;

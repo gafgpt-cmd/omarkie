@@ -1,6 +1,6 @@
-// Obsidian Bases (`.base`), read-only: a documented subset of views, filters, sorting and property labels evaluated
-// over note front matter. Pure: the app supplies note text and stamps. Nothing here writes, so keys and grammar we do
-// not support stay in the file byte for byte; they surface as diagnostics instead of silently changing results.
+// Obsidian Bases (`.base`): a documented subset of views, filters, sorting, groups, totals and property labels
+// evaluated over note front matter. Pure: the app supplies note text and stamps. Nothing here writes (base-edit.mjs
+// does), so keys and grammar we do not support surface as diagnostics instead of silently changing results.
 import { parse } from "yaml";
 import { frontmatter } from "./frontmatter.mjs";
 
@@ -93,7 +93,9 @@ function shift(date, duration, sign) {
 }
 const empty = value => value === null || value === undefined || value === "" || Array.isArray(value) && !value.length || plain(value) && !Object.keys(value).length;
 const truthy = value => !empty(value) && value !== false && value !== 0;
-const text = value => value === null || value === undefined ? "" : value instanceof Date ? formatDate(value) : Array.isArray(value) ? value.map(text).join(", ") : plain(value) ? JSON.stringify(value) : String(value);
+// How a cell writes a value.
+export const cellText = value => value === null || value === undefined ? "" : value instanceof Date ? formatDate(value) : Array.isArray(value) ? value.map(cellText).join(", ") : plain(value) ? JSON.stringify(value) : String(value);
+const text = cellText;
 function formatDate(date) {
   const pad = number => String(number).padStart(2, "0"), day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   return date.getHours() || date.getMinutes() || date.getSeconds() ? `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}` : day;
@@ -123,6 +125,10 @@ function fileValue(record, name) {
     default: return record[name];
   }
 }
+// `note.author` and `author` name one property.
+export const propertyKey = id => id.startsWith("note.") ? id.slice(5) : id;
+// The note property a column shows, or null for facts of the file, which are not front matter and cannot be typed.
+export const editableProperty = id => /^(?:file|formula|this)(?:\.|$)/.test(id) ? null : propertyKey(id);
 // Column and sort ids: `file.name`, `note.status`, plain `status`; `formula.*` and `this.*` are not evaluated.
 export function propertyGetter(id) {
   const [scope, ...rest] = String(id).split("."), field = rest.join(".");
@@ -281,12 +287,11 @@ export function parseBase(source) {
   if (!plain(data)) return { error: "shape", views: [], diagnostics };
   for (const key of Object.keys(data)) if (!topKeys.has(key)) diagnostics.push({ code: "key", detail: key });
   if (plain(data.formulas)) for (const name of Object.keys(data.formulas)) diagnostics.push({ code: "formula", detail: name });
-  if (data.summaries !== undefined) diagnostics.push({ code: "summaries" });
   const labels = new Map();
   if (plain(data.properties)) for (const [id, config] of Object.entries(data.properties)) {
-    if (plain(config) && typeof config.displayName === "string") labels.set(id.startsWith("note.") ? id.slice(5) : id, config.displayName);
+    if (plain(config) && typeof config.displayName === "string") labels.set(propertyKey(id), config.displayName);
   }
-  const label = id => labels.get(id.startsWith("note.") ? id.slice(5) : id);
+  const label = id => labels.get(propertyKey(id));
   const global = compileFilter(data.filters, "global", diagnostics);
   const declared = Array.isArray(data.views) ? data.views.slice(0, baseLimits.views) : [];
   if (Array.isArray(data.views) && data.views.length > baseLimits.views) diagnostics.push({ code: "view-limit" });
@@ -296,8 +301,17 @@ export function parseBase(source) {
     const name = typeof view.name === "string" && view.name.trim() ? view.name.trim() : `View ${index + 1}`;
     const type = typeof view.type === "string" ? view.type : "table";
     if (!viewTypes.has(type)) diagnostics.push({ code: "view-type", view: name, detail: type });
-    if (view.groupBy !== undefined) diagnostics.push({ code: "group-by", view: name });
-    if (view.summaries !== undefined) diagnostics.push({ code: "summaries", view: name });
+    const groupId = plain(view.groupBy) ? view.groupBy.property : view.groupBy;
+    const groupGet = typeof groupId === "string" ? propertyGetter(groupId) : null;
+    if (groupId !== undefined && groupId !== null && !groupGet) diagnostics.push({ code: "group-by", view: name, detail: String(groupId) });
+    const group = groupGet && { id: groupId, get: groupGet, descending: String(view.groupBy.direction).toUpperCase() === "DESC", order: Array.isArray(view.groupOrder) ? view.groupOrder.map(groupKey) : null };
+    const summaries = new Map();
+    for (const [id, summary] of plain(view.summaries) ? Object.entries(view.summaries) : []) {
+      if (summary === null) continue;
+      // A formula of the file's own wins over a built-in total of the same name, and formulas are not calculated.
+      if (summaryNames.includes(summary) && !(plain(data.summaries) && Object.hasOwn(data.summaries, summary))) summaries.set(propertyKey(id), summary);
+      else diagnostics.push({ code: "summary", view: name, detail: String(summary) });
+    }
     const columns = [];
     for (const id of Array.isArray(view.order) && view.order.length ? view.order : ["file.name"]) {
       const get = typeof id === "string" ? propertyGetter(id) : null;
@@ -313,7 +327,7 @@ export function parseBase(source) {
     }
     const limit = Number.isInteger(view.limit) && view.limit > 0 ? view.limit : null;
     if (view.limit !== undefined && limit === null) diagnostics.push({ code: "limit", view: name, detail: String(view.limit) });
-    return { name, type: viewTypes.has(type) ? type : "table", declaredType: type, columns, sort, limit, filter: compileFilter(view.filters, name, diagnostics), image: typeof view.image === "string" ? view.image : null };
+    return { name, type: viewTypes.has(type) ? type : "table", declaredType: type, settings: { order: view.order, groupBy: view.groupBy, summaries: view.summaries }, columns, sort, limit, group, summaries, filter: compileFilter(view.filters, name, diagnostics), image: typeof view.image === "string" ? view.image : null };
   });
   return { views, diagnostics, labels: Object.fromEntries(labels), global };
 }
@@ -380,11 +394,70 @@ function compareValues(a, b) {
 }
 const byPath = (a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
 
-// Runs one view over the records: global and view filters, stable typed sort with the vault path as the last key,
-// then the view's limit. Rows carry raw values for the renderer plus their display text.
-export function evaluateBase(base, viewName, records) {
-  const view = base.views.find(item => item.name === viewName) ?? base.views[0];
-  if (!view) return { view: null, columns: [], rows: [], total: 0, incomplete: false };
+// ---- groups and totals -------------------------------------------------------------------------------------------
+export const summaryNames = ["Sum", "Average", "Median", "Min", "Max", "Range", "Stddev", "Earliest", "Latest", "Checked", "Unchecked", "Filled", "Empty", "Unique"];
+// Values that sort as equal share a key: 4 and '4', or a date and its text. Letter case keeps groups apart.
+function groupKey(value) {
+  if (empty(value)) return "";
+  const date = toDate(value), number = toNumber(value);
+  return date ? `d${date.getTime()}` : number !== null ? `n${number}` : typeof value === "string" ? `s${value}` : `j${JSON.stringify(value)}`;
+}
+// Compensated, so many small decimals add up to the figure a person gets on paper; fifteen digits is what a double keeps.
+function sum(numbers) {
+  let total = 0, lost = 0;
+  for (const number of numbers) { const next = total + number; lost += Math.abs(total) >= Math.abs(number) ? total - next + number : number - next + total; total = next; }
+  return total + lost;
+}
+const tidy = number => Number(number.toPrecision(15));
+const day = 86400000;
+// One total over a column's values, or null when no value fits it. Range counts days when the column holds dates.
+export function summarize(name, values) {
+  const filled = values.filter(value => !empty(value)), count = value => ({ value });
+  switch (name) {
+    case "Filled": return count(filled.length);
+    case "Empty": return count(values.length - filled.length);
+    case "Unique": return count(new Set(filled.map(groupKey)).size);
+    case "Checked": return count(values.filter(value => value === true).length);
+    case "Unchecked": return count(values.filter(value => value === false).length);
+  }
+  const numbers = filled.map(toNumber).filter(value => value !== null).sort((a, b) => a - b);
+  const dates = filled.map(toDate).filter(Boolean).sort((a, b) => a - b);
+  if (name === "Earliest" || name === "Latest") return dates.length ? { value: name === "Earliest" ? dates[0] : dates.at(-1) } : null;
+  if (name === "Range" && !numbers.length && dates.length) return { value: Math.round((dates.at(-1) - dates[0]) / day * 10) / 10, days: true };
+  if (!numbers.length) return null;
+  const middle = numbers.length >> 1, average = sum(numbers) / numbers.length;
+  switch (name) {
+    case "Sum": return { value: tidy(sum(numbers)) };
+    case "Average": return { value: tidy(average) };
+    case "Median": return { value: numbers.length % 2 ? numbers[middle] : tidy((numbers[middle - 1] + numbers[middle]) / 2) };
+    case "Min": return { value: numbers[0] };
+    case "Max": return { value: numbers.at(-1) };
+    case "Range": return { value: tidy(numbers.at(-1) - numbers[0]) };
+    // Every note is in the table, so this is the spread of the whole, not an estimate from a sample.
+    case "Stddev": return { value: tidy(Math.sqrt(sum(numbers.map(number => (number - average) ** 2)) / numbers.length)) };
+  }
+  return null;
+}
+// What a cell holds, which decides how it is typed. A column's kind is the one its filled cells share.
+export function valueKind(value) {
+  if (empty(value)) return Array.isArray(value) ? "list" : "any";
+  if (typeof value === "boolean" || typeof value === "number") return typeof value;
+  if (Array.isArray(value)) return "list";
+  if (toDate(value)) return /\d:\d/.test(text(value)) ? "datetime" : "date";
+  return typeof value === "string" ? "text" : "other";
+}
+export function columnKind(values) {
+  let kind = "any";
+  for (const value of values) {
+    const own = toNumber(value) !== null ? "number" : valueKind(value);
+    if (own === "any" || own === kind) continue;
+    if (kind !== "any") return "text";
+    kind = own;
+  }
+  return kind;
+}
+
+function matching(base, view, records) {
   let unknown = false;
   const matched = [];
   for (const record of records) {
@@ -393,6 +466,27 @@ export function evaluateBase(base, viewName, records) {
     if (results.includes(null)) unknown = true;
     matched.push(record);
   }
+  return { matched, unknown };
+}
+const viewOf = (base, name) => base.views.find(item => item.name === name) ?? base.views[0];
+
+// The properties a view could show: those of its notes, the most used first, then the facts of the file.
+export function baseFields(base, viewName, records) {
+  const { matched } = matching(base, viewOf(base, viewName), records), found = new Map();
+  for (const record of matched) for (const [name, value] of Object.entries(record.properties)) { if (!found.has(name)) found.set(name, []); found.get(name).push(value); }
+  return [
+    ...[...found].sort((a, b) => b[1].length - a[1].length || collator.compare(a[0], b[0])).map(([name, values]) => ({ id: /^(?:note|file|formula|this)(?:\.|$)/.test(name) ? `note.${name}` : name, kind: columnKind(values) })),
+    ...["name", "folder", "tags", "size", "ctime", "mtime"].map(name => ({ id: `file.${name}`, kind: name === "size" ? "number" : name === "tags" ? "list" : /time/.test(name) ? "date" : "text" })),
+  ].map(field => ({ ...field, label: base.labels[propertyKey(field.id)] }));
+}
+
+// Runs one view over the records: global and view filters, stable typed sort with the vault path as the last key,
+// then the view's limit, then its groups. Totals cover every note of the view, the ones past the drawing cap too.
+// Rows carry raw values for the renderer plus their display text.
+export function evaluateBase(base, viewName, records) {
+  const view = viewOf(base, viewName);
+  if (!view) return { view: null, columns: [], kinds: [], rows: [], total: 0, incomplete: false };
+  const { matched, unknown } = matching(base, view, records);
   const keyed = matched.map(record => ({ record, keys: view.sort.map(item => item.get(record)) }));
   keyed.sort((a, b) => {
     for (let index = 0; index < view.sort.length; index++) {
@@ -401,10 +495,35 @@ export function evaluateBase(base, viewName, records) {
     }
     return byPath(a.record, b.record);
   });
-  const shown = keyed.slice(0, Math.min(view.limit ?? Infinity, baseLimits.rows));
+  let kept = keyed.slice(0, view.limit ?? Infinity).map(item => item.record), groups;
+  if (view.group) {
+    const found = new Map();
+    for (const record of kept) {
+      const value = view.group.get(record), key = groupKey(value);
+      if (!found.has(key)) found.set(key, { value: empty(value) ? null : value, key, members: [] });
+      found.get(key).members.push(record);
+    }
+    const order = view.group.order;
+    groups = order ? [...new Set(order)].flatMap(key => found.get(key) ?? [])
+      : [...found.values()].sort((a, b) => compareValues(a.value, b.value) * (view.group.descending && a.key && b.key ? -1 : 1));
+    kept = groups.flatMap(group => group.members);
+  }
+  const totals = members => view.columns.map(column => {
+    const name = view.summaries.get(propertyKey(column.id)), found = name && summarize(name, members.map(column.get));
+    return found ? { name, ...found, text: text(found.value) } : null;
+  });
+  const totalled = view.columns.some(column => view.summaries.has(propertyKey(column.id)));
   const columns = view.columns.map(({ id, label }) => ({ id, label }));
-  const rows = shown.map(({ record }) => ({ path: record.path, name: record.basename, values: view.columns.map(column => { const value = column.get(record); return { value: value ?? null, text: text(value) }; }) }));
-  return { view: view.name, type: view.type, columns, rows, total: matched.length, limited: shown.length < matched.length, incomplete: unknown || base.diagnostics.some(item => (item.code === "filter" || item.code === "filter-limit") && (item.where === "global" || item.where === view.name)) };
+  let room = baseLimits.rows;
+  const shown = kept.slice(0, room);
+  const rows = shown.map(record => ({ path: record.path, name: record.basename, ...(record.broken ? { broken: true } : {}), values: view.columns.map(column => { const value = column.get(record); return { value: value ?? null, text: text(value) }; }) }));
+  return {
+    view: view.name, type: view.type, columns, kinds: view.columns.map(column => columnKind(kept.map(column.get))), rows,
+    ...(groups ? { groups: groups.map(({ value, members }) => { const drawn = Math.min(room, members.length); room -= drawn; return { value, text: text(value), count: members.length, drawn, ...(totalled ? { totals: totals(members) } : {}) }; }) } : {}),
+    ...(totalled ? { totals: totals(kept) } : {}),
+    total: matched.length, limited: shown.length < matched.length,
+    incomplete: unknown || base.diagnostics.some(item => (item.code === "filter" || item.code === "filter-limit") && (item.where === "global" || item.where === view.name)),
+  };
 }
 
 export const baseFile = relative => /\.base$/i.test(String(relative ?? ""));

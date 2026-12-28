@@ -1077,6 +1077,7 @@ const handlers = {
   vaultSnapshot: async (_, chaptersOnly) => (await documentWorkflows()).vaultSnapshot(store, chaptersOnly === true),
   wholeVault: async () => (await documentWorkflows()).wholeVault(store),
   readNotes: async (_, relatives, expectedFolder) => (await documentWorkflows()).readNotes(store, relatives, expectedFolder),
+  writeNote: async (_, relative, before, after, expectedFolder) => (await documentWorkflows()).writeNote(store, relative, before, after, expectedFolder),
   courseRecall: async (_, vault, notes) => {
     if (!vault || vault !== store.folder || !Array.isArray(notes) || notes.length > 1000 ||
       notes.some(note => typeof note !== "string" || note.length > 4096 || !/\.(?:md|markdown|mdown)$/i.test(note) || /[:\\\0]/.test(note) ||

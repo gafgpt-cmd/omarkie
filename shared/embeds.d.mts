@@ -16,6 +16,7 @@ export interface EmbedSource {
   files(): { relative: string; modified: string; created: string; draft: boolean }[];
   notes(relatives: string[]): Promise<{ relative: string; content: string }[]>;
   setFiles(list: { relative: string; modified?: string; created?: string; isDirectory?: string }[]): { changed: string[]; paths: boolean };
+  written(relative: string): { changed: string[]; paths: boolean };
   setDrafts(list: { relative: string; content: string }[]): { changed: string[]; paths: boolean };
   section(from: { relative: string; content: string; base?: string }, raw: string, chain?: string[], budget?: { bytes: number }, prepare?: (markdown: string, content: string) => string): Promise<EmbedSection>;
   resolveBase(from: { relative: string; base?: string }, raw: string): { state: "ok" | "missing" | "ambiguous"; view: string; relative?: string; candidates?: string[] };

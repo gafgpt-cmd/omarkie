@@ -56,7 +56,7 @@ try {
 
   await page.getByRole("button", { name: "reading.base", exact: true }).click();
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator(".base-path")).toHaveText("reading.base · Read-only");
+  await expect(dialog.locator(".base-path")).toHaveText("reading.base");
   await expect(dialog.getByRole("tab")).toHaveText(["Unread", "All books"]);
   await expect(dialog.getByRole("tab", { name: "Unread" })).toHaveAttribute("aria-selected", "true");
   await expect.poll(names).toEqual(["Moby", "Dune"]);
@@ -156,7 +156,97 @@ try {
   await page.getByRole("button", { name: "shelf.md", exact: true }).click();
   await expect(page.locator(".document-editor:not([hidden]) .rich-document .note-embed .base-table").first()).toBeVisible();
   await page.screenshot({ path: path.join(qa, "bases-embed-dark-en.png") });
-  assert.equal(await readFile(path.join(vault, "reading.base"), "utf8"), reading, "the base file is never written");
+  assert.equal(await readFile(path.join(vault, "reading.base"), "utf8"), reading, "looking at a base never writes it");
+
+  // Intent: make a new Base from the app, change a value in its cell with Undo, group and total its rows.
+  const onDisk = relative => readFile(path.join(vault, relative), "utf8"), books = page.getByRole("dialog", { name: "Books", exact: true });
+  const cell = (name, column) => books.locator(`.base-row[data-path$="/${name}.md"] [data-column="${column}"]`);
+  const drawn = () => books.locator("tbody tr, tfoot tr").evaluateAll(rows => rows.map(row => [...row.children].map(item => item.textContent.trim()).join(" | ").trim()));
+  const total = books.locator("tfoot td.base-number");
+  await page.getByRole("button", { name: "reading.base", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "New Base…", exact: true }).click();
+  await page.getByRole("dialog", { name: "New Base", exact: true }).getByRole("textbox").fill("Books");
+  await page.keyboard.press("Enter");
+  await expect(books.getByLabel("Add a column", { exact: true })).toBeFocused();
+  await expect(books.locator("th")).toHaveText(["Name"]);
+  await expect(books.locator(".base-row")).toHaveCount(Object.keys(notes).length + 1);
+  for (const column of ["Pages", "status", "in stock"]) { await page.keyboard.type(column); await page.keyboard.press("Enter"); await expect(books.getByLabel("Add a column", { exact: true })).toHaveValue(""); }
+  await expect(books.locator("thead th")).toHaveText(["Name", "pages", "status", "in stock"]);
+  await books.getByLabel("Total of pages", { exact: true }).selectOption({ label: "Sum" });
+  await books.getByRole("combobox", { name: "Group by", exact: true }).selectOption({ label: "status" });
+  await expect.poll(drawn).toEqual([
+    "doneNotes: 1", "Moby | 600 | done |", "| Sum 600 |  |",
+    "todoNotes: 6", "Dune | 500 | todo |", "Emma | 400 | todo |", "Old | 900 | todo |", "Ulysses | 700 | todo |", "Outside-new | 800 | todo |", "Outside | 1000 | todo |", "| Sum 4300 |  |",
+    "No valueNotes: 2", "home |  |  |", "shelf |  |  |",
+    "Totals | Sum 4900 |  |",
+  ]);
+  await expect.poll(() => onDisk("Books.base")).toBe("views:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - pages\n      - status\n      - in stock\n    summaries:\n      pages: Sum\n    groupBy:\n      property: status\n      direction: ASC\n");
+  await books.getByRole("button", { name: "Columns and groups", exact: true }).click();
+
+  // A note that is not open is written at once; the rest of it stays, and Undo and Redo go both ways.
+  const ulysses = await onDisk("Library/Ulysses.md"), longer = ulysses.replace("pages: 700", "pages: 750");
+  await cell("Ulysses", "pages").click();
+  await page.keyboard.type("750"); await page.keyboard.press("Enter");
+  await expect(total).toHaveText("Sum 4950");
+  assert.equal(await onDisk("Library/Ulysses.md"), longer);
+  await expect(cell("Ulysses", "pages")).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(total).toHaveText("Sum 4900");
+  assert.equal(await onDisk("Library/Ulysses.md"), ulysses);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(total).toHaveText("Sum 4950");
+  assert.equal(await onDisk("Library/Ulysses.md"), longer);
+
+  // Regression: a view loaded just before a field opened was drawn over it, and what was typed went nowhere. Escape and
+  // F2 in one task put the opening between the two; the note behind the dialog tells when the changed file was read.
+  await cell("Ulysses", "pages").click();
+  await writeFile(path.join(vault, "Library/Old.md"), notes["Library/Old.md"].replace("author: Anon", "author: Anonymous").replace("pages: 900", "pages: 950"));
+  const kept = await page.evaluate(async () => {
+    const press = (target, key) => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    for (let after = 0; after < 10;) {
+      const field = document.querySelector(".base-dialog .base-field"), cell = field.closest("[data-column]");
+      press(field, "Escape"); press(cell, "F2");
+      const opened = document.querySelector(".base-dialog .base-field");
+      await new Promise(resolve => setTimeout(resolve, 50));
+      if (!opened?.isConnected) return false;
+      if ([...document.querySelectorAll(".rich-document .note-embed")].some(embed => embed.textContent.includes("Anonymous"))) after += 1;
+    }
+    return true;
+  });
+  assert.ok(kept, "an open field stays while the table behind it changes");
+  await page.keyboard.press("Escape");
+  await expect(total).toHaveText("Sum 5000");
+  await writeFile(path.join(vault, "Library/Old.md"), notes["Library/Old.md"]);
+  await expect(total).toHaveText("Sum 4950", { timeout: 15_000 });
+
+  // Escape keeps the value; by keyboard alone, a new status moves the note to its group and a new property is added.
+  await page.keyboard.press("Enter"); await page.keyboard.type("1"); await page.keyboard.press("Escape");
+  await expect(books).toBeVisible();
+  await expect(cell("Ulysses", "pages")).toHaveText("750");
+  await page.keyboard.press("ArrowRight"); await page.keyboard.press("F2"); await page.keyboard.type("done");
+  await page.keyboard.press("Tab"); await page.keyboard.type("2"); await page.keyboard.press("Enter");
+  await expect.poll(async () => (await drawn()).slice(0, 4)).toEqual(["doneNotes: 2", "Moby | 600 | done |", "Ulysses | 750 | done | 2", "| Sum 1350 |  |"]);
+  await expect.poll(() => onDisk("Library/Ulysses.md")).toBe(longer.replace("status: todo", "status: \"done\"").replace("published: 1900\n", "published: 1900\n\"in stock\": 2\n"));
+  await books.screenshot({ path: path.join(qa, "bases-grouped-dark-en.png") });
+
+  // Closing the Base keeps its Undo.
+  await page.keyboard.press("Escape");
+  await expect(books).toBeHidden();
+  await page.getByRole("button", { name: "Books.base", exact: true }).click();
+  for (let step = 0; step < 3; step++) await books.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(total).toHaveText("Sum 4900");
+  await expect.poll(() => onDisk("Library/Ulysses.md")).toBe(ulysses);
+
+  // A note open with unsaved words takes the value into its draft: the words stay, and nothing is saved early.
+  await cell("Dune", "pages").click();
+  await page.keyboard.type("510"); await page.keyboard.press("Enter");
+  await expect(total).toHaveText("Sum 4910");
+  assert.equal(await onDisk("Library/Dune.md"), notes["Library/Dune.md"]);
+  await books.locator('.base-row[data-path$="/Dune.md"] .base-name').click();
+  await expect(page.locator(".document-editor:not([hidden]) .rich-document p").first()).toContainText("Notes here. #archive");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect.poll(() => onDisk("Library/Dune.md")).toBe(notes["Library/Dune.md"].replace("pages: 500", "pages: 510").replace("Notes here.", "Notes here. #archive"));
+  for (const relative of ["Library/Emma.md", "Library/Old.md", "Outside.md", "home.md", "shelf.md"]) assert.equal(await onDisk(relative), notes[relative], relative);
   assert.deepEqual(errors, []);
   assert.deepEqual(outbound, []);
 } finally { await closeElectron(application); }
@@ -167,7 +257,7 @@ try {
   for (const [name, file] of [["light", "bases-light-es.png"], ["dark", "bases-dark-es.png"]]) {
     await theme(page, name);
     await page.getByRole("button", { name: "reading.base", exact: true }).click();
-    await expect(dialog.locator(".base-path")).toHaveText("reading.base · Solo lectura");
+    await expect(dialog.locator(".base-path")).toHaveText("reading.base");
     await expect(dialog.locator(".base-count")).toHaveText(/^Notas: \d+$/);
     await dialog.screenshot({ path: path.join(qa, file) });
     await page.keyboard.press("Escape");
@@ -175,4 +265,4 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(outbound, []);
 } finally { await closeElectron(application); }
-console.log("PASS: a .base opens from the sidebar as a read-only table, switches views and rows by keyboard, follows drafts and external edits/renames without writing the base");
+console.log("PASS: a .base opens from the sidebar, switches views and rows by keyboard and follows drafts and external edits/renames without writing the base; a new Base takes columns, groups and totals, and a cell edit reaches the note with Undo and Redo");

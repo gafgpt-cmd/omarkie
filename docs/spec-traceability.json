@@ -11865,7 +11865,7 @@
         },
         {
           "file": "tests/bases.test.mjs",
-          "case": "projects.base: or-global, dates against date(), booleans, numeric text, ungrouped warning and incomplete views",
+          "case": "projects.base: or-global, dates against date(), booleans, numeric text, grouped rows and incomplete views",
           "evidence": "ASSERT-6403b0e27f673fa9",
           "scope": "Dates/booleans/global/view conditions surface incomplete/unsupported diagnostics."
         },
@@ -11891,7 +11891,7 @@
           "file": "tests/bases-desktop.mjs",
           "case": "<module entry>",
           "evidence": "ASSERT-6206688ddaeaf7e7",
-          "scope": "Actual read-only table opens a row at source, reflects unsaved changes, preserves note/base bytes and makes no outbound request."
+          "scope": "Actual table opens a row at source, reflects unsaved changes, preserves note/base bytes and makes no outbound request."
         }
       ],
       "gaps": [
@@ -12861,7 +12861,7 @@
         },
         {
           "file": "tests/bases.test.mjs",
-          "case": "projects.base: or-global, dates against date(), booleans, numeric text, ungrouped warning and incomplete views",
+          "case": "projects.base: or-global, dates against date(), booleans, numeric text, grouped rows and incomplete views",
           "evidence": "ASSERT-6403b0e27f673fa9",
           "scope": "Dates/booleans/global/view conditions surface incomplete/unsupported diagnostics."
         },
@@ -12887,7 +12887,7 @@
           "file": "tests/bases-desktop.mjs",
           "case": "<module entry>",
           "evidence": "ASSERT-6206688ddaeaf7e7",
-          "scope": "Actual read-only table opens a row at source, reflects unsaved changes, preserves note/base bytes and makes no outbound request."
+          "scope": "Actual table opens a row at source, reflects unsaved changes, preserves note/base bytes and makes no outbound request."
         }
       ],
       "gaps": [
@@ -12941,7 +12941,7 @@
         },
         {
           "file": "tests/bases.test.mjs",
-          "case": "projects.base: or-global, dates against date(), booleans, numeric text, ungrouped warning and incomplete views",
+          "case": "projects.base: or-global, dates against date(), booleans, numeric text, grouped rows and incomplete views",
           "evidence": "ASSERT-6403b0e27f673fa9",
           "scope": "Dates/booleans/global/view conditions surface incomplete/unsupported diagnostics."
         },
@@ -12967,7 +12967,7 @@
           "file": "tests/bases-desktop.mjs",
           "case": "<module entry>",
           "evidence": "ASSERT-6206688ddaeaf7e7",
-          "scope": "Actual read-only table opens a row at source, reflects unsaved changes, preserves note/base bytes and makes no outbound request."
+          "scope": "Actual table opens a row at source, reflects unsaved changes, preserves note/base bytes and makes no outbound request."
         }
       ],
       "gaps": [
@@ -12996,7 +12996,7 @@
         },
         {
           "file": "tests/bases.test.mjs",
-          "case": "projects.base: or-global, dates against date(), booleans, numeric text, ungrouped warning and incomplete views",
+          "case": "projects.base: or-global, dates against date(), booleans, numeric text, grouped rows and incomplete views",
           "evidence": "ASSERT-6403b0e27f673fa9",
           "scope": "Dates/booleans/global/view conditions surface incomplete/unsupported diagnostics."
         },
@@ -13022,7 +13022,7 @@
           "file": "tests/bases-desktop.mjs",
           "case": "<module entry>",
           "evidence": "ASSERT-6206688ddaeaf7e7",
-          "scope": "Actual read-only table opens a row at source, reflects unsaved changes, preserves note/base bytes and makes no outbound request."
+          "scope": "Actual table opens a row at source, reflects unsaved changes, preserves note/base bytes and makes no outbound request."
         }
       ],
       "gaps": [
@@ -13051,7 +13051,7 @@
         },
         {
           "file": "tests/bases.test.mjs",
-          "case": "projects.base: or-global, dates against date(), booleans, numeric text, ungrouped warning and incomplete views",
+          "case": "projects.base: or-global, dates against date(), booleans, numeric text, grouped rows and incomplete views",
           "evidence": "ASSERT-6403b0e27f673fa9",
           "scope": "Dates/booleans/global/view conditions surface incomplete/unsupported diagnostics."
         },
@@ -13077,7 +13077,7 @@
           "file": "tests/bases-desktop.mjs",
           "case": "<module entry>",
           "evidence": "ASSERT-6206688ddaeaf7e7",
-          "scope": "Actual read-only table opens a row at source, reflects unsaved changes, preserves note/base bytes and makes no outbound request."
+          "scope": "Actual table opens a row at source, reflects unsaved changes, preserves note/base bytes and makes no outbound request."
         }
       ],
       "gaps": [
@@ -37710,9 +37710,9 @@
     {
       "id": "ASSERT-6403b0e27f673fa9",
       "file": "tests/bases.test.mjs",
-      "case": "projects.base: or-global, dates against date(), booleans, numeric text, ungrouped warning and incomplete views",
+      "case": "projects.base: or-global, dates against date(), booleans, numeric text, grouped rows and incomplete views",
       "assertions": [
-        "assert.deepEqual(codes(base), [\"group-by:Active:\", \"filter:Linked:file.backlinks.length > 0 || priority >= 3\"])",
+        "assert.deepEqual(codes(base), [\"filter:Linked:file.backlinks.length > 0 || priority >= 3\"])",
         "assert.deepEqual(active.rows.map(row => row.path), [\"Work/Delta.md\", \"Work/Alpha.md\"])",
         "assert.deepEqual(active.rows.map(row => row.values.map(cell => cell.value)), [[\"Delta.md\", \"2026-01-15\", \"4\", false, null], [\"Alpha.md\", \"2026-05-01\", 2, false, null]])",
         "assert.equal(active.incomplete, false)",
@@ -37778,7 +37778,7 @@
       "file": "tests/bases-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "expect(dialog.locator(\".base-path\")).toHaveText(\"reading.base · Read-only\")",
+        "expect(dialog.locator(\".base-path\")).toHaveText(\"reading.base\")",
         "expect(dialog.getByRole(\"tab\")).toHaveText([\"Unread\", \"All books\"])",
         "expect(dialog.getByRole(\"tab\", { name: \"Unread\" })).toHaveAttribute(\"aria-selected\", \"true\")",
         "expect(dialog.locator(\"th\")).toHaveText([\"Title\", \"Author\", \"pages\"])",
@@ -37793,7 +37793,7 @@
         "assert.equal(await readFile(path.join(vault, \"Library/Dune.md\"), \"utf8\"), notes[\"Library/Dune.md\"], \"draft stays unsaved\")",
         "expect(dialog.locator(\".base-count\")).toHaveText(\"Notes: 1\")",
         "assert.equal(await readFile(path.join(vault, \"shelf.md\"), \"utf8\"), notes[\"shelf.md\"])",
-        "assert.equal(await readFile(path.join(vault, \"reading.base\"), \"utf8\"), reading, \"the base file is never written\")",
+        "assert.equal(await readFile(path.join(vault, \"reading.base\"), \"utf8\"), reading, \"looking at a base never writes it\")",
         "assert.deepEqual(outbound, [])"
       ]
     },
@@ -38055,7 +38055,7 @@
         "assert.match(html, /<td class=\"base-name\">Ulysses<\\/td>/)",
         "assert.match(html, /<li class=\"base-card base-row\"/)",
         "assert.equal(await readFile(path.join(vault, \"shelf.md\"), \"utf8\"), notes[\"shelf.md\"])",
-        "assert.equal(await readFile(path.join(vault, \"reading.base\"), \"utf8\"), reading, \"the base file is never written\")"
+        "assert.equal(await readFile(path.join(vault, \"reading.base\"), \"utf8\"), reading, \"looking at a base never writes it\")"
       ]
     },
     {
@@ -38078,7 +38078,7 @@
         "expect(dialog.locator(\".base-count\")).toHaveText(\"Notes: 1\")",
         "expect(embeds.nth(2).locator(\".base-notice-alert\")).toHaveText(\"View \\\"Nope\\\" not found; showing \\\"Unread\\\".\")",
         "expect(embeds.nth(3).locator(\".note-embed-message\")).toHaveText(\"Embedded base not found.\")",
-        "assert.equal(await readFile(path.join(vault, \"reading.base\"), \"utf8\"), reading, \"the base file is never written\")",
+        "assert.equal(await readFile(path.join(vault, \"reading.base\"), \"utf8\"), reading, \"looking at a base never writes it\")",
         "assert.deepEqual(outbound, [])"
       ]
     },
