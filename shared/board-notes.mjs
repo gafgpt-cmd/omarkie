@@ -79,6 +79,13 @@ export function travellers(canvas, id) {
   return [...all];
 }
 
+/** Moves cards, each open note and group with what travels with it. */
+export function moveCards(canvas, ids, dx, dy) {
+  const byId = new Map(canvasNodes(canvas).map(node => [node.id, node])), moved = new Set(ids);
+  for (const id of ids) if (byId.get(id)?.type === "group") for (const member of travellers(canvas, id)) moved.add(member);
+  return place(canvas, Object.fromEntries([...moved].flatMap(id => byId.has(id) ? [[id, { x: byId.get(id).x + dx, y: byId.get(id).y + dy }]] : [])));
+}
+
 // Every other card's place: when it is unchanged since a note opened or closed, turning it back puts each card back exactly.
 function surroundings(canvas, id, parts = new Set()) {
   let hash = 0x811c9dc5;
@@ -347,10 +354,11 @@ export function linkParts(canvas, { from, to, ...edge }) {
     : addEdge(open, { id: newCanvasId(canvasIds(open)), fromSide, toSide, ...edge, fromNode: from, toNode: to }));
 }
 
-const unscrapped = canvas => ({ nodes: canvasNodes(canvas).filter(node => !isScrap(node)), edges: canvasEdges(canvas) });
+/** The board without its scraps, for reading it: order, search, sources, outline. */
+export const withoutScraps = canvas => ({ nodes: canvasNodes(canvas).filter(node => !isScrap(node)), edges: canvasEdges(canvas) });
 /** The chain's cards in Play's order, parts of closed notes included and scraps left out. A linked open note is a card too. */
 export function chainOrder(canvas, startId) {
-  const board = unscrapped(allOpen(canvas)), linked = new Set(board.edges.flatMap(edge => [edge.fromNode, edge.toNode]));
+  const board = withoutScraps(allOpen(canvas)), linked = new Set(board.edges.flatMap(edge => [edge.fromNode, edge.toNode]));
   const whole = { ...board, nodes: board.nodes.map(node => isOpenNote(node) && linked.has(node.id) ? { ...node, type: "file" } : node) }, order = stringOrder(whole);
   if (!startId || order[0] === startId) return order;
   // Play started on a note begins at its first linked part.
@@ -360,11 +368,11 @@ export function chainOrder(canvas, startId) {
 }
 /** Search over the board: a closed note matches when a part in it does. Scraps are left out. */
 export function boardMatches(canvas, query) {
-  const found = searchMatches(unscrapped(canvas), query);
+  const found = searchMatches(withoutScraps(canvas), query);
   if (found) for (const node of canvasNodes(canvas)) if (closedNote(node) && searchMatches({ nodes: closedNote(node).nodes }, query).size) found.add(node.id);
   return found;
 }
-export const boardLedger = canvas => claimLedger(unscrapped(allOpen(canvas)));
+export const boardLedger = canvas => claimLedger(withoutScraps(allOpen(canvas)));
 /** Tidy with each open note as one card: it moves with its parts, which keep their places in it. */
 export function tidyBoard(canvas, { root, mode } = {}) {
   const owners = noteOwners(canvas), at = id => owners.get(id) ?? id, byId = new Map(canvasNodes(canvas).map(node => [node.id, node]));

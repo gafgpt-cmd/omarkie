@@ -18,6 +18,7 @@ export function overlaps(a: CanvasRect, b: CanvasRect): boolean;
 export function noteOwners(canvas: JsonCanvas): Map<string, string>;
 export function noteMembers(canvas: JsonCanvas, id: string): string[];
 export function travellers(canvas: JsonCanvas, id: string): string[];
+export function moveCards(canvas: JsonCanvas, ids: Iterable<string>, dx: number, dy: number): JsonCanvas;
 export function release(canvas: JsonCanvas): JsonCanvas;
 export function withNotesOpen(canvas: JsonCanvas, change: (canvas: JsonCanvas) => JsonCanvas, wanted?: (node: CanvasNode) => boolean): JsonCanvas;
 export function allOpen(canvas: JsonCanvas): JsonCanvas;
@@ -33,6 +34,7 @@ export function closedFrom(parts: JsonCanvas, note: { file: string; label: strin
 export function addSideBySide(canvas: JsonCanvas, cards: CanvasNode[]): JsonCanvas;
 export function nearestSides(from: CanvasRect, to: CanvasRect): [CanvasSide, CanvasSide];
 export function linkParts(canvas: JsonCanvas, link: { from: string; to: string } & Omit<Partial<CanvasEdge>, "fromNode" | "toNode">): JsonCanvas;
+export function withoutScraps(canvas: JsonCanvas): JsonCanvas;
 export function chainOrder(canvas: JsonCanvas, startId?: string): string[];
 export function boardMatches(canvas: JsonCanvas, query: string): Set<string> | null;
 export function boardLedger(canvas: JsonCanvas): { contradictions: { edge: string; from: string; to: string }[]; unsourced: string[] };

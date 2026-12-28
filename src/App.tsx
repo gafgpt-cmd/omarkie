@@ -465,6 +465,7 @@ export default function App() {
   const [compare, setCompare] = useState<"disk" | "copy" | null>(null);
   const activePath = active?.path;
   // Conflict copies exist only where the folder scan saw them; hosts without conflict tools skip the banners.
+  const folderNotes = useMemo(() => session.files.filter(entry => entry.isDirectory !== "true" && /\.(md|markdown|mdown)$/i.test(entry.name)).map(entry => entry.relative.replaceAll("\\", "/")), [session.files]);
   const conflictCopies = useMemo(() => activePath && host.resolveConflict ? copiesOf(activePath, session.files) : [], [activePath, session.files]);
   // Versions set aside by the conflict the user just settled are still listed in Compare, but raise no banner.
   const [ownCopies, setOwnCopies] = useState<string[]>(() => { try { const value = JSON.parse(getSetting("omarkie-own-copies") ?? "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
@@ -2224,7 +2225,7 @@ export default function App() {
           if (result?.copy) { const next = [...ownCopies, result.copy].slice(-200); setOwnCopies(next); setSetting("omarkie-own-copies", JSON.stringify(next)); }
           return result;
         }} notify={session.setMessage} />}</Suspense>
-      <Suspense fallback={null}>{canvasRequest && session.folder && host.canvas && <CanvasView key={session.folder} vault={session.folder} request={canvasRequest}
+      <Suspense fallback={null}>{canvasRequest && session.folder && host.canvas && <CanvasView key={session.folder} vault={session.folder} folderNotes={folderNotes} request={canvasRequest}
         close={() => {
           setCanvasRequest(null);
           const trigger = canvasRequest.trigger;
