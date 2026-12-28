@@ -74,41 +74,27 @@ jobs:
         env:
           ELECTRON_VERSION: ${{ steps.electron.outputs.version }}
           CACHE_HIT: ${{ steps.electron-cache.outputs.cache-hit }}
-      # Direct install, no browser cache and no container image: see browser-setup-pilot.yml for the measurements.
-      # Only shards running Playwright browser tests download Chromium; Electron shards need OS libs only.
-      - name: Install Playwright dependencies (and Chromium when needed)
+      # One install for Playwright's libraries and the shard's own tools, from cached package files or within a time limit.
+      - name: Install system packages
         if: steps.needs.outputs.run == 'true'
-        run: |
-          SECONDS=0
-          if [ "${NEEDS_CHROMIUM}" = "true" ]; then
-            npx playwright install --with-deps chromium
-            echo "Playwright Chromium and OS packages: ${SECONDS} s" >> "$GITHUB_STEP_SUMMARY"
-          elif [ "${NEEDS_FFMPEG}" = "true" ]; then
-            npx playwright install-deps chromium
-            npx playwright install ffmpeg
-            echo "Playwright OS packages and ffmpeg (Chromium skipped): ${SECONDS} s" >> "$GITHUB_STEP_SUMMARY"
-          else
-            npx playwright install-deps chromium
-            echo "Playwright OS packages only (Chromium skipped): ${SECONDS} s" >> "$GITHUB_STEP_SUMMARY"
-          fi
+        uses: $/.github/actions/packages
+        with:
+          playwright: chromium
+          packages: >-
+            xvfb xauth
+            ${{ steps.needs.outputs.poppler == 'true' && 'poppler-utils' || '' }}
+            ${{ steps.needs.outputs.libreoffice == 'true' && 'libreoffice-writer' || '' }}
+            ${{ steps.needs.outputs.media == 'true' && 'ffmpeg' || '' }}
+      # No browser cache and no container image: see browser-setup-pilot.yml for the measurements.
+      # Only shards running Playwright browser tests download Chromium, which brings Playwright's ffmpeg along.
+      - name: Download Playwright's Chromium or ffmpeg when needed
+        if: steps.needs.outputs.run == 'true' && (steps.needs.outputs.chromium == 'true' || steps.needs.outputs.ffmpeg == 'true')
+        run: npx playwright install "$BROWSER"
         env:
-          NEEDS_CHROMIUM: ${{ steps.needs.outputs.chromium }}
-          NEEDS_FFMPEG: ${{ steps.needs.outputs.ffmpeg }}
+          BROWSER: ${{ steps.needs.outputs.chromium == 'true' && 'chromium' || 'ffmpeg' }}
       # Every shard's desktop suites load dist/; one shard still runs the build steps as its verify slice.
       - if: steps.needs.outputs.run == 'true'
         run: npm run build
-      - name: Install desktop verification dependencies
-        if: steps.needs.outputs.run == 'true'
-        run: |
-          pkgs=(xvfb xauth)
-          if [ "${NEEDS_POPPLER}" = "true" ]; then pkgs+=(poppler-utils); fi
-          if [ "${NEEDS_LIBREOFFICE}" = "true" ]; then pkgs+=(libreoffice-writer); fi
-          if [ "${NEEDS_MEDIA}" = "true" ]; then pkgs+=(ffmpeg); fi
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
-        env:
-          NEEDS_POPPLER: ${{ steps.needs.outputs.poppler }}
-          NEEDS_LIBREOFFICE: ${{ steps.needs.outputs.libreoffice }}
-          NEEDS_MEDIA: ${{ steps.needs.outputs.media }}
       - name: Install the latest Pandoc, verified against its release digest
         if: steps.needs.outputs.run == 'true' && steps.needs.outputs.pandoc == 'true'
         run: bash scripts/install-pandoc.sh
@@ -387,7 +373,9 @@ jobs:
       - run: npm ci
       # Chaos rows load the compiled catalogs; only fragments are tracked.
       - run: node scripts/locales.mjs
-      - run: sudo apt-get update && sudo apt-get install -y fuse3 libfuse3-dev gcc pkg-config
+      - uses: $/.github/actions/packages
+        with:
+          packages: fuse3 libfuse3-dev gcc pkg-config
       - run: node tests/chaos/run.mjs --group js --json chaos-js.json
       # This lane installs FUSE itself: a skipped row means the lane lost it, not that the host lacks it.
       - run: node tests/chaos/run.mjs --group fuse --strict --json chaos-fuse.json
@@ -414,7 +402,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/locales.mjs
-      - run: sudo apt-get update && sudo apt-get install -y dosfstools exfatprogs exfat-fuse ntfs-3g util-linux e2fsprogs
+      - uses: $/.github/actions/packages
+        with:
+          packages: dosfstools exfatprogs exfat-fuse ntfs-3g util-linux e2fsprogs
       # Kernels without the exfat module (GitHub-hosted Azure) mount exFAT through FUSE. exfat-fuse ships only
       # mount.exfat-fuse, so `mount -t exfat` needs the mount.exfat helper name; kernels with the module keep it.
       - run: grep -qw exfat /proc/filesystems || sudo modprobe -q exfat || sudo ln -sf mount.exfat-fuse /sbin/mount.exfat

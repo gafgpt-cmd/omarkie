@@ -18,7 +18,7 @@ test("docs-only changes select only the core steps", () => {
 });
 
 test("files that change how every shard sets up or runs select the full plan, but only the core steps for the local gate", () => {
-  for (const file of [".github/workflows/ci.yml", "scripts/verify.mjs", "scripts/verify-steps.mjs", "scripts/install-pandoc.sh", ".nvmrc", ".npmrc"]) {
+  for (const file of [".github/workflows/ci.yml", ".github/actions/packages/action.yml", "scripts/verify.mjs", "scripts/verify-steps.mjs", "scripts/install-pandoc.sh", ".nvmrc", ".npmrc"]) {
     assert.deepEqual(plan([file]), steps, file);
     assert.deepEqual(touchedPlan({ steps, core, files: [file], read: () => undefined, closure: list => list, fallback: false }).steps, core, `${file} locally`);
   }

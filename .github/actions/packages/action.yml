@@ -1,0 +1,40 @@
+name: Install Ubuntu packages
+description: Installs Ubuntu packages from a cache of their files, or from a mirror within a time limit.
+
+inputs:
+  packages:
+    description: Package names, separated by spaces. Real names only; a missing one fails the job.
+    default: ""
+  playwright:
+    description: A browser whose system packages, as the locked Playwright lists them, are installed too. Needs npm ci first.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - id: set
+      shell: bash
+      run: |
+        read -ra names <<< "$PACKAGES"
+        if [ -n "$BROWSER" ]; then
+          listed=$(bash scripts/install-packages.sh playwright "$BROWSER")
+          mapfile -t -O "${#names[@]}" names <<< "$listed"
+        fi
+        key=$(bash scripts/install-packages.sh key "${names[@]}")
+        echo "names=${names[*]}" >> "$GITHUB_OUTPUT"
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        BROWSER: ${{ inputs.playwright }}
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}/packages
+        key: ${{ steps.set.outputs.key }}
+      env:
+        SEGMENT_DOWNLOAD_TIMEOUT_MINS: "1"
+    - shell: bash
+      run: |
+        read -ra names <<< "$NAMES"
+        bash scripts/install-packages.sh install "$RUNNER_TEMP/packages" "${names[@]}"
+      env:
+        NAMES: ${{ steps.set.outputs.names }}
