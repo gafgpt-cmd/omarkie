@@ -242,7 +242,7 @@ function prepareOperation(phase, change) {
     catch (error) { clearTimeout(timeout); handshakes.delete(id); reject(error); }
   });
 }
-// Glass and study sheet writes the page still holds in its queue must land before a quit closes it.
+// Glass and study sheet writes the page still holds in its queue must land before a quit, a close or a reload ends it.
 const glassDrains = glassDrainer();
 let glassDrained = false, pageDrain = null;
 ipcMain.on("glass:drained", (event, id) => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) glassDrains.drained(id); });
@@ -252,7 +252,9 @@ ipcMain.on("app:renderer-error", (event, report) => {
   console.error(`Omarkie renderer error: ${report.slice(0, 8000)}`);
 });
 // will-navigate blocks a renderer location.reload(), so the recovery view asks here.
-ipcMain.on("app:reload-window", event => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) window.webContents.reload(); });
+ipcMain.on("app:reload-window", event => {
+  if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) void drainGlassWrites().then(() => window?.webContents.reload());
+});
 const canDrainWrites = () => Boolean(window && !window.isDestroyed() && rendererReady && (glassRuntime.service || store?.folder));
 function drainGlassWrites() {
   if (!canDrainWrites()) return Promise.resolve();
@@ -774,6 +776,8 @@ const handlers = {
   setLanguage: async (_, choice) => {
     if (choice !== "auto" && !languages.some(([code]) => code === choice)) throw new Error(t("语言无效。"));
     await atomicWrite(path.join(store.dataDir, "language"), choice);
+    // Last wait before the reload: a mark made while the choice was being saved is in the queue too.
+    await drainGlassWrites();
     // will-navigate blocks a renderer location.reload(), so the main process reloads after replying.
     applyLanguage(choice); buildMenu(); setTimeout(() => window?.webContents.reload()); return true;
   },

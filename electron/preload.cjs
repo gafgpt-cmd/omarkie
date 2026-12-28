@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 const call = (name, ...args) => ipcRenderer.invoke(`document:${name}`, ...args);
-// A quit asks for the Glass and study writes the page still holds; with nothing held the answer is immediate.
+// A quit or a reload asks for the Glass and study writes the page still holds; with nothing held the answer is immediate.
 const glassDrains = new Set();
 ipcRenderer.on("glass:drain", (_, id) => {
   void Promise.allSettled(Array.from(glassDrains, drain => Promise.resolve().then(drain))).then(() => ipcRenderer.send("glass:drained", id));

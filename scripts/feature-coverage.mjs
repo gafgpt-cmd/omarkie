@@ -67,7 +67,7 @@ export const ipc = {
   sharedGlass: { command: "shared-glass" },
   sharedGlassState: { internal: "loads shared Glass for the note" },
   onGlassChanged: { internal: "Glass change events" },
-  onGlassDrain: { internal: "a quit waits for Glass writes still queued" },
+  onGlassDrain: { internal: "a quit or a reload waits for Glass writes still queued" },
   onGlassStorage: { internal: "Glass storage events" },
   foldGet: { command: "fold" },
   foldRun: { command: "fold" },
