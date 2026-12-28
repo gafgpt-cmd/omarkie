@@ -29,8 +29,10 @@ for (const name of ["nested strong emph", "table with many rows", "unclosed link
 });
 
 // Refusing the next three takes seconds of real reads, so each is judged at one speed.
+// The highlighter's time grows with the square of the length: the first 60,000 characters alone come so near the limit
+// that a pause during the ordinary reads turns the verdict.
 test("a block that only the source highlighter is slow on is refused", () => {
-  assert.equal(judge(inputs["many emph closers with no openers"].slice(0, 60_000), quiet), false);
+  assert.equal(judge(inputs["many emph closers with no openers"], quiet), false);
 });
 
 // No single one of these paragraphs is slow enough to be refused: together they would hold the window for seconds.
