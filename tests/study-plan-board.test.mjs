@@ -45,6 +45,19 @@ test("a link runs between the parts that hold its two quotes and carries its rea
   assert.ok(chainOrder(board).includes(edge.fromNode) && chainOrder(board).includes(edge.toNode));
 });
 
+// A real AI reply's reason ran behind the cards beside it, and only fragments could be read.
+test("nothing on the board covers the line a link's reason is written on, a note taken off and brought back included", () => {
+  const first = putOnBoard(emptyCanvas(), "a", [plan.order], notes), beta = canvasNodes(first).find(node => noteOf(node) === "beta.md");
+  for (const start of [emptyCanvas(), takeOff({ ...first, nodes: [beta], edges: [] }, [beta.id])]) {
+    const board = putOnBoard(start, "b", [plan.order], notes), cards = new Map(canvasNodes(board).map(node => [node.id, node])), chain = canvasEdges(board);
+    assert.equal(chain.length, 2);
+    for (const { fromNode, toNode } of chain) {
+      const from = cards.get(fromNode), middle = (from.y + from.height + cards.get(toNode).y) / 2;
+      assert.deepEqual([...cards.values()].filter(card => card.y - 20 < middle && middle < card.y + card.height + 20).map(noteOf), []);
+    }
+  }
+});
+
 test("a second reason for two linked parts joins the first instead of being lost", () => {
   const board = putOnBoard(own, "a", [plan.links[0], plan.links[2]], notes);
   assert.equal(linkBetween(board, plan.links[0]).label, "Both name a dose limit; The same patients");

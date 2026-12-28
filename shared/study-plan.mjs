@@ -91,7 +91,7 @@ export const LINK_INSTRUCTIONS = [
   "You order several study notes and link the ones that touch the same idea. You see each note's title and numbered quotes from it.", dataRule,
   "Reply as {\"order\":[{\"note\":1,\"quote\":\"1.2\"}],\"links\":[{\"from\":\"1.2\",\"to\":\"3.1\",\"why\":\"…\"}]}.",
   "order: every note once, by its number, what is needed first before what builds on it. quote: the number of the quote that best shows why the note stands there.",
-  "links: up to 12, only between two different notes whose quotes speak about the same thing, where reading one helps with the other. why: one short line in the notes' language that says how the two quotes relate, using only what they state. No link is better than a weak one.",
+  "links: up to 12, only between two different notes whose quotes speak about the same thing, where reading one helps with the other. why: at most eight words in the notes' language that name what the two quotes share, using only what they state; it is the label on the line between them. No link is better than a weak one.",
 ].join("\n");
 
 /** The one JSON object of a reply, also from inside a code fence or a sentence. Null when there is none. */

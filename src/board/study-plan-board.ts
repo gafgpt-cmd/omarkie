@@ -43,10 +43,24 @@ export function noteCards(canvas: JsonCanvas, items: readonly PlanItem[]) {
   return canvasNodes(canvas).filter(node => !isScrap(node) && notes.some(note => wholeNote(node, note) || clipSource(node)?.file === note));
 }
 
+const columnOf = 6, below = 60, beside = 320;
+// A link's reason is one line of text at the middle of its line, behind the cards. Side by side it has only the gap between
+// two cards to be read in; one above the other it has the free width at both sides.
+function inColumns(canvas: JsonCanvas, before: JsonCanvas, order: readonly string[]): JsonCanvas {
+  const old = new Set(canvasNodes(before).map(node => node.id)), turn = (node: CanvasNode) => order.indexOf(noteOf(node) ?? "");
+  const added = canvasNodes(canvas).filter(node => !old.has(node.id)).sort((a, b) => turn(a) - turn(b));
+  if (added.length < 2) return canvas;
+  const left = Math.min(...added.map(node => node.x)), top = Math.min(...added.map(node => node.y));
+  const wide = Math.max(...added.map(node => node.width)) + beside, high = Math.max(...added.map(node => node.height)) + below;
+  const placed = new Map(added.map((node, at) => [node.id, { ...node, x: left + Math.floor(at / columnOf) * wide, y: top + at % columnOf * high }]));
+  return { ...canvas, nodes: canvasNodes(canvas).map(node => placed.get(node.id) ?? node) };
+}
+
 /** One accept on the board: the notes it names, the reading order as a chain and each link between the parts it quotes. */
 export function putOnBoard(canvas: JsonCanvas, id: string, items: readonly PlanItem[], notes: readonly NoteText[]): JsonCanvas {
   const texts = new Map(notes.map(({ file, text }) => [file, text])), textOf = (note: string) => texts.get(note) ?? "";
-  let next = addNotes(canvas, notesOf(items.filter(item => !isCard(item))).map(file => ({ file, text: textOf(file) })));
+  const files = notesOf(items.filter(item => !isCard(item)));
+  let next = inColumns(addNotes(canvas, files.map(file => ({ file, text: textOf(file) }))), canvas, files);
   const link = (from: string | undefined, to: string | undefined, label?: string) => {
     if (!from || !to) return;
     const linked = linkParts(next, { from, to, ...(label ? { label } : {}) });
