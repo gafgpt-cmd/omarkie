@@ -352,7 +352,10 @@ export default function App() {
   if (!cockpitOpen && cockpitVault) setCockpitVault(null);
   // Bases (`.base`) in the file list open as read-only views; everything else opens as a document.
   const [baseOpen, setBaseOpen] = useState<string | null>(null);
+  // On a phone the file list lies over the page: what was picked shows, not the list. The desktop's narrow window keeps it.
+  function showPicked() { if (!host.native && drawerTile()) { setDrawer(false); setSidebar(false); } }
   function openListed(token: string) {
+    showPicked();
     const file = session.files.find(item => item.token === token), relative = file?.relative.replaceAll("\\", "/");
     if (relative && /\.base$/i.test(relative)) { setBaseOpen(relative); return Promise.resolve(true); }
     return session.openToken(token);
@@ -1903,7 +1906,7 @@ export default function App() {
         tab={tab}
         setTab={value => { setTab(value); if (readingVisible) setShowFiles(true); }}
         sheets={readingVisible ? { selected: !showFiles, show: () => setShowFiles(false), mount: setSheetsRoot } : undefined}
-        select={session.setActiveId}
+        select={id => { showPicked(); session.setActiveId(id); }}
         openToken={token => void openListed(token)}
         openFolder={() => void openFolder()}
         foldCourse={session.folder && host.readNotes && host.courseRecall ? folder => {
@@ -1912,7 +1915,7 @@ export default function App() {
         create={createNote}
         refresh={session.refresh}
         close={session.close}
-        jump={(line) => editor()?.jump(line)}
+        jump={line => { showPicked(); editor()?.jump(line); }}
       />
       </Toolbar>
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>
@@ -2172,6 +2175,7 @@ export default function App() {
       {dialog === "image-export" && active && <ImageExport key={active.id} selection={Boolean(imageRange.current)} close={closeDialog} run={choice => { closeDialog(); return exportDocument("png", undefined, undefined, choice); }} />}
       {dialog === "recent" && <RecentDialog entries={session.recent} action={session.recentAction} close={closeDialog} />}
       {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => {
+        showPicked();
         if (/\.canvas$/i.test(match.token)) return openCanvas(undefined, false, { file: match.token });
         if (/\.base$/i.test(match.token)) return setBaseOpen(match.token);
         const record = await session.openToken(match.token); if (record) jumpTo(record.id, match.line);

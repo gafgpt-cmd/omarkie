@@ -131,6 +131,9 @@ mark,.rich-document mark,.print-document mark{background:var(--selected);color:v
 .settings-group:focus{outline:none}
 .settings-group>h3{margin:0 0 14px;font-size:16px;font-weight:600}
 @media(max-width:760px){.settings-nav{flex-wrap:wrap}}
-.base-edit{margin:0 0 12px}
+.base-edit{margin:0 0 12px;font:inherit;border:1px solid var(--border);border-radius:4px;padding:7px 18px;background:var(--paper);color:var(--ink);cursor:pointer}
 .base-source{display:grid;gap:8px}
-.base-source textarea{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--mono-font);font-size:13px;line-height:1.5;color:var(--ink);background:var(--paper);border:1px solid var(--border);border-radius:6px;padding:10px}
+/* The dialogs' own font rule outranks a class. Under 16px a phone zooms the page into the field. */
+:root:not(#_) .dialog-backdrop .base-source textarea{font-family:var(--mono-font)}
+@media(pointer:coarse){:root .base-source textarea{font-size:16px}}
+.base-source textarea{width:100%;box-sizing:border-box;resize:vertical;font-size:13px;line-height:1.5;color:var(--ink);background:var(--paper);border:1px solid var(--border);border-radius:6px;padding:10px}

@@ -90,7 +90,7 @@ Backups are never pruned; delete old ones by hand. Google Docs files are skipped
 
 The browser build doubles as an offline phone companion. It keeps one vault in the browser's storage on that device.
 
-**Open it on the phone: <https://gafgpt-cmd.github.io/omarkie/>** → browser menu → **Add to Home screen**. Load it once with a connection; after that it works offline. The first load is large (about 25 MB).
+**Open it on the phone: <https://gafgpt-cmd.github.io/omarkie/>** → browser menu → **Add to Home screen**. Load it once with a connection; after that it works offline. The first load is large (about 15 MB).
 
 - **Phone companion** button (phone icon, bottom bar) → **Import folder…** or **Import .zip…**. Notes, boards (`.canvas`), Bases (`.base`) and pictures are copied in; other files are skipped and counted.
 - Offline: open, read, search (magnifier under the file list), edit and save notes and boards. A Base opens as a table; **Edit source** changes its text. A draft survives the browser being suspended or killed.

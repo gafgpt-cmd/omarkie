@@ -54,5 +54,7 @@ export function loadPluginPreferences(): PluginPreferences {
     const parsed = JSON.parse(window.desktop?.loadPluginPreferences?.() ?? localStorage.getItem(pluginPreferenceKey) ?? "{}");
     if (parsed && !Array.isArray(parsed) && typeof parsed === "object") stored = parsed;
   } catch { /* unreadable preferences fall back to the defaults */ }
+  // A phone's width has no room for the outline beside a note: it starts closed there, and its button opens it.
+  if (!window.desktop && window.innerWidth <= 760) stored.right_outline ??= { enabled: false };
   return withBundledDefaults(stored);
 }

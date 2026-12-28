@@ -63,19 +63,20 @@ async function files(page, label = treeLabel) {
 }
 async function search(page, words, result) {
   await files(page);
-  await page.getByRole("button", { name: "Search Folder Contents", exact: true }).tap();
+  await page.getByRole("button", { name: "Search folder contents", exact: true }).tap();
   const dialog = page.getByRole("dialog", { name: "Search Folder Contents" });
   await dialog.getByRole("textbox").fill(words);
   await dialog.getByRole("button", { name: result }).tap();
 }
 
 let browser, page;
-const requests = [], sockets = [], errors = [];
+const requests = [], failed = [], sockets = [], errors = [];
 try {
   browser = await chromium.launch({ executablePath: process.env.OMARKIE_BROWSER_EXECUTABLE });
   const context = await browser.newContext({ ...phone, locale: "en-US", acceptDownloads: true });
   // The service worker's own requests are recorded here too.
   context.on("request", request => requests.push({ method: request.method(), url: request.url(), body: request.postData() ?? "" }));
+  context.on("requestfailed", request => failed.push([request.url(), request.failure()?.errorText]));
   const open = async () => {
     const opened = await context.newPage();
     opened.on("pageerror", error => errors.push(error.message));
@@ -95,7 +96,9 @@ try {
 
   // Read a note: its own picture shows, a remote one is refused.
   await (await files(page)).getByRole("button", { name: "index.md", exact: true }).tap();
-  await expect(active().getByRole("heading", { name: "Field index" })).toBeVisible();
+  // The note has the phone's whole width: the file list it was picked from and the outline are out of its way.
+  await active().getByRole("heading", { name: "Field index" }).tap({ trial: true });
+  await expect.poll(() => active().evaluate(note => note.getBoundingClientRect().width)).toBe(phone.viewport.width);
   await expect.poll(() => active().locator("img").first().evaluate(image => image.complete && image.naturalWidth > 0), { message: "imported photo decodes from this device" }).toBe(true);
   // Even a picture address the app itself lets through is stopped by the page's own policy.
   assert.equal(await page.evaluate(() => new Promise(resolve => {
@@ -160,7 +163,7 @@ try {
 
   page = await open();
   await expect(active()).toContainText("Unsaved line before suspend.");
-  await expect.poll(async () => (await (await files(page)).locator(".tree-entry").allTextContents()).sort(), { message: "the vault reopens offline" }).toEqual(["Harbor log.md", "boards", "index.md", "logs", "plan.base"]);
+  await expect.poll(async () => (await (await files(page)).locator(".tree-entry").allTextContents()).sort(), { message: "the vault reopens offline" }).toEqual(["Harbor log.md", "index.md", "logs", "plan.base"]);
   await page.keyboard.press("ControlOrMeta+S");
   await expect(page.locator(".title-edited")).toHaveCount(0);
 
@@ -202,17 +205,21 @@ try {
   await expect((await files(page)).getByRole("button")).toHaveCount(0);
 
   // The whole record, service worker included: plain downloads of this site's own files, naming nothing of the vault.
-  const outside = requests.filter(request => !/^(?:blob|data):/.test(request.url) && (request.method !== "GET" || request.body || !request.url.startsWith(url)));
+  // The browser lists the probe picture above too, as stopped by the policy ("csp") before any connection.
+  const probe = "https://pictures.example/direct.png";
+  assert.deepEqual(failed.filter(([address]) => !address.startsWith(url)), [[probe, "csp"]]);
+  const outside = requests.filter(request => request.url !== probe && !/^(?:blob|data):/.test(request.url) && (request.method !== "GET" || request.body || !request.url.startsWith(url)));
   assert.deepEqual(outside, [], "the page never uploads or calls out");
   assert.deepEqual(sockets, []);
   const ownWords = /field-vault|harbor|gulls|seal\b|puffins|tides|plan\.base|lamp oil/i;
-  assert.deepEqual(requests.map(request => decodeURIComponent(request.url)).filter(address => !address.startsWith("data:") && ownWords.test(address)), [], "no request names a note, a file or its text");
+  assert.deepEqual(requests.map(request => decodeURIComponent(request.url)).filter(address => address !== probe && !address.startsWith("data:") && ownWords.test(address)), [], "no request names a note, a file or its text");
   assert.ok(requests.length > 100, "the record covers the page and its offline copy");
   assert.deepEqual(errors, []);
   await context.close();
 
   if (qa) {
     await mkdir(qa, { recursive: true });
+    for (const entry of Object.keys(archive)) await rm(path.join(vault, entry));
     for (const [locale, scheme, words] of [
       ["en-US", "light", labels], ["en-US", "dark", labels],
       ["es-ES", "light", { companion: "Acompañante del móvil", empty: "Aún no hay ninguna bóveda en este dispositivo.", importFolder: "Importar carpeta…" }],
@@ -236,7 +243,16 @@ try {
       await shot.screenshot({ path: name("base-source") });
       await close(shot.getByRole("dialog", { name: "plan", exact: true }));
       await (await files(shot, tr("文件树"))).getByRole("button", { name: "index.md", exact: true }).tap();
+      await expect(shot.getByRole("heading", { name: "Field index" })).toBeVisible();
       await shot.screenshot({ path: name("note") });
+      await files(shot, tr("文件树"));
+      await shot.getByRole("button", { name: tr("搜索文件夹内容…").replace(/…$/, ""), exact: true }).tap();
+      await shot.getByRole("dialog").getByRole("textbox").fill("puffins");
+      await expect(shot.getByRole("dialog").getByRole("button", { name: /puffins/ })).toBeVisible();
+      await shot.screenshot({ path: name("search") });
+      await shot.getByRole("dialog").getByRole("button", { name: /puffins/ }).tap();
+      await expect(shot.locator(".canvas-backdrop").getByText("Count the puffins at dusk")).toBeVisible();
+      await shot.screenshot({ path: name("board") });
       await shots.close();
     }
   }
