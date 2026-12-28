@@ -1,6 +1,6 @@
 # OM-120 · Fold eval
 
-**Blind Claude bar cleared, 01–08; release still waits on two checks by a person.** Estudio 4.06/5 in both reading orders, every sheet ≥4, no invented fact; hand-made 3.69/5. Motion passes the strict desktop battery on Xvfb. Real-display cadence and the reviewer trial are open.
+**Blind Claude bar cleared, 01–08; release still waits on two checks by a person.** Estudio 4.06/5 in both reading orders, every sheet ≥4, no invented fact; hand-made 3.69/5. **Not cleared on new notes:** 3.0 and 3.08/5 on six notes nobody tuned the prompt on (21–26), hand-made 4.33 and 4.25. Motion passes the strict desktop battery on Xvfb. Real-display cadence and the reviewer trial are open.
 
 - Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live generation model; Claude judge only (§5.3); no human trial.
 - Criteria: [OM-120 plan](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/plan.md#fold), [§5.3 Quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#53-quality-bar), [§9.6 Magic quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#96-magic-quality-bar-every-moment).
@@ -8,7 +8,7 @@
 
 ## §5.3 · Estudio quality
 
-[Corpus](../tests/fixtures/fold/manifest.json): 14 synthetic notes (7 ES, 7 EN). G runs **8 recorded Estudio replies (01–08)** through the production checker and merge. F checks all 14 fixture packages and reference sheets, not generated output. Fixture 12, the 10,000-word chapter, has recorded replies for its eleven requests and is measured on its own below. Fixtures 09, 10, 11, 13 and 14 have no recorded Estudio reply; output quality is **unmeasured** there.
+[Corpus](../tests/fixtures/fold/manifest.json): 14 synthetic notes (7 ES, 7 EN). G runs **8 recorded Estudio replies (01–08)** through the production checker and merge. F checks all 14 fixture packages and reference sheets, not generated output. Fixture 12, the 10,000-word chapter, has recorded replies for its eleven requests and is measured on its own below. Fixtures 09, 10, 11, 13 and 14 have no recorded Estudio reply, so G does not cover them; their sheets were rated blind once, with 12 more notes that are not in the corpus (below).
 
 | Gate | Status | Observed evidence |
 | --- | --- | --- |
@@ -19,7 +19,7 @@
 | ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level; the starred rows of Números now count as one table too). Exact recall scores were not emitted. |
 | Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 rows with a number. A number row of a `vs` table counts too since each number has one home; before, only Números rows counted. |
 | Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 695 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, no number split from its unit, no table wider than its card, no broken Wide card spans, no horizontal overflow. |
-| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Pass · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 4.06/5 (range 4–4.5) in both reading orders, hand-made 3.69/5. Per-fixture detail: post-reveal note. Reviewer spot-check: trial below. |
+| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Pass · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 4.06/5 (range 4–4.5) in both reading orders, hand-made 3.69/5. Per-fixture detail: post-reveal note. New notes score lower: 21–26 at 3.0 and 3.08/5. Reviewer spot-check: trial below. |
 
 ### S1 · Before → after
 
@@ -63,7 +63,7 @@ Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted sourc
 
 What changed the score:
 
-- **A short note goes to the model whole.** 02 and 06 were cut into three requests, and no request could see what another had written. Estudio now takes a note of ≤24 units in one.
+- **A short note goes to the model whole.** 02 and 06 were cut into three requests, and no request could see what another had written. Estudio now takes a note of ≤24 units or ≤1,000 words in one.
 - **Tables merge on the same words only.** Two near-alike titles ("Nephritic prototypes", "Nephrotic prototypes") used to merge, which put rows under the wrong heading.
 - **Nothing is left out silently.** An item left out is counted under its part of the note in "Left out of this sheet", with its quotes.
 - **One home per fact.** The prompt gives each fact one place and look-alikes one table, and asks for presentation, causes, uses and complications when the note has them.
@@ -71,27 +71,74 @@ What changed the score:
 
 Limits of this result:
 
-- The prompt was tuned while reading these eight notes, so they are not a fresh test. 09–14 have no blind rating.
+- The prompt was tuned while reading these eight notes, so they are not a fresh test. Fresh tests: next section.
 - 02, 04 and 07 were written again once in the last round: their first sheets missed a golden check, and two general lines of the prompt changed because of it. 01, 03, 05, 06 and 08 were written just before those two lines were added.
 - One reply per note was rated. How much a second reply would vary is unmeasured.
 - Per-fixture scores, gaps and format tells: post-reveal note at the end. Reviewer: read it only after your A/B reveal.
 
+### Blind Claude rating · 09–14 and new notes
+
+Same method and rubric as 01–08, with these differences:
+
+- Every pair was read by both readers. The second got A and B swapped.
+- New notes: 12 synthetic notes (5 ES, 7 EN) with a reference sheet each: 7 short clinical, 1 pharmacology, 2 not medical (a service contract, a safety procedure), 2 long chapters. The writers of 21–26 did not see how Estudio works. "Hand-made" for all of these is a reference sheet written by a Claude agent.
+- The prompt was changed after 15–20 were read, so those are spent. 21–26 were written after the last change to the prompt and the checks, and nothing was changed after reading them. They are the result that counts.
+- The new notes are not fixtures. They have been read, so another round needs others.
+- In the first replies for 21–26, 14 of 22 writers built their JSON with a script although told not to, and some checked their own quotes. No reply was edited and no other input was opened. 17 of the 22 needed the one retry; after it all passed.
+
+| Notes | Prompt tuned on them | Estudio, reader 1 / 2 | Hand-made, reader 1 / 2 | Sheets ≥4 with both |
+| --- | --- | ---: | ---: | ---: |
+| 09–14, before this change | no | 2.5 / 2.5 | 3.92 / 3.75 | 0 of 6 |
+| 09–14, after | yes | 3.92 / 4.08 | 3.75 / 3.58 | 5 of 6 |
+| 15–20, one step earlier | no | 3.33 / 2.5 | 4.0 / 3.92 | 0 of 6 |
+| **21–26, final** | **no** | **3.0 / 3.08** | **4.33 / 4.25** | **0 of 6** |
+
+Against the version before this change, on the same new notes, in a separate reading by two more blind readers. 26 was not run on the old version; chapter 12 below compares both on a long note.
+
+| Note | After, reader 1 / 2 | Before, reader 1 / 2 | What the old sheet lacked |
+| --- | ---: | ---: | --- |
+| 21 | 3.5 / 3.5 | 3.5 / 4 | nothing important; management spread over ten sections |
+| 22 | 4 / 4 | 1.5 / 2 | the three-way comparison the note is about; five numbers blank |
+| 23 | 3.5 / 4 | 2.5 / 3 | the sodium course, today's value included |
+| 24 | 4.5 / 4.5 | 3 / 3 | the 20-minute limit on the gas test; filed under medical headings |
+| 25 | 4 / 4.5 | 3 / 3 | the gentamicin intervals |
+| **Mean** | **3.9 / 4.1** | **2.7 / 3.0** | words on the five sheets: 3,852 after, 5,091 before |
+
+- Better on four of five with both readers. On 21 it ties with one and is half a point lower with the other: the new sheet leaves the 4-24 h window of the nomogram blank, the old one printed it.
+- 3.9 and 4.1 are not the target met. The same five sheets got 3.2 and 3.3 beside a hand-made sheet: a score depends on its neighbour, so compare inside a table, not across.
+- **Target (≥4 with both readers on new notes): not met.** The gain over the old version carries over to new notes; the level reached on 09–14 does not.
+- Invented facts, 21–26: no invented dose, drug or number, and no term the note does not have. The readers did quote claims the note does not make: 23 lists magnesium 1.5 among the risks for demyelination; 25 a card adds MRSA to the pneumonia case; 26 "No prophylactic antibiotics" without its perioperative exception, "Main loss now" without "after 24 hours", and a pulse oximeter ban wider than the note's; 24 a card has the Attendant miss the checks the Attendant makes. So zero is not met either.
+- 13, the tenancy note, keeps its 30 days' notice, its 3-year cap and every other deadline.
+
+What holds the new notes back. In every blank listed here the reply had the right number and the check did not recognise it:
+
+| Cause | Where |
+| --- | --- |
+| "—?" in place of a right number: "entre las 4 y las 24 h" against "4-24 h"; a quote cut after an escaped "\\>"; "intravenously over 15 minutes" against "IV over 15 min"; "1,000 volts or more" against "≥ 1,000 volts"; a number in a table title | 21, 22, 26 |
+| The retry brings a row back under a new label, and both stay | 21, 26 |
+| A ban from one part of a long note is not joined to its exception from another | 26 |
+| Facts repeated in cards; short sections far apart; a table column left empty | 21, 22, 24, 26 |
+| Whole topics left out, named only by chapter and count | 20, 26 |
+
+Length alone does not explain it: the sheets of 09–11 and 13–14 are 1.6 to 2 times as long as their notes and score 4 to 4.5.
+
 ### Long chapter · 12
 
-Eleven requests write 279 checked items besides the ones always shown: 7,665 words. The sheet has room for 1,800. The same recorded replies, chosen four ways:
+Eleven requests write 279 checked items besides the ones always shown: 7,371 words. The sheet has room for 1,800. The same recorded replies and the same count, before and after rules with an exception became items that are always shown:
 
-| Sheet | Words | Parts shown well | Prohibitions | Key numbers | Left out |
-| --- | ---: | --- | ---: | ---: | --- |
-| First items up to each limit (before) | 2,043 | 6 of 14; the other eight had one to three items | 8 of 9 | 5 of 8 | 208 rows, all named alike |
-| App alone: stars, spread over the parts | 1,800 | 14 of 14 | 9 of 9 | 5 of 8 | 14 rows, one per part |
-| **Model picks by number (now)** | 1,801 | 14 of 14 | 9 of 9 | 5 of 8 | 14 rows, one per part |
-| One sheet per part | 7,830 | 14 of 14 | 9 of 9 | 8 of 8 | 7 items, on 14 sheets |
+| Sheet | Words | Rules with an exception | Prohibitions | Key numbers | Must-know |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| App alone, before | 1,799 | 2 of 3 | 9 of 9 | 5 of 8 | 0.70 |
+| Model picks by number, before | 1,800 | 1 of 3 | 9 of 9 | 4 of 8 | 0.81 |
+| App alone, now | 1,798 | 3 of 3 | 9 of 9 | 5 of 8 | 0.69 |
+| **Model picks by number, now** | 1,789 | **3 of 3** | 9 of 9 | 4 of 8 | 0.83 |
 
-- Seven must-know facts of the chapter, share of their words on the sheet: 0.77 before, 0.72 app alone, 0.83 with the model's pick. The pick gains where the old sheet was empty: shock 0.50 → 0.95.
-- The pick lost ground on one count: rules with an exception, 1 of 3 on the sheet, 2 before. The other two are one press away in the left-out list.
+- Must-know: seven facts of the chapter, share of their words on the sheet. All 14 parts are on every sheet above. Before a model picked, the first items up to each limit left eight parts with one to three items.
+- Both blind readers put the new sheet above the old one: 2.5 against 2.0, and 3.0 against 2.0. Neither reaches 4.
 - Stars are a weak signal here: the model gives two to most items. That is why a model ranks, and why the app alone is the fallback, not the rule.
 - Picking cannot write: the reply is numbers, and each item of the sheet is word for word one the checks passed.
-- Not covered: one ranking of one chapter, and no blind rating of the new sheet.
+- Two wordings in the recorded replies were corrected by hand to the chapter's own terms, because the check now refuses the old ones: "tetany" is "tetanic contraction", and the title "Dyshaemoglobinaemias" names the two conditions.
+- Not covered: one ranking of one chapter.
 
 ## §9.6 · Cross-cutting checks
 
@@ -137,9 +184,9 @@ Desktop rerun: build the app, then `node tests/<file>`. Recorded desktop passes 
 Run from the repo root with dependencies installed. All six commands exited 0.
 
 ```sh
-# G · 68 passed; 8 golden Estudio sheets
+# G · 89 passed; 8 golden Estudio sheets
 node --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-estudio.test.mjs tests/fold-check.test.mjs tests/fold-ladder.test.mjs
-# C · 11 passed; the 10,000-word chapter, chosen by number
+# C · 13 passed; the 10,000-word chapter, chosen by number
 node --import ./tests/setup-language.mjs --test tests/fold-choice.test.mjs
 # F · 2 passed; 14 fixture packages
 node --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='manifest covers|every fixture ships' tests/fold-fixtures.test.mjs
@@ -156,7 +203,7 @@ node --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-
 - **Golden:** record Estudio replies for 09–14. Score factual equivalence and ★ at the fact/row level, not just token overlap.
 - **CI/desktop:** build and run the linked desktop checks with `OMARKIE_STRICT_BUDGETS=1`. Capture commit, layout shifts and 1440 px density separately from CPU time.
 - **Real display:** `OMARKIE_REAL_COMPOSITOR=1 OMARKIE_STRICT_BUDGETS=1 node tests/fold-view-desktop.mjs` on a real compositor (`OMARKIE_TEST_DISPLAY` on Linux). The harness otherwise logs cadence without asserting it. Save per-moment recordings and keyboard/reduced-motion proof; no substitute from headless CI.
-- **Blind quality:** Claude rating passes on 01–08 (4.06/5, see §5.3). Rate 09–14, which the prompt was not tuned on. Reviewer spot-check below stays open.
+- **Blind quality:** Claude rating passes on 01–08 (4.06/5, see §5.3) and fails on new notes (21–26: 3.0 and 3.08/5). Clear the causes listed there, then rate other new notes. Reviewer spot-check below stays open.
 
 ## Reviewer trial · open, after Omarkie 0.3.1 installs
 
@@ -197,3 +244,29 @@ Reviewer: stop here until your A/B reveal is recorded above. This note names eac
 
 - Invented facts: Estudio 0 in 8 sheets. The readers named five small wordings: 01 a flow that sends every patient to furosemide (the note spares warm and dry) and "diuretic" added to "dose-response curve"; 02 a flow that reads as if easier breathing led to the dose change, and "mal controlada" set beside 152/88; 08 a card that says "within 1-3 days of pharyngitis" for "synpharyngitic". Hand-made: 8/8 sheets had claims the note does not state (e.g. 07 a restart condition, 04 "first-line antidote").
 - Weakest: scan, 3.5 on 02, 06 and 07. The hand-made sheets read faster on 02, 03, 06 and 07, and lose on repeats and dropped qualifiers.
+
+### 09–14 and new notes
+
+- Scores: scan/discrimination/traps/density/**overall**, reader 1 then reader 2 (A and B swapped).
+- Format tells: as above. An unbranched flow is now numbered steps, so Mermaid only shows where a flow branches.
+
+| Note | Estudio | Hand-made |
+| --- | --- | --- |
+| 09 · Anestesia regional | 3.5/4.5/5/3.5/**4** · 3.5/4/5/3.5/**4** | 4.5/4.5/4/3.5/**4** · 4.5/4.5/4.5/3.5/**4** |
+| 10 · Sepsis | 4/4.5/5/4/**4.5** · 4/4.5/5/4/**4.5** | 4.5/4/3.5/3/**3.5** · 4.5/4.5/4/3.5/**3.5** |
+| 11 | 3.5/4.5/5/3.5/**4** · 4/4.5/5/3.5/**4** | 4.5/4.5/3.5/3.5/**3.5** · 4.5/4.5/4/3.5/**3.5** |
+| 12 · Long chapter | 2.5/4/4.5/3/**3** · 3/4.5/5/3.5/**3.5** | 4.5/4/3.5/2.5/**3** · 4.5/4/3.5/2.5/**2.5** |
+| 13 · Tenancy | 3.5/4.5/5/3/**4** · 4/4.5/5/3.5/**4** | 4.5/4.5/3.5/4/**4** · 4.5/4.5/3.5/3.5/**3.5** |
+| 14 | 4/4.5/5/3.5/**4** · 4.5/4.5/5/4/**4.5** | 5/5/5/4/**4.5** · 5/4.5/5/4/**4.5** |
+| 15 · Cetoacidosis en UCI | 3/4.5/4.5/2.5/**3.5** · 2.5/4.5/5/2/**2.5** | 4.5/4/4.5/4/**4** · 4.5/4/4/4/**4** |
+| 16 · Anticoagulant reversal | 3/4.5/4.5/2.5/**3.5** · 2.5/4.5/4.5/2/**2.5** | 5/4.5/4.5/4.5/**4.5** · 5/4/4/4.5/**4** |
+| 17 · Preeclampsia | 3/4.5/4/2.5/**3.5** · 2.5/4.5/3.5/2/**2.5** | 4.5/4/4/3.5/**3.5** · 4.5/3.5/3.5/3.5/**3.5** |
+| 18 · Contrato de servicio | 3.5/4.5/5/3/**4** · 3/4.5/5/2.5/**3** | 4.5/4/3.5/4/**3.5** · 4.5/4.5/3.5/4/**3.5** |
+| 19 · Lithium vs valproate | 3.5/4.5/5/2.5/**3.5** · 2.5/4.5/5/2/**2.5** | 4.5/4/4/4.5/**4** · 4.5/4/4/4.5/**4** |
+| 20 · Haemostasis chapter | 2.5/3/3/2/**2** · 2.5/3/3/2/**2** | 5/5/4.5/4.5/**4.5** · 5/5/4.5/4.5/**4.5** |
+| 21 · Intoxicación por paracetamol | 3/3.5/3/3/**3** · 3/3/3/3/**3** | 4.5/4/4.5/4.5/**4.5** · 4.5/4/4.5/4.5/**4.5** |
+| 22 · Hot swollen joint | 3/4/3/3.5/**3** · 3/4/3/3.5/**3** | 4.5/4.5/4.5/4/**4.5** · 4.5/4.5/4.5/4.5/**4.5** |
+| 23 · Hiponatremia por tiazida | 3/3/4.5/3/**3** · 3/3/4/3.5/**3** | 4.5/4.5/4.5/4.5/**4.5** · 4.5/4.5/4.5/4/**4** |
+| 24 · Confined space entry | 3.5/4/4.5/3.5/**3.5** · 3.5/4.5/4.5/4/**4** | 4.5/4.5/4.5/4.5/**4.5** · 4.5/4.5/4.5/4.5/**4.5** |
+| 25 · Antibiotic PK/PD | 3.5/4/4.5/4/**3.5** · 3.5/4/4.5/4/**3.5** | 4.5/4.5/4/4/**4** · 4.5/4.5/4/4/**4** |
+| 26 · Major burns chapter | 2.5/4/3/2.5/**2** · 2/3.5/3/2.5/**2** | 4.5/4.5/4/4.5/**4** · 4.5/4.5/4/4.5/**4** |
