@@ -816,6 +816,13 @@ export class GlassService {
     return line;
   }
 
+  // One append for all the fields of a change: a reader between two field writes would see a mark
+  // half changed, such as a new mark missing fields, or a new width with the old height.
+  async appendFields(file, target, values) {
+    const records = Object.entries(values).map(([field, value]) => ({ ...target, field, value, hlc: this.clock.next(), device: this.deviceName }));
+    if (records.length) await this.appendRecord(file, records);
+  }
+
   async set(request) {
     if (!this.initialized) await this.initialize();
     this.assertWritable();
@@ -846,9 +853,7 @@ export class GlassService {
       for (const [field, entry] of magnet.fields) if (!entry.removed) current[field] = entry.value;
       await checkCardDefinition({ ...current, ...values });
     }
-    for (const [field, value] of Object.entries(values)) {
-      await this.appendRecord(file, { op: "set", magnetId: magnet.id, field, value, hlc: this.clock.next(), device: this.deviceName });
-    }
+    await this.appendFields(file, { op: "set", magnetId: magnet.id }, values);
     const replay = await this.readJournal(file);
     const updated = replay.magnets.get(magnet.id);
     return { ...this.describe(note, file), magnet: updated ? magnetViewFromMap(updated) : null, pending: this.pending.length, saved: this.pending.length === 0 };
@@ -1113,14 +1118,11 @@ export class GlassService {
     const values = validateMagnetFields(fields.kind, fields, false);
     await checkCardDefinition(values);
     if (Object.keys(values).length > 100) throw new Error("A magnet holds at most 100 fields.");
-    // One append for the whole magnet: a reader between two field writes would see a mark missing fields.
-    const records = [];
     for (const [field, value] of Object.entries(values)) {
       if (!field || field.length > 200 || /[^\P{Cc}\x7f-\x9f]/u.test(field)) throw new Error("Invalid magnet field.");
       if (value === undefined) throw new Error("Magnet values must be JSON values.");
-      records.push({ op: "set", magnetId, field, value, hlc: this.clock.next(), device: this.deviceName });
     }
-    if (records.length) await this.appendRecord(file, records);
+    await this.appendFields(file, { op: "set", magnetId }, values);
     const replay = await this.readJournal(file);
     const magnet = replay.magnets.get(magnetId);
     this.notify();
@@ -1325,8 +1327,7 @@ export class GlassService {
       if (!blockText) continue;
       const magnet = scrapImageMagnet({ scrap, asset, width: oriented?.width, height: oriented?.height, blockText,
         headings: Array.isArray(scrap.anchor?.headings) ? scrap.anchor.headings : [] });
-      for (const [field, value] of Object.entries(magnet.fields))
-        await this.appendRecord(file, { op: "set", magnetId: magnet.id, field, value, hlc: this.clock.next(), device: this.deviceName });
+      await this.appendFields(file, { op: "set", magnetId: magnet.id }, magnet.fields);
       imported += 1;
     }
     this.scrapImports.set(note.id, signature);
@@ -2094,8 +2095,7 @@ export class GlassService {
         x: 0, y: 0, w: 232, h: 168, folded: false, source };
     }
     const values = validateMagnetFields(fields.kind, fields, false);
-    for (const [field, value] of Object.entries(values))
-      await this.appendRecord(journal, { op: "set", magnetId: id, field, value, hlc: this.clock.next(), device: this.deviceName });
+    await this.appendFields(journal, { op: "set", magnetId: id }, values);
     const replay = await this.readJournal(journal);
     const magnet = replay.magnets.get(id);
     this.notify();
@@ -2343,8 +2343,7 @@ export class GlassService {
 
   async swapAddMagnet(journal, fields, magnetId = newMagnetId()) {
     const values = validateMagnetFields(fields.kind, fields, false);
-    for (const [field, value] of Object.entries(values))
-      await this.appendRecord(journal, { op: "set", magnetId, field, value, hlc: this.clock.next(), device: this.deviceName });
+    await this.appendFields(journal, { op: "set", magnetId }, values);
     return magnetId;
   }
 
@@ -2640,8 +2639,7 @@ export class GlassService {
     if (!manualLayerId(request.layer) && (patch.name !== undefined || patch.removed !== undefined)) throw new Error("Only a layer you made can be renamed or deleted.");
     const note = await this.identify(request.note);
     const file = this.journalFor(note);
-    for (const [field, value] of Object.entries(patch))
-      await this.appendRecord(file, { op: "layer", layer: request.layer, field, value, hlc: this.clock.next(), device: this.deviceName });
+    await this.appendFields(file, { op: "layer", layer: request.layer }, patch);
     const replay = await this.readJournal(file);
     this.notify();
     return { ...this.describe(note, file), layer: request.layer, changed: Object.keys(patch), ...layerView(replay),
@@ -2818,8 +2816,7 @@ export class GlassService {
     const stem = noteStem(sheetTitle(fields)) || "Clipped page";
     const written = await this.writeCardPage(name, stem, text.endsWith("\n") ? text : `${text}\n`);
     const savedAt = new Date().toISOString();
-    for (const [field, value] of Object.entries({ notePath: written.path, savedAt }))
-      await this.appendRecord(file, { op: "set", magnetId: magnet.id, field, value, hlc: this.clock.next(), device: this.deviceName });
+    await this.appendFields(file, { op: "set", magnetId: magnet.id }, { notePath: written.path, savedAt });
     const next = await this.readJournal(file);
     return { ...this.describe(note, file), magnet: magnetViewFromMap(next.magnets.get(magnet.id)), path: written.path,
       name: written.name, bytes: written.bytes, created: true };

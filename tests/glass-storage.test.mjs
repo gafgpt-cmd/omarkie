@@ -9,6 +9,7 @@ import { after, test } from "node:test";
 import { GlassService } from "../electron/glass-service.mjs";
 import { createClock, glassFileName, noteStem, replayJournalText, sanitizeTitle } from "../shared/glass-core.mjs";
 import { cardPageStem } from "../shared/glass-cards.mjs";
+import { markdownElements } from "../shared/element-model.mjs";
 import { lockDirectory, unlockDirectory } from "./readonly-dir.mjs";
 
 const scratch = [];
@@ -200,6 +201,71 @@ test("a reader during an add sees the whole magnet or none of it", async () => {
   try {
     await service.request({ action: "add", note: "map.md", magnet: "m-whole", kind: "note", text: "peek", x: 12, y: 3.5 });
     assert.deepEqual(seen, ["kind,text,x,y"]);
+  } finally { await service.close(); }
+});
+
+// What another process reads after each write of the change: the store on disk, not the writer's memory.
+async function readsDuring(environment, service, read, change) {
+  const reader = await open(environment);
+  const seen = [];
+  service.faults.sync = async handle => {
+    await handle.sync();
+    seen.push(JSON.stringify(await read(reader)));
+  };
+  try {
+    await change();
+    return { seen: [...new Set(seen)], final: JSON.stringify(await read(reader)) };
+  } finally {
+    service.faults.sync = null;
+    await reader.close();
+  }
+}
+
+test("another process reads a resize, its undo and its redo whole, never a new width with the old height", async () => {
+  const environment = await vault();
+  const service = await open(environment);
+  const size = async reader => {
+    const { fields } = (await reader.request({ action: "show", note: "map.md", magnet: "m-size" })).magnet;
+    return [fields.w, fields.h];
+  };
+  try {
+    await service.request({ action: "add", note: "map.md", magnet: "m-size", kind: "note", text: "peek", x: 0, y: 0, w: 290, h: 193 });
+    for (const [action, input, expected] of [["set", { magnet: "m-size", fields: { w: 476, h: 317 } }, "[476,317]"], ["undo", {}, "[290,193]"], ["redo", {}, "[476,317]"]]) {
+      const { seen, final } = await readsDuring(environment, service, size, () => service.request({ action, note: "map.md", ...input }));
+      assert.deepEqual(seen, [expected], action);
+      assert.equal(final, expected, action);
+    }
+  } finally { await service.close(); }
+});
+
+test("another process reads a layer change whole", async () => {
+  const environment = await vault();
+  const service = await open(environment);
+  const ink = async reader => {
+    const { visible, opacity } = (await reader.request({ action: "layers", note: "map.md" })).layers.ink;
+    return [visible, opacity];
+  };
+  try {
+    await service.request({ action: "add", note: "map.md", text: "seed" });
+    const { seen, final } = await readsDuring(environment, service, ink,
+      () => service.request({ action: "layer", note: "map.md", layer: "ink", visible: false, opacity: 40 }));
+    assert.deepEqual(seen, ["[false,40]"]);
+    assert.equal(final, "[false,40]");
+  } finally { await service.close(); }
+});
+
+test("another process reads a block lifted to a sticky note whole", async () => {
+  const environment = await vault();
+  const service = await open(environment);
+  const fields = async reader => (await reader.request({ action: "list", note: "map.md" })).magnets
+    .filter(item => item.fields.text !== "seed").map(item => Object.keys(item.fields).sort());
+  try {
+    await service.request({ action: "add", note: "map.md", text: "seed" });
+    const block = markdownElements(await readFile(path.join(environment.folder, "map.md"), "utf8")).find(item => item.kind === "paragraph");
+    const { seen, final } = await readsDuring(environment, service, fields,
+      () => service.request({ action: "lift-up", note: "map.md", element: block.id }));
+    assert.equal(JSON.parse(final).length, 1);
+    assert.deepEqual(seen, [final]);
   } finally { await service.close(); }
 });
 
