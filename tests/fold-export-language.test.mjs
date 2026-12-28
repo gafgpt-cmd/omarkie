@@ -52,19 +52,20 @@ test("Estudio export headings use the UI language with the pane's own strings", 
     `## ${t("Mnemonic")} · Signos: CALOR`,
     `## ${t("Buzzwords")}`,
     `## ${t("Source gaps")}`,
+    `## ${t("Left out of this sheet")}`,
     `## ${t("Study cards")}`,
   ]);
   for (const line of ["> IA · Payload · fixture · Algunas secciones han cambiado", "## Caso típico", "## Flujo · Crisis", "Evidencia del flujo: [^e5][^e6]",
     "## ⚠ Nunca", "## Causas", "## Usos", "## Complicaciones", "## Mecanismo", "## Errores frecuentes", "## HM vs SNM (comparación)", "| Nombre | HM | SNM |", "## Números", "| Números | Valor | Consecuencia |",
-    "- Omitido tras la verificación[^e21]", "## Tarjetas"]) assert.ok(markdown.split("\n").includes(line), line);
+    "## Fuera de esta ficha", "- Desde la línea 1 (1)[^e21]", "## Tarjetas"]) assert.ok(markdown.split("\n").includes(line), line);
   const slides = estudioMarkdown(title, fold, false, { slides: true, t });
   assert.ok(slides.split("\n").includes("## Evidencia"));
   assert.match(marpSlides(slides, title, "model", t), /\nfooter: 'IA · Estudio'\n/);
 });
 
 test("English UI and the CLI (no translator) export the same Numbers heading and bytes", () => {
-  const golden = { markdown: "d491feb8a69c3b720184b4fdc2dc427b373307ec08096ea063af77c08a06d89f",
-    slides: "f2c2e303fb6073424c7c7ab51318d6ac7ec67210766bb540ac0750f3d8aaeafc", deck: "a4caabea4d2e10a7ab08c7808466a532a6b0031d0d3ecbe13dccb75cb63de1a5" };
+  const golden = { markdown: "be5e0531abc1028bc0e972f65a784a3e2585b7c275dc754d0d87114a0e602971",
+    slides: "3d5d8638a27f7f69e7448d4b5e7f45702db8478f5333acb4053e8d9579de1d81", deck: "ee1ba0be9b7bac850371e6daca9b72f94b093d3229d07c2159dcc8d33f025d60" };
   for (const t of [undefined, createTranslator("en")]) {
     const markdown = estudioMarkdown(title, fold, true, { t }), slides = estudioMarkdown(title, fold, false, { slides: true, t });
     assert.deepEqual({ markdown: sha(markdown), slides: sha(slides), deck: sha(marpSlides(slides, title, "model", t)) }, golden);

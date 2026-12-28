@@ -112,7 +112,7 @@ const measure = (page, items) => page.evaluate(async items => {
   const sideBySide = columns.length > 0;
   const claimed = new Set();
   const placed = items.map(({ kind, needle, refused }) => {
-    const rows = Number.isInteger(refused) ? [...sheet.querySelectorAll(`[data-fact="dropped-${refused}"]`)].map(trigger => trigger.closest("li"))
+    const rows = Number.isInteger(refused) ? [...sheet.querySelectorAll(`[data-fact="left-${refused}"]`)].map(trigger => trigger.closest("li"))
       : kind === "oneLiner" ? [...sheet.querySelectorAll(".fold-estudio-lead")]
       : kind === "cards" ? [...sheet.querySelectorAll("li.fold-estudio-card")]
         : kind === "vs" || kind === "numeros" ? [...sheet.querySelectorAll("tbody tr")]
@@ -209,12 +209,13 @@ try {
           `${fixture.id}: only the established unsupported facts are retried`);
         // Every ordinary fixture remains warning-free. The negative golden must visibly reject exactly its unsupported claim.
         await expect(study.locator(".fold-estudio-badge")).toContainText(fixture.refusals.length ? "⚠" : "✓");
-        await expect(study.locator('[data-fact^="dropped-"]')).toHaveCount(fixture.refusals.length);
+        await expect(study.locator('[data-fact^="left-"]')).toHaveCount(fixture.refusals.length);
+        await expect(study.getByRole("heading", { name: t("Left out of this sheet"), exact: true })).toHaveCount(Math.min(1, fixture.refusals.length));
         for (const [index, refusal] of fixture.refusals.entries()) {
           const item = current.items.find(item => item.refused === index);
           await expect(study.getByText(item.needle, { exact: true })).toHaveCount(0);
-          const gap = study.locator(`[data-fact="dropped-${index}"]`);
-          await expect(gap).toContainText(t("Not shown by checks"));
+          const gap = study.locator(`[data-fact="left-${index}"]`);
+          await expect(gap).toContainText(/ \(1\)$/);
           await gap.press("Enter");
           await expect(gap.locator("..").locator(".fold-estudio-evidence q")).toHaveText(refusal.evidence.map(entry => entry.quote));
           await gap.press("Enter");

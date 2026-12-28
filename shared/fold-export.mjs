@@ -1,3 +1,5 @@
+import { leftOutByPart } from "./fold-choice.mjs";
+import { estudioElements } from "./fold-estudio.mjs";
 import { foldTopic } from "./fold-topic.mjs";
 import { clockLabel } from "./voice.mjs";
 
@@ -25,16 +27,16 @@ export function topicMarkdown(title, ladder) {
   return `${blocks.filter(Boolean).join("\n\n")}\n`;
 }
 
-export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides = false, canvasLabel, t } = {}) {
+export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides = false, canvasLabel, t, units = [] } = {}) {
   const label = canvasLabel ?? t ?? (key => key);
   const blocks = [`# ${inline(title)} · ${label("Estudio")}`, `> ${label("AI")} · ${inline(meta.agent ?? "Payload")} · ${inline(meta.model)}${stale ? ` · ${label("Some sections changed")}` : ""}`];
   const notes = new Map();
-  const sources = entries => entries.map(({ elementId, start, end, quote }) => {
-    const key = JSON.stringify([elementId, start, end, quote]);
-    if (!notes.has(key)) notes.set(key, { id: `e${notes.size + 1}`, quote });
-    const id = notes.get(key).id;
+  const cite = (key, quotes) => {
+    if (!notes.has(key)) notes.set(key, { id: `e${notes.size + 1}`, quotes });
+    const { id } = notes.get(key);
     return slides ? ` (${id})` : `[^${id}]`;
-  }).join("");
+  };
+  const sources = entries => entries.map(({ elementId, start, end, quote }) => cite(JSON.stringify([elementId, start, end, quote]), [quote])).join("");
   const fact = (text, item) => `${text}${item.stars ? ` ${"★".repeat(item.stars)}` : ""}${sources(item.evidence)}`;
   const list = (heading, items, itemLine) => {
     if (items.length) blocks.push(`## ${heading}`, items.map(item => `- ${itemLine(item)}`).join("\n"));
@@ -104,12 +106,16 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
   }
   for (const item of sheet.mnemonics) list(`${label("Mnemonic")} · ${inline(item.label)}: ${inline(item.word)}`, item.items, part => fact(`**${inline(part.letter)}** → ${inline(part.text)}`, part));
   list(label("Buzzwords"), sheet.buzzwords, item => fact(`**${inline(item.term)}** → ${inline(item.concept)}`, item));
-  list(label("Source gaps"), [...sheet.gaps, ...sheet.checks.dropped], item => fact(inline(item.text ?? label("Not shown by checks")), item));
+  list(label("Source gaps"), sheet.gaps, item => fact(inline(item.text), item));
+  // One note per part, its quotes together: a long note leaves out hundreds.
+  list(label("Left out of this sheet"), leftOutByPart(sheet.checks.dropped, units, estudioElements(units)), ({ heading, line, count, evidence }) =>
+    `${inline(heading ?? label("From line {{line}}").replace("{{line}}", () => line))} (${count})${cite(`left:${line}`, evidence.map(entry => entry.quote))}`);
   list(label("Study cards"), sheet.cards, item => fact(`**${inline(item.q)}** → ${inline(item.a)}`, item));
   if (notes.size) {
     if (slides) blocks.push(`## ${label("Evidence")}`);
-    blocks.push([...notes.values()].map(({ id, quote }) =>
-      slides ? `- **${id}:** ${inline(quote)}` : `[^${id}]: ${inline(quote)}`).join("\n"));
+    // A slide breaks between bullets only, so there each quote has its own.
+    blocks.push([...notes.values()].flatMap(({ id, quotes }) =>
+      slides ? quotes.map(quote => `- **${id}:** ${inline(quote)}`) : `[^${id}]: ${quotes.map(inline).join(" … ")}`).join("\n"));
   }
   return `${blocks.join("\n\n")}\n`;
 }

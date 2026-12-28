@@ -318,7 +318,7 @@ async function foldMarkdown(root, note, source, stop, appData, slides = false, t
   if (!fold?.estudio?.checks.lines) {
     throw foldError("FOLD_NO_ESTUDIO", "No cached Estudio facts for this note.", "Write the study sheet in Omarkie first.");
   }
-  return { by: "model", markdown: estudioMarkdown(title, fold, stale > 0, { slides, t }) };
+  return { by: "model", markdown: estudioMarkdown(title, fold, stale > 0, { slides, t, units }) };
 }
 
 export async function showFoldNote({ root, note, stop, appData }) {

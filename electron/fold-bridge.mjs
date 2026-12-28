@@ -3,6 +3,7 @@
 // passes through here. A cancelled job leaves at once, so its call slot is free for the next chunk.
 
 import { randomBytes } from "node:crypto";
+import { choiceInstruction, choiceReply, choiceWire } from "../shared/fold-choice.mjs";
 import {
   askInstruction, askJob, askReplyObject, FOLD_REPLY_BYTES, estudioInstruction, estudioJob, estudioReplyProblems, foldInstruction, foldJob, foldReplyObject,
   ladderReplyProblems,
@@ -71,6 +72,12 @@ export class FoldBridge {
       job.finish(null, reply);
       return send({ id: job.id, status: "done" });
     }
+    if (job.request.task === "choose") {
+      let reply;
+      try { reply = choiceReply(request.reply, job.request.choice.count); } catch (error) { return send({ error: error.message, code: "FOLD_REPLY_INVALID" }); }
+      job.finish(null, reply);
+      return send({ id: job.id, status: "done" });
+    }
     if (job.request.task === "verify-sheet") {
       let report;
       try { report = checkSheetVerification(request.reply, job.request.verificationClaims); }
@@ -131,7 +138,7 @@ export class FoldBridge {
 function summary(job) {
   const { request } = job;
   const task = request.task ?? "fold";
-  return { id: job.id, task, slot: request.slot, agent: job.agent, units: task === "verify-sheet" ? request.claims.length : task === "ask" ? 1 : request.chunk.units.length, state: job.state };
+  return { id: job.id, task, slot: request.slot, agent: job.agent, units: task === "verify-sheet" ? request.claims.length : task === "choose" ? request.choice.count : task === "ask" ? 1 : request.chunk.units.length, state: job.state };
 }
 
 // An ask job (OM-125) carries one line and its fold facts; a fold job carries a chunk of units.
@@ -140,6 +147,9 @@ function wire(job) {
   if (request.task === "verify-sheet")
     return { id: job.id, task: request.task, slot: request.slot, agent: job.agent, model: request.model, outLang: request.outLang,
       state: job.state, instruction: sheetVerificationInstruction, claims: request.claims };
+  if (request.task === "choose")
+    return { id: job.id, slot: request.slot, agent: job.agent, model: request.model, outLang: request.outLang, state: job.state,
+      instruction: choiceInstruction, ...choiceWire(request) };
   const estudio = !ask && request.slot === "estudio";
   return { id: job.id, slot: request.slot, agent: job.agent, model: request.model, outLang: request.outLang, state: job.state,
     instruction: (ask ? askInstruction : estudio ? estudioInstruction : foldInstruction)(request), ...(ask ? askJob : estudio ? estudioJob : foldJob)(request) };

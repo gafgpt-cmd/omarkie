@@ -8,7 +8,7 @@
 
 ## §5.3 · Estudio quality
 
-[Corpus](../tests/fixtures/fold/manifest.json): 14 synthetic notes (7 ES, 7 EN). G runs **8 recorded Estudio replies (01–08)** through the production checker and merge. F checks all 14 fixture packages and reference sheets, not generated output. Fixtures 09–14 have no recorded Estudio reply; output quality is **unmeasured** there.
+[Corpus](../tests/fixtures/fold/manifest.json): 14 synthetic notes (7 ES, 7 EN). G runs **8 recorded Estudio replies (01–08)** through the production checker and merge. F checks all 14 fixture packages and reference sheets, not generated output. Fixture 12, the 10,000-word chapter, has recorded replies for its eleven requests and is measured on its own below. Fixtures 09, 10, 11, 13 and 14 have no recorded Estudio reply; output quality is **unmeasured** there.
 
 | Gate | Status | Observed evidence |
 | --- | --- | --- |
@@ -65,16 +65,33 @@ What changed the score:
 
 - **A short note goes to the model whole.** 02 and 06 were cut into three requests, and no request could see what another had written. Estudio now takes a note of ≤24 units in one.
 - **Tables merge on the same words only.** Two near-alike titles ("Nephritic prototypes", "Nephrotic prototypes") used to merge, which put rows under the wrong heading.
-- **Nothing is left out silently.** An item over a limit is listed under the sheet's source gaps.
+- **Nothing is left out silently.** An item left out is counted under its part of the note in "Left out of this sheet", with its quotes.
 - **One home per fact.** The prompt gives each fact one place and look-alikes one table, and asks for presentation, causes, uses and complications when the note has them.
 - **Export:** each fact shows once; the evidence list under a flow is gone.
 
 Limits of this result:
 
-- The prompt was tuned while reading these eight notes, so they are not a fresh test. 09–14 are unmeasured.
+- The prompt was tuned while reading these eight notes, so they are not a fresh test. 09–14 have no blind rating.
 - 02, 04 and 07 were written again once in the last round: their first sheets missed a golden check, and two general lines of the prompt changed because of it. 01, 03, 05, 06 and 08 were written just before those two lines were added.
 - One reply per note was rated. How much a second reply would vary is unmeasured.
 - Per-fixture scores, gaps and format tells: post-reveal note at the end. Reviewer: read it only after your A/B reveal.
+
+### Long chapter · 12
+
+Eleven requests write 279 checked items besides the ones always shown: 7,665 words. The sheet has room for 1,800. The same recorded replies, chosen four ways:
+
+| Sheet | Words | Parts shown well | Prohibitions | Key numbers | Left out |
+| --- | ---: | --- | ---: | ---: | --- |
+| First items up to each limit (before) | 2,043 | 6 of 14; the other eight had one to three items | 8 of 9 | 5 of 8 | 208 rows, all named alike |
+| App alone: stars, spread over the parts | 1,800 | 14 of 14 | 9 of 9 | 5 of 8 | 14 rows, one per part |
+| **Model picks by number (now)** | 1,801 | 14 of 14 | 9 of 9 | 5 of 8 | 14 rows, one per part |
+| One sheet per part | 7,830 | 14 of 14 | 9 of 9 | 8 of 8 | 7 items, on 14 sheets |
+
+- Seven must-know facts of the chapter, share of their words on the sheet: 0.77 before, 0.72 app alone, 0.83 with the model's pick. The pick gains where the old sheet was empty: shock 0.50 → 0.95.
+- The pick lost ground on one count: rules with an exception, 1 of 3 on the sheet, 2 before. The other two are one press away in the left-out list.
+- Stars are a weak signal here: the model gives two to most items. That is why a model ranks, and why the app alone is the fallback, not the rule.
+- Picking cannot write: the reply is numbers, and each item of the sheet is word for word one the checks passed.
+- Not covered: one ranking of one chapter, and no blind rating of the new sheet.
 
 ## §9.6 · Cross-cutting checks
 
@@ -117,11 +134,13 @@ Desktop rerun: build the app, then `node tests/<file>`. Recorded desktop passes 
 
 ### Reproduce the headless evidence
 
-Run from the repo root with dependencies installed. All five commands exited 0.
+Run from the repo root with dependencies installed. All six commands exited 0.
 
 ```sh
 # G · 68 passed; 8 golden Estudio sheets
 node --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-estudio.test.mjs tests/fold-check.test.mjs tests/fold-ladder.test.mjs
+# C · 11 passed; the 10,000-word chapter, chosen by number
+node --import ./tests/setup-language.mjs --test tests/fold-choice.test.mjs
 # F · 2 passed; 14 fixture packages
 node --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='manifest covers|every fixture ships' tests/fold-fixtures.test.mjs
 # M · 31 passed; morph, projection, recall, Topic and timeline

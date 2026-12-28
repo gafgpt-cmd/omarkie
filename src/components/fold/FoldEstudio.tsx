@@ -1,4 +1,6 @@
 import { Component, createContext, Fragment, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
+import { leftOutByPart } from "../../../shared/fold-choice.mjs";
+import { estudioElements } from "../../../shared/fold-estudio.mjs";
 import { estudioMarkdown } from "../../../shared/fold-export.mjs";
 import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
 import { sheetNumberClaims, type SheetVerificationCell } from "../../../shared/fold-verify.mjs";
@@ -350,8 +352,8 @@ const factOf = (card: Element) => card.querySelector<HTMLElement>("[data-fact]")
 
 const blockTitle = { presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
 
-export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, source, openPalace, seekSource, dragSource, sendSource }: {
-  title: string; study: EstudioState; projection: Projection; saved: boolean; note: string; vault: string | null; canWrite: boolean;
+export function FoldEstudio({ title, units, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, source, openPalace, seekSource, dragSource, sendSource }: {
+  title: string; units: readonly DocumentUnit[]; study: EstudioState; projection: Projection; saved: boolean; note: string; vault: string | null; canWrite: boolean;
   openFull(mark?: FoldMark): void; reveal(line: number, y: number, resume: EstudioCaseResume): void; resumeCase?: EstudioCaseResume;
   source?: { line: number };
   openPalace?(sheet: StudySnapshot, trigger: HTMLButtonElement): void;
@@ -406,6 +408,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const checks = useMemo(() => cells && new Map(cells.map(cell => [cell.id, cell])), [cells]);
   const supported = check?.cells?.reduce((count, cell) => count + Number(cell.supported), 0) ?? 0;
   const claims = useMemo(() => sheet ? sheetNumberClaims(sheet) : new Map(), [sheet]);
+  const leftOut = useMemo(() => sheet?.checks.dropped.length ? leftOutByPart(sheet.checks.dropped, units, estudioElements(units)) : [], [sheet, units]);
   const done = state?.chunks.filter(chunk => chunk.state === "written").length ?? 0;
   const stale = !!state?.stale || !saved;
   const ready = saved && state?.route.ready;
@@ -538,10 +541,11 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
     rows(sheet.buzzwords, entries => <Block heading={t("Buzzwords")}><ul>{entries.map(({ item, at }) => <li key={at} data-estudio-row>
       <Fact id={`buzz-${at}`} evidence={item.evidence}><strong>{item.term}</strong> → {item.concept}</Fact>
     </li>)}</ul></Block>);
-    rows([...sheet.gaps, ...sheet.checks.dropped], entries => <Block heading={t("Source gaps")}><ul>
-      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
-        {at < sheet.gaps.length ? <Fact id={`gap-${at}`} evidence={item.evidence}>{sheet.gaps[at].text}</Fact>
-          : <Fact id={`dropped-${at - sheet.gaps.length}`} evidence={item.evidence}>{t("Not shown by checks")}</Fact>}
+    rows(sheet.gaps, entries => <Block heading={t("Source gaps")}><ul>
+      {entries.map(({ item, at }) => <li key={at} data-estudio-row><Fact id={`gap-${at}`} evidence={item.evidence}>{item.text}</Fact></li>)}</ul></Block>);
+    rows(leftOut, entries => <Block heading={t("Left out of this sheet")}><ul>
+      {entries.map(({ item: part, at }) => <li key={at} data-estudio-row>
+        <Fact id={`left-${at}`} evidence={part.evidence}>{part.heading ?? t("From line {{line}}", { line: part.line })} ({part.count})</Fact>
       </li>)}</ul></Block>);
     rows(sheet.cards, (entries, first) => <section className="fold-estudio-block fold-estudio-cards">
       <h3 tabIndex={first ? -1 : undefined}>{t("Study cards")} ({sheet.cards.length})</h3>
@@ -579,7 +583,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
                 onClick={event => {
                   if (!record || !sheet) return;
                   const text = estudioMarkdown(title, { estudio: sheet, meta: record.meta }, false,
-                    { canvasLabel: key => key === "Never" ? t("Never", { context: "estudio" }) : t(key) });
+                    { canvasLabel: key => key === "Never" ? t("Never", { context: "estudio" }) : t(key), units });
                   openPalace({ file: note, text }, event.currentTarget);
                 }}>{t("Memory palace")}</button>}
               <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{t("Wide")}</button>
@@ -588,10 +592,11 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
           {sheet?.oneLiner && <div className="fold-estudio-lead"><Fact id="lead" evidence={sheet.oneLiner.evidence} stars={sheet.oneLiner.stars}>{sheet.oneLiner.text}</Fact></div>}
         </header>
         <div className="fold-estudio-state">
-          {busy ? <><span role="status">{t("Writing · {{done}}/{{total}}", { done, total: state?.chunks.length ?? 0 })}</span>
+          {busy ? <><span role="status">{state?.choosing ? t("Choosing what stays on the sheet…") : t("Writing · {{done}}/{{total}}", { done, total: state?.chunks.length ?? 0 })}</span>
             <button type="button" disabled={!state?.running} onClick={() => void study.cancel()}>{t("Cancel")}</button></>
-            : ready && (!sheet || stale || error || !sheet.checks.lines) && <button type="button" onClick={() => void study.run()}>{t(error ? "Try again" : sheet && stale ? "Update study sheet" : "Write study sheet")}</button>}
+            : ready && (!sheet || stale || error || state?.unchosen || !sheet.checks.lines) && <button type="button" onClick={() => void study.run()}>{t(error ? "Try again" : sheet && (stale || state?.unchosen) ? "Update study sheet" : "Write study sheet")}</button>}
           {stale && sheet && <small>{t("Some sections changed")}</small>}
+          {!busy && !stale && state?.unchosen && <small>{t("Picked by stars. A model has not chosen yet.")}</small>}
           {!saved ? <small>{t("Save the note to write a study sheet")}</small> : state && !state.route.ready && <small>{reason}</small>}
           {error && <span role="alert">{error}</span>}
           {!busy && !error && !sheet?.checks.lines && <small>{t("No study facts yet")}</small>}
