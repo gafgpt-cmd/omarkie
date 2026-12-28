@@ -15,7 +15,7 @@ export function blockIds(source) {
   md.block.parse(lines.join("\n"), md, {}, tokens);
   const root = { type: "root", quotes: 0, last: null }, open = [root];
   const add = (id, block, line) => found.push({ id: key(id), block, line });
-  tokens.forEach((token, index) => {
+  tokens.forEach(token => {
     const parent = open.at(-1);
     if (token.nesting < 0) { open.pop(); return; }
     if (token.type === "inline") {
