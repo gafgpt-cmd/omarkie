@@ -49,7 +49,7 @@ export default function PayloadPanel({ mode, source, selection, preferences, edi
 
   return <aside className="payload-panel" ref={panel} tabIndex={-1} aria-label={t("Payload")} {...side.attributes} onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}>
     {side.edge}
-    <header><h2>{t("Payload")}</h2><div className="right-panel-actions">{side.toggle}
+    <header><h2>{t("Payload")}</h2><div className="right-panel-actions">{side.wideToggle}{side.toggle}
       <button type="button" className="icon-button" aria-label={t("Close Payload")} title={t("Close Payload")} onClick={close}><X size={16} /></button></div></header>
     <div className="payload-body">
       <PayloadNotice origin={connection?.confirmedOrigin} selection={selection} configure={configure} />
