@@ -1,0 +1,195 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check, NotebookTabs, X } from "lucide-react";
+import { courseNotes } from "../../shared/fold-course.mjs";
+import { decide, type PlanAction, type PlanDecisions, type PlanItem, type StudyPlan } from "../../shared/study-plan.mjs";
+import { host } from "../host";
+import { t } from "../i18n";
+import type { FileEntry, StudyPlanPicks, StudyPlanProgress } from "../types";
+import { CardAnswer } from "./CardAnswer";
+import "./study-plan-panel.css";
+
+type NoteState = { state: "waiting" | "reading" | "read" | "unread"; part: number; parts: number };
+type Step = { at: "pick" } | { at: "read"; program: string } | { at: "review"; plan: StudyPlan; ai: boolean; unread: string[] };
+const relativeOf = (file: FileEntry) => file.relative.replaceAll("\\", "/");
+const nameOf = (note: string) => note.split("/").at(-1)!.replace(/\.(?:md|markdown|mdown)$/i, "");
+const waiting: NoteState = { state: "waiting", part: 1, parts: 1 };
+
+/**
+ * The three steps of the AI study plan. Nothing leaves before Send, and nothing is kept before Accept: `accept` writes the
+ * pieces of one press, so one Undo can take them back together.
+ */
+export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes, accept, openStudyPlan }: {
+  vault: string; initialFolder: string; files: FileEntry[];
+  /** Writes unsaved edits of the picked notes to disk, where the plan reads them. */
+  saveNotes(notes: string[]): Promise<void>;
+  accept(items: PlanItem[]): Promise<void>; openStudyPlan(): void;
+}) {
+  const [folder, setFolder] = useState(initialFolder), [picks, setPicks] = useState<ReadonlySet<string>>(new Set());
+  const [counted, setCounted] = useState<{ picked: string[]; value: StudyPlanPicks }>(), [programId, setProgramId] = useState("");
+  const [step, setStep] = useState<Step>({ at: "pick" }), [states, setStates] = useState<Record<string, NoteState>>({}), [linking, setLinking] = useState(false);
+  const [decided, setDecided] = useState<PlanDecisions>({}), [saving, setSaving] = useState(false), [error, setError] = useState("");
+  const run = useRef<string | null>(null), root = useRef<HTMLDivElement>(null);
+
+  const directories = useMemo(() => files.filter(file => file.isDirectory === "true").map(relativeOf), [files]);
+  const shownFolder = directories.includes(folder) ? folder : "";
+  const notes = useMemo(() => courseNotes(files, shownFolder).map(relativeOf), [files, shownFolder]);
+  const picked = useMemo(() => notes.filter(note => picks.has(note)), [notes, picks]);
+
+  // A count belongs to the picks it was made for: until it arrives, Send stays off and the old numbers are not shown.
+  const [recount, setRecount] = useState(0);
+  useEffect(() => {
+    if (!picked.length || step.at !== "pick") return;
+    let live = true;
+    const timer = window.setTimeout(() => void (async () => {
+      try {
+        await saveNotes(picked);
+        const value = await host.studyPlanGet!({ vault, notes: picked });
+        if (live) setCounted({ picked, value });
+      } catch (failure) { if (live) setError((failure as Error).message); }
+    })(), 150);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [picked, recount, saveNotes, step.at, vault]);
+  const ready = counted?.picked === picked && picked.length > 0 ? counted.value : undefined;
+
+  useEffect(() => host.onStudyPlanProgress?.((event: StudyPlanProgress) => {
+    if (event.id !== run.current) return;
+    if (event.stage === "links") { setLinking(true); return; }
+    setStates(before => ({ ...before, [event.note]: event.state === "reading" ? { state: "reading", part: event.part, parts: event.parts } : { ...waiting, state: event.state } }));
+  }), []);
+  // Closing the panel stops the program: its answer would have nowhere to go.
+  useEffect(() => () => { if (run.current) void host.studyPlanCancel?.(); }, []);
+  useEffect(() => { root.current?.querySelector<HTMLElement>("[data-plan-step]")?.focus({ preventScroll: true }); }, [step.at]);
+
+  const programs = ready?.programs ?? [], program = programs.find(entry => entry.id === programId) ?? programs[0];
+  const found = ready?.notes.flatMap(note => note.missing ? [] : [note]) ?? [];
+  const characters = found.reduce((sum, note) => sum + note.characters, 0), whole = found.length === picked.length;
+  // One request for each part, and a last one for order and links once there are two notes to compare.
+  const requests = found.reduce((sum, note) => sum + note.requests, 0) + (found.length > 1 ? 1 : 0);
+  const sendable = !!ready && whole && !!program && !ready.neverOnline && characters > 0;
+
+  function pick(next: Iterable<string>) { setError(""); setPicks(new Set(next)); }
+  function back(failure: unknown) { setError((failure as Error).message); setStep({ at: "pick" }); setRecount(value => value + 1); }
+  function show(plan: StudyPlan, ai: boolean, unread: string[]) { setDecided({}); setStep({ at: "review", plan, ai, unread }); }
+
+  async function send() {
+    if (!sendable || run.current) return;
+    const id = run.current = crypto.randomUUID();
+    setError(""); setStates({}); setLinking(false); setStep({ at: "read", program: program.label });
+    try {
+      const { plan, unread } = await host.studyPlanRun!({ id, vault, program: program.id, notes: picked, hashes: found.map(note => note.hash) });
+      show(plan, true, unread);
+    } catch (failure) { back(failure); }
+    finally { run.current = null; }
+  }
+  async function local() {
+    setError("");
+    try { await saveNotes(picked); show((await host.studyPlanLocal!({ vault, notes: picked })).plan, false, []); }
+    catch (failure) { back(failure); }
+  }
+  async function press(plan: StudyPlan, action: PlanAction) {
+    if (saving) return;
+    const next = decide(plan, decided, action);
+    setError(""); setSaving(true);
+    try { if (next.save.length) await accept(next.save); setDecided(next.decided); }
+    catch (failure) { setError((failure as Error).message); }
+    finally { setSaving(false); }
+  }
+
+  const head = (title: string, aside?: ReactNode) => <h3 tabIndex={-1} data-plan-step={step.at}>{title} {aside && <span role="status">{aside}</span>}</h3>;
+  const alert = error && <p className="ai-plan-error" role="alert">{error}</p>;
+
+  if (step.at === "read") return <div className="ai-plan" ref={root}>
+    <div className="ai-plan-body">
+      {head(t("2. {{program}} reads each note", { program: step.program }))}
+      {picked.map(note => {
+        const { state, part, parts } = states[note] ?? waiting;
+        const share = state === "reading" ? (part - 0.5) / parts : state === "waiting" ? 0 : 1;
+        return <div key={note} className="ai-plan-note" data-state={state}>
+          <p>{nameOf(note)} <span>{state === "read" ? t("read") : state === "unread" ? t("could not be read") : state === "waiting" ? t("waiting")
+            : parts > 1 ? t("reading part {{part}} of {{parts}}", { part, parts }) : t("reading")}</span></p>
+          <progress value={share} max={1} aria-label={nameOf(note)} />
+        </div>;
+      })}
+      {picked.length > 1 && <p className="ai-plan-mute" role="status">{linking ? t("Now one last request orders and links them, from titles and quotes only.") : t("Then one last request orders and links them, from titles and quotes only.")}</p>}
+    </div>
+    <footer><button type="button" onClick={() => void host.studyPlanCancel!()}>{t("Cancel")}</button></footer>
+  </div>;
+
+  if (step.at === "review") {
+    const { plan, ai, unread } = step;
+    const left = [plan.order, ...plan.links, ...plan.cards].filter(item => !decided[item.id]).length;
+    const item = (id: string, name: string, body: ReactNode) => <li key={id} className="ai-plan-item" data-plan-item={id} data-decided={decided[id]}>
+      {body}
+      <div className="ai-plan-choice">{decided[id] ? <b role="status">{decided[id] === "accepted" ? <><Check size={14} aria-hidden="true" />{t("Accepted")}</> : t("Rejected")}</b> : <>
+        <button type="button" disabled={saving} aria-label={t("Accept: {{name}}", { name })} onClick={() => void press(plan, { type: "accept", id })}><Check size={14} aria-hidden="true" />{t("Accept")}</button>
+        <button type="button" disabled={saving} aria-label={t("Reject: {{name}}", { name })} onClick={() => void press(plan, { type: "reject", id })}><X size={14} aria-hidden="true" />{t("Reject")}</button>
+      </>}</div>
+    </li>;
+    return <div className="ai-plan" ref={root}>
+      <div className="ai-plan-body">
+        {head(t("3. Accept or reject"), left ? t("{{count}} left", { count: left }) : t("all decided"))}
+        {alert}
+        {unread.length > 0 && <p className="ai-plan-mute">{t("No usable answer came back for: {{notes}}", { notes: unread.map(nameOf).join(", ") })}</p>}
+        <h4>{t("Reading order")}</h4>
+        <ul>{item("order", t("Reading order"), <>
+          <ol>{plan.order.notes.map(({ note, quote }) => <li key={note}>{nameOf(note)}{quote && <q dir="auto">{quote}</q>}</li>)}</ol>
+          {!ai && <p className="ai-plan-mute">{t("The folder's own order.")}</p>}
+        </>)}</ul>
+        <h4>{t("Links between notes")} {ai && <span>{plan.links.length}</span>}</h4>
+        {plan.links.length > 0 ? <ul>{plan.links.map(link => item(link.id, link.why, <>
+          <p><b>{nameOf(link.from.note)}</b> → <b>{nameOf(link.to.note)}</b></p>
+          <p dir="auto">{link.why}</p>
+          <q dir="auto">{link.from.quote}</q><q dir="auto">{link.to.quote}</q>
+        </>))}</ul> : <p className="ai-plan-mute">{ai ? t("Links need two notes that touch the same idea.") : t("Links between notes need AI. You can draw your own.")}</p>}
+        <h4>{t("Draft cards")} <span>{plan.cards.length}</span></h4>
+        {plan.cards.length > 0 ? <ul>{plan.cards.map(card => item(card.id, card.fields.question, <>
+          <p dir="auto"><b>{card.fields.question}</b></p>
+          <CardAnswer className="ai-plan-answer" text={card.fields.answer} />
+          <p className="ai-plan-source">{nameOf(card.note)}: <q dir="auto">{card.quote}</q></p>
+        </>))}</ul> : <p className="ai-plan-mute">{t("No card in these notes held up against their text.")}</p>}
+      </div>
+      <footer>{left ? <>
+        <button type="button" className="primary-button" disabled={saving} onClick={() => void press(plan, { type: "accept-all" })}>{t("Accept all")}</button>
+        <button type="button" disabled={saving} onClick={() => void press(plan, { type: "reject-rest" })}>{t("Reject the rest")}</button>
+      </> : <>
+        <button type="button" className="primary-button" onClick={openStudyPlan}><NotebookTabs size={14} aria-hidden="true" />{t("See Study plan")}</button>
+        <button type="button" onClick={() => setStep({ at: "pick" })}>{t("Plan again")}</button>
+      </>}</footer>
+    </div>;
+  }
+
+  return <div className="ai-plan" ref={root}>
+    <div className="ai-plan-body">
+      {head(t("1. Pick notes"))}
+      <label className="ai-plan-folder">{t("Folder")}
+        <select value={shownFolder} onChange={event => { setFolder(event.target.value); pick([]); }}>
+          <option value="">{vault.split(/[\\/]/).filter(Boolean).at(-1) ?? vault}</option>
+          {directories.map(directory => <option key={directory}>{directory}</option>)}
+        </select>
+      </label>
+      {!notes.length ? <p role="status">{t("No Markdown notes in this folder.")}</p> : <div className="ai-plan-picks" role="group" aria-label={t("Notes to plan from")}>
+        <label><input type="checkbox" checked={picked.length === notes.length} ref={box => { if (box) box.indeterminate = picked.length > 0 && picked.length < notes.length; }}
+          onChange={event => pick(event.target.checked ? notes : [])} /><b>{t("Whole folder")}</b></label>
+        {notes.map(note => <label key={note} title={note}><input type="checkbox" checked={picks.has(note)}
+          onChange={event => pick(event.target.checked ? [...picks, note] : [...picks].filter(other => other !== note))} />{nameOf(note)}</label>)}
+      </div>}
+      {alert}
+      {picked.length > 0 && <dl aria-busy={!ready}>
+        <dt>{t("Sent")}</dt><dd>{ready ? <><b>{t("The text of {{count}} notes", { count: found.length })}</b>, {t("{{size}} characters", { size: characters.toLocaleString() })}</> : t("Counting…")}
+          {ready && !whole && <p role="alert">{t("A picked note no longer exists. Take it out to send.")}</p>}</dd>
+        <dt>{t("To")}</dt><dd>{program ? <>
+          {programs.length > 1 ? <button type="button" title={t("Press to change")} onClick={() => setProgramId(programs[(programs.indexOf(program) + 1) % programs.length].id)}>{program.label}</button> : <b>{program.label}</b>}
+          <br />{t("your own signed-in program, with its tools off")}
+        </> : ready && t("Claude Code, Codex or Gemini CLI is needed, and none is installed on this computer.")}</dd>
+        <dt>{t("Uses")}</dt><dd>{ready && program && <>{t("{{count}} requests", { count: requests })}. </>}{t("Your plan's allowance. Never a paid key.")}</dd>
+        <dt>{t("Stays here")}</dt><dd>{t("Ink, pictures, comments, scraps and every other note")}</dd>
+      </dl>}
+      {ready?.neverOnline && <p role="status">{t("This folder never goes online, so its notes cannot be sent. You can plan without AI.")}</p>}
+      <p className="ai-plan-mute">{t("Do not send notes that name patients.")}</p>
+    </div>
+    <footer>
+      <button type="button" className="primary-button" disabled={!sendable} onClick={() => void send()}>{t("Send {{count}} notes", { count: picked.length })}</button>
+      <button type="button" disabled={!picked.length} onClick={() => void local()}>{t("Plan without AI")}</button>
+    </footer>
+  </div>;
+}

@@ -5,6 +5,7 @@ import type { Fold, LevelId, Slot } from "../shared/fold-format.mjs";
 import type { GroundedAsk } from "../shared/fold-ask.mjs";
 import type { CourseCard } from "../shared/fold-course.mjs";
 import type { SheetVerificationCell } from "../shared/fold-verify.mjs";
+import type { StudyPlan } from "../shared/study-plan.mjs";
 
 export interface DocumentRecord {
   readingRecoveryWarning?: boolean;
@@ -214,6 +215,11 @@ export interface Host {
   foldRun?(request: FoldRunRequest): Promise<{ runId: string; noteId: string; outLang: string; route: FoldRouteView }>;
   foldCancel?(request: { noteId: string; slot?: "ladder" | "estudio" }): Promise<{ cancelled: boolean }>;
   onFoldProgress?(callback: (event: FoldProgress) => void): () => void;
+  studyPlanGet?(request: { vault: string; notes: string[] }): Promise<StudyPlanPicks>;
+  studyPlanRun?(request: { id: string; vault: string; program: string; notes: string[]; hashes: string[] }): Promise<StudyPlanResult>;
+  studyPlanLocal?(request: { vault: string; notes: string[] }): Promise<StudyPlanResult>;
+  studyPlanCancel?(): Promise<{ cancelled: boolean }>;
+  onStudyPlanProgress?(callback: (event: StudyPlanProgress) => void): () => void;
   plugins(): Promise<{ id: string; name: string; url: string }[]>;
   installPlugin(folder?: boolean): Promise<{ id: string; name: string; url: string } | null>;
   removePlugin(id: string): Promise<unknown>;
@@ -292,7 +298,7 @@ export type DesktopReply<Value = unknown> =
 /** One preload IPC call; the caller names the reply it expects. */
 export type DesktopCall = <Reply = DesktopReply>(...args: unknown[]) => Promise<Reply>;
 type DesktopListener<Event> = (callback: (event: Event) => void) => () => void;
-type HostListener = "onTutor" | "onFoldProgress" | "onFileOperation" | "onCommand" | "onGlassStorage";
+type HostListener = "onTutor" | "onStudyPlanProgress" | "onFoldProgress" | "onFileOperation" | "onCommand" | "onGlassStorage";
 /** Renderer view of `window.desktop` (electron/preload.cjs): Host calls wrapped in their IPC reply, plus bridge-only members. */
 export type DesktopBridge = { [Name in keyof Omit<Host, "native" | HostListener>]: DesktopCall } & Pick<Host, HostListener> & {
   glassState: DesktopCall;
@@ -325,3 +331,11 @@ declare global {
     desktop?: DesktopBridge;
   }
 }
+
+export type StudyPlanNote = { note: string; characters: number; requests: number; hash: string; missing?: false } | { note: string; missing: true };
+export interface StudyPlanPicks { notes: StudyPlanNote[]; neverOnline: boolean; programs: { id: string; label: string }[] }
+export interface StudyPlanResult { plan: StudyPlan; unread: string[] }
+export type StudyPlanProgress = { id: string; done: number; count: number } & (
+  | { stage: "note"; note: string; state: "reading"; part: number; parts: number }
+  | { stage: "note"; note: string; state: "read" | "unread" }
+  | { stage: "links" });

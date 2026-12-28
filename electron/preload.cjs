@@ -110,6 +110,15 @@ contextBridge.exposeInMainWorld("desktop", {
     ipcRenderer.on("fold:progress", listener);
     return () => ipcRenderer.removeListener("fold:progress", listener);
   },
+  studyPlanGet: request => ipcRenderer.invoke("study-plan:get", request),
+  studyPlanRun: request => ipcRenderer.invoke("study-plan:run", request),
+  studyPlanLocal: request => ipcRenderer.invoke("study-plan:local", request),
+  studyPlanCancel: () => ipcRenderer.invoke("study-plan:cancel"),
+  onStudyPlanProgress: callback => {
+    const listener = (_, event) => callback(event);
+    ipcRenderer.on("study-plan:progress", listener);
+    return () => ipcRenderer.removeListener("study-plan:progress", listener);
+  },
   vaultSnapshot: chaptersOnly => call("vaultSnapshot", chaptersOnly),
   wholeVault: () => call("wholeVault"),
   readNotes: (relatives, expectedFolder) => call("readNotes", relatives, expectedFolder),

@@ -321,6 +321,16 @@ function foldHost() {
   }));
   return foldRuntime;
 }
+let studyPlanRuntime = null;
+function studyPlanHost() {
+  studyPlanRuntime ??= import("./study-plan-host.mjs").then(({ StudyPlanHost }) => new StudyPlanHost({
+    glass: () => glassRuntime.service,
+    appData: app.getPath("userData"),
+    online: () => net.isOnline(),
+    send: event => window?.webContents.send("study-plan:progress", event),
+  }));
+  return studyPlanRuntime;
+}
 async function tokenStore() {
   const { SyncTokenStore } = await import("./sync-token.mjs");
   syncTokens ??= new SyncTokenStore({ file: path.join(app.getPath("userData"), "sync-tokens.json"), safeStorage });
@@ -1692,15 +1702,16 @@ app
         }
       });
     // Fold routes (design §4.1): the route, egress and never-online checks run in main, never in the renderer.
-    for (const name of ["get", "run", "cancel", "ask", "verify"])
-      ipcMain.handle(`fold:${name}`, async (event, request) => {
+    for (const [channel, runtime, name] of [...["get", "run", "cancel", "ask", "verify"].map(name => ["fold", foldHost, name]),
+      ...["get", "run", "cancel", "local"].map(name => ["study-plan", studyPlanHost, name])])
+      ipcMain.handle(`${channel}:${name}`, async (event, request) => {
         if (event.sender !== window?.webContents || event.senderFrame !== window.webContents.mainFrame) return { ok: false, error: t("来源无效。") };
         try {
           if (name !== "cancel" && request?.action !== "cancel") {
             if (glassRuntime.error) { glassRuntime.folder = null; glassRuntime.error = null; }
             await syncGlass(store?.folder ?? null);
           }
-          return { ok: true, value: await (await foldHost())[name](request) };
+          return { ok: true, value: await (await runtime())[name](request) };
         } catch (error) {
           return { ok: false, error: error.message, code: error.code, ...(error.route ? { route: error.route } : {}) };
         }

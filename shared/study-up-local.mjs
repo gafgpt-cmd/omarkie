@@ -12,7 +12,7 @@ const neverRe = /(?:^|[:;]\s*)(?:(?:never|nunca|do not|don't|avoid|evitar)(?![\p
 const softRe = /(?<![\p{L}\p{N}])(?:routinely|rutinariamente|de forma rutinaria)(?![\p{L}\p{N}])/iu;
 const doseRe = new RegExp(DOSE_RE.source, "giu");
 const acronymRe = /(?<![\p{L}\p{N}])[a-z]?[A-Z][A-Z0-9]{1,5}(?![\p{L}\p{N}])/gu;
-const plain = text => String(text).replace(/==([^=]+)==/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1")
+export const plain = text => String(text).replace(/==([^=]+)==/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1")
   .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
 const anchorOf = block => ({ version: 2, landmarks: [{ kind: "block", block: block.raw.trim(), headings: [...block.headings], line: block.line }] });
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

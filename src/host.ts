@@ -297,9 +297,9 @@ export const host: Host = window.desktop
         if (name === "wholeVault" && !window.desktop?.wholeVault) return undefined;
         if (name === "courseRecall" && !window.desktop?.courseRecall) return undefined;
         if ((name === "bibliography" || name === "tutorBridge" || name === "learningSearch" || name === "peek" || name === "resolveConflict" || name === "canvas" || name === "canvasDrop" || name === "saveBase") && !window.desktop?.[name]) return undefined;
-        if ((name === "foldGet" || name === "foldRun" || name === "foldCancel" || name === "foldAsk" || name === "foldVerify" || name === "onFoldProgress") && !window.desktop?.[name]) return undefined;
+        if ((name === "foldGet" || name === "foldRun" || name === "foldCancel" || name === "foldAsk" || name === "foldVerify" || name === "onFoldProgress" || /^(?:on)?studyPlan/i.test(name)) && !window.desktop?.[name]) return undefined;
         if ((name === "readPdf" || name === "openPdfExternal") && !window.desktop?.[name]) return undefined;
-        if (name === "onCommand" || name === "onFileOperation" || name === "onTutor" || name === "onGlassStorage" || name === "onFoldProgress" || name === "closeWindow")
+        if (name === "onCommand" || name === "onFileOperation" || name === "onTutor" || name === "onGlassStorage" || name === "onFoldProgress" || name === "onStudyPlanProgress" || name === "closeWindow")
           return window.desktop![name];
         const cached = calls.get(name);
         if (cached) return cached;
