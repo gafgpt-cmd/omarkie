@@ -1,6 +1,6 @@
 // Real app: while Study is still loading, the Scratchpad opens at its key and takes every letter; what it saves and a workspace
 // key do their work once Study is there, and so do Board and Flatten. Study's own file is held back for longer than any fixed delay would wait.
-// A workspace key also waits for the sheets that an earlier opening of a note is still saving.
+// A workspace key also waits for the sheets that an earlier opening of a note is still saving, and so does a quit.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
@@ -335,16 +335,18 @@ await check("a Flatten press that waits for Study stays with its own note", (sta
 async function holdSheetWrite(app, nth) {
   await app.evaluate(({ ipcMain }, nth) => {
     const channel = "document:readingStore", original = ipcMain._invokeHandlers.get(channel);
-    const held = new Promise(resolve => { globalThis.omarkieTestRelease = () => { ipcMain._invokeHandlers.set(channel, original); resolve(); }; });
+    const held = new Promise(resolve => { globalThis.omarkieTestRelease = failed => { ipcMain._invokeHandlers.set(channel, original); resolve(Boolean(failed)); }; });
     globalThis.omarkieTestSheetWrites = 0;
     ipcMain._invokeHandlers.set(channel, async (...args) => {
-      if (args.some(value => value?.action === "put" && value.item?.type === "sheet") && ++globalThis.omarkieTestSheetWrites === nth) await held;
+      if (args.some(value => value?.action === "put" && value.item?.type === "sheet") && ++globalThis.omarkieTestSheetWrites === nth && await held)
+        return { ok: false, error: "Disk full" };
       return original(...args);
     });
   }, nth);
   return {
     reached: () => expect.poll(() => app.evaluate(() => globalThis.omarkieTestSheetWrites), "the sheet write is on its way").toBe(nth),
-    release: () => app.evaluate(() => globalThis.omarkieTestRelease()),
+    release: () => app.evaluate(() => globalThis.omarkieTestRelease(false)),
+    fail: () => app.evaluate(() => globalThis.omarkieTestRelease(true)),
   };
 }
 async function openNote(page, name, words) {
@@ -410,6 +412,85 @@ await check("Annotate pressed after a visit to another note keeps the sheet that
   await openView(page, "layers");
   await expect(doubtsEye(page)).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => hiddenSheets(file), "every sheet is shown again").toEqual([]);
+}));
+
+function quitApp(page, app) {
+  const child = app.process();
+  let tail = "", waiting = false, ended = false, onWaiting;
+  const reachedWait = new Promise(resolve => { onWaiting = resolve; });
+  const onStderr = chunk => {
+    const lines = (tail + chunk).split("\n");
+    tail = lines.pop();
+    for (const line of lines) {
+      if (line.trimEnd() === "Omarkie quit wait began: Glass writes") { waiting = true; onWaiting(); }
+      if (line.trimEnd() === "Omarkie quit wait ended: Glass writes") ended = true;
+    }
+  };
+  child.stderr?.on("data", onStderr);
+  const exited = new Promise(resolve => child.once("exit", code => { child.stderr?.off("data", onStderr); onWaiting(); resolve(code); }));
+  return {
+    exited,
+    async begin() {
+      await page.keyboard.press("Control+Shift+W").catch(() => {});
+      await reachedWait;
+    },
+    holding: () => waiting && !ended && child.exitCode === null,
+    closeResult: async (ms = 15_000) => {
+      let timer;
+      try { return await Promise.race([exited, new Promise(resolve => { timer = setTimeout(() => resolve("hung"), ms); })]); }
+      finally { clearTimeout(timer); if (child.exitCode === null) child.kill("SIGKILL"); }
+    },
+  };
+}
+
+// User ask: quitting while Annotate is saving the study sheets waits for them, without letting a failed or hung write hold the app open forever.
+await check("quitting while Annotate is still saving the study sheets waits for them, so the next start shows the view as it was", async (start, file) => {
+  let heldQuit = false;
+  await start(async ({ page, app }) => {
+    await doubtsListed(page, file);
+    const held = await holdSheetWrite(app, 4);
+    await workspaceKey(page, 3);
+    await held.reached();
+    const quit = quitApp(page, app);
+    await quit.begin();
+    await Promise.race([quit.exited, new Promise(resolve => setTimeout(resolve, 250))]);
+    heldQuit = quit.holding();
+    if (heldQuit) await held.release();
+    assert.equal(await quit.closeResult(), 0);
+  });
+  assert.equal((await hiddenSheets(file)).length, 8, "all eight sheets were hidden on disk before the app closed");
+  assert.equal(heldQuit, true, "quit waited for the pending sheet write");
+  await start(async ({ page }) => {
+    await expect(viewWord(page, "draw")).toHaveAttribute("aria-pressed", "true");
+    await expect(doubt(page, "Why is this so?")).toHaveCount(0);
+    await workspaceKey(page, 3);
+    await expect(viewWord(page, "draw")).toHaveAttribute("aria-pressed", "false");
+    await openView(page, "layers");
+    await expect(doubtsEye(page)).toHaveAttribute("aria-pressed", "true");
+    await expect(doubt(page, "Why is this so?")).toBeVisible();
+    await expect.poll(() => hiddenSheets(file), "every sheet is shown again").toEqual([]);
+  });
+});
+
+await check("quitting while a study sheet write fails still closes the app", (start, file) => start(async ({ page, app }) => {
+  await doubtsListed(page, file);
+  const held = await holdSheetWrite(app, 4);
+  await workspaceKey(page, 3);
+  await held.reached();
+  const quit = quitApp(page, app);
+  await quit.begin();
+  if (quit.holding()) await held.fail();
+  assert.equal(await quit.closeResult(), 0);
+}));
+
+await check("quitting while a study sheet write never ends still closes the app", (start, file) => start(async ({ page, app }) => {
+  await doubtsListed(page, file);
+  const held = await holdSheetWrite(app, 4);
+  await workspaceKey(page, 3);
+  await held.reached();
+  const quit = quitApp(page, app);
+  await quit.begin();
+  assert.equal(await quit.closeResult(), 0);
 }));
 
 // The app's own menu greys Flatten out until then; a system menu can still send it.

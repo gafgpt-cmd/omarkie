@@ -99,14 +99,18 @@ function stepsLeft(document: string): Record<Replay, StudyStep[]> {
   return { undo: studySteps.undo.slice(Math.max(0, studySteps.undo.length - undos)), redo: studySteps.redo.slice(Math.max(0, studySteps.redo.length - redos)) };
 }
 // The sheet writes under way, by vault. Sheets belong to the vault and each write waits for the disk, so the writes outlive the
-// note that asked for them: a note opened meanwhile would take half moved sheets for the view the person chose.
+// note that asked for them: a note opened meanwhile would take half moved sheets for the view the person chose, and a quit
+// before they land would leave the rest unsaved.
 const sheetMoves = new Map<string | null, Promise<unknown>>();
-// `turn` never rejects: a write that failed answers false.
 function sheetsMove(vault: string | null, turn: Promise<boolean>) {
-  const moves: Promise<unknown> = Promise.all([sheetMoves.get(vault), turn]).then(() => { if (sheetMoves.get(vault) === moves) sheetMoves.delete(vault); });
+  const moves: Promise<unknown> = Promise.allSettled([sheetMoves.get(vault), turn]).then(() => { if (sheetMoves.get(vault) === moves) sheetMoves.delete(vault); });
   sheetMoves.set(vault, moves);
   return turn;
 }
+async function sheetWritesIdle() {
+  while (sheetMoves.size) await Promise.all([...sheetMoves.values()]);
+}
+if (typeof window === "object") window.desktop?.onGlassDrain?.(sheetWritesIdle);
 const levels = ["Not rated", "Lost", "Shaky", "Solid"] as const;
 const keyVerb: Readonly<Record<string, TutorVerb>> = { a: "answer", p: "propose", e: "explain", q: "quiz" };
 const defaultSheets: Sheet[] = [
