@@ -3,10 +3,6 @@ export const noteKey: "x-omarkie-note";
 export const closedKey: "x-omarkie-closed";
 export const heldKey: "x-omarkie-held";
 export const madeRoomKey: "x-omarkie-made-room";
-export const scrapsKey: "x-omarkie-scraps";
-export const scrapKey: "x-omarkie-scrap";
-export const closedSize: { width: number; height: number };
-export const notePadding: { side: number; top: number; bottom: number };
 export interface MadeRoom { id: string; shut: CanvasRect; open: CanvasRect; seen?: string }
 export interface ClosedNote extends CanvasRect { label?: string; nodes: CanvasNode[]; edges: CanvasEdge[]; around?: MadeRoom[]; seen?: string }
 export function isScraps(node: CanvasNode | undefined): boolean;
@@ -23,7 +19,6 @@ export function release(canvas: JsonCanvas): JsonCanvas;
 export function withNotesOpen(canvas: JsonCanvas, change: (canvas: JsonCanvas) => JsonCanvas, wanted?: (node: CanvasNode) => boolean): JsonCanvas;
 export function allOpen(canvas: JsonCanvas): JsonCanvas;
 export function shownCard(canvas: JsonCanvas, id: string): CanvasNode | undefined;
-export function makeRoom(canvas: JsonCanvas, id: string, was: CanvasRect, parts?: Iterable<string>): JsonCanvas;
 export function openNote(canvas: JsonCanvas, id: string): JsonCanvas;
 export function closeNote(canvas: JsonCanvas, id: string): JsonCanvas;
 export function noteBox(cards: CanvasRect[]): CanvasRect;

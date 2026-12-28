@@ -9,10 +9,10 @@ export const closedKey = "x-omarkie-closed";
 export const heldKey = "x-omarkie-held";
 // On an open note: the cards that made room for it, with their places before and after.
 export const madeRoomKey = "x-omarkie-made-room";
-export const scrapsKey = "x-omarkie-scraps";
-export const scrapKey = "x-omarkie-scrap";
-export const closedSize = { width: 240, height: 100 };
-export const notePadding = { side: 40, top: 60, bottom: 40 };
+const scrapsKey = "x-omarkie-scraps";
+const scrapKey = "x-omarkie-scrap";
+const closedSize = { width: 240, height: 100 };
+const notePadding = { side: 40, top: 60, bottom: 40 };
 const gap = canvasLimits.grid * 2;
 
 const record = value => !!value && typeof value === "object" && !Array.isArray(value);
@@ -212,7 +212,7 @@ function shove(list, was, box, opening) {
 
 /** Makes room for a note whose card or box was `was`: what it now covers moves aside and groups around it grow.
     `parts` names the parts of a note that is opening, since a card its box now covers is not one of them. */
-export function makeRoom(canvas, id, was, parts) {
+function makeRoom(canvas, id, was, parts) {
   const nodes = canvasNodes(canvas), byId = new Map(nodes.map(node => [node.id, node])), own = new Set([id, ...parts ?? noteMembers(canvas, id)]), changes = {};
   const around = nodes.filter(node => node.type === "group" && !own.has(node.id) && !isScrap(node) && !isOpenNote(node) && inside(was, node))
     .sort((a, b) => a.width * a.height - b.width * b.height);

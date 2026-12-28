@@ -599,6 +599,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
       selection.current = pruned;
       setSelected(pruned);
     }
+    setLinking(from => from && present.has(from) ? from : null);
     const chosen = new Set(selection.current);
     hiddenRef.current = hidden;
     lookRef.current = look;
