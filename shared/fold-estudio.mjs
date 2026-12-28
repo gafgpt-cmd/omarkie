@@ -121,12 +121,12 @@ const semanticLoss = (text, evidence, noteTerms = null, lostText = text, owed = 
   added: checkLine(text, evidence, { sourceTerms: noteTerms }).addedTokens,
 }]);
 
-// A second row under the label of `kept` is no second fact when `kept` shows all of it: the same numbers, the same quoted
-// words, and every "never" or "only if" those quotes hold. A short quote ("Yes") may be anchored at an earlier "Yes" of
-// its paragraph, so words one quote holds of the other count too.
 const rowWithColumnsText = (row, columns = []) =>
   [row.label, ...(row.cells ?? []).map((cell, at) => [columns[at], cell.text].filter(Boolean).join(": "))].filter(Boolean).join("; ");
 
+// A second row under the label of `kept` is no second fact when `kept` shows all of it: the same numbers, the same quoted
+// words, and every "never" or "only if" those quotes hold. A short quote ("Yes") may be anchored at an earlier "Yes" of
+// its paragraph, so words one quote holds of the other count too.
 const repeats = (row, kept, columns = []) => numbersOf(row) === numbersOf(kept)
   && evidenceOf(row).every(entry => evidenceOf(kept).some(other => entry.elementId === other.elementId
     && (overlaps(entry, other) || entry.quote.includes(other.quote) || other.quote.includes(entry.quote))))

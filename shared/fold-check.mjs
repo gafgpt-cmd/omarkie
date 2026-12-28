@@ -1236,9 +1236,15 @@ const LANG_WORDS = Object.freeze({
   ca: new Set(["els", "dels", "als", "pel", "pels", "amb", "sense", "però", "més", "menys", "segons", "fins", "sota", "durant", "mitjançant", "quan", "llevat", "tret", "excepte", "sempre", "mai", "només", "únicament", "també", "tampoc", "està", "estan", "aquest", "aquesta", "aquests", "aquestes", "poden", "cal", "abans", "després", "davant", "dins", "fora", "perquè"]),
   ro: new Set(["și", "sau", "dar", "pentru", "fără", "prin", "până", "după", "înainte", "când", "unde", "dacă", "decât", "doar", "numai", "niciodată", "întotdeauna", "este", "sunt", "poate", "trebuie", "acest", "această", "acești", "aceeste", "fiecare", "toate", "toți", "între", "asupra", "peste", "către", "împotriva", "după"]),
 });
+// Words of another language's list that a line in this one also uses: "una barca … del canal" is Catalan as much as Spanish.
+const SHARED_WORDS = Object.freeze({
+  ca: new Set(["del", "una", "cada", "sobre", "has"]),
+  es: new Set(["dar", "este", "once"]),
+  ro: new Set(["este", "una", "sus", "are"]),
+});
 
 /** Detects the dominant supported language ("en" | "es" | "ca" | "ro" | "zh") of `text`, or null when too short/ambiguous. */
-export function detectLanguage(text) {
+export function detectLanguage(text, ignored = new Set()) {
   const source = typeof text === "string" ? text.normalize("NFC") : "";
   const han = (source.match(/\p{Script=Han}/gu) ?? []).length;
   const tokens = source.toLowerCase().match(/[\p{L}][\p{L}'’·-]*/gu) ?? [];
@@ -1246,6 +1252,7 @@ export function detectLanguage(text) {
   const scores = { en: 0, es: 0, ca: 0, ro: 0 };
   for (const raw of tokens) {
     const clean = raw.replace(/^['’]+|['’]+$/gu, "");
+    if (ignored.has(clean)) continue;
     for (const [lang, lex] of Object.entries(LANG_WORDS)) if (lex.has(clean)) scores[lang] += 2;
     if (/^(?:l|d|n|s|m|t)['’][\p{L}]+$/u.test(clean) || clean.includes("·") || /[àèïòç]/u.test(clean) || /(?:ci[oó]|cions)$/u.test(clean)) scores.ca += 2;
     if (/[ăâîșț]/u.test(clean)) scores.ro += 3;
@@ -1269,7 +1276,7 @@ export function isWrongLanguage(text, outLang) {
     const latin = (source.match(/[A-Za-zÀ-ɏ]{3,}/gu) ?? []).length;
     return han < 2 && latin >= 6;
   }
-  const detected = detectLanguage(source);
+  const detected = detectLanguage(source, SHARED_WORDS[outLang]);
   return detected !== null && detected !== outLang;
 }
 
@@ -1394,6 +1401,7 @@ export function checkTerms(text, source) {
     }],
   };
 }
+
 /** Whether a sentence carries a red flag: a contraindication, dose limit, warning, never, avoid, must not, or a command not to act. */
 export function isRedFlag(text) {
   const value = typeof text === "string" ? text.normalize("NFC") : "";

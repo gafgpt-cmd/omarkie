@@ -1031,6 +1031,21 @@ test("language detection notices wrong-language replies across supported UI lang
   assert.equal(isWrongLanguage("租期一年，最长强制续期五年。", "zh"), false);
 });
 
+test("a short line of words two languages share is not read as the other language", () => {
+  for (const [line, lang] of [
+    ["Una barca espera a la cambra. Resclosa del canal", "ca"],
+    ["Una dosi cada dia, sobre la base del pes", "ca"],
+    ["Dar este antibiótico primero, once días", "es"],
+    ["Pacientul are febră, are tuse, este stabil", "ro"],
+  ]) assert.equal(isWrongLanguage(line, lang), false, `${lang}: ${line}`);
+
+  for (const [line, lang] of [
+    ["Una barca espera en la cámara del canal hasta que baja el agua, sin moverse", "ca"],
+    ["Dar o doză este prea mult dacă pacientul este stabil", "es"],
+    ["The patient has fever and should not have aspirin", "ro"],
+  ]) assert.equal(isWrongLanguage(line, lang), true, `${lang}: ${line}`);
+});
+
 test("a digit glued to a capital names a thing (4F-PCC, 4Ts, type 2B, 5-HT3): no number, so no gap", () => {
   const quote = "Do not administer 4F-PCC for asymptomatic supratherapeutic warfarin elevation unless active major bleeding is present.";
   const line = "Why is oral vitamin K preferred over 4F-PCC unless active major bleeding is present?";
