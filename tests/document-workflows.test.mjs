@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import sharp from "sharp";
 import { mkdtemp, mkdir, readFile, writeFile, symlink, readdir, realpath, rm } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -224,6 +225,23 @@ test("default pasted attachments are inventoried and copied without admitting hi
   for (const relative of ["assets/.private/copy.png", "assets/.assets/../escape.png"]) {
     await assert.rejects(exportBundle(store, { ...plan, assets: [{ ...plan.assets[0], relative }] }, output));
   }
+});
+test("LaTeX export writes each picture to a folder beside the file and links it", { skip: !(await pandocPath()) }, async t => {
+  const root = await fixture(t);
+  const picture = async (background, format = "png") => {
+    const bytes = await sharp({ create: { width: 30, height: 20, channels: 3, background } }).toFormat(format).toBuffer();
+    return { bytes, data: `data:image/${format};base64,${bytes.toString("base64")}` };
+  };
+  const photo = await picture("red", "jpeg"), inline = await picture("blue"), diagram = await picture("green");
+  const source = `![A photo](${photo.data})\n\nAn inline ![dot](${inline.data}) picture.\n\n<img src="${diagram.data}" alt="Diagram">\n\n| Cell |\n|---|\n| ![](${inline.data}) |\n\n![The photo again](${photo.data}){width=300}\n`;
+  // The name holds characters TeX cannot open in a path.
+  await convertExport(root, "latex", source, "", path.join(root, "C# 50% {notes}.tex"));
+  const tex = await readFile(path.join(root, "C# 50% {notes}.tex"), "utf8"), links = [...tex.matchAll(/\\includegraphics\[[^\]]*\]\{([^}]+)\}/g)].map(match => match[1]);
+  assert.deepEqual(await Promise.all(links.map(link => readFile(path.join(root, link)))), [photo, inline, diagram, inline, photo].map(({ bytes }) => bytes));
+  assert.deepEqual([new Set(links.map(link => path.dirname(link))), new Set(links).size], [new Set(["C- 50- -notes-.assets"]), 3]);
+  assert.match(tex, /\\caption\{A photo\}/); assert.doesNotMatch(tex, /data:image/);
+  await convertExport(root, "latex", "Only words.\n", "", path.join(root, "plain.tex"));
+  assert.deepEqual((await readdir(root)).sort(), ["C# 50% {notes}.tex", "C- 50- -notes-.assets", "plain.tex"]);
 });
 test("converter options reject arbitrary CLI arguments, CSL paths and malformed bibliography before execution", () => {
   assert.throws(() => conversionOptions({ args: ["--lua-filter=unsafe.lua"] }));

@@ -48,8 +48,9 @@ async function readPages(pdf, directory) {
 
 /**
  * How well a diagram reads in an exported picture on white paper: the contrast of each word in `flowchart LR; A -->|label| B`
- * against the colour behind it, and of the arrow against the paper. The diagram is the last thing in the picture, so a
- * picture of a whole note works too. It reads pixels, because a picture holds no words or colours to ask for.
+ * against the colour behind it, and of the arrow against the paper. `through` is the contrast of whatever crosses the label
+ * where it shows only its background, so the label needs a space; 1 means nothing does. The diagram is the last thing in the
+ * picture, so a picture of a whole note works too. It reads pixels, because a picture holds no words or colours to ask for.
  */
 export async function diagramReading(picture) {
   const { data, info: { width, height } } = await sharp(picture).flatten({ background: "#ffffff" }).raw().toBuffer({ resolveWithObject: true });
@@ -70,5 +71,17 @@ export async function diagramReading(picture) {
   const strongest = (found, back) => Math.max(...found.map(value => contrast(value, back)));
   // The words are looked for above and below the arrow's own row, so the arrow never passes for one.
   const word = (from, to) => { const found = colours(from + (to - from) * .3, to - (to - from) * .3, off => Math.abs(off) > .06 && Math.abs(off) < .25); return strongest(found, found[0]); };
-  return { words: [word(start, left), word(left, right), word(right, end)], arrow: strongest(colours(left + (right - left) * .1, left + (right - left) * .2, off => Math.abs(off) < .1), paper) };
+  // The arrow's own rows, read where it leaves the first box. Beside them the label shows its background or a letter.
+  const stem = Math.round(left + (right - left) * .05), rows = [];
+  for (let y = Math.round(middle - tall * .15); y <= middle + tall * .15; y++) rows.push({ y, crossed: drawn(stem, y) });
+  const column = (x, crossed) => rows.filter(row => row.crossed === crossed).map(({ y }) => at(x, y).join()), counts = new Map(), lettered = [];
+  for (let x = stem; x < right - (right - left) * .2; x++) for (const key of column(x, false)) counts.set(key, (counts.get(key) ?? 0) + (x > left + (right - left) * .3 ? 1 : 0));
+  const [label] = [...counts].sort((a, b) => b[1] - a[1])[0];
+  for (let x = stem; x < right - (right - left) * .2; x++) if (column(x, false).some(key => key !== label)) lettered.push(x);
+  // The widest gap between letters is a space; its outer thirds may hold the edge of a letter that is widest in the arrow's rows.
+  const [from, to] = lettered.slice(1).map((x, index) => [lettered[index], x]).sort((a, b) => b[1] - b[0] - a[1] + a[0])[0] ?? [0, 0], third = (to - from) / 3;
+  if (third < 1) throw new Error(`a space expected in the label on the arrow of ${picture}`);
+  const crossing = []; for (let x = Math.ceil(from + third); x <= to - third; x++) crossing.push(...column(x, true).map(key => key.split(",").map(Number)));
+  const through = strongest(crossing, label.split(",").map(Number));
+  return { words: [word(start, left), word(left, right), word(right, end)], through, arrow: strongest(colours(left + (right - left) * .1, left + (right - left) * .2, off => Math.abs(off) < .1), paper) };
 }

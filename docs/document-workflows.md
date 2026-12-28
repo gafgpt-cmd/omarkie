@@ -311,6 +311,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - Converter options are structured and allowlisted. No arbitrary flags, filters or CSL paths.
 - Citation or letterhead exports strip frontmatter from the export copy, not the note.
 - PDF rendering blocks network access. Local images travel through the existing portable conversion path.
+- **File → Export LaTeX…** writes `<name>.tex` and puts the note's pictures and diagrams in `<name>.assets` beside it. Move the two together. A character TeX cannot open in a path, such as `#` or `%`, becomes `-` in the folder's name. WebP, GIF, AVIF and SVG pictures become PNG, and a photo with a rotation tag is saved upright. A note without pictures gets no folder.
 - Pandoc required for document-tool PDF and all citation/letterhead exports. No plain-text or textutil substitute for these.
 - Templates persist locally; using one creates a separate draft. While a vault is open, the draft finds the pictures its text names in that vault, as a saved note does.
 

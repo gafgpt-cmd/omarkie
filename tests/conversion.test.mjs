@@ -25,6 +25,26 @@ test('conversion embeds reference images and sized HTML images while preserving 
 test('missing export resources fail explicitly instead of producing a broken converted file', async () => {
   await assert.rejects(conversionMarkdown('![missing](no-file.png)', document.createElement('article')), /无法读取导出图片/);
 });
+test('LaTeX conversion draws the pictures LaTeX cannot open, or would turn over, and keeps every other one', async () => {
+  const exif = value => 'data:image/jpeg;base64,' + Buffer.from(`ffd8ffe100224578696600004d4d002a000000080001011200030000000100${value}000000000000`, 'hex').toString('base64');
+  const sideways = exif('06'), upright = exif('01'), webp = 'data:image/webp;base64,UklGRg==', vector = 'data:image/svg+xml;base64,PHN2Zy8+';
+  const source = [png, upright, sideways, webp, 'drawing.svg'].map((url, index) => `![picture ${index}](${url})`).join('\n\n') + `\n\n<img src="${webp}" width="120">\n`;
+  const root = document.createElement('article'); root.append(JSDOM.fragment(renderMarkdown(source, 'fixture')));
+  const canvas = dom.window.HTMLCanvasElement.prototype, { getContext, toDataURL } = canvas, { Image } = globalThis, drawn = [];
+  canvas.getContext = () => ({ fillRect() {}, drawImage(image) { drawn.push(image.src); } });
+  canvas.toDataURL = type => `data:${type};base64,ZHJhd24=`;
+  window.desktop = { readResource: async () => ({ ok: true, value: { mime: 'image/svg+xml', base64: 'PHN2Zy8+' } }) };
+  globalThis.Image = class { naturalWidth = 30; naturalHeight = 20; async decode() {} };
+  try {
+    assert.equal((await conversionMarkdown(source, root)).includes('ZHJhd24='), false);
+    const converted = await conversionMarkdown(source, root, undefined, true);
+    assert.deepEqual([...converted.matchAll(/data:[^)"]+/g)].map(match => match[0]), [png, upright, 'data:image/jpeg;base64,ZHJhd24=', ...Array(3).fill('data:image/png;base64,ZHJhd24=')]);
+    assert.deepEqual(drawn, [sideways, webp, vector]);
+    assert.match(converted, /<img src="data:image\/png;base64,ZHJhd24=" width="120">/);
+    globalThis.Image = class { async decode() { throw new Error('unreadable'); } };
+    await assert.rejects(conversionMarkdown(source, root, undefined, true), /无法读取导出图片/);
+  } finally { Object.assign(canvas, { getContext, toDataURL }); globalThis.Image = Image; delete window.desktop; }
+});
 test('diagram export recognizes spaced and nested fences without consuming surrounding Markdown', () => {
   const first = '``` mermaid\r\ngraph TD\r\n  A --> B\r\n```\r\n';
   const second = '> ~~~mermaid\r\n> graph LR\r\n> Start --> Finish\r\n> ~~~\r\n';
@@ -81,9 +101,9 @@ test('an exported diagram has no caption the writer did not write, and a picture
     const { stdout } = await exec(await pandocPath(), [file, `--from=${reader}`, '--to=html'], { cwd: root });
     const page = JSDOM.fragment(stdout);
     assert.equal(page.textContent.replace(/\s+/g, ' ').trim(), 'Before After Item Written caption', `${format} shows only the writer's words`);
-    // Pandoc writes no picture descriptions into OpenDocument, leaves embedded pictures out of LaTeX, and does not read a slide's lazy pictures back.
-    if (format === 'odt' || format === 'latex') continue;
+    // Pandoc writes no picture descriptions into OpenDocument, and does not read a slide's lazy pictures back.
+    if (format === 'odt') continue;
     const pictures = format === 'revealjs' ? JSDOM.fragment(await readFile(file, 'utf8')) : page;
-    assert.deepEqual([...pictures.querySelectorAll('img')].map(picture => picture.alt), ['图表', '图表', '图表', 'Written caption'], `${format} describes each picture`);
+    assert.deepEqual([...pictures.querySelectorAll('img')].map(picture => picture.alt.replace(/\s+/g, ' ')), ['图表', '图表', '图表', 'Written caption'], `${format} describes each picture`);
   }
 });

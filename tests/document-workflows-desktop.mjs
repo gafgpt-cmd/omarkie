@@ -8,8 +8,10 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import os from "node:os";
 import path from "node:path";
+import sharp from "sharp";
 import { fileURLToPath } from "node:url";
 import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { diagramReading } from "./pdf-reading.mjs";
 const exec = promisify(execFile), root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = await mkdtemp(path.join(os.tmpdir(), "document-workflow-ui-")), vault = path.join(scratch, "vault"), profile = path.join(scratch, "profile"), output = path.join(scratch, "output");
 for (const folder of [vault, profile, output, path.join(vault, "images"), path.join(vault, "one"), path.join(vault, "two")]) await mkdir(folder, { recursive: true });
@@ -176,6 +178,33 @@ try {
   assert.equal(projectScripts.length, 1);
   await page.screenshot({ path: path.join(qa, "project-export.png") });
   assert.equal(await readFile(file, "utf8"), source); assert.deepEqual(errors, []); assert.deepEqual(outbound, []);
+  // LaTeX reads its pictures from files: each one, a diagram included, lands beside the .tex in a format and a turn TeX can show.
+  await close(); await expect(rich.getByRole("heading", { name: "Draft opening", exact: true })).toBeVisible();
+  const swatch = (width, height, background) => sharp({ create: { width, height, channels: 3, background } });
+  await swatch(60, 40, "#c81e1e").jpeg().withMetadata({ orientation: 6 }).toFile(path.join(path.dirname(first), "photo.jpg"));
+  await swatch(24, 16, "#1e50c8").webp({ lossless: true }).toFile(path.join(path.dirname(first), "icon.webp"));
+  await writeFile(path.join(path.dirname(first), "drawing.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="30"><rect width="50" height="30" fill="#1e8c3c"/></svg>');
+  await text(); await editor.click(); await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText("# Pictures\n\n![A turned photo](photo.jpg)\n\nAn inline ![icon](icon.webp) picture.\n\n![A drawing](drawing.svg)\n\n```mermaid\nflowchart LR\n  Start -->|a day later| Finish\n```\n\n```mermaid\nstateDiagram-v2\n  direction LR\n  Open --> Shut: a day later\n```\n");
+  await richMode(); await expect(rich.getByRole("heading", { name: "Pictures", exact: true })).toBeVisible();
+  const latex = path.join(output, "pictures.tex");
+  await application.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, latex);
+  await menu("Export LaTeX…");
+  await expect.poll(() => readFile(latex, "utf8").catch(() => ""), { timeout: 30000 }).toContain("\\end{document}");
+  const tex = await readFile(latex, "utf8");
+  assert.deepEqual([...tex.matchAll(/\\caption\{([^}]*)\}/g)].map(([, words]) => words), ["A turned photo", "A drawing"], "only the captions the writer wrote");
+  const pictures = await Promise.all([...tex.matchAll(/\\includegraphics\[[^\]]*\]\{([^}]+)\}/g)].map(async ([, link]) => {
+    const image = sharp(path.join(output, link)), { format, width, height, orientation } = await image.metadata(), { dominant } = await image.stats();
+    return { file: path.join(output, link), format, size: [width, height], orientation, main: ["r", "g", "b"].reduce((most, channel) => dominant[channel] > dominant[most] ? channel : most) };
+  }));
+  assert.deepEqual(pictures.slice(0, 3).map(({ file, ...picture }) => picture), [
+    { format: "jpeg", size: [40, 60], orientation: undefined, main: "r" },
+    { format: "png", size: [24, 16], orientation: undefined, main: "b" },
+    { format: "png", size: [100, 60], orientation: undefined, main: "g" },
+  ]);
+  assert.equal(pictures.length, 5);
+  // Mermaid styles the label of each of these two diagram types with a rule of its own.
+  for (const { file, format } of pictures.slice(3)) { assert.equal(format, "png"); assert.equal((await diagramReading(file)).through, 1, "the arrow does not show through its label"); }
   // A full graph shows one name at a time instead of all of them on top of each other.
   for (let at = 0; at < 25; at++) await writeFile(path.join(project, `filler-${at}.md`), `# Filler ${at}\n`);
   await page.keyboard.press("Escape"); await expect(page.locator(".dialog-backdrop")).toHaveCount(0);
@@ -183,7 +212,7 @@ try {
   const filler = dialog.getByRole("group", { name: "Vault graph" }).getByRole("button", { name: "filler-7.md", exact: true });
   await expect(filler.locator("text")).toHaveCSS("opacity", "0");
   await filler.focus(); await expect(filler.locator("text")).toHaveCSS("opacity", "1"); await expect(filler.locator("text")).toHaveText("filler-7.md");
-  console.log(JSON.stringify({ passed: ["wiki aliases and heading navigation", "visible ambiguity", "tag search", "linked mentions", "lazy graph", "property preview and undo", "explicit make-ready", "non-destructive asset report", "maintained Markdown checks", "reusable templates", "real citeproc DOCX and PDF", "copied OKF bundle", "original bytes unchanged", "mixed line endings preserve exact body and undo", "cyclic YAML properties do not crash", "lazy project export with draft ordering, one bibliography, one letterhead, and chapter-local assets", "no outbound renderer requests"], artifacts: qa, exports: output }, null, 2));
+  console.log(JSON.stringify({ passed: ["wiki aliases and heading navigation", "visible ambiguity", "tag search", "linked mentions", "lazy graph", "LaTeX pictures beside the file", "property preview and undo", "explicit make-ready", "non-destructive asset report", "maintained Markdown checks", "reusable templates", "real citeproc DOCX and PDF", "copied OKF bundle", "original bytes unchanged", "mixed line endings preserve exact body and undo", "cyclic YAML properties do not crash", "lazy project export with draft ordering, one bibliography, one letterhead, and chapter-local assets", "no outbound renderer requests"], artifacts: qa, exports: output }, null, 2));
 } catch (error) {
   await page.screenshot({ path: path.join(qa, "failure.png") });
   await writeFile(path.join(qa, "failure.txt"), String(error) + "\n" + await page.locator("body").innerText());
