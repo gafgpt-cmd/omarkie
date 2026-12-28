@@ -306,6 +306,8 @@ try {
   await openBoard();
   const pin = shell.locator(`[data-canvas-pin="${tileId}"]`);
   assert.equal(await pin.getAttribute("title"), t("Pin to note: a sticky on its line in the note, linked back to this card"));
+  // A board of many cards opens at a readable size, not whole: Fit brings the card into view.
+  await shell.getByRole("button", { name: t("Fit board to view"), exact: true }).click();
   await pin.click();
   await expect(shell).toBeHidden();
   const pinned = page.locator(".glass-note", { has: page.locator(`[data-glass-board-card="${tileId}"]`) });

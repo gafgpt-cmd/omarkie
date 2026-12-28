@@ -192,7 +192,7 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
   await node(clip.id).focus();
   await page.keyboard.press("Enter");
   await expect(node(clip.id)).toHaveClass(/selected/);
-  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  for (const editor of ["Card text", "Group name"]) await expect(dialog.getByRole("textbox", { name: L(editor), exact: true })).toHaveCount(0);
   await page.keyboard.press("ArrowLeft");
   await expect(dialog.getByRole("alert").filter({ hasText: L("The board changed on disk. Your edits are kept.") })).toBeVisible({ timeout: 10_000 });
   await capture("conflict-light");

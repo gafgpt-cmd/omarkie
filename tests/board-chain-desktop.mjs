@@ -37,7 +37,7 @@ const { app, page, t, errors, folder } = await launch("en", { "start.md": notes[
 } });
 page.setDefaultTimeout(10_000);
 const boardFile = path.join(folder, "start.canvas"), bytes = () => readFile(boardFile, "utf8");
-const shell = page.locator(".canvas-shell"), closedCards = shell.locator(".board-closed-note");
+const shell = page.locator(".canvas-shell");
 const node = id => shell.locator(`.react-flow__node[data-id="${id}"]`);
 const fit = async () => { await shell.locator(".react-flow__controls-fitview").click(); await camera(); };
 
@@ -72,9 +72,11 @@ const apart = (cards, others, said) => { for (const one of cards) for (const oth
 const centre = async locator => { const box = await locator.boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
 // Near a card's top left, clear of its buttons.
 const grip = async id => { const box = await node(id).boundingBox(); return { x: box.x + box.width / 3, y: box.y + Math.min(8, box.height / 2) }; };
+// A drag begins at the first move after the press, so that move is small, as a hand's is: the card trails the pointer by its length.
 async function drag(from, to) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
+  await page.mouse.move(from.x + 2, from.y + 2);
   await page.mouse.move(to.x, to.y, { steps: 12 });
   await page.mouse.up();
 }
@@ -90,10 +92,13 @@ const camera = () => shell.locator(".react-flow").evaluate(async pane => {
   const { left, top } = pane.getBoundingClientRect(), at = new DOMMatrixReadOnly(moved());
   return { x: left + at.e, y: top + at.f, zoom: at.a };
 });
+// The board scrolls by itself while a card is held near its edge, so a drop there lands elsewhere.
+const clearOfEdge = (pane, { x, y }) => x > pane.x + 60 && x < pane.x + pane.width - 60 && y > pane.y + 60 && y < pane.y + pane.height - 60;
 // A point of the screen where a card of this size, dropped by its middle, covers nothing.
 async function freeSpot(board, { width, height }) {
   const { x, y, zoom } = await camera(), pane = await shell.locator(".react-flow").boundingBox();
   for (let top = pane.y + 20; top < pane.y + pane.height; top += 20) for (let left = pane.x + 20; left < pane.x + pane.width; left += 20) {
+    if (!clearOfEdge(pane, { x: left, y: top })) continue;
     const spot = { x: (left - x) / zoom - width / 2, y: (top - y) / zoom - height / 2, width, height };
     if (canvasNodes(board).some(item => overlaps({ x: item.x - 40, y: item.y - 40, width: item.width + 80, height: item.height + 80 }, spot))) continue;
     if (await page.evaluate(([left, top]) => document.elementFromPoint(left, top)?.classList.contains("react-flow__pane"), [left, top])) return { x: left, y: top, middle: { x: spot.x + width / 2, y: spot.y + height / 2 } };
@@ -283,7 +288,7 @@ try {
   const under = group(board), target = { x: under.x + under.width / 2, y: under.y + under.height / 2 };
   const reach = async () => {
     const { x, y, zoom } = await camera(), at = { x: x + target.x * zoom, y: y + target.y * zoom };
-    return await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.classList.contains("react-flow__pane"), at) ? at : null;
+    return clearOfEdge(await shell.locator(".react-flow").boundingBox(), at) && await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.classList.contains("react-flow__pane"), at) ? at : null;
   };
   for (let tries = 0; tries < 8 && !await reach(); tries++) {
     const { zoom } = await camera();
@@ -300,6 +305,8 @@ try {
   await fit();
   assert.equal(isOpen(board, kidney) || isOpen(board, drugs), false);
   const before = await bytes(), chain = [furosemide, creatinine, urine, dose];
+  // The board draws only the cards in view; its overview draws them all.
+  const everyShape = shell.locator(".react-flow__minimap-node"), shapes = await everyShape.count();
   const from = await grip(furosemide);
   await page.mouse.click(from.x, from.y);
   await shell.getByRole("button", { name: "Play", exact: true }).click();
@@ -308,15 +315,14 @@ try {
     await expect(stage).toContainText(`Card ${index + 1} of 4`);
     await expect(shell.locator(".react-flow__node.canvas-on-stage")).toHaveAttribute("data-id", chain[index]);
     await expect(node(chain[index]).locator("[data-chain-place]")).toHaveText(String(index + 1));
-    const inKidney = index === 1 || index === 2;
-    await expect(closedCards, "a closed note is open for its own steps only").toHaveCount(inKidney || index === 3 ? 2 : 3);
-    await expect(node(inKidney ? drugs : kidney).locator(".board-closed-note")).toHaveCount(1);
+    // Two parts are left in each closed note: one open note adds two cards, and a note left open behind its step would add two more.
+    await expect(everyShape, "a closed note is open for its own steps only").toHaveCount(shapes + (index ? 2 : 0));
   };
   for (const index of [0, 1, 2, 3]) { await step(index); if (index < 3) await page.keyboard.press("Space"); }
   for (const index of [2, 1]) { await page.keyboard.press("ArrowLeft"); await step(index); }
   await stage.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(stage).toHaveCount(0);
-  await expect(closedCards).toHaveCount(3);
+  await expect(everyShape, "every note is closed again").toHaveCount(shapes);
   // Closing the board saves whatever is still waiting to be saved.
   await shell.locator(".board-close").click();
   await expect(shell).toHaveCount(0);

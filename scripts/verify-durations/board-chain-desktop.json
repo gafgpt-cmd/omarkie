@@ -1,0 +1,4 @@
+{
+  "command": "node tests/board-chain-desktop.mjs",
+  "seconds": 62
+}

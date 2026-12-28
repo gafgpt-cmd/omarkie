@@ -91,6 +91,8 @@ const sides: [CanvasSide, Position][] = [["top", Position.Top], ["right", Positi
 const noteFile = /\.(md|markdown|mdown)$/i;
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest("input,textarea,select,[contenteditable='true']");
 const viewportKey = (vault: string, file: string) => `omarkie-canvas-viewport:${vault}:${file}`;
+// A group's title sits above its box, outside the bounds React Flow fits.
+const groupTitle = 24;
 const fitPadding = { top: 36, right: 24, bottom: 64, left: 24 };
 export const lastBoardKey = (vault: string) => `omarkie-canvas-last:${vault}`;
 const compactHeight = 100;
@@ -932,9 +934,12 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
       const box = shell.current!.querySelector(selector)?.getBoundingClientRect();
       return box ? Math.max(least, Math.min(pane.height / 3, size(box) + 16)) : least;
     };
-    return { ...fitPadding, top: edge(".canvas-toolbar", box => box.bottom - pane.top, fitPadding.top), bottom: edge(".canvas-powers", box => pane.bottom - box.top, fitPadding.bottom) };
+    return { ...fitPadding, top: edge(".canvas-toolbar", box => box.bottom - pane.top + groupTitle, fitPadding.top), bottom: edge(".canvas-powers", box => pane.bottom - box.top, fitPadding.bottom) };
   }, []);
   const fitBoard = useCallback((duration?: number) => void flow.fitView({ padding: fitRoom(), maxZoom: 1, duration }), [fitRoom, flow]);
+
+  // React Flow copies these options over the ones of a fit still waiting for its cards whenever the object changes, so it stays one object.
+  const focusFit = useMemo(() => focusTarget ? { padding: fitPadding, maxZoom: 1, minZoom: readableZoom, nodes: [{ id: focusTarget }], duration: 240 } : undefined, [focusTarget]);
 
   // The first look at a board fits it when its text stays readable, or starts at its top-left corner.
   const openView = () => {
@@ -946,6 +951,14 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     if (Math.min((pane.width - left - right) / box.width, (pane.height - top - bottom) / box.height) >= readableZoom) { fitBoard(); return; }
     void flow.setViewport({ x: left - box.x * readableZoom, y: top - box.y * readableZoom, zoom: readableZoom });
   };
+  // The outline stands open while the board is worked on, so it starts below the tools, however many rows they take.
+  useEffect(() => {
+    const board = shell.current, tools = board?.querySelector(".canvas-toolbar");
+    if (!outline || !board || !tools) return;
+    const observer = new ResizeObserver(() => board.style.setProperty("--board-tools", `${tools.getBoundingClientRect().bottom - board.getBoundingClientRect().top}px`));
+    observer.observe(tools);
+    return () => observer.disconnect();
+  }, [outline]);
 
   const onNodesChange = useCallback((changeset: NodeChangeset<Card>) => {
     const changes = changeset.toArray();
@@ -1582,8 +1595,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
             connectionMode={ConnectionMode.Loose} snapToGrid snapGrid={[canvasLimits.grid, canvasLimits.grid]} elevateNodesOnSelect={false} elevateEdgesOnSelect
             nodesDraggable={!frozen} nodesConnectable={!frozen} edgesReconnectable={false} deleteKeyCode={frozen || sketch ? null : ["Backspace", "Delete"]}
             multiSelectionKeyCode={["Shift", "Meta", "Control"]} zoomOnDoubleClick={false} minZoom={0.02} maxZoom={4}
-            defaultViewport={focusTarget ? undefined : savedViewport} fitView={!!focusTarget}
-            fitViewOptions={{ padding: fitPadding, maxZoom: 1, minZoom: readableZoom, ...(focusTarget ? { nodes: [{ id: focusTarget }], duration: 240 } : {}) }}
+            defaultViewport={focusTarget ? undefined : savedViewport} fitView={!!focusTarget} fitViewOptions={focusFit}
             onlyRenderVisibleElements={hasStudy}
             onMoveEnd={(_, viewport) => localStorage.setItem(viewportKey(vault, meta.file), JSON.stringify(viewport))}
             forceColorMode={colorMode} ariaLabelConfig={aria} proOptions={{ hideAttribution: true }} aria-label={t("Board cards")}>
