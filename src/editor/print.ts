@@ -97,16 +97,19 @@ function drawOnWhite(image: HTMLImageElement, width: number, height: number, den
   return canvas.toDataURL(type, .92);
 }
 // LaTeX opens PNG and JPEG only and ignores EXIF, so any other picture is drawn as a PNG and a turned photo is drawn upright.
-async function latexPicture(data: string, url: string) {
+// A wiki takes GIF and WebP too and turns a photo itself. It shows a picture at its full pixel size, so a drawn one names its width.
+async function savedPicture(data: string, url: string, format: "latex" | "mediawiki"): Promise<{ data: string; width?: number }> {
+  if (format === "mediawiki" && /^data:image\/(?:png|jpe?g|gif|webp);/i.test(data)) return { data };
   const [, type, bytes] = /^data:(image\/(?:png|jpe?g));base64,(.+)/i.exec(data) ?? [], image = new Image(); let photo: boolean;
   try {
     const head = type ? Array.from(atob(bytes.slice(0, 8192)), byte => byte.charCodeAt(0).toString(16).padStart(2, "0")).join("") : "";
     // "Exif", then its orientation entry (tag 0x0112) with a value from 2 to 8, in either byte order.
     photo = /457869660000(?:..)*?(?:12010300010000000[2-8]00|0112000300000001000[2-8])/.test(head);
-    if (type && !photo) return data;
+    if (type && !photo) return { data };
     image.src = data; await image.decode();
   } catch { throw new Error(t("无法读取导出图片：{{url}}", { url: url.slice(0, 200) })); }
-  return drawOnWhite(image, image.naturalWidth || 640, image.naturalHeight || 240, /^data:image\/svg/i.test(data) ? 2 : 1, photo ? "image/jpeg" : undefined);
+  const width = image.naturalWidth || 640, drawn = drawOnWhite(image, width, image.naturalHeight || 240, /^data:image\/svg/i.test(data) ? 2 : 1, photo ? "image/jpeg" : undefined);
+  return format === "mediawiki" ? { data: drawn, width } : { data: drawn };
 }
 async function diagramPNG(svg: SVGSVGElement) {
   const copy = svg.cloneNode(true) as SVGSVGElement;
@@ -116,19 +119,19 @@ async function diagramPNG(svg: SVGSVGElement) {
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: "image/svg+xml" }));
   try {
     const image = new Image(); image.src = url; await image.decode();
-    return drawOnWhite(image, width, height, 2);
+    return { data: drawOnWhite(image, width, height, 2), width };
   } finally { URL.revokeObjectURL(url); }
 }
 // Convert only on export. The editor's Markdown and undo history remain untouched.
 const same = (a: string, b: string) => { const d = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } }; return a === b || d(a) === d(b); };
-export async function conversionMarkdown(source: string, rendered: HTMLElement, chapterToken?: string, latex = false) {
-  const changes: { from: number; to: number; text: string }[] = [], resources = new Map<string, Promise<string>>();
+export async function conversionMarkdown(source: string, rendered: HTMLElement, chapterToken?: string, format?: "latex" | "mediawiki") {
+  const changes: { from: number; to: number; text: string }[] = [], resources = new Map<string, Promise<{ data: string; width?: number }>>();
   async function embed(url: string) {
     let pending = resources.get(url);
     if (!pending) {
       if (chapterToken) {
         const address = `omarkie-asset://local/${encodeURIComponent(chapterToken)}/${encodeURIComponent(url)}`;
-        pending = /^data:image\//i.test(url) ? Promise.resolve(url) : resource(address, true).then(value => value.data);
+        pending = /^data:image\//i.test(url) ? Promise.resolve({ data: url }) : resource(address, true);
         resources.set(url, pending);
         return pending;
       }
@@ -136,19 +139,19 @@ export async function conversionMarkdown(source: string, rendered: HTMLElement, 
         try { return image.src.startsWith("omarkie-asset:") ? same(decodeURIComponent(new URL(image.src).pathname.split("/").slice(2).join("/")), url) : image.getAttribute("src") === url; } catch { return false; }
       })?.src;
       if (!address) throw new Error(t("无法读取导出图片：{{url}}", { url }));
-      pending = address.startsWith("data:") ? Promise.resolve(address) : resource(address).then(value => value.data);
-      if (latex) pending = pending.then(data => latexPicture(data, url));
+      pending = address.startsWith("data:") ? Promise.resolve({ data: address }) : resource(address);
+      if (format) pending = pending.then(({ data }) => savedPicture(data, url, format));
       resources.set(url, pending);
     }
     return pending;
   }
   for (const image of imageReferences(source)) {
-    const data = await embed(image.url), alt = image.alt.replace(/[\\[\]]/g, c => "\\" + c).replace(/\|/g, value => image.table ? "\\|" : value);
-    const dimensions = image.width || image.height ? `{${image.width ? `width=${image.width}` : ""} ${image.height ? `height=${image.height}` : ""}}` : "";
+    const { data, width: drawn } = await embed(image.url), width = image.width || (image.height ? "" : drawn), alt = image.alt.replace(/[\\[\]]/g, c => "\\" + c).replace(/\|/g, value => image.table ? "\\|" : value);
+    const dimensions = width || image.height ? `{${width ? `width=${width}` : ""} ${image.height ? `height=${image.height}` : ""}}` : "";
     let replacement = `![${alt}](${data})${dimensions}`;
     if (image.source.startsWith("<")) {
       const node = new DOMParser().parseFromString(DOMPurify.sanitize(image.table ? image.source.replaceAll("\\|", "|") : image.source), "text/html").querySelector("img");
-      if (!node) throw new Error(t("HTML 图片无法转换。")); node.setAttribute("src", data); replacement = image.table ? node.outerHTML.replaceAll("|", "\\|") : node.outerHTML;
+      if (!node) throw new Error(t("HTML 图片无法转换。")); node.setAttribute("src", data); if (width && !image.width) node.setAttribute("width", String(width)); replacement = image.table ? node.outerHTML.replaceAll("|", "\\|") : node.outerHTML;
     }
     changes.push({ from: image.from, to: image.to, text: replacement });
   }
@@ -159,7 +162,8 @@ export async function conversionMarkdown(source: string, rendered: HTMLElement, 
     const continuation = block.prefix.replace(/[^>\s]/g, " ").trimEnd();
     const separator = block.afterParagraph ? `${continuation}\n` : "";
     // Pandoc prints the alt text of a lone Markdown picture as a caption; an <img> keeps it for screen readers only.
-    const picture = document.createElement("img"); picture.setAttribute("src", await diagramPNG(svg)); picture.setAttribute("alt", t("Diagram"));
+    const picture = document.createElement("img"), { data, width } = await diagramPNG(svg); picture.setAttribute("src", data); picture.setAttribute("alt", t("Diagram"));
+    if (format === "mediawiki") picture.setAttribute("width", String(width));
     changes.push({ from: block.from, to: block.to, text: `${separator}${block.prefix}${picture.outerHTML}\n${continuation}\n` });
   }
   for (const change of changes.sort((a, b) => b.from - a.from)) source = source.slice(0, change.from) + change.text + source.slice(change.to);

@@ -34,6 +34,6 @@ Flow states (`|approved`), hyperlinks (`:>`), directional hints, parallel nodes 
 
 ## Export
 
-Direct HTML and PDF exports include rendered SVGs. Pandoc exports, including project DOCX and PDF, replace diagrams with PNGs in the exported copy only. LaTeX keeps them as files in [a folder beside the `.tex`](document-workflows.md#export). A fence immediately after a paragraph in the same quote or list item becomes a separate image block there. A diagram error blocks converted export; project export names the affected chapter.
+Direct HTML and PDF exports include rendered SVGs. Pandoc exports, including project DOCX and PDF, replace diagrams with PNGs in the exported copy only. LaTeX and MediaWiki keep them as files in [a folder beside the exported file](document-workflows.md#export). A fence immediately after a paragraph in the same quote or list item becomes a separate image block there. A diagram error blocks converted export; project export names the affected chapter.
 
 Mermaid itself supports more diagram types than this legacy subset. Use a `mermaid` fence for new documents when possible.
