@@ -924,16 +924,20 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     } catch { return undefined; }
   }, [vault, initial.file]);
 
-  // The outline stands open while the board is worked on, so it starts below the tools, however many rows they take.
+  // The outline, Add notes and Scraps stand open while the board is worked on, so they keep clear of the tools, however many rows those take.
+  const hasPowers = nodes.length > 0;
   useEffect(() => {
-    const board = shell.current, tools = board?.querySelector(".canvas-toolbar");
-    if (!outline || !board || !tools) return;
-    const observer = new ResizeObserver(() => board.style.setProperty("--board-tools", `${tools.getBoundingClientRect().bottom - board.getBoundingClientRect().top}px`));
-    observer.observe(tools);
+    const board = shell.current, surface = board?.querySelector(".board-canvas"), tools = board?.querySelector(".canvas-toolbar"), powers = hasPowers && board?.querySelector(".canvas-powers");
+    if (!board || !surface || !tools) return;
+    const observer = new ResizeObserver(() => {
+      board.style.setProperty("--board-tools", `${tools.getBoundingClientRect().bottom - board.getBoundingClientRect().top}px`);
+      board.style.setProperty("--board-powers", `${powers ? surface.getBoundingClientRect().bottom - powers.getBoundingClientRect().top : 0}px`);
+    });
+    for (const element of [surface, tools, powers]) if (element) observer.observe(element);
     return () => observer.disconnect();
-  }, [outline]);
+  }, [hasPowers]);
 
-  // The room between the tools, whose rows wrap with the window, so Fit leaves no card under them. Each side keeps at most a third of the board.
+  // The room between the tools, whose rows wrap with the window, so Fit leaves no card under them. The tools keep at most a third of the board on each side.
   const fitRoom = useCallback(() => {
     const pane = shell.current?.querySelector(".react-flow")?.getBoundingClientRect();
     if (!pane?.height) return fitPadding;
@@ -941,7 +945,13 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
       const box = shell.current!.querySelector(selector)?.getBoundingClientRect();
       return box ? Math.max(least, Math.min(pane.height / 3, size(box) + 16)) : least;
     };
-    return { ...fitPadding, top: edge(".canvas-toolbar", box => box.bottom - pane.top + groupTitle, fitPadding.top), bottom: edge(".canvas-powers", box => pane.bottom - box.top, fitPadding.bottom) };
+    const room = { ...fitPadding, top: edge(".canvas-toolbar", box => box.bottom - pane.top + groupTitle, fitPadding.top), bottom: edge(".canvas-powers", box => pane.bottom - box.top, fitPadding.bottom) };
+    const scraps = shell.current!.querySelector(".board-scraps")?.getBoundingClientRect();
+    if (!scraps) return room;
+    // Scraps stands in a corner: the cards keep to its right or above it, whichever leaves them more of the board.
+    const beside = { ...room, left: Math.max(room.left, scraps.right - pane.left + 16) }, above = { ...room, bottom: Math.max(room.bottom, pane.bottom - scraps.top + 16) };
+    const area = ({ left, right, top, bottom }: typeof room) => Math.max(0, pane.width - left - right) * Math.max(0, pane.height - top - bottom);
+    return area(above) >= area(beside) ? above : beside;
   }, []);
   const fitBoard = useCallback((duration?: number) => void flow.fitView({ padding: fitRoom(), maxZoom: 1, duration }), [fitRoom, flow]);
 
@@ -956,7 +966,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     if (!pane?.width || !box.width) return;
     const { left, right, top, bottom } = fitRoom();
     if (Math.min((pane.width - left - right) / box.width, (pane.height - top - bottom) / box.height) >= readableZoom) { fitBoard(); return; }
-    void flow.setViewport({ x: left - box.x * readableZoom, y: top - box.y * readableZoom, zoom: readableZoom });
+    void flow.setViewport({ x: fitPadding.left - box.x * readableZoom, y: top - box.y * readableZoom, zoom: readableZoom });
   };
 
   const onNodesChange = useCallback((changeset: NodeChangeset<Card>) => {
@@ -1668,7 +1678,6 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
           </ReactFlow>
           {!playing && (!readOnly || scraps.length > 0) && <ScrapsPanel scraps={scraps} pictures={pictures} target={toCorner} readOnly={readOnly} take={!readOnly && canvasNodes(canvas).some(node => selected.includes(node.id) && canScrap(node)) ? () => { if (intoScraps(selected)) shell.current?.focus({ preventScroll: true }); } : undefined} add={text => keepScrap({ type: "text", text, width: 260, height: 140 })}
             addPicture={() => void scrapPicture()} put={putScrap} remove={id => remove([id], [])} dropFiles={host.canvasDrop && (event => dropCards([...event.dataTransfer.files], treeFile(event), { x: 0, y: 0 }, true))} />}
-          {adding && <AddNotes notes={offBoard} add={putNotes} close={() => { setAdding(false); shell.current?.focus({ preventScroll: true }); }} />}
           {drawing && <InkOverlay arrow={drawing === "arrow"} toFlow={point => flow.screenToFlowPosition(point)} done={saveInk} />}
           {nodes.length === 0 && !readOnly && <div className="canvas-empty" data-canvas-empty>
             <div className="canvas-empty-card">
@@ -1687,6 +1696,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
           if (event.key === "Escape") { event.preventDefault(); finishLabel(null); }
           else if (event.key === "Enter") { event.preventDefault(); finishLabel(event.currentTarget.value); }
         }} />}
+      {adding && <AddNotes notes={offBoard} add={putNotes} close={() => { setAdding(false); shell.current?.focus({ preventScroll: true }); }} />}
       {outline && <aside className="canvas-preview canvas-outline" data-canvas-outline aria-label={t("Board outline")}>
         <h3>{t("Board outline")}</h3>
         <p className="board-hint">{t("Read only. It is rebuilt from the board every time the board changes.")}</p>

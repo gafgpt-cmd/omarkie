@@ -76,14 +76,14 @@ Opening a note's board fills it: one card for each part, highlight, Glass item a
 | Number on a card | its place in the chain **Play** walks | nothing |
 | **Play** | opens a closed note for its step and closes it after | nothing |
 | **Scraps**, bottom left | loose text, pictures and parts. Type or drop to add; drag a card there, or select it and press **Put the selected cards in Scraps**. Drag one onto the board, or press **+** | a group named Scraps |
-| **Take off** on a note | takes it off with its parts; **Bring back** or **Add notes** returns it | `x-omarkie-taken-off` |
+| **Take off** on a note | takes it off with its parts; **Bring back**, **Add notes** or opening its card returns it | `x-omarkie-taken-off` |
 
 - Only notes inside the folder can be added.
 - An unchanged part follows its note, closed or open. A part rewritten on the board stays as you wrote it.
 - Play and the ledger skip Scraps; so do search, Tidy and the outline.
 - Obsidian shows a closed note as its note, each link drawn to a card that exists, and Scraps as a group.
 - Notes and groups cannot go in Scraps.
-- A board opens at 75% zoom or closer, so text stays readable. **Fit** shows all of it, clear of the tools.
+- A board opens at 75% zoom or closer, so text stays readable. **Fit** shows all of it, clear of the tools and Scraps.
 
 ## Board powers
 

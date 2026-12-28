@@ -155,6 +155,9 @@ const allInView = async said => {
     return box.left < pane.x - 1 || box.top < pane.y - 1 || box.right > pane.x + pane.width + 1 || box.bottom > pane.y + pane.height + 1;
   }).length, pane);
   assert.equal(out, 0, `${said}: cards left out of view`);
+  const boxes = selector => shell.locator(selector).evaluateAll(items => items.map(item => { const { x, y, width, height } = item.getBoundingClientRect(); return { x, y, width, height }; }));
+  const tools = await boxes(".canvas-toolbar,.react-flow__controls,.board-scraps"), cards = await boxes(".react-flow__node");
+  assert.equal(cards.filter(card => tools.some(tool => overlaps(tool, card))).length, 0, `${said}: cards under the tools or Scraps`);
 };
 
 try {
@@ -344,8 +347,15 @@ try {
   await expect(outline).not.toContainText("Assess perfusion");
   await outline.locator("[data-canvas-outline-close]").click();
 
+  // Bug: Fit left cards under the open Scraps list.
+  await expect(corner.locator("[data-scrap]")).toHaveCount(2);
+  for (const width of [660, 1440]) {
+    await resize(app, page, width);
+    await fit();
+    await allInView(`Fit beside two scraps at ${width}`);
+  }
+
   // Play: the chain over three notes, two of them closed, forward and back. The linked scrap is no step, and nothing is written.
-  await fit();
   assert.equal(isOpen(board, kidney) || isOpen(board, drugs), false);
   const before = await bytes(), chain = [furosemide, creatinine, urine, dose];
   // The board draws only the cards in view; its overview draws them all.
@@ -381,6 +391,22 @@ try {
     await expect.poll(async () => (await camera()).zoom).toBeLessThan(0.75);
     await allInView(`Fit at ${width}`);
   }
+  // Bug: at this width the tools take two rows, and Add notes covered the second.
+  const tools = await shell.locator(".canvas-toolbar").first().boundingBox();
+  for (const [button, panel] of [["[data-board-tool=notes]", "[data-add-notes]"], ["[data-canvas-fold]", "[data-canvas-outline]"]]) {
+    await shell.locator(button).click();
+    assert.ok((await shell.locator(panel).boundingBox()).y >= tools.y + tools.height, `${panel} starts below the tools`);
+    await shell.locator(button).click();
+    await expect(shell.locator(panel)).toHaveCount(0);
+  }
+  // Bug: a phone left Scraps 87 points. The window itself stops at 660.
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 412, height: 860, deviceScaleFactor: 1, mobile: false });
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(412);
+  await fit();
+  await allInView("Fit on a phone");
+  const phone = await corner.boundingBox(), powers = await shell.locator(".canvas-powers").boundingBox();
+  assert.ok(phone.width >= 180 && !overlaps(phone, powers), "Scraps is wide enough to use and clear of the tools");
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
   await resize(app, page, 1440);
 
   // 1,500 cards: a plain note card opens into its parts beside an ordinary group, which keeps its cards.
