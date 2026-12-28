@@ -1,33 +1,36 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, NotebookTabs, X } from "lucide-react";
 import { courseNotes } from "../../shared/fold-course.mjs";
-import { decide, type PlanAction, type PlanDecisions, type PlanItem, type StudyPlan } from "../../shared/study-plan.mjs";
+import { decide, type PlanAction, type PlanItem, type StudyPlan } from "../../shared/study-plan.mjs";
 import { host } from "../host";
 import { t } from "../i18n";
-import type { FileEntry, StudyPlanPicks, StudyPlanProgress } from "../types";
+import type { FileEntry, StudyPlanPicks, StudyPlanProgress, StudyPlanResult } from "../types";
 import { CardAnswer } from "./CardAnswer";
 import "./study-plan-panel.css";
 
 type NoteState = { state: "waiting" | "reading" | "read" | "unread"; part: number; parts: number };
-type Step = { at: "pick" } | { at: "read"; program: string } | { at: "review"; plan: StudyPlan; ai: boolean; unread: string[] };
+type Step = { at: "pick" } | { at: "read"; program: string } | { at: "review"; plan: StudyPlan; ai: boolean; unread: string[]; dropped: number };
 const relativeOf = (file: FileEntry) => file.relative.replaceAll("\\", "/");
 const nameOf = (note: string) => note.split("/").at(-1)!.replace(/\.(?:md|markdown|mdown)$/i, "");
+const piecesOf = (plan: StudyPlan): PlanItem[] => [plan.order, ...plan.links, ...plan.cards];
 const waiting: NoteState = { state: "waiting", part: 1, parts: 1 };
 
 /**
  * The three steps of the AI study plan. Nothing leaves before Send, and nothing is kept before Accept: `accept` writes the
  * pieces of one press, so one Undo can take them back together.
  */
-export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes, accept, openStudyPlan }: {
+export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes, accept, accepted, openStudyPlan }: {
   vault: string; initialFolder: string; files: FileEntry[];
   /** Writes unsaved edits of the picked notes to disk, where the plan reads them. */
   saveNotes(notes: string[]): Promise<void>;
-  accept(items: PlanItem[]): Promise<void>; openStudyPlan(): void;
+  accept(items: PlanItem[]): Promise<void>;
+  /** What stands accepted now: an Undo takes pieces out again, and they wait for a choice once more. */
+  accepted: ReadonlySet<PlanItem>; openStudyPlan(): void;
 }) {
   const [folder, setFolder] = useState(initialFolder), [picks, setPicks] = useState<ReadonlySet<string>>(new Set());
   const [counted, setCounted] = useState<{ picked: string[]; value: StudyPlanPicks }>(), [programId, setProgramId] = useState("");
   const [step, setStep] = useState<Step>({ at: "pick" }), [states, setStates] = useState<Record<string, NoteState>>({}), [linking, setLinking] = useState(false);
-  const [decided, setDecided] = useState<PlanDecisions>({}), [saving, setSaving] = useState(false), [error, setError] = useState("");
+  const [rejected, setRejected] = useState<ReadonlySet<PlanItem>>(new Set()), [saving, setSaving] = useState(false), [error, setError] = useState("");
   const run = useRef<string | null>(null), root = useRef<HTMLDivElement>(null);
 
   const directories = useMemo(() => files.filter(file => file.isDirectory === "true").map(relativeOf), [files]);
@@ -58,6 +61,11 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
   }), []);
   // Closing the panel stops the program: its answer would have nowhere to go.
   useEffect(() => () => { if (run.current) void host.studyPlanCancel?.(); }, []);
+  // The pressed button leaves with its choice: the next one takes its place, so the keyboard and Undo go on from here.
+  useEffect(() => {
+    if (step.at !== "review" || saving || document.activeElement && document.activeElement !== document.body) return;
+    root.current?.querySelector<HTMLElement>(".ai-plan-choice button, footer button")?.focus();
+  }, [accepted, rejected, saving, step.at]);
   useEffect(() => { root.current?.querySelector<HTMLElement>("[data-plan-step]")?.focus({ preventScroll: true }); }, [step.at]);
 
   const programs = ready?.programs ?? [], program = programs.find(entry => entry.id === programId) ?? programs[0];
@@ -69,28 +77,32 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
 
   function pick(next: Iterable<string>) { setError(""); setPicks(new Set(next)); }
   function back(failure: unknown) { setError((failure as Error).message); setStep({ at: "pick" }); setRecount(value => value + 1); }
-  function show(plan: StudyPlan, ai: boolean, unread: string[]) { setDecided({}); setStep({ at: "review", plan, ai, unread }); }
+  function show({ plan, unread, dropped }: StudyPlanResult, ai: boolean) { setRejected(new Set()); setStep({ at: "review", plan, ai, unread, dropped }); }
 
   async function send() {
     if (!sendable || run.current) return;
     const id = run.current = crypto.randomUUID();
     setError(""); setStates({}); setLinking(false); setStep({ at: "read", program: program.label });
     try {
-      const { plan, unread } = await host.studyPlanRun!({ id, vault, program: program.id, notes: picked, hashes: found.map(note => note.hash) });
-      show(plan, true, unread);
+      const result = await host.studyPlanRun!({ id, vault, program: program.id, notes: picked, hashes: found.map(note => note.hash) });
+      show(result, true);
     } catch (failure) { back(failure); }
     finally { run.current = null; }
   }
   async function local() {
     setError("");
-    try { await saveNotes(picked); show((await host.studyPlanLocal!({ vault, notes: picked })).plan, false, []); }
+    try { await saveNotes(picked); show(await host.studyPlanLocal!({ vault, notes: picked }), false); }
     catch (failure) { back(failure); }
   }
+  const decisions = (plan: StudyPlan) => Object.fromEntries(piecesOf(plan).filter(item => accepted.has(item) || rejected.has(item))
+    .map((item): [string, "accepted" | "rejected"] => [item.id, accepted.has(item) ? "accepted" : "rejected"]));
   async function press(plan: StudyPlan, action: PlanAction) {
     if (saving) return;
-    const next = decide(plan, decided, action);
-    setError(""); setSaving(true);
-    try { if (next.save.length) await accept(next.save); setDecided(next.decided); }
+    const before = decisions(plan), next = decide(plan, before, action);
+    setError("");
+    if (!next.save.length) { setRejected(new Set([...rejected, ...piecesOf(plan).filter(item => next.decided[item.id] === "rejected")])); return; }
+    setSaving(true);
+    try { await accept(next.save); }
     catch (failure) { setError((failure as Error).message); }
     finally { setSaving(false); }
   }
@@ -116,8 +128,8 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
   </div>;
 
   if (step.at === "review") {
-    const { plan, ai, unread } = step;
-    const left = [plan.order, ...plan.links, ...plan.cards].filter(item => !decided[item.id]).length;
+    const { plan, ai, unread, dropped } = step, decided = decisions(plan);
+    const left = piecesOf(plan).filter(item => !decided[item.id]).length;
     const item = (id: string, name: string, body: ReactNode) => <li key={id} className="ai-plan-item" data-plan-item={id} data-decided={decided[id]}>
       {body}
       <div className="ai-plan-choice">{decided[id] ? <b role="status">{decided[id] === "accepted" ? <><Check size={14} aria-hidden="true" />{t("Accepted")}</> : t("Rejected")}</b> : <>
@@ -130,6 +142,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
         {head(t("3. Accept or reject"), left ? t("{{count}} left", { count: left }) : t("all decided"))}
         {alert}
         {unread.length > 0 && <p className="ai-plan-mute">{t("No usable answer came back for: {{notes}}", { notes: unread.map(nameOf).join(", ") })}</p>}
+        {dropped > 0 && <p className="ai-plan-mute">{t("{{count}} links or cards left out: they did not hold up against the notes.", { count: dropped })}</p>}
         <h4>{t("Reading order")}</h4>
         <ul>{item("order", t("Reading order"), <>
           <ol>{plan.order.notes.map(({ note, quote }) => <li key={note}>{nameOf(note)}{quote && <q dir="auto">{quote}</q>}</li>)}</ol>
@@ -181,7 +194,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
           {programs.length > 1 ? <button type="button" title={t("Press to change")} onClick={() => setProgramId(programs[(programs.indexOf(program) + 1) % programs.length].id)}>{program.label}</button> : <b>{program.label}</b>}
           <br />{t("your own signed-in program, with its tools off")}
         </> : ready && t("Claude Code, Codex or Gemini CLI is needed, and none is installed on this computer.")}</dd>
-        <dt>{t("Uses")}</dt><dd>{ready && program && <>{t("{{count}} requests", { count: requests })}. </>}{t("Your plan's allowance. Never a paid key.")}</dd>
+        <dt>{t("Uses of the plan")}</dt><dd>{ready && program && <>{t("{{count}} requests", { count: requests })}. </>}{t("Your plan's allowance. Never a paid key.")}</dd>
         <dt>{t("Stays here")}</dt><dd>{t("Ink, pictures, comments, scraps and every other note")}</dd>
       </dl>}
       {ready?.neverOnline && <p role="status">{t("This folder never goes online, so its notes cannot be sent. You can plan without AI.")}</p>}

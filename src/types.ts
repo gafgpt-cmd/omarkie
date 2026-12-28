@@ -334,7 +334,8 @@ declare global {
 
 export type StudyPlanNote = { note: string; characters: number; requests: number; hash: string; missing?: false } | { note: string; missing: true };
 export interface StudyPlanPicks { notes: StudyPlanNote[]; neverOnline: boolean; programs: { id: string; label: string }[] }
-export interface StudyPlanResult { plan: StudyPlan; unread: string[] }
+/** dropped: links and cards the program offered that did not hold up against the notes. */
+export interface StudyPlanResult { plan: StudyPlan; unread: string[]; dropped: number }
 export type StudyPlanProgress = { id: string; done: number; count: number } & (
   | { stage: "note"; note: string; state: "reading"; part: number; parts: number }
   | { stage: "note"; note: string; state: "read" | "unread" }

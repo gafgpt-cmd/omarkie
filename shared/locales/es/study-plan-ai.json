@@ -51,7 +51,7 @@
   "Press to change": "Pulsa para cambiar",
   "your own signed-in program, with its tools off": "tu propio programa con sesión iniciada, con las herramientas desactivadas",
   "Claude Code, Codex or Gemini CLI is needed, and none is installed on this computer.": "Hace falta Claude Code, Codex o Gemini CLI, y este ordenador no tiene ninguno instalado.",
-  "Uses": "Gasta",
+  "Uses of the plan": "Gasta",
   "Your plan's allowance. Never a paid key.": "El uso incluido en tu plan. Nunca una clave de pago.",
   "Stays here": "Se queda aquí",
   "Ink, pictures, comments, scraps and every other note": "La tinta, las imágenes, los comentarios, los recortes y todas las demás notas",
@@ -73,5 +73,16 @@
   "Send {{count}} notes": "Enviar {{count}} notas",
   "Send {{count}} notes_one": "Enviar {{count}} nota",
   "Send {{count}} notes_many": "Enviar {{count}} notas",
-  "Send {{count}} notes_other": "Enviar {{count}} notas"
+  "Send {{count}} notes_other": "Enviar {{count}} notas",
+  "AI study plan": "Plan de estudio con IA",
+  "Close AI study plan": "Cerrar el plan de estudio con IA",
+  "Pick notes and get a reading order, links and cards to accept or reject": "Elige notas y recibe un orden de lectura, enlaces y tarjetas que aceptar o rechazar",
+  "“{{quote}}” is no longer in {{note}}. Reject it, or plan again.": "«{{quote}}» ya no está en {{note}}. Recházalo o vuelve a planificar.",
+  "{{note}} no longer exists. Reject what comes from it, or plan again.": "{{note}} ya no existe. Rechaza lo que viene de ella o vuelve a planificar.",
+  "The board could not be changed. Nothing was accepted.": "No se pudo cambiar el tablero. No se aceptó nada.",
+  "{{note}} has edits that could not be saved. Save it, then plan again.": "{{note}} tiene cambios que no se pudieron guardar. Guárdala y vuelve a planificar.",
+  "{{count}} links or cards left out: they did not hold up against the notes.": "{{count}} enlaces o tarjetas descartados: no se sostienen con el texto de las notas.",
+  "{{count}} links or cards left out: they did not hold up against the notes._one": "{{count}} enlace o tarjeta descartado: no se sostiene con el texto de las notas.",
+  "{{count}} links or cards left out: they did not hold up against the notes._many": "{{count}} enlaces o tarjetas descartados: no se sostienen con el texto de las notas.",
+  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} enlaces o tarjetas descartados: no se sostienen con el texto de las notas."
 }

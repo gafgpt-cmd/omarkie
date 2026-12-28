@@ -26,7 +26,7 @@ export interface FoldStudyCard { magnet: string; source: string; front: string; 
 /** An exam question with the author words it was asked from: a miss keeps them for ⚡. */
 export type EstudioExamItem = ExamItem & { evidence: readonly Evidence[] };
 
-export function foldStudyCard(kind: "estudio" | "recall", elementId: string, anchor: EstudioAnchor, front: string, back: string): FoldStudyCard | null {
+export function foldStudyCard(kind: "estudio" | "recall" | "plan", elementId: string, anchor: EstudioAnchor, front: string, back: string): FoldStudyCard | null {
   const id = elementIdPattern.exec(elementId)?.[1];
   if (!id) return null;
   const source = `${prefix}${id}:${sourceHash(anchor)}`;

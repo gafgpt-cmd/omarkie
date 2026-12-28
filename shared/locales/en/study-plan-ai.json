@@ -51,7 +51,7 @@
   "Press to change": "Press to change",
   "your own signed-in program, with its tools off": "your own signed-in program, with its tools off",
   "Claude Code, Codex or Gemini CLI is needed, and none is installed on this computer.": "Claude Code, Codex or Gemini CLI is needed, and none is installed on this computer.",
-  "Uses": "Uses",
+  "Uses of the plan": "Uses",
   "Your plan's allowance. Never a paid key.": "Your plan's allowance. Never a paid key.",
   "Stays here": "Stays here",
   "Ink, pictures, comments, scraps and every other note": "Ink, pictures, comments, scraps and every other note",
@@ -69,5 +69,15 @@
   "{{count}} requests_other": "{{count}} requests",
   "Send {{count}} notes": "Send {{count}} notes",
   "Send {{count}} notes_one": "Send {{count}} note",
-  "Send {{count}} notes_other": "Send {{count}} notes"
+  "Send {{count}} notes_other": "Send {{count}} notes",
+  "AI study plan": "AI study plan",
+  "Close AI study plan": "Close AI study plan",
+  "Pick notes and get a reading order, links and cards to accept or reject": "Pick notes and get a reading order, links and cards to accept or reject",
+  "“{{quote}}” is no longer in {{note}}. Reject it, or plan again.": "“{{quote}}” is no longer in {{note}}. Reject it, or plan again.",
+  "{{note}} no longer exists. Reject what comes from it, or plan again.": "{{note}} no longer exists. Reject what comes from it, or plan again.",
+  "The board could not be changed. Nothing was accepted.": "The board could not be changed. Nothing was accepted.",
+  "{{note}} has edits that could not be saved. Save it, then plan again.": "{{note}} has edits that could not be saved. Save it, then plan again.",
+  "{{count}} links or cards left out: they did not hold up against the notes.": "{{count}} links or cards left out: they did not hold up against the notes.",
+  "{{count}} links or cards left out: they did not hold up against the notes._one": "{{count}} link or card left out: it did not hold up against the notes.",
+  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} links or cards left out: they did not hold up against the notes."
 }

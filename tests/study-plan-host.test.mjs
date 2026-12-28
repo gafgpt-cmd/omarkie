@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { writeGlassSettings } from "../electron/glass-state.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 import { StudyPlanHost, planEnvironment, planInvocation } from "../electron/study-plan-host.mjs";
+import { installStandIns } from "./study-plan-stand-in.mjs";
 
 // Intent for every test here: the approved AI study plan. Only the picked text leaves, on Send, to the reader's own signed-in
 // program with its tools off and no key; every stop says what happened and loses nothing.
@@ -19,57 +20,21 @@ const fasting = await readFile(new URL("./fixtures/fold/14-prompt-injection/inpu
 const metformin = await readFile(new URL("./fixtures/fold/07-metformina-erc/input.md", import.meta.url), "utf8");
 const chapter = await readFile(new URL("./fixtures/fold/12-physiology-chapter-10k/input.md", import.meta.url), "utf8");
 
-// Stands in for the three programs: it writes down everything it was given, then answers as the real one does.
-// The sign-in and failure words are the ones claude 2.1.358, codex 0.180.0 and gemini 0.74.1 print.
-const standIn = (bin, name) => `#!${process.execPath}
-const fs = require("node:fs"), path = require("node:path");
-const bin = ${JSON.stringify(bin)}, name = ${JSON.stringify(name)}, args = process.argv.slice(2);
-const mode = fs.readFileSync(path.join(bin, "mode"), "utf8");
-const files = fs.readdirSync(".", { recursive: true });
-const log = stdin => fs.appendFileSync(path.join(bin, "log.jsonl"), JSON.stringify({ name, args, stdin, env: process.env, files }) + "\\n");
-const stop = (code, out, err) => { process.stdout.write(out || ""); process.stderr.write(err || ""); process.exitCode = code; };
-if (args[1] === "status") {
-  log("");
-  if (mode === "signed-out") name === "claude" ? stop(1, '{"loggedIn": false, "authMethod": "none"}') : stop(1, "", "Not logged in");
-  else if (mode === "key") name === "claude" ? stop(0, '{"loggedIn": true, "authMethod": "api_key"}') : stop(0, "", "Logged in using an API key - sk-***");
-  else name === "claude" ? stop(0, '{"loggedIn": true, "authMethod": "claude.ai"}') : stop(0, "", "Logged in using ChatGPT\\n");
-} else {
-  const stdin = fs.readFileSync(0, "utf8");
-  log(stdin);
-  const sent = fs.readFileSync(path.join(bin, "log.jsonl"), "utf8").trim().split("\\n").map(JSON.parse).filter(call => call.stdin).length;
-  const text = stdin.split("The text:\\n\\n").at(-1);
-  if (mode === "signed-out") stop(41, "", "Manual authorization is required");
-  else if (mode === "offline") stop(1, "API Error: Connection refused (ECONNREFUSED)");
-  else if (mode === "limit") stop(1, "You've hit your usage limit");
-  else if (mode === "hang" || (mode === "hang-second" && sent === 2)) setInterval(() => {}, 1000);
-  else if (mode === "chat") stop(0, "I would rather talk about the weather.");
-  else if (/^Note 1: /.test(text)) stop(0, JSON.stringify({ order: [{ note: 2, quote: "2.1" }, { note: 1, quote: "1.1" }], links: [{ from: "2.1", to: "1.1", why: "Both open a guide" }] }));
-  else {
-    const near = text.split("\\n").find(line => /^[A-Z].*\\w \\w+ \\w/.test(line)).split(" ").slice(0, 5).join(" ");
-    stop(0, "\`\`\`json\\n" + JSON.stringify({ quotes: [near, "words the note never says"], cards: [{ near, question: "What comes first?", answer: "The opening line." }, { near: "words the note never says", question: "Q?", answer: "A" }] }) + "\\n\`\`\`");
-  }
-}
-`;
-
 const marked = `---\npatient: PRIVATE-property\n---\n${beta}\n<!-- PRIVATE-comment -->\n\n![PRIVATE-picture](scan.png)\n`;
 async function setup({ mode = "ok", ids = ["claude", "codex", "gemini"], notes = { "course/beta.md": marked, "course/fasting.md": fasting, "course/other.md": `${metformin}\nPRIVATE-other-note\n` }, ...options } = {}) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-study-plan-")));
   roots.push(root);
-  const vault = path.join(root, "vault"), bin = path.join(root, "bin"), appData = path.join(root, "app"), log = path.join(bin, "log.jsonl");
-  await mkdir(bin);
+  const vault = path.join(root, "vault"), bin = path.join(root, "bin"), appData = path.join(root, "app");
   for (const [name, text] of Object.entries(notes)) {
     await mkdir(path.dirname(path.join(vault, name)), { recursive: true });
     await writeFile(path.join(vault, name), text);
   }
-  for (const id of ids) { await writeFile(path.join(bin, id), standIn(bin, id)); await chmod(path.join(bin, id), 0o755); }
-  const setMode = text => writeFile(path.join(bin, "mode"), text);
+  const { setMode, calls } = await installStandIns(bin, ids);
   await setMode(mode);
-  await writeFile(log, "");
   const glass = await new GlassService({ root: vault, appData }).open(), events = [];
   const env = { PATH: bin, HOME: root, ANTHROPIC_API_KEY: "KEY-a", OPENAI_API_KEY: "KEY-b", GEMINI_API_KEY: "KEY-c", GOOGLE_API_KEY: "KEY-d",
     ANTHROPIC_AUTH_TOKEN: "KEY-e", CODEX_API_KEY: "KEY-f", ANTHROPIC_BASE_URL: "https://KEY-g.example", AZURE_OPENAI_API_KEY: "KEY-h", MISTRAL_API_KEY: "KEY-i" };
   const host = new StudyPlanHost({ glass: () => glass, appData, env, platform: "linux", send: event => { events.push(event); options.onEvent?.(event, host); }, ...options });
-  const calls = async () => (await readFile(log, "utf8")).split("\n").filter(Boolean).map(line => JSON.parse(line));
   const picks = ["course/beta.md", "course/fasting.md"];
   const request = async (program = "claude", names = picks) => {
     const counted = await host.get({ vault: glass.root, notes: names });

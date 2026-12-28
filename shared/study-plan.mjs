@@ -118,6 +118,12 @@ const sourceOf = markdown => ({ lines: String(markdown).replace(/\r\n?/g, "\n").
   blocks: new Map(parseBlocks(markdown).blocks.map(block => [block.line, block])) });
 const holds = (line, quote) => line.includes(quote) || plain(line).includes(quote);
 
+/** The line of a note that holds a quote word for word now, the nearest one to where it was read. Null when none does. */
+export function quotedLine(markdown, quote, anchor) {
+  const was = anchor.landmarks[0]?.line ?? 1, lines = String(markdown).replace(/\r\n?/g, "\n").split("\n");
+  return lines.flatMap((line, at) => holds(line, quote) ? [at + 1] : []).sort((a, b) => Math.abs(a - was) - Math.abs(b - was))[0] ?? null;
+}
+
 /** The quotes and cards of one reply that hold word for word in the text that was sent and in the note itself. */
 export function readNoteReply(markdown, sent, reply) {
   const value = replyObject(reply), source = sourceOf(markdown);
@@ -141,7 +147,7 @@ export function readNoteReply(markdown, sent, reply) {
     const [piece] = agentStudyPieces(sent, [{ ...card, kind: "card" }]).pieces;
     if (piece) cards.push({ quote: card.near.trim(), fields: pinned(source, piece.fields) });
   }
-  return { quotes, cards, dropped: Math.max(0, listed.length - quotes.length) + offered.length - cards.length };
+  return { quotes, cards, dropped: offered.length - cards.length };
 }
 
 /** Titles and quotes only, a fair share from each note, within one request. Returns the ids that were sent. */
@@ -176,7 +182,8 @@ export function readLinkReply(notes, ids, reply) {
   }
   const ordered = order.length > 0;
   notes.forEach((note, at) => { if (!placed.has(at)) order.push({ note: note.note }); });
-  for (const link of Array.isArray(value?.links) ? value.links : []) {
+  const offered = Array.isArray(value?.links) ? value.links : [];
+  for (const link of offered) {
     const from = ids.get(String(link?.from)), to = ids.get(String(link?.to));
     const why = typeof link?.why === "string" ? squeeze(link.why) : "";
     if (!from || !to || from.at === to.at || !why || why.length > 300 || !plainAnswer(why) || links.length >= 12) continue;
@@ -186,7 +193,7 @@ export function readLinkReply(notes, ids, reply) {
     const end = ({ at, quote, anchor }) => ({ note: notes[at].note, quote, anchor });
     links.push({ from: end(from), to: end(to), why });
   }
-  return { order, links, ordered, readable: value !== null };
+  return { order, links, dropped: offered.length - links.length, ordered, readable: value !== null };
 }
 
 const cardItems = notes => notes.flatMap(note => note.cards.map(card => ({ note: note.note, ...card })));

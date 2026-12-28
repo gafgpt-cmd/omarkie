@@ -128,7 +128,7 @@ export class StudyPlanHost {
   async local(request) {
     const glass = this.#vault(request?.vault), notes = [];
     for (const name of this.#picked(request)) notes.push(await this.#read(glass, name));
-    return { plan: localPlan(notes, { labels: { placeholder: "[…]" } }), unread: [] };
+    return { plan: localPlan(notes, { labels: { placeholder: "[…]" } }), unread: [], dropped: 0 };
   }
 
   cancel() {
@@ -189,11 +189,12 @@ export class StudyPlanHost {
 
       const progress = event => this.send({ id: request.id, ...event });
       const unread = [];
+      let dropped = 0;
       for (const [at, note] of notes.entries()) {
         for (const [part, text] of note.parts.entries()) {
           progress({ stage: "note", note: note.note, state: "reading", part: part + 1, parts: note.parts.length, done: at, count: notes.length });
           const read = readNoteReply(note.markdown, note.sent, await ask(NOTE_INSTRUCTIONS, text));
-          if (read) { note.quotes.push(...read.quotes); note.cards.push(...read.cards); }
+          if (read) { note.quotes.push(...read.quotes); note.cards.push(...read.cards); dropped += read.dropped; }
           else if (!unread.includes(note.note)) unread.push(note.note);
         }
         progress({ stage: "note", note: note.note, state: unread.includes(note.note) ? "unread" : "read", done: at + 1, count: notes.length });
@@ -203,7 +204,7 @@ export class StudyPlanHost {
         throw fail(t("{{program}} answered, but not with a plan Omarkie can read. Nothing was saved, and your picks are kept.", { program: program.label }), "PLAN_UNREADABLE");
       }
 
-      let linked = { order: notes.map(({ note }) => ({ note })), links: [] };
+      let linked = { order: notes.map(({ note }) => ({ note })), links: [], dropped: 0 };
       if (notes.filter(note => note.quotes.length).length > 1) {
         progress({ stage: "links", done: notes.length, count: notes.length });
         const { text, ids } = linkRequest(notes);
@@ -211,7 +212,7 @@ export class StudyPlanHost {
       }
       if (controller.signal.aborted) throw cancelled();
       this.answers.byText.clear();
-      return { plan: buildPlan(notes, linked), unread };
+      return { plan: buildPlan(notes, linked), unread, dropped: dropped + linked.dropped };
     } finally {
       this.running = null;
       if (folder) await rm(folder, { recursive: true, force: true }).catch(() => { /* an empty temporary folder the system clears later */ });

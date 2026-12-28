@@ -465,6 +465,15 @@ export default function App() {
   const [compare, setCompare] = useState<"disk" | "copy" | null>(null);
   const activePath = active?.path;
   // Conflict copies exist only where the folder scan saw them; hosts without conflict tools skip the banners.
+  // The study plan reads notes from disk, so open edits of a picked note go there first.
+  const savePicked = useCallback(async (notes: string[]) => {
+    const { documents, folder, save } = embedSession.current;
+    for (const record of documents) {
+      const note = vaultRelative(folder, record.path);
+      if (!note || !notes.includes(note) || record.content === record.savedContent) continue;
+      if (!await save(false, record.id)) throw new Error(t("{{note}} has edits that could not be saved. Save it, then plan again.", { note }));
+    }
+  }, []);
   const folderNotes = useMemo(() => session.files.filter(entry => entry.isDirectory !== "true" && /\.(md|markdown|mdown)$/i.test(entry.name)).map(entry => entry.relative.replaceAll("\\", "/")), [session.files]);
   const conflictCopies = useMemo(() => activePath && host.resolveConflict ? copiesOf(activePath, session.files) : [], [activePath, session.files]);
   // Versions set aside by the conflict the user just settled are still listed in Compare, but raise no banner.
@@ -2248,6 +2257,7 @@ export default function App() {
         }} openNote={(file, line, focus) => void openCanvasNote(file, line, focus)}
         note={readNote ?? undefined} openNoteBoard={readNote ? () => openCanvas(undefined, false, { note: readNote }) : undefined}
         read={readingSupported && active ? () => menuCommand("explode") : undefined}
+        studyPlan={host.studyPlanGet && window.desktop?.glass ? { files: session.files, saveNotes: savePicked, openStudyPlan: () => void openCockpit() } : undefined}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
       <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} removeTheme={removeTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog} saveSession={() => host.persist({ documents: session.documents, activeId: session.activeId })} agentSlot={readingSupported ? agentSlot.set : undefined}
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}

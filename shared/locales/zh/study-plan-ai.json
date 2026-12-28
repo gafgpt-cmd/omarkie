@@ -51,7 +51,7 @@
   "Press to change": "点击更换",
   "your own signed-in program, with its tools off": "你自己已登录的程序，工具已关闭",
   "Claude Code, Codex or Gemini CLI is needed, and none is installed on this computer.": "需要 Claude Code、Codex 或 Gemini CLI，但此电脑均未安装。",
-  "Uses": "消耗",
+  "Uses of the plan": "消耗",
   "Your plan's allowance. Never a paid key.": "你套餐内的额度，绝不使用付费密钥。",
   "Stays here": "保留在本机",
   "Ink, pictures, comments, scraps and every other note": "手写、图片、评论、剪贴内容和其他所有笔记",
@@ -65,5 +65,14 @@
   "{{count}} requests": "{{count}} 次请求",
   "{{count}} requests_other": "{{count}} 次请求",
   "Send {{count}} notes": "发送 {{count}} 篇笔记",
-  "Send {{count}} notes_other": "发送 {{count}} 篇笔记"
+  "Send {{count}} notes_other": "发送 {{count}} 篇笔记",
+  "AI study plan": "AI 学习计划",
+  "Close AI study plan": "关闭 AI 学习计划",
+  "Pick notes and get a reading order, links and cards to accept or reject": "选择笔记，得到阅读顺序、链接和卡片，由你接受或拒绝",
+  "“{{quote}}” is no longer in {{note}}. Reject it, or plan again.": "“{{quote}}”已不在 {{note}} 中。请拒绝它，或重新计划。",
+  "{{note}} no longer exists. Reject what comes from it, or plan again.": "{{note}} 已不存在。请拒绝来自它的内容，或重新计划。",
+  "The board could not be changed. Nothing was accepted.": "无法更改画板。没有接受任何内容。",
+  "{{note}} has edits that could not be saved. Save it, then plan again.": "{{note}} 有无法保存的修改。请先保存，再重新计划。",
+  "{{count}} links or cards left out: they did not hold up against the notes.": "已略去 {{count}} 个链接或卡片：与笔记原文不符。",
+  "{{count}} links or cards left out: they did not hold up against the notes._other": "已略去 {{count}} 个链接或卡片：与笔记原文不符。"
 }

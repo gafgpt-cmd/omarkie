@@ -51,7 +51,7 @@
   "Press to change": "Apasă pentru a schimba",
   "your own signed-in program, with its tools off": "propriul tău program conectat, cu instrumentele dezactivate",
   "Claude Code, Codex or Gemini CLI is needed, and none is installed on this computer.": "Este nevoie de Claude Code, Codex sau Gemini CLI, iar pe acest calculator nu este instalat niciunul.",
-  "Uses": "Consumă",
+  "Uses of the plan": "Consumă",
   "Your plan's allowance. Never a paid key.": "Utilizarea inclusă în abonamentul tău. Niciodată o cheie cu plată.",
   "Stays here": "Rămâne aici",
   "Ink, pictures, comments, scraps and every other note": "Cerneala, imaginile, comentariile, decupajele și toate celelalte notițe",
@@ -73,5 +73,16 @@
   "Send {{count}} notes": "Trimite {{count}} de notițe",
   "Send {{count}} notes_one": "Trimite {{count}} notiță",
   "Send {{count}} notes_few": "Trimite {{count}} notițe",
-  "Send {{count}} notes_other": "Trimite {{count}} de notițe"
+  "Send {{count}} notes_other": "Trimite {{count}} de notițe",
+  "AI study plan": "Plan de studiu cu IA",
+  "Close AI study plan": "Închide planul de studiu cu IA",
+  "Pick notes and get a reading order, links and cards to accept or reject": "Alege note și primește o ordine de citire, legături și cartonașe de acceptat sau respins",
+  "“{{quote}}” is no longer in {{note}}. Reject it, or plan again.": "„{{quote}}” nu mai este în {{note}}. Respinge sau planifică din nou.",
+  "{{note}} no longer exists. Reject what comes from it, or plan again.": "{{note}} nu mai există. Respinge ce provine din ea sau planifică din nou.",
+  "The board could not be changed. Nothing was accepted.": "Tabla nu a putut fi modificată. Nu s-a acceptat nimic.",
+  "{{note}} has edits that could not be saved. Save it, then plan again.": "{{note}} are modificări care nu au putut fi salvate. Salveaz-o, apoi planifică din nou.",
+  "{{count}} links or cards left out: they did not hold up against the notes.": "{{count}} legături sau cartonașe omise: nu se susțin din textul notelor.",
+  "{{count}} links or cards left out: they did not hold up against the notes._one": "{{count}} legătură sau cartonaș omis: nu se susține din textul notelor.",
+  "{{count}} links or cards left out: they did not hold up against the notes._few": "{{count}} legături sau cartonașe omise: nu se susțin din textul notelor.",
+  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} de legături sau cartonașe omise: nu se susțin din textul notelor."
 }
