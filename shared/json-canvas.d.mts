@@ -72,5 +72,5 @@ export function commitCanvas(history: CanvasHistory, next: JsonCanvas, limit?: n
 export function undoCanvas(history: CanvasHistory): CanvasHistory;
 export function redoCanvas(history: CanvasHistory): CanvasHistory;
 export function markdownHeadings(markdown: string): { lines: string[]; headings: { level: number; text: string; line: number }[] };
-export function locateSubpath(markdown: string, subpath?: string): { lines: string[]; start: number; end: number; marker?: RegExp } | null;
+export function locateSubpath(markdown: string, subpath?: string): { lines: string[]; start: number; end: number } | null;
 export function canvasSubpath(markdown: string, subpath?: string): string | null;

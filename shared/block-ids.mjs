@@ -42,12 +42,12 @@ export function blockIds(source) {
   return found.map(({ id, block, line }) => ({ id, line, block: block && { start: block.map[0], end: block.map[1], quotes: block.outer }, lines }));
 }
 
-// `matches` counts the blocks with this id: only 1 may be shown or opened. `line` counts from 1.
+// `matches` counts the blocks with this id: only 1 may be shown or opened. `line` and `end`, its first and last lines, count from 1.
 export function pickBlock(ids, fragment) {
   const id = key(String(fragment).trim().slice(1)), hits = ids.filter(item => item.id === id);
   if (hits.length !== 1 || !hits[0].block) return { matches: hits.length > 1 ? hits.length : 0 };
   const { block, line, lines } = hits[0];
-  return { matches: 1, line: block.start + 1, markdown: blockText(lines, block, line) };
+  return { matches: 1, line: block.start + 1, end: block.end, markdown: blockText(lines, block, line) };
 }
 export const findBlock = (source, fragment) => pickBlock(blockIds(source), fragment);
 

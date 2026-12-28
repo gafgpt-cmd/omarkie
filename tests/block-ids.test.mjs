@@ -1,10 +1,11 @@
 // Intent: `![[Note#^id]]` shows the one paragraph that carries the id, `[[Note#^id]]` opens the note at it, and a missing
-// or repeated id gives a notice, never a guess.
+// or repeated id gives a notice, never a guess. A canvas card with the subpath `#^id` follows the same rule.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { findBlock } from "../shared/block-ids.mjs";
 import { bundlePlan, referenceIndex } from "../shared/references.mjs";
 import { createEmbedSource } from "../shared/embeds.mjs";
+import { canvasSubpath, locateSubpath } from "../shared/json-canvas.mjs";
 
 const show = (source, id = "^dose") => { const { line, markdown } = findBlock(source, id); return [line, markdown]; };
 
@@ -32,7 +33,7 @@ const shapes = [
   ["- Item ^dose\n- Next", [0, "- Item"]], ["- One\n- Two\n\n^dose", [0, "- One\n- Two"]], ["> Quote ^dose", [0, "> Quote"]],
   ["```\nfenced ^dose\n```", null], ["$$\nx ^dose\n$$", null], ["Not at ^dose the end.", null], ["Escaped \\^dose", null], ["Upper ^DOSE", [0, "Upper"]],
 ];
-test("in every note of up to three of these blocks, only a single id is shown, embedded or opened", async () => {
+test("in every note of up to three of these blocks, only a single id is shown, embedded, opened or put on a canvas card", async () => {
   let cases = 0;
   const check = async picked => {
     // A rule between blocks keeps a list or quote from joining the next one.
@@ -48,6 +49,7 @@ test("in every note of up to three of these blocks, only a single id is shown, e
     assert.equal(shown.state, state, context);
     assert.equal(link.state, state === "ok" ? "resolved" : state, context);
     assert.deepEqual([shown.line, shown.markdown, link.line], state === "ok" ? [...hits[0], hits[0][0]] : [undefined, undefined, undefined], context);
+    assert.deepEqual([canvasSubpath(source, "#^dose"), locateSubpath(source, "#^dose")?.start], state === "ok" ? [hits[0][1], hits[0][0] - 1] : [null, undefined], context);
     if (state === "ambiguous-block") assert.equal(shown.matches, hits.length, context);
     cases += 1;
   };

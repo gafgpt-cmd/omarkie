@@ -28,6 +28,8 @@ import {
   type BoardRelation, type StringDirection,
 } from "../../shared/board-powers.mjs";
 import { glassLayerNames } from "../../shared/glass-layers.mjs";
+import { findBlock } from "../../shared/block-ids.mjs";
+import { blockNotice } from "../editor/blockNotice";
 import { host } from "../host";
 import { fromPromise } from "xstate";
 import { busyTaskMachine } from "../machines/busy-task";
@@ -316,6 +318,11 @@ function sourceMoved(source: ClipSource, note?: NoteState) {
   return quoteLine(note.text, source) === null;
 }
 
+// Why a card's subpath shows or opens nothing.
+function subpathNotice(file: string, text: string, subpath: string) {
+  return subpath.startsWith("#^") ? blockNotice(subpath.slice(2), file.split("/").pop()!, findBlock(text, subpath.slice(1)).matches) : t("Heading not found in note");
+}
+
 const FileCard = memo(function FileCard({ id, data, selected }: NodeProps<Card>) {
   const cards = useCards();
   const node = data.node as CanvasNode & { file: string; subpath?: string };
@@ -336,7 +343,7 @@ const FileCard = memo(function FileCard({ id, data, selected }: NodeProps<Card>)
       : !note || note.loading ? <p className="canvas-card-state"><Loader2 size={13} className="board-spin" /> {t("Loading note…")}</p>
       : note.missing ? <div className="canvas-card-state canvas-card-warning" role="status">{t("Note not found")}<Relink id={id} /></div>
       : note.error ? <p className="canvas-card-state canvas-card-warning">{t(note.error)}</p>
-      : section === null ? <p className="canvas-card-state canvas-card-warning" role="status">{t("Heading not found in note")}</p>
+      : section === null ? <p className="canvas-card-state canvas-card-warning" role="status">{subpathNotice(node.file, note.text!, node.subpath!)}</p>
       : <Markdown text={section ?? ""} note={node.file} />}
     <Handles />
   </div>;
@@ -1198,7 +1205,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, problem = 
     openFile: (file, subpath) => {
       const text = notes[file]?.text;
       const found = text === undefined ? null : locateSubpath(text, subpath);
-      if (subpath && !found) { setNotice(t("Heading not found in note")); return; }
+      if (subpath && !found) { setNotice(text === undefined ? t("Heading not found in note") : subpathNotice(file, text, subpath)); return; }
       leaveFor(() => openNote(file, (found?.start ?? 0) + 1));
     },
     openStudySource: file => leaveFor(() => openNote(file, 1)),

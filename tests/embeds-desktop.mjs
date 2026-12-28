@@ -17,8 +17,11 @@ const topic = "# Señales\n\nVisible text\n\n# Other\n\nhidden\n";
 const notes = { "home.md": "# Home\n\n![[Topic#Señales]]\n\nAfter\n", "other.md": "# Second consumer\n\n![[b/Topic#Señales]]\n", "b/Topic.md": topic, "loose.md": "# Loose\n\n![[Nowhere]]\n" };
 const pages = Array.from({ length: 30 }, (_, index) => `Sleep diary, night ${index + 1}.`).join("\n\n");
 notes["Plan.md"] = `# Study plan\n\n![[Sleep#^cycles]]\n\n![[Sleep#^naps]]\n\n![[Sleep#^stages]]\n\n[[Sleep#^cycles|cycle length]] and [[Sleep#^naps|naps]] and [[Sleep#^stages|stages]]\n\n[last step](#%5Elast) and [lost step](#%5Elost)\n\n${pages}\n\nThe last step. ^last\n`;
-notes["Sleep.md"] = `# Sleep\n\nLight sleep. ^stages\n\nDeep sleep. ^stages\n\n${pages}\n\nOne cycle lasts **ninety minutes**. ^cycles\n\n${pages}\n`;
+notes["Sleep.md"] = `# Sleep\n\nLight sleep. ^stages\n\nDeep sleep. ^stages\n\n${pages}\n\nOne cycle lasts **ninety minutes**. ^cycles\n\n${pages}\n\n## Señal nocturna\n\n${pages}\n`;
+notes["Guide.md"] = "# Guide\n\n[night signal](Sleep.md#Se%C3%B1al%20nocturna), [cycle length](Sleep.md#%5Ecycles) and [stages](Sleep.md#%5Estages)\n";
 for (const [relative, content] of Object.entries(notes)) await writeFile(path.join(vault, relative), content);
+const cards = ["cycles", "naps", "stages"].map((id, index) => ({ id, type: "file", x: index * 340, y: 0, width: 300, height: 200, file: "Sleep.md", subpath: `#^${id}` }));
+await writeFile(path.join(vault, "Night.canvas"), JSON.stringify({ nodes: cards, edges: [] }));
 const documents = Object.entries(notes).map(([relative, content]) => record(relative, content));
 await writeFile(path.join(profile, "session.json"), JSON.stringify({ version: 1, folder: vault, activeId: "home.md", documents }));
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: profile, OMARKIE_LANGUAGE: "en" });
@@ -121,6 +124,21 @@ try {
   await expect(page.getByText("Paragraph ^lost not found in Plan.md.")).toBeVisible();
   await rich.locator("a", { hasText: "last step" }).click({ modifiers: ["ControlOrMeta"] });
   await expect(rich.getByText("The last step.")).toBeInViewport();
+  // Asked for: a canvas card with `#^id` follows the same rule, in what it shows and in what its Open note button opens.
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Canvas…", exact: true }).click();
+  await page.getByRole("dialog", { name: "All boards", exact: true }).getByRole("button", { name: /^Night/ }).click();
+  const board = page.getByRole("dialog", { name: "Night.canvas", exact: true }), card = id => board.locator(`.react-flow__node[data-id="${id}"]`);
+  await expect(card("cycles").locator(".canvas-markdown")).toHaveText("One cycle lasts ninety minutes.");
+  for (const [id, notice] of [["naps", "Paragraph ^naps not found in Sleep.md."], ["stages", "2 paragraphs in Sleep.md share ^stages. Give each its own id."]]) {
+    await expect(card(id).getByRole("status")).toHaveText(notice);
+    await card(id).getByRole("button", { name: "Open note", exact: true }).click();
+    await expect(board.locator(".canvas-notice")).toHaveText(notice);
+  }
+  await card("cycles").getByRole("button", { name: "Open note", exact: true }).click();
+  await expect(board).toBeHidden();
+  await atCycle();
+  await open("Plan.md");
   for (const format of ["html", "pdf"]) {
     const file = path.join(root, `plan.${format}`);
     await application.evaluate(({ dialog, BrowserWindow }, { file, format }) => {
@@ -136,5 +154,29 @@ try {
     assert.doesNotMatch(text, /Light sleep|Deep sleep|\^cycles\s*</, format);
   }
   assert.deepEqual(errors, []);
-  console.log("PASS: section embeds update from drafts in two notes, open their source by click and Ctrl/Cmd+Enter, freeze into HTML export, and reach Word as text or stop it; paragraph ids embed, open and export one paragraph, or say why not");
+  console.log("PASS: section embeds update from drafts in two notes, open their source by click and Ctrl/Cmd+Enter, freeze into HTML export, and reach Word as text or stop it; paragraph ids embed, open and export one paragraph, or say why not, on a canvas card too");
 } finally { await closeElectron(application); }
+
+// Asked for: a Markdown link the desktop app follows itself lands at its place in the other note, not at the top. It does so
+// with no folder open and from a note outside the open folder. Only the second lasts: a note alone soon gets its own folder opened.
+const alone = path.join(root, "alone");
+await mkdir(alone);
+await writeFile(path.join(alone, "session.json"), JSON.stringify({ version: 1, folder: path.join(vault, "b"), activeId: "Guide.md", documents: documents.filter(item => item.id === "Guide.md") }));
+const single = await electron.launch({ args: [process.cwd(), ...headlessArguments], env: { ...env, OMARKIE_DATA_DIR: alone } });
+try {
+  const page = await single.firstWindow();
+  const rich = page.locator(".document-editor:not([hidden]) .rich-document"), title = rich.getByRole("heading", { level: 1 }).first();
+  const follow = async link => {
+    await single.evaluate(({ BrowserWindow }, document) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "opened", document }), documents.find(item => item.id === "Guide.md"));
+    await expect(title).toHaveText("Guide");
+    await rich.locator("a", { hasText: link }).click({ modifiers: ["ControlOrMeta"] });
+    await expect(title).toHaveText("Sleep");
+  };
+  await follow("night signal");
+  await expect(rich.getByRole("heading", { name: "Señal nocturna", exact: true })).toBeInViewport();
+  await follow("cycle length");
+  await expect(rich.locator("p", { hasText: "One cycle lasts" })).toBeInViewport();
+  await follow("stages");
+  await expect(page.getByText("2 paragraphs in Sleep.md share ^stages. Give each its own id.")).toBeVisible();
+  console.log("PASS: from a note outside the open folder, a Markdown link lands at its heading or paragraph, and a repeated id says so");
+} finally { await closeElectron(single); }
