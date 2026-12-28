@@ -148,6 +148,17 @@ test("a renamed note keeps its board and every card keeps pointing to it, withou
   assert.deepEqual(await cardsOf(path.join(root, "Maps", "Nerves.canvas")), ["Taken.md", "Maps/Nerves files/ink.svg"]);
 });
 
+test("a part taken off a board follows its note's new name, so Bring back returns it", async () => {
+  // Bug: the list of taken-off cards kept the old name, and the next fill no longer knew them as parts of the note.
+  const { root } = await vault(), key = "x-omarkie-taken-off";
+  await writeFile(path.join(root, "Plexus.canvas"), JSON.stringify({ nodes: [], edges: [], [key]: [{ edges: [],
+    node: { id: "off", type: "text", text: "Synthetic.", x: 0, y: 0, width: 240, height: 100, "x-omarkie-explode-id": "t:1a2b3c:10:0", "x-omarkie-clip": { file: "Plexus.md", quote: "Synthetic.", line: 3 } } }] }));
+  await rename(path.join(root, "Plexus.md"), path.join(root, "Boards", "Nerves.md"));
+  await followRename(root, path.join(root, "Plexus.md"), path.join(root, "Boards", "Nerves.md"));
+  const [entry] = JSON.parse(await readFile(path.join(root, "Boards", "Nerves.canvas"), "utf8"))[key];
+  assert.equal(entry.node["x-omarkie-clip"].file, "Boards/Nerves.md");
+});
+
 test("renaming a note without a board leaves a folder of the same name alone", async () => {
   const { root } = await vault();
   await mkdir(path.join(root, "Plexus files"));

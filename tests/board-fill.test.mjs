@@ -4,18 +4,22 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { layoutExplode } from "../src/components/explode/explode-model.ts";
 import { explodeToCanvas } from "../src/components/explode/explode-canvas.ts";
+import { elementCard, sendCard } from "../shared/board-links.mjs";
 import { bringBack, takeOff } from "../shared/board-off.mjs";
 import { canvasEdges, canvasLimits, canvasNodes, emptyCanvas, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 
 const NOTE = "ward.md", PARTS = 3, STEPS = 2;
 const texts = ["## Fluids", "Give furosemide in the morning.", "Weigh the patient every day."];
+const MARK = "Check potassium";
 const inserted = "Ask about the inhaler.";
 const byPlace = parts => new Map(parts.map((part, index) => [2 * index + 1, part]));
 const layoutOf = parts => layoutExplode(parts.map((part, index) => ({ line: 2 * index + 1, kind: part.source.startsWith("#") ? "heading" : "text", source: part.source })),
-  parts.flatMap((part, index) => part.mark ? [{ id: "sticky-1", line: 2 * index + 1, kind: "note", text: "Check potassium" }] : []), "kind");
+  parts.flatMap((part, index) => part.mark ? [{ id: "sticky-1", line: 2 * index + 1, kind: "note", text: MARK }] : []), "kind");
 const box = ({ x, y, width, height }) => ({ x, y, width, height });
 const cross = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const change = (board, id, patch) => ({ ...board, nodes: canvasNodes(board).map(node => node.id === id ? { ...node, ...patch } : node) });
+
+const sentMark = line => elementCard({ file: NOTE, id: "sticky-1", kind: "sticky", text: MARK, line }, "Sticky");
 
 function notes() {
   const all = [];
@@ -80,6 +84,7 @@ function fill(state, trail, first = false) {
   }
   const mark = focusMap["a:sticky-1"];
   assert.equal(mark !== undefined, !off.has("mark"), say("the mark has a card unless it is off"));
+  assert.equal(canvasNodes(canvas).filter(node => node.text?.startsWith(MARK)).length, off.has("mark") ? 0 : 1, say("the mark has one card, unless it is off"));
   if (mark) cards.set("mark", mark);
   return { parts, board: saved, off, cards, gone: state.gone };
 }
@@ -90,13 +95,22 @@ test("every fill of a note's board: filling twice equals once, no card moves or 
     if (trail.length === STEPS) return;
     for (const [name, act] of actions(state)) { cases += 1; const next = [...trail, name]; walk(fill({ gone: state.gone, ...act() }, next), next); }
   };
-  for (const parts of notes()) for (const mine of [false, true]) {
+  for (const parts of notes()) for (const start of ["empty", "a card made by hand", "the mark already sent"]) {
     // A card made by hand sits exactly where the first new card would go.
     const spot = canvasNodes(explodeToCanvas(layoutOf(parts), NOTE).canvas)[0];
-    const board = mine ? { ...emptyCanvas(), nodes: [{ id: "mine", type: "text", text: "Mine", ...box(spot) }] } : emptyCanvas();
+    const board = start === "a card made by hand" ? { ...emptyCanvas(), nodes: [{ id: "mine", type: "text", text: "Mine", ...box(spot) }] }
+      : start === "the mark already sent" ? sendCard(emptyCanvas(), sentMark(2 * parts.length - 1)).canvas : emptyCanvas();
     walk(fill({ parts, board, off: new Set(), gone: [] }, [], true), []);
   }
   assert.ok(cases > 30_000, `only ${cases} cases ran`);
+});
+
+test("sent ink is only the words beside it, so its drawing still comes to the board", () => {
+  // From the feature's request that the board holds the note's ink: a sent stroke's card holds no drawing.
+  const layout = layoutExplode([{ line: 1, kind: "text", source: texts[1] }], [{ id: "ink-1", line: 1, kind: "ink", text: "", strokes: [{ id: "ink-1", points: [[0, 0], [40, 12]] }] }], "kind");
+  const { canvas } = sendCard(emptyCanvas(), elementCard({ file: NOTE, id: "ink-1", kind: "ink", text: "Ink beside: Fluids", line: 1 }, "Ink"));
+  const filled = explodeToCanvas(layout, NOTE, canvas, new Map([["a:ink-1", { file: "ward files/ink.svg", width: 80, height: 40 }]])).canvas;
+  assert.equal(canvasNodes(filled).filter(node => node.file === "ward files/ink.svg").length, 1);
 });
 
 test("words that left the note and come back take their own card again, not a second one", () => {

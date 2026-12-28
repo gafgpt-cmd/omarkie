@@ -11,6 +11,7 @@ import { canvasEdges, canvasNodes, parseCanvas } from "../shared/json-canvas.mjs
 import { studyMemory } from "../shared/study-sections.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 import { launch, learning, rich } from "./fold-desktop.mjs";
+import { menuCommand } from "./menu-command.mjs";
 import { viewWord } from "./shell-views.mjs";
 
 const DEFINITION = "Acute decompensated heart failure is a rapid return of congestion that needs treatment in hospital.";
@@ -37,6 +38,7 @@ const boards = async () => (await readdir(path.dirname(folder), { recursive: tru
 const untouched = async when => assert.equal(await readFile(noteFile, "utf8"), ward, `the note's bytes after ${when}`);
 const shell = page.locator(".canvas-shell"), read = page.locator('.explode-view[data-ready="true"]:not([data-unseen])');
 const board$ = viewWord(page, "board"), focusPage = () => page.locator(".document-editor:not([hidden]) .rich-scroller:not([hidden])").click({ position: { x: 5, y: 5 } });
+const source = page.locator(".document-editor:not([hidden]) .source-surface:not([hidden])");
 const place = ({ x, y, width, height, text }) => ({ x, y, width, height, text });
 const over = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -169,6 +171,48 @@ try {
   await filled("the Note board row again");
   await shut();
   assert.equal(await readFile(boardFile, "utf8"), settled, "opening a filled board writes nothing");
+
+  // In source view the page and its ink are not drawn: the board still fills with all of it, and the page shows behind it.
+  await rm(boardFile);
+  await menuCommand(page, t("源码模式"));
+  await expect(source).toBeVisible();
+  await ways["the Note board row"]();
+  await filled("the Note board row in source view");
+  await shut();
+  await expect(rich(page)).toBeVisible();
+  // A weak spot changes the view of its own note only, not of the note it is opened from.
+  await open("start.md");
+  await menuCommand(page, t("源码模式"));
+  await expect(source).toBeVisible();
+  await rm(boardFile);
+  await ways["a weak spot"]();
+  await filled("a weak spot from another note");
+  await shut();
+  await open("start.md");
+  await expect(source).toBeVisible();
+  await menuCommand(page, t("源码模式"));
+  await open("ward.md");
+  await untouched("filling from source view");
+
+  // Marks that cannot be read end the wait: the board opens as saved and says so, and no other board says it.
+  await writeFile(path.join(folder, "Plan.canvas"), JSON.stringify({ nodes: [mine], edges: [] }), "utf8");
+  const saved = await readFile(boardFile, "utf8");
+  await app.evaluate(({ ipcMain }) => {
+    const channel = "document:glass", original = globalThis.glassHandler = ipcMain._invokeHandlers.get(channel);
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, request) => request.action === "list" ? { ok: false, error: "unreadable" } : original(event, request));
+  });
+  await ways.Arrange();
+  await expect(shell).toBeVisible({ timeout: 25_000 });
+  await expect(page.locator("[data-board-unfilled]")).toHaveText(t("This board opened as it was saved. The note could not be read in time to fill it."));
+  await shell.locator(".board-all").click();
+  await page.locator(".canvas-picker li button", { hasText: "Plan" }).click();
+  await expect(shell.locator(".board-title-row strong")).toHaveText("Plan");
+  await expect(page.locator("[data-board-unfilled]"), "another board says nothing about this note").toHaveCount(0);
+  await shut();
+  await expect(read, "Read closes with the wait").toHaveCount(0);
+  assert.equal(await readFile(boardFile, "utf8"), saved);
+  await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler("document:glass"); ipcMain.handle("document:glass", globalThis.glassHandler); });
 
   // Off, back with one Undo, off again; it stays off when its paragraph is edited and the board reopened.
   const card = partCard(canvasNodes(await board()), DEFINITION)[0];
