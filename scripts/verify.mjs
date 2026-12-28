@@ -10,9 +10,10 @@
 // `--targeted-only` is the short local check before a push: the unit test files and nearest suites covering the diff, never
 // the full plan (CI shards widen: unmapped means everything).
 // `--summary` with `--soft-visual` reports visual-only shard failures without failing.
-// `OMARKIE_VERIFY_PERF=report`: a step over its time limit with every test passed warns instead of failing, on local runs
-// and pull request CI only (timeLimitsWarn); main and the nightly run fail on it.
-// A functional failure is never rerun (only a PERF-only overrun is, once, under CI where it would fail): an intermittent
+// `OMARKIE_VERIFY_PERF=report`: a step over its time limit with every test passed is reported (`overruns` in `--json`)
+// instead of failing. ci.yml sets it for every event: on main and in the nightly run `checks` (scripts/ci-checks.mjs)
+// blocks when the step was over it in the main run before too, which one shard cannot know.
+// A functional failure is never rerun (only a PERF-only overrun is, once, under CI where it can block): an intermittent
 // step is quarantined (scripts/flake-quarantine.mjs), never skipped, retried on a functional failure or given more time.
 // `--durations DIR` reads shard JSONs from downloaded CI runs under DIR and sets every measured suite manifest's
 // seconds to the slowest run of the command there, so perf budgets follow what CI measures now.
@@ -242,7 +243,7 @@ async function runSteps(list, results, { take, ...options }) {
   return true;
 }
 
-async function runStep(command, position, results, { budgets, reportPerf, env, prefix = "", log, shard }) {
+async function runStep(command, position, results, { budgets, env, prefix = "", log, shard }) {
   const say = (write, line) => { write(`${line.startsWith("\n") ? "\n" : ""}${prefix}${line.replace(/^\n/, "")}`); log?.write(`${line}\n`); };
   say(console.log, `\n=== verify ${position}: ${command}`);
   let started = performance.now();
@@ -250,8 +251,8 @@ async function runStep(command, position, results, { budgets, reportPerf, env, p
   let elapsedSeconds = (performance.now() - started) / 1000;
   const budget = budgets[command];
   // Retry once under CI when every functional assertion passed and only a noisy-host jitter spike tripped the perf budget;
-  // where the overrun only warns, a second run of a slow step buys nothing.
-  if (result.code === 0 && budget !== undefined && elapsedSeconds > budget && process.env.CI === "true" && !reportPerf) {
+  // where the overrun only ever warns, a second run of a slow step buys nothing.
+  if (result.code === 0 && budget !== undefined && elapsedSeconds > budget && process.env.CI === "true" && !timeLimitsWarn()) {
     say(console.warn, `=== verify PERF retry (${elapsedSeconds.toFixed(3)} s > ${budget.toFixed(3)} s): ${command}`);
     started = performance.now();
     result = await run(command, { env, prefix, log });
@@ -266,7 +267,7 @@ async function runStep(command, position, results, { budgets, reportPerf, env, p
       notes: [`PERF: ${elapsedSeconds.toFixed(3)} s exceeds ${budget.toFixed(3)} s`],
       ...(shard && { shard }),
     };
-    if (reportPerf) results.overruns.push(overrun);
+    if (process.env.OMARKIE_VERIFY_PERF === "report") results.overruns.push(overrun);
     else results.failed.push(overrun);
   }
 }
@@ -359,7 +360,6 @@ async function verify() {
     return;
   }
   const results = { failed: [], seconds: {}, overruns: [] };
-  const reportPerf = timeLimitsWarn();
   const count = shard ? 1 : Math.min(parallelCount(), list.length);
   // CI and `--shard` runs sit inside the caller's flock(1) on the same file: taking it again would wait on themselves.
   const local = !shard && process.env.CI !== "true";
@@ -370,8 +370,8 @@ async function verify() {
   // An empty selection takes no lock: it must not wait behind other runs to say so.
   const release = list.length ? await granted(() => lock.checkout(root), results) : undefined;
   if (release) {
-    if (parallel) await runParallel(list, count, results, { scripts, secondsByStep, lock, budgets, reportPerf });
-    else await runSteps(list, results, { take: lock.exclusive, budgets, reportPerf });
+    if (parallel) await runParallel(list, count, results, { scripts, secondsByStep, lock, budgets });
+    else await runSteps(list, results, { take: lock.exclusive, budgets });
     await release();
   }
   const { failed, seconds, overruns } = results;
@@ -382,7 +382,7 @@ async function verify() {
       performance: { ratio: 1.25, budgets, unmeasured: list.filter(command => budgets[command] === undefined) },
     }, null, 2) + "\n", "utf8");
   }
-  const elsewhere = process.env.CI === "true" ? "CI on main fails on it: record the new time in scripts/verify-durations" : "CI measures its own time";
+  const elsewhere = process.env.CI === "true" ? "If it stays this slow, record the new time in scripts/verify-durations: main fails on the second overrun in a row" : "CI measures its own time";
   for (const { command, notes } of overruns) console.warn(`=== verify PERF reported, not failing: ${command}: ${notes[0]}; every test in it passed. ${elsewhere}`);
   if (!failed.length) {
     console.log(`\nVERIFY PASS: ${label}${list.length}/${list.length} steps`);
@@ -401,7 +401,7 @@ function summarize(dir) {
   const { count, shards, ok } = summarizeShards(shardResults(dir), { softVisual: options["soft-visual"] });
   if (!count) console.error(`VERIFY FAIL: no shard results in ${dir}`);
   for (const shard of shards) {
-    for (const { command, notes } of shard.overruns ?? []) console.warn(`${shard.label}: ${command} passed over its time limit, not blocking: ${notes[0]}`);
+    for (const { command, notes } of shard.overruns ?? []) console.warn(`${shard.label}: ${command} passed every test over its time limit: ${notes[0]}`);
     if (shard.state === "missing") console.error(`${shard.label}: no result (setup failed, cancelled or timed out)`);
     else if (shard.state === "duplicate") console.error(`${shard.label}: ${shard.copies} results for one attempt`);
     else if (shard.state === "pass") console.log(`${shard.label}: pass, ${shard.steps} steps`);

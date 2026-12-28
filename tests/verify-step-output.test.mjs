@@ -110,13 +110,28 @@ test("a local gate with OMARKIE_VERIFY_PERF=report reports a perf overrun withou
   assert.match(run.stderr, /verify PERF reported/);
 });
 
-test("CI enforces the perf budget even when OMARKIE_VERIFY_PERF=report is set", t => {
-  for (const GITHUB_EVENT_NAME of ["", "push", "schedule"]) {
-    const { run, result } = verifyStep(t, `(${advance})(2300); process.stdout.write('completed');`, 0.000001, { CI: "true", GITHUB_EVENT_NAME, OMARKIE_VERIFY_PERF: "report" });
-    assert.equal(run.status, 1, GITHUB_EVENT_NAME);
-    assert.equal(result.failed[0].kind, "performance");
-    assert.deepEqual(result.overruns, []);
+// The user's request: one slow machine no longer turns main or the nightly run red. The shard measures twice and reports;
+// `checks` blocks when the step was over its limit in the main run before too (tests/ci-checks.test.mjs).
+test("a main or nightly run gives a step over its time limit a second try, then reports it for checks to judge", t => {
+  for (const GITHUB_EVENT_NAME of ["push", "schedule", "workflow_dispatch"]) {
+    const { run, root, result } = verifyStep(t, `
+      import { appendFileSync } from "node:fs";
+      appendFileSync("runs.log", "x");
+      (${advance})(2300);
+    `, 0.000001, { CI: "true", GITHUB_EVENT_NAME, OMARKIE_VERIFY_PERF: "report" });
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(result.failed, []);
+    const [command] = Object.keys(result.seconds);
+    assert.deepEqual(result.overruns.map(({ kind, budgetSeconds, elapsedSeconds }) => [kind, budgetSeconds, elapsedSeconds]), [["performance", 0.000001 + 2, result.seconds[command]]], GITHUB_EVENT_NAME);
+    assert.equal(readFileSync(path.join(root, "runs.log"), "utf8"), "xx", `${GITHUB_EVENT_NAME}: measured twice`);
   }
+});
+
+test("CI fails on a step over its time limit when the workflow does not ask for a report", t => {
+  const { run, result } = verifyStep(t, `(${advance})(2300);`, 0.000001, { CI: "true", GITHUB_EVENT_NAME: "push" });
+  assert.equal(run.status, 1);
+  assert.deepEqual(result.failed.map(({ kind }) => kind), ["performance"]);
+  assert.deepEqual(result.overruns, []);
 });
 
 // The user's request: on a pull request a step over its recorded time only warns when every test in it passed.
@@ -135,15 +150,17 @@ test("a pull request's CI run warns about a perf overrun with every test passed,
   assert.equal(readFileSync(path.join(root, "runs.log"), "utf8"), "x");
 });
 
-test("a pull request's CI run still fails on a failing test, over its time or not", t => {
-  const { run, result } = verifyStep(t, `
-    (${advance})(2300);
-    process.stderr.write("FAIL: real failure\\n");
-    process.exitCode = 1;
-  `, 0.000001, pullRequest);
-  assert.equal(run.status, 1);
-  assert.deepEqual(result.failed.map(({ kind, notes }) => [kind, notes]), [[undefined, ["FAIL: real failure"]]]);
-  assert.deepEqual(result.overruns, []);
+test("a CI run still fails on a failing test, over its time or not, on a pull request and on main", t => {
+  for (const GITHUB_EVENT_NAME of ["pull_request", "push", "schedule"]) {
+    const { run, result } = verifyStep(t, `
+      (${advance})(2300);
+      process.stderr.write("FAIL: real failure\\n");
+      process.exitCode = 1;
+    `, 0.000001, { ...pullRequest, GITHUB_EVENT_NAME });
+    assert.equal(run.status, 1, GITHUB_EVENT_NAME);
+    assert.deepEqual(result.failed.map(({ kind, notes }) => [kind, notes]), [[undefined, ["FAIL: real failure"]]]);
+    assert.deepEqual(result.overruns, []);
+  }
 });
 
 test("CI retries a PERF-only spike once and passes when the retry is within budget", t => {

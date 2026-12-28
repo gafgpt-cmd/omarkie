@@ -34,7 +34,7 @@ npm run test:locales
 ## CI
 
 - The full `npm run verify` runs on CI, not locally. Do not run it as a local gate; use the check above.
-- A step over its recorded time warns on a pull request when every test in it passed. It fails on `main`: record the new time in `scripts/verify-durations/`.
+- A step over its recorded time warns on a pull request when every test in it passed. `main` fails on the second overrun in a row: record the new time in `scripts/verify-durations/`.
 - Pull requests and pushes to `main` run the Linux checks in `.github/workflows/ci.yml`.
 
 After a push, wait for the result and read the failures:
