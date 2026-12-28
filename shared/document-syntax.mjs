@@ -1,5 +1,6 @@
 import { wikiSyntax, headingText, headingSlug } from "./wiki-syntax.mjs";
 import { inlineDestination } from "./link-destination.mjs";
+import { extractSourceMap, parseCitationTag, resolveSourceCitation } from "./source-citations.mjs";
 // Reading the inline text of a paragraph can take time in the square of its length. Up to this length both parsers stay
 // under a tenth of a second whatever it holds; headings, which the outline reads even in a hostile note, get less.
 export const guardBlockSize = 8_000;
@@ -111,6 +112,21 @@ export function configureDocumentSyntax(md) {
     token.content = body; token.meta = { id: match[1] }; token.map = [startLine, end]; token.block = true;
     state.line = end; return true;
   }, { alt: ["paragraph", "reference"] });
+  md.inline.ruler.before("link", "source_citation", (state, silent) => {
+    const sources = state.env.sourceCitations;
+    if (!sources || state.src.charCodeAt(state.pos) !== 0x5b /* [ */) return false;
+    const tag = parseCitationTag(state.src.slice(state.pos, state.posMax));
+    const resolved = resolveSourceCitation(tag, sources);
+    if (!tag || !resolved) return false;
+    if (!silent) {
+      const token = state.push("source_citation", "a", 0);
+      token.markup = tag.raw;
+      token.content = resolved.label;
+      token.meta = resolved;
+    }
+    state.pos += tag.raw.length;
+    return true;
+  });
   md.inline.ruler.before("link", "footnote_ref", (state, silent) => {
     const match = /^\[\^([^\]\s]+)\]/.exec(state.src.slice(state.pos)), definitions = state.env.footnoteDefinitions;
     if (!match || !definitions?.[match[1]]) return false;
@@ -130,13 +146,20 @@ export function configureDocumentSyntax(md) {
   }, { alt: ["paragraph"] });
   md.core.ruler.before("inline", "document_definitions", state => {
     const env = state.env, definitions = env.fragment ? { ...env.footnoteDefinitions } : {};
+    let sourceCitations = env.fragment ? env.sourceCitations : undefined;
     for (const token of state.tokens) {
       if (token.type === "inline") token.meta = { ...token.meta, source: token.content };
+      if (token.type === "frontmatter" && !env.fragment) {
+        const extracted = extractSourceMap(`---\n${token.content}\n---\n`);
+        if (Object.keys(extracted).length) sourceCitations = extracted;
+      }
       if (token.type === "footnote_definition") {
         const id = String(token.meta?.id); definitions[id] = { id, text: token.content, line: (token.map?.[0] || 0) + 1 + (env.lineOffset || 0) };
       }
     }
     state.env.footnoteDefinitions = definitions;
+    if (sourceCitations) state.env.sourceCitations = sourceCitations;
+    else if (!env.fragment) delete state.env.sourceCitations;
     if (!env.fragment) state.env.footnoteNumbers = {};
   });
   // env.cautious: the text may be hostile, so inline text that would hold the window stays one plain run and

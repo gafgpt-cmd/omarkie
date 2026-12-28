@@ -79,6 +79,8 @@ mark,.rich-document mark,.print-document mark{background:var(--selected);color:v
 .markdown-alert-title{font-weight:600;color:var(--alert-colour)}.markdown-alert-title::before{content:"ⓘ";margin-right:.45em}
 .markdown-alert>p:first-child{font-weight:normal}
 .markdown-alert-title::before{content:none}.markdown-alert-title .alert-icon{display:inline-block;width:1em;height:1em;vertical-align:-.12em;margin-right:.45em}
+.source-citation-chip{display:inline-block;padding:0 5px;margin:0 1px;border-radius:4px;font-size:.82em;font-weight:600;text-decoration:none;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 10%,var(--paper));color:var(--accent);vertical-align:baseline}
+.source-citation-chip:hover{background:color-mix(in srgb,var(--accent) 22%,var(--paper));text-decoration:none}
 .rich-document{max-width:var(--editor-columns,80ch)!important;line-height:var(--editor-line-height,1.6)!important}
 .source-surface .cm-content{max-width:calc(var(--editor-columns,80ch) + 60px)!important}
 .source-surface .cm-scroller,.source-surface .cm-content{line-height:var(--editor-line-height,1.6)!important}
