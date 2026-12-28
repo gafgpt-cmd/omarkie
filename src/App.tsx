@@ -23,6 +23,7 @@ import { refreshDiagrams, renderDiagrams } from "./editor/diagrams";
 import { speech } from "./speech";
 import { renderMath } from "./editor/math";
 import { blockFragment, findBlock } from "../shared/block-ids.mjs";
+import { parseMediaLink } from "../shared/media-link.mjs";
 import { blockNotice } from "./editor/blockNotice";
 import { configureEmbeds, embeddedMarkdown, freezeEmbeds, openVaultNote, renderEmbeds, unresolvedEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines, settleImages } from "./editor/print";
@@ -38,6 +39,7 @@ import { InsertDialog } from "./components/InsertDialog";
 import type { InsertKind } from "./components/InsertDialog";
 import { QuickOpen } from "./components/QuickOpen";
 const HistoryPanel = lazy(() => import("./components/HistoryPanel").then(module => ({ default: module.HistoryPanel })));
+const MediaPanel = lazy(() => import("./components/MediaPanel"));
 import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
 import { useSidebarGrip } from "./components/right-panel";
 import { Dialog, trapTab } from "./components/Dialog";
@@ -222,6 +224,7 @@ export default function App() {
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
+  const [mediaView, setMediaView] = useState<{ docId: string; url: string; name: string; kind: "video" | "audio"; startSeconds: number; seq: number } | null>(null);
   // The line `^id` names in this text; with none or several, says so and gives 0.
   function blockLine(content: string, fragment: string, note: string) {
     const block = findBlock(content, fragment);
@@ -240,6 +243,18 @@ export default function App() {
       }
       const heading = extractHeadings(record.content).find(heading => heading.id === id);
       if (heading) editors.current.get(record.id)?.jump(heading.line);
+      return;
+    }
+    const media = parseMediaLink(url);
+    if (media && host.native) {
+      setMediaView(prev => ({
+        docId: record.id,
+        url: media.path,
+        name: media.path.split("/").pop() ?? media.path,
+        kind: media.kind,
+        startSeconds: media.startSeconds,
+        seq: (prev?.seq ?? 0) + 1,
+      }));
       return;
     }
     if (session.folder || /^omarkie-(wiki|tag):/.test(url)) setTools({ tab: "references", id: record.id, request: url });
@@ -1035,13 +1050,13 @@ export default function App() {
     if (pageOnly) { leavePageOnly(); if (historyOpen) return; }
     if (historyOpen) { setHistoryOpen(false); editor()?.focus(); return; }
     if (sideTile === "board" && !await showCanvas(null)) return;
-    setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null);
+    setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null); setMediaView(null);
     setHistoryOpen(true);
   }
   async function openCockpit() {
     if (!session.folder) return;
     if (sideTile === "board" && !await showCanvas(null)) return;
-    setSideTile(null); setPayload(null); setTutor(null);
+    setSideTile(null); setPayload(null); setTutor(null); setMediaView(null);
     setCockpitVault(session.folder);
   }
   // Closing the plan hands focus to its opener in the commit that removes it. A frame-delayed hand-off could land
@@ -2041,7 +2056,12 @@ export default function App() {
           </>
         )}
       </main>
-      {historyOpen ? <Suspense fallback={null}><HistoryPanel close={toggleHistory} /></Suspense>
+      {mediaView ? <Suspense fallback={null}><MediaPanel
+        key={`${mediaView.docId}:${mediaView.url}`}
+        docId={mediaView.docId} url={mediaView.url} name={mediaView.name} kind={mediaView.kind}
+        startSeconds={mediaView.startSeconds} requestSeq={mediaView.seq}
+        close={() => { setMediaView(null); editor()?.focus(); }} /></Suspense>
+        : historyOpen ? <Suspense fallback={null}><HistoryPanel close={toggleHistory} /></Suspense>
         : cockpitOpen && cockpitVault ? <Suspense fallback={null}><StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={closeCockpit} openSource={async target => { await openCockpitSource(target); }} openBoard={host.canvas ? openWeakSpot : undefined} go={cockpitGo} /></Suspense>
         : sideTile && !activePayload && !tutorOpen ? <SideTile kind={sideTile} documents={session.documents} activeId={session.activeId}
