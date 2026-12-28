@@ -82,7 +82,7 @@ Same method and rubric as 01–08, with these differences:
 
 - Every pair was read by both readers. The second got A and B swapped.
 - New notes: 12 synthetic notes (5 ES, 7 EN) with a reference sheet each: 7 short clinical, 1 pharmacology, 2 not medical (a service contract, a safety procedure), 2 long chapters. The writers of 21–26 did not see how Estudio works. "Hand-made" for all of these is a reference sheet written by a Claude agent.
-- The prompt was changed after 15–20 were read, so those are spent. 21–26 were written after the last change to the prompt and the checks, and nothing was changed after reading them. They are the result that counts.
+- The prompt was changed after 15–20 were read, so those are spent. 21–26 were written after the last change to the prompt and are the result that counts. After the reading three causes were fixed in the code, not in the prompt (listed below). The scores are from before those fixes and were not taken again.
 - The new notes are not fixtures. They have been read, so another round needs others.
 - In the first replies for 21–26, 14 of 22 writers built their JSON with a script although told not to, and some checked their own quotes. No reply was edited and no other input was opened. 17 of the 22 needed the one retry; after it all passed.
 
@@ -104,21 +104,25 @@ Against the version before this change, on the same new notes, in a separate rea
 | 25 | 4 / 4.5 | 3 / 3 | the gentamicin intervals |
 | **Mean** | **3.9 / 4.1** | **2.7 / 3.0** | words on the five sheets: 3,852 after, 5,091 before |
 
-- Better on four of five with both readers. On 21 it ties with one and is half a point lower with the other: the new sheet leaves the 4-24 h window of the nomogram blank, the old one printed it.
+- Better on four of five with both readers. On 21 it ties with one and is half a point lower with the other: the new sheet left the 4-24 h window of the nomogram blank, the old one printed it. The sheet built again from the same replies shows it now; nobody has rated that sheet.
 - 3.9 and 4.1 are not the target met. The same five sheets got 3.2 and 3.3 beside a hand-made sheet: a score depends on its neighbour, so compare inside a table, not across.
 - **Target (≥4 with both readers on new notes): not met.** The gain over the old version carries over to new notes; the level reached on 09–14 does not.
-- Invented facts, 21–26: no invented dose, drug or number, and no term the note does not have. The readers did quote claims the note does not make: 23 lists magnesium 1.5 among the risks for demyelination; 25 a card adds MRSA to the pneumonia case; 26 "No prophylactic antibiotics" without its perioperative exception, "Main loss now" without "after 24 hours", and a pulse oximeter ban wider than the note's; 24 a card has the Attendant miss the checks the Attendant makes. So zero is not met either.
+- Invented facts, 21–26: no invented dose, drug or number, and no term the note does not have. The readers did quote claims the note does not make: 23 lists magnesium 1.5 among the risks for demyelination; 25 a card adds MRSA to the pneumonia case; 26 "No prophylactic antibiotics" without its perioperative exception, "Main loss now" without "after 24 hours", and a pulse oximeter ban wider than the note's; 24 a card has the Attendant miss the checks the Attendant makes. So zero is not met either, and these remain: each one quotes true words of the note, so the check passes it. Asking that every abbreviation stand in the item's own passage was tried on the recorded sheets of 09–26: it would refuse 8 of 659 items, 7 of them right.
 - 13, the tenancy note, keeps its 30 days' notice, its 3-year cap and every other deadline.
 
-What holds the new notes back. In every blank listed here the reply had the right number and the check did not recognise it:
+What held the new notes back. In every blank listed here the reply had the right number and the check did not recognise it:
 
-| Cause | Where |
-| --- | --- |
-| "—?" in place of a right number: "entre las 4 y las 24 h" against "4-24 h"; a quote cut after an escaped "\\>"; "intravenously over 15 minutes" against "IV over 15 min"; "1,000 volts or more" against "≥ 1,000 volts"; a number in a table title | 21, 22, 26 |
-| The retry brings a row back under a new label, and both stay | 21, 26 |
-| A ban from one part of a long note is not joined to its exception from another | 26 |
-| Facts repeated in cards; short sections far apart; a table column left empty | 21, 22, 24, 26 |
-| Whole topics left out, named only by chapter and count | 20, 26 |
+| Cause | Where | Now |
+| --- | --- | --- |
+| "—?" in place of a right number: "entre las 4 y las 24 h" against "4-24 h" | 21 | fixed |
+| "—?" in place of a right number: a quote cut after an escaped "\\>"; "intravenously over 15 minutes" against "IV over 15 min"; "1,000 volts or more" against "≥ 1,000 volts"; a number in a table title | 22, 26 | open |
+| The retry brings a row back under a new label, and both stay | 21, 26 | fixed |
+| A ban from one part of a long note is not joined to its exception from another | 26 | open |
+| Facts repeated in cards; short sections far apart; a table column left empty | 21, 22, 24, 26 | open |
+| Whole topics left out, named only by chapter and count | 20, 26 | open |
+
+- The third fix is not in the table, since no recorded reply met it: a short Catalan line such as "Una barca espera a la cambra. Resclosa del canal" was read as Spanish and asked for again.
+- The recorded replies of 09–26 were checked again with the fixes. Sixteen of the eighteen sheets are the same. 21 shows the window and one plasma row in place of two. 26 loses a second "Low voltage" row, and the room goes to an item the model had ranked higher, toxic shock syndrome, in place of the start of enteral feeding.
 
 Length alone does not explain it: the sheets of 09–11 and 13–14 are 1.6 to 2 times as long as their notes and score 4 to 4.5.
 
