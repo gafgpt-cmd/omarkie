@@ -5,3 +5,5 @@
 .board-plan > header button{display:inline-flex;padding:5px;border:0;border-radius:6px;background:none;color:var(--ink);cursor:pointer}
 .board-plan > header button:is(:hover,:focus-visible){background:var(--selected);color:var(--accent)}
 .board-plan .ai-plan-body{scrollbar-width:thin}
+/* The outline and the ledger open on this side too: beside the panel each takes the other one. */
+.canvas-shell:has(.board-plan:not([hidden])) > :is(.canvas-ledger,.canvas-outline){right:auto;left:16px;z-index:9}

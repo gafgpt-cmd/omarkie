@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 import type { JsonCanvas } from "../../shared/json-canvas.mjs";
 import type { PlanItem } from "../../shared/study-plan.mjs";
@@ -99,12 +99,31 @@ export function BoardStudyPlan({ vault, folder, tools, history, board, commit, s
     if (changed) publish();
   }, [history, inTurn, publish, review, say]);
 
+  // The board's tools wrap to more rows in a narrow window or a longer language: the panel stands between them, and keeps at
+  // least half the height.
+  const aside = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const panel = aside.current, area = panel?.parentElement;
+    const tools = area && [".canvas-toolbar", ".canvas-powers"].map(selector => area.querySelector(selector));
+    if (!panel || !tools) return;
+    const place = () => {
+      const around = area.getBoundingClientRect(), [top, bottom] = tools.map(tool => tool?.getBoundingClientRect());
+      const room = (size: number) => `${Math.min(around.height / 4, size) + 8}px`;
+      if (top) panel.style.top = room(top.bottom - around.top);
+      if (bottom) panel.style.bottom = room(around.bottom - bottom.top);
+    };
+    const watch = new ResizeObserver(place);
+    for (const element of [area, ...tools]) if (element) watch.observe(element);
+    place();
+    return () => watch.disconnect();
+  }, [open, hidden]);
+
   // The board's own keys stay out of the panel, except Undo and Redo.
   const keys = (event: KeyboardEvent) => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
     else if (event.key !== "Tab" && !((event.ctrlKey || event.metaKey) && /^[zy]$/i.test(event.key))) event.stopPropagation();
   };
-  return open && <aside className="board-plan" aria-label={t("AI study plan")} hidden={hidden} onKeyDown={keys}>
+  return open && <aside ref={aside} className="board-plan" aria-label={t("AI study plan")} hidden={hidden} onKeyDown={keys}>
     <header><h2>{t("AI study plan")}</h2><button type="button" aria-label={t("Close AI study plan")} onClick={close}><X size={14} aria-hidden="true" /></button></header>
     <Suspense fallback={null}><StudyPlanPanel vault={vault} initialFolder={folder} files={tools.files} saveNotes={tools.saveNotes} accept={accept} accepted={accepted} openStudyPlan={() => leaveFor(tools.openStudyPlan)} /></Suspense>
   </aside>;

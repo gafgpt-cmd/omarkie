@@ -47,7 +47,7 @@ for (const program of ["claude", "codex", "gemini"]) test(`${program} receives t
   const { host, texts, calls, request, events, glass } = await setup();
   const ready = await request(program);
   assert.deepEqual(await calls(), [], "counting the notes starts no program");
-  const { plan, unread } = await host.run(ready);
+  const { plan, unread, dropped } = await host.run(ready);
 
   const all = JSON.stringify(await calls());
   assert.doesNotMatch(all, /PRIVATE/, "no property, comment, picture or other note");
@@ -59,6 +59,7 @@ for (const program of ["claude", "codex", "gemini"]) test(`${program} receives t
   assert.ok(sent[2].stdin.includes("Beta-Blockers: Class Guide") && !sent[2].stdin.includes("cyclic AMP"), "titles and quotes only");
 
   assert.deepEqual(unread, []);
+  assert.equal(dropped, 2, "each note's answer holds one card about words the note never says");
   assert.deepEqual(plan.order.notes.map(item => item.note), ["course/fasting.md", "course/beta.md"]);
   assert.equal(plan.links.length, 1);
   assert.deepEqual(plan.cards.map(card => [card.note, card.quote]), [["course/beta.md", "Beta-blockers competitively antagonise beta-adrenergic receptors,"], ["course/fasting.md", "Preoperative fasting reduces gastric volume"]]);

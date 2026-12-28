@@ -63,7 +63,8 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
   useEffect(() => () => { if (run.current) void host.studyPlanCancel?.(); }, []);
   // The pressed button leaves with its choice: the next one takes its place, so the keyboard and Undo go on from here.
   useEffect(() => {
-    if (step.at !== "review" || saving || document.activeElement && document.activeElement !== document.body) return;
+    // The board takes a lost focus too, so it may already hold it.
+    if (step.at !== "review" || saving || document.activeElement && !document.activeElement.contains(root.current)) return;
     root.current?.querySelector<HTMLElement>(".ai-plan-choice button, footer button")?.focus();
   }, [accepted, rejected, saving, step.at]);
   useEffect(() => { root.current?.querySelector<HTMLElement>("[data-plan-step]")?.focus({ preventScroll: true }); }, [step.at]);
