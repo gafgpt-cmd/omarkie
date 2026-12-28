@@ -249,6 +249,7 @@
   "Embedded base not found.": "Embedded base not found.",
   "Embedded from {{note}}": "Embedded from {{note}}",
   "Embedded note not found.": "Embedded note not found.",
+  "Not exported. Embeds without text: {{list}}": "Not exported. Embeds without text: {{list}}",
   "Embedded text is too long to show here.": "Embedded text is too long to show here.",
   "Embeds nested too deep; stopped here.": "Embeds nested too deep; stopped here.",
   "Emoji 建议": "Emoji Suggestions",

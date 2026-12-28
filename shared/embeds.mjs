@@ -134,7 +134,8 @@ export function createEmbedSource({ read }) {
     // `from` is the note whose text holds the embed: `{ relative, content }`; relative is empty outside a vault. Nested embeds
     // pass `base`, the note on screen: shown sections have their links rebased to it, so paths resolve from there.
     // `chain` holds `note#heading` keys already on screen above this embed; `budget.bytes` sums every section shown.
-    async section(from, raw, chain = [], budget = { bytes: 0 }) {
+    // `prepare(markdown, content)` may rewrite the section before its links are rebased; `first` is the note line it starts on.
+    async section(from, raw, chain = [], budget = { bytes: 0 }, prepare = markdown => markdown) {
       const parts = referenceParts(String(raw ?? ""), true), fragment = parts.fragment.trim(), target = parts.target.trim();
       const base = from.base ?? from.relative ?? "";
       let relative = from.relative || "", content = from.content;
@@ -150,22 +151,28 @@ export function createEmbedSource({ read }) {
       const key = `${relative}#${fragment.normalize("NFC").toLowerCase()}`, name = relative.split("/").at(-1)?.replace(/\.(?:md|markdown|mdown)$/i, "") || "";
       if (chain.includes(key)) return { state: "cycle", relative, title: name };
       if (chain.length > embedLimits.depth) return { state: "too-deep", relative, title: name };
-      let markdown, line = 1, title = name;
+      let markdown, line = 1, first, title = name;
       if (blockFragment(fragment)) {
         const block = findBlock(content, fragment);
         if (block.matches !== 1) return { state: block.matches ? "ambiguous-block" : "missing-block", relative, title: name, block: fragment.slice(1), matches: block.matches };
-        ({ markdown, line } = block);
+        ({ markdown, line } = block); first = line;
       } else if (fragment) {
         const range = sectionRange(content, fragment.split("#").map(part => part.trim()).filter(Boolean));
         if (!range) return { state: "missing-heading", relative, title: name };
         if (range.matches > 1) return { state: "ambiguous-heading", relative, title: range.heading, matches: range.matches };
         markdown = range.lines.slice(range.start, range.end).join("\n").trim();
-        line = range.start + 1; title = range.heading;
-      } else markdown = body(content).trim();
+        first = line = range.start + 1; title = range.heading;
+      } else {
+        const text = body(content);
+        // The indent of the first line is what makes it code.
+        markdown = text.replace(/^\uFEFF?(?:[ \t]*(?:\r\n?|\n))*/, "").trimEnd();
+        first = content.slice(0, content.length - text.trimStart().length).split(/\r\n?|\n/).length;
+      }
       budget.bytes += markdown.length;
       if (budget.bytes > embedLimits.bytes) return { state: "too-large", relative, title };
+      markdown = prepare(markdown, content);
       if (relative && base) markdown = rebaseLinks(markdown, relative, base, known);
-      return { state: "ok", relative, line, title, markdown, content, chain: [...chain, key] };
+      return { state: "ok", relative, line, first, title, markdown, content, chain: [...chain, key] };
     },
   };
 }

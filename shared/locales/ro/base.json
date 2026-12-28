@@ -251,6 +251,7 @@
   "Embedded base not found.": "Baza încorporată nu a fost găsită.",
   "Embedded from {{note}}": "Încorporat din {{note}}",
   "Embedded note not found.": "Nota încorporată nu a fost găsită.",
+  "Not exported. Embeds without text: {{list}}": "Neexportat. Încorporări fără text: {{list}}",
   "Embedded text is too long to show here.": "Textul încorporat este prea lung pentru a fi afișat aici.",
   "Embeds nested too deep; stopped here.": "Încorporări imbricate prea adânc; oprit aici.",
   "Emoji 建议": "Sugestii emoji",

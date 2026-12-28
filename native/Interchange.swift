@@ -92,6 +92,8 @@ final class Interchange {
         if el.format == 'html' and el.text:match('^<img') then
           local blocks = pandoc.read(el.text, 'html').blocks
           if #blocks > 0 then return blocks[1].content end
+        elseif el.format == 'html' and el.text:match('^<[bB][rR]%s*/?>') then
+          return pandoc.LineBreak()
         end
       end
       """

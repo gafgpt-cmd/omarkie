@@ -251,6 +251,7 @@
   "Embedded base not found.": "No se encuentra la base incrustada.",
   "Embedded from {{note}}": "Incrustado desde {{note}}",
   "Embedded note not found.": "No se encuentra la nota incrustada.",
+  "Not exported. Embeds without text: {{list}}": "No exportado. Incrustaciones sin texto: {{list}}",
   "Embedded text is too long to show here.": "El texto incrustado es demasiado largo para mostrarlo aquí.",
   "Embeds nested too deep; stopped here.": "Demasiadas incrustaciones anidadas; se detiene aquí.",
   "Emoji 建议": "Sugerencias de emoji",

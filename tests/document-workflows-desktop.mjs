@@ -112,6 +112,10 @@ try {
   for (const note of [first, second]) await mkdir(path.dirname(note), { recursive: true });
   const alternatePng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVQI12P8zwAFTDAGAwATKQEDO7FpHgAAAABJRU5ErkJggg==", "base64");
   await writeFile(first, opening); await writeFile(second, ending);
+  // Intent: a folder exported to Word carries the text of embedded sections, and one that cannot be resolved stops it before a file is written.
+  const loose = path.join(project, "loose.md");
+  await writeFile(path.join(project, "aside.md"), "# Aside\n\n## Dose\n\nHalf a vial.\n\n## Rest\n\nLie down.\n");
+  await writeFile(loose, "---\norder: 30\n---\n# Loose\n\n![[Nowhere]]\n");
   const textChunk = Buffer.concat([Buffer.from("tEXtFixture\0"), Buffer.alloc(900 * 1024, 65)]);
   const length = Buffer.alloc(4), checksum = Buffer.alloc(4);
   length.writeUInt32BE(textChunk.length - 4);
@@ -133,7 +137,7 @@ try {
   await page.getByRole("button", { name: /(?:^|[\\/])beginning\.md$/ }).click();
   await expect(rich.getByRole("heading", { name: "Disk opening", exact: true })).toBeVisible();
   await text(); await editor.click(); await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.insertText(opening.slice(1).replaceAll("\r\n", "\n").replace("order: 20", "order: 1").replace("Disk opening", "Draft opening"));
+  await page.keyboard.insertText(opening.slice(1).replaceAll("\r\n", "\n").replace("order: 20", "order: 1").replace("Disk opening", "Draft opening") + "\n![[aside#Dose]]\n");
   await richMode();
   await menu("Document tools…"); await dialog.getByRole("button", { name: "Writing and export", exact: true }).click();
   await dialog.getByLabel("Vancouver citations via Pandoc citeproc", { exact: true }).check();
@@ -150,6 +154,9 @@ try {
   const projectDocx = path.join(output, "project.docx"), projectPdf = path.join(output, "project.pdf");
   const unsafeDestination = path.join(project, "inside.docx");
   await writeFile(unsafeDestination, "existing asset");
+  await dialog.getByRole("button", { name: "Export project as DOCX", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Not exported. Embeds without text: loose.md:6 ![[Nowhere]] Embedded note not found.");
+  await writeFile(loose, "---\norder: 30\n---\n# Loose\n");
   await application.evaluate(({ dialog }, destinations) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: destinations.shift() }); }, [unsafeDestination, projectDocx, projectPdf]);
   await dialog.getByRole("button", { name: "Export project as DOCX", exact: true }).click();
   await expect(dialog.getByRole("alert")).toHaveText("Choose a destination outside the vault");
@@ -164,7 +171,9 @@ try {
   for (const compiled of [docxText, projectPdfText]) {
     assert.match(compiled, /Example Organization[\s\S]*Draft opening[\s\S]*Closing chapter[\s\S]*Combined reference/);
     assert.equal(compiled.match(/Combined reference/g)?.length, 1);
-    assert.doesNotMatch(compiled, /Disk opening|Private metadata|@reference/);
+    assert.equal(compiled.match(/Half a vial\./g)?.length, 2, "the section stands in its own chapter and where it is embedded");
+    assert.equal(compiled.match(/Lie down\./g)?.length, 1);
+    assert.doesNotMatch(compiled, /!\[\[|Disk opening|Private metadata|@reference/);
   }
   const embedded = await Promise.all((await readdir(path.join(media, "media"))).map(name => readFile(path.join(media, "media", name))));
   const widths = embedded.map(bytes => bytes.readUInt32BE(16));

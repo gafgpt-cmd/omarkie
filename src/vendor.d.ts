@@ -21,7 +21,7 @@ declare module "*shared/frontmatter.mjs" {
   export function validateOKF(text: string, name?: string, root?: boolean): string[];
 }
 declare module "*shared/project-export.mjs" {
-  export function projectChapters(snapshot: import("./types").VaultSnapshot, drafts: import("./types").DocumentRecord[], t: (key: string, options?: Record<string, unknown>) => string): { token: string; relative: string; body: string }[];
+  export function projectChapters(snapshot: import("./types").VaultSnapshot, drafts: import("./types").DocumentRecord[], t: (key: string, options?: Record<string, unknown>) => string): { token: string; relative: string; line: number; body: string }[];
 }
 declare module "*shared/markdown.mjs" {
   export function createMarkdown(options?: import("markdown-it").MarkdownItOptions): import("markdown-it").MarkdownIt;

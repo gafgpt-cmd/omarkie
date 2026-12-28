@@ -66,6 +66,28 @@ export function errorText(state: BaseState) {
   }
 }
 
+const missingViewText = (state: BaseState) => t("View \"{{name}}\" not found; showing \"{{shown}}\".", { name: state.missingView!, shown: state.result!.view ?? "" });
+const countText = (result: BaseResult) => result.limited ? t("Showing {{shown}} of {{total}} notes", { shown: result.rows.length, total: result.total }) : t("Notes: {{total}}", { total: result.total });
+// What the drawn view leaves out, said beside it.
+function remarks(state: BaseState) {
+  return [
+    ...(state.result!.incomplete ? [{ text: t("Some filters are not supported, so this view may list extra notes."), role: "alert" as const }] : []),
+    ...state.diagnostics.map(item => ({ text: diagnosticText(item), role: "note" as const })),
+    ...(state.unread ? [{ text: t("Notes that could not be read: {{unread}}", { unread: state.unread }), role: "note" as const }] : []),
+  ];
+}
+
+// The view as a Markdown table, cards too, for exports that carry text. Another view than the one asked for is no answer.
+export function baseMarkdown(state: BaseState): { markdown: string } | { reason: string } {
+  if (state.error) return { reason: errorText(state) };
+  if (state.missingView) return { reason: missingViewText(state) };
+  const result = state.result!, escape = (text: string) => text.replace(/\s*\n\s*/g, " ").replace(/[\\`*_{}[\]<>()#!|$~^=@:&"'+.-]/g, "\\$&");
+  const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
+  const text = (id: string, name: string, item: { value: unknown; text: string }) => typeof item.value === "boolean" ? item.value ? t("Yes") : t("No") : isName(id) ? name : item.text;
+  const table = [line(result.columns.map(column => escape(columnLabel(column)))), line(result.columns.map(() => "---")), ...result.rows.map(row => line(row.values.map((item, at) => escape(text(result.columns[at].id, row.name, item)))))].join("\n");
+  return { markdown: [...remarks(state).map(item => escape(item.text)), result.rows.length ? table : escape(t("No notes match this view.")), escape(countText(result))].join("\n\n") };
+}
+
 function cell(value: unknown, text: string) {
   const td = document.createElement("td");
   if (typeof value === "boolean") {
@@ -136,10 +158,8 @@ export function renderBase(container: HTMLElement, state: BaseState, open: (rela
   const notice = (text: string, role: "alert" | "note") => { const line = document.createElement("p"); line.className = `base-notice base-notice-${role}`; line.setAttribute("role", role); line.textContent = text; parts.push(line); };
   if (state.error) { notice(errorText(state), "alert"); container.replaceChildren(...parts); return; }
   const result = state.result!;
-  if (state.missingView) notice(t("View \"{{name}}\" not found; showing \"{{shown}}\".", { name: state.missingView, shown: result.view ?? "" }), "alert");
-  if (result.incomplete) notice(t("Some filters are not supported, so this view may list extra notes."), "alert");
-  for (const item of state.diagnostics) notice(diagnosticText(item), "note");
-  if (state.unread) notice(t("Notes that could not be read: {{unread}}", { unread: state.unread }), "note");
+  if (state.missingView) notice(missingViewText(state), "alert");
+  for (const item of remarks(state)) notice(item.text, item.role);
   const items: HTMLElement = document.createElement(result.type === "cards" ? "ul" : "tbody");
   const view = result.type === "cards" ? cards(result, items) : table(result, items);
   const rows = [...items.children] as HTMLElement[];
@@ -163,7 +183,7 @@ export function renderBase(container: HTMLElement, state: BaseState, open: (rela
   else notice(t("No notes match this view."), "note");
   const count = document.createElement("p");
   count.className = "base-count"; count.setAttribute("role", "status");
-  count.textContent = result.limited ? t("Showing {{shown}} of {{total}} notes", { shown: result.rows.length, total: result.total }) : t("Notes: {{total}}", { total: result.total });
+  count.textContent = countText(result);
   parts.push(count);
   const focused = container.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>("[data-path]")?.dataset.path : undefined;
   container.replaceChildren(...parts);

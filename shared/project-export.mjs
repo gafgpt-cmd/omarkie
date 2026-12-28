@@ -9,6 +9,7 @@ export function projectChapters(snapshot, drafts, t) {
     try { metadata = frontmatter(byPath.get(note.path) ?? note.content); }
     catch { throw new Error(t("无法读取章节的前置元数据：{{chapter}}", { chapter: note.relative })); }
     const order = metadata.document.get("order");
-    return { token: note.token, relative: note.relative, order: Number.isFinite(order) ? order : Infinity, body: metadata.body.replace(/\r\n?/g, "\n") };
+    const body = metadata.body.replace(/\r\n?/g, "\n"), whole = (byPath.get(note.path) ?? note.content).replace(/\r\n?/g, "\n");
+    return { token: note.token, relative: note.relative, order: Number.isFinite(order) ? order : Infinity, body, line: whole.slice(0, whole.length - body.length).split("\n").length };
   }).sort((a, b) => (a.order - b.order) || (a.relative < b.relative ? -1 : a.relative > b.relative ? 1 : 0));
 }

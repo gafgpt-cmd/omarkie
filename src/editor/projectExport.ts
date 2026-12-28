@@ -3,12 +3,19 @@ import { host } from "../host";
 import { t } from "../i18n";
 import type { ConversionOptions, DocumentRecord } from "../types";
 import { conversionMarkdown } from "./print";
+import { embeddedMarkdown, unresolvedEmbeds } from "./embeds";
 import { exportDiagramBlocks } from "./markdown";
 
 export async function exportProject(format: "docx" | "pdf", folder: string, drafts: DocumentRecord[], options: ConversionOptions) {
   const snapshot = await host.vaultSnapshot(true);
   if (snapshot.folder !== folder) throw new Error(t("目录已更新，请刷新后重试。"));
   const chapters = projectChapters(snapshot, drafts, t);
+  const unresolved: string[] = [];
+  for (const chapter of chapters) {
+    const expanded = await embeddedMarkdown({ relative: chapter.relative.replaceAll("\\", "/"), content: chapter.body, line: chapter.line });
+    chapter.body = expanded.markdown; unresolved.push(...expanded.unresolved);
+  }
+  if (unresolved.length) throw unresolvedEmbeds(unresolved);
   const prepared: string[] = [];
   let sandbox: HTMLIFrameElement | undefined;
   try {
