@@ -68,7 +68,13 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
   // The pressed button leaves with its choice: the next one takes its place, so the keyboard and Undo go on from here.
   useEffect(() => {
     // The board takes a lost focus too, so it may already hold it.
-    if (step.at !== "review" || saving || document.activeElement && !document.activeElement.contains(root.current)) return;
+    if (step.at !== "review" || saving) return;
+    const held = document.activeElement;
+    if (held && !held.contains(root.current)) {
+      // A quick refusal comes before the browser takes focus off the disabled button, and its message can cover that button.
+      if (root.current?.contains(held)) held.scrollIntoView({ block: "nearest" });
+      return;
+    }
     const items = [...root.current?.querySelectorAll<HTMLElement>("[data-plan-item]") ?? []], at = Math.max(0, items.findIndex(item => item.dataset.planItem === pressed.current));
     const next = [...items.slice(at), ...items.slice(0, at)].flatMap(item => item.querySelector<HTMLElement>(".ai-plan-choice button") ?? [])[0];
     (next ?? root.current?.querySelector<HTMLElement>("footer button"))?.focus();
