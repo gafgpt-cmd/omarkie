@@ -1,0 +1,15 @@
+{
+  "Base source": "Textul bazei",
+  "Bases": "Baze",
+  "Choose another name.": "Alege alt nume.",
+  "Edit source": "Editează textul",
+  "Export again": "Exportă din nou",
+  "Export puts changed and new files in a zip. Unzip it into the desktop vault: each arrives as a copy beside its original, so nothing is overwritten. Omarkie offers to compare each note.": "Exportul pune fișierele modificate și noi într-o arhivă zip. Dezarhiveaz-o în seiful de pe desktop: fiecare ajunge ca o copie lângă original, deci nimic nu este suprascris. Omarkie îți oferă să compari fiecare notă.",
+  "Exported to {{name}}. Files: {{files}}.": "Exportat în {{name}}. Fișiere: {{files}}.",
+  "Import finished: notes {{notes}}, boards {{boards}}, Bases {{bases}}, pictures {{images}}, other files skipped {{skipped}}.": "Import încheiat: note {{notes}}, table {{boards}}, baze {{bases}}, imagini {{images}}, alte fișiere omise {{skipped}}.",
+  "No notes, boards or Bases found to import.": "Nu s-au găsit note, table sau baze de importat.",
+  "Some changes are not exported yet. Importing replaces them.": "Unele modificări nu sunt încă exportate. Importul le înlocuiește.",
+  "This file changed in another tab. Your edits are kept.": "Fișierul s-a schimbat în altă filă. Modificările tale sunt păstrate.",
+  "This needs the desktop app.": "Aceasta necesită aplicația de desktop.",
+  "This text is not a valid Base.": "Acest text nu este o bază validă."
+}

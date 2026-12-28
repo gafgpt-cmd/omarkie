@@ -48,7 +48,7 @@ Obsidian `.base` files: read-only table or cards of vault notes.
   - Unknown view: notice, first view shown. Missing or ambiguous file: notice.
   - HTML export keeps the rows as drawn. Word and the other Pandoc formats get them as a table; an unknown view stops the export.
 - Live: drafts, external edits, renames and deletes update rows. No reindex, no save needed.
-- Never writes the `.base` file. No network. No JS, DataviewJS, remote data or executable formulas.
+- The table never writes the `.base` file. In the [phone companion](folder-sync.md#phone-companion), **Edit source** changes its text. No network. No JS, DataviewJS, remote data or executable formulas.
 
 | Part | Supported |
 | --- | --- |

@@ -1,0 +1,15 @@
+{
+  "Base source": "Base 源文本",
+  "Bases": "Base",
+  "Choose another name.": "请选择其他名称。",
+  "Edit source": "编辑源文本",
+  "Export again": "再次导出",
+  "Export puts changed and new files in a zip. Unzip it into the desktop vault: each arrives as a copy beside its original, so nothing is overwritten. Omarkie offers to compare each note.": "导出会把更改和新建的文件打包成 zip。把它解压到桌面端仓库：每个文件都作为副本放在原文件旁边，不会覆盖任何内容。Omarkie 会提示逐一比较笔记。",
+  "Exported to {{name}}. Files: {{files}}.": "已导出到 {{name}}。文件：{{files}}。",
+  "Import finished: notes {{notes}}, boards {{boards}}, Bases {{bases}}, pictures {{images}}, other files skipped {{skipped}}.": "导入完成：笔记 {{notes}}，画板 {{boards}}，Base {{bases}}，图片 {{images}}，跳过其他文件 {{skipped}}。",
+  "No notes, boards or Bases found to import.": "没有找到可导入的笔记、画板或 Base。",
+  "Some changes are not exported yet. Importing replaces them.": "有更改尚未导出。导入会替换它们。",
+  "This file changed in another tab. Your edits are kept.": "此文件已在另一个标签页中更改。你的编辑已保留。",
+  "This needs the desktop app.": "此操作需要桌面应用。",
+  "This text is not a valid Base.": "此文本不是有效的 Base。"
+}

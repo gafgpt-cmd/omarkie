@@ -45,7 +45,7 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
   // Only languages on the list are saved: one without a dictionary has no checkbox to turn it off.
   const chooseSpelling = (code: string, on: boolean) => change({ ...value, spellcheckLanguages: spellChoices.filter(item => item === code ? on : value.spellcheckLanguages.includes(item)) });
   const grammar = grammarEndpoint(value.grammarUrl ?? grammarDefault);
-  const options = [["imageAutoUpload", t("插入后通过 PicGo 自动上传")], ["remoteImages", t("显示远程图片")], ["imagePrefix", t("相对图片路径使用 ./ 前缀")], ["imageEscape", t("自动转义图片路径")], ["spellcheck", t("拼写检查")], ["autoPair", t("自动配对括号与引号")], ["highlight", t("高亮：==文字==")], ["subscript", t("下标：H~2~O")], ["superscript", t("上标：X^2^")], ["emoji", t("Emoji：:smile:")], ["inlineMath", t("行内公式：$x^2$")]] as const;
+  const options = [["imageAutoUpload", t("插入后通过 PicGo 自动上传")], ...(window.desktop || !import.meta.env.PROD ? [["remoteImages", t("显示远程图片")] as const] : []), ["imagePrefix", t("相对图片路径使用 ./ 前缀")], ["imageEscape", t("自动转义图片路径")], ["spellcheck", t("拼写检查")], ["autoPair", t("自动配对括号与引号")], ["highlight", t("高亮：==文字==")], ["subscript", t("下标：H~2~O")], ["superscript", t("上标：X^2^")], ["emoji", t("Emoji：:smile:")], ["inlineMath", t("行内公式：$x^2$")]] as const;
   async function changeLanguage(choice: string) {
     if (window.desktop?.setLanguage) { const result = await window.desktop.setLanguage(choice); if (!result?.ok) setError(result?.error || t("语言无效。")); return; }
     localStorage.setItem(languageKey, choice);

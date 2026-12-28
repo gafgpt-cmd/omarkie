@@ -88,19 +88,32 @@ Backups are never pruned; delete old ones by hand. Google Docs files are skipped
 
 ## Phone companion
 
-The browser build doubles as an offline phone companion (installable PWA). It keeps one vault in the browser's storage on that device.
+The browser build doubles as an offline phone companion. It keeps one vault in the browser's storage on that device.
 
-- **Phone companion** button (phone icon, bottom bar) → **Import folder…** or **Import .zip…**. Notes and photos are copied in; other files are skipped and counted.
-- After the first load it works offline: open, read, search (Ctrl/Cmd+Shift+F), edit, save. A draft survives the browser being suspended or killed.
-- **Export changes** downloads a `.zip` of the notes changed since the last export, each named `Name.omarkie-conflict-<date>-<time>-companion.md`. Unzip it into the desktop vault: nothing is overwritten, and the desktop offers **Compare versions** for each.
+**Open it on the phone: <https://gafgpt-cmd.github.io/omarkie/>** → browser menu → **Add to Home screen**. Load it once with a connection; after that it works offline. The first load is large (about 15 MB).
+
+- **Phone companion** button (phone icon, bottom bar) → **Import folder…** or **Import .zip…**. Notes, boards (`.canvas`), Bases (`.base`) and pictures are copied in; other files are skipped and counted.
+- Offline: open, read, search (magnifier under the file list), edit and save notes and boards. A Base opens as a table; **Edit source** changes its text. A draft survives the browser being suspended or killed.
+- **Export changes** downloads a `.zip` of the files changed since the last export, each named `Name.omarkie-conflict-<date>-<time>-companion.<ext>`. New files and pictures keep their own name. Unzip it into the desktop vault: nothing is overwritten, and the desktop offers **Compare versions** for each note. **Export again** repeats the last export when the download was lost.
 - **Remove from this device** deletes the vault from the browser. Open notes come back as unsaved drafts, not as a broken folder.
-- No account, no server, no background sync. The companion sends nothing anywhere; import and export are always a deliberate action.
 
-Install: serve the built `dist/` over HTTPS (or `localhost`), open it on the phone, **Add to Home screen**. The service worker caches the whole app on first load.
+| Question | Answer |
+| --- | --- |
+| Who can open the address? | Anyone. They get the empty app, never your notes |
+| Where are my notes? | In that browser, on that phone. No account, no server, no background sync |
+| Can a note call out? | No. The page's own policy blocks every other site: remote pictures and videos stay empty |
+| Updates | The page follows `main` once its checks pass. A new version starts at the next opening, with no other omarkie tab open; an open page is never reloaded |
+| Phone short of space | The browser may clear a site's storage. Export changes you care about |
+
+Limits: files are read as UTF-8; a board or picture made on the phone arrives as a file beside the originals; a brand-new note saves as a download.
+
+Your own copy: serve the built `dist/` over HTTPS (or `localhost`). [`pages.yml`](../.github/workflows/pages.yml) publishes the address above.
 
 ## Proof
 
 - `tests/folder-sync-conflicts.test.mjs`: two isolated synthetic vaults exchange Syncthing-style changes (rename a note, update a `.base`, move a `.canvas`, copy a photo, delete). Every loser is a conflict copy or a versioned file; hashes converge; nothing is decided by mtime.
 - `tests/folder-sync-desktop.mjs`: the desktop app with a dirty draft, a replaced file, a Syncthing conflict copy, a delete and a move; English and Spanish; no network request.
 - `tests/drive-sync.test.mjs`, `tests/drive-sync-desktop.mjs`: real rclone bisync against a local backend: first-sync backup, conflict copy plus journal merge, mass-delete guard, desktop round trip. Skipped without rclone 1.66+ unless `OMARKIE_REQUIRE_RCLONE=1`; CI sets it and installs a pinned, checksum-verified rclone (`scripts/install-rclone.sh`).
-- `tests/companion-browser.mjs`: companion import, offline reopen through the service worker, search, suspend-safe draft, export as conflict copies, clean removal; no outbound request.
+- `tests/companion-browser.mjs`: phone size. Import, offline search and edits of a note, a board and a Base, suspend-safe draft, export as conflict copies, clean removal. Records every request: none leaves the site or names a note. Runs again on the public address after each publication.
+- `tests/companion-storage-browser.mjs`: random edits and exports read back exactly and never take a desktop file's path; two tabs cannot overwrite each other.
+- `tests/companion-update-browser.mjs`: every order of up to four openings, closings, reloads and one new version: an open page keeps its text and its files.

@@ -66,6 +66,8 @@ input.canvas-editor{flex:0 0 auto;padding:2px 6px}
 .canvas-picker form{display:flex;flex-direction:column;gap:8px}
 .canvas-picker input{font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:5px;background:var(--paper);color:var(--ink)}
 .canvas-flow .react-flow__minimap{border:1px solid var(--border);border-radius:6px}
+/* A phone is too narrow for the overview beside the tools: they would cover it. */
+@media (max-width:620px){.canvas-flow .react-flow__minimap{display:none}}
 .canvas-flow .react-flow__controls{box-shadow:none;border:1px solid var(--border);border-radius:6px;overflow:hidden}
 .canvas-edge-editor{position:absolute;z-index:6;width:220px;transform:translate(-50%,-50%);padding:4px 8px}
 .canvas-empty{position:absolute;inset:50% 0 auto;transform:translateY(-50%);margin:0;text-align:center;color:var(--muted);font-size:14px;pointer-events:none;z-index:4}

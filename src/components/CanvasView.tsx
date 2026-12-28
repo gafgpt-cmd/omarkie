@@ -1107,15 +1107,18 @@ function Board({board: initial, parsed, vault, clips, study, focusId, problem = 
     if (!target) return;
     const node = target.id ? canvasNodes(historyRef.current.canvas).find(item => item.id === target.id) : undefined;
     const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: "sketch", extension: "svg", text: svg, ...(node ? { replace: String(node.file) } : {}) });
-    if (node) loadPictures([saved.file], true);
-    else {
+    if (node) {
+      // A picture another copy of the notes already holds is not replaced: the new drawing comes under its own name.
+      if (saved.file !== node.file) commit(current => updateNode(current, node.id, { file: saved.file }));
+      loadPictures([saved.file], true);
+    } else {
       const size = /viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/.exec(svg);
       const width = Math.min(600, Math.max(120, Math.round(Number(size?.[1]) || 320))), height = Math.min(600, Math.max(80, Math.round(Number(size?.[2]) || 240)));
       place((id, spot) => ({ id, type: "file", file: saved.file, [kindKey]: "sketch", ...spot }), { width, height });
     }
     setSketch(null);
     shell.current?.focus({ preventScroll: true });
-  }, [loadPictures, place, sketch, where]);
+  }, [commit, loadPictures, place, sketch, where]);
 
   const editSketch = useCallback((id: string) => {
     const node = canvasNodes(historyRef.current.canvas).find(item => item.id === id), url = node && picturesRef.current[String(node.file)]?.url;
@@ -1442,8 +1445,8 @@ function Board({board: initial, parsed, vault, clips, study, focusId, problem = 
                 <button type="button" onClick={() => tidy("radial")} disabled={!nodes.length} title={t("Lay out connected cards as a mind map (Undo restores)")}><Network size={15} />{t("Mind map")}</button>
               </>}
               <button type="button" onClick={play} disabled={!edges.length} title={t("Play the story along the strings, from the selected card")}><Play size={15} />{t("Play")}</button>
-              <button type="button" onClick={() => void capture("png")} title={t("Save the board as on screen as a PNG")} aria-label={t("Export PNG")}><ImageIcon size={15} />PNG</button>
-              <button type="button" onClick={() => void capture("print")} title={t("Print the board as on screen to PDF")} aria-label={t("Print board")}><Printer size={15} />{t("Print")}</button>
+              {host.native && <><button type="button" onClick={() => void capture("png")} title={t("Save the board as on screen as a PNG")} aria-label={t("Export PNG")}><ImageIcon size={15} />PNG</button>
+              <button type="button" onClick={() => void capture("print")} title={t("Print the board as on screen to PDF")} aria-label={t("Print board")}><Printer size={15} />{t("Print")}</button></>}
               {<button type="button" aria-pressed={ledgerOpen} aria-controls={ledgerOpen ? "canvas-ledger" : undefined} onClick={() => setLedgerOpen(!ledgerOpen)}
                 title={t("Claim ledger: contradictions and cards with no source")}><Scale size={15} />{t("Ledger")}<small>{ledger.contradictions.length + ledger.unsourced.length}</small></button>}
               {!readOnly && selectedEdges.length > 0 && <span className="canvas-relations" role="group" aria-label={t("Connection type")}>

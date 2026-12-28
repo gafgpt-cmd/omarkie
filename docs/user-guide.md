@@ -40,7 +40,7 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | **Light / dark theme** | Bottom bar **View** → **Toggle light/dark theme** | Same as **Display → Toggle light/dark theme**. |
 | **History** | Bottom bar **View** → **History** or **Display → History** | Named list of every undo step, oldest first; current step marked, undone steps greyed. Click a step to jump there (same Undo/Redo as the keys). A new edit cuts the greyed steps. |
 | **Export** | **File → Export…** | PDF, HTML, DOCX, PNG image, or Anki `.apkg` deck. Under a dark theme the PDF still has white paper and dark text; it keeps the theme's fonts. Diagrams in Word and the other converted files, and in a PNG with the Light theme, are drawn for white paper too. |
-| **Sync / Phone companion** | Bottom bar **Sync** | Desktop: syncs the vault folder with your git remote or a Google Drive folder ([folder sync](folder-sync.md#google-drive-rclone)). Browser: phone companion. |
+| **Sync / Phone companion** | Bottom bar **Sync** | Desktop: syncs the vault folder with your git remote or a Google Drive folder ([folder sync](folder-sync.md#google-drive-rclone)). Browser: [phone companion](folder-sync.md#phone-companion). |
 | **Clean converted text** | **File** → **Clean converted text…** | Preview and clean messy OCR/PDF conversions before baking into the note. |
 
 ---

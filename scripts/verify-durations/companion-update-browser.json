@@ -1,0 +1,4 @@
+{
+  "command": "node tests/companion-update-browser.mjs",
+  "seconds": 30
+}

@@ -219,6 +219,8 @@ test("--needs reports every tool a shard's suites reach, on whichever shard they
     "tests/glass-export-desktop.mjs": ["pandoc", "poppler"],
     "tests/photo-width-desktop.mjs": ["poppler"],
     "tests/companion-browser.mjs": ["chromium"],
+    "tests/companion-storage-browser.mjs": ["chromium"],
+    "tests/companion-update-browser.mjs": ["chromium"],
     "tests/browser-startup.mjs": ["chromium"],
     "tests/fold-proof-core-desktop.mjs": ["ffmpeg"],
     "tests/fold-proof-core2-desktop.mjs": ["ffmpeg"],

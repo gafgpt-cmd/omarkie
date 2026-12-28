@@ -354,6 +354,7 @@ export default function App() {
   // Bases (`.base`) in the file list open as read-only views; everything else opens as a document.
   const [baseOpen, setBaseOpen] = useState<string | null>(null);
   function openListed(token: string) {
+    showPicked();
     const file = session.files.find(item => item.token === token), relative = file?.relative.replaceAll("\\", "/");
     if (relative && /\.base$/i.test(relative)) { setBaseOpen(relative); return Promise.resolve(true); }
     return session.openToken(token);
@@ -1165,6 +1166,8 @@ export default function App() {
   if (payload && !activePayload) setPayload(null);
   // At 760 px or less the sidebar is an overlay drawer: it and a right panel never share the window.
   function drawerTile() { return window.matchMedia("(max-width: 760px)").matches; }
+  // On a phone the file list lies over the page: what was picked shows, not the list. The desktop's narrow window keeps it.
+  function showPicked() { if (!host.native && drawerTile()) { setDrawer(false); setSidebar(false); } }
   function openPayload(mode: "summary" | "question", selection?: string) {
     if (!active || !payloadAvailable) return;
     if (learningEnabled && halfTile) setDrawer(false);
@@ -1904,7 +1907,7 @@ export default function App() {
         tab={tab}
         setTab={value => { setTab(value); if (readingVisible) setShowFiles(true); }}
         sheets={readingVisible ? { selected: !showFiles, show: () => setShowFiles(false), mount: setSheetsRoot } : undefined}
-        select={session.setActiveId}
+        select={id => { showPicked(); session.setActiveId(id); }}
         openToken={token => void openListed(token)}
         openFolder={() => void openFolder()}
         foldCourse={session.folder && host.readNotes && host.courseRecall ? folder => {
@@ -1913,7 +1916,7 @@ export default function App() {
         create={createNote}
         refresh={session.refresh}
         close={session.close}
-        jump={(line) => editor()?.jump(line)}
+        jump={line => { showPicked(); editor()?.jump(line); }}
       />
       </Toolbar>
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>
@@ -2172,11 +2175,16 @@ export default function App() {
       {dialog === "glass-export" && active && <GlassExport key={active.id} note={vaultRelative(session.folder, active.path) ?? ""} close={closeDialog} pdf={scope => exportDocument("pdf", undefined, scope)} />}
       {dialog === "image-export" && active && <ImageExport key={active.id} selection={Boolean(imageRange.current)} close={closeDialog} run={choice => { closeDialog(); return exportDocument("png", undefined, undefined, choice); }} />}
       {dialog === "recent" && <RecentDialog entries={session.recent} action={session.recentAction} close={closeDialog} />}
-      {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => { const record = await session.openToken(match.token); if (record) jumpTo(record.id, match.line); }} />}
+      {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => {
+        showPicked();
+        if (/\.canvas$/i.test(match.token)) return openCanvas(undefined, false, { file: match.token });
+        if (/\.base$/i.test(match.token)) return setBaseOpen(match.token);
+        const record = await session.openToken(match.token); if (record) jumpTo(record.id, match.line);
+      }} />}
       {dialog === "user-guide" && <Suspense fallback={null}><UserGuideDialog close={closeDialog} /></Suspense>}
       {dialog === "keyboard-modifiers" && <Suspense fallback={null}><KeyboardModifiersDialog close={closeDialog} /></Suspense>}
       <Suspense fallback={null}>{syncOpen && (window.desktop ? <SyncDialog close={() => setSyncOpen(false)} notify={session.setMessage} compare={(relative, copy) => void openSyncConflict(relative, copy)} />
-        : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} showFolder={showFolder} />)}</Suspense>
+        : <CompanionDialog close={() => setSyncOpen(false)} mounted={session.refresh} showFolder={showFolder} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={[...conflictCopies].sort((a, b) => Number(b.name === compareSynced.copy) - Number(a.name === compareSynced.copy))} close={() => { setCompare(null); setCompareSynced({ id: "", copy: "" }); }}
         resolve={async request => {
           const result = await session.resolveConflict(active.id, request);
@@ -2202,7 +2210,7 @@ export default function App() {
       </Suspense>
       <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} defaults={id => ({ ...[...bundledPlugins, ...installedPlugins].find(item => item.id === id)?.config, ...defaultPluginConfig(id) })} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
       {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} rendered={renderedView} disabled={!active} context={editor()?.context() || ""} close={closeDialog} />}
-      <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen} relative={baseOpen} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} />}</Suspense>
+      <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen} relative={baseOpen} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} saved={() => void session.refresh()} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {
         if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "link").replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);
         else editor()?.command(dialog, value);

@@ -180,6 +180,8 @@ export interface Host {
   learningSearch?(id: string, query: string): Promise<StudySearchMatch[]>;
   vaultSnapshot(chaptersOnly?: boolean): Promise<VaultSnapshot>;
   readNotes?(relatives: string[], expectedFolder?: string): Promise<{ relative: string; content: string }[]>;
+  /** Saves the text of a `.base` file; refused with EXTERNAL_CHANGE when it no longer reads `base`. */
+  saveBase?(relative: string, text: string, base: string): Promise<void>;
   courseRecall?(vault: string, notes: string[]): Promise<{ cards: CourseCard[]; incomplete: boolean }>;
   bibliography?<T extends keyof BibliographyOperations>(folder: string, action: T, value?: string): Promise<BibliographyOperations[T]>;
   exportBundle(payload: BundlePayload): Promise<string | null>;

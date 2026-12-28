@@ -42,7 +42,7 @@ export default defineConfig([
     rules: { "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }] },
   },
   {
-    files: ["electron/photo-previews.mjs"],
+    files: ["electron/photo-previews.mjs", "scripts/companion-worker.mjs"],
     languageOptions: { globals: globals.worker },
   },
   {
