@@ -285,10 +285,8 @@ try {
     await learning();
     await resize(width);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    if ((await page.locator(".glass-layer").getAttribute("data-glass")) !== "on") {
-      await rich.click({ position: { x: 4, y: 4 } });
-      await page.keyboard.press("g");
-    }
+    // Draw was left on and comes back a moment after the note. G pressed before that moment turns it off.
+    await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
     await expect(page.locator(".element-halo")).toHaveAttribute("data-element-halo", "on");
     await commentOn(target());
     const combo = `Combo ${theme} ${width}?`;
@@ -329,10 +327,7 @@ try {
       await page.keyboard.press("Escape");
     }
     await expect(rich2).toHaveAttribute("contenteditable", "false");
-    if ((await page.locator(".glass-layer").getAttribute("data-glass")) !== "on") {
-      await rich2.click({ position: { x: 4, y: 4 } });
-      await page.keyboard.press("g");
-    }
+    await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
     await expect(page.locator(`[data-bubble="${opened.bubble.id}"]`)).toBeVisible({ timeout: 10_000 });
     await page.locator(`[data-bubble="${opened.bubble.id}"]`).press("Enter");
     await expect(page.locator('.bubble-thread li[data-bubble-role="agent"]')).toContainText("joules per kilogram");

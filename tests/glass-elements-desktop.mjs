@@ -337,10 +337,8 @@ try {
   await expect(rich.getByRole("heading", { name: "Bulk", exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   await expect(rich).toHaveAttribute("contenteditable", "false");
-  if ((await page.locator(".glass-layer").getAttribute("data-glass")) !== "on") {
-    await rich.click({ position: { x: 4, y: 4 } });
-    await page.keyboard.press("g");
-  }
+  // Draw was left on and comes back a moment after the note. G pressed before that moment turns it off.
+  await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   await expect(page.locator(".element-halo")).toHaveAttribute("data-element-halo", "on");
   const bulkAxi = async (...args) => {
     const { stdout } = await promisify(execFile)(electron, [entry, ...args], { cwd: bulkVault, env: { ...bulkEnv, ELECTRON_RUN_AS_NODE: "1" }, timeout: 20_000 });
