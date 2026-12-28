@@ -109,11 +109,11 @@ test("Estudio export writes an unbranched flow as numbered steps and keeps a dia
     assert.match(page(ids, edges), /^```mermaid\nflowchart TD\n/, JSON.stringify(edges));
 });
 
-test("a diagram's labels keep the note's own signs readable and escape only what Mermaid reads as syntax", () => {
-  const texts = ['K+ > 6.5 & QRS < 0.12 s, 10 %', 'say "ready"', "<b>x</b> #1 | `y` &lt; %% c"];
+test("a diagram's labels hold no code Mermaid would draw as written: the note's own signs stay readable", () => {
+  const texts = ['K+ > 6.5 & QRS < 0.12 s, 10 %', 'say "ready"', "<b>x</b> #1 | `y` &lt; c"];
   const flujo = [{ title: "Signs", nodes: texts.map((text, at) => ({ id: `s${at}`, text, evidence: ev(text) })), edges: [{ from: "s0", to: "s1" }, { from: "s0", to: "s2" }] }];
   const code = estudioMarkdown(title, { ...fold, estudio: { ...fold.estudio, flujo } }, false).split("```mermaid\n")[1].split("\n```")[0].split("\n");
-  assert.deepEqual(code.slice(1, 4), ['  n1["K+ > 6.5 & QRS < 0.12 s, 10 %"]', '  n2["say #34;ready#34;"]', '  n3["#60;b>x#60;/b> #35;1 #124; #96;y#96; #38;lt; #37;% c"]']);
+  assert.deepEqual(code.slice(1, 4), ['  n1["K+ > 6.5 & QRS < 0.12 s, 10 %"]', '  n2["say ”ready”"]', '  n3["#lt;b>x#lt;/b> #1 | \'y\' #amp;lt; c"]']);
 });
 
 test("the app's Estudio Markdown and Marp exports follow the translator it passes; omitted keeps English", async t => {

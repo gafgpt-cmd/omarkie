@@ -5,8 +5,9 @@ import { clockLabel } from "./voice.mjs";
 
 const inline = value => value.trim().replace(/\s+/gu, " ").replace(/&/g, "&amp;").replace(/[\\`*_[\]<>!#|~]/g, "\\$&")
   .replace(/^(?:[+-]|\d{1,9}[.)](?= |$))/, marker => `${marker.slice(0, -1)}\\${marker.at(-1)}`);
-// Only what Mermaid would read as syntax is escaped, so "K+ > 6.5 & 10 %" stays legible in the note's own source view.
-const mermaidLabel = value => value.trim().replace(/\s+/gu, " ").replace(/["#|`\\]|<(?=[\p{L}/!?])|%(?=%)|&(?=#?\w+;)/gu, char => `#${char.charCodeAt(0)};`);
+// Mermaid 12 draws numeric codes (#34;) as written and only turns #lt; #gt; #amp; back into signs, so a straight quote,
+// which would end the label, becomes a curly one and a backtick an apostrophe. Every other sign stays the note's own.
+const mermaidLabel = value => value.trim().replace(/\s+/gu, " ").replace(/"/g, "”").replace(/`/g, "'").replace(/&(?=#?\w+;)/g, "#amp;").replace(/<(?=[\p{L}/!?])/gu, "#lt;");
 const blockNames = {
   presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment",
   monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis",
