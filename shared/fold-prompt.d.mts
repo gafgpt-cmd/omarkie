@@ -31,7 +31,7 @@ export interface FoldAskRequest {
 
 export declare const FOLD_PROMPT_VERSION: 2;
 export declare const FOLD_SCHEMA_VERSION: 1;
-export declare const ESTUDIO_PROMPT_VERSION: 4;
+export declare const ESTUDIO_PROMPT_VERSION: 7;
 export declare const ESTUDIO_SCHEMA_VERSION: 1;
 export declare const FOLD_REPLY_BYTES: number;
 /** Prompt and schema versions of a slot: both join its chunk keys. */
