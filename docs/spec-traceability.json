@@ -48,7 +48,7 @@
       "id": "glass-storage",
       "path": "docs/glass-storage.md",
       "origin": "repository/docs/glass-storage.md",
-      "sha256": "724b81fb336bd5aa71e2bae17d941bc9306ca97c4016f509fc3bc0f905a442c3"
+      "sha256": "544374c0790ef8c649a276cf2f3d0fd04b8f9300fac22f141b378f2aa9763847"
     },
     {
       "id": "glass-study",
@@ -25581,7 +25581,7 @@
       "gaps": []
     },
     {
-      "id": "glass-storage-b53710dd8f197203",
+      "id": "glass-storage-94268bcd1d179b52",
       "source": "glass-storage",
       "section": "Glass storage / Layout",
       "lines": [
@@ -25589,8 +25589,8 @@
         24
       ],
       "kind": "prose",
-      "text": "- Each journal line is one change: `{opId, op, magnetId, field, value, hlc, device}`. `opId` is deterministic (device + clock + op + magnet + field), so a duplicated line from a union merge or a sync copy applies once. Lines are appended and fsynced one by one. A half-written last line is ignored on open. `field: \"anchor\"` holds the versioned landmark stack; see `glass-anchors.md`.",
-      "sourceText": "- Each journal line is one change: `{opId, op, magnetId, field, value, hlc, device}`. `opId` is deterministic (device + clock + op + magnet + field), so a duplicated line from a union merge or a sync copy applies once. Lines are appended and fsynced one by one. A half-written last line is ignored on open. `field: \"anchor\"` holds the versioned landmark stack; see `glass-anchors.md`.",
+      "text": "- Each journal line is one change: `{opId, op, magnetId, field, value, hlc, device}`. `opId` is deterministic (device + clock + op + magnet + field), so a duplicated line from a union merge or a sync copy applies once. The lines of one change, such as a new width and height, go out in one append and one fsync, so a reader never stops between two fields. A half-written last line is ignored on open. `field: \"anchor\"` holds the versioned landmark stack; see `glass-anchors.md`.",
+      "sourceText": "- Each journal line is one change: `{opId, op, magnetId, field, value, hlc, device}`. `opId` is deterministic (device + clock + op + magnet + field), so a duplicated line from a union merge or a sync copy applies once. The lines of one change, such as a new width and height, go out in one append and one fsync, so a reader never stops between two fields. A half-written last line is ignored on open. `field: \"anchor\"` holds the versioned landmark stack; see `glass-anchors.md`.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -25635,10 +25635,16 @@
           "case": "a block anchor resolves by hash, section text, or a 0.8 fuzzy match",
           "evidence": "ASSERT-8c826da59b8557ce",
           "scope": "Legacy block/headings anchor resolution remains readable; not proof of fsync or arbitrary serializedanchor roundtrip."
+        },
+        {
+          "file": "tests/glass-storage.test.mjs",
+          "case": "another process reads a resize, its undo and its redo whole, never a new width with the old height",
+          "evidence": "ASSERT-a1305ef4e24cd540",
+          "scope": "A second store reading the disk after each fsync of a resize, its undo and its redo sees both fields of the change or neither; not a power-loss proof."
         }
       ],
       "gaps": [
-        "GAP-glass-storage-b53710dd8f197203"
+        "GAP-glass-storage-94268bcd1d179b52"
       ]
     },
     {
@@ -32999,10 +33005,10 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-glass-storage-b53710dd8f197203",
-      "requirement": "glass-storage-b53710dd8f197203",
+      "id": "GAP-glass-storage-94268bcd1d179b52",
+      "requirement": "glass-storage-94268bcd1d179b52",
       "kind": "assertion-trace",
-      "reason": "Dedup/opId, malformed-line quarantine, torn-tail repair and legacy anchor resolution are asserted. Append/fsync-per-line durability and complete serialized-anchor roundtrip compatibility still require direct boundary assertions.",
+      "reason": "Dedup/opId, malformed-line quarantine, torn-tail repair, legacy anchor resolution and one-append visibility of a resize, its undo and its redo are asserted. Fsync durability of an append and complete serialized-anchor roundtrip compatibility still require direct boundary assertions.",
       "resolution": "Close the stated residual against the full quoted Layout contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
       "releaseBlocking": true
     },
@@ -40914,6 +40920,15 @@
         "assert.equal(asks.length, 0, \"nothing leaves the app before the reader asks\")",
         "assert.equal(dialog.querySelector(\".fold-teach-ai h3\").textContent, `${t(\"AI\")} · ${t(\"Key\")}`)",
         "assert.deepEqual(local(), before, \"the local check stays as it was\")"
+      ]
+    },
+    {
+      "id": "ASSERT-a1305ef4e24cd540",
+      "file": "tests/glass-storage.test.mjs",
+      "case": "another process reads a resize, its undo and its redo whole, never a new width with the old height",
+      "assertions": [
+        "assert.deepEqual(seen, [expected], action)",
+        "assert.equal(final, expected, action)"
       ]
     }
   ]

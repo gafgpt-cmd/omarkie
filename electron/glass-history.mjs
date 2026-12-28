@@ -212,20 +212,28 @@ export class GlassHistory {
           saved: this.service.pending.length === 0,
         };
       }
+      // A step's record changes join one append, so a reader never sees it half undone; a file event between them keeps its place in the order.
+      let changes = [];
+      const saveChanges = async () => {
+        if (changes.length) await this.service.appendRecord(journal, changes);
+        changes = [];
+      };
       for (const event of events) {
         const records = direction === "undo" ? event.inverse : event.forward;
         // A flatten also dropped study highlights (another store): report them so the reader restores or drops them again.
         const merge = !event.asset && [...event.forward, ...event.inverse].find(record => record.op === "merge" && record.kind === "flatten" && record.highlights?.length);
         const last = merge && records.findLast(record => record.mergeId === merge.mergeId && (record.op === "merge" || record.op === "merge-undo"));
         if (last) (last.op === "merge-undo" && last.undone !== false ? highlights.restore : highlights.drop).push(...merge.highlights);
+        if (event.asset) await saveChanges();
         if (event.asset && event.inverse === null) {
           if (direction === "undo") {
             try { await this.service.replaySwapAttachment(event, true); }
             catch { message = this.service.t("The note was restored, but the replacement image could not be moved to Trash."); }
           } else await this.service.replaySwapAttachment(event, false);
         } else if (event.asset) await this.service.writeHistoryFile(event.source ? sourceFile : event.asset, records, journal);
-        else for (const record of records) await this.service.appendRecord(journal, { ...record, hlc: this.service.clock.next(), device: this.service.deviceName });
+        else for (const record of records) changes.push({ ...record, hlc: this.service.clock.next(), device: this.service.deviceName });
       }
+      await saveChanges();
       source.pop();
       stack[direction === "undo" ? "redo" : "undo"].push(entry);
       this.service.notify();
