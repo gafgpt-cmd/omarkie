@@ -4,7 +4,7 @@
   "This computer is offline, or the program could not reach its service. Your picks are kept; send again once you are online.": "此电脑处于离线状态，或该程序无法连接其服务。你的选择仍然保留，联网后请重新发送。",
   "Cancelled. Nothing was saved, and your picks are kept.": "已取消。没有保存任何内容，你的选择仍然保留。",
   "{{program}} did not answer within 3 minutes, so it was stopped. Nothing was saved, and your picks are kept.": "{{program}} 在 3 分钟内没有回应，已停止。没有保存任何内容，你的选择仍然保留。",
-  "{{program}} says your plan has no allowance left for now. Nothing was saved, and your picks are kept.": "{{program}} 表示你的套餐额度暂时已用完。没有保存任何内容，你的选择仍然保留。",
+  "{{program}} says your plan has no allowance left for now: “{{reason}}” Nothing was saved, and your picks are kept.": "{{program}} 表示你的套餐额度暂时已用完：“{{reason}}”没有保存任何内容，你的选择仍然保留。",
   "This version of {{program}} is too old to run with its tools off. Update it, then send again.": "此版本的 {{program}} 太旧，无法在关闭工具的情况下运行。请更新后重新发送。",
   "{{program}} stopped: {{reason}} Nothing was saved, and your picks are kept.": "{{program}} 已停止：{{reason}} 没有保存任何内容，你的选择仍然保留。",
   "{{program}} is not installed on this computer. Choose another program, or plan without AI.": "此电脑未安装 {{program}}。请选择其他程序，或不使用 AI 制定计划。",

@@ -22,7 +22,7 @@ if (args[1] === "status") {
   const text = stdin.split("The text:\\n\\n").at(-1);
   if (mode === "signed-out") stop(41, "", "Manual authorization is required");
   else if (mode === "offline") stop(1, "API Error: Connection refused (ECONNREFUSED)");
-  else if (mode === "limit") stop(1, "You've hit your usage limit");
+  else if (mode === "limit") stop(1, "You've hit your weekly limit · resets Jan 1, 2027, 11am (Europe/Madrid)");
   else if (mode === "hang" || (mode === "hang-second" && sent === 2)) setInterval(() => {}, 1000);
   else if (mode === "chat") stop(0, "I would rather talk about the weather.");
   else if (/^Note 1: /.test(text)) stop(0, JSON.stringify({ order: [{ note: 2, quote: "2.1" }, { note: 1, quote: "1.1" }], links: [{ from: "2.1", to: "1.1", why: "Both open a guide" }, { from: "2.1", to: "9.9", why: "Names a quote nobody gave" }] }));

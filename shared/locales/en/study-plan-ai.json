@@ -4,7 +4,7 @@
   "This computer is offline, or the program could not reach its service. Your picks are kept; send again once you are online.": "This computer is offline, or the program could not reach its service. Your picks are kept; send again once you are online.",
   "Cancelled. Nothing was saved, and your picks are kept.": "Cancelled. Nothing was saved, and your picks are kept.",
   "{{program}} did not answer within 3 minutes, so it was stopped. Nothing was saved, and your picks are kept.": "{{program}} did not answer within 3 minutes, so it was stopped. Nothing was saved, and your picks are kept.",
-  "{{program}} says your plan has no allowance left for now. Nothing was saved, and your picks are kept.": "{{program}} says your plan has no allowance left for now. Nothing was saved, and your picks are kept.",
+  "{{program}} says your plan has no allowance left for now: “{{reason}}” Nothing was saved, and your picks are kept.": "{{program}} says your plan has no allowance left for now: “{{reason}}” Nothing was saved, and your picks are kept.",
   "This version of {{program}} is too old to run with its tools off. Update it, then send again.": "This version of {{program}} is too old to run with its tools off. Update it, then send again.",
   "{{program}} stopped: {{reason}} Nothing was saved, and your picks are kept.": "{{program}} stopped: {{reason}} Nothing was saved, and your picks are kept.",
   "{{program}} is not installed on this computer. Choose another program, or plan without AI.": "{{program}} is not installed on this computer. Choose another program, or plan without AI.",

@@ -64,9 +64,9 @@ export function planFailure(error, program) {
   if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|EAI_AGAIN|ENETUNREACH|ENETDOWN|EHOSTUNREACH|getaddrinfo|waiting for network|error sending request/i.test(said)) return offline();
   if (error?.code === "AGENT_TIMEOUT") return fail(t("{{program}} did not answer within 3 minutes, so it was stopped. Nothing was saved, and your picks are kept.", { program: program.label }), "PLAN_TIMEOUT");
   if (error?.code === "AGENT_MISSING") return missing(program.label);
-  if (/usage limit|rate limit|limit reached|quota|too many requests/i.test(said)) return fail(t("{{program}} says your plan has no allowance left for now. Nothing was saved, and your picks are kept.", { program: program.label }), "PLAN_LIMIT");
-  if (/unknown option|unexpected argument|unknown argument|unknown feature/i.test(said)) return fail(t("This version of {{program}} is too old to run with its tools off. Update it, then send again.", { program: program.label }), "PLAN_OLD_PROGRAM");
   const line = said.trim().split("\n").map(text => text.trim()).filter(Boolean).at(-1)?.slice(0, 200) ?? error?.message ?? "";
+  if (/(?:usage|rate) limit|limit reached|hit your [^\n]{0,40}limit|quota|too many requests/i.test(said)) return fail(t("{{program}} says your plan has no allowance left for now: “{{reason}}” Nothing was saved, and your picks are kept.", { program: program.label, reason: line }), "PLAN_LIMIT");
+  if (/unknown option|unexpected argument|unknown argument|unknown feature/i.test(said)) return fail(t("This version of {{program}} is too old to run with its tools off. Update it, then send again.", { program: program.label }), "PLAN_OLD_PROGRAM");
   return fail(t("{{program}} stopped: {{reason}} Nothing was saved, and your picks are kept.", { program: program.label, reason: line }), "PLAN_FAILED");
 }
 const missing = name => fail(t("{{program}} is not installed on this computer. Choose another program, or plan without AI.", { program: name }), "PLAN_NO_PROGRAM");

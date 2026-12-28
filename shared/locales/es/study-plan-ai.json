@@ -4,7 +4,7 @@
   "This computer is offline, or the program could not reach its service. Your picks are kept; send again once you are online.": "Este ordenador no tiene conexión o el programa no ha podido llegar a su servicio. Tu selección se conserva; vuelve a enviar cuando tengas conexión.",
   "Cancelled. Nothing was saved, and your picks are kept.": "Cancelado. No se ha guardado nada y tu selección se conserva.",
   "{{program}} did not answer within 3 minutes, so it was stopped. Nothing was saved, and your picks are kept.": "{{program}} no ha respondido en 3 minutos y se ha detenido. No se ha guardado nada y tu selección se conserva.",
-  "{{program}} says your plan has no allowance left for now. Nothing was saved, and your picks are kept.": "{{program}} indica que a tu plan no le queda uso disponible por ahora. No se ha guardado nada y tu selección se conserva.",
+  "{{program}} says your plan has no allowance left for now: “{{reason}}” Nothing was saved, and your picks are kept.": "{{program}} indica que a tu plan no le queda uso disponible por ahora: «{{reason}}» No se ha guardado nada y tu selección se conserva.",
   "This version of {{program}} is too old to run with its tools off. Update it, then send again.": "Esta versión de {{program}} es demasiado antigua para funcionar con las herramientas desactivadas. Actualízala y vuelve a enviar.",
   "{{program}} stopped: {{reason}} Nothing was saved, and your picks are kept.": "{{program}} se ha detenido: {{reason}} No se ha guardado nada y tu selección se conserva.",
   "{{program}} is not installed on this computer. Choose another program, or plan without AI.": "{{program}} no está instalado en este ordenador. Elige otro programa o planifica sin IA.",
