@@ -1,81 +1,136 @@
 {
  "oneLiner": {
-  "text": "RCP de alta calidad: compresiones a 100 a 120 por minuto, 5 a 6 cm; nunca interrumpir más de 10 segundos.",
+  "text": "Ante un paciente inconsciente que no respira o presenta respiración agónica: activar emergencias, pedir desfibrilador e iniciar compresiones de inmediato.",
   "stars": 2,
   "evidence": [
    {
-    "quote": "100 a 120 por minuto"
+    "quote": "Ante un paciente inconsciente que no respira o presenta respiración agónica"
    },
    {
-    "quote": "5 a 6 cm"
-   },
-   {
-    "quote": "Nunca interrumpir las compresiones durante más de 10 segundos"
+    "quote": "activar el sistema de emergencias, pedir desfibrilador e iniciar compresiones torácicas de inmediato"
    }
   ]
  },
- "caso": [
-  {
-   "entity": "Parada cardiorrespiratoria",
-   "text": "Paciente inconsciente que no respira o presenta respiración agónica: iniciar compresiones torácicas de inmediato",
-   "stars": 1,
-   "evidence": [
-    {
-     "quote": "inconsciente que no respira o presenta respiración agónica"
-    },
-    {
-     "quote": "iniciar compresiones torácicas de inmediato"
-    }
-   ]
-  }
- ],
+ "caso": [],
  "vs": [
   {
-   "title": "Capnografía cuantitativa durante la RCP",
+   "title": "Ramas del ritmo: desfibrilable frente a no desfibrilable",
    "columns": [
-    "EtCO2",
-    "Significado"
+    "FV / TV sin pulso",
+    "Asistolia / AESP"
    ],
    "rows": [
     {
-     "label": "EtCO2 bajo",
+     "label": "Descarga",
      "stars": 2,
      "cells": [
       {
-       "text": "EtCO2 inferior a 10 mmHg tras 20 minutos de RCP",
+       "text": "Descarga bifásica de 150-200 J",
        "evidence": [
         {
-         "quote": "EtCO2 inferior a 10 mmHg tras 20 minutos de RCP"
+         "quote": "Administrar una descarga bifásica de 150-200 J"
         }
        ]
       },
       {
-       "text": "Perfusión muy pobre; exige mejorar la calidad de las compresiones",
+       "text": "No desfibrilar la asistolia ni la actividad eléctrica sin pulso",
        "evidence": [
         {
-         "quote": "refleja perfusión muy pobre y exige mejorar la calidad de las compresiones"
+         "quote": "No desfibrilar la asistolia ni la actividad eléctrica sin pulso"
         }
        ]
       }
      ]
     },
     {
-     "label": "Aumento brusco del EtCO2",
+     "label": "RCP inicial",
      "stars": 2,
      "cells": [
       {
-       "text": "EtCO2 por encima de 40 mmHg",
+       "text": "Reanudar de inmediato compresiones durante 2 minutos sin comprobar el pulso inmediatamente después de la descarga",
        "evidence": [
         {
-         "quote": "aumento brusco del EtCO2 por encima de 40 mmHg"
+         "quote": "reanudar de inmediato las compresiones torácicas durante 2 minutos sin comprobar el pulso inmediatamente después de la descarga"
         }
        ]
       },
       {
-       "text": "Sugiere recuperación de la circulación espontánea (RCE)",
+       "text": "RCP de alta calidad durante 2 minutos",
        "evidence": [
         {
-         "quote": "sugiere recuperación de la circulación espontánea (RCE)"
+         "quote": "Iniciar RCP de alta calidad durante 2 minutos"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Reevaluación",
+     "stars": 1,
+     "cells": [
+      {
+       "text": "A los 2 minutos; si persiste FV o TV sin pulso, segunda descarga y 2 minutos de RCP",
+       "evidence": [
+        {
+         "quote": "Evaluar el ritmo a los 2 minutos; si persiste FV o TV sin pulso, administrar una segunda descarga y continuar 2 minutos de RCP"
+        }
+       ]
+      },
+      {
+       "text": "Ritmo cada 2 minutos; pulso únicamente si aparece un ritmo eléctrico organizado compatible con perfusión",
+       "evidence": [
+        {
+         "quote": "Reevaluar el ritmo cada 2 minutos y comprobar pulso únicamente si aparece un ritmo eléctrico organizado compatible con perfusión"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Adrenalina",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "1 mg IV/IO tras la tercera descarga; repetir cada 3-5 minutos",
+       "evidence": [
+        {
+         "quote": "Tras la tercera descarga, administrar adrenalina 1 mg IV/IO (repetir cada 3 a 5 minutos)"
+        }
+       ]
+      },
+      {
+       "text": "1 mg IV/IO tan pronto como se disponga de acceso vascular; repetir cada 3-5 minutos",
+       "evidence": [
+        {
+         "quote": "administrar adrenalina 1 mg IV/IO tan pronto como se disponga de acceso vascular, repitiendo cada 3 a 5 minutos"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Antiarrítmico",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Amiodarona 300 mg IV/IO en bolo tras la tercera descarga; si persiste tras la quinta, 150 mg IV/IO (alternativa: lidocaína 1-1,5 mg/kg inicial y 0,5-0,75 mg/kg adicional)",
+       "evidence": [
+        {
+         "quote": "Tras la tercera descarga"
+        },
+        {
+         "quote": "amiodarona 300 mg IV/IO en bolo"
+        },
+        {
+         "quote": "Si el ritmo desfibrilable persiste tras la quinta descarga, administrar una segunda dosis de amiodarona de 150 mg IV/IO (alternativa: lidocaína 1-1,5 mg/kg inicial y 0,5-0,75 mg/kg adicional)"
+        }
+       ]
+      },
+      {
+       "text": "—",
+       "evidence": [
+        {
+         "quote": "asistolia / AESP"
         }
        ]
       }
@@ -86,50 +141,54 @@
  ],
  "numeros": [
   {
-   "label": "Frecuencia de compresiones",
-   "value": "100 a 120",
-   "unit": "por minuto",
-   "consequence": "100 a 120 por minuto",
-   "decisive": true,
+   "label": "Profundidad de compresiones",
+   "value": "5-6",
+   "unit": "cm",
+   "consequence": "",
+   "decisive": false,
    "stars": 2,
    "evidence": [
     {
-     "quote": "100 a 120 por minuto"
+     "elementId": "paragraph-2a88461d",
+     "quote": "compresiones"
+    },
+    {
+     "quote": "con profundidad de 5 a 6 cm"
     }
    ]
   },
   {
-   "label": "Profundidad de compresiones",
-   "value": "5-6",
-   "unit": "cm",
-   "consequence": "profundidad de 5 a 6 cm",
-   "decisive": true,
+   "label": "Frecuencia de compresiones",
+   "value": "100-120",
+   "unit": "por minuto",
+   "consequence": "",
+   "decisive": false,
    "stars": 2,
    "evidence": [
     {
-     "quote": "profundidad de 5 a 6 cm"
+     "quote": "Realizar compresiones a una frecuencia de 100 a 120 por minuto"
     }
    ]
   },
   {
    "label": "Cambio de reanimador",
-   "value": "2",
+   "value": "cada 2",
    "unit": "minutos",
-   "consequence": "cambiando de reanimador cada 2 minutos",
+   "consequence": "Para evitar fatiga",
    "decisive": false,
-   "stars": 2,
+   "stars": 1,
    "evidence": [
     {
-     "quote": "cambiando de reanimador cada 2 minutos"
+     "quote": "cambiando de reanimador cada 2 minutos para evitar fatiga"
     }
    ]
   },
   {
-   "label": "Sin vía aérea avanzada",
-   "value": "30:2",
-   "unit": "relación",
-   "consequence": "30 compresiones por 2 ventilaciones",
-   "decisive": true,
+   "label": "Compresión:ventilación sin vía aérea avanzada",
+   "value": "30 compresiones por 2",
+   "unit": "ventilaciones",
+   "consequence": "",
+   "decisive": false,
    "stars": 2,
    "evidence": [
     {
@@ -138,114 +197,98 @@
    ]
   },
   {
-   "label": "Con vía aérea avanzada",
+   "label": "Ventilación una vez asegurada la vía aérea avanzada",
    "value": "10",
    "unit": "respiraciones por minuto",
-   "consequence": "ventilar de forma asíncrona a 10 respiraciones por minuto (una cada 6 segundos)",
-   "decisive": true,
+   "consequence": "Asíncrona, una cada 6 segundos, evitando la hiperventilación",
+   "decisive": false,
    "stars": 2,
    "evidence": [
     {
-     "quote": "ventilar de forma asíncrona a 10 respiraciones por minuto (una cada 6 segundos)"
+     "quote": "una vez asegurada la vía aérea avanzada, ventilar de forma asíncrona a 10 respiraciones por minuto (una cada 6 segundos) evitando la hiperventilación"
     }
    ]
   },
   {
-   "label": "Descarga bifásica",
-   "value": "150-200",
-   "unit": "J",
-   "consequence": "descarga bifásica de 150-200 J",
+   "label": "EtCO2 tras 20 minutos de RCP",
+   "value": "< 10",
+   "unit": "mmHg",
+   "consequence": "Perfusión muy pobre: exige mejorar la calidad de las compresiones",
    "decisive": true,
    "stars": 2,
    "evidence": [
     {
-     "quote": "descarga bifásica de 150-200 J"
+     "quote": "La capnografía cuantitativa con EtCO2 inferior a 10 mmHg tras 20 minutos de RCP refleja perfusión muy pobre y exige mejorar la calidad de las compresiones"
     }
    ]
   },
   {
-   "label": "Adrenalina",
-   "value": "1",
-   "unit": "mg",
-   "consequence": "adrenalina 1 mg IV/IO (repetir cada 3 a 5 minutos)",
+   "label": "Aumento brusco del EtCO2",
+   "value": "> 40",
+   "unit": "mmHg",
+   "consequence": "Sugiere recuperación de la circulación espontánea (RCE)",
    "decisive": true,
    "stars": 2,
    "evidence": [
     {
-     "quote": "adrenalina 1 mg IV/IO (repetir cada 3 a 5 minutos)"
-    }
-   ]
-  },
-  {
-   "label": "Amiodarona",
-   "value": "300",
-   "unit": "mg",
-   "consequence": "tras la tercera descarga, amiodarona 300 mg IV/IO en bolo",
-   "decisive": true,
-   "stars": 2,
-   "evidence": [
-    {
-     "quote": "Tras la tercera descarga"
-    },
-    {
-     "quote": "amiodarona 300 mg IV/IO en bolo"
+     "quote": "un aumento brusco del EtCO2 por encima de 40 mmHg sugiere recuperación de la circulación espontánea (RCE)"
     }
    ]
   }
  ],
  "flujo": [
   {
-   "title": "Rama desfibrilable (FV / TV sin pulso)",
+   "title": "Secuencia inicial",
    "nodes": [
     {
-     "id": "d1",
-     "text": "Descarga bifásica de 150-200 J y reanudar de inmediato las compresiones torácicas durante 2 minutos",
+     "id": "a",
+     "text": "Paciente inconsciente que no respira o respiración agónica",
      "evidence": [
       {
-       "quote": "descarga bifásica de 150-200 J y reanudar de inmediato las compresiones torácicas durante 2 minutos"
+       "quote": "Ante un paciente inconsciente que no respira o presenta respiración agónica"
       }
      ]
     },
     {
-     "id": "d2",
-     "text": "Evaluar el ritmo a los 2 minutos; si persiste FV o TV sin pulso, segunda descarga y 2 minutos de RCP",
+     "id": "b",
+     "text": "Activar emergencias, pedir desfibrilador, iniciar compresiones de inmediato",
      "evidence": [
       {
-       "quote": "Evaluar el ritmo a los 2 minutos; si persiste FV o TV sin pulso, administrar una segunda descarga y continuar 2 minutos de RCP"
+       "quote": "activar el sistema de emergencias, pedir desfibrilador e iniciar compresiones torácicas de inmediato"
       }
      ]
     },
     {
-     "id": "d3",
-     "text": "Tras la tercera descarga: adrenalina 1 mg IV/IO (repetir cada 3 a 5 minutos) y amiodarona 300 mg IV/IO en bolo",
+     "id": "c",
+     "text": "Rama desfibrilable (FV / TV sin pulso)",
      "evidence": [
       {
-       "quote": "Tras la tercera descarga, administrar adrenalina 1 mg IV/IO (repetir cada 3 a 5 minutos) y amiodarona 300 mg IV/IO en bolo"
+       "quote": "Rama desfibrilable (FV / TV sin pulso)"
       }
      ]
     },
     {
-     "id": "d4",
-     "text": "Si el ritmo desfibrilable persiste tras la quinta descarga, segunda dosis de amiodarona de 150 mg IV/IO",
+     "id": "d",
+     "text": "Rama no desfibrilable (asistolia / AESP)",
      "evidence": [
       {
-       "quote": "Si el ritmo desfibrilable persiste tras la quinta descarga, administrar una segunda dosis de amiodarona de 150 mg IV/IO"
+       "quote": "Rama no desfibrilable (asistolia / AESP)"
       }
      ]
     }
    ],
    "edges": [
     {
-     "from": "d1",
-     "to": "d2"
+     "from": "a",
+     "to": "b"
     },
     {
-     "from": "d2",
-     "to": "d3"
+     "from": "b",
+     "to": "c"
     },
     {
-     "from": "d3",
-     "to": "d4"
+     "from": "b",
+     "to": "d"
     }
    ]
   }
@@ -255,72 +298,55 @@
    "kind": "tx",
    "bullets": [
     {
-     "text": "Descarga bifásica de 150-200 J, luego RCP inmediata 2 minutos sin comprobar el pulso inmediatamente después de la descarga; tras la tercera descarga adrenalina 1 mg y amiodarona 300 mg",
-     "stars": 2,
+     "text": "Compresiones permitiendo la reexpansión torácica completa.",
+     "stars": 1,
      "evidence": [
       {
-       "quote": "descarga bifásica de 150-200 J y reanudar de inmediato las compresiones torácicas durante 2 minutos sin comprobar el pulso inmediatamente después de la descarga"
+       "elementId": "paragraph-2a88461d",
+       "quote": "compresiones"
       },
       {
-       "quote": "Tras la tercera descarga, administrar adrenalina 1 mg IV/IO (repetir cada 3 a 5 minutos) y amiodarona 300 mg IV/IO en bolo"
+       "quote": "permitiendo la reexpansión torácica completa"
       }
      ]
     },
     {
-     "text": "Si el ritmo desfibrilable persiste tras la quinta descarga: segunda dosis de amiodarona de 150 mg IV/IO",
-     "stars": 1,
-     "evidence": [
-      {
-       "quote": "Si el ritmo desfibrilable persiste tras la quinta descarga, administrar una segunda dosis de amiodarona de 150 mg IV/IO"
-      }
-     ]
-    },
-    {
-     "text": "Asistolia o AESP: RCP de alta calidad durante 2 minutos y adrenalina 1 mg IV/IO tan pronto como se disponga de acceso vascular, repitiendo cada 3 a 5 minutos",
+     "text": "Buscar y tratar activamente las causas reversibles en todo momento.",
      "stars": 2,
      "evidence": [
       {
-       "quote": "Iniciar RCP de alta calidad durante 2 minutos y administrar adrenalina 1 mg IV/IO tan pronto como se disponga de acceso vascular, repitiendo cada 3 a 5 minutos"
-      }
-     ]
-    },
-    {
-     "text": "Comprobar pulso únicamente si aparece un ritmo eléctrico organizado compatible con perfusión",
-     "stars": 1,
-     "evidence": [
-      {
-       "quote": "comprobar pulso únicamente si aparece un ritmo eléctrico organizado compatible con perfusión"
+       "quote": "Buscar y tratar activamente las causas reversibles en todo momento"
       }
      ]
     }
    ]
   },
   {
-   "kind": "dx",
+   "kind": "causes",
    "bullets": [
     {
-     "text": "Causas reversibles, las 4 H: hipoxia, hipovolemia, hipo/hiperpotasemia y alteraciones metabólicas, hipotermia; las 4 T: neumotórax a tensión, taponamiento cardiaco, tóxicos, trombosis coronaria o pulmonar",
-     "stars": 1,
-     "evidence": [
-      {
-       "quote": "las 4 H (hipoxia, hipovolemia, hipo/hiperpotasemia y alteraciones metabólicas, hipotermia) y las 4 T (neumotórax a tensión, taponamiento cardiaco, tóxicos, trombosis coronaria o pulmonar)"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "kind": "monitoring",
-   "bullets": [
-    {
-     "text": "EtCO2 inferior a 10 mmHg tras 20 minutos de RCP: perfusión muy pobre; aumento brusco por encima de 40 mmHg sugiere RCE",
+     "text": "Causas reversibles, 4 H: hipoxia, hipovolemia, hipo/hiperpotasemia y alteraciones metabólicas, hipotermia.",
      "stars": 2,
      "evidence": [
       {
-       "quote": "EtCO2 inferior a 10 mmHg tras 20 minutos de RCP refleja perfusión muy pobre"
+       "elementId": "paragraph-a289144d",
+       "quote": "causas reversibles"
       },
       {
-       "quote": "aumento brusco del EtCO2 por encima de 40 mmHg sugiere recuperación de la circulación espontánea (RCE)"
+       "quote": "las 4 H (hipoxia, hipovolemia, hipo/hiperpotasemia y alteraciones metabólicas, hipotermia)"
+      }
+     ]
+    },
+    {
+     "text": "Causas reversibles, 4 T: neumotórax a tensión, taponamiento cardiaco, tóxicos, trombosis coronaria o pulmonar.",
+     "stars": 2,
+     "evidence": [
+      {
+       "elementId": "paragraph-a289144d",
+       "quote": "causas reversibles"
+      },
+      {
+       "quote": "las 4 T (neumotórax a tensión, taponamiento cardiaco, tóxicos, trombosis coronaria o pulmonar)"
       }
      ]
     }
@@ -329,7 +355,7 @@
  ],
  "nunca": [
   {
-   "text": "Nunca interrumpir las compresiones durante más de 10 segundos",
+   "text": "Nunca interrumpir las compresiones durante más de 10 segundos.",
    "why": "",
    "stars": 2,
    "evidence": [
@@ -337,86 +363,68 @@
      "quote": "Nunca interrumpir las compresiones durante más de 10 segundos"
     }
    ]
-  },
-  {
-   "text": "No desfibrilar la asistolia ni la actividad eléctrica sin pulso",
-   "why": "",
-   "stars": 2,
-   "evidence": [
-    {
-     "quote": "No desfibrilar la asistolia ni la actividad eléctrica sin pulso"
-    }
-   ]
-  },
-  {
-   "text": "Ventilar con vía aérea avanzada evitando la hiperventilación",
-   "why": "",
-   "stars": 1,
-   "evidence": [
-    {
-     "quote": "vía aérea avanzada, ventilar de forma asíncrona a 10 respiraciones por minuto (una cada 6 segundos) evitando la hiperventilación"
-    }
-   ]
   }
  ],
- "buzzwords": [
-  {
-   "term": "RCE",
-   "concept": "recuperación de la circulación espontánea",
-   "evidence": [
-    {
-     "quote": "recuperación de la circulación espontánea (RCE)"
-    }
-   ]
-  }
- ],
+ "buzzwords": [],
  "mnemonics": [],
  "cards": [
   {
-   "q": "Frecuencia de compresiones?",
-   "a": "100 a 120 por minuto",
+   "q": "¿Cómo cambia la ventilación una vez asegurada la vía aérea avanzada?",
+   "a": "Pasa a ser asíncrona, a 10 respiraciones por minuto, evitando la hiperventilación.",
    "evidence": [
     {
-     "quote": "100 a 120 por minuto"
-    }
-   ]
-  },
-  {
-   "q": "Profundidad de compresiones?",
-   "a": "5 a 6 cm",
-   "evidence": [
-    {
-     "quote": "5 a 6 cm"
-    }
-   ]
-  },
-  {
-   "q": "Energía de la descarga bifásica?",
-   "a": "150-200 J",
-   "evidence": [
-    {
-     "quote": "descarga bifásica de 150-200 J"
-    }
-   ]
-  },
-  {
-   "q": "Se desfibrila la asistolia?",
-   "a": "No desfibrilar la asistolia ni la actividad eléctrica sin pulso",
-   "evidence": [
-    {
-     "quote": "No desfibrilar la asistolia ni la actividad eléctrica sin pulso"
-    }
-   ]
-  },
-  {
-   "q": "Dosis inicial de amiodarona?",
-   "a": "300 mg IV/IO en bolo tras la tercera descarga",
-   "evidence": [
-    {
-     "quote": "Tras la tercera descarga"
+     "quote": "una vez asegurada la vía aérea avanzada, ventilar de forma asíncrona a 10 respiraciones por minuto"
     },
     {
-     "quote": "amiodarona 300 mg IV/IO en bolo"
+     "quote": "evitando la hiperventilación"
+    }
+   ]
+  },
+  {
+   "q": "¿Cuándo se da adrenalina en FV / TV sin pulso y cuándo en asistolia / AESP?",
+   "a": "FV / TV sin pulso: tras la tercera descarga; asistolia / AESP: tan pronto como se disponga de acceso vascular.",
+   "evidence": [
+    {
+     "quote": "FV / TV sin pulso"
+    },
+    {
+     "quote": "Tras la tercera descarga, administrar adrenalina 1 mg IV/IO"
+    },
+    {
+     "quote": "asistolia / AESP"
+    },
+    {
+     "quote": "tan pronto como se disponga de acceso vascular"
+    }
+   ]
+  },
+  {
+   "q": "Tras una descarga, ¿se comprueba el pulso inmediatamente?",
+   "a": "No: reanudar de inmediato las compresiones durante 2 minutos sin comprobar el pulso inmediatamente después de la descarga.",
+   "evidence": [
+    {
+     "quote": "reanudar de inmediato las compresiones torácicas durante 2 minutos sin comprobar el pulso inmediatamente después de la descarga"
+    }
+   ]
+  },
+  {
+   "q": "En la rama no desfibrilable, ¿cuándo se comprueba el pulso?",
+   "a": "Únicamente si aparece un ritmo eléctrico organizado compatible con perfusión.",
+   "evidence": [
+    {
+     "quote": "Rama no desfibrilable"
+    },
+    {
+     "quote": "comprobar pulso únicamente si aparece un ritmo eléctrico organizado compatible con perfusión"
+    }
+   ]
+  },
+  {
+   "q": "¿Qué sugiere un aumento brusco del EtCO2 por encima de 40 mmHg?",
+   "a": "Recuperación de la circulación espontánea (RCE).",
+   "evidence": [
+    {
+     "quote": "un aumento brusco del EtCO2 por encima de 40 mmHg sugiere recuperación de la circulación espontánea (RCE)"
     }
    ]
   }

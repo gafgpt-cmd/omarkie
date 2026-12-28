@@ -745,7 +745,7 @@
 .fold-estudio-table thead th { padding: 2px 6px; color: var(--muted); }
 .fold-estudio-table tbody tr:last-child > :is(th, td) { border-bottom: 0; }
 .fold-estudio-table mark { padding-inline: 3px; background: color-mix(in srgb, var(--warning, var(--accent)) 28%, var(--paper)); color: var(--ink); font-weight: 650; }
-.fold-estudio-value { white-space: nowrap; }
+.fold-estudio-quantity { white-space: nowrap; }
 .fold-estudio-diagram { position: relative; padding-inline-end: 2.25rem; }
 .fold-estudio-diagram > svg { position: absolute; inset: 0 0 auto auto; inset-inline: auto 0; inline-size: 2.25rem; block-size: 100%; color: var(--accent); pointer-events: none; overflow: visible; }
 .fold-estudio-diagram > svg:dir(rtl) { transform: scaleX(-1); }

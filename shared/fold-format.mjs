@@ -158,10 +158,10 @@ export const ESTUDIO_FORMAT = "omarkie/fold-estudio";
 export const ESTUDIO_VERSION = 1;
 // Blocks in reading order; each holds a list. `oneLiner` is the one item that may be null.
 export const ESTUDIO_BLOCKS = Object.freeze(["caso", "vs", "numeros", "flujo", "bloques", "nunca", "buzzwords", "mnemonics", "cards", "gaps"]);
-export const BLOQUE_KINDS = Object.freeze(["mechanism", "dx", "tx", "monitoring", "pitfall", "prognosis"]);
+export const BLOQUE_KINDS = Object.freeze(["presentation", "causes", "mechanism", "uses", "dx", "tx", "monitoring", "complications", "pitfall", "prognosis"]);
 export const ESTUDIO_LIMITS = Object.freeze({
-  oneLinerWords: 25, lineWords: 30, vs: 3, vsRows: 7, vsColumns: 5, numeros: 10, flujo: 2, flujoNodes: 10,
-  bloques: 6, bullets: 6, nunca: 8, buzzwords: 6, mnemonics: 2, cards: 10, caso: 6, gaps: 10,
+  oneLinerWords: 25, lineWords: 30, vs: 6, vsRows: 7, vsColumns: 5, numeros: 20, flujo: 4, flujoNodes: 10,
+  bloques: 10, bullets: 8, nunca: 8, buzzwords: 6, mnemonics: 2, cards: 10, caso: 6, gaps: 10,
 });
 
 const TYPE_OK = Object.freeze({
@@ -241,7 +241,7 @@ export function estudioSchema(evidence, { stored }) {
       columns: { type: "array", minItems: 1, items: schemaText },
       rows: { type: "array", minItems: 2, items: record({ label: schemaText, stars: schemaStars, cells: { type: "array", minItems: 1, items: grounded({ text: schemaText }) } }) },
     })),
-    numeros: list(grounded({ label: schemaText, value: schemaText, unit: schemaOptional, consequence: schemaText, decisive: { type: "boolean" }, stars: schemaStars })),
+    numeros: list(grounded({ label: schemaText, value: schemaText, unit: schemaOptional, consequence: schemaOptional, decisive: { type: "boolean" }, stars: schemaStars })),
     flujo: list(record({
       title: schemaText,
       nodes: { type: "array", minItems: 2, items: grounded({ id: schemaId, text: schemaText }) },

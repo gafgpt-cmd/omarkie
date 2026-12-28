@@ -14,7 +14,8 @@ import { createTranslator } from "../shared/i18n.mjs";
 
 const ev = quote => [{ elementId: "u1", start: 0, end: quote.length, quote }];
 // FoldEstudio.tsx blockTitle: the pane's heading keys per block kind.
-const blockTitle = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" };
+const blockTitle = { presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment",
+  monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis" };
 const fold = { meta: { model: "fixture" }, estudio: {
   oneLiner: { text: "Dantroleno es el antídoto.", stars: 2, evidence: ev("Dantroleno es el antídoto.") },
   caso: [{ entity: "Paciente", text: "Rigidez del masetero tras succinilcolina", stars: 1, evidence: ev("rigidez del masetero") }],
@@ -42,33 +43,56 @@ test("Estudio export headings use the UI language with the pane's own strings", 
     `# ${title} · ${t("Estudio")}`,
     `> ${t("AI")} · Payload · fixture · ${t("Some sections changed")}`,
     `## ${t("Typical case")}`,
+    // Intent: the table that tells look-alikes apart is read first, so it stands above the flow and the one-line blocks.
+    `## ${t("{{title}} (vs)", { title: "HM vs SNM" })}`,
     `## ${t("Flow")} · Crisis`,
-    `## ${t("Flow evidence")}`,
     `## ⚠ ${t("Never", { context: "estudio" })}`,
     ...Object.values(blockTitle).map(key => `## ${t(key)}`),
-    `## ${t("{{title}} (vs)", { title: "HM vs SNM" })}`,
     `## ${t("Numbers")}`,
     `## ${t("Mnemonic")} · Signos: CALOR`,
     `## ${t("Buzzwords")}`,
     `## ${t("Source gaps")}`,
     `## ${t("Study cards")}`,
   ]);
-  for (const line of ["> IA · Payload · fixture · Algunas secciones han cambiado", "## Caso típico", "## Flujo · Crisis", "## Evidencia del flujo",
-    "## ⚠ Nunca", "## Mecanismo", "## Errores frecuentes", "## HM vs SNM (comparación)", "## Números", "| Números | Valor | Consecuencia |",
-    "- Omitido tras la verificación[^e17]", "## Tarjetas"]) assert.ok(markdown.split("\n").includes(line), line);
+  for (const line of ["> IA · Payload · fixture · Algunas secciones han cambiado", "## Caso típico", "## Flujo · Crisis", "Evidencia del flujo: [^e5][^e6]",
+    "## ⚠ Nunca", "## Causas", "## Usos", "## Complicaciones", "## Mecanismo", "## Errores frecuentes", "## HM vs SNM (comparación)", "| Nombre | HM | SNM |", "## Números", "| Números | Valor | Consecuencia |",
+    "- Omitido tras la verificación[^e21]", "## Tarjetas"]) assert.ok(markdown.split("\n").includes(line), line);
   const slides = estudioMarkdown(title, fold, false, { slides: true, t });
   assert.ok(slides.split("\n").includes("## Evidencia"));
   assert.match(marpSlides(slides, title, "model", t), /\nfooter: 'IA · Estudio'\n/);
 });
 
 test("English UI and the CLI (no translator) export the same Numbers heading and bytes", () => {
-  const golden = { markdown: "e8aee5410932a7a5832549c53a74d5efbb8a73edf30bc6af4646c7108aacfb0c",
-    slides: "0596fb55d57cbe2864f6624a7a2107e9ec9887b1edc7fcde6913946f3c34872c", deck: "cf3c34045760dddd22318e5c0ef30ad4344bb895d07698d48025d428736a8364" };
+  const golden = { markdown: "d491feb8a69c3b720184b4fdc2dc427b373307ec08096ea063af77c08a06d89f",
+    slides: "f2c2e303fb6073424c7c7ab51318d6ac7ec67210766bb540ac0750f3d8aaeafc", deck: "a4caabea4d2e10a7ab08c7808466a532a6b0031d0d3ecbe13dccb75cb63de1a5" };
   for (const t of [undefined, createTranslator("en")]) {
     const markdown = estudioMarkdown(title, fold, true, { t }), slides = estudioMarkdown(title, fold, false, { slides: true, t });
     assert.deepEqual({ markdown: sha(markdown), slides: sha(slides), deck: sha(marpSlides(slides, title, "model", t)) }, golden);
   }
   assert.equal(sha(marpSlides(estudioMarkdown(title, fold, false, { slides: true }), title, "model")), golden.deck);
+});
+
+// Intent: no filler on a study sheet; a note that gives no effect for any number used to leave a whole empty column.
+test("Estudio export leaves the Consequence column out only when no number has one", () => {
+  const plain = { ...fold.estudio.numeros[0], label: "Succinilcolina", consequence: "" };
+  const rows = numeros => estudioMarkdown(title, { ...fold, estudio: { ...fold.estudio, numeros } }, false).split("\n## Numbers\n")[1].split("\n").filter(line => line.startsWith("|"));
+  assert.deepEqual(rows([plain]).map(line => line.replace(/\[\^e\d+\]/g, "")), ["| Numbers | Value |", "| --- | --- |", "| Succinilcolina ★ | **2,5 mg/kg** |"]);
+  assert.deepEqual(rows([plain, fold.estudio.numeros[0]]).map(line => line.replace(/\[\^e\d+\]/g, "")), ["| Numbers | Value | Consequence |", "| --- | --- | --- |",
+    "| Succinilcolina ★ | **2,5 mg/kg** |  |", "| Dantroleno ★ | **2,5 mg/kg** | dosis inicial |"]);
+});
+
+// Intent: each fact has one home on a study sheet; the export used to write every flow step again under its diagram.
+test("Estudio export writes each flow step once, a step no arrow reaches included, and keeps every step's source", () => {
+  const node = (id, text) => ({ id, text, evidence: ev(text) });
+  const flow = { title: "Parada", nodes: [node("a", "Compresiones"), node("b", "Descarga"), node("c", "Adrenalina"), node("d", "Causas reversibles")],
+    edges: [{ from: "a", to: "b", label: "desfibrilable" }, { from: "a", to: "c", label: "no desfibrilable" }] };
+  const sheet = { meta: { model: "fixture" }, estudio: { ...fold.estudio, flujo: [flow] } };
+  const section = markdown => markdown.split("\n## ").find(part => part.startsWith("Flow · Parada")).split("\n").filter(line => line && line !== "---").slice(1);
+  assert.deepEqual(section(estudioMarkdown(title, sheet, false, { slides: true })), [
+    "- Compresiones (e5) → **desfibrilable** → Descarga (e6)", "- Compresiones → **no desfibrilable** → Adrenalina (e7)", "- Causas reversibles (e8)"]);
+  const page = section(estudioMarkdown(title, sheet, false));
+  for (const { text } of flow.nodes) assert.equal(page.filter(line => line.includes(text)).length, 1, text);
+  assert.equal(page.at(-1), "Flow evidence: [^e5][^e6][^e7][^e8]");
 });
 
 test("the app's Estudio Markdown and Marp exports follow the translator it passes; omitted keeps English", async t => {
@@ -99,7 +123,7 @@ test("the app's Estudio Markdown and Marp exports follow the translator it passe
   const es = createTranslator("es");
   const save = async (mode, file, translator) => readFile((await exportGlassNote({ root, note, mode, stop: "estudio", out: path.join(out, file), appData, t: translator })).out, "utf8");
   const sheet = await save("fold", "es.md", es);
-  for (const line of ["# lock · Estudio", "> IA · claude · fixture", "## Flujo · Lock sequence", "## Evidencia del flujo", "## Números", "| Números | Valor | Consecuencia |"]) {
+  for (const line of ["# lock · Estudio", "> IA · claude · fixture", "## Flujo · Lock sequence", "Evidencia del flujo: [^e1][^e2]", "## Números", "| Números | Valor | Consecuencia |"]) {
     assert.ok(sheet.split("\n").includes(line), line);
   }
   const deck = await save("slides", "es.marp.md", es);
@@ -107,7 +131,7 @@ test("the app's Estudio Markdown and Marp exports follow the translator it passe
   for (const line of ["> IA · claude · fixture", "## Flujo · Lock sequence", "## Evidencia"]) assert.ok(deck.split("\n").includes(line), line);
 
   const cli = await save("fold", "cli.md");
-  for (const line of ["> AI · claude · fixture", "## Flow · Lock sequence", "## Flow evidence", "| Numbers | Value | Consequence |"]) assert.ok(cli.split("\n").includes(line), line);
+  for (const line of ["> AI · claude · fixture", "## Flow · Lock sequence", "Flow evidence: [^e1][^e2]", "| Numbers | Value | Consequence |"]) assert.ok(cli.split("\n").includes(line), line);
   const cliDeck = await save("slides", "cli.marp.md");
   assert.match(cliDeck, /\nfooter: 'AI · Estudio'\n/);
   assert.ok(cliDeck.split("\n").includes("## Evidence"));

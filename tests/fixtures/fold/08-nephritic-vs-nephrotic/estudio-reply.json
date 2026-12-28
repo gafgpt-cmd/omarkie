@@ -1,76 +1,447 @@
 {
-  "oneLiner": { "text": "Nephritic: proteinuria below 3.5 g/day with RBC casts. Nephrotic: proteinuria ≥3.5 g/day without red blood cell casts.", "stars": 2, "evidence": [{ "quote": "Proteinuria stays below 3.5 g/day" }, { "quote": "red blood cell casts" }, { "quote": "Hallmark proteinuria is ≥3.5 g/day" }, { "quote": "without red blood cell casts" }] },
-  "caso": [
-    { "entity": "Nephritic syndrome", "text": "inflammatory damage to the glomerular basement membrane, leaking red blood cells and mild-to-moderate protein", "stars": 1, "evidence": [{ "quote": "Nephritic syndrome results from inflammatory damage to the glomerular basement membrane, allowing red blood cells and mild-to-moderate protein to leak into the urine" }] },
-    { "entity": "Nephrotic syndrome", "text": "podocyte foot-process effacement without prominent glomerular inflammation", "stars": 1, "evidence": [{ "quote": "Nephrotic syndrome reflects podocyte foot-process effacement without prominent glomerular inflammation" }] }
-  ],
-  "vs": [
+ "oneLiner": {
+  "text": "Recognising which syndrome dominates directs biopsy timing, serology, and complication prophylaxis.",
+  "stars": 2,
+  "evidence": [
+   {
+    "quote": "Recognising which syndrome dominates directs biopsy timing, serology, and complication prophylaxis"
+   }
+  ]
+ },
+ "caso": [],
+ "vs": [
+  {
+   "title": "Nephritic vs nephrotic syndrome",
+   "columns": [
+    "Nephritic",
+    "Nephrotic"
+   ],
+   "rows": [
     {
-      "title": "Nephritic vs nephrotic",
-      "columns": ["Nephritic", "Nephrotic"],
-      "rows": [
-        { "label": "Proteinuria", "stars": 2, "cells": [
-          { "text": "Stays below 3.5 g/day", "evidence": [{ "quote": "Proteinuria stays below 3.5 g/day" }] },
-          { "text": "≥3.5 g/day", "evidence": [{ "quote": "Hallmark proteinuria is ≥3.5 g/day" }] }
-        ] },
-        { "label": "Urinalysis", "stars": 2, "cells": [
-          { "text": "Dysmorphic red blood cells and red blood cell casts", "evidence": [{ "quote": "dysmorphic red blood cells (acanthocytes) and red blood cell casts" }] },
-          { "text": "Fatty casts, oval fat bodies, Maltese crosses, without red blood cell casts", "evidence": [{ "quote": "Urinalysis reveals fatty casts, oval fat bodies, and Maltese crosses under polarised light, without red blood cell casts" }] }
-        ] },
-        { "label": "Mechanism", "stars": 1, "cells": [
-          { "text": "Inflammatory damage to the glomerular basement membrane", "evidence": [{ "quote": "inflammatory damage to the glomerular basement membrane" }] },
-          { "text": "Podocyte foot-process effacement without prominent glomerular inflammation", "evidence": [{ "quote": "podocyte foot-process effacement without prominent glomerular inflammation" }] }
-        ] }
-      ]
+     "label": "Mechanism",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Glomerular inflammation with capillary wall damage; basement membrane damage lets red blood cells and mild-to-moderate protein leak into urine",
+       "evidence": [
+        {
+         "quote": "nephritic syndrome (glomerular inflammation with capillary wall damage)"
+        },
+        {
+         "quote": "inflammatory damage to the glomerular basement membrane, allowing red blood cells and mild-to-moderate protein to leak into the urine"
+        }
+       ]
+      },
+      {
+       "text": "Podocyte injury and foot-process effacement without prominent glomerular inflammation; massive loss of charge and size filtration barrier",
+       "evidence": [
+        {
+         "quote": "podocyte injury causing massive loss of the charge and size filtration barrier"
+        },
+        {
+         "quote": "podocyte foot-process effacement without prominent glomerular inflammation"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Proteinuria",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Below 3.5 g/day",
+       "evidence": [
+        {
+         "quote": "Proteinuria stays below 3.5 g/day"
+        }
+       ]
+      },
+      {
+       "text": "Hallmark ≥3.5 g/day (urine protein-to-creatinine ratio ≥3.5 g/g), frothy urine",
+       "evidence": [
+        {
+         "quote": "Hallmark proteinuria is ≥3.5 g/day (urine protein-to-creatinine ratio ≥3.5 g/g), producing frothy urine"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Urinalysis",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Classically dysmorphic red blood cells (acanthocytes) and red blood cell casts; cola-coloured haematuria",
+       "evidence": [
+        {
+         "quote": "Urinalysis classically shows dysmorphic red blood cells (acanthocytes) and red blood cell casts, producing cola-coloured haematuria"
+        }
+       ]
+      },
+      {
+       "text": "Fatty casts, oval fat bodies, Maltese crosses under polarised light, without red blood cell casts",
+       "evidence": [
+        {
+         "quote": "fatty casts, oval fat bodies, and Maltese crosses under polarised light, without red blood cell casts"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Oedema",
+     "stars": 1,
+     "cells": [
+      {
+       "text": "Mild-to-moderate periorbital oedema",
+       "evidence": [
+        {
+         "quote": "mild-to-moderate periorbital oedema"
+        }
+       ]
+      },
+      {
+       "text": "Marked dependent or periorbital oedema (anasarca)",
+       "evidence": [
+        {
+         "quote": "marked dependent or periorbital oedema (anasarca)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Systemic findings",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Impaired glomerular filtration: oliguria, azotaemia (rising BUN and creatinine), salt retention, hypertension",
+       "evidence": [
+        {
+         "quote": "Impaired glomerular filtration leads to oliguria, azotaemia (rising BUN and creatinine), salt retention, and hypertension"
+        }
+       ]
+      },
+      {
+       "text": "Severe hypoalbuminaemia (<3.0 g/dL); albumin loss drives compensatory hepatic lipoprotein synthesis (hyperlipidaemia)",
+       "evidence": [
+        {
+         "quote": "severe hypoalbuminaemia (<3.0 g/dL)"
+        },
+        {
+         "quote": "Loss of albumin drives compensatory hepatic lipoprotein synthesis (hyperlipidaemia)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Thrombosis and infection",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "—",
+       "evidence": [
+        {
+         "elementId": "paragraph-166a080a",
+         "quote": "Nephritic syndrome"
+        }
+       ]
+      },
+      {
+       "text": "Antithrombin III loss: hypercoagulability, renal vein thrombosis risk (especially membranous nephropathy); immunoglobulin loss: susceptibility to encapsulated bacteria such as Streptococcus pneumoniae",
+       "evidence": [
+        {
+         "quote": "Urinary loss of antithrombin III creates a hypercoagulable state with risk of renal vein thrombosis (especially in membranous nephropathy), and urinary loss of immunoglobulins increases susceptibility to encapsulated bacteria such as Streptococcus pneumoniae"
+        }
+       ]
+      }
+     ]
     }
-  ],
-  "numeros": [
-    { "label": "Nephritic proteinuria", "value": "<3.5", "unit": "g/day", "consequence": "stays below 3.5 g/day", "decisive": true, "stars": 2, "evidence": [{ "quote": "Proteinuria stays below 3.5 g/day" }] },
-    { "label": "Nephrotic proteinuria", "value": "≥3.5", "unit": "g/day", "consequence": "hallmark; urine protein-to-creatinine ratio ≥3.5 g/g", "decisive": true, "stars": 2, "evidence": [{ "quote": "Hallmark proteinuria is ≥3.5 g/day (urine protein-to-creatinine ratio ≥3.5 g/g)" }] },
-    { "label": "Albumin in nephrotic syndrome", "value": "<3.0", "unit": "g/dL", "consequence": "severe hypoalbuminaemia", "decisive": true, "stars": 1, "evidence": [{ "quote": "severe hypoalbuminaemia (<3.0 g/dL)" }] },
-    { "label": "Post-streptococcal glomerulonephritis latency", "value": "2-4", "unit": "weeks", "consequence": "after pharyngitis or impetigo", "decisive": false, "stars": 1, "evidence": [{ "quote": "2-4 weeks after pharyngitis or impetigo" }] },
-    { "label": "IgA nephropathy latency", "value": "1-3", "unit": "days", "consequence": "synpharyngitic haematuria", "decisive": false, "stars": 1, "evidence": [{ "quote": "synpharyngitic haematuria within 1-3 days" }] }
-  ],
-  "flujo": [],
-  "bloques": [
-    { "kind": "dx", "bullets": [
-      { "text": "Proteinuria cut-off: nephritic stays below 3.5 g/day; nephrotic is ≥3.5 g/day, urine protein-to-creatinine ratio ≥3.5 g/g", "stars": 2, "evidence": [{ "quote": "Proteinuria stays below 3.5 g/day" }, { "quote": "Hallmark proteinuria is ≥3.5 g/day (urine protein-to-creatinine ratio ≥3.5 g/g)" }] },
-      { "text": "Nephritic urine sediment: dysmorphic red blood cells (acanthocytes) and red blood cell casts, cola-coloured haematuria", "stars": 2, "evidence": [{ "quote": "Urinalysis classically shows dysmorphic red blood cells (acanthocytes) and red blood cell casts, producing cola-coloured haematuria" }] },
-      { "text": "Nephrotic urine sediment: fatty casts, oval fat bodies and Maltese crosses, without red blood cell casts", "stars": 2, "evidence": [{ "quote": "Urinalysis reveals fatty casts, oval fat bodies, and Maltese crosses under polarised light, without red blood cell casts" }] },
-      { "text": "Nephritic hallmarks: oliguria, azotaemia, hypertension; post-streptococcal low C3 at 2-4 weeks; IgA nephropathy within 1-3 days, normal complement; rapidly progressive crescents", "stars": 2, "evidence": [{ "quote": "oliguria, azotaemia" }, { "quote": "hypertension" }, { "quote": "post-streptococcal glomerulonephritis (low C3" }, { "quote": "2-4 weeks" }, { "quote": "IgA nephropathy (synpharyngitic haematuria within 1-3 days, normal complement)" }, { "quote": "rapidly progressive glomerulonephritis (crescents" }] },
-      { "text": "Mnemonic PHARAOH for nephritic features", "stars": 1, "evidence": [{ "quote": "Use the mnemonic PHARAOH for nephritic features" }] }
-    ] },
-    { "kind": "mechanism", "bullets": [
-      { "text": "Nephrotic hallmarks: severe hypoalbuminaemia (<3.0 g/dL), anasarca, hyperlipidaemia, antithrombin III loss with hypercoagulable renal vein thrombosis, encapsulated bacteria from immunoglobulin loss", "stars": 2, "evidence": [{ "quote": "severe hypoalbuminaemia (<3.0 g/dL)" }, { "quote": "anasarca" }, { "quote": "hyperlipidaemia" }, { "quote": "Urinary loss of antithrombin III creates a hypercoagulable state with risk of renal vein thrombosis" }, { "quote": "urinary loss of immunoglobulins increases susceptibility to encapsulated bacteria" }] },
-      { "text": "Renal vein thrombosis risk especially in membranous nephropathy", "stars": 1, "evidence": [{ "quote": "renal vein thrombosis (especially in membranous nephropathy)" }] }
-    ] }
-  ],
-  "nunca": [
-    { "text": "Do not diagnose nephrotic syndrome on dipstick alone without quantifying proteinuria ≥3.5 g/day", "why": "", "stars": 2, "evidence": [{ "quote": "Do not diagnose nephrotic syndrome on dipstick alone without quantifying proteinuria ≥3.5 g/day" }] },
-    { "text": "Do not overlook overlap: membranoproliferative glomerulonephritis and diffuse proliferative lupus nephritis can display both nephritic and nephrotic features", "why": "", "stars": 1, "evidence": [{ "quote": "Do not overlook overlap presentations" }, { "quote": "membranoproliferative glomerulonephritis and diffuse proliferative lupus nephritis can display both nephritic and nephrotic features" }] }
-  ],
-  "buzzwords": [
-    { "term": "Maltese crosses", "concept": "nephrotic urinalysis under polarised light", "evidence": [{ "quote": "Maltese crosses under polarised light" }] },
-    { "term": "Anti-PLA2R antibodies", "concept": "membranous nephropathy", "evidence": [{ "quote": "membranous nephropathy (anti-PLA2R antibodies" }] }
-  ],
-  "mnemonics": [
-    { "label": "Nephritic features", "word": "PHARAOH", "items": [
-      { "letter": "P", "text": "Proteinuria below 3.5 g/day", "evidence": [{ "quote": "Proteinuria (<3.5 g/day)" }] },
-      { "letter": "H", "text": "Haematuria: dysmorphic RBCs and RBC casts", "evidence": [{ "quote": "Haematuria (dysmorphic RBCs and RBC casts)" }] },
-      { "letter": "A", "text": "Azotaemia", "evidence": [{ "quote": "Azotaemia" }] },
-      { "letter": "R", "text": "RBC casts", "evidence": [{ "quote": "RBC casts, Antistreptolysin" }] },
-      { "letter": "A", "text": "Antistreptolysin O / low complement in PSGN", "evidence": [{ "quote": "Antistreptolysin O / low complement in PSGN" }] },
-      { "letter": "O", "text": "Oliguria", "evidence": [{ "quote": "Oliguria, and Hypertension" }] },
-      { "letter": "H", "text": "Hypertension", "evidence": [{ "quote": "Oliguria, and Hypertension" }] }
-    ] }
-  ],
-  "cards": [
-    { "q": "Nephritic proteinuria?", "a": "Stays below 3.5 g/day", "evidence": [{ "quote": "Proteinuria stays below 3.5 g/day" }] },
-    { "q": "Nephrotic proteinuria?", "a": "≥3.5 g/day", "evidence": [{ "quote": "Hallmark proteinuria is ≥3.5 g/day" }] },
-    { "q": "Nephrotic urinalysis?", "a": "Fatty casts, oval fat bodies, Maltese crosses, without red blood cell casts", "evidence": [{ "quote": "Urinalysis reveals fatty casts, oval fat bodies, and Maltese crosses under polarised light, without red blood cell casts" }] },
-    { "q": "Post-streptococcal glomerulonephritis latency?", "a": "2-4 weeks after pharyngitis or impetigo", "evidence": [{ "quote": "2-4 weeks after pharyngitis or impetigo" }] },
-    { "q": "IgA nephropathy latency?", "a": "Synpharyngitic haematuria within 1-3 days", "evidence": [{ "quote": "synpharyngitic haematuria within 1-3 days" }] },
-    { "q": "Albumin in nephrotic syndrome?", "a": "Severe hypoalbuminaemia, below 3.0 g/dL", "evidence": [{ "quote": "severe hypoalbuminaemia (<3.0 g/dL)" }] }
-  ],
-  "gaps": []
+   ]
+  },
+  {
+   "title": "Key nephritic prototypes",
+   "columns": [
+    "Findings",
+    "Timing and course"
+   ],
+   "rows": [
+    {
+     "label": "Post-streptococcal glomerulonephritis",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Low C3, subepithelial humps",
+       "evidence": [
+        {
+         "quote": "post-streptococcal glomerulonephritis (low C3, subepithelial humps"
+        }
+       ]
+      },
+      {
+       "text": "2-4 weeks after pharyngitis or impetigo",
+       "evidence": [
+        {
+         "quote": "post-streptococcal glomerulonephritis"
+        },
+        {
+         "quote": "2-4 weeks after pharyngitis or impetigo"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "IgA nephropathy",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Normal complement",
+       "evidence": [
+        {
+         "quote": "IgA nephropathy"
+        },
+        {
+         "quote": "normal complement"
+        }
+       ]
+      },
+      {
+       "text": "Synpharyngitic haematuria within 1-3 days",
+       "evidence": [
+        {
+         "quote": "IgA nephropathy (synpharyngitic haematuria within 1-3 days"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Rapidly progressive glomerulonephritis",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Crescents on biopsy",
+       "evidence": [
+        {
+         "quote": "rapidly progressive glomerulonephritis (crescents on biopsy"
+        }
+       ]
+      },
+      {
+       "text": "Rapid renal failure over days to weeks",
+       "evidence": [
+        {
+         "quote": "rapidly progressive glomerulonephritis"
+        },
+        {
+         "quote": "rapid renal failure over days to weeks"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Key nephrotic prototypes",
+   "columns": [
+    "Features"
+   ],
+   "rows": [
+    {
+     "label": "Minimal change disease",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Most common in children, normal light microscopy, steroid-responsive",
+       "evidence": [
+        {
+         "quote": "minimal change disease (most common in children, normal light microscopy, steroid-responsive)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Focal segmental glomerulosclerosis",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Most common in adults of African ancestry, poor steroid response",
+       "evidence": [
+        {
+         "quote": "focal segmental glomerulosclerosis (most common in adults of African ancestry, poor steroid response)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Membranous nephropathy",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Anti-PLA2R antibodies, spike-and-dome subepithelial deposits",
+       "evidence": [
+        {
+         "quote": "membranous nephropathy (anti-PLA2R antibodies, spike-and-dome subepithelial deposits)"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "numeros": [],
+ "flujo": [],
+ "bloques": [],
+ "nunca": [
+  {
+   "text": "Do not diagnose nephrotic syndrome on dipstick alone without quantifying proteinuria ≥3.5 g/day.",
+   "why": "",
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "Do not diagnose nephrotic syndrome on dipstick alone without quantifying proteinuria ≥3.5 g/day"
+    }
+   ]
+  },
+  {
+   "text": "Do not overlook overlap presentations: membranoproliferative glomerulonephritis and diffuse proliferative lupus nephritis can display both nephritic and nephrotic features simultaneously.",
+   "why": "",
+   "stars": 1,
+   "evidence": [
+    {
+     "quote": "Do not overlook overlap presentations: membranoproliferative glomerulonephritis and diffuse proliferative lupus nephritis can display both nephritic and nephrotic features simultaneously"
+    }
+   ]
+  }
+ ],
+ "buzzwords": [],
+ "mnemonics": [
+  {
+   "label": "Nephritic features",
+   "word": "PHARAOH",
+   "items": [
+    {
+     "letter": "P",
+     "text": "Proteinuria",
+     "evidence": [
+      {
+       "quote": "Proteinuria"
+      }
+     ]
+    },
+    {
+     "letter": "H",
+     "text": "Haematuria",
+     "evidence": [
+      {
+       "quote": "Haematuria"
+      }
+     ]
+    },
+    {
+     "letter": "A",
+     "text": "Azotaemia",
+     "evidence": [
+      {
+       "quote": "Azotaemia"
+      }
+     ]
+    },
+    {
+     "letter": "R",
+     "text": "RBC casts",
+     "evidence": [
+      {
+       "quote": "RBC casts"
+      }
+     ]
+    },
+    {
+     "letter": "A",
+     "text": "Antistreptolysin O / low complement in PSGN",
+     "evidence": [
+      {
+       "quote": "Antistreptolysin O / low complement in PSGN"
+      }
+     ]
+    },
+    {
+     "letter": "O",
+     "text": "Oliguria",
+     "evidence": [
+      {
+       "quote": "Oliguria"
+      }
+     ]
+    },
+    {
+     "letter": "H",
+     "text": "Hypertension",
+     "evidence": [
+      {
+       "quote": "Hypertension"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "cards": [
+  {
+   "q": "How do red blood cell casts contrast between the two syndromes?",
+   "a": "Nephritic urinalysis classically shows red blood cell casts; nephrotic urinalysis is without red blood cell casts.",
+   "evidence": [
+    {
+     "quote": "Urinalysis classically shows dysmorphic red blood cells (acanthocytes) and red blood cell casts"
+    },
+    {
+     "quote": "without red blood cell casts"
+    }
+   ]
+  },
+  {
+   "q": "Haematuria within 1-3 days of pharyngitis with normal complement, versus 2-4 weeks after with low C3: which diseases?",
+   "a": "Within 1-3 days: IgA nephropathy; 2-4 weeks after with low C3: post-streptococcal glomerulonephritis.",
+   "evidence": [
+    {
+     "quote": "post-streptococcal glomerulonephritis (low C3, subepithelial humps, 2-4 weeks after pharyngitis or impetigo), IgA nephropathy (synpharyngitic haematuria within 1-3 days, normal complement)"
+    }
+   ]
+  },
+  {
+   "q": "Why does nephrotic syndrome create a hypercoagulable state?",
+   "a": "Urinary loss of antithrombin III, with risk of renal vein thrombosis, especially in membranous nephropathy.",
+   "evidence": [
+    {
+     "quote": "Urinary loss of antithrombin III creates a hypercoagulable state with risk of renal vein thrombosis (especially in membranous nephropathy)"
+    }
+   ]
+  },
+  {
+   "q": "Is a dipstick alone enough to diagnose nephrotic syndrome?",
+   "a": "No: do not diagnose it on dipstick alone without quantifying proteinuria ≥3.5 g/day.",
+   "evidence": [
+    {
+     "quote": "Do not diagnose nephrotic syndrome on dipstick alone without quantifying proteinuria ≥3.5 g/day"
+    }
+   ]
+  },
+  {
+   "q": "Which conditions can display both nephritic and nephrotic features simultaneously?",
+   "a": "Membranoproliferative glomerulonephritis and diffuse proliferative lupus nephritis.",
+   "evidence": [
+    {
+     "quote": "membranoproliferative glomerulonephritis and diffuse proliferative lupus nephritis can display both nephritic and nephrotic features simultaneously"
+    }
+   ]
+  }
+ ],
+ "gaps": []
 }

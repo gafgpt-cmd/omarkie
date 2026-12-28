@@ -1,11 +1,15 @@
 // Fold chunking and content-hash cache keys (design §4.3). Pure ESM (Node + browser): no disk, network, or clock.
-// A chunk is the unit of one model call and one cache file: ≤ CHUNK_LIMIT units, a section below the limit is never split.
+// A chunk is the unit of one model call and one cache file: ≤ CHUNK_LIMIT units, a section below the limit is never split;
+// Estudio takes a note of up to ESTUDIO_NOTE_LIMIT units whole.
 
 import { estudioElements, filterEstudio, mergeEstudio } from "./fold-estudio.mjs";
 import { FOLD_FORMAT, FOLD_VERSION } from "./fold-format.mjs";
 import { sha256, toFoldUnit } from "./fold-units.mjs";
 
 export const CHUNK_LIMIT = 12;
+// A study sheet gives each fact one home and sets look-alikes side by side: a call that sees half a short note can do
+// neither, so a note of up to two ladder chunks is one Estudio chunk.
+export const ESTUDIO_NOTE_LIMIT = 2 * CHUNK_LIMIT;
 export const CHUNK_KEY_VERSION = 1;
 const KEY_TAG = "omarkie/fold-chunk";
 const KEY_FIELDS = ["schemaVersion", "promptVersion", "slot", "route", "agent", "model", "outLang"];
@@ -44,12 +48,19 @@ export function chunkUnits(units, limit = CHUNK_LIMIT) {
     if (!open || anchored || open.length + section.length > limit) groups.push(open = []);
     open.push(...section);
   }
-  return groups.map((group, index) => ({
-    index,
-    unitIds: group.map(unit => unit.elementId),
-    sectionIds: group.filter(unit => unit.kind === "heading").map(unit => unit.elementId),
-    hashes: group.map(unit => unit.hash),
-  }));
+  return groups.map(chunkOf);
+}
+
+const chunkOf = (group, index) => ({
+  index,
+  unitIds: group.map(unit => unit.elementId),
+  sectionIds: group.filter(unit => unit.kind === "heading").map(unit => unit.elementId),
+  hashes: group.map(unit => unit.hash),
+});
+
+/** The chunks one slot's calls get: `chunkUnits`, except that Estudio takes a short note whole. */
+export function slotChunks(units, slot, limit = CHUNK_LIMIT) {
+  return slot === "estudio" && units.length && units.length <= ESTUDIO_NOTE_LIMIT ? [chunkOf(units, 0)] : chunkUnits(units, limit);
 }
 
 /** Must-keep pins of one chunk as `[position in chunk, NFC quote]`, sorted: positional, so duplicate-text units cannot swap pins. */
@@ -97,7 +108,7 @@ export function chunkKey(settings, hashes, pins = [], cellIds = []) {
 /** Chunks with their cache keys for one note version, settings and pin set. */
 export function planChunks(units, settings, pins = [], limit = CHUNK_LIMIT) {
   const cellsOf = new Map(units.map(unit => [unit.elementId, (unit.cells ?? []).map(cell => cell.elementId)]));
-  return chunkUnits(units, limit).map(chunk => {
+  return slotChunks(units, settings?.slot, limit).map(chunk => {
     const chunkPinList = chunkPins(chunk, pins);
     // Cell ids carry document-wide ordinals that unit hashes miss; a cached sheet quotes them as they were.
     const cellIds = chunk.unitIds.flatMap(id => cellsOf.get(id));

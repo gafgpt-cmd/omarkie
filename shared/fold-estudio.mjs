@@ -99,6 +99,15 @@ function addedPayload(text, evidence) {
 const grounded = (text, evidence) => (text ? checkLine(text, evidence).text : text);
 const markup = (...texts) => texts.some(text => typeof text === "string" && text && !checkFormat(text).ok);
 
+// A value that already gives its unit ("38 °C", "1 mg/kg every 6 hours") would show it twice. A value that ends in a
+// bare number still needs the unit after it.
+function unitOnce(item) {
+  const { value, unit } = item;
+  if (!unit) return item;
+  if (value.endsWith(` ${unit}`)) return { ...item, value: value.slice(0, -unit.length - 1).trimEnd() };
+  return !/\d$/u.test(value) && ` ${value} `.includes(` ${unit} `) ? { ...item, unit: "" } : item;
+}
+
 /**
  * Checks one line item: `{ item }` passes (invented numbers gapped), `{ lost, item }` dropped payload words,
  * `{ long, item }` runs over its word cap, `{ drop }` cannot stand (bad shape, quote, markup).
@@ -108,9 +117,14 @@ function checkItem(kind, item, fits, schema = ITEM_SCHEMA[kind]) {
   if (!item.evidence.every(fits)) return { drop: "evidence" };
   const spec = FLAT[kind];
   if (markup(...spec.fields.map(field => item[field]))) return { drop: "format" };
+  if (kind === "numeros") item = unitOnce(item);
   const fixed = { ...item };
   for (const field of spec.fields) if (field !== "value" && field !== "unit") fixed[field] = grounded(item[field], item.evidence);
-  if (kind === "numeros" && checkLine(`${item.value} ${item.unit}`.trim(), item.evidence).checks.number === "fail") fixed.value = NUMBER_GAP;
+  if (kind === "numeros") {
+    // An aside after the number ("10 (one every 6 seconds)") would part it from its unit, so the unit is read before it.
+    const [, amount, aside] = item.value.match(/^([^()]*)(\([^()]*\))?$/u) ?? [null, item.value];
+    if (checkLine([amount.trim(), item.unit, aside].filter(Boolean).join(" "), item.evidence).checks.number === "fail") fixed.value = NUMBER_GAP;
+  }
   if (!spec.plain) {
     const lost = semanticLoss(spec.fields.map(field => item[field]).filter(Boolean).join("; "), item.evidence);
     if (lost) return { lost, item: fixed };
@@ -198,7 +212,11 @@ function checkReply(reply, elements) {
       }
       const tablesOf = new Set(evidence.map(entry => elements.get(entry.elementId)?.unitId));
       const headers = sourceCells(element => element.header && tablesOf.has(element.unitId));
-      return { item: rows.length ? { title: grounded(table.title, evidence), columns: table.columns.map(column => grounded(column, [...evidence, ...headers])), rows } : null };
+      // "At 48 hours" stands once in a paragraph whose later values fill the column: the paragraphs a column's cells
+      // quote ground its heading, and all of them the title.
+      const passages = entries => [...new Set(entries.map(entry => entry.elementId))].map(elementId => ({ elementId, quote: elements.get(elementId)?.text ?? "" }));
+      const columns = table.columns.map((column, at) => grounded(column, [...evidence, ...headers, ...passages(table.rows.flatMap(row => row.cells[at]?.evidence ?? []))]));
+      return { item: rows.length ? { title: grounded(table.title, [...evidence, ...passages(evidence)]), columns, rows } : null };
     });
   }
   for (const flow of list("flujo")) {
@@ -241,7 +259,10 @@ export async function checkEstudioChunk(ask, { units, pins = [] }) {
   const parts = [first.sheet], dropped = [...first.dropped];
   if (first.pending.length) {
     const second = checkReply(await ask(first.pending.map(entry => entry.retry)), elements);
-    parts.push(second.sheet);
+    // A table needs two rows, so a retry of one refused row brings a passed row back with it: that row is no second fact.
+    const passed = new Set(first.sheet.vs.flatMap(table => table.rows.map(row => textOf([table.title, row]))));
+    const resent = table => ({ ...table, rows: table.rows.filter(row => !passed.has(textOf([table.title, row]))) });
+    parts.push({ ...second.sheet, vs: second.sheet.vs.map(resent).filter(table => table.rows.length) });
     dropped.push(...second.dropped);
     const answered = [...evidenceOf(second.sheet), ...second.pending.flatMap(entry => evidenceOf(entry.fragment))];
     // A refused item the retry answered (same quoted words) gives way to the answer; else a long line stays as it was.
@@ -272,11 +293,21 @@ function dedupe(list, same, merged = () => {}) {
   return kept;
 }
 
-// Keeps the `limit` most-starred items, ties in reading order, and shows them in reading order.
-function capped(list, limit) {
+// Keeps the `limit` most-starred items, ties in reading order, and shows them in reading order; `cut` sees each item left out.
+function capped(list, limit, cut = () => {}) {
   if (list.length <= limit) return list;
   const keep = new Set(list.map((item, index) => [starsOf(item), index]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, limit).map(([, index]) => index));
+  list.forEach((item, index) => { if (!keep.has(index)) cut(item); });
   return list.filter((_, index) => keep.has(index));
+}
+
+// A value now, before and two days later come from different sections, so reading order parts them: a row joins the
+// first earlier row that measures the same thing, and the trend reads down the table.
+function besideSame(rows) {
+  const measure = row => `${folded(row.label).split(" ")[0]}\u0001${row.unit}`;
+  const groups = new Map();
+  for (const row of rows) groups.set(measure(row), [...(groups.get(measure(row)) ?? []), row]);
+  return [...groups.values()].flat();
 }
 
 // One line per checked fact: what the badge counts and the length cap reads.
@@ -296,7 +327,8 @@ function sheetLines(sheet) {
  * Merges checked sheets (chunk sheets, carried items, retry answers; any block may be missing) into one sheet.
  * With `elements` items sort into reading order by their first quote first, so the arrival order of chunks does not
  * matter. Duplicates (overlapping quotes of one element and 3-gram Dice > 0.8) fold into the first; caps keep the
- * most-starred items; the one-liner is the most-starred, the first on a tie.
+ * most-starred items and list the rest in `checks.dropped`, so a fact never leaves without a trace. The one-liner is
+ * the most-starred, the first on a tie.
  */
 export function mergeEstudio(sheets, { elements } = {}) {
   const parts = sheets.filter(Boolean);
@@ -316,35 +348,41 @@ export function mergeEstudio(sheets, { elements } = {}) {
   const sameWords = (a, b) => folded(a) === folded(b);
   const merged = block => item => dropped.push({ block, evidence: unionEvidence(evidenceOf(item)) });
 
+  // Titles match word for word: "Nephritic" and "Nephrotic prototypes" are near in letters, and a merge would file one
+  // disease's rows under the other.
   const tables = [];
   for (const table of all("vs")) {
-    const match = tables.find(other => sameWords(other.columns.join("\u0001"), table.columns.join("\u0001")) && dice(other.title, table.title) > DUPLICATE);
-    if (match) match.rows.push(...table.rows);
+    const match = tables.find(other => sameWords(other.columns.join("\u0001"), table.columns.join("\u0001")) && sameWords(other.title, table.title));
+    // A retry's rows arrive after the ones that passed: the note's order puts a dose band back between its neighbours.
+    if (match) match.rows = ordered([...match.rows, ...table.rows]);
     else tables.push({ ...table, rows: [...table.rows] });
   }
   const vs = [];
   for (const table of tables) {
-    const rows = capped(dedupe(table.rows, (a, b) => sameWords(a.label, b.label), merged("vs")), L.vsRows);
+    const rows = capped(dedupe(table.rows, (a, b) => sameWords(a.label, b.label), merged("vs")), L.vsRows, merged("vs"));
     if (rows.length >= 2) vs.push({ ...table, rows });
     else dropped.push({ block: "vs", evidence: unionEvidence(evidenceOf(rows)) });
   }
   const kinds = new Map();
   for (const bloque of all("bloques")) kinds.set(bloque.kind, [...(kinds.get(bloque.kind) ?? []), ...bloque.bullets]);
 
+  const oneLiner = ordered(parts.map(part => part.oneLiner).filter(Boolean)).reduce((best, item) => (!best || item.stars > best.stars ? item : best), null);
+  // A bullet with the one-liner's very words is already on the sheet, so it is left out and not listed as dropped.
+  const saysMore = bullet => !oneLiner || !sameWords(bullet.text, oneLiner.text);
   const sheet = {
     format: ESTUDIO_FORMAT,
     version: ESTUDIO_VERSION,
-    oneLiner: ordered(parts.map(part => part.oneLiner).filter(Boolean)).reduce((best, item) => (!best || item.stars > best.stars ? item : best), null),
-    caso: capped(dedupe(all("caso"), (a, b) => sameWords(a.entity, b.entity) || sameItem(a, b), merged("caso")), L.caso),
-    vs: capped(vs, L.vs),
-    numeros: capped(dedupe(all("numeros"), sameItem, merged("numeros")), L.numeros),
-    flujo: capped(dedupe(all("flujo"), sameItem, merged("flujo")), L.flujo),
-    bloques: [...kinds].map(([kind, bullets]) => ({ kind, bullets: capped(dedupe(ordered(bullets), sameItem, merged("bloques")), L.bullets) })),
-    nunca: capped(dedupe(all("nunca"), sameItem, merged("nunca")), L.nunca),
-    buzzwords: capped(dedupe(all("buzzwords"), (a, b) => sameWords(a.term, b.term) || sameItem(a, b), merged("buzzwords")), L.buzzwords),
-    mnemonics: capped(dedupe(all("mnemonics"), (a, b) => sameWords(a.word, b.word), merged("mnemonics")), L.mnemonics),
-    cards: capped(dedupe(all("cards"), sameItem, merged("cards")), L.cards),
-    gaps: capped(dedupe(all("gaps"), sameItem, merged("gaps")), L.gaps),
+    oneLiner,
+    caso: capped(dedupe(all("caso"), (a, b) => sameWords(a.entity, b.entity) || sameItem(a, b), merged("caso")), L.caso, merged("caso")),
+    vs: capped(vs, L.vs, merged("vs")),
+    numeros: besideSame(capped(dedupe(all("numeros"), sameItem, merged("numeros")), L.numeros, merged("numeros"))),
+    flujo: capped(dedupe(all("flujo"), sameItem, merged("flujo")), L.flujo, merged("flujo")),
+    bloques: [...kinds].map(([kind, bullets]) => ({ kind, bullets: capped(dedupe(ordered(bullets.filter(saysMore)), sameItem, merged("bloques")), L.bullets, merged("bloques")) })).filter(bloque => bloque.bullets.length),
+    nunca: capped(dedupe(all("nunca"), sameItem, merged("nunca")), L.nunca, merged("nunca")),
+    buzzwords: capped(dedupe(all("buzzwords"), (a, b) => sameWords(a.term, b.term) || sameItem(a, b), merged("buzzwords")), L.buzzwords, merged("buzzwords")),
+    mnemonics: capped(dedupe(all("mnemonics"), (a, b) => sameWords(a.word, b.word), merged("mnemonics")), L.mnemonics, merged("mnemonics")),
+    cards: capped(dedupe(all("cards"), sameItem, merged("cards")), L.cards, merged("cards")),
+    gaps: capped(dedupe(all("gaps"), sameItem, merged("gaps")), L.gaps, merged("gaps")),
   };
   const lines = sheetLines(sheet);
   sheet.checks = {

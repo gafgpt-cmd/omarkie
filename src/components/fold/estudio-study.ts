@@ -18,7 +18,8 @@ export interface EstudioAnchor {
 const sourceHash = (anchor: EstudioAnchor) =>
   sha256(JSON.stringify([anchor.text, anchor.headings, anchor.column, anchor.row])).slice(0, 16);
 
-const fact = (text: string) => !!text.trim() && !text.includes(NUMBER_GAP);
+// A cell the note does not answer holds a dash: it is shown, never asked.
+const fact = (text: string) => /[\p{L}\p{N}]/u.test(text) && !text.includes(NUMBER_GAP);
 
 export interface FoldStudyCard { magnet: string; source: string; front: string; back: string }
 

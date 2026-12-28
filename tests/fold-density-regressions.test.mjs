@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractUnits } from "../shared/fold-units.mjs";
-import { chunkUnits } from "../shared/fold-cache.mjs";
+import { slotChunks } from "../shared/fold-cache.mjs";
 import { checkEstudioChunk, estudioElements, mergeEstudio } from "../shared/fold-estudio.mjs";
 import { recorded, stageRecordedChunk } from "./fold-density-fixture.mjs";
 
@@ -18,10 +18,10 @@ const facts = sheet => [
 ].sort();
 
 test("density loopback declines refused retry facts without duplicating or dropping accepted recorded facts", async () => {
-  const fixture = recorded("04-beta-blockers"), original = JSON.stringify(fixture.reply);
+  const fixture = recorded("04-beta-blockers", "estudio-reply-v1.json"), original = JSON.stringify(fixture.reply);
   const units = extractUnits(fixture.markdown), current = staged(fixture), replies = [];
   let calls = 0;
-  for (const chunk of chunkUnits(units)) {
+  for (const chunk of slotChunks(units, "estudio")) {
     const group = chunk.unitIds.map(id => units.find(unit => unit.elementId === id));
     const result = await checkEstudioChunk(async retry => {
       calls++;
@@ -52,7 +52,7 @@ test("density loopback declines refused retry facts without duplicating or dropp
 });
 
 test("density protocol still rejects duplicate first responses and retries for unserved source chunks", () => {
-  const fixture = recorded("04-beta-blockers"), current = staged(fixture), units = extractUnits(fixture.markdown);
+  const fixture = recorded("04-beta-blockers", "estudio-reply-v1.json"), current = staged(fixture), units = extractUnits(fixture.markdown);
   const request = { units: [units[0]], slot: "estudio", retry: null };
   stageRecordedChunk(current, request);
   assert.throws(() => stageRecordedChunk(current, request), /first response is served exactly once/u);

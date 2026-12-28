@@ -8,7 +8,7 @@ import { EventEmitter } from "node:events";
 import { mkdir, readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import { assembleEstudio, assembleFold, chunkUnits, foldRecord, planChunks, queueOrder, sameWriter } from "../shared/fold-cache.mjs";
+import { assembleEstudio, assembleFold, foldRecord, planChunks, queueOrder, sameWriter, slotChunks } from "../shared/fold-cache.mjs";
 import { checkLadderChunk } from "../shared/fold-check.mjs";
 import { checkEstudioChunk, mergeEstudio } from "../shared/fold-estudio.mjs";
 import { SLOTS, foldProblems } from "../shared/fold-format.mjs";
@@ -320,7 +320,7 @@ export async function readCachedFold({ storeDir, noteId, slot, units, versions, 
   const dir = noteId === null ? null : await existingFoldFolder(storeDir, noteId);
   const previous = dir ? await readFold(path.join(dir, FILES[slot].record)) : null;
   if (previous?.meta.slot !== slot) {
-    const chunks = chunkUnits(units).map(chunk => summary({ ...chunk, key: null }, "local"));
+    const chunks = slotChunks(units, slot).map(chunk => summary({ ...chunk, key: null }, "local"));
     return { noteId, slot, fold: null, chunks, stale: 0 };
   }
   const meta = { ...previous.meta, ...versions(slot) };

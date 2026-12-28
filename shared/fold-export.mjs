@@ -4,7 +4,7 @@ import { clockLabel } from "./voice.mjs";
 const inline = value => value.trim().replace(/\s+/gu, " ").replace(/&/g, "&amp;").replace(/[\\`*_[\]<>!#|~]/g, "\\$&")
   .replace(/^(?:[+-]|\d{1,9}[.)](?= |$))/, marker => `${marker.slice(0, -1)}\\${marker.at(-1)}`);
 const mermaidLabel = value => value.trim().replace(/\s+/gu, " ").replace(/["#&%|`<>\\]/g, char => `#${char.charCodeAt(0)};`);
-const blockNames = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" };
+const blockNames = { presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis" };
 
 export function topicMarkdown(title, ladder) {
   const topic = foldTopic(ladder);
@@ -46,6 +46,14 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
 
   if (sheet.oneLiner) blocks.push(fact(inline(sheet.oneLiner.text), sheet.oneLiner));
   list(label("Typical case"), sheet.caso, item => fact(`**${inline(item.entity)}:** ${inline(item.text)}`, item));
+  for (const comparison of sheet.vs) {
+    const title = inline(comparison.title);
+    blocks.push(`## ${label("{{title}} (vs)").replace("{{title}}", () => title)}`);
+    table([label("Name"), ...comparison.columns.map(inline)], comparison.rows.map(row => [
+      `${inline(row.label)}${row.stars ? ` ${"★".repeat(row.stars)}` : ""}`,
+      ...row.cells.map(cell => fact(inline(cell.text), cell)),
+    ]));
+  }
   for (const flow of sheet.flujo) {
     if (canvasLabel) {
       const byId = new Map(flow.nodes.map(node => [node.id, node]));
@@ -61,9 +69,16 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
     }
     blocks.push(`## ${label("Flow")} · ${inline(flow.title)}`);
     if (slides) {
+      const unseen = new Map(flow.nodes.map(node => [node.id, node]));
       const labels = new Map(flow.nodes.map(node => [node.id, inline(node.text)]));
-      if (flow.edges.length) blocks.push(flow.edges.map(edge =>
-        `- ${labels.get(edge.from)} → ${edge.label ? `**${inline(edge.label)}** → ` : ""}${labels.get(edge.to)}`).join("\n"));
+      const step = id => {
+        const node = unseen.get(id);
+        unseen.delete(id);
+        return node ? fact(labels.get(id), node) : labels.get(id);
+      };
+      const steps = flow.edges.map(edge => `- ${step(edge.from)} → ${edge.label ? `**${inline(edge.label)}** → ` : ""}${step(edge.to)}`);
+      for (const id of [...unseen.keys()]) steps.push(`- ${step(id)}`);
+      blocks.push(steps.join("\n"));
     } else {
       const ids = new Map(flow.nodes.map((node, index) => [node.id, `n${index + 1}`]));
       const code = ["```mermaid", "flowchart TD"];
@@ -73,25 +88,18 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
         code.push(`  ${ids.get(edge.from)} -->${label} ${ids.get(edge.to)}`);
       }
       code.push("```");
-      blocks.push(code.join("\n"));
+      // Mermaid text cannot hold a footnote, so one line under the diagram carries its steps' sources, in step order.
+      blocks.push(code.join("\n"), `${label("Flow evidence")}: ${sources(flow.nodes.flatMap(node => node.evidence))}`);
     }
-    list(label("Flow evidence"), flow.nodes, node => fact(inline(node.text), node));
   }
   list(`⚠ ${label("Never", { context: "estudio" })}`, sheet.nunca, item => fact([`**${inline(item.text)}**`, inline(item.why)].filter(Boolean).join(" · "), item));
   for (const block of sheet.bloques) list(label(blockNames[block.kind]), block.bullets, item => fact(inline(item.text), item));
-  for (const comparison of sheet.vs) {
-    const title = inline(comparison.title);
-    blocks.push(`## ${label("{{title}} (vs)").replace("{{title}}", () => title)}`);
-    table([inline(comparison.title), ...comparison.columns.map(inline)], comparison.rows.map(row => [
-      `${inline(row.label)}${row.stars ? ` ${"★".repeat(row.stars)}` : ""}`,
-      ...row.cells.map(cell => fact(inline(cell.text), cell)),
-    ]));
-  }
   if (sheet.numeros.length) {
     blocks.push(`## ${label("Numbers")}`);
-    table([label("Numbers"), label("Value"), label("Consequence")], sheet.numeros.map(item => {
+    const effects = sheet.numeros.some(item => item.consequence);
+    table([label("Numbers"), label("Value"), ...(effects ? [label("Consequence")] : [])], sheet.numeros.map(item => {
       const value = inline([item.value, item.unit].filter(Boolean).join(" "));
-      return [fact(inline(item.label), item), item.decisive ? `**${value}**` : value, inline(item.consequence)];
+      return [fact(inline(item.label), item), item.decisive ? `**${value}**` : value, ...(effects ? [inline(item.consequence)] : [])];
     }));
   }
   for (const item of sheet.mnemonics) list(`${label("Mnemonic")} · ${inline(item.label)}: ${inline(item.word)}`, item.items, part => fact(`**${inline(part.letter)}** → ${inline(part.text)}`, part));

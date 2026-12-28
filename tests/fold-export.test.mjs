@@ -177,8 +177,7 @@ test("Estudio show and export render only cached grounded facts and refuse missi
   const deck = await readFile(path.join(out, "sheet.marp.md"), "utf8");
   assert.match(deck, /footer: 'AI · Estudio'/);
   assert.match(deck, /> AI · claude · fixture/);
-  assert.match(deck, /Read the "ready" sign\. → Close the upstream gate\./);
-  assert.match(deck, /Close the upstream gate\. \(e\d+\)/);
+  assert.match(deck, /^- Read the "ready" sign\. \(e\d+\) → Close the upstream gate\. \(e\d+\)$/m, "each step once, with its source");
   const evidence = parse.render(deck);
   assert.match(evidence, /<h2>Evidence<\/h2>\n<ul>\n<li><strong>e1:<\/strong> - 5 marks the lower limit\.<\/li>/);
   assert.match(evidence, /<li><strong>e\d+:<\/strong> Close the upstream gate\.<\/li>/);
