@@ -13,6 +13,8 @@ import { _electron } from "playwright/test";
 
 // Main-process log lines the app writes for errors it could not show in place (electron/crash-log.mjs, app:renderer-error).
 const mainLogMarkers = /Omarkie (?:renderer error|unhandled rejection|uncaught exception)/;
+// Written by quitWait in electron/main.mjs.
+const quitWaitLine = /^Omarkie quit wait (began|ended): (.+)$/;
 
 // Console errors the app itself cannot avoid. Each entry carries the reason it is reviewed and allowed.
 const reviewedConsoleErrors = [
@@ -48,7 +50,7 @@ export async function launchDesktop(options) {
   const { allow, allowGone } = silentErrors;
   const allowed = [...reviewedConsoleErrors, ...checkedAllow(allow, "silentErrors.allow")];
   const goneAllowed = checkedAllow(allowGone, "silentErrors.allowGone");
-  const application = await _electron.launch(launchOptions);
+  const application = await _electron.launch({ ...launchOptions, env: { ...(launchOptions.env ?? process.env), OMARKIE_TEST_QUIT_WAITS: "1" } });
   const failures = [];
   let closing = false;
   const record = (source, text) => {
@@ -69,10 +71,15 @@ export async function launchDesktop(options) {
   for (const page of application.windows()) watch(page);
   // Chunks split lines anywhere, so keep the unfinished tail until its newline comes.
   let tail = "";
+  const quitWaits = new Map();
   application.process().stderr?.on("data", chunk => {
     const lines = (tail + chunk).split("\n");
     tail = lines.pop();
-    for (const line of lines) if (mainLogMarkers.test(line)) record("main log", line);
+    for (const line of lines) {
+      if (mainLogMarkers.test(line)) record("main log", line);
+      const wait = quitWaitLine.exec(line.trimEnd());
+      if (wait) quitWaits.set(wait[2], wait[1]);
+    }
   });
   await application.evaluate(({ app }) => {
     globalThis.__omarkieGone = [];
@@ -88,9 +95,15 @@ export async function launchDesktop(options) {
   }
   application.silentErrors = { failures, drain };
   application.close = async (...rest) => {
-    if (!closing) await drain();
-    closing = true;
-    await close(...rest);
+    const slow = setTimeout(() => {
+      const named = state => [...quitWaits].filter(([, value]) => value === state).map(([name]) => name).join(", ") || "none";
+      console.warn(`app.close() still waits 10 s later; quit waits that never ended: ${named("began")}; ended: ${named("ended")}`);
+    }, 10_000);
+    try {
+      if (!closing) await drain();
+      closing = true;
+      await close(...rest);
+    } finally { clearTimeout(slow); }
     if (failures.length) {
       const reported = failures.splice(0);
       throw new Error(`The app reported ${reported.length} unhandled error${reported.length === 1 ? "" : "s"} during the run:\n${reported.map(line => `  - ${line}`).join("\n")}`);

@@ -239,16 +239,27 @@ test("--needs reports every tool a shard's suites reach, on whichever shard they
   assert.ok(shards.some(needs => needs.libreoffice === "false" && needs.chromium === "false" && needs.pandoc === "false"), "a shard with no converter suite installs none");
 });
 
-test("a step that prints PASS and then never exits fails with its process tree named instead of hanging verify", { skip: process.platform !== "linux" && "verify names and ends the step tree from /proc" }, t => {
+// The user's request: a hang after PASS names every process still running and its type, however long the list,
+// and the log, public on CI, leaves out the checkout folder.
+test("a step that prints PASS and then never exits fails with every process and its type named instead of hanging verify", { skip: process.platform !== "linux" && "verify names and ends the step tree from /proc" }, t => {
   const started = Date.now();
-  const { run, result } = verifyStep(t, `
+  // The arguments Electron gives its helpers, as a CI hang listed them; the last two sat past the old 600-character cut.
+  const helpers = [["--type=zygote", "--no-zygote-sandbox"], ["--type=gpu-process", "--ozone-platform=x11"], ["--type=utility", "--utility-sub-type=network.mojom.NetworkService"], ["--type=renderer", "--app-path=APP"]];
+  const { run, root, result } = verifyStep(t, `
+    const { spawn } = process.getBuiltinModule("node:child_process");
+    for (const args of ${JSON.stringify(helpers)}) spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", "--", ...args.map(arg => arg.replace("APP", process.cwd() + "/")), "--user-data-dir=" + "x".repeat(150)], { stdio: "ignore" });
     console.log("PASS: all good");
     setInterval(() => {}, 1000);
   `, undefined, { OMARKIE_VERIFY_EXIT_GRACE_SECONDS: "1" });
   assert.equal(run.status, 1);
   assert.ok(Date.now() - started < 30_000, "verify returns soon after the grace");
   assert.equal(result.failed[0].signal, "hung after PASS");
-  assert.match(result.failed[0].notes[0], /^PASS, then still running 1 s later: \d+ .*step\.mjs/);
+  const [summary, ...running] = result.failed[0].notes;
+  assert.match(summary, /^PASS, then still running 1 s later: \d+ processes$/);
+  for (const type of ["zygote", "gpu-process", "utility network.mojom.NetworkService", "renderer"])
+    assert.ok(running.some(line => new RegExp(`^\\d+ ${type}: `).test(line)), `${type} in:\n${running.join("\n")}`);
+  assert.ok(running.some(line => line.endsWith("step.mjs")), running.join("\n"));
+  assert.ok(!running.join("\n").includes(root), "the checkout folder stays out of the log");
 });
 
 test("a step whose orphaned child still holds its output after PASS fails instead of hanging verify", { skip: process.platform !== "linux" && "verify names and ends the step tree from /proc" }, t => {
@@ -269,6 +280,7 @@ test("a step whose orphaned child still holds its output after PASS fails instea
   `, undefined, { OMARKIE_VERIFY_EXIT_GRACE_SECONDS: "1" });
   assert.equal(run.status, 1);
   assert.equal(result.failed[0].signal, "hung after PASS");
+  assert.ok(result.failed[0].notes.includes(`${readFileSync(pidFile, "utf8")} sleep: sleep 120`), result.failed[0].notes.join("\n"));
 });
 
 test("a step that prints PASS and exits passes untouched", t => {

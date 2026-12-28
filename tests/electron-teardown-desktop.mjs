@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
+import { appReady } from "./app-readiness.mjs";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
@@ -28,4 +30,38 @@ try {
   console.log("PASS: closeElectron returns when a leftover helper holds Electron's output");
 } finally {
   if (alive(holder)) process.kill(holder, "SIGKILL");
+}
+
+// The user's request: when a close hangs, the log says which wait on quit never ended. Here the native file watcher
+// never answers its unsubscribe, so the app cannot quit; the index worker and Glass storage wait behind it.
+const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-teardown-"))), vault = path.join(home, "vault"), file = path.join(vault, "ward.md");
+const content = "# Ward Guide\n\nA lever multiplies force.\n";
+await mkdir(vault);
+await writeFile(file, content);
+await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: "fixture", folder: vault, documents: [
+  { id: "fixture", path: file, name: "ward.md", content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), lineEnding: "\n" }] }));
+const stuckEnv = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: "0" });
+delete stuckEnv.OMARKIE_DEV_URL; delete stuckEnv.ELECTRON_RUN_AS_NODE;
+const stuck = await electron.launch({ args: [process.cwd(), ...headlessArguments], env: stuckEnv });
+const stuckMain = stuck.process(), warn = console.warn;
+try {
+  assert.equal((await appReady(stuck, await stuck.firstWindow())).glass, "ready");
+  await stuck.evaluate((_, checkout) => {
+    const require = process.getBuiltinModule("node:module").createRequire(checkout);
+    require("@parcel/watcher");
+    // The app's own subscription calls this native binding.
+    const binding = Object.values(require.cache).find(({ filename }) => /watcher[^/\\]*\.node$/.test(filename)).exports;
+    binding.unsubscribe = () => new Promise(() => {});
+  }, path.join(process.cwd(), "package.json"));
+  let logged = "";
+  console.warn = line => { warn(line); logged += line; };
+  const closing = closeElectron(stuck);
+  await expect.poll(() => logged, { message: "the unfinished wait is logged", timeout: 30_000 }).toMatch(/quit waits that never ended: file watcher; ended: .*Glass start/);
+  assert.equal(stuckMain.exitCode, null, "Electron is still running");
+  stuckMain.kill("SIGKILL");
+  await closing;
+  console.log("PASS: a close that hangs names the wait on quit that never ended");
+} finally {
+  console.warn = warn;
+  stuckMain.kill("SIGKILL");
 }

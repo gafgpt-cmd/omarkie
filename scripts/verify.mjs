@@ -24,7 +24,7 @@
 // step one of N host slots, a timing-budget step or a serial run's step the whole host, so runs share it without a wrapper.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { createWriteStream, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -146,6 +146,7 @@ function run(command, { env = process.env, prefix = "", log } = {}) {
       cwd: root, shell: true, stdio: [prefix ? "ignore" : "inherit", "pipe", "pipe"],
       env: { ...env, PATH: `${path.join(root, "node_modules", ".bin")}${path.delimiter}${env.PATH}` },
     });
+    const output = outputOf(child.pid);
     const notes = [];
     // node --test top-level failures, or a desktop suite's first error and where it was thrown.
     const note = line => {
@@ -184,7 +185,8 @@ function run(command, { env = process.env, prefix = "", log } = {}) {
       hang = setTimeout(() => {
         hung = true;
         const tree = child.exitCode === null && child.signalCode === null ? descendants(child.pid) : [];
-        notes.unshift(`PASS, then still running ${exitGrace} s later: ${tree.length ? tree.map(({ pid, args }) => `${pid} ${args}`).join("; ").slice(0, 600) : "the step exited, an orphan holds its output"}`);
+        const running = [...tree, ...outputHolders(output, tree)].map(({ pid, type, args }) => `${pid} ${type}: ${args}`);
+        notes.unshift(`PASS, then still running ${exitGrace} s later: ${tree.length ? "" : "the step exited, an orphan holds its output; "}${running.length} processes`, ...running);
         for (const { pid } of tree) try { process.kill(pid, "SIGTERM"); } catch { /* already gone */ }
         hang = setTimeout(() => {
           for (const { pid } of tree) try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ }
@@ -207,14 +209,33 @@ function descendants(pid) {
     for (const name of readdirSync("/proc").filter(name => /^\d+$/.test(name))) {
       try { parent.set(Number(name), Number(readFileSync(`/proc/${name}/stat`, "utf8").split(") ").at(-1).split(" ")[1])); } catch { /* exited */ }
     }
-  } catch { return [{ pid, args: "" }]; }
+  } catch { return [{ pid, type: "step", args: "" }]; }
   const tree = [pid];
   for (let index = 0; index < tree.length; index++) for (const [child, of] of parent) if (of === tree[index]) tree.push(child);
-  return tree.map(pid => {
-    let args = "";
-    try { args = readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ").trim(); } catch { /* exited */ }
-    return { pid, args: args.slice(0, 120) };
-  });
+  return tree.map(describe);
+}
+
+// `type` is Chromium's own (gpu-process, renderer, utility and its service), else the program's name. CI logs are
+// public: the arguments leave out the checkout and home folders.
+function describe(pid) {
+  let args = "", type = "exited";
+  try {
+    args = readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ").trim();
+    type = /--type=([\w-]+)/.exec(args)?.[1] ?? readFileSync(`/proc/${pid}/comm`, "utf8").trim();
+    const service = /--utility-sub-type=([\w.]+)/.exec(args)?.[1];
+    if (service) type += ` ${service}`;
+  } catch { /* exited */ }
+  return { pid, type, args: args.replaceAll(root, "").replaceAll(os.homedir(), "~").slice(0, 120) };
+}
+
+// The step's stdout and stderr as /proc names them. An orphan left the step's tree and is found by still holding one.
+function outputOf(pid) {
+  return [1, 2].flatMap(fd => { try { return [readlinkSync(`/proc/${pid}/fd/${fd}`)]; } catch { return []; } });
+}
+function outputHolders(output, tree) {
+  let pids = [];
+  try { pids = readdirSync("/proc").filter(name => /^\d+$/.test(name)).map(Number); } catch { /* no /proc */ }
+  return pids.filter(pid => !tree.some(known => known.pid === pid) && outputOf(pid).some(link => output.includes(link))).map(describe);
 }
 
 function printFailures(failed) {

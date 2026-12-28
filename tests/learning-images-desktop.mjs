@@ -99,7 +99,12 @@ try {
   await expect(actualImage("Second of two.png")).toHaveCount(0);
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(actualImage(partial)).toHaveCount(0);
+  await expect(actualImage(partial)).toHaveCount(0).catch(async error => {
+    // Tells an Undo whose write failed (an error on screen) from one whose write is late (no new row, or a row the page has not shown).
+    const alerts = await page.getByRole("alert").allTextContents(), rows = (await readFile(path.join(sidecar, "store.jsonl"), "utf8")).trim().split("\n");
+    console.error(`Undo after a picture drop, on screen: ${JSON.stringify(alerts)}\nlast of ${rows.length} saved rows:\n${rows.slice(-3).join("\n")}`.replaceAll(tmp, "<test folder>"));
+    throw error;
+  });
   await expect(actualImage(local)).toBeVisible();
   await send(paragraph(second), { name: pasted, kind: "paste" });
   await expect(actualImage(pasted)).toBeVisible();
