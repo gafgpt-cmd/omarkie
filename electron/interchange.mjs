@@ -16,6 +16,19 @@ export async function pandocPath() {
   return "";
 }
 const exportFormats = new Set(["docx", "rtf", "odt", "epub", "latex", "rst", "mediawiki", "textile", "opml", "revealjs", "pdf"]);
+// Pandoc's own code colours are too faint for white paper: comments have a contrast of 2.9, numbers 3.2. The first seven
+// entries are darker shades of them that pass 4.5; the rest are Pandoc's, since a theme replaces the whole set.
+const codeColors = [
+  ["#38636f", "italic", "Comment"], ["#38636f", "bold italic", "Annotation", "CommentVar", "Information", "Warning"],
+  ["#c00000", "bold", "Alert", "Error"], ["#2b734f", "", "BaseN", "DecVal", "Float"],
+  ["#626f20", "", "Attribute"], ["#855600", "", "Preprocessor"], ["#9a4468", "", "SpecialString"],
+  ["#008000", "", "BuiltIn"], ["#008000", "bold", "Import"], ["#4070a0", "", "Char", "SpecialChar", "String", "VerbatimString"],
+  ["#880000", "", "Constant"], ["#007020", "bold", "ControlFlow", "Keyword"], ["#007020", "", "Other"], ["#902000", "", "DataType"],
+  ["#ba2121", "italic", "Documentation"], ["#06287e", "", "Function"], ["#666666", "", "Operator"], ["#19177c", "", "Variable"],
+];
+const codeTheme = JSON.stringify({ "text-color": null, "background-color": null, "line-number-color": "#aaaaaa", "line-number-background-color": null,
+  "text-styles": Object.fromEntries(codeColors.flatMap(([color, look, ...names]) => names.map(name => [name,
+    { "text-color": color, "background-color": null, bold: look.includes("bold"), italic: look.includes("italic"), underline: false }]))) });
 export const cslByteLimit = 2 * 1024 * 1024;
 export function parseCSL(text, allowEmpty = false) {
   const invalid = () => new Error(t("CSL JSON 书目无效"));
@@ -78,6 +91,10 @@ export async function convertExport(directory, format, source, html, destination
         await writeFile(file, text, "utf8"); files.push(project ? name : file);
       }
       if (project) extra.push("--file-scope", "--from=markdown-yaml_metadata_block");
+      // Pandoc's slides are black, where darker code would be harder to read. Pandoc before 3.8 does not know the newer --syntax-highlighting.
+      if (format !== "revealjs") {
+        const theme = path.join(temporary, "code.theme"); await writeFile(theme, codeTheme, "utf8"); extra.push("--highlight-style=" + theme);
+      }
       await exec(pandoc, [...files, "--sandbox", "--to=" + (format === "pdf" ? "html5" : format), "--standalone", "--output=" + output, ...extra], { cwd: project ? temporary : undefined, timeout: 30000, maxBuffer: 50 * 1024 * 1024 });
       if (format === "pdf") { if (!renderPdf) throw new Error(t("PDF 渲染器不可用")); await atomicWrite(destination, await renderPdf(output)); }
       else await atomicWrite(destination, await readFile(output));

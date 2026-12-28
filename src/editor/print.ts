@@ -127,7 +127,9 @@ export async function conversionMarkdown(source: string, rendered: HTMLElement, 
     if (!svg || diagram.classList.contains("diagram-error")) throw new Error(t("图表有语法错误，无法导出。"));
     const continuation = block.prefix.replace(/[^>\s]/g, " ").trimEnd();
     const separator = block.afterParagraph ? `${continuation}\n` : "";
-    changes.push({ from: block.from, to: block.to, text: `${separator}${block.prefix}![流程图](${await diagramPNG(svg)})\n${continuation}\n` });
+    // Pandoc prints the alt text of a lone Markdown picture as a caption; an <img> keeps it for screen readers only.
+    const picture = document.createElement("img"); picture.setAttribute("src", await diagramPNG(svg)); picture.setAttribute("alt", t("Diagram"));
+    changes.push({ from: block.from, to: block.to, text: `${separator}${block.prefix}${picture.outerHTML}\n${continuation}\n` });
   }
   for (const change of changes.sort((a, b) => b.from - a.from)) source = source.slice(0, change.from) + change.text + source.slice(change.to);
   return source;
