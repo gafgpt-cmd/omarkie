@@ -18,31 +18,31 @@
 | Negation / condition polarity: 100% | **Pass · golden + checker, 01–08** | G: all listed negation and condition spans were quoted by a line with a matching payload class or token; EN/ES checker cases rejected dropped or invented polarity. Not a blind clause-by-clause audit. |
 | ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level; the starred rows of Números now count as one table too). Exact recall scores were not emitted. |
 | Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 rows with a number. A number row of a `vs` table counts too since each number has one home; before, only Números rows counted. |
-| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 788 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, split numbers, broken Wide card spans or horizontal overflow. |
+| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 695 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, no number split from its unit, no table wider than its card, no broken Wide card spans, no horizontal overflow. |
 | Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Pass · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 4.06/5 (range 4–4.5) in both reading orders, hand-made 3.69/5. Per-fixture detail: post-reveal note. Reviewer spot-check: trial below. |
 
 ### S1 · Before → after
 
-Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.
+Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose. After: the replies rated below; a short note is one request, and the sheet still splits into screens by height.
 
 | Fixture | Layout | Largest chunk / usable px | Sheet px | Chunks | Max prose lines |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 01-adhf-ward-guide | Column | 1471/796 → 737/788 | 2464 → 1519 | 2 → 3 | 3 → 1 |
-| 01-adhf-ward-guide | Wide | 813/796 → 664/788 | 1302 → 1186 | 2 → 2 | 2 → 2 |
-| 04-beta-blockers | Column | 797/796 → 684/788 | 1781 → 1145 | 3 → 2 | 3 → 2 |
-| 04-beta-blockers | Wide | 553/796 → 723/788 | 1061 → 932 | 3 → 2 | 3 → 2 |
-| 06-acid-base | Column | 704/796 → 704/788 | 1738 → 1130 | 3 → 2 | 4 → 2 |
-| 06-acid-base | Wide | 520/796 → 551/788 | 1020 → 874 | 3 → 2 | 4 → 2 |
-| 08-nephritic-vs-nephrotic | Column | 1316/796 → 652/788 | 2349 → 1519 | 1 → 3 | 4 → 2 |
-| 08-nephritic-vs-nephrotic | Wide | 748/796 → 672/788 | 1311 → 1233 | 1 → 2 | 3 → 2 |
-| 02-nota-evolucion-clinica | Column | 701/796 → 674/788 | 1914 → 1226 | 3 → 2 | 3 → 2 |
-| 02-nota-evolucion-clinica | Wide | 389/796 → 653/788 | 1105 → 991 | 3 → 2 | 3 → 2 |
-| 03-hipertermia-maligna | Column | 1369/796 → 739/788 | 2680 → 1583 | 3 → 3 | 3 → 2 |
-| 03-hipertermia-maligna | Wide | 767/796 → 711/788 | 1401 → 1198 | 3 → 2 | 3 → 2 |
-| 05-algoritmo-pcr-rcp | Column | 1712/796 → 740/788 | 2482 → 1538 | 1 → 3 | 4 → 2 |
-| 05-algoritmo-pcr-rcp | Wide | 939/796 → 543/788 | 1354 → 1302 | 1 → 3 | 3 → 2 |
-| 07-metformina-erc | Column | 1243/796 → 661/788 | 2057 → 1190 | 2 → 2 | 3 → 2 |
-| 07-metformina-erc | Wide | 606/796 → 619/788 | 1233 → 974 | 2 → 2 | 3 → 2 |
+| 01-adhf-ward-guide | Column | 1471/796 → 623/695 | 2464 → 1342 | 2 → 3 | 3 → 2 |
+| 01-adhf-ward-guide | Wide | 813/796 → 487/695 | 1302 → 961 | 2 → 2 | 2 → 2 |
+| 04-beta-blockers | Column | 797/796 → 660/695 | 1781 → 1233 | 3 → 2 | 3 → 2 |
+| 04-beta-blockers | Wide | 553/796 → 521/695 | 1061 → 905 | 3 → 2 | 3 → 2 |
+| 06-acid-base | Column | 704/796 → 647/695 | 1738 → 1469 | 3 → 3 | 4 → 2 |
+| 06-acid-base | Wide | 520/796 → 553/695 | 1020 → 1122 | 3 → 3 | 4 → 2 |
+| 08-nephritic-vs-nephrotic | Column | 1316/796 → 548/695 | 2349 → 1271 | 1 → 3 | 4 → 2 |
+| 08-nephritic-vs-nephrotic | Wide | 748/796 → 641/695 | 1311 → 929 | 1 → 2 | 3 → 2 |
+| 02-nota-evolucion-clinica | Column | 701/796 → 627/695 | 1914 → 1741 | 3 → 3 | 3 → 2 |
+| 02-nota-evolucion-clinica | Wide | 389/796 → 565/695 | 1105 → 1247 | 3 → 3 | 3 → 2 |
+| 03-hipertermia-maligna | Column | 1369/796 → 659/695 | 2680 → 1607 | 3 → 3 | 3 → 2 |
+| 03-hipertermia-maligna | Wide | 767/796 → 649/695 | 1401 → 1248 | 3 → 2 | 3 → 2 |
+| 05-algoritmo-pcr-rcp | Column | 1712/796 → 654/695 | 2482 → 1417 | 1 → 3 | 4 → 2 |
+| 05-algoritmo-pcr-rcp | Wide | 939/796 → 606/695 | 1354 → 1039 | 1 → 2 | 3 → 2 |
+| 07-metformina-erc | Column | 1243/796 → 610/695 | 2057 → 971 | 2 → 2 | 3 → 2 |
+| 07-metformina-erc | Wide | 606/796 → 443/695 | 1233 → 700 | 2 → 2 | 3 → 2 |
 
 ### Blind Claude rating · 01–08
 
@@ -50,7 +50,7 @@ Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted sourc
 - Recorded replies: written by a fresh Claude Sonnet agent that saw only the production prompt and the note, then the app's one retry. No reply was edited by hand.
 - Blinding: AI label, title, evidence footnotes and `==` marks stripped; pairs shuffled A/B, fresh key per round. Some format tells remain; named in the post-reveal note.
 - Judge: two Claude Opus agents, 4 fixtures each, source note + A + B only. Facts outside the source count as unsupported, and the readers quote every one.
-- Scores: scan / discrimination / traps / density / overall, 1–5, whole or half points (the baseline used whole points and another instruction, so compare across that line with care). Scope: the exported sheet, not the in-app Estudio view.
+- Scores: scan / discrimination / traps / density / overall, 1–5, whole or half points (the baseline used whole points and another instruction, so compare across that line with care). Scope: the exported sheet, not the in-app Estudio view, which shows Never above the flows.
 - Rounds 3 and 4 were read again by two new agents with A and B swapped.
 
 | Round | Sheets | Estudio | Hand-made | Swapped: Estudio / hand-made |

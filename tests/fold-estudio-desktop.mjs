@@ -442,7 +442,8 @@ try {
           const slides = await readFile(file, "utf8");
           // The deck speaks the interface language: its footer names the AI, its evidence heading is the pane's own word.
           assert.ok(slides.includes(`footer: '${t("AI")} · ${t("Estudio")}'`), `Marp footer in ${language}`);
-          assert.ok(slides.includes(`${d.first} → ${d.next}`) && slides.includes(`## ${t("Evidence")}`) && slides.includes(d.lead));
+          // Each step is on the slide once, with its own source number.
+          assert.ok(slides.replace(/ \(e\d+\)/gu, "").includes(`- ${d.first} → ${d.next}`) && slides.includes(`## ${t("Evidence")}`) && slides.includes(d.lead));
           await captureSlides?.(page, `om140-${language}-${shade}-estudio-saved`);
           await page.context().setOffline(false);
         }

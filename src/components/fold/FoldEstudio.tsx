@@ -342,6 +342,10 @@ class Screens extends Component<{ pane: RefObject<HTMLDivElement | null>; sheet:
   render() { return this.props.children; }
 }
 
+// A value can be a whole clause, so its cell wraps; a number and the word after it stay on one line.
+const quantity = /((?:[<>≤≥~±]\s*)?(?<![\p{L}\d])\d+(?:[.,]\d+)*(?:\s*[-–]\s*\d+(?:[.,]\d+)*)*(?:\s+[^\s\d]\S*)?)/u;
+const quantities = (value: string) => value.split(quantity).map((part, at) => at % 2 ? <span key={at} className="fold-estudio-quantity">{part}</span> : part);
+
 const factOf = (card: Element) => card.querySelector<HTMLElement>("[data-fact]")?.dataset.fact;
 
 const blockTitle = { presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
@@ -507,12 +511,12 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
         </tr>)}</tbody>
       </table></div>
     </Block>));
-    sheet.flujo.forEach((flow, index) => blocks.push((from, to) => <Flow flow={flow} index={index} from={from} to={to} available={!stale && !busy} run={caseRun}
-      update={run => { setOpened(null); setCaseRun(run); }} />));
     rows(sheet.nunca, entries => <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>
       {entries.map(({ item, at }) => <li key={at} data-estudio-row>
         <Fact id={`never-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong>{item.why && <> · {item.why}</>}</Fact>
       </li>)}</ul></Block></div>);
+    sheet.flujo.forEach((flow, index) => blocks.push((from, to) => <Flow flow={flow} index={index} from={from} to={to} available={!stale && !busy} run={caseRun}
+      update={run => { setOpened(null); setCaseRun(run); }} />));
     sheet.bloques.forEach((block, index) => rows(block.bullets, entries => <Block heading={t(blockTitle[block.kind])}><ul>
       {entries.map(({ item, at }) => <li key={at} data-estudio-row>
         <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>
@@ -523,7 +527,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
       <tbody>{entries.map(({ item, at }) => {
         const value = [item.value, item.unit].filter(Boolean).join(" ");
         return <tr key={at} data-estudio-row><th scope="row"><Fact id={`number-${at}-label`} evidence={item.evidence} stars={item.stars}>{item.label}</Fact></th>
-          <td className="fold-estudio-value"><Fact id={`number-${at}-value`} evidence={item.evidence}>{item.decisive ? <mark>{value}</mark> : value}</Fact></td>
+          <td className="fold-estudio-value"><Fact id={`number-${at}-value`} evidence={item.evidence}>{item.decisive ? <mark>{quantities(value)}</mark> : quantities(value)}</Fact></td>
           {effects && <td>{item.consequence && <Fact id={`number-${at}-effect`} evidence={item.evidence}>{item.consequence}</Fact>}</td>}</tr>;
       })}</tbody>
     </table></div></Block>);

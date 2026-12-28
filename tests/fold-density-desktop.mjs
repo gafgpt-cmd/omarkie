@@ -149,7 +149,10 @@ const measure = (page, items) => page.evaluate(async items => {
     sheetHeight: Math.round(last - view.top + pane.scrollTop), sheetWidth: pane.scrollWidth, paneBottom: Math.round(view.bottom), windowHeight: innerHeight,
     pageWidth: Math.round(sheet.getBoundingClientRect().width), sideBySide, cardsSpan,
     columnRag: sideBySide ? Math.round(Math.max(...columns.map(([left, right]) => Math.abs(left.bottom - right.bottom)))) : null,
-    splitNumbers: [...sheet.querySelectorAll('[data-fact^="number-"][data-fact$="-value"]')].filter(node => lines(node) !== 1).length,
+    splitNumbers: [...sheet.querySelectorAll('[data-fact^="number-"][data-fact$="-value"]')].filter(node => {
+      const quantities = [...node.querySelectorAll(".fold-estudio-quantity")];
+      return quantities.some(quantity => lines(quantity) !== 1) || (/\b\d/u.test(node.textContent) && !quantities.length);
+    }).length,
     sections: [...sheet.querySelectorAll(".fold-estudio-block")].map(block => ({ heading: squash(block.querySelector("h2, h3")?.textContent ?? ""), height: Math.round(block.getBoundingClientRect().height) })),
     tables: [...sheet.querySelectorAll(".fold-estudio-table")].map(table => ({ name: table.querySelector("table").getAttribute("aria-label"), overflow: table.scrollWidth - table.clientWidth })),
     outside: [...sheet.querySelectorAll(".fold-estudio-block, .fold-estudio-head")].filter(block => {

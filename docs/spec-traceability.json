@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "50867c84eab54c236bf6bdceb85a4e8e7313a019dda17b409df5326f7d3db473"
+      "sha256": "740256960fde8875213b426f90d8ca8cf1f27719fd1fbaaf980c89e128321baa"
     },
     {
       "id": "glass-anchors",
@@ -15695,7 +15695,7 @@
       ],
       "kind": "table-row",
       "text": "Density: one screen per chunk at 1440 px; prose ≤2 lines",
-      "sourceText": "| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 788 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, split numbers, broken Wide card spans or horizontal overflow. |",
+      "sourceText": "| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 695 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, no number split from its unit, no table wider than its card, no broken Wide card spans, no horizontal overflow. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [
@@ -15745,7 +15745,7 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-2f54270eaed0299c",
+      "id": "fold-eval-2b66884b5022792b",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
       "lines": [
@@ -15753,8 +15753,8 @@
         26
       ],
       "kind": "prose",
-      "text": "Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.",
-      "sourceText": "Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.",
+      "text": "Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose. After: the replies rated below; a short note is one request, and the sheet still splits into screens by height.",
+      "sourceText": "Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose. After: the replies rated below; a short note is one request, and the sheet still splits into screens by height.",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15801,8 +15801,8 @@
         30
       ],
       "kind": "table-row",
-      "text": "01-adhf-ward-guide | Column | 1471/796 → 737/788 | 2464 → 1519 | 2 → 3 | 3 → 1",
-      "sourceText": "| 01-adhf-ward-guide | Column | 1471/796 → 737/788 | 2464 → 1519 | 2 → 3 | 3 → 1 |",
+      "text": "01-adhf-ward-guide | Column | 1471/796 → 623/695 | 2464 → 1342 | 2 → 3 | 3 → 2",
+      "sourceText": "| 01-adhf-ward-guide | Column | 1471/796 → 623/695 | 2464 → 1342 | 2 → 3 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15817,8 +15817,8 @@
         31
       ],
       "kind": "table-row",
-      "text": "01-adhf-ward-guide | Wide | 813/796 → 664/788 | 1302 → 1186 | 2 → 2 | 2 → 2",
-      "sourceText": "| 01-adhf-ward-guide | Wide | 813/796 → 664/788 | 1302 → 1186 | 2 → 2 | 2 → 2 |",
+      "text": "01-adhf-ward-guide | Wide | 813/796 → 487/695 | 1302 → 961 | 2 → 2 | 2 → 2",
+      "sourceText": "| 01-adhf-ward-guide | Wide | 813/796 → 487/695 | 1302 → 961 | 2 → 2 | 2 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15833,8 +15833,8 @@
         32
       ],
       "kind": "table-row",
-      "text": "04-beta-blockers | Column | 797/796 → 684/788 | 1781 → 1145 | 3 → 2 | 3 → 2",
-      "sourceText": "| 04-beta-blockers | Column | 797/796 → 684/788 | 1781 → 1145 | 3 → 2 | 3 → 2 |",
+      "text": "04-beta-blockers | Column | 797/796 → 660/695 | 1781 → 1233 | 3 → 2 | 3 → 2",
+      "sourceText": "| 04-beta-blockers | Column | 797/796 → 660/695 | 1781 → 1233 | 3 → 2 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15849,8 +15849,8 @@
         33
       ],
       "kind": "table-row",
-      "text": "04-beta-blockers | Wide | 553/796 → 723/788 | 1061 → 932 | 3 → 2 | 3 → 2",
-      "sourceText": "| 04-beta-blockers | Wide | 553/796 → 723/788 | 1061 → 932 | 3 → 2 | 3 → 2 |",
+      "text": "04-beta-blockers | Wide | 553/796 → 521/695 | 1061 → 905 | 3 → 2 | 3 → 2",
+      "sourceText": "| 04-beta-blockers | Wide | 553/796 → 521/695 | 1061 → 905 | 3 → 2 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15865,8 +15865,8 @@
         34
       ],
       "kind": "table-row",
-      "text": "06-acid-base | Column | 704/796 → 704/788 | 1738 → 1130 | 3 → 2 | 4 → 2",
-      "sourceText": "| 06-acid-base | Column | 704/796 → 704/788 | 1738 → 1130 | 3 → 2 | 4 → 2 |",
+      "text": "06-acid-base | Column | 704/796 → 647/695 | 1738 → 1469 | 3 → 3 | 4 → 2",
+      "sourceText": "| 06-acid-base | Column | 704/796 → 647/695 | 1738 → 1469 | 3 → 3 | 4 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15881,8 +15881,8 @@
         35
       ],
       "kind": "table-row",
-      "text": "06-acid-base | Wide | 520/796 → 551/788 | 1020 → 874 | 3 → 2 | 4 → 2",
-      "sourceText": "| 06-acid-base | Wide | 520/796 → 551/788 | 1020 → 874 | 3 → 2 | 4 → 2 |",
+      "text": "06-acid-base | Wide | 520/796 → 553/695 | 1020 → 1122 | 3 → 3 | 4 → 2",
+      "sourceText": "| 06-acid-base | Wide | 520/796 → 553/695 | 1020 → 1122 | 3 → 3 | 4 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15897,8 +15897,8 @@
         36
       ],
       "kind": "table-row",
-      "text": "08-nephritic-vs-nephrotic | Column | 1316/796 → 652/788 | 2349 → 1519 | 1 → 3 | 4 → 2",
-      "sourceText": "| 08-nephritic-vs-nephrotic | Column | 1316/796 → 652/788 | 2349 → 1519 | 1 → 3 | 4 → 2 |",
+      "text": "08-nephritic-vs-nephrotic | Column | 1316/796 → 548/695 | 2349 → 1271 | 1 → 3 | 4 → 2",
+      "sourceText": "| 08-nephritic-vs-nephrotic | Column | 1316/796 → 548/695 | 2349 → 1271 | 1 → 3 | 4 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15913,8 +15913,8 @@
         37
       ],
       "kind": "table-row",
-      "text": "08-nephritic-vs-nephrotic | Wide | 748/796 → 672/788 | 1311 → 1233 | 1 → 2 | 3 → 2",
-      "sourceText": "| 08-nephritic-vs-nephrotic | Wide | 748/796 → 672/788 | 1311 → 1233 | 1 → 2 | 3 → 2 |",
+      "text": "08-nephritic-vs-nephrotic | Wide | 748/796 → 641/695 | 1311 → 929 | 1 → 2 | 3 → 2",
+      "sourceText": "| 08-nephritic-vs-nephrotic | Wide | 748/796 → 641/695 | 1311 → 929 | 1 → 2 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15929,8 +15929,8 @@
         38
       ],
       "kind": "table-row",
-      "text": "02-nota-evolucion-clinica | Column | 701/796 → 674/788 | 1914 → 1226 | 3 → 2 | 3 → 2",
-      "sourceText": "| 02-nota-evolucion-clinica | Column | 701/796 → 674/788 | 1914 → 1226 | 3 → 2 | 3 → 2 |",
+      "text": "02-nota-evolucion-clinica | Column | 701/796 → 627/695 | 1914 → 1741 | 3 → 3 | 3 → 2",
+      "sourceText": "| 02-nota-evolucion-clinica | Column | 701/796 → 627/695 | 1914 → 1741 | 3 → 3 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15945,8 +15945,8 @@
         39
       ],
       "kind": "table-row",
-      "text": "02-nota-evolucion-clinica | Wide | 389/796 → 653/788 | 1105 → 991 | 3 → 2 | 3 → 2",
-      "sourceText": "| 02-nota-evolucion-clinica | Wide | 389/796 → 653/788 | 1105 → 991 | 3 → 2 | 3 → 2 |",
+      "text": "02-nota-evolucion-clinica | Wide | 389/796 → 565/695 | 1105 → 1247 | 3 → 3 | 3 → 2",
+      "sourceText": "| 02-nota-evolucion-clinica | Wide | 389/796 → 565/695 | 1105 → 1247 | 3 → 3 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15961,8 +15961,8 @@
         40
       ],
       "kind": "table-row",
-      "text": "03-hipertermia-maligna | Column | 1369/796 → 739/788 | 2680 → 1583 | 3 → 3 | 3 → 2",
-      "sourceText": "| 03-hipertermia-maligna | Column | 1369/796 → 739/788 | 2680 → 1583 | 3 → 3 | 3 → 2 |",
+      "text": "03-hipertermia-maligna | Column | 1369/796 → 659/695 | 2680 → 1607 | 3 → 3 | 3 → 2",
+      "sourceText": "| 03-hipertermia-maligna | Column | 1369/796 → 659/695 | 2680 → 1607 | 3 → 3 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15977,8 +15977,8 @@
         41
       ],
       "kind": "table-row",
-      "text": "03-hipertermia-maligna | Wide | 767/796 → 711/788 | 1401 → 1198 | 3 → 2 | 3 → 2",
-      "sourceText": "| 03-hipertermia-maligna | Wide | 767/796 → 711/788 | 1401 → 1198 | 3 → 2 | 3 → 2 |",
+      "text": "03-hipertermia-maligna | Wide | 767/796 → 649/695 | 1401 → 1248 | 3 → 2 | 3 → 2",
+      "sourceText": "| 03-hipertermia-maligna | Wide | 767/796 → 649/695 | 1401 → 1248 | 3 → 2 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15993,8 +15993,8 @@
         42
       ],
       "kind": "table-row",
-      "text": "05-algoritmo-pcr-rcp | Column | 1712/796 → 740/788 | 2482 → 1538 | 1 → 3 | 4 → 2",
-      "sourceText": "| 05-algoritmo-pcr-rcp | Column | 1712/796 → 740/788 | 2482 → 1538 | 1 → 3 | 4 → 2 |",
+      "text": "05-algoritmo-pcr-rcp | Column | 1712/796 → 654/695 | 2482 → 1417 | 1 → 3 | 4 → 2",
+      "sourceText": "| 05-algoritmo-pcr-rcp | Column | 1712/796 → 654/695 | 2482 → 1417 | 1 → 3 | 4 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -16009,8 +16009,8 @@
         43
       ],
       "kind": "table-row",
-      "text": "05-algoritmo-pcr-rcp | Wide | 939/796 → 543/788 | 1354 → 1302 | 1 → 3 | 3 → 2",
-      "sourceText": "| 05-algoritmo-pcr-rcp | Wide | 939/796 → 543/788 | 1354 → 1302 | 1 → 3 | 3 → 2 |",
+      "text": "05-algoritmo-pcr-rcp | Wide | 939/796 → 606/695 | 1354 → 1039 | 1 → 2 | 3 → 2",
+      "sourceText": "| 05-algoritmo-pcr-rcp | Wide | 939/796 → 606/695 | 1354 → 1039 | 1 → 2 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -16025,8 +16025,8 @@
         44
       ],
       "kind": "table-row",
-      "text": "07-metformina-erc | Column | 1243/796 → 661/788 | 2057 → 1190 | 2 → 2 | 3 → 2",
-      "sourceText": "| 07-metformina-erc | Column | 1243/796 → 661/788 | 2057 → 1190 | 2 → 2 | 3 → 2 |",
+      "text": "07-metformina-erc | Column | 1243/796 → 610/695 | 2057 → 971 | 2 → 2 | 3 → 2",
+      "sourceText": "| 07-metformina-erc | Column | 1243/796 → 610/695 | 2057 → 971 | 2 → 2 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -16041,8 +16041,8 @@
         45
       ],
       "kind": "table-row",
-      "text": "07-metformina-erc | Wide | 606/796 → 619/788 | 1233 → 974 | 2 → 2 | 3 → 2",
-      "sourceText": "| 07-metformina-erc | Wide | 606/796 → 619/788 | 1233 → 974 | 2 → 2 | 3 → 2 |",
+      "text": "07-metformina-erc | Wide | 606/796 → 443/695 | 1233 → 700 | 2 → 2 | 3 → 2",
+      "sourceText": "| 07-metformina-erc | Wide | 606/796 → 443/695 | 1233 → 700 | 2 → 2 | 3 → 2 |",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -16129,7 +16129,7 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-9a7521ca5a80cf3a",
+      "id": "fold-eval-d25617577bbd4b6c",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
       "lines": [
@@ -16137,8 +16137,8 @@
         53
       ],
       "kind": "prose",
-      "text": "- Scores: scan / discrimination / traps / density / overall, 1–5, whole or half points (the baseline used whole points and another instruction, so compare across that line with care). Scope: the exported sheet, not the in-app Estudio view.",
-      "sourceText": "- Scores: scan / discrimination / traps / density / overall, 1–5, whole or half points (the baseline used whole points and another instruction, so compare across that line with care). Scope: the exported sheet, not the in-app Estudio view.",
+      "text": "- Scores: scan / discrimination / traps / density / overall, 1–5, whole or half points (the baseline used whole points and another instruction, so compare across that line with care). Scope: the exported sheet, not the in-app Estudio view, which shows Never above the flows.",
+      "sourceText": "- Scores: scan / discrimination / traps / density / overall, 1–5, whole or half points (the baseline used whole points and another instruction, so compare across that line with care). Scope: the exported sheet, not the in-app Estudio view, which shows Never above the flows.",
       "classification": "context",
       "classificationReason": "Method of the recorded blind rating; says how the evidence was taken, not a behavior.",
       "tests": [],
@@ -36998,7 +36998,7 @@
         "assert.ok(markdown.includes(d.lead) && markdown.includes(\"```mermaid\"))",
         "expect(fold(page, t).getByRole(\"status\").filter({ hasText: t(\"Marp slides exported.\") })).toBeVisible()",
         "assert.ok(slides.includes(`footer: '${t(\"AI\")} · ${t(\"Estudio\")}'`), `Marp footer in ${language}`)",
-        "assert.ok(slides.includes(`${d.first} → ${d.next}`) && slides.includes(`## ${t(\"Evidence\")}`) && slides.includes(d.lead))",
+        "assert.ok(slides.replace(/ \\(e\\d+\\)/gu, \"\").includes(`- ${d.first} → ${d.next}`) && slides.includes(`## ${t(\"Evidence\")}`) && slides.includes(d.lead))",
         "assert.equal(requests.length, before + 2, \"export does not regenerate the sheet\")"
       ]
     },
@@ -39390,7 +39390,7 @@
         "expect(fold(page, t).getByRole(\"status\").filter({ hasText: t(\"{{format}} 已导出。\", { format: \"Markdown\" }) })).toBeVisible()",
         "expect(fold(page, t).getByRole(\"status\").filter({ hasText: t(\"Marp slides exported.\") })).toBeVisible()",
         "assert.ok(slides.includes(`footer: '${t(\"AI\")} · ${t(\"Estudio\")}'`), `Marp footer in ${language}`)",
-        "assert.ok(slides.includes(`${d.first} → ${d.next}`) && slides.includes(`## ${t(\"Evidence\")}`) && slides.includes(d.lead))"
+        "assert.ok(slides.replace(/ \\(e\\d+\\)/gu, \"\").includes(`- ${d.first} → ${d.next}`) && slides.includes(`## ${t(\"Evidence\")}`) && slides.includes(d.lead))"
       ]
     },
     {
