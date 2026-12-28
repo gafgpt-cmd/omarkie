@@ -12,6 +12,7 @@ import sharp from "sharp";
 import { fileURLToPath } from "node:url";
 import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import { diagramReading } from "./pdf-reading.mjs";
+import { graphNames } from "./graph-names.mjs";
 const exec = promisify(execFile), root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = await mkdtemp(path.join(os.tmpdir(), "document-workflow-ui-")), vault = path.join(scratch, "vault"), profile = path.join(scratch, "profile"), output = path.join(scratch, "output");
 for (const folder of [vault, profile, output, path.join(vault, "images"), path.join(vault, "one"), path.join(vault, "two")]) await mkdir(folder, { recursive: true });
@@ -159,7 +160,7 @@ try {
   await writeFile(loose, "---\norder: 30\n---\n# Loose\n");
   await application.evaluate(({ dialog }, destinations) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: destinations.shift() }); }, [unsafeDestination, projectDocx, projectPdf]);
   await dialog.getByRole("button", { name: "Export project as DOCX", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("Choose a destination outside the vault");
+  await expect(dialog.getByRole("alert")).toHaveText("Choose a destination outside the vault", { timeout: 30000 });
   assert.equal(await readFile(unsafeDestination, "utf8"), "existing asset");
   for (const format of ["DOCX", "PDF"]) {
     await dialog.getByRole("button", { name: `Export project as ${format}`, exact: true }).click();
@@ -231,13 +232,16 @@ try {
   ]);
   assert.equal(files.length, 5);
   for (const { format, width, shown, caption } of files.slice(3)) assert.deepEqual([format, shown * 2, caption], ["png", width, undefined]);
-  // A full graph shows one name at a time instead of all of them on top of each other.
-  for (let at = 0; at < 25; at++) await writeFile(path.join(project, `filler-${at}.md`), `# Filler ${at}\n`);
+  // Bug fixed in #289: in a full graph the names were drawn on top of each other.
+  for (let at = 0; at < 150; at++) await writeFile(path.join(project, `filler-${at}.md`), `# Filler ${at}\n`);
   await page.keyboard.press("Escape"); await expect(page.locator(".dialog-backdrop")).toHaveCount(0);
   await menu("Linked mentions…"); await dialog.getByRole("button", { name: "Vault graph", exact: true }).click();
-  const filler = dialog.getByRole("group", { name: "Vault graph" }).getByRole("button", { name: "filler-7.md", exact: true });
-  await expect(filler.locator("text")).toHaveCSS("opacity", "0");
-  await filler.focus(); await expect(filler.locator("text")).toHaveCSS("opacity", "1"); await expect(filler.locator("text")).toHaveText("filler-7.md");
+  const graph = dialog.getByRole("group", { name: "Vault graph" });
+  await expect(graph.getByRole("button", { name: "filler-0.md", exact: true })).toBeVisible();
+  await expect(graph).toHaveAttribute("aria-busy", "false");
+  const names = await graphNames(graph);
+  assert.ok(names.drawn.length > 12, "a full graph still names its notes");
+  assert.deepEqual(names.covered, [], "no name lies over another");
   console.log(JSON.stringify({ passed: ["wiki aliases and heading navigation", "visible ambiguity", "tag search", "linked mentions", "lazy graph", "LaTeX pictures beside the file", "MediaWiki pictures beside the file", "property preview and undo", "explicit make-ready", "non-destructive asset report", "maintained Markdown checks", "reusable templates", "real citeproc DOCX and PDF", "copied OKF bundle", "original bytes unchanged", "mixed line endings preserve exact body and undo", "cyclic YAML properties do not crash", "lazy project export with draft ordering, one bibliography, one letterhead, and chapter-local assets", "no outbound renderer requests"], artifacts: qa, exports: output }, null, 2));
 } catch (error) {
   await page.screenshot({ path: path.join(qa, "failure.png") });

@@ -14,6 +14,7 @@ import { menuCommand } from "./menu-command.mjs";
 import { appReady } from "./app-readiness.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { displayItem, openView, viewWord } from "./shell-views.mjs";
+import { graphNames } from "./graph-names.mjs";
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-shell-regressions-desktop-"));
 process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
@@ -511,18 +512,13 @@ test("D20 vault graph labels fit and nodes open by keyboard", async () => {
   await graphTools.getByRole("button", { name: "Refresh vault index", exact: true }).click();
   const graph = graphTools.getByRole("group", { name: "Vault graph", exact: true });
   await expect(graph).toBeVisible();
+  await expect(graph).toHaveAttribute("aria-busy", "false");
   await page.evaluate(() => document.fonts.ready);
-  const clipped = await graph.evaluate(svg => {
-    const view = svg.viewBox.baseVal;
-    return [...svg.querySelectorAll("text")].flatMap(text => {
-      const box = text.getBBox();
-      return box.x < view.x || box.x + box.width > view.x + view.width ? [text.textContent] : [];
-    });
-  });
-  assert.deepEqual(clipped, [], "graph labels remain inside the visible diagram");
-  assert.ok((await graph.locator("text").allTextContents()).some(text => text.endsWith("…")), "long names show an ellipsis");
+  const names = await graphNames(graph);
+  assert.deepEqual(names.cut, [], "graph names stay inside the picture and clear of its buttons");
+  assert.ok(names.drawn.some(text => text.endsWith("…")), "long names show an ellipsis");
   await page.evaluate(await readFile(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") + "\n;undefined");
-  assert.deepEqual(await graph.evaluate(async svg => (await window.axe.run(svg, { runOnly: ["nested-interactive", "aria-allowed-role"] })).violations.map(value => value.id)), []);
+  assert.deepEqual(await graph.evaluate(async section => (await window.axe.run(section, { runOnly: ["nested-interactive", "aria-allowed-role"] })).violations.map(value => value.id)), []);
   await page.screenshot({ path: path.join(process.env.OMARKIE_EVIDENCE || path.dirname(folder), "shell-graph.png") });
   await graph.getByRole("button", { name: "find.md", exact: true }).press("Enter");
   await expect(graphTools).toHaveCount(0);

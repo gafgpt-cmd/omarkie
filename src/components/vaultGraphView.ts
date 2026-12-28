@@ -3,7 +3,10 @@ import { zoom, zoomIdentity, zoomTransform, type D3ZoomEvent } from "d3-zoom";
 import { clearLabels, type Dot, type Graph, type Label } from "../vaultGraph";
 
 export interface GraphScene { graph: Graph; near: number[][]; shown: number[]; places: Float32Array; current: number }
-const nameOf = (relative: string) => relative.split("/").at(-1)!.replace(/\.(md|markdown|mdown)$/i, "");
+const nameOf = (relative: string) => {
+  const name = Array.from(relative.split("/").at(-1)!.replace(/\.(md|markdown|mdown)$/i, ""));
+  return name.length > 40 ? name.slice(0, 39).join("") + "…" : name.join("");
+};
 const font = 12;
 // The zoom buttons lie over this corner of the canvas and would cut a name in half.
 const corner = { width: 44, height: 128 };
