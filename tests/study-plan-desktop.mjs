@@ -23,6 +23,10 @@ const { app, page, t, errors, folder } = await launch("en", { "start.md": "# Sta
   process.env.PATH = `${bin}${path.delimiter}${process.env.PATH}`;
   await mkdir(path.join(vault, "course"));
   for (const [file, text] of Object.entries(course)) await writeFile(path.join(vault, "course", file), text, "utf8");
+  // A folder longer than the panel, with two notes of one name.
+  await mkdir(path.join(vault, "ward", "night"), { recursive: true });
+  for (let bed = 1; bed <= 16; bed++) await writeFile(path.join(vault, "ward", `round ${bed}.md`), course["beta-blockers.md"], "utf8");
+  for (const place of ["ward", "ward/night"]) await writeFile(path.join(vault, place, "fasting.md"), course["fasting.md"], "utf8");
   await writeFile(path.join(vault, "course", "private.md"), "# Never picked\n\nUNPICKED words stay on this computer.\n", "utf8");
 } });
 const shell = page.locator(".canvas-shell"), panel = shell.getByRole("complementary", { name: t("AI study plan"), exact: true });
@@ -163,6 +167,39 @@ try {
   await expect(panel.getByRole("alert")).toContainText("Cancelled");
   await expect(send).toBeEnabled();
   assert.deepEqual([await board(), await due()], [kept, ["course/fasting.md", "course/metformin.md"]]);
+
+  // A long folder scrolls in its own list: what leaves, to whom and the line about patients stay above Send.
+  await programs.setMode("ok");
+  await panel.getByRole("combobox").selectOption("ward");
+  await box(t("Whole folder")).check();
+  await expect(panel).toContainText(t("The text of {{count}} notes", { count: 18 }));
+  await expect(panel.locator("dl")).toHaveAttribute("aria-busy", "false");
+  for (const width of [1440, 700]) {
+    await resize(app, page, width);
+    for (const words of [t("Sent"), t("Stays here"), t("Do not send notes that name patients.")]) await expect(panel.getByText(words, { exact: true })).toBeInViewport({ ratio: 1 });
+    await shot(`panel-long-${width}`);
+  }
+  await resize(app, page, 1440);
+  await expect(box("fasting night")).toBeChecked();
+  // Send pressed while the plan without AI is still being made starts no program.
+  const quiet = (await programs.calls()).length;
+  assert.equal(await page.evaluate(async ([local, send]) => {
+    const find = name => [...document.querySelectorAll(".ai-plan footer button")].find(item => item.textContent === name), next = find(send);
+    find(local).click();
+    await new Promise(done => setTimeout(done, 0));
+    const shut = next.disabled;
+    next.click();
+    return shut;
+  }, [t("Plan without AI"), t("Send {{count}} notes", { count: 18 })]), true);
+  await expect(step("review")).toBeVisible();
+  await expect(panel).toContainText(t("The folder's own order."));
+  await expect(item("order").getByText("fasting (ward)", { exact: true })).toBeVisible();
+  await expect(item("order").getByText("fasting (ward/night)", { exact: true })).toBeAttached();
+  assert.equal((await programs.calls()).length, quiet);
+  await button(t("Reject the rest")).click();
+  await button(t("Plan again")).click();
+  await panel.getByRole("combobox").selectOption("course");
+  await box("fasting").check();
 
   // Without AI: the folder's own order and cards from the notes' own words, with no program started.
   const before = (await programs.calls()).length;

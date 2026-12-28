@@ -12,6 +12,7 @@ type NoteState = { state: "waiting" | "reading" | "read" | "unread"; part: numbe
 type Step = { at: "pick" } | { at: "read"; program: string } | { at: "review"; plan: StudyPlan; ai: boolean; unread: string[]; dropped: number };
 const relativeOf = (file: FileEntry) => file.relative.replaceAll("\\", "/");
 const nameOf = (note: string) => note.split("/").at(-1)!.replace(/\.(?:md|markdown|mdown)$/i, "");
+const folderOf = (note: string) => note.split("/").slice(0, -1).join("/");
 const piecesOf = (plan: StudyPlan): PlanItem[] => [plan.order, ...plan.links, ...plan.cards];
 const waiting: NoteState = { state: "waiting", part: 1, parts: 1 };
 
@@ -30,7 +31,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
   const [folder, setFolder] = useState(initialFolder), [picks, setPicks] = useState<ReadonlySet<string>>(new Set());
   const [counted, setCounted] = useState<{ picked: string[]; value: StudyPlanPicks }>(), [programId, setProgramId] = useState("");
   const [step, setStep] = useState<Step>({ at: "pick" }), [states, setStates] = useState<Record<string, NoteState>>({}), [linking, setLinking] = useState(false);
-  const [rejected, setRejected] = useState<ReadonlySet<PlanItem>>(new Set()), [saving, setSaving] = useState(false), [error, setError] = useState("");
+  const [rejected, setRejected] = useState<ReadonlySet<PlanItem>>(new Set()), [saving, setSaving] = useState(false), [making, setMaking] = useState(false), [error, setError] = useState("");
   const [said, setSaid] = useState<{ words: string; items: readonly PlanItem[] }>();
   const run = useRef<string | null>(null), root = useRef<HTMLDivElement>(null), pressed = useRef("");
 
@@ -93,7 +94,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
   function show({ plan, unread, dropped }: StudyPlanResult, ai: boolean) { setRejected(new Set()); setSaid(undefined); setStep({ at: "review", plan, ai, unread, dropped }); }
 
   async function send() {
-    if (!sendable || run.current) return;
+    if (!sendable || making || run.current) return;
     const id = run.current = crypto.randomUUID();
     setError(""); setStates({}); setLinking(false); setStep({ at: "read", program: program.label });
     try {
@@ -103,10 +104,15 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
     finally { run.current = null; }
   }
   async function local() {
-    setError("");
+    if (making || run.current) return;
+    setError(""); setMaking(true);
     try { await saveNotes(picked); show(await host.studyPlanLocal!({ vault, notes: picked }), false); }
     catch (failure) { back(failure); }
+    finally { setMaking(false); }
   }
+  // Two picked notes can share a name, and only their folders tell them apart.
+  const vaultName = vault.split(/[\\/]/).filter(Boolean).at(-1) ?? vault;
+  const called = (note: string) => picked.some(other => other !== note && nameOf(other) === nameOf(note)) ? `${nameOf(note)} (${folderOf(note) || vaultName})` : nameOf(note);
   const decisions = (plan: StudyPlan) => Object.fromEntries(piecesOf(plan).filter(item => accepted.has(item) || rejected.has(item))
     .map((item): [string, "accepted" | "rejected"] => [item.id, accepted.has(item) ? "accepted" : "rejected"]));
   async function press(plan: StudyPlan, action: PlanAction) {
@@ -141,9 +147,9 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
         const { state, part, parts } = states[note] ?? waiting;
         const share = state === "reading" ? (part - 0.5) / parts : state === "waiting" ? 0 : 1;
         return <div key={note} className="ai-plan-note" data-state={state}>
-          <p>{nameOf(note)} <span>{state === "read" ? t("read") : state === "unread" ? t("could not be read") : state === "waiting" ? t("waiting")
+          <p>{called(note)} <span>{state === "read" ? t("read") : state === "unread" ? t("could not be read") : state === "waiting" ? t("waiting")
             : parts > 1 ? t("reading part {{part}} of {{parts}}", { part, parts }) : t("reading")}</span></p>
-          <progress value={share} max={1} aria-label={nameOf(note)} />
+          <progress value={share} max={1} aria-label={called(note)} />
         </div>;
       })}
       {picked.length > 1 && <p className="ai-plan-mute" role="status">{linking ? t("Now one last request orders and links them, from titles and quotes only.") : t("Then one last request orders and links them, from titles and quotes only.")}</p>}
@@ -164,16 +170,16 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
     return <div className="ai-plan" ref={root}>
       <div className="ai-plan-body">
         {head(t("3. Accept or reject"), left ? t("{{count}} left", { count: left }) : t("all decided"))}
-        {unread.length > 0 && <p className="ai-plan-mute">{t("No usable answer came back for: {{notes}}", { notes: unread.map(nameOf).join(", ") })}</p>}
+        {unread.length > 0 && <p className="ai-plan-mute">{t("No usable answer came back for: {{notes}}", { notes: unread.map(called).join(", ") })}</p>}
         {dropped > 0 && <p className="ai-plan-mute">{t("{{count}} links or cards left out: they did not hold up against the notes.", { count: dropped })}</p>}
         <h4>{t("Reading order")}</h4>
         <ul>{item("order", t("Reading order"), <>
-          <ol>{plan.order.notes.map(({ note, quote }) => <li key={note}>{nameOf(note)}{quote && <q dir="auto">{quoteWords(quote)}</q>}</li>)}</ol>
+          <ol>{plan.order.notes.map(({ note, quote }) => <li key={note}>{called(note)}{quote && <q dir="auto">{quoteWords(quote)}</q>}</li>)}</ol>
           {!ai && <p className="ai-plan-mute">{t("The folder's own order.")}</p>}
         </>)}</ul>
         <h4>{t("Links between notes")} {ai && <span>{plan.links.length}</span>}</h4>
         {plan.links.length > 0 ? <ul>{plan.links.map(link => item(link.id, link.why, <>
-          <p><b>{nameOf(link.from.note)}</b> → <b>{nameOf(link.to.note)}</b></p>
+          <p><b>{called(link.from.note)}</b> → <b>{called(link.to.note)}</b></p>
           <p dir="auto">{link.why}</p>
           <q dir="auto">{quoteWords(link.from.quote)}</q><q dir="auto">{quoteWords(link.to.quote)}</q>
         </>))}</ul> : <p className="ai-plan-mute">{ai ? t("Links need two notes that touch the same idea.") : t("Links between notes need AI. You can draw your own.")}</p>}
@@ -181,7 +187,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
         {plan.cards.length > 0 ? <ul>{plan.cards.map(card => item(card.id, card.fields.question, <>
           <p dir="auto"><b>{card.fields.question}</b></p>
           <CardAnswer className="ai-plan-answer" text={card.fields.answer} />
-          <p className="ai-plan-source">{nameOf(card.note)}: <q dir="auto">{quoteWords(card.quote)}</q></p>
+          <p className="ai-plan-source">{called(card.note)}: <q dir="auto">{quoteWords(card.quote)}</q></p>
         </>))}</ul> : <p className="ai-plan-mute">{t("No card in these notes held up against their text.")}</p>}
       </div>
       <footer>
@@ -200,11 +206,11 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
   }
 
   return <div className="ai-plan" ref={root}>
-    <div className="ai-plan-body">
+    <div className="ai-plan-body ai-plan-pick">
       {head(t("1. Pick notes"))}
       <label className="ai-plan-folder">{t("Folder")}
         <select value={shownFolder} onChange={event => { setFolder(event.target.value); pick([]); }}>
-          <option value="">{vault.split(/[\\/]/).filter(Boolean).at(-1) ?? vault}</option>
+          <option value="">{vaultName}</option>
           {directories.map(directory => <option key={directory}>{directory}</option>)}
         </select>
       </label>
@@ -212,7 +218,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
         <label><input type="checkbox" checked={picked.length === notes.length} ref={box => { if (box) box.indeterminate = picked.length > 0 && picked.length < notes.length; }}
           onChange={event => pick(event.target.checked ? notes : [])} /><b>{t("Whole folder")}</b></label>
         {notes.map(note => <label key={note} title={note}><input type="checkbox" checked={picks.has(note)}
-          onChange={event => pick(event.target.checked ? [...picks, note] : [...picks].filter(other => other !== note))} />{nameOf(note)}</label>)}
+          onChange={event => pick(event.target.checked ? [...picks, note] : [...picks].filter(other => other !== note))} /><span>{nameOf(note)}{folderOf(note) !== shownFolder && <small>{folderOf(note).slice(shownFolder ? shownFolder.length + 1 : 0)}</small>}</span></label>)}
       </div>}
       {alert}
       {picked.length > 0 && <dl aria-busy={!ready}>
@@ -229,8 +235,8 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
       <p className="ai-plan-mute">{t("Do not send notes that name patients.")}</p>
     </div>
     <footer>
-      <button type="button" className="primary-button" disabled={!sendable} onClick={() => void send()}>{t("Send {{count}} notes", { count: picked.length })}</button>
-      <button type="button" disabled={!picked.length} onClick={() => void local()}>{t("Plan without AI")}</button>
+      <button type="button" className="primary-button" disabled={!sendable || making} onClick={() => void send()}>{t("Send {{count}} notes", { count: picked.length })}</button>
+      <button type="button" disabled={!picked.length || making} onClick={() => void local()}>{t("Plan without AI")}</button>
     </footer>
   </div>;
 }

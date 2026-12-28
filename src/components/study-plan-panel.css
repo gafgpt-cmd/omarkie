@@ -15,11 +15,17 @@
 .ai-plan .primary-button:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .ai-plan-folder { display: grid; gap: 4px; margin-block-end: 10px; }
 .ai-plan-folder select { min-width: 0; padding: 5px; border: 1px solid var(--border); border-radius: 4px; font: inherit; color: inherit; background: var(--paper); }
+/* The list gives way first: what is sent, to whom, and the line about patients stay in view above Send. */
+.ai-plan-pick { display: flex; flex-direction: column; }
+.ai-plan-pick > * { flex: none; }
+.ai-plan-pick > .ai-plan-picks { flex: 0 1 auto; min-height: 96px; overflow: auto; scrollbar-width: thin; }
 .ai-plan-picks { border-block: 1px solid var(--border); }
+.ai-plan-picks span { min-width: 0; }
+.ai-plan-picks small { display: block; color: var(--muted); }
 .ai-plan-picks label { display: flex; align-items: center; gap: 8px; padding: 6px 2px; cursor: pointer; }
 .ai-plan-picks label + label { border-block-start: 1px solid var(--border); }
 .ai-plan-picks input { flex: none; margin: 0; accent-color: var(--accent); }
-.ai-plan dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; margin: 14px 0; }
+.ai-plan dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 10px 0; }
 .ai-plan dt, .ai-plan-mute, .ai-plan-note span, .ai-plan-source { color: var(--muted); }
 .ai-plan dd { margin: 0; }
 .ai-plan dd > p { margin: 4px 0 0; }
