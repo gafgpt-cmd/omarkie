@@ -48,7 +48,7 @@
       "id": "glass-storage",
       "path": "docs/glass-storage.md",
       "origin": "repository/docs/glass-storage.md",
-      "sha256": "544374c0790ef8c649a276cf2f3d0fd04b8f9300fac22f141b378f2aa9763847"
+      "sha256": "a38e8a06e4a3cdf1fc5e8bfd9cd2dd23554b513e167f5547566343ab127f0d68"
     },
     {
       "id": "glass-study",
@@ -27838,12 +27838,65 @@
       "gaps": []
     },
     {
-      "id": "glass-storage-45fe173ebc85d4d8",
+      "id": "glass-storage-873cabbb6b4cda42",
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
         89,
         89
+      ],
+      "kind": "prose",
+      "text": "- A stroke still in hand when its note changes, closes or is renamed, when Draw closes or when the app quits is stored as far as it was drawn, on the note it was drawn on. The same goes for a highlight along the words, a traced picture and ink on a page. If it cannot be stored, a notice names the note and says why.",
+      "sourceText": "- A stroke still in hand when its note changes, closes or is renamed, when Draw closes or when the app quits is stored as far as it was drawn, on the note it was drawn on. The same goes for a highlight along the words, a traced picture and ink on a page. If it cannot be stored, a notice names the note and says why.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-ink-note-change.test.mjs",
+          "case": "a pen stroke still in hand when another note opens is kept on the note it was drawn on",
+          "evidence": "ASSERT-a8160ceba18d1c44",
+          "scope": "A note change in the middle of a drag stores the stroke once, on the note and words it was drawn over, and nothing on the note that came up."
+        },
+        {
+          "file": "tests/glass-ink-note-change.test.mjs",
+          "case": "a pen stroke still in hand when Draw closes is kept",
+          "evidence": "ASSERT-4238952dce9ac9e9",
+          "scope": "Closing Draw in the middle of a drag stores the stroke."
+        },
+        {
+          "file": "tests/glass-ink-note-change.test.mjs",
+          "case": "a stroke cut off by a note change says why when it cannot be kept",
+          "evidence": "ASSERT-46ee7ef00b58fe1c",
+          "scope": "A refused store names the note that lost the stroke and the reason, and the note that came up shows no notice of its own."
+        },
+        {
+          "file": "tests/glass-ink-note-change.test.mjs",
+          "case": "a stroke ${name} is still drawing on an extra page is kept on that page, or the person hears it has no room",
+          "evidence": "ASSERT-976d97973e866ec6",
+          "scope": "Ink on an extra page, from either pen, is stored on that page or its refusal is told."
+        },
+        {
+          "file": "tests/glass-ink-note-change.test.mjs",
+          "case": "closing or renaming a note waits for the ink in hand before its name goes",
+          "evidence": "ASSERT-9093d4ba9b29dc07",
+          "scope": "A close and a rename wait for the stroke's own save before the note's id or path changes."
+        },
+        {
+          "file": "tests/glass-ink-note-change-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-b4368abde9bd501f",
+          "scope": "In the real app, highlights along the words, a traced picture and a quit in the middle of a drag keep what was drawn; the refusal names the note."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-storage-45fe173ebc85d4d8",
+      "source": "glass-storage",
+      "section": "Glass storage / Pen, highlighter and eraser",
+      "lines": [
+        90,
+        90
       ],
       "kind": "prose",
       "text": "- Pencil case: one Tab stop; arrow keys move between tools.",
@@ -27865,8 +27918,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        90,
-        90
+        91,
+        91
       ],
       "kind": "prose",
       "text": "- A stroke splits per element box (paragraph, list item, table cell, formula, code block) and each part stays glued to its box through edits, reflow and scrolling. Ink drawn beside or below the text anchors to the nearest element.",
@@ -27920,8 +27973,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        91,
-        91
+        92,
+        92
       ],
       "kind": "prose",
       "text": "- Points are stored as fractions of the box, so ink on the text stretches with it. A part that leaves its box also stores `drawn`, the box's width and height in pixels at that time: outside the box the ink keeps its distance in pixels from the nearest edge, so it stays put when a one-line paragraph wraps. The page scrolls far enough to reach the lowest ink.",
@@ -27955,8 +28008,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        92,
-        92
+        93,
+        93
       ],
       "kind": "prose",
       "text": "- A note with no text has no element to hold ink, so the stroke hangs from the page itself. It keeps its distance in pixels from the note's first line, follows the width of the text column, and stays where it was drawn when text is typed, changed or deleted later.",
@@ -27990,8 +28043,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        93,
-        93
+        94,
+        94
       ],
       "kind": "prose",
       "text": "- Pressure widens the nib. With a stylus present, fingers and palms leave no marks; a mouse works too.",
@@ -28037,8 +28090,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        94,
-        94
+        95,
+        95
       ],
       "kind": "prose",
       "text": "- The page is never written; strokes live in the glass journal.",
@@ -28084,8 +28137,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        95,
-        95
+        96,
+        96
       ],
       "kind": "prose",
       "text": "- Live ink repaints at most once per frame. Dense settled pen strokes share a bounded bitmap; translucent marks keep their SVG blending.",
@@ -28109,8 +28162,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        97,
-        97
+        98,
+        98
       ],
       "kind": "prose",
       "text": "Agents read ink as SVG paths in percent of the anchored element box:",
@@ -28132,8 +28185,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        99,
-        103
+        100,
+        104
       ],
       "kind": "fence",
       "text": "```sh\nomarkie-axi glass ink list --note notes/map.md\nomarkie-axi glass ink list --note notes/map.md --full\nomarkie-axi glass ink delete --note notes/map.md --magnet m-6f2a1c\n```",
@@ -28150,8 +28203,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        105,
-        105
+        106,
+        106
       ],
       "kind": "prose",
       "text": "Each listed part names its `box`, the element it follows (`element.id`, `element.kind`, `element.line`), and the path in the box's own coordinates. With `--full`, a part that leaves its box also lists `drawn`; percentages below 0 or above 100 are measured against that size.",
@@ -28179,8 +28232,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Pen, highlighter and eraser",
       "lines": [
-        107,
-        107
+        108,
+        108
       ],
       "kind": "prose",
       "text": "Ink drawn before the note had text lists `box.kind` as `page` and `element` as null. That box is as wide as the text and 1 pixel tall, starting at the note's first line.",
@@ -28202,8 +28255,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        109,
-        109
+        110,
+        110
       ],
       "kind": "heading",
       "text": "## Stickers and arrows",
@@ -28218,8 +28271,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        111,
-        111
+        112,
+        112
       ],
       "kind": "prose",
       "text": "- Sticker tool: pick a built-in mark (star, check, cross, warning, question, heart, 1–9, emoji) or choose a custom PNG/JPEG/WebP/GIF under 300 KB, then click a paragraph.",
@@ -28243,8 +28296,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        112,
-        112
+        113,
+        113
       ],
       "kind": "prose",
       "text": "- Stickers are paper on the Notes & stickers layer: drag to move, drag the corner grip to scale, turn with the circular handle, `Delete` or the × to trash.",
@@ -28268,8 +28321,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        113,
-        113
+        114,
+        114
       ],
       "kind": "prose",
       "text": "- Arrow tool: drag from a paragraph or sticker to another. Both ends stay anchored, so edits and reflow re-route the line.",
@@ -28293,8 +28346,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        114,
-        114
+        115,
+        115
       ],
       "kind": "prose",
       "text": "- Selected arrows offer straight/curved, ink/red/blue/green, solid/open/no head, a label, and delete. Dragging an end near the viewport edge scrolls the page.",
@@ -28318,8 +28371,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        115,
-        115
+        116,
+        116
       ],
       "kind": "prose",
       "text": "- When the other end is off-screen, the arrow ends in a labelled jump chip; click it to scroll there.",
@@ -28343,8 +28396,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Stickers and arrows",
       "lines": [
-        116,
-        116
+        117,
+        117
       ],
       "kind": "prose",
       "text": "- Agent parity: `omarkie-axi glass add --note <note.md> --kind sticker --sticker star --near <quote> --magnet m-star`, or `--kind arrow --from element:<id> --to magnet:<id> --style curved --color red --head open --label \"dose → mechanism\"`.",
@@ -28368,8 +28421,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        118,
-        118
+        119,
+        119
       ],
       "kind": "heading",
       "text": "## Renderer and agents",
@@ -28384,8 +28437,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        120,
-        120
+        121,
+        121
       ],
       "kind": "prose",
       "text": "The Electron main process owns one `GlassService` per open vault. The renderer calls `window.desktop.glass({action})` and subscribes to `window.desktop.onGlassStorage(status)` for read-only, disk-full and recovery notices.",
@@ -28402,8 +28455,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        122,
-        122
+        123,
+        123
       ],
       "kind": "prose",
       "text": "Agents use the same service through the local bridge:",
@@ -28420,8 +28473,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        124,
-        137
+        125,
+        138
       ],
       "kind": "fence",
       "text": "```sh\nomarkie-axi glass add --note notes/map.md --kind sticky --near \"Closely spaced contour lines\" --text \"Steep here\" --color rose\nomarkie-axi glass move --note notes/map.md --magnet m-6f2a1c --x 64 --y 24\nomarkie-axi glass edit --note notes/map.md --magnet m-6f2a1c --text \"Steep here\" --folded\nomarkie-axi glass delete --note notes/map.md --magnet m-6f2a1c\nomarkie-axi glass restore --note notes/map.md --magnet m-6f2a1c\nomarkie-axi glass list --note notes/map.md\nomarkie-axi glass show --note notes/map.md --magnet m-6f2a1c\nomarkie-axi glass status\nomarkie-axi glass add --note notes/map.md --kind image --file photos/harbour.png --near \"Closely spaced contour lines\" --wrap right\nomarkie-axi glass edit --note notes/map.md --magnet m-6f2a1c --wrap behind --tape --lock\nomarkie-axi glass move --note notes/map.md --magnet m-6f2a1c --x 64 --y 24 --rot -8\nomarkie-axi glass move --note notes/map.md --magnet m-6f2a1c --x 403 --y 391 --snap --grid 16\n```",
@@ -28438,8 +28491,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        139,
-        139
+        140,
+        140
       ],
       "kind": "prose",
       "text": "A sticky note or picture anchors to the one paragraph holding `--near`; x and y are offsets from that paragraph, so the magnet follows it through edits and reflow. `--wrap` takes `left`, `right`, `behind` or `front`; `--tape`, `--lock`, `--rot` change a picture. Every CLI change reaches an open glass immediately. `--snap` runs the app's own guide rules on what a note can measure offline — the grid (`--grid 8|16|24|0`) and the magnets on the same paragraph — and returns the guides it used; the rendered text column and line glue are applied by the app on a real drag.",
@@ -28481,8 +28534,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Renderer and agents",
       "lines": [
-        141,
-        141
+        142,
+        142
       ],
       "kind": "prose",
       "text": "The verbs need the vault open in Omarkie, because Omarkie is the only writer.",
@@ -28506,8 +28559,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        143,
-        143
+        144,
+        144
       ],
       "kind": "heading",
       "text": "## Moves, folders and drives",
@@ -28522,8 +28575,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        145,
-        145
+        146,
+        146
       ],
       "kind": "prose",
       "text": "The vault's Markdown structure is owned by the vault, not by glass. A watcher sees moves and the next scan reconciles them.",
@@ -28540,8 +28593,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        147,
-        147
+        148,
+        148
       ],
       "kind": "prose",
       "text": "- A single note moved to another folder keeps its id and journals; `notes.jsonl` gets one `move` line.",
@@ -28617,8 +28670,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        148,
-        148
+        149,
+        149
       ],
       "kind": "prose",
       "text": "- A renamed folder that holds many notes gets one `folder old/ -> new/` line, not one line per note.",
@@ -28694,8 +28747,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        149,
-        149
+        150,
+        150
       ],
       "kind": "prose",
       "text": "- A copy-then-delete move is treated like a sync tool: wait for the folder to go quiet, then pair it once.",
@@ -28753,8 +28806,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        150,
-        150
+        151,
+        151
       ],
       "kind": "prose",
       "text": "- A move made while Omarkie was closed is paired on the next open by hash, then by name and heading shape.",
@@ -28830,8 +28883,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        151,
-        151
+        152,
+        152
       ],
       "kind": "prose",
       "text": "- mtime is only a hint. On FAT/exFAT, where timestamps are loose, the hash decides; name matching folds NFC and case on drives that need it.",
@@ -28907,8 +28960,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        152,
-        152
+        153,
+        153
       ],
       "kind": "prose",
       "text": "- Glass that cannot be paired goes to the lost-glass list. It is never deleted.",
@@ -28984,8 +29037,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        153,
-        153
+        154,
+        154
       ],
       "kind": "prose",
       "text": "- The index lives at `~/.cache/omarkie/<vault-id>/index.db`, never in the vault, and can be rebuilt at any time.",
@@ -29002,8 +29055,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        155,
-        155
+        156,
+        156
       ],
       "kind": "prose",
       "text": "`notes.jsonl` and the per-note journals are the truth. The index only answers search and move questions faster.",
@@ -29033,8 +29086,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        157,
-        162
+        158,
+        163
       ],
       "kind": "fence",
       "text": "```sh\nomarkie-axi vault map              # counts per kind, biggest folders, unindexed files, lost glass\nomarkie-axi find \"dose units\"      # note text and glass magnets\nomarkie-axi glass finder           # glass this computer knows from other folders\nomarkie-axi glass bring --note notes/map.md\n```",
@@ -29051,8 +29104,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Moves, folders and drives",
       "lines": [
-        164,
-        164
+        165,
+        165
       ],
       "kind": "prose",
       "text": "Opening another vault that contains notes this computer already has glass for shows a banner; **Bring glass** copies the known journals into that vault.",
@@ -29076,8 +29129,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Privacy and backups",
       "lines": [
-        166,
-        166
+        167,
+        167
       ],
       "kind": "heading",
       "text": "## Privacy and backups",
@@ -29092,8 +29145,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Privacy and backups",
       "lines": [
-        168,
-        168
+        169,
+        169
       ],
       "kind": "prose",
       "text": "Glass journals are plain files inside the vault, so the vault's existing git, Syncthing, Drive or backup setup carries them. The local index and previews live in Omarkie's cache, outside the vault, and can always be rebuilt. No network request is made for storage. Sync is explicit: it runs only when the user presses **Sync** or calls `omarkie-axi sync now`; see [git sync](git-sync.md).",
@@ -29110,8 +29163,8 @@
       "source": "glass-storage",
       "section": "Glass storage / Privacy and backups",
       "lines": [
-        170,
-        170
+        171,
+        171
       ],
       "kind": "prose",
       "text": "Secrets never live in `.omarkie/`: that folder syncs to every device and backup. A sync token belongs in the OS keychain, and the app refuses to open a store whose settings carry one.",
@@ -41830,6 +41883,63 @@
         "assert.deepEqual(buttons(), [t(\"Update study sheet\")])",
         "assert.ok(!texts().includes(t(\"Picked by stars. A model has not chosen yet.\")))",
         "assert.deepEqual(buttons(), [])"
+      ]
+    },
+    {
+      "id": "ASSERT-a8160ceba18d1c44",
+      "file": "tests/glass-ink-note-change.test.mjs",
+      "case": "a pen stroke still in hand when another note opens is kept on the note it was drawn on",
+      "assertions": [
+        "assert.equal(stroke?.kind, \"ink\")",
+        "assert.equal(others.length, 0, \"one stroke, once\")",
+        "assert.deepEqual(wordsUnder(stroke), [paragraphs[\"first.md\"][1]], \"beside the words it was drawn over\")",
+        "assert.deepEqual(await view.marks(\"second.md\"), [], \"and nothing lands on the note that took its place\")"
+      ]
+    },
+    {
+      "id": "ASSERT-4238952dce9ac9e9",
+      "file": "tests/glass-ink-note-change.test.mjs",
+      "case": "a pen stroke still in hand when Draw closes is kept",
+      "assertions": [
+        "assert.deepEqual((await view.marks(\"first.md\")).map(wordsUnder), [[paragraphs[\"first.md\"][1]]])"
+      ]
+    },
+    {
+      "id": "ASSERT-46ee7ef00b58fe1c",
+      "file": "tests/glass-ink-note-change.test.mjs",
+      "case": "a stroke cut off by a note change says why when it cannot be kept",
+      "assertions": [
+        "assert.deepEqual(view.told, [[\"first.md\", \"The disk is full.\"]])",
+        "assert.equal(view.find(\".glass-notice\"), null, \"the note now open is not blamed\")"
+      ]
+    },
+    {
+      "id": "ASSERT-976d97973e866ec6",
+      "file": "tests/glass-ink-note-change.test.mjs",
+      "case": "a stroke ${name} is still drawing on an extra page is kept on that page, or the person hears it has no room",
+      "assertions": [
+        "assert.equal(page.strokes.length, 2)",
+        "assert.deepEqual(view.told, [[\"first.md\", \"This page has no room for more ink. That stroke was not kept.\"]])"
+      ]
+    },
+    {
+      "id": "ASSERT-9093d4ba9b29dc07",
+      "file": "tests/glass-ink-note-change.test.mjs",
+      "case": "closing or renaming a note waits for the ink in hand before its name goes",
+      "assertions": [
+        "assert.deepEqual(order.splice(0), [\"ink kept\", \"renamed\"])",
+        "assert.deepEqual(order, [\"ink kept\", \"closed /vault/first.md\"])"
+      ]
+    },
+    {
+      "id": "ASSERT-b4368abde9bd501f",
+      "file": "tests/glass-ink-note-change-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect.poll(painted).toEqual([\"yellow: looking it up\"])",
+        "expect.poll(async () => (await kept(\"first.md\")).filter(kind => kind === \"trace\")).toEqual([\"trace\"])",
+        "expect(page.locator(\".toast\")).toContainText(\"A change to “first.md” was not kept. The disk is full.\")",
+        "assert.deepEqual(problems, [], `${problems.length} of ${checks} checks failed`)"
       ]
     }
   ]
