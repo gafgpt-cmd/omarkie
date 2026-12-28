@@ -1,7 +1,7 @@
 # Local test, once before a push: the build, the unit test files and the nearest suites covering the diff.
 # Everything the diff reaches, and the full plan: CI `npm run verify` shards; the no-mistakes CI step fixes their failures.
 commands:
-  # Electron fetches its binary on first use; fetch it here (as CI does) or parallel verify shards race (spawn ETXTBSY).
+  # Electron fetches its binary on first require; pre-fetch it here alongside Chromium.
   prepare: npm ci && node -e "require('electron')" && npx playwright install chromium
   # verify takes the host lock itself, step by step, so runs from several checkouts share the computer. An outer flock
   # here would make them take turns again.

@@ -12,7 +12,7 @@
 - Knip reports unused exports and types as warnings only.
 - Run `npm run verify` for the existing unit and desktop battery.
 - Local runs fan out (no `--shard`, plain or `--changed`):
-  - build steps first (they write `dist/`), then the rest in N shards at once.
+  - build steps first (they write `dist/`), then `node -e "require('electron')"` once when a remaining step uses Electron, then the rest in N shards at once.
   - timing-budget suites (importing `tests/frame-cadence.mjs` or `tests/perf-budgets.json`, an `assert` naming a `budget`/`p95`, bounding an `elapsed` time or reporting a measured `${…} ms`, or a `budget(` helper) run alone after the shards (`[solo]`): budgets only hold uncontended.
   - shard Xvfb runs `-noreset`: a reset recompiles the keymap into `/tmp` and a full `/tmp` kills the display; a display that dies fails its shard as `Xvfb`.
   - N: half the cores, capped by free memory (1.5 GiB per shard). Override: `--parallel N` or `OMARKIE_VERIFY_PARALLEL=N`. `--parallel 1` = old serial run.

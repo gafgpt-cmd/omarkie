@@ -61,7 +61,7 @@ function checkout(t) {
   return root;
 }
 
-const environment = (root, tmp) => ({ ...process.env, CI: "", GITHUB_ACTIONS: "", GITHUB_EVENT_NAME: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", OMARKIE_ELECTRON_LOCK: path.join(root, "electron.lock"), OMARKIE_VERIFY_SLOTS: "2", TMPDIR: tmp, TEMP: tmp, TMP: tmp });
+const environment = (root, tmp) => ({ ...process.env, CI: "", GITHUB_ACTIONS: "", GITHUB_EVENT_NAME: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_VERIFY_SHARD: "", OMARKIE_TEST_DISPLAY: "", OMARKIE_ELECTRON_LOCK: path.join(root, "electron.lock"), OMARKIE_VERIFY_SLOTS: "2", TMPDIR: tmp, TEMP: tmp, TMP: tmp });
 
 function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDisplay, frames = false, overrun = false, linked = false } = {}) {
   const root = checkout(t);
@@ -256,4 +256,109 @@ test("a shard whose display dies fails the run and names the dead display", { sk
   assert.ok(run.stderr.includes(`- [shard 1/2] Xvfb (exit 1)`), run.stderr);
   assert.ok(run.stderr.includes(`display ${a.display} died`), run.stderr);
   assert.deepEqual(result.failed.map(entry => [entry.shard, entry.command]), [["1/2", "Xvfb"]]);
+});
+
+// Electron 44+ omits postinstall and downloads/unpacks into node_modules/electron/dist on first require('electron').
+// Two processes unpacking into that one folder at the same time fail with EEXIST / ETXTBSY, as O_EXCL models here.
+function freshElectronCheckout(t, { usesElectron = true } = {}) {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "verify-electron-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
+  mkdirSync(path.join(root, "tests"), { recursive: true });
+  for (const name of ["verify.mjs", "verify-steps.mjs", "verify-lock.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
+  mkdirSync(path.join(root, "node_modules", "electron"), { recursive: true });
+  symlinkSync(path.join(scripts, "..", "node_modules", "koffi"), path.join(root, "node_modules", "koffi"), "junction");
+  writeFileSync(path.join(root, "node_modules", "electron", "package.json"), JSON.stringify({ name: "electron", version: "45.6.0", main: "index.js" }));
+  writeFileSync(path.join(root, "node_modules", "electron", "install.js"), `
+    const fs = require("node:fs"), path = require("node:path");
+    if (process.env.FAKE_ELECTRON_FAIL === "1") { console.error("Error: Electron download failed"); process.exit(1); }
+    const marker = path.join(__dirname, "unpacking");
+    const fd = fs.openSync(marker, "wx");
+    const root = path.resolve(__dirname, "..", "..");
+    fs.appendFileSync(path.join(__dirname, "installs.log"), JSON.stringify({
+      built: fs.existsSync(path.join(root, "built")),
+      a: fs.existsSync(path.join(root, "a.start")),
+      b: fs.existsSync(path.join(root, "b.start")),
+    }) + "\\n");
+    setTimeout(() => {
+      fs.closeSync(fd);
+      fs.mkdirSync(path.join(__dirname, "dist"), { recursive: true });
+      fs.writeFileSync(path.join(__dirname, "dist", "electron"), "binary");
+      fs.writeFileSync(path.join(__dirname, "path.txt"), "electron");
+      fs.unlinkSync(marker);
+    }, 150);
+  `);
+  writeFileSync(path.join(root, "node_modules", "electron", "index.js"), `
+    const { spawnSync } = require("node:child_process"), fs = require("node:fs"), path = require("node:path");
+    const pathFile = path.join(__dirname, "path.txt");
+    const ready = () => fs.existsSync(pathFile) && fs.existsSync(path.join(__dirname, "dist", fs.readFileSync(pathFile, "utf8")));
+    if (!ready()) {
+      const out = spawnSync(process.execPath, [path.join(__dirname, "install.js")], { stdio: "inherit" });
+      if (out.status !== 0) throw new Error("Electron failed to install correctly.");
+    }
+    module.exports = path.join(__dirname, "dist", fs.readFileSync(pathFile, "utf8"));
+  `);
+  writeFileSync(path.join(root, "build.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync("built", "1");\n`);
+  const desktopSuite = (self, other) => `
+    import assert from "node:assert/strict";
+    import { existsSync, writeFileSync } from "node:fs";
+    ${usesElectron ? 'import electron from "electron";\n    assert.equal(existsSync(electron), true);' : ""}
+    writeFileSync("${self}.start", JSON.stringify({ shard: process.env.OMARKIE_VERIFY_SHARD ?? "serial" }));
+    if (!process.env.OMARKIE_VERIFY_SHARD) process.exit(0);
+    const deadline = Date.now() + 30_000;
+    while (!existsSync("${other}.start")) {
+      if (Date.now() > deadline) { console.error("FAIL: ${self} never saw ${other} start"); process.exit(1); }
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  `;
+  writeFileSync(path.join(root, "tests", "a-desktop.mjs"), desktopSuite("a", "b"));
+  writeFileSync(path.join(root, "tests", "b-desktop.mjs"), desktopSuite("b", "a"));
+  const build = "node build.mjs", suites = ["node tests/a-desktop.mjs", "node tests/b-desktop.mjs"];
+  writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { build, "verify:steps": [build, ...suites].join(" && ") } }));
+  for (const [index, command] of suites.entries())
+    writeFileSync(path.join(root, "scripts", "verify-durations", `${index}.json`), JSON.stringify({ command, seconds: 10 }));
+  return root;
+}
+
+test("after a fresh npm ci, Electron is fetched once before parallel desktop suites start", t => {
+  const root = freshElectronCheckout(t), tmp = path.join(root, "tmp");
+  mkdirSync(tmp);
+  const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--parallel", "2", "--json", path.join(root, "result.json")], {
+    cwd: root, encoding: "utf8", env: environment(root, tmp),
+  });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /VERIFY PASS: 3\/3 steps/);
+  const installs = readFileSync(path.join(root, "node_modules", "electron", "installs.log"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+  assert.deepEqual(installs, [{ built: true, a: false, b: false }]);
+  assert.deepEqual(["a", "b"].map(name => JSON.parse(readFileSync(path.join(root, `${name}.start`), "utf8")).shard).sort(), ["1/2", "2/2"]);
+
+  const serial = freshElectronCheckout(t), serialTmp = path.join(serial, "tmp");
+  mkdirSync(serialTmp);
+  const serialRun = spawnSync(process.execPath, [path.join(serial, "scripts", "verify.mjs"), "--parallel", "1"], {
+    cwd: serial, encoding: "utf8", env: environment(serial, serialTmp),
+  });
+  assert.equal(serialRun.status, 0, serialRun.stdout + serialRun.stderr);
+  const serialInstalls = readFileSync(path.join(serial, "node_modules", "electron", "installs.log"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+  assert.deepEqual(serialInstalls, [{ built: false, a: false, b: false }]);
+});
+
+test("Electron is not fetched when no selected step uses it, and a failed fetch stops before shards start", t => {
+  const plain = freshElectronCheckout(t, { usesElectron: false }), plainTmp = path.join(plain, "tmp");
+  mkdirSync(plainTmp);
+  const plainRun = spawnSync(process.execPath, [path.join(plain, "scripts", "verify.mjs"), "--parallel", "2"], {
+    cwd: plain, encoding: "utf8", env: environment(plain, plainTmp),
+  });
+  assert.equal(plainRun.status, 0, plainRun.stdout + plainRun.stderr);
+  assert.equal(existsSync(path.join(plain, "node_modules", "electron", "installs.log")), false);
+
+  const broken = freshElectronCheckout(t), brokenTmp = path.join(broken, "tmp");
+  mkdirSync(brokenTmp);
+  const brokenRun = spawnSync(process.execPath, [path.join(broken, "scripts", "verify.mjs"), "--parallel", "2", "--json", path.join(broken, "result.json")], {
+    cwd: broken, encoding: "utf8", env: { ...environment(broken, brokenTmp), FAKE_ELECTRON_FAIL: "1" },
+  });
+  assert.equal(brokenRun.status, 1);
+  assert.equal(existsSync(path.join(broken, "a.start")) || existsSync(path.join(broken, "b.start")), false);
+  const result = JSON.parse(readFileSync(path.join(broken, "result.json"), "utf8"));
+  assert.deepEqual(result.failed.map(entry => entry.command), [`node -e "require('electron')"`]);
+  assert.ok(result.failed[0].notes.some(note => note.includes("Error: Electron download failed")), JSON.stringify(result.failed));
 });
