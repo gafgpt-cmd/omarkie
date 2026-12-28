@@ -102,6 +102,8 @@ async function open(first) {
     await page.locator("[data-label-input]").fill("Heart muscle");
     await page.keyboard.press("Enter");
     await expect(page.locator("[data-label] .glass-label-name")).toHaveText("Heart muscle");
+    // The page shows a name before it is stored, and a reload drops a write still waiting its turn.
+    await expect(page.locator("[data-glass-saved]")).toHaveAttribute("data-glass-saved", "saved");
     await page.locator(".rich-scroller").evaluate(node => { node.scrollTop = 0; });
     // The first check reads the menu as it stands before any tool is picked from a list.
     await page.evaluate(() => localStorage.removeItem("omarkie-glass-families"));
