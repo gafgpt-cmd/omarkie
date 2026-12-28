@@ -2205,7 +2205,7 @@ export default function App() {
       {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => {
         showPicked();
         if (/\.canvas$/i.test(match.token)) return openCanvas(undefined, false, { file: match.token });
-        if (/\.base$/i.test(match.token)) return setBaseOpen(match.token);
+        if (/\.base$/i.test(match.token)) return setBaseOpen({ relative: match.token });
         const record = await session.openToken(match.token); if (record) jumpTo(record.id, match.line);
       }} />}
       {dialog === "user-guide" && <Suspense fallback={null}><UserGuideDialog close={closeDialog} /></Suspense>}
