@@ -12,7 +12,7 @@ const borrowed = ["window", "document", "navigator", "Node", "NodeFilter", "HTML
 const stubbed = ["IntersectionObserver", "ResizeObserver", "matchMedia", "MediaRecorder", "AudioContext", "Worker", "IS_REACT_ACT_ENVIRONMENT"];
 const previous = new Map();
 const glassRequests = [], graded = [];
-let server, dom, FoldRecall, FoldCourse, FoldPatient, recall, t, foldDocumentLadder, extractUnits;
+let server, dom, FoldRecall, FoldCourse, FoldPatient, recall, t, foldDocumentLadder, extractUnits, tutorReply;
 
 function expose(key, value) {
   if (!previous.has(key)) previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -29,6 +29,7 @@ before(async () => {
   class Observer { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } }
   window.IntersectionObserver = window.ResizeObserver = Observer;
   window.matchMedia = query => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} });
+  window.Element.prototype.scrollIntoView = () => {};
   window.HTMLDialogElement.prototype.showModal ??= function showModal() { this.setAttribute("open", ""); };
   window.HTMLDialogElement.prototype.close ??= function close() { this.removeAttribute("open"); };
   // A browser that lists a microphone and then refuses to open it.
@@ -70,6 +71,7 @@ before(async () => {
   ({ FoldRecall } = await server.ssrLoadModule("/src/components/fold/FoldRecall.tsx"));
   FoldCourse = (await server.ssrLoadModule("/src/components/fold/FoldCourse.tsx")).default;
   recall = await server.ssrLoadModule("/src/components/fold/recall.ts");
+  ({ tutorReply } = await server.ssrLoadModule("/src/components/tutor-verbs.ts"));
   ({ t } = await server.ssrLoadModule("/src/i18n.ts"));
   ({ foldDocumentLadder, extractUnits } = await server.ssrLoadModule("/shared/fold-units.mjs"));
   ({ FoldPatient } = await server.ssrLoadModule("/src/components/fold/FoldPatient.tsx"));
@@ -134,6 +136,104 @@ test("teach-back quotes plain text and grades against the Markdown source", asyn
     assert.deepEqual(graded.at(-1), reference.filter(fact => graded.at(-1).includes(fact)), "the grader gets the section facts unchanged");
     assert.match(graded.at(-1).join("\n"), /\*\*/u, "with their Markdown markers");
   } finally { await act(async () => root.unmount()); }
+});
+
+// Intent: on request Tutor names what a teach-back missed or got wrong against the Key level, labelled AI, and each point offers Make card.
+const canal = "# Canal\n\n## Gate\n\nWait **5 min** before opening the gate. The spare hinge is in the cupboard.\n\nNever cross the marked line.\n\nInspect the seal.\n";
+const explained = "Wait ten minutes before opening the gate. Check that the seal is sound.";
+const verdict = JSON.stringify({ points: [
+  { line: 1, verdict: "wrong", note: "You said ten minutes; the wait is 5 min.", question: "How long do you wait before opening the gate?" },
+  { line: 2, verdict: "missed", note: "You left out the marked line.", question: "What must you never cross?" },
+] });
+// An agent's raw text goes through the app's own reply parser, as in the live bridge.
+async function teachBack(bodies) {
+  const asks = [];
+  const judge = (draft, question) => {
+    const reply = Promise.resolve(bodies[asks.length]).then(body => tutorReply(draft, question, body));
+    asks.push({ draft, reply });
+    return reply;
+  };
+  const root = await mount(createElement(FoldRecall, { ladder: foldDocumentLadder(canal), title: "Canal", note: "Canal.md", canAccept: true, close() {}, judge }));
+  const dialog = document.querySelector(".fold-recall");
+  await click(dialog.querySelector(".fold-teach-toggle"));
+  const field = dialog.querySelector(".fold-teach-back textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set.call(field, explained);
+    field.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  await act(async () => { dialog.querySelector(".fold-teach-back form").requestSubmit(); });
+  await act(async () => {});
+  const ask = async () => { const pressed = button(dialog, t("Ask AI what I missed")); pressed.focus(); await click(pressed); };
+  return { asks, dialog, ask, points: () => [...dialog.querySelectorAll(".fold-teach-ai li")], leave: () => act(async () => root.unmount()) };
+}
+
+test("teach-back asks Tutor only on request, then names each miss under an AI label", async () => {
+  const { asks, dialog, ask, points, leave } = await teachBack([verdict]);
+  try {
+    const local = () => [...dialog.querySelectorAll(".fold-teach-report > ul > li")].map(item => item.dataset.grade);
+    const before = local();
+    assert.equal(before.length, 3, "the local check answers first");
+    assert.equal(asks.length, 0, "nothing leaves the app before the reader asks");
+    await ask();
+    assert.equal(asks.length, 1);
+    assert.equal(asks[0].draft.verb, "teach");
+    assert.equal(asks[0].draft.anchor.block, "1. Wait **5 min** before opening the gate.\n2. Never cross the marked line.\n3. Inspect the seal.");
+    assert.equal(asks[0].draft.anchor.quote, explained);
+    assert.deepEqual(points().map(item => [...item.querySelectorAll("strong, q, q + span")].map(part => part.textContent)), [
+      [t("Wrong"), "Wait 5 min before opening the gate.", "You said ten minutes; the wait is 5 min."],
+      [t("Missed"), "Never cross the marked line.", "You left out the marked line."],
+    ]);
+    assert.equal(dialog.querySelector(".fold-teach-ai h3").textContent, `${t("AI")} · ${t("Key")}`);
+    assert.equal(document.activeElement?.id, "fold-teach-ai", "the answer takes the focus its button had");
+    assert.deepEqual(local(), before, "the local check stays as it was");
+  } finally { await leave(); }
+});
+
+test("a teach-back miss becomes a card only after Accept, with the Key line as its answer", async () => {
+  const { ask, points, leave } = await teachBack([verdict]);
+  const sent = () => glassRequests.filter(request => request.action === "srs-card" && request.note === "Canal.md");
+  try {
+    await ask();
+    await click(button(points()[0], t("Make card")));
+    assert.equal(points()[0].querySelector(".fold-card-question").textContent, "How long do you wait before opening the gate?");
+    assert.equal(sent().length, 0, "a proposal saves nothing");
+    await click(button(points()[0], t("Accept")));
+    await act(async () => {});
+    assert.deepEqual(sent().map(({ front, back }) => ({ front, back })), [
+      { front: "How long do you wait before opening the gate?", back: "Wait **5 min** before opening the gate." },
+    ]);
+    assert.equal(points()[0].querySelector("[role=status]").textContent, t("Accepted"));
+    assert.ok(document.activeElement === points()[0].querySelector("[role=status]"), "the replaced Accept hands its focus on");
+    assert.ok(button(points()[1], t("Make card")), "the other miss still offers its card");
+  } finally { await leave(); }
+});
+
+test("a teach-back answer Tutor garbles is an error the reader can retry, never nothing missed", async () => {
+  const outside = JSON.stringify({ points: [{ line: 9, verdict: "missed", note: "Gone.", question: "Which line?" }] });
+  const { dialog, ask, points, leave } = await teachBack([outside, "```json\n{\"points\":[]}\n```"]);
+  try {
+    await ask();
+    assert.equal(dialog.querySelector("[role=alert]").textContent, t("Tutor did not return a valid verdict. Try again."));
+    assert.equal(dialog.querySelectorAll(".fold-teach-ai").length, 0);
+    await ask();
+    assert.equal(dialog.querySelectorAll("[role=alert]").length, 0);
+    assert.equal(points().length, 0);
+    assert.equal(dialog.querySelector(".fold-teach-ai p").textContent, t("AI found nothing missed or wrong."));
+  } finally { await leave(); }
+});
+
+test("a late Tutor answer never lands on an edited teach-back", async () => {
+  const late = Promise.withResolvers();
+  const { asks, dialog, ask, leave } = await teachBack([late.promise]);
+  try {
+    await ask();
+    await click(button(dialog, t("Edit explanation")));
+    await act(async () => { dialog.querySelector(".fold-teach-back form").requestSubmit(); });
+    await act(async () => { late.resolve(verdict); await asks[0].reply; });
+    await act(async () => {});
+    assert.ok(dialog.querySelector(".fold-teach-report"), "the new local result shows");
+    assert.equal(dialog.querySelectorAll(".fold-teach-ai").length, 0);
+  } finally { await leave(); }
 });
 
 for (const mode of ["recall", "teach-back"]) {

@@ -12,5 +12,10 @@
   "Matched": "Matched",
   "Not matched": "Not matched",
   "Review wording or details": "Review wording or details",
-  "Edit explanation": "Edit explanation"
+  "Edit explanation": "Edit explanation",
+  "Ask AI what I missed": "Ask AI what I missed",
+  "What did I miss or get wrong?": "What did I miss or get wrong?",
+  "AI can be wrong. Compare each point with its Key line.": "AI can be wrong. Compare each point with its Key line.",
+  "AI found nothing missed or wrong.": "AI found nothing missed or wrong.",
+  "Missed": "Missed"
 }

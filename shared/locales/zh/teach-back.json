@@ -12,5 +12,10 @@
   "Matched": "已匹配",
   "Not matched": "未匹配",
   "Review wording or details": "检查用词或细节",
-  "Edit explanation": "编辑解释"
+  "Edit explanation": "编辑解释",
+  "Ask AI what I missed": "问 AI 我漏了什么",
+  "What did I miss or get wrong?": "我漏了什么，或说错了什么？",
+  "AI can be wrong. Compare each point with its Key line.": "AI 可能出错。请将每一点与对应的要点核对。",
+  "AI found nothing missed or wrong.": "AI 未发现遗漏或错误。",
+  "Missed": "遗漏"
 }

@@ -54,7 +54,7 @@
       "id": "glass-study",
       "path": "docs/glass-study.md",
       "origin": "repository/docs/glass-study.md",
-      "sha256": "8b8e0c0f753af2986c127ec149084a7ac6188d74b903f6a21f29cf51d016328b"
+      "sha256": "25a0216dba3466614a75adb2a6d62db1200af9dd0b23f69e285fa80761faf356"
     },
     {
       "id": "glass-swap",
@@ -10893,16 +10893,21 @@
           "case": "<module entry>",
           "evidence": "ASSERT-2b08ce9b5f260f09",
           "scope": "Typed/dictated explanation gets per-Key local matched/missing feedback and restores focus on cancel."
+        },
+        {
+          "file": "tests/fold-teach-back-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-26328ee29c76fd8e",
+          "scope": "A local agent receives the explanation and the numbered Key lines on request; its missed and wrong lines show, and an accepted point is saved as a card without changing the note."
+        },
+        {
+          "file": "tests/fold-study-text.test.mjs",
+          "case": "teach-back asks Tutor only on request, then names each miss under an AI label",
+          "evidence": "ASSERT-7b714cbd5471b747",
+          "scope": "Nothing is sent before the reader asks; the answer is labelled AI and leaves the local result unchanged."
         }
       ],
-      "gaps": [
-        "GAP-ideas-19e7f182ce227d04"
-      ],
-      "applicability": {
-        "kind": "unscheduled-roadmap",
-        "authority": "ideas-3199b143e23826cb",
-        "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
-      }
+      "gaps": []
     },
     {
       "id": "ideas-96002765af7a5815",
@@ -21219,7 +21224,7 @@
       ]
     },
     {
-      "id": "glass-study-e7dea91aa8676f7a",
+      "id": "glass-study-116d8d495cd3819b",
       "source": "glass-study",
       "section": "Glass study / Memory fold",
       "lines": [
@@ -21227,8 +21232,8 @@
         83
       ],
       "kind": "prose",
-      "text": "- **Teach-back** (switch inside Memory fold): explain the hidden Key in your own words, typed or dictated. A local word and detail check marks each Key phrase matched, not matched or needing review, with missing details; paraphrases may not match. No model, no note writes.",
-      "sourceText": "- **Teach-back** (switch inside Memory fold): explain the hidden Key in your own words, typed or dictated. A local word and detail check marks each Key phrase matched, not matched or needing review, with missing details; paraphrases may not match. No model, no note writes.",
+      "text": "- **Teach-back** (switch inside Memory fold): explain the hidden Key in your own words, typed or dictated. A local word and detail check answers at once: each Key phrase matched, not matched or needing review, with missing details; paraphrases may not match.",
+      "sourceText": "- **Teach-back** (switch inside Memory fold): explain the hidden Key in your own words, typed or dictated. A local word and detail check answers at once: each Key phrase matched, not matched or needing review, with missing details; paraphrases may not match.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -21248,12 +21253,41 @@
       "gaps": []
     },
     {
-      "id": "glass-study-3871bb9125a671fe",
+      "id": "glass-study-a59af6c0b8fc7564",
       "source": "glass-study",
       "section": "Glass study / Memory fold",
       "lines": [
         84,
         84
+      ],
+      "kind": "prose",
+      "text": "- **Ask AI what I missed** (after the local check) sends the explanation and the topic's Key lines to the Tutor only when requested. Its answer is labelled AI and names each line you missed or got wrong; the local result stays. **Make card → Accept** on a point adds the Key line as an FSRS card. The note is never changed.",
+      "sourceText": "- **Ask AI what I missed** (after the local check) sends the explanation and the topic's Key lines to the Tutor only when requested. Its answer is labelled AI and names each line you missed or got wrong; the local result stays. **Make card → Accept** on a point adds the Key line as an FSRS card. The note is never changed.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/fold-teach-back-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-26328ee29c76fd8e",
+          "scope": "A local agent receives the explanation and the numbered Key lines on request; its missed and wrong lines show, and an accepted point is saved as a card without changing the note."
+        },
+        {
+          "file": "tests/fold-study-text.test.mjs",
+          "case": "teach-back asks Tutor only on request, then names each miss under an AI label",
+          "evidence": "ASSERT-7b714cbd5471b747",
+          "scope": "Nothing is sent before the reader asks; the answer is labelled AI and leaves the local result unchanged."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-study-3871bb9125a671fe",
+      "source": "glass-study",
+      "section": "Glass study / Memory fold",
+      "lines": [
+        85,
+        85
       ],
       "kind": "prose",
       "text": "- **Quick review** (switch in Memory fold, the exam bar, Repaso and the card list): fast-read list of every question with its answer shown. ↑↓ / j k / Home End move. Never grades, never changes FSRS or SM-2 schedules. Normal recall keeps its no-peek backdrop.",
@@ -21275,8 +21309,8 @@
       "source": "glass-study",
       "section": "Glass study / Commands",
       "lines": [
-        86,
-        86
+        87,
+        87
       ],
       "kind": "heading",
       "text": "## Commands",
@@ -21291,8 +21325,8 @@
       "source": "glass-study",
       "section": "Glass study / Commands",
       "lines": [
-        88,
-        96
+        89,
+        97
       ],
       "kind": "fence",
       "text": "```sh\nomarkie-axi glass label add --note review.md --image <magnet> --text \"Median nerve\" --x 0.55 --y 0.45\nomarkie-axi glass label hide --note review.md --magnet <label>\nomarkie-axi glass label reveal --note review.md\nomarkie-axi srs due --vault .\nomarkie-axi srs review --card <id> --grade good\nomarkie-axi exam on --note review.md\nomarkie-axi exam off --note review.md\n```",
@@ -21309,8 +21343,8 @@
       "source": "glass-study",
       "section": "Glass study / Commands",
       "lines": [
-        98,
-        98
+        99,
+        99
       ],
       "kind": "prose",
       "text": "`--preview` on `srs review` returns the next interval without writing a review.",
@@ -21352,8 +21386,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        100,
-        100
+        101,
+        101
       ],
       "kind": "heading",
       "text": "## Code",
@@ -21368,8 +21402,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        102,
-        102
+        103,
+        103
       ],
       "kind": "prose",
       "text": "- `shared/glass-labels.mjs`: target and pin validation, normalized point, text box. Pure.",
@@ -21384,8 +21418,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        103,
-        103
+        104,
+        104
       ],
       "kind": "prose",
       "text": "- `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, cockpit stats, exam filter. Pure.",
@@ -21400,8 +21434,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        104,
-        104
+        105,
+        105
       ],
       "kind": "prose",
       "text": "- `shared/deck-magnet.mjs`, `shared/deck-queue.mjs`: study-card twins and one-time SM-2 migration into `study.jsonl`. Pure.",
@@ -21416,8 +21450,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        105,
-        105
+        106,
+        106
       ],
       "kind": "prose",
       "text": "- `shared/inline-cards.mjs`: inline `Q:/A:`, `::` and `:::` Markdown card parser. Pure.",
@@ -21432,8 +21466,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        106,
-        106
+        107,
+        107
       ],
       "kind": "prose",
       "text": "- `shared/question-gen.mjs`: offline table MCQ, cloze, short-answer and past-exam mimic generator. Pure.",
@@ -21448,8 +21482,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        107,
-        107
+        108,
+        108
       ],
       "kind": "prose",
       "text": "- `shared/mastery-map.mjs`: 7/30/90-day retention stats, review streak and per-section mastery map. Pure.",
@@ -21464,8 +21498,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        108,
-        108
+        109,
+        109
       ],
       "kind": "prose",
       "text": "- `shared/leech-rescue.mjs`: leech threshold, offline split/rewrite/mnemonic proposals. Pure.",
@@ -21480,8 +21514,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        109,
-        109
+        110,
+        110
       ],
       "kind": "prose",
       "text": "- `src/components/GlassLabel.tsx`: pin, leader, hidden quiz, edit and drag.",
@@ -21496,8 +21530,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        110,
-        110
+        111,
+        111
       ],
       "kind": "prose",
       "text": "- `src/components/SrsPanel.tsx`, `StudyQueue.tsx`: due count and keyboard review.",
@@ -21512,8 +21546,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        111,
-        111
+        112,
+        112
       ],
       "kind": "prose",
       "text": "- `src/components/LeechRescue.tsx`: rescue preview, confirm, cancel.",
@@ -21528,8 +21562,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        112,
-        112
+        113,
+        113
       ],
       "kind": "prose",
       "text": "- `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.",
@@ -21544,8 +21578,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        113,
-        113
+        114,
+        114
       ],
       "kind": "prose",
       "text": "- `src/components/ExamPanel.tsx`: cue walk and preview grades.",
@@ -21560,8 +21594,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        116,
-        116
+        117,
+        117
       ],
       "kind": "prose",
       "text": "- `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.",
@@ -21576,8 +21610,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        117,
-        117
+        118,
+        118
       ],
       "kind": "prose",
       "text": "- `electron/deck-queue.mjs`: syncs `.omarkie/store.jsonl` study cards into `study.jsonl`.",
@@ -21592,8 +21626,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        118,
-        118
+        119,
+        119
       ],
       "kind": "prose",
       "text": "- `electron/anki-format.mjs`: Anki templates, cloze, HTML to card text and back, answer log to grades. Pure.",
@@ -21608,8 +21642,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        119,
-        119
+        120,
+        120
       ],
       "kind": "prose",
       "text": "- `electron/anki-package.mjs`: read `.apkg`/`.colpkg` (zip, zstd, SQLite), write `.apkg`.",
@@ -21624,8 +21658,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        120,
-        120
+        121,
+        121
       ],
       "kind": "prose",
       "text": "- `electron/anki.mjs`: import into notes, media and `study.jsonl`; export from them.",
@@ -21640,8 +21674,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        122,
-        122
+        123,
+        123
       ],
       "kind": "heading",
       "text": "## Proof",
@@ -21656,8 +21690,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        124,
-        132
+        125,
+        133
       ],
       "kind": "fence",
       "text": "```sh\nnode --test tests/glass-labels.test.mjs tests/exam-blanks.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/glass-exam-blanks-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnode tests/generate-b3-desktop.mjs\nnpm run test:review\n```",
@@ -21672,8 +21706,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        134,
-        137
+        135,
+        138
       ],
       "kind": "prose",
       "text": "Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,\nreviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,\nchecks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.\nExam blanks (chips, choice persistence, FSRS) are proved in `tests/glass-exam-blanks-desktop.mjs`.",
@@ -21690,8 +21724,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        139,
-        139
+        140,
+        140
       ],
       "kind": "prose",
       "text": "Anki fixtures in `tests/fixtures/anki/` are written by Anki's own library; `make-fixtures.py` rebuilds them.",
@@ -28338,8 +28372,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        114,
-        114
+        115,
+        115
       ],
       "kind": "prose",
       "text": "- `src/glass/exam-blanks.ts`: which key facts become blanks, caps and stable ids. Pure.",
@@ -28354,8 +28388,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        115,
-        115
+        116,
+        116
       ],
       "kind": "prose",
       "text": "- `src/components/GlassExamBlanks.tsx`: chips on the page for connected blocks.",
@@ -30874,19 +30908,6 @@
       "requirement": "ideas-45e00f879dcd6404",
       "kind": "assertion-trace",
       "reason": "Existing vs-table case quiz is not a virtual patient walking the Estudio decision-tree edges; the original interactive-flow requirement needs its own source-linked flow-path assertions.",
-      "resolution": "For this named proposal, link its real behavioral test assertions if implemented, or record the explicit source-backed scheduling/scope decision. Do not turn an idea title into evidence of implementation.",
-      "releaseBlocking": false,
-      "applicability": {
-        "kind": "unscheduled-roadmap",
-        "authority": "ideas-3199b143e23826cb",
-        "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
-      }
-    },
-    {
-      "id": "GAP-ideas-19e7f182ce227d04",
-      "requirement": "ideas-19e7f182ce227d04",
-      "kind": "assertion-trace",
-      "reason": "The implemented deterministic Teach-back is covered; the original request-only Tutor comparison/judging branch is not established by these local checks.",
       "resolution": "For this named proposal, link its real behavioral test assertions if implemented, or record the explicit source-backed scheduling/scope decision. Do not turn an idea title into evidence of implementation.",
       "releaseBlocking": false,
       "applicability": {
@@ -40869,6 +40890,30 @@
       "case": "<module entry>",
       "assertions": [
         "assert.deepEqual([part.box, part.element], [{ kind: \"page\" }, null], \"an agent reads that this ink hangs from the page, not from a paragraph\")"
+      ]
+    },
+    {
+      "id": "ASSERT-26328ee29c76fd8e",
+      "file": "tests/fold-teach-back-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "assert.equal(full.verb, \"teach\")",
+        "assert.equal(full.quote, example.spoken)",
+        "expect(misses.locator(\"strong\")).toHaveText([t(\"Wrong\"), t(\"Missed\")])",
+        "expect(misses.locator(\"q\")).toHaveText(example.key.slice(0, 2))",
+        "assert.equal((await cards()).length, 0, \"a proposal saves nothing\")",
+        "assert.deepEqual((await cards()).map(({ front, back }) => ({ front, back })), [{ front: example.points[0].question, back: example.key[0] }])",
+        "assert.equal(await readFile(file, \"utf8\"), source)"
+      ]
+    },
+    {
+      "id": "ASSERT-7b714cbd5471b747",
+      "file": "tests/fold-study-text.test.mjs",
+      "case": "teach-back asks Tutor only on request, then names each miss under an AI label",
+      "assertions": [
+        "assert.equal(asks.length, 0, \"nothing leaves the app before the reader asks\")",
+        "assert.equal(dialog.querySelector(\".fold-teach-ai h3\").textContent, `${t(\"AI\")} · ${t(\"Key\")}`)",
+        "assert.deepEqual(local(), before, \"the local check stays as it was\")"
       ]
     }
   ]

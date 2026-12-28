@@ -80,7 +80,8 @@ Glass tiles hide while the exam is open.
 - **I don’t know** reveals the source as a miss. Local grading names missing qualifiers and values.
 - **Ask AI to grade** sends the cue, source and response to the Tutor only when requested. It never changes the local result.
 - **Make card → Accept** adds a source-linked FSRS card due now. Practice does not change any schedule.
-- **Teach-back** (switch inside Memory fold): explain the hidden Key in your own words, typed or dictated. A local word and detail check marks each Key phrase matched, not matched or needing review, with missing details; paraphrases may not match. No model, no note writes.
+- **Teach-back** (switch inside Memory fold): explain the hidden Key in your own words, typed or dictated. A local word and detail check answers at once: each Key phrase matched, not matched or needing review, with missing details; paraphrases may not match.
+- **Ask AI what I missed** (after the local check) sends the explanation and the topic's Key lines to the Tutor only when requested. Its answer is labelled AI and names each line you missed or got wrong; the local result stays. **Make card → Accept** on a point adds the Key line as an FSRS card. The note is never changed.
 - **Quick review** (switch in Memory fold, the exam bar, Repaso and the card list): fast-read list of every question with its answer shown. ↑↓ / j k / Home End move. Never grades, never changes FSRS or SM-2 schedules. Normal recall keeps its no-peek backdrop.
 
 ## Commands

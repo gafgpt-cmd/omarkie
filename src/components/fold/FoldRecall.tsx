@@ -6,6 +6,7 @@ import { speechText } from "../../editor/markdown";
 import { t } from "../../i18n";
 import { forgetSubmitted, submitKept, useKept } from "../../kept-drafts";
 import type { LiveTutor } from "../tutor-live";
+import { CardOffer } from "./CardOffer";
 import type { FoldStudyCard } from "./estudio-study";
 import { FoldTeachBack } from "./FoldTeachBack";
 import { QuickReview } from "../QuickReview";
@@ -31,14 +32,12 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
   const [typed, setTyped] = useKept<{ stage: number; index: number; cue: string; text: string } | null>(`${memory}\nfold:recall`, null);
   const [stage, setStage] = useState(typed?.stage ?? 0), [index, setIndex] = useState(typed?.index ?? 0);
   const [result, setResult] = useState<RecallGrade>();
-  const [proposal, setProposal] = useState<FoldStudyCard | null>(null);
-  const [card, setCard] = useState<"idle" | "saving" | "accepted">("idle"), saving = useRef(false);
+  const [cardBusy, setCardBusy] = useState(false), saving = useRef(false);
   const [ai, setAi] = useState<{ pending: boolean; text?: string }>();
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null), input = useRef<HTMLTextAreaElement>(null);
   const feedback = useRef<HTMLParagraphElement>(null), finished = useRef<HTMLButtonElement>(null);
-  const request = useRef<object>(null), acceptButton = useRef<HTMLButtonElement>(null), next = useRef<HTMLButtonElement>(null);
-  const makeButton = useRef<HTMLButtonElement>(null), hadProposal = useRef(false);
+  const request = useRef<object>(null), next = useRef<HTMLButtonElement>(null);
   const round = rounds[stage], question = round?.questions[index];
   const done = !question, last = !!round && index === round.questions.length - 1;
   const answerIn = (kept: typeof typed) => kept && kept.stage === stage && kept.index === index && kept.cue === question?.cue ? kept.text : "";
@@ -67,17 +66,10 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
   useLayoutEffect(() => {
     if (!teachBack && !quick) (done ? finished.current : result ? feedback.current : input.current)?.focus({ preventScroll: true });
   }, [stage, index, result, done, teachBack, quick]);
-  // The control just pressed is replaced: Make card by Accept, Accept by its status.
-  useLayoutEffect(() => {
-    if (proposal) acceptButton.current?.focus({ preventScroll: true });
-    else if (hadProposal.current) makeButton.current?.focus({ preventScroll: true });
-    hadProposal.current = !!proposal;
-  }, [proposal]);
-  useLayoutEffect(() => { if (card === "accepted") next.current?.focus({ preventScroll: true }); }, [card]);
 
   function advance() {
     request.current = null;
-    setAnswer(""); setResult(undefined); setProposal(null); setCard("idle"); setAi(undefined); setError("");
+    setAnswer(""); setResult(undefined); setAi(undefined); setError("");
     if (last) { setStage(stage + 1); setIndex(0); } else setIndex(index + 1);
   }
   function submit(response: string) {
@@ -85,18 +77,18 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
     setError(""); setResult(gradeRecall(question.hidden, response, question.cue));
     submitKept(`${memory}\nfold:recall`);
   }
-  async function accept() {
-    if (!proposal || !canAccept || !window.desktop?.glass || saving.current) return;
+  async function saveCard(card: FoldStudyCard) {
+    if (!canAccept || !window.desktop?.glass || saving.current) throw new Error(t("Could not accept the card."));
     saving.current = true;
-    setCard("saving"); setError("");
+    setCardBusy(true);
     try {
-      const reply = await window.desktop.glass({ action: "srs-card", note, ...proposal });
+      const reply = await window.desktop.glass({ action: "srs-card", note, ...card });
       if (!reply?.ok) throw new Error(reply?.error || t("Could not accept the card."));
-      setCard("accepted");
       window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
-    } catch (failure) {
-      setCard("idle"); setError((failure as Error).message);
-    } finally { saving.current = false; }
+    } finally {
+      saving.current = false;
+      setCardBusy(false);
+    }
   }
   async function askJudge() {
     if (!question || !result || !judge || ai) return;
@@ -120,12 +112,13 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
       <strong>{label}</strong>
       {!teachBack && !quick && round && <span>{stopLabel(round.stop)} · {index + 1}/{round.questions.length}</span>}
       <button type="button" className="fold-teach-toggle" onClick={() => { setTeachBack(!teachBack); setQuick(false); }}
-        disabled={card === "saving" || voice.phase !== "idle"}>{teachBack ? t("Memory fold") : t("Teach-back")}</button>
+        disabled={cardBusy || voice.phase !== "idle"}>{teachBack ? t("Memory fold") : t("Teach-back")}</button>
       <button type="button" className="fold-teach-toggle quick-review-toggle" aria-pressed={quick} onClick={() => { setQuick(!quick); setTeachBack(false); }}
-        disabled={card === "saving" || voice.phase !== "idle"}>{t("Quick review")}</button>
-      <button type="button" className="exam-close" aria-label={t("Close")} onClick={close} disabled={card === "saving"}>×</button>
+        disabled={cardBusy || voice.phase !== "idle"}>{t("Quick review")}</button>
+      <button type="button" className="exam-close" aria-label={t("Close")} onClick={close} disabled={cardBusy}>×</button>
     </header>
-    {teachBack ? <FoldTeachBack memory={memory} ladder={ladder} title={title} /> : quick ? <QuickReview label={t("Quick review")} items={sheet}
+    {teachBack ? <FoldTeachBack memory={memory} ladder={ladder} title={title}
+      judge={judge} canAccept={canAccept} busy={cardBusy} save={saveCard} /> : quick ? <QuickReview label={t("Quick review")} items={sheet}
       note={t("Answers shown · nothing graded · ↑↓ move")} empty={t("No folded details to recall.")} /> : <>
     {done ? <><p>{t(rounds.length ? "Recall complete" : "No folded details to recall.")}</p>
       <div className="exam-actions"><button ref={finished} type="button" onClick={close}>{t("Close")}</button></div></> : <>
@@ -161,18 +154,11 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
           {result.extra.length > 0 && <> · {t("Unexpected: {{tokens}}", { tokens: "" })}{result.extra.map((token, at) => <Fragment key={at}>{at > 0 && " · "}<span className="fold-recall-token">{token}</span></Fragment>)}</>}
         </p>
         <div className="exam-actions">
-          {result.grade !== "pass" && !proposal && <button ref={makeButton} type="button" disabled={!canAccept} onClick={() => {
-            const draft = recallCard(question);
-            if (draft) setProposal(draft); else setError(t("Could not accept the card."));
-          }}>{t("Make card")}</button>}
-          {proposal && (card === "accepted" ? <span role="status">{t("Accepted")}</span> : <>
-            <button ref={acceptButton} type="button" disabled={!canAccept || card === "saving"} aria-label={t("Accept card: {{question}}", { question: plain(proposal.front) })}
-              onClick={() => void accept()}>{t("Accept")}</button>
-            <button type="button" disabled={card === "saving"} onClick={() => setProposal(null)}>{t("Cancel")}</button>
-          </>)}
+          {result.grade !== "pass" && <CardOffer draft={() => recallCard(question)} canAccept={canAccept} busy={cardBusy} save={saveCard} report={setError}
+            accepted={() => next.current?.focus({ preventScroll: true })} />}
           {judge && modelQuestion && modelQuestion.length <= 1000 && reference.length <= 24000 && question.cue.length <= 24000 && !ai &&
             <button type="button" onClick={() => void askJudge()}>{t("Ask AI to grade")}</button>}
-          <button ref={next} type="button" disabled={card === "saving"} onClick={advance}>{t(!last ? "Next" : stage + 1 < rounds.length ? "Next round" : "Finish")}</button>
+          <button ref={next} type="button" disabled={cardBusy} onClick={advance}>{t(!last ? "Next" : stage + 1 < rounds.length ? "Next round" : "Finish")}</button>
         </div>
         {!canAccept && result.grade !== "pass" && <small className="exam-wait">{t("Save a writable vault note to make cards.")}</small>}
         {ai && <p role="status" className="exam-answer"><strong>{t("AI")}</strong> · {ai.pending ? t("Waiting for Tutor…") : ai.text}</p>}

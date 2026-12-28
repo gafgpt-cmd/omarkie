@@ -12,5 +12,10 @@
   "Matched": "Coincideix",
   "Not matched": "No coincideix",
   "Review wording or details": "Revisa les paraules o els detalls",
-  "Edit explanation": "Edita l’explicació"
+  "Edit explanation": "Edita l’explicació",
+  "Ask AI what I missed": "Pregunta a la IA què m’ha faltat",
+  "What did I miss or get wrong?": "Què m’ha faltat o què he dit malament?",
+  "AI can be wrong. Compare each point with its Key line.": "La IA es pot equivocar. Compara cada punt amb la seva línia de Clau.",
+  "AI found nothing missed or wrong.": "La IA no ha trobat res que falti ni que estigui malament.",
+  "Missed": "Ha faltat"
 }
