@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import {
   glassLayerDefaults, glassLayerIds, layerStack, manualLayerId, validGlassLayer, type GlassLayerId, type GlassLayerState, type GlassLayerStates, type GlassStackEntry,
 } from "../../shared/glass-layers.mjs";
-import { finishInkInHand } from "./ink-in-hand";
+import { finishInkInHand } from "./ink-in-hand.ts";
 
 // One small store for the five shared layers. The panel writes, GlassLayer reads through CSS variables,
 // so a toggle over 500 magnets repaints without re-rendering any magnet.

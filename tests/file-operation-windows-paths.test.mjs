@@ -23,6 +23,7 @@ before(async () => {
   window.desktop = new Proxy({}, {
     get(_, name) {
       if (name === "onFileOperation") return callback => { bridge.operation = callback; return () => { bridge.operation = undefined; }; };
+      if (name === "onGlassDrain") return () => {};
       if (name === "language") return undefined;
       return async (...args) => {
         bridge.calls.push([name, ...args]);
