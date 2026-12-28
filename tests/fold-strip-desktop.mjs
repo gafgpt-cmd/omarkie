@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
-import { closeFold, fold, launch, learning, openFold, resize, shooter, stop, theme } from "./fold-desktop.mjs";
+import { closeFold, fold, laidOut, launch, learning, openFold, resize, shooter, stop, theme } from "./fold-desktop.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 
@@ -67,6 +67,88 @@ async function highlightWords(page, t, line, text) {
 const strip = (page, t) => page.getByRole("group", { name: t("What the fold keeps"), exact: true });
 const adjust = (page, t) => strip(page, t).getByRole("button", { name: t("Adjust"), exact: true });
 const check = (page, group) => page.locator(`.fold-strip-list label[data-group="${group}"] input`);
+
+// The lines on screen and where each one stands.
+const standing = page => page.evaluate(() => {
+  const { top, bottom } = document.querySelector(".fold-scroller").getBoundingClientRect();
+  return [...document.querySelectorAll(".fold-unit:not(.fold-off)")].map(root => [Number(root.dataset.line), root.getBoundingClientRect()])
+    .filter(([, box]) => box.bottom > top && box.top < bottom).map(([line, box]) => [line, box.top - top]);
+});
+// What moved between two readings; tops within a pixel are the same place, as the browser scrolls by whole pixels.
+const shifts = (before, after) => {
+  const now = new Map(after), was = new Map(before);
+  return [...before.filter(([line, top]) => !(Math.abs(now.get(line) - top) <= 1)).map(([line, top]) => `line ${line}: ${top.toFixed(1)} -> ${now.get(line)?.toFixed(1) ?? "gone"}`),
+    ...after.filter(([line, top]) => !was.has(line) && top > 1).map(([line]) => `line ${line}: new`)];
+};
+
+// Undoing a choice puts the reader's lines back where they stood, wherever they are in the note, however slowly the page
+// is built and even when the undo comes before the first choice is on the page.
+async function undoKeepsThePlace(page, t) {
+  await learning(page, t);
+  await openFold(page, t);
+  await stop(page, "4", "takeaway");
+  // A busy computer: each piece of a line takes a few milliseconds, so a build is split up and frames come in between.
+  await page.evaluate(() => {
+    const parse = DOMParser.prototype.parseFromString;
+    window.busy = 0;
+    DOMParser.prototype.parseFromString = function (...given) {
+      for (const until = performance.now() + window.busy; performance.now() < until;);
+      return parse.apply(this, given);
+    };
+  });
+  const box = check(page, "redflag"), moved = [];
+  const refold = async act => {
+    await page.evaluate(() => { window.lastBuild = document.querySelector(".fold-unit"); });
+    await act();
+    await page.waitForFunction(() => !window.lastBuild.isConnected);
+    await laidOut(page);
+  };
+  const scrollBy = distance => page.evaluate(distance => { document.querySelector(".fold-scroller").scrollTop += distance; }, distance);
+  for (const busy of [0, 4]) for (const [where, share] of [["with the strip in view", 0.03], ["a screen down", 0.2], ["on a red flag", 0.7], ["at the end", 1]]) {
+    await page.evaluate(() => { window.busy = 0; });
+    await box.focus();
+    await page.evaluate(({ share, where }) => {
+      const page = document.querySelector(".fold-scroller"), end = page.scrollHeight - page.clientHeight;
+      page.scrollTop = end * share;
+      if (where !== "on a red flag") return;
+      const line = [...page.querySelectorAll(".fold-unit:not(.fold-off)")].find(root => root.textContent.startsWith("Do not skip") && root.getBoundingClientRect().top > page.getBoundingClientRect().top);
+      page.scrollTop += line.getBoundingClientRect().top - page.getBoundingClientRect().top;
+    }, { share, where });
+    await laidOut(page);
+    const before = await standing(page), back = async how => { for (const shift of shifts(before, await standing(page))) moved.push(`${busy ? "busy" : "quick"}, ${where}, ${how}: ${shift}`); };
+    await page.evaluate(busy => { window.busy = busy; }, busy);
+    await refold(() => page.keyboard.press("Space"));
+    await expect(box).not.toBeChecked();
+    await refold(() => page.keyboard.press("Space"));
+    await expect(box).toBeChecked();
+    await back("ticked again");
+    await refold(async () => { await page.keyboard.press("Space"); await page.keyboard.press("Space"); });
+    await expect(box).toBeChecked();
+    await back("ticked again at once");
+  }
+  // Use suggestions stands in the strip, so its undo is read from there.
+  await box.focus();
+  await page.evaluate(() => { document.querySelector(".fold-scroller").scrollTop = 40; });
+  await laidOut(page);
+  const before = await standing(page);
+  await refold(() => page.keyboard.press("Space"));
+  await strip(page, t).getByRole("button", { name: t("Use suggestions"), exact: true }).focus();
+  await refold(() => page.keyboard.press("Enter"));
+  for (const shift of shifts(before, await standing(page))) moved.push(`busy, Use suggestions: ${shift}`);
+
+  // Scrolling on while the page builds is the reader's move: the new lines come up where they scrolled to. Full keeps
+  // every line, so the ones below the top are still there to compare.
+  await page.locator(".fold-document").focus();
+  await stop(page, "1", "full");
+  await box.focus();
+  await scrollBy(400);
+  await laidOut(page);
+  const [line, top] = (await standing(page)).at(-1);
+  await refold(async () => { await page.keyboard.press("Space"); await expect(box).not.toBeChecked(); await scrollBy(150); });
+  const now = new Map(await standing(page)).get(line);
+  if (!(Math.abs(now - (top - 150)) <= 1)) moved.push(`busy, scrolled 150 px while it built: line ${line}: ${top.toFixed(1)} -> ${now?.toFixed(1) ?? "gone"}`);
+  assert.deepEqual(moved, [], "a choice in the strip moves the reader's lines");
+}
 
 async function states(app, page, t, language) {
   for (const width of [1440, 720]) {
@@ -201,5 +283,13 @@ try {
   await states(app, page, t, "es");
   assert.deepEqual(errors, []);
 } finally { await closeElectron(app); }
+
+const rounds = Array.from({ length: 8 }, (_, at) => `\n## Round ${at + 1}\n\nPatient ${at + 1} opens with perfusion and congestion. A second sentence keeps the line two rows tall at Full.\n\nDo not skip step ${at + 1} of the round. It closes the section.\n`).join("");
+({ app, page, errors, t } = await launch("en", { "ward.md": ward + rounds }));
+watch(page);
+try {
+  await undoKeepsThePlace(page, t);
+  assert.deepEqual(errors, []);
+} finally { await closeElectron(app); }
 assert.deepEqual(external, [], "the strip stays offline");
-console.log(`PASS: pre-fold strip: opens once then remembered, keyboard adjust + Escape, red flags ⚑ refold, Keep hint, ★ with kept class, Make cards drafts unsaved, no long task, offline, EN/ES light/dark baselines (${evidence}).`);
+console.log(`PASS: pre-fold strip: opens once then remembered, keyboard adjust + Escape, red flags ⚑ refold, Keep hint, ★ with kept class, Make cards drafts unsaved, an undone choice keeps the reader's place, no long task, offline, EN/ES light/dark baselines (${evidence}).`);

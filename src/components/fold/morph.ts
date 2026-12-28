@@ -645,8 +645,11 @@ export class FoldEngine {
     if (!target) return target;
     for (const unit of this.units) { showWords(unit); unit.root.classList.add("fold-near"); if (unit === target) break; }
     this.nearClean = false;
-    this.scroller.scrollTop += target.root.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top - offset;
+    const put = () => { this.scroller.scrollTop += target.root.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top - offset; };
+    put();
     this.layScreen();
+    // Near the end, lines below at their placeholder height can leave the page too short to put the target there at once.
+    put();
     return target;
   }
 
