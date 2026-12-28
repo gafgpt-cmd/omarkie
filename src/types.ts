@@ -254,7 +254,7 @@ export interface Host {
   readClipboard(): Promise<string>;
   readAloud?(text: string | null): Promise<void>;
   openLink(url: string): Promise<unknown>;
-  openDocumentLink(id: string, url: string): Promise<unknown>;
+  openDocumentLink(id: string, url: string, wiki?: boolean): Promise<unknown>;
   readPdf?(id: string, url: string): Promise<{ name: string; bytes: Uint8Array }>;
   openPdfExternal?(id: string, url: string): Promise<unknown>;
   confirmDiscard(name: string): Promise<boolean>;

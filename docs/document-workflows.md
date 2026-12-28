@@ -5,7 +5,7 @@
 - Ctrl/Cmd-click wiki links and tags in rich mode.
 - Ambiguous targets list every candidate. Missing targets never create files.
 - Heading and paragraph fragments (`[[Note#Heading]]`, `[[Note#^id]]`) open their target line.
-- A note opened alone in Home, Downloads, Desktop or a folder of over 500 entries: Markdown links open neighbouring notes in that folder or below it. The folder is not indexed, so wiki links find only the notes already opened there.
+- A note opened alone in Home, Downloads, Desktop or a folder of over 500 entries: Markdown and wiki links open neighbouring notes in that folder or below it. The folder is not indexed, so a wiki link to a note not yet opened needs its exact file name and path: capitals count, aliases and subfolder searches do not.
 - Open a folder before vault search, linked mentions or graph.
 - Graph loads only when opened. First 200 notes; reports use the bounded inventory below.
 

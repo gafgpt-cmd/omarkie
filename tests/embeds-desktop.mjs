@@ -18,7 +18,7 @@ const notes = { "home.md": "# Home\n\n![[Topic#Señales]]\n\nAfter\n", "other.md
 const pages = Array.from({ length: 30 }, (_, index) => `Sleep diary, night ${index + 1}.`).join("\n\n");
 notes["Plan.md"] = `# Study plan\n\n![[Sleep#^cycles]]\n\n![[Sleep#^naps]]\n\n![[Sleep#^stages]]\n\n[[Sleep#^cycles|cycle length]] and [[Sleep#^naps|naps]] and [[Sleep#^stages|stages]]\n\n[last step](#%5Elast) and [lost step](#%5Elost)\n\n${pages}\n\nThe last step. ^last\n`;
 notes["Sleep.md"] = `# Sleep\n\nLight sleep. ^stages\n\nDeep sleep. ^stages\n\n${pages}\n\nOne cycle lasts **ninety minutes**. ^cycles\n\n${pages}\n\n## Señal nocturna\n\n${pages}\n`;
-notes["Guide.md"] = "# Guide\n\n[night signal](Sleep.md#Se%C3%B1al%20nocturna), [cycle length](Sleep.md#%5Ecycles) and [stages](Sleep.md#%5Estages)\n";
+notes["Guide.md"] = "# Guide\n\n[night signal](Sleep.md#Se%C3%B1al%20nocturna), [cycle length](Sleep.md#%5Ecycles) and [stages](Sleep.md#%5Estages)\n\n[[Sleep#señal nocturna|evening dip]]\n";
 for (const [relative, content] of Object.entries(notes)) await writeFile(path.join(vault, relative), content);
 const cards = ["cycles", "naps", "stages"].map((id, index) => ({ id, type: "file", x: index * 340, y: 0, width: 300, height: 200, file: "Sleep.md", subpath: `#^${id}` }));
 await writeFile(path.join(vault, "Night.canvas"), JSON.stringify({ nodes: cards, edges: [] }));
@@ -157,7 +157,7 @@ try {
   console.log("PASS: section embeds update from drafts in two notes, open their source by click and Ctrl/Cmd+Enter, freeze into HTML export, and reach Word as text or stop it; paragraph ids embed, open and export one paragraph, or say why not, on a canvas card too");
 } finally { await closeElectron(application); }
 
-// Asked for: a Markdown link the desktop app follows itself lands at its place in the other note, not at the top. It does so
+// Asked for: a link the desktop app follows itself, Markdown or wiki, lands at its place in the other note, not at the top. It does so
 // with no folder open and from a note outside the open folder. Only the second lasts: a note alone soon gets its own folder opened.
 const alone = path.join(root, "alone");
 await mkdir(alone);
@@ -176,19 +176,23 @@ try {
   await expect(rich.getByRole("heading", { name: "Señal nocturna", exact: true })).toBeInViewport();
   await follow("cycle length");
   await expect(rich.locator("p", { hasText: "One cycle lasts" })).toBeInViewport();
+  await follow("evening dip");
+  await expect(rich.getByRole("heading", { name: "Señal nocturna", exact: true })).toBeInViewport();
   await follow("stages");
   await expect(page.getByText("2 paragraphs in Sleep.md share ^stages. Give each its own id.")).toBeVisible();
-  console.log("PASS: from a note outside the open folder, a Markdown link lands at its heading or paragraph, and a repeated id says so");
+  console.log("PASS: from a note outside the open folder, a Markdown or wiki link lands at its heading or paragraph, and a repeated id says so");
 } finally { await closeElectron(single); }
 
 // Asked for: the same links work from a note opened alone in a folder the app never lists whole (Home, Downloads, Desktop or
 // over 500 entries). The neighbour opens at its place, the folder stays unlisted, and what a note may open stays the same.
 const loner = path.join(root, "loner"), home = path.join(root, "home"), downloads = path.join(home, "Downloads"), crowded = path.join(root, "crowded");
 for (const folder of [loner, downloads, crowded]) await mkdir(folder, { recursive: true });
-const start = "# Guide\n\n[night signal](Sleep.md#Se%C3%B1al%20nocturna), [cycle length](Sleep.md#%5Ecycles), [diary](Diary), [lost](Lost.md) and [elsewhere](Elsewhere.md)\n";
+const start = "# Guide\n\n[night signal](Sleep.md#Se%C3%B1al%20nocturna), [cycle length](Sleep.md#%5Ecycles), [diary](Diary), [lost](Lost.md) and [elsewhere](Elsewhere.md)\n\n[[Dr. Nap#afternoon rest|short nap]], [[Rest 100%#^pause|long pause]], [[Nowhere|gone]] and [[Elsewhere|away]]\n";
+// Only wiki links name these two, so neither is open when its link is followed. A dot or a percent sign is part of the name.
+const unopened = { "Dr. Nap.md": `# Nap\n\n${pages}\n\n## Afternoon rest\n\n${pages}\n`, "Rest 100%.md": `# Rest\n\n${pages}\n\nPause for a minute. ^pause\n\n${pages}\n` };
 const lone = [];
 for (const folder of [downloads, crowded]) {
-  for (const [name, content] of Object.entries({ "Guide.md": start, "Sleep.md": notes["Sleep.md"], "Diary.md": "# Diary\n\nSlept well.\n" })) await writeFile(path.join(folder, name), content);
+  for (const [name, content] of Object.entries({ "Guide.md": start, "Sleep.md": notes["Sleep.md"], "Diary.md": "# Diary\n\nSlept well.\n", ...unopened })) await writeFile(path.join(folder, name), content);
   lone.push({ ...record("Guide.md", start), id: folder, path: path.join(folder, "Guide.md") });
 }
 await Promise.all(Array.from({ length: 501 }, (_, index) => writeFile(path.join(crowded, `Receipt ${index + 1}.txt`), "")));
@@ -213,19 +217,26 @@ try {
   await follow(downloads, "night signal");
   await expect(title).toHaveText("Sleep");
   await expect(rich.getByRole("heading", { name: "Señal nocturna", exact: true })).toBeInViewport();
+  await follow(downloads, "short nap");
+  await expect(title).toHaveText("Nap");
+  await expect(rich.getByRole("heading", { name: "Afternoon rest", exact: true })).toBeInViewport();
+  await follow(crowded, "long pause");
+  await expect(title).toHaveText("Rest");
+  await expect(rich.locator("p", { hasText: "Pause for a minute" })).toBeInViewport();
   await follow(crowded, "cycle length");
   await expect(title).toHaveText("Sleep");
   await expect(rich.locator("p", { hasText: "One cycle lasts" })).toBeInViewport();
   await follow(crowded, "diary");
   await expect(title).toHaveText("Diary");
-  await listed(crowded, ["Guide.md", "Guide.md", "Sleep.md", "Sleep.md", "Diary.md"]);
+  await listed(crowded, ["Guide.md", "Guide.md", "Sleep.md", "Dr. Nap.md", "Rest 100%.md", "Sleep.md", "Diary.md"]);
   const tools = page.getByRole("dialog", { name: "Document tools", exact: true });
-  for (const [link, reason] of [["lost", "Target not found"], ["elsewhere", "The link is outside the current document's folder. Use \"Open File\" to choose the target."]]) {
+  const missing = "Target not found", outside = "The link is outside the current document's folder. Use \"Open File\" to choose the target.";
+  for (const [link, reason] of [["lost", missing], ["elsewhere", outside], ["gone", missing], ["away", outside]]) {
     await follow(crowded, link);
     await expect(tools.getByRole("alert")).toHaveText(reason);
     await page.keyboard.press("Escape");
     await expect(tools).toBeHidden();
     await expect(title).toHaveText("Guide");
   }
-  console.log("PASS: from a note alone in Downloads or a crowded folder, a Markdown link opens its neighbour at its place, lists nothing else, and a missing or outside target says so");
+  console.log("PASS: from a note alone in Downloads or a crowded folder, a Markdown or wiki link opens its neighbour at its place, lists nothing else, and a missing or outside target says so");
 } finally { await closeElectron(lonely); }

@@ -25,6 +25,7 @@ import { renderMath } from "./editor/math";
 import { blockFragment, findBlock } from "../shared/block-ids.mjs";
 import { resolveVaultRelative, type SourceTab } from "../shared/source-tabs.mjs";
 import { SourceTabs } from "./components/SourceTabs";
+import { headingSlug } from "../shared/wiki-syntax.mjs";
 import { parsePdfLink } from "../shared/pdf-link.mjs";
 import { blockNotice } from "./editor/blockNotice";
 import { configureEmbeds, embeddedMarkdown, freezeEmbeds, openVaultNote, renderEmbeds, unresolvedEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
@@ -1593,7 +1594,7 @@ export default function App() {
     else if (action === "omarchy-theme") void refreshOmarchy();
     else if (action === "open-note") { if (boardNote) setNoteLink({ note: boardNote, line: line || 1, stop: stop === "estudio" ? stop : STOPS.find(item => item === stop) }); }
     else if (action === "opened") {
-      if (opened) void session.add(opened).then(record => { if (record && (anchor || line)) { const block = anchor && blockFragment(anchor) ? blockLine(record.content, anchor, record.name) : 0; const heading = anchor ? extractHeadings(record.content).find(heading => heading.id === anchor || heading.text === anchor) : undefined; jumpTo(record.id, line || block || heading?.line || 1); } });
+      if (opened) void session.add(opened).then(record => { if (record && (anchor || line)) { const block = anchor && blockFragment(anchor) ? blockLine(record.content, anchor, record.name) : 0; const heading = anchor ? extractHeadings(record.content).find(heading => heading.id === anchor || heading.text === anchor || heading.id === headingSlug(anchor)) : undefined; jumpTo(record.id, line || block || heading?.line || 1); } });
     } else if (["new", "newWindow", "newTab"].includes(action)) createNote();
     else if (action === "open") void session.open();
     else if (action === "folder") void openFolder();

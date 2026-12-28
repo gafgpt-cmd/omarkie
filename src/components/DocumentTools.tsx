@@ -73,10 +73,12 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
   const found = index && current && target ? index.resolve(current, target, wiki) : null;
   // A broad folder (home, Downloads) indexes only the notes opened on their own, so a target missing there may still be on
   // disk: the desktop app looks for that one file.
-  const unlisted = !!target && !wiki && (!current || !!snapshot?.pinned && found?.state === "missing");
+  const unlisted = !!target && !target.startsWith("#") && (!current || !!snapshot?.pinned && found?.state === "missing");
   const resolution = unlisted ? null : found;
   const openRequestedLink = useEffectEvent(() => {
-    if (unlisted) return run(async () => { await host.openDocumentLink(record.id, target); close(); });
+    // A wiki target is plain text, where a percent sign is only a percent sign, and its leading slash means the note's own folder.
+    const address = wiki ? target.replace(/^\//, "").split("#").map(encodeURIComponent).join("#") : target;
+    if (unlisted) return run(async () => { await host.openDocumentLink(record.id, address, wiki); close(); });
     const token = resolution?.state === "resolved" ? resolution.candidates[0]?.token : undefined;
     if (resolution && token) return run(async () => { await open(token, resolution.line); close(); });
   });
