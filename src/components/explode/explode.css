@@ -14,7 +14,7 @@
 /* Laid out at its full size to be measured, never seen. */
 .explode-view[data-unseen] { visibility: hidden; animation: none; }
 @media (max-width: 900px) { .explode-bar .explode-hint { display: none; } }
-.explode-hint { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.explode-hint { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 12px; line-height: 15px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .explode-view .react-flow { flex: 1; min-height: 0; --xy-background-color: transparent; --xy-background-pattern-dots-color: color-mix(in srgb, var(--ink) 16%, transparent); --xy-edge-stroke: color-mix(in srgb, var(--ink) 32%, transparent); font: inherit; }
 .explode-view .react-flow__node { padding: 0; border: 0; background: none; cursor: grab; }
 .explode-view :is(.react-flow__node.dragging, .react-flow__pane.dragging .react-flow__node) { cursor: grabbing; }

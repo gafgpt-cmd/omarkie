@@ -88,6 +88,9 @@ try {
     await toggle();
     await expect(read, `${name} opens Read`).toBeVisible();
     await expect(page.locator("[data-board-mode=read]")).toHaveAttribute("aria-pressed", "true");
+    // A hidden line adds its whole height; the font alone reaches a pixel past its line.
+    const cut = await read.locator(".explode-hint").evaluate(hint => hint.scrollWidth > hint.clientWidth || hint.scrollHeight - hint.clientHeight > 5);
+    assert.equal(cut, false, "the key hint reads in full beside Read and Arrange, with Layers open");
     if (name === "X") await read.press("x"); else await toggle();
     await expect(read, `${name} closes Read`).toHaveCount(0);
   }
