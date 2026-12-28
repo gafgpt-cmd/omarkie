@@ -14,7 +14,8 @@ export interface ImportCount { notes: number; boards: number; bases: number; ima
 interface Meta { name: string; importedAt: number; exportedAt: number | null }
 interface Entry { path: string; bytes: Uint8Array; modified?: number }
 
-export const noteFile = /\.(?:md|markdown|mdown)$/i, boardFile = /\.canvas$/i, baseFile = /\.base$/i;
+export const noteFile = /\.(?:md|markdown|mdown)$/i, boardFile = /\.canvas$/i;
+const baseFile = /\.base$/i;
 const textFile = (path: string) => noteFile.test(path) || boardFile.test(path) || baseFile.test(path);
 export const imageTypes: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml" };
 export const extensionOf = (path: string) => /\.([^./]+)$/.exec(path)?.[1].toLowerCase() ?? "";

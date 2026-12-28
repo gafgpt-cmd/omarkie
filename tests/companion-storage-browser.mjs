@@ -20,7 +20,7 @@ try {
     const page = await context.newPage();
     await page.goto(origin);
     await page.evaluate(async () => {
-      window.companion = await import("/entry.js");
+      window.companion = await import(new URL("/entry.js", location.href).href);
       window.importVault = files => window.companion.importFolder(files.map(([path, text, bytes]) => {
         const file = new File([bytes ? new Uint8Array(bytes) : text], path.split("/").pop(), { lastModified: 1_700_000_000_000 });
         Object.defineProperty(file, "webkitRelativePath", { value: `vault/${path}` });
