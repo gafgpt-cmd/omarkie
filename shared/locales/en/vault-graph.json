@@ -1,0 +1,17 @@
+{
+  "Filter by name, folder, alias or #tag": "Filter by name, folder, alias or #tag",
+  "Notes shown": "Notes shown",
+  "Every note": "Every note",
+  "Around the open note": "Around the open note",
+  "Links away": "Links away",
+  "The graph could not be drawn. Refresh the vault index to try again.": "The graph could not be drawn. Refresh the vault index to try again.",
+  "Part of this folder could not be listed, so some notes may be missing here.": "Part of this folder could not be listed, so some notes may be missing here.",
+  "Notes whose text could not be read, shown without links: {{number}}": "Notes whose text could not be read, shown without links: {{number}}",
+  "Reading links…": "Reading links…",
+  "No notes match this filter.": "No notes match this filter.",
+  "Notes: {{shown}} of {{total}}": "Notes: {{shown}} of {{total}}",
+  "Links: {{links}}": "Links: {{links}}",
+  "Graph picture. Arrow keys move it, + and - zoom, 0 fits it. The notes are listed below.": "Graph picture. Arrow keys move it, + and - zoom, 0 fits it. The notes are listed below.",
+  "Fit the graph": "Fit the graph",
+  "Show more notes ({{number}} left)": "Show more notes ({{number}} left)"
+}

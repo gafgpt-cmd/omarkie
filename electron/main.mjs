@@ -1075,6 +1075,7 @@ const handlers = {
   conversionSettings: async (_, choose) => { if (choose) { const result = await dialog.showOpenDialog(window, { title: t("选择 Pandoc 可执行文件"), properties: ["openFile"] }); if (!result.canceled) { await atomicWrite(path.join(store.dataDir, "pandoc-path"), result.filePaths[0]); process.env.OMARKIE_PANDOC = result.filePaths[0]; } } const { libreOfficePath, pandocPath } = await interchange(); return { word: process.platform === "darwin", libreOffice: await libreOfficePath(), pandoc: await pandocPath() }; },
   importDocument: async () => { const result = await dialog.showOpenDialog(window, { title: t("导入文档"), properties: ["openFile"], filters: [{ name: t("文档"), extensions: ["docx", "doc", "rtf", "odt", "epub", "tex", "rst", "html", "txt"] }] }); return result.canceled ? null : (await interchange()).convertImport(result.filePaths[0], store.dataDir); },
   vaultSnapshot: async (_, chaptersOnly) => (await documentWorkflows()).vaultSnapshot(store, chaptersOnly === true),
+  wholeVault: async () => (await documentWorkflows()).wholeVault(store),
   readNotes: async (_, relatives, expectedFolder) => (await documentWorkflows()).readNotes(store, relatives, expectedFolder),
   courseRecall: async (_, vault, notes) => {
     if (!vault || vault !== store.folder || !Array.isArray(notes) || notes.length > 1000 ||

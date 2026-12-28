@@ -1,0 +1,17 @@
+{
+  "Filter by name, folder, alias or #tag": "Filtrează după nume, dosar, alias sau #etichetă",
+  "Notes shown": "Note afișate",
+  "Every note": "Toate notele",
+  "Around the open note": "În jurul notei deschise",
+  "Links away": "Legături distanță",
+  "The graph could not be drawn. Refresh the vault index to try again.": "Graficul nu a putut fi desenat. Reîmprospătează indexul seifului pentru a încerca din nou.",
+  "Part of this folder could not be listed, so some notes may be missing here.": "O parte din acest dosar nu a putut fi citită, așa că unele note pot lipsi aici.",
+  "Notes whose text could not be read, shown without links: {{number}}": "Note al căror text nu a putut fi citit, afișate fără legături: {{number}}",
+  "Reading links…": "Se citesc legăturile…",
+  "No notes match this filter.": "Nicio notă nu se potrivește cu acest filtru.",
+  "Notes: {{shown}} of {{total}}": "Note: {{shown}} din {{total}}",
+  "Links: {{links}}": "Legături: {{links}}",
+  "Graph picture. Arrow keys move it, + and - zoom, 0 fits it. The notes are listed below.": "Imaginea graficului. Săgețile o mută, + și - schimbă zoomul, 0 o încadrează. Notele sunt în lista de mai jos.",
+  "Fit the graph": "Încadrează graficul",
+  "Show more notes ({{number}} left)": "Arată mai multe note (au rămas {{number}})"
+}

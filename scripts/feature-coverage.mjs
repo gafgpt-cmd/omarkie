@@ -76,6 +76,7 @@ export const ipc = {
   foldVerify: { command: "fold" },
   onFoldProgress: { command: "fold" },
   vaultSnapshot: { command: "document-tools" },
+  wholeVault: { command: "graph" },
   readNotes: { ui: "Sidebar > folder right-click > Fold a whole course", anchor: 't("Fold a whole course")' },
   courseRecall: { ui: "Sidebar > folder right-click > Fold a whole course", anchor: 't("Fold a whole course")' },
   bibliography: { command: "document-tools" },

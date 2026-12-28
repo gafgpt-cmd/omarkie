@@ -1,0 +1,17 @@
+{
+  "Filter by name, folder, alias or #tag": "Filtra por nombre, carpeta, alias o #etiqueta",
+  "Notes shown": "Notas mostradas",
+  "Every note": "Todas las notas",
+  "Around the open note": "En torno a la nota abierta",
+  "Links away": "Enlaces de distancia",
+  "The graph could not be drawn. Refresh the vault index to try again.": "No se pudo dibujar el grafo. Actualiza el índice de la bóveda para volver a intentarlo.",
+  "Part of this folder could not be listed, so some notes may be missing here.": "No se pudo leer parte de esta carpeta, así que pueden faltar notas aquí.",
+  "Notes whose text could not be read, shown without links: {{number}}": "Notas cuyo texto no se pudo leer, mostradas sin enlaces: {{number}}",
+  "Reading links…": "Leyendo enlaces…",
+  "No notes match this filter.": "Ninguna nota coincide con este filtro.",
+  "Notes: {{shown}} of {{total}}": "Notas: {{shown}} de {{total}}",
+  "Links: {{links}}": "Enlaces: {{links}}",
+  "Graph picture. Arrow keys move it, + and - zoom, 0 fits it. The notes are listed below.": "Imagen del grafo. Las flechas la mueven, + y - cambian el zoom, 0 la ajusta. Las notas están en la lista de abajo.",
+  "Fit the graph": "Ajustar el grafo",
+  "Show more notes ({{number}} left)": "Mostrar más notas (quedan {{number}})"
+}

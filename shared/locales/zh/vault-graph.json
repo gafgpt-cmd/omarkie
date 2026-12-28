@@ -1,0 +1,17 @@
+{
+  "Filter by name, folder, alias or #tag": "按名称、文件夹、别名或 #标签筛选",
+  "Notes shown": "显示的笔记",
+  "Every note": "全部笔记",
+  "Around the open note": "当前笔记周围",
+  "Links away": "链接距离",
+  "The graph could not be drawn. Refresh the vault index to try again.": "无法绘制图谱。请刷新知识库索引后重试。",
+  "Part of this folder could not be listed, so some notes may be missing here.": "此文件夹有一部分无法列出，这里可能缺少一些笔记。",
+  "Notes whose text could not be read, shown without links: {{number}}": "无法读取正文的笔记（显示时不带链接）：{{number}}",
+  "Reading links…": "正在读取链接…",
+  "No notes match this filter.": "没有笔记符合此筛选条件。",
+  "Notes: {{shown}} of {{total}}": "笔记：{{shown}} / {{total}}",
+  "Links: {{links}}": "链接：{{links}}",
+  "Graph picture. Arrow keys move it, + and - zoom, 0 fits it. The notes are listed below.": "图谱图像。方向键移动，+ 和 - 缩放，0 适应窗口。笔记列在下方。",
+  "Fit the graph": "适应图谱",
+  "Show more notes ({{number}} left)": "显示更多笔记（还剩 {{number}} 篇）"
+}

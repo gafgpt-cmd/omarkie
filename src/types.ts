@@ -115,6 +115,8 @@ export interface Command {
 }
 export interface VaultNote { token: string; relative: string; content: string; path?: string }
 export interface VaultSnapshot { notes: VaultNote[]; assets: { relative: string }[]; truncated: boolean; folder?: string; pinned?: boolean }
+/** Every note of the open folder. `unread` notes are listed without their text; `truncated` means some may not be listed. */
+export interface WholeVault { notes: VaultNote[]; truncated: boolean; unread: number }
 export interface BundlePayload { notes: VaultNote[]; assets: { source: string; relative: string }[]; index: string; log: string }
 export interface ConversionOptions { bibliography?: string; style?: "vancouver"; letterhead?: { name: string; detail: string } }
 export interface PayloadRequest {
@@ -179,6 +181,7 @@ export interface Host {
   onTutor?(callback: (event: TutorEvent) => void): () => void;
   learningSearch?(id: string, query: string): Promise<StudySearchMatch[]>;
   vaultSnapshot(chaptersOnly?: boolean): Promise<VaultSnapshot>;
+  wholeVault?(): Promise<WholeVault>;
   readNotes?(relatives: string[], expectedFolder?: string): Promise<{ relative: string; content: string }[]>;
   /** Saves the text of a `.base` file; refused with EXTERNAL_CHANGE when it no longer reads `base`. */
   saveBase?(relative: string, text: string, base: string): Promise<void>;
