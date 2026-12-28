@@ -303,7 +303,8 @@ try {
   await shots(app, page, t, "es");
   assert.deepEqual(errors, []);
 } finally { await closeElectron(app); }
-// Opened straight at Topic, the covered page holds no place of its own: closing keeps the reader's.
+// Opened straight at Topic, the covered page holds no place of its own: closing keeps the reader's, to the pixel. The
+// heading rests where the page's end left it, partway into a paragraph, so landing on that paragraph's top would show.
 ({ app, page, errors, t } = await launch("en"));
 try {
   await learning(page, t);
@@ -328,8 +329,39 @@ try {
       await stop(page, "1", "full");
     }
     await leave(lower ? ".fold-document" : ".fold-card");
-    await expect.poll(async () => Math.abs(await top() - place), `closing ${lower ? "after picking Full" : "at Topic"} keeps the place`).toBeLessThan(80);
+    await expect.poll(async () => Math.abs(await top() - place), `closing ${lower ? "after picking Full" : "at Topic"} keeps the place`).toBeLessThan(LANDING_SLACK);
   }
+  // A busy computer delivers what the fold's observers saw at Topic, every line hidden, only once Full shows those lines.
+  // Real records are held back until Full commits, and Escape follows in the same task, before a frame can mend the page.
+  await openFold(page, t);
+  await stop(page, "5", "topic");
+  await leave(".fold-card");
+  await heading.evaluate(node => node.scrollIntoView());
+  const before = await top();
+  await page.evaluate(() => {
+    const Native = window.IntersectionObserver, held = [];
+    window.__late = { held, delivered: 0, restore: () => { window.IntersectionObserver = Native; } };
+    window.IntersectionObserver = class extends Native {
+      constructor(callback, options) {
+        super((entries, observer) => { if (window.__late.delivered) callback(entries, observer); else held.push(() => callback(entries, observer)); }, options);
+      }
+    };
+  });
+  await rich(page).evaluate(node => node.focus({ preventScroll: true }));
+  await page.keyboard.press("Control+Shift+H");
+  await foldReady(page);
+  await expect.poll(() => page.evaluate(() => window.__late.held.length)).toBeGreaterThan(1);
+  await page.locator(".fold-card").first().focus();
+  await page.evaluate(() => new MutationObserver((_, watcher) => {
+    watcher.disconnect();
+    window.__late.delivered = window.__late.held.length;
+    for (const deliver of window.__late.held) deliver();
+    document.querySelector(".fold-document").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  }).observe(document.querySelector(".fold-view"), { attributeFilter: ["data-stop"] }));
+  await page.keyboard.press("1");
+  await expect(fold(page, t)).toBeHidden();
+  await page.evaluate(() => window.__late.restore());
+  await expect.poll(async () => Math.abs(await top() - before), "records from Topic that arrive at Full keep the place").toBeLessThan(LANDING_SLACK);
   assert.deepEqual(errors, []);
 } finally { await closeElectron(app); }
 console.log("PASS: Topic cards and map from one model, arrow and tree keys, view toggle remembered, card and node open Key anchored, Ctrl+wheel and Esc, EN/ES baselines.");

@@ -427,8 +427,8 @@ test("a line stays held while the page keeps laying out late, however long that 
 });
 
 test("units the observer reports far away lay out a frame later, nearest first; only leaving the wider band drops them", () => {
-  const view = engineOf(page()), { engine, observer, leaving } = view;
-  const unit = engine.units[20];
+  const view = engineOf(page(40)), { engine, scroller, observer, leaving } = view;
+  const unit = engine.units[30];
   observer.run([{ target: unit.root, isIntersecting: true, rootBounds: box(0, -300, 400, 900), boundingClientRect: box(0, 500, 400, 40) }]);
   assert.equal(has(unit.root, "fold-near"), false);
   flush();
@@ -438,6 +438,11 @@ test("units the observer reports far away lay out a frame later, nearest first; 
   assert.equal(has(unit.root, "fold-near"), true);
   leaving.run([{ target: unit.root, isIntersecting: true }, { target: document.body, isIntersecting: false }]);
   assert.equal(has(unit.root, "fold-near"), true);
+  // The record says it left, but the page has since brought it back within two screens: it keeps its layout.
+  scroller.scrollTop = 400;
+  leaving.run([{ target: unit.root, isIntersecting: false }]);
+  assert.equal(has(unit.root, "fold-near"), true);
+  scroller.scrollTop = 0;
   leaving.run([{ target: unit.root, isIntersecting: false }]);
   assert.equal(has(unit.root, "fold-near"), false);
 });

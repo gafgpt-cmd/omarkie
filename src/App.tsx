@@ -609,6 +609,7 @@ export default function App() {
     setLinkFold(null);
     setFoldStop(link.stop);
     foldStart.current = { line: link.line, focus: true };
+    foldOpened.current = null;
     setFoldReturn(null);
     if (!learningNow()) toggleReading();
     else if (focus) setFocus(false);
@@ -625,7 +626,9 @@ export default function App() {
     setFoldReturn(null);
     if (foldVisible) { closeFold(); return; }
     if (nextFoldDefault) { setFoldStop(nextFoldDefault); setNextFoldDefault(null); }
-    foldStart.current = { line: editorTopLine() };
+    const line = editorTopLine(), top = editor()?.topOfLine(line), scroller = document.querySelector<HTMLElement>(foldScroller);
+    foldStart.current = { line };
+    foldOpened.current = { id: active.id, line, offset: scroller && top != null ? Math.max(0, scroller.scrollTop - top) : 0 };
     borrowReading();
     openFold(active.id);
   }
@@ -634,6 +637,10 @@ export default function App() {
   // The fold's unmount records the leave; the page takes it in the commit that shows it again. A frame-delayed
   // hand-off could land after the next key reached another control and take focus back from it.
   const foldLeft = useRef<{ id: string; line: number; focused: boolean; reveal: typeof foldReveal.current } | null>(null);
+  // Fold hands back a source line, which lands at its block's top. While the fold's top line is still in the block the page
+  // was opened at, the reader has not moved: the page goes back to its exact scroll, not up to that block's top (up to a
+  // whole paragraph higher).
+  const foldOpened = useRef<{ id: string; line: number; offset: number } | null>(null);
   function leaveFold(id: string, line: number, focused: boolean) {
     const reveal = foldReveal.current?.id === id ? foldReveal.current : null;
     foldReveal.current = null;
@@ -643,6 +650,7 @@ export default function App() {
   function returnToFold() {
     if (!foldReturn || active?.id !== foldReturn.id || editor()?.composing()) return;
     foldStart.current = { line: foldReturn.line, y: foldReturn.y, focus: true, estudioCase: foldReturn.estudioCase, audio: foldReturn.audio };
+    foldOpened.current = null;
     setFoldReturn(null);
     openFold(foldReturn.id);
   }
@@ -813,7 +821,9 @@ export default function App() {
       return;
     }
     const top = handle?.topOfLine(reveal ? reveal.line : line), scroller = document.querySelector<HTMLElement>(foldScroller);
-    if (scroller && top !== null && top !== undefined) scroller.scrollTop = reveal ? top - (reveal.y - scroller.getBoundingClientRect().top) : top;
+    const opened = foldOpened.current;
+    const held = !reveal && opened?.id === id && top != null && handle?.topOfLine(opened.line) === top ? opened.offset : 0;
+    if (scroller && top !== null && top !== undefined) scroller.scrollTop = reveal ? top - (reveal.y - scroller.getBoundingClientRect().top) : top + held;
     if (reveal) {
       if (reveal.audio && scroller) {
         for (const audio of scroller.querySelectorAll<HTMLAudioElement>("audio[src]")) {
