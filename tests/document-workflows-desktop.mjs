@@ -11,6 +11,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { fileURLToPath } from "node:url";
 import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { diagramReading } from "./pdf-reading.mjs";
 const exec = promisify(execFile), root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = await mkdtemp(path.join(os.tmpdir(), "document-workflow-ui-")), vault = path.join(scratch, "vault"), profile = path.join(scratch, "profile"), output = path.join(scratch, "output");
 for (const folder of [vault, profile, output, path.join(vault, "images"), path.join(vault, "one"), path.join(vault, "two")]) await mkdir(folder, { recursive: true });
@@ -184,7 +185,7 @@ try {
   await swatch(24, 16, "#1e50c8").webp({ lossless: true }).toFile(path.join(path.dirname(first), "icon.webp"));
   await writeFile(path.join(path.dirname(first), "drawing.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="30"><rect width="50" height="30" fill="#1e8c3c"/></svg>');
   await text(); await editor.click(); await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.insertText("# Pictures\n\n![A turned photo](photo.jpg)\n\nAn inline ![icon](icon.webp) picture.\n\n![A drawing](drawing.svg)\n\n```mermaid\ngraph LR\n  Start --> Finish\n```\n");
+  await page.keyboard.insertText("# Pictures\n\n![A turned photo](photo.jpg)\n\nAn inline ![icon](icon.webp) picture.\n\n![A drawing](drawing.svg)\n\n```mermaid\nflowchart LR\n  Start -->|a day later| Finish\n```\n\n```mermaid\nstateDiagram-v2\n  direction LR\n  Open --> Shut: a day later\n```\n");
   await richMode(); await expect(rich.getByRole("heading", { name: "Pictures", exact: true })).toBeVisible();
   const latex = path.join(output, "pictures.tex");
   await application.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, latex);
@@ -194,14 +195,16 @@ try {
   assert.deepEqual([...tex.matchAll(/\\caption\{([^}]*)\}/g)].map(([, words]) => words), ["A turned photo", "A drawing"], "only the captions the writer wrote");
   const pictures = await Promise.all([...tex.matchAll(/\\includegraphics\[[^\]]*\]\{([^}]+)\}/g)].map(async ([, link]) => {
     const image = sharp(path.join(output, link)), { format, width, height, orientation } = await image.metadata(), { dominant } = await image.stats();
-    return { format, size: [width, height], orientation, main: ["r", "g", "b"].reduce((most, channel) => dominant[channel] > dominant[most] ? channel : most) };
+    return { file: path.join(output, link), format, size: [width, height], orientation, main: ["r", "g", "b"].reduce((most, channel) => dominant[channel] > dominant[most] ? channel : most) };
   }));
-  assert.deepEqual(pictures.slice(0, 3), [
+  assert.deepEqual(pictures.slice(0, 3).map(({ file, ...picture }) => picture), [
     { format: "jpeg", size: [40, 60], orientation: undefined, main: "r" },
     { format: "png", size: [24, 16], orientation: undefined, main: "b" },
     { format: "png", size: [100, 60], orientation: undefined, main: "g" },
   ]);
-  assert.equal(pictures.length, 4); assert.equal(pictures[3].format, "png"); assert.ok(pictures[3].size[0] > 100, "the diagram is a picture of its own");
+  assert.equal(pictures.length, 5);
+  // Mermaid styles the label of each of these two diagram types with a rule of its own.
+  for (const { file, format } of pictures.slice(3)) { assert.equal(format, "png"); assert.equal((await diagramReading(file)).through, 1, "the arrow does not show through its label"); }
   // A full graph shows one name at a time instead of all of them on top of each other.
   for (let at = 0; at < 25; at++) await writeFile(path.join(project, `filler-${at}.md`), `# Filler ${at}\n`);
   await page.keyboard.press("Escape"); await expect(page.locator(".dialog-backdrop")).toHaveCount(0);

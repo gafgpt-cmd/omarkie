@@ -46,6 +46,8 @@ export async function renderDiagrams(container: HTMLElement, onPaper = false) {
       handDrawnSeed: 1,
       ...(onPaper ? { theme: "neutral" as const, themeVariables: { fontFamily: getComputedStyle(document.documentElement).getPropertyValue("--document-font").trim() || "sans-serif" } } : diagramTheme()),
       flowchart: { htmlLabels: false },
+      // Mermaid draws the label on an arrow over a half-clear background, so the line shows through the words.
+      themeCSS: ".edgeLabel rect,.edgeLabel .label rect{opacity:1}",
     });
     for (const element of targets) {
       if (!element.isConnected) continue;

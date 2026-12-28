@@ -140,9 +140,10 @@ try {
   // Intent: a file exported for white paper while a dark theme is on draws its diagrams in colours that read well there.
   // 4.5 and 3 are the WCAG AA contrasts for text and for lines that carry meaning.
   async function diagramReadsEasily(route, picture) {
-    const { words, arrow } = await diagramReading(picture), found = JSON.stringify({ words, arrow });
+    const { words, arrow, through } = await diagramReading(picture), found = JSON.stringify({ words, arrow, through });
     assert.ok(words.every(contrast => contrast >= 4.5), `${route}: every word in the diagram stands out from what is behind it ${found}`);
     assert.ok(arrow >= 3, `${route}: the diagram's arrow stands out from the paper ${found}`);
+    assert.equal(through, 1, `${route}: the arrow does not show through its label ${found}`);
   }
   async function saveAs(name, start) {
     const target = path.join(out, name);
@@ -347,7 +348,7 @@ try {
     if (name === "practice.md" || name === ".obsidian/app.json") assert.equal(outside.get(name) ?? digest, digest, `vault file unchanged: ${name}`);
   }
   // A note with no glass offers the page alone, and says why.
-  await writeFile(path.join(vault, "plain.md"), "# Plain\n\nNo glass here, but a [link](https://example.com), a ==mark== and `code`.\n\n> [!WARNING]\n> A callout.\n\n```js\nconst label = \"next\"; // later, 2 TODO\nlet days = 7;\n```\n\n```mermaid\nflowchart LR\n  A[Read] -->|then| B[Recall]\n```\n");
+  await writeFile(path.join(vault, "plain.md"), "# Plain\n\nNo glass here, but a [link](https://example.com), a ==mark== and `code`.\n\n> [!WARNING]\n> A callout.\n\n```js\nconst label = \"next\"; // later, 2 TODO\nlet days = 7;\n```\n\n```mermaid\nflowchart LR\n  A[Read] -->|a day later| B[Recall]\n```\n");
   await openNext(path.join(vault, "plain.md"));
   await page.keyboard.press("Control+o");
   await expect(rich.getByRole("heading", { name: "Plain", exact: true })).toBeVisible();
