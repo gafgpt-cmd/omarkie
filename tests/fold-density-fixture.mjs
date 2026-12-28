@@ -7,7 +7,7 @@ const KINDS = ["oneLiner", "caso", "vs", "numeros", "flujo", "bloques", "nunca",
 const empty = () => ({ oneLiner: null, ...Object.fromEntries(KINDS.slice(1).map(kind => [kind, []])) });
 
 // Quotes belong to the smallest author unit or table cell containing their unchanged recorded words.
-export function recorded(id) {
+export function recorded(id, record = "estudio-reply.json") {
   const directory = new URL(`./fixtures/fold/${id}/`, import.meta.url);
   const markdown = readFileSync(new URL("input.md", directory), "utf8");
   const elements = [...estudioElements(extractUnits(markdown))].map(([elementId, element]) => ({ elementId, text: element.text }));
@@ -20,7 +20,7 @@ export function recorded(id) {
       })
       : ground(item)]))
       : value);
-  const reply = ground(JSON.parse(readFileSync(new URL("estudio-reply.json", directory), "utf8")));
+  const reply = ground(JSON.parse(readFileSync(new URL(record, directory), "utf8")));
   const ids = value => (JSON.stringify(value).match(/"elementId":"[^"]+"/g) ?? []).map(match => match.slice(13, -1));
   const items = [];
   const add = (kind, value, needle, wrap) => items.push({ kind, needle, value, ids: ids(value), place: reply => wrap(reply) });
@@ -33,7 +33,7 @@ export function recorded(id) {
   for (const bloque of reply.bloques) for (const bullet of bloque.bullets) add("bloques", bullet, bullet.text, out => out.bloques.push({ kind: bloque.kind, bullets: [bullet] }));
   // This is an established negative golden, not a valid Numbers claim or a waiver of the checker.
   const refusals = [];
-  if (id === "04-beta-blockers") {
+  if (id === "04-beta-blockers" && record === "estudio-reply-v1.json") {
     const item = items.find(item => item.kind === "numeros" && item.needle === "Taper after abrupt withdrawal");
     assert.ok(item, "the recorded unsupported after label remains unchanged");
     item.refused = 0;

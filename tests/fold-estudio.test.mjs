@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from "node:fs";
 import test from "node:test";
 import { FoldBridge } from "../electron/fold-bridge.mjs";
 import { createFoldRunner } from "../electron/fold-runner.mjs";
-import { chunkUnits } from "../shared/fold-cache.mjs";
+import { slotChunks } from "../shared/fold-cache.mjs";
 import { NUMBER_GAP, countWords, extractPayload } from "../shared/fold-check.mjs";
 import { checkEstudioChunk, estudioElements, estudioOutOfFold, filterEstudio, mergeEstudio } from "../shared/fold-estudio.mjs";
 import { ESTUDIO_BLOCKS, ESTUDIO_LIMITS, estudioProblems, evidenceFits } from "../shared/fold-format.mjs";
@@ -18,7 +18,7 @@ const fixtureFile = (id, name) => new URL(`./fixtures/fold/${id}/${name}`, impor
 function chunked(markdown) {
   const units = extractUnits(markdown);
   const unitOf = new Map(units.map(unit => [unit.elementId, unit]));
-  const chunks = chunkUnits(units).map(chunk => chunk.unitIds.map(id => unitOf.get(id)).filter(unit => !isHiddenUnit(unit)));
+  const chunks = slotChunks(units, "estudio").map(chunk => chunk.unitIds.map(id => unitOf.get(id)).filter(unit => !isHiddenUnit(unit)));
   return { units, chunks };
 }
 
@@ -57,10 +57,10 @@ function splitByChunk(reply, chunks) {
   return replies;
 }
 
-async function goldenSheet(id, expectedRetries = []) {
+async function goldenSheet(id, expectedRetries = [], record = "estudio-reply.json") {
   const markdown = readFileSync(fixtureFile(id, "input.md"), "utf8");
   const { units, chunks } = chunked(markdown);
-  const replies = splitByChunk(ground(JSON.parse(readFileSync(fixtureFile(id, "estudio-reply.json"), "utf8")), units), chunks);
+  const replies = splitByChunk(ground(JSON.parse(readFileSync(fixtureFile(id, record), "utf8")), units), chunks);
   const results = [], retried = [];
   for (const [index, reply] of replies.entries()) {
     if (JSON.stringify(reply) === JSON.stringify(empty())) continue;
@@ -136,7 +136,8 @@ function assertQualityBar(id, sheet, units, dropped = []) {
     }
   }
   // Star recall ≥ 0.8: a high-yield fact sits in a starred item sharing at least half its words.
-  const starred = [sheet.oneLiner, ...sheet.caso, ...sheet.numeros, ...sheet.nunca, ...sheet.bloques.flatMap(bloque => bloque.bullets),
+  // The starred rows of Numbers are one table, read together like a vs table.
+  const starred = [sheet.oneLiner, ...sheet.caso, sheet.numeros.filter(row => row.stars > 0), ...sheet.nunca, ...sheet.bloques.flatMap(bloque => bloque.bullets),
     ...sheet.vs.filter(table => table.rows.some(row => row.stars > 0))].filter(item => item && (item.stars ?? 1) > 0);
   const recalled = mustKeep.highYield.filter(fact => {
     const want = words(fact.fact);
@@ -151,7 +152,10 @@ function assertQualityBar(id, sheet, units, dropped = []) {
   const { structure } = mustKeep;
   const produced = block => sheet[block].length + dropped.filter(entry => entry.block === block).length;
   if (structure.expectTable) assert.ok(produced("vs") >= 1, `${id}: a vs table`);
-  if (structure.expectNumbersTable) assert.ok(produced("numeros") >= 3, `${id}: a numbers table`);
+  // A number stands in the table that compares it, or else in Numbers: a sheet with three such rows lays its numbers out as a table.
+  const hasNumber = text => /\d/.test(text);
+  const numberRows = produced("numeros") + sheet.vs.flatMap(table => table.rows).filter(row => hasNumber([row.label, ...row.cells.map(cell => cell.text)].join(" "))).length;
+  if (structure.expectNumbersTable) assert.ok(numberRows >= 3, `${id}: numbers in a table`);
   if (structure.expectFlow) assert.ok(produced("flujo") >= 1, `${id}: a flow`);
   if (structure.expectNever) assert.ok(produced("nunca") >= 1, `${id}: a never-do block`);
   if (structure.expectMnemonic) assert.ok(produced("mnemonics") >= 1, `${id}: a mnemonic`);
@@ -165,7 +169,7 @@ function assertQualityBar(id, sheet, units, dropped = []) {
   for (const forbidden of mustKeep.forbidden ?? []) assert.ok(!JSON.stringify(sheet).toLowerCase().includes(forbidden.toLowerCase()), `${id}: forbidden ${forbidden}`);
 }
 
-for (const id of GOLDEN.filter(id => id !== "04-beta-blockers")) {
+for (const id of GOLDEN) {
   test(`golden ${id}: the recorded Estudio sheet meets the §5.3 quality bar`, async () => {
     assert.ok(existsSync(fixtureFile(id, "estudio-reply.json")), `${id}: estudio-reply.json`);
     const { units, sheet } = await goldenSheet(id);
@@ -175,11 +179,11 @@ for (const id of GOLDEN.filter(id => id !== "04-beta-blockers")) {
 
 test("recorded 04-beta-blockers: unsupported after label retries then safely drops without an answer; every other fact survives", async () => {
   const id = "04-beta-blockers";
-  const recorded = JSON.parse(readFileSync(fixtureFile(id, "estudio-reply.json"), "utf8"));
+  const recorded = JSON.parse(readFileSync(fixtureFile(id, "estudio-reply-v1.json"), "utf8"));
   const item = recorded.numeros.find(item => item.label === "Taper after abrupt withdrawal");
   assert.ok(item, "the recorded producer defect remains unchanged");
   const text = [item.label, item.value, item.unit, item.consequence].join("; ");
-  const { units, sheet } = await goldenSheet(id, [{ block: "numeros", text, lost: ["after"] }]);
+  const { units, sheet } = await goldenSheet(id, [{ block: "numeros", text, lost: ["after"] }], "estudio-reply-v1.json");
   const quote = item.evidence[0].quote, span = spanOf(quote, units);
   const dropped = [{ block: "numeros", evidence: [{ elementId: span.elementId, quote, sentence: 3, start: span.start, end: span.end }] }];
   assert.deepEqual(sheet.checks, { lines: 23, gapped: 0, long: 0, dropped });
@@ -275,6 +279,29 @@ test("Estudio vs tables: a row label or header copies its source cells; a row's 
   assert.ok(invented.estudio.vs[0].rows[0].label.includes(NUMBER_GAP), "a number its source row lacks is a gap");
 });
 
+// "Look-alikes share one table" (docs/fold-eval.md): a table of two times showed "At —?" over the values of 48 hours.
+test("Estudio vs tables: a heading's number stands when the passage its own column quotes gives it, else it is a gap", async () => {
+  const units = extractUnits("Creatinine 1.4 mg/dL and sodium 134 mEq/L on admission.\n\nAt 48 hours the patient improves. Creatinine falls to 1.2 mg/dL. Sodium 137 mEq/L.\n");
+  const [before, after] = units.map(unit => unit.elementId);
+  const cell = (elementId, quote) => ({ text: quote, evidence: [{ elementId, quote }] });
+  const table = (title, columns) => ({ title, columns, rows: [
+    { label: "Creatinine", stars: 1, cells: [cell(before, "1.4 mg/dL"), cell(after, "1.2 mg/dL")] },
+    { label: "Sodium", stars: 0, cells: [cell(before, "134 mEq/L"), cell(after, "137 mEq/L")] }] });
+  const shown = async vs => (await checkEstudioChunk(async () => ({ ...empty(), vs: [vs] }), { units })).estudio.vs[0];
+  const kept = await shown(table("Admission and 48 hours", ["Admission", "At 48 hours"]));
+  assert.deepEqual([kept.title, ...kept.columns], ["Admission and 48 hours", "Admission", "At 48 hours"]);
+  const wrong = await shown(table("Admission and 72 hours", ["At 48 hours", "At 72 hours"]));
+  for (const heading of [wrong.title, ...wrong.columns]) assert.ok(heading.includes(NUMBER_GAP), heading);
+});
+
+test("Estudio check: a value that already gives its unit shows the unit once, and a bare last number keeps it", async () => {
+  const units = extractUnits("Stop cooling at 38 °C. Give 1 mg/kg every 6 hours. Lower the dose from 10 mg to 5 mg.\n");
+  const row = (value, unit, quote) => ({ label: "Row", value, unit, consequence: "", decisive: false, stars: 0, evidence: [{ elementId: units[0].elementId, quote }] });
+  const numeros = [row("38 °C", "°C", "Stop cooling at 38 °C"), row("1 mg/kg every 6 hours", "mg/kg", "1 mg/kg every 6 hours"), row("10 mg to 5", "mg", "10 mg to 5 mg")];
+  const { estudio } = await checkEstudioChunk(async () => ({ ...empty(), numeros }), { units });
+  assert.deepEqual(estudio.numeros.map(item => `${item.value}|${item.unit}`).sort(), ["1 mg/kg every 6 hours|", "10 mg to 5|mg", "38|°C"]);
+});
+
 test("Estudio merge: duplicates fold together, order never matters, caps keep the starred, the one-liner is the most starred", () => {
   const anchored = entry => ({ ...entry, sentence: 0, start: noteElements.get(entry.elementId).text.indexOf(entry.quote), end: noteElements.get(entry.elementId).text.indexOf(entry.quote) + entry.quote.length });
   const card = (q, quote) => ({ q, a: quote, evidence: [anchored(at(quote))] });
@@ -299,6 +326,69 @@ test("Estudio merge: duplicates fold together, order never matters, caps keep th
   assert.deepEqual([kept.oneLiner, kept.cards.map(item => item.q)], [null, ["¿Límite?"]]);
   assert.deepEqual(estudioOutOfFold(merged, [{ elementId: at(LIMIT).elementId, quote: "No corregir más de 8 mmol/L en 24 horas" }]), []);
   assert.equal(estudioOutOfFold(kept, [{ elementId: at("15 mg").elementId, quote: "15 mg" }]).length, 1);
+});
+
+// Intent: the blind readers of the ward note could not see a trend, because admission and 48-hour values stood ten rows apart.
+test("Estudio merge: values of one measurement from different sections stand on neighbouring rows, first seen first", async () => {
+  const { units, chunks } = chunked(readFileSync(fixtureFile("02-nota-evolucion-clinica", "input.md"), "utf8"));
+  const number = (label, value, unit, ...quotes) => ({ label, value, unit, consequence: "", decisive: false, stars: 1, evidence: quotes.map(quote => ({ quote })) });
+  const record = { ...empty(), numeros: [
+    number("Creatinina actual", "1,4", "mg/dL", "Creatinina 1,4 mg/dL"), number("Sodio", "134", "mEq/L", "Sodio 134 mEq/L"), number("Potasio", "4,6", "mEq/L", "potasio 4,6 mEq/L"),
+    number("Creatinina a las 48 horas", "1,2", "mg/dL", "Creatinina desciende a 1,2 mg/dL", "A las 48 horas"), number("Sodio a las 48 horas", "137", "mEq/L", "Sodio 137 mEq/L", "A las 48 horas"),
+  ] };
+  const parts = await Promise.all(splitByChunk(ground(record, units), chunks).map(async (part, index) => (await checkEstudioChunk(async () => part, { units: chunks[index] })).estudio));
+  assert.deepEqual(mergeEstudio(parts, { elements: estudioElements(units) }).numeros.map(({ label, value }) => `${label} ${value}`),
+    ["Creatinina actual 1,4", "Creatinina a las 48 horas 1,2", "Sodio 134", "Sodio a las 48 horas 137", "Potasio 4,6"]);
+});
+
+// Intent: a study sheet states only what the note says, so a value the note gives no effect for leaves the effect empty.
+test("Estudio contract: a number whose effect the note does not give stands with an empty effect", async () => {
+  const dose = { label: "Tolvaptán", value: "15", unit: "mg", consequence: "", decisive: false, stars: 0, evidence: [at("15 mg"), at("Tolvaptán")] };
+  assert.deepEqual(estudioReplyProblems(reply({ numeros: [dose] }), noteUnits), []);
+  const { estudio } = await run(reply({ numeros: [dose] }));
+  assert.deepEqual(estudio.numeros.map(({ label, value, unit, consequence }) => [label, value, unit, consequence]), [["Tolvaptán", "15", "mg", ""]]);
+  assert.deepEqual(estudio.checks.dropped, []);
+});
+
+test("Estudio check: an aside after a number keeps the number, and an aside the note does not say becomes a gap", async () => {
+  const { chunks: [units] } = chunked(readFileSync(fixtureFile("05-algoritmo-pcr-rcp", "input.md"), "utf8"));
+  const quote = "ventilar de forma asíncrona a 10 respiraciones por minuto (una cada 6 segundos)";
+  const rate = value => ground({ ...empty(), numeros: [{ label: "Ventilación asíncrona", value, unit: "respiraciones por minuto", consequence: "", decisive: false, stars: 1, evidence: [{ quote }] }] }, units);
+  const shown = async value => (await checkEstudioChunk(async () => rate(value), { units })).estudio.numeros.map(item => item.value);
+  assert.deepEqual(await shown("10 (una cada 6 segundos)"), ["10 (una cada 6 segundos)"]);
+  assert.deepEqual(await shown("10 (una cada 7 segundos)"), [NUMBER_GAP]);
+  assert.deepEqual(await shown("12 (una cada 6 segundos)"), [NUMBER_GAP]);
+});
+
+// Intent: a sheet's source gaps name only what is missing. The recorded resuscitation sheet listed a row it showed.
+test("Estudio retry: a passed row sent back beside the fixed one is no source gap", async () => {
+  const { chunks: [units] } = chunked(readFileSync(fixtureFile("05-algoritmo-pcr-rcp", "input.md"), "utf8"));
+  const row = (label, left, right) => ({ label, stars: 1, cells: [left, right].map(([text, quote]) => ({ text, evidence: [{ quote }] })) });
+  const passed = row("Adrenalina", ["1 mg IV/IO", "administrar adrenalina 1 mg IV/IO (repetir"], ["—", "asistolia"]);
+  const pulse = right => row("Pulso", ["—", "amiodarona"], [right, "comprobar pulso únicamente si aparece un ritmo eléctrico organizado compatible con perfusión"]);
+  const table = (...rows) => ground({ ...empty(), vs: [{ title: "Ramas", columns: ["Desfibrilable", "No desfibrilable"], rows }] }, units);
+  const { estudio, retried } = await checkEstudioChunk(async retry => (retry
+    ? table(passed, pulse("Comprobar únicamente si aparece un ritmo organizado"))
+    : table(passed, pulse("Comprobar con ritmo organizado"))), { units });
+  assert.equal(retried, 1);
+  assert.deepEqual(estudio.vs.flatMap(({ rows }) => rows.map(({ label, cells }) => [label, cells[1].text])),
+    [["Adrenalina", "—"], ["Pulso", "Comprobar únicamente si aparece un ritmo organizado"]]);
+  assert.deepEqual(estudio.checks.dropped, []);
+});
+
+// Intent (one fact, one home; look-alikes read side by side): a recorded metformin sheet showed its 45-59 band under <30.
+test("Estudio retry: a dose band the retry fixed stands between its neighbours, not at the table's end", async () => {
+  const { chunks: [units] } = chunked(readFileSync(fixtureFile("07-metformina-erc", "input.md"), "utf8"));
+  const band = (label, text, quote) => ({ label, stars: 2, cells: [{ text, evidence: [{ quote }] }] });
+  const full = band("eGFR ≥60 mL/min/1,73 m²", "Puede utilizarse a dosis plena", "Con un eGFR ≥60 mL/min/1,73 m² puede utilizarse a dosis plena");
+  const usual = text => band("eGFR 45-59 mL/min/1,73 m²", text, "Cuando el eGFR se sitúa entre 45 y 59 mL/min/1,73 m², suele mantenerse la dosis habitual");
+  const half = band("eGFR 30-44 mL/min/1,73 m²", "Se recomienda reducir la dosis al 50 %", "Con filtrados entre 30 y 44 mL/min/1,73 m², se recomienda reducir la dosis al 50 %");
+  const table = (...rows) => ground({ ...empty(), vs: [{ title: "Metformina según eGFR", columns: ["Dosis"], rows }] }, units);
+  const { estudio, retried } = await checkEstudioChunk(async retry => (retry
+    ? table(full, usual("Cuando está en este rango, dosis habitual"))
+    : table(full, usual("Dosis habitual"), half)), { units });
+  assert.equal(retried, 1);
+  assert.deepEqual(estudio.vs[0].rows.map(row => row.label), [full.label, "eGFR 45-59 mL/min/1,73 m²", half.label]);
 });
 
 test("Estudio over the agent route: the job shows the Estudio task and cells; a reply outside its contract goes back", async () => {
@@ -341,5 +431,72 @@ test("Estudio merge: numbers that differ never fold together, and a folded dupli
     const merged = (await checkEstudioChunk(async retry => (retry ? null : same), { units })).estudio;
     assert.equal(merged.numeros.length, 1, label);
     assert.deepEqual(merged.checks.dropped.map(entry => [entry.block, entry.evidence.map(item => item.elementId)]), [["numeros", [paragraph.elementId]]], label);
+  }
+});
+
+// Intent: a study sheet never files one disease's facts under another, and never loses a fact without saying so.
+// Both rules come from sheets whose blind rating found facts misplaced or gone.
+const unmerged = parts => ({ ...reply(parts), checks: { dropped: [] } });
+const spots = new Map();
+// Each quote has a place of its own in the note: the merge reads two quotes of one place as one.
+const from = quote => {
+  if (!spots.has(quote)) spots.set(quote, 100 * spots.size);
+  return [{ elementId: "u1", start: spots.get(quote), end: spots.get(quote) + quote.length, quote }];
+};
+
+test("Estudio merge: every table row stays under the title and columns it was written with (every list of up to 3 near-alike tables)", () => {
+  const kinds = ["Nephritic prototypes", "Nephrotic prototypes", "Nephritic prototypes, adults", "NEPHRITIC PROTOTYPES"]
+    .flatMap(title => [["Cause"], ["Causes"]].map(columns => ({ title, columns })));
+  const lists = kinds.flatMap(a => [[a], ...kinds.flatMap(b => [[a, b], ...kinds.map(c => [a, b, c])])]);
+  assert.equal(lists.length, 8 + 8 ** 2 + 8 ** 3);
+  for (const list of lists) {
+    const written = list.map(({ title, columns }, table) => ({ title, columns, rows: [1, 2].map(row => ({ label: `Row ${table}.${row}`, stars: 1,
+      cells: [{ text: `cell ${table}.${row}`, evidence: from(`cell ${table}.${row}`) }] })) }));
+    const { vs } = mergeEstudio(written.map(table => unmerged({ vs: [table] })));
+    for (const table of written) for (const row of table.rows) {
+      const homes = vs.filter(item => item.rows.some(held => held.label === row.label));
+      assert.deepEqual(homes.map(item => [item.title.toLowerCase(), item.columns]), [[table.title.toLowerCase(), table.columns]],
+        `${row.label} of ${JSON.stringify(list)}`);
+    }
+  }
+});
+
+test("Estudio merge: a bullet with the one-liner's very words is shown once, and a fuller bullet stays", () => {
+  const point = "Correct sodium slowly";
+  const bullet = text => ({ text, stars: 1, evidence: from(text) });
+  const sheet = unmerged({ oneLiner: { text: point, stars: 2, evidence: from(point) },
+    bloques: [{ kind: "diagnosis", bullets: [bullet(point)] }, { kind: "treatment", bullets: [bullet(point), bullet(`${point} over 48 hours`)] }] });
+  const merged = mergeEstudio([sheet]);
+  assert.deepEqual(merged.bloques.map(({ kind, bullets }) => [kind, bullets.map(item => item.text)]), [["treatment", [`${point} over 48 hours`]]]);
+  assert.deepEqual(merged.checks.dropped, []);
+});
+test("Estudio merge: an item a cap leaves out is listed in checks.dropped (every block, up to two items over its cap)", () => {
+  const L = ESTUDIO_LIMITS;
+  const row = name => ({ label: name, stars: 0, cells: [{ text: name, evidence: from(name) }] });
+  const node = (id, name) => ({ id, text: name, evidence: from(name) });
+  const blocks = {
+    caso: [L.caso, names => ({ caso: names.map(name => ({ entity: name, text: name, stars: 0, evidence: from(name) })) })],
+    vs: [L.vs, names => ({ vs: names.map(name => ({ title: name, columns: ["Cause"], rows: [row(`${name} one`), row(`${name} two`)] })) })],
+    vsRows: [L.vsRows, names => ({ vs: [{ title: "Rhythms", columns: ["Cause"], rows: names.map(row) }] })],
+    numeros: [L.numeros, names => ({ numeros: names.map(name => ({ label: name, value: "5", unit: "mg", consequence: name, decisive: false, stars: 0, evidence: from(name) })) })],
+    flujo: [L.flujo, names => ({ flujo: names.map(name => ({ title: name, nodes: [node("a", `${name} first`), node("b", `${name} then`)], edges: [{ from: "a", to: "b" }] })) })],
+    bullets: [L.bullets, names => ({ bloques: [{ kind: "causes", bullets: names.map(name => ({ text: name, stars: 0, evidence: from(name) })) }] })],
+    nunca: [L.nunca, names => ({ nunca: names.map(name => ({ text: name, why: "", stars: 0, evidence: from(name) })) })],
+    buzzwords: [L.buzzwords, names => ({ buzzwords: names.map(name => ({ term: name, concept: name, evidence: from(name) })) })],
+    mnemonics: [L.mnemonics, names => ({ mnemonics: names.map(name => ({ label: name, word: name, items: [{ letter: "A", text: name, evidence: from(name) }] })) })],
+    cards: [L.cards, names => ({ cards: names.map(name => ({ q: name, a: name, evidence: from(name) })) })],
+    gaps: [L.gaps, names => ({ gaps: names.map(name => ({ text: name, evidence: from(name) })) })],
+  };
+  const quotes = value => [...JSON.stringify(value).matchAll(/"quote":"([^"]+)"/g)].map(match => match[1]).sort();
+  const drugs = ["furosemide", "digoxin", "warfarin", "captopril", "morphine", "ketamine", "propofol", "atropine", "lithium", "heparin", "insulin",
+    "naloxone", "amiodarone", "labetalol", "midazolam", "vancomycin", "salbutamol", "phenytoin", "omeprazole", "cefazolin", "dantrolene", "esmolol", "glucagon", "metformin"];
+  for (const [block, [limit, build]] of Object.entries(blocks)) {
+    assert.ok(limit + 2 <= drugs.length, `${block}: enough names`);
+    for (let count = 2; count <= limit + 2; count += 1) {
+      const parts = build(drugs.slice(0, count));
+      const { checks, ...kept } = mergeEstudio([unmerged(parts)]);
+      assert.deepEqual([...quotes(kept), ...quotes(checks.dropped)].sort(), quotes(parts), `${block}: ${count} items`);
+      assert.equal(checks.dropped.length, Math.max(0, count - limit), `${block}: ${count} items, ${limit} shown`);
+    }
   }
 });

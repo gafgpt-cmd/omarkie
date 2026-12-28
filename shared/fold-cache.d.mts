@@ -1,6 +1,7 @@
 import type { EstudioSheet, Fold, FoldMeta, FoldUnit, Slot, WrittenSection, WrittenUnit } from "./fold-format.mjs";
 
 export declare const CHUNK_LIMIT: 12;
+export declare const ESTUDIO_NOTE_LIMIT: number;
 export declare const CHUNK_KEY_VERSION: 1;
 
 /** Fields of a chunk key besides unit hashes and pins. */
@@ -42,6 +43,7 @@ export interface PinRef {
 }
 
 export declare function chunkUnits(units: readonly ChunkUnit[], limit?: number): Chunk[];
+export declare function slotChunks(units: readonly ChunkUnit[], slot: string, limit?: number): Chunk[];
 export declare function chunkPins(chunk: Chunk, pins?: readonly PinRef[]): ChunkPin[];
 export declare function chunkKey(settings: ChunkSettings, hashes: readonly string[], pins?: readonly ChunkPin[]): string;
 export declare function planChunks(units: readonly ChunkUnit[], settings: ChunkSettings, pins?: readonly PinRef[], limit?: number): PlannedChunk[];

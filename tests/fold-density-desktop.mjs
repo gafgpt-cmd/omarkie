@@ -16,8 +16,8 @@ const SUITE = "fold-density";
 const WIDTH = 1440, HEIGHT = 900;
 // The spec's two numbers; nothing below is read from the app.
 const SCREENS_PER_CHUNK = 1, PROSE_LINES = 2;
-// fold-design §4: a chunk is at most 12 units, and a section is never split below that.
-const CHUNK_UNITS = 12;
+// fold-design §4.3: Estudio takes a note of up to 24 units in one chunk, and no recorded note is longer.
+const CHUNK_UNITS = 24;
 const fixtureFile = (id, name) => new URL(`./fixtures/fold/${id}/${name}`, import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("./fixtures/fold/manifest.json", import.meta.url), "utf8"));
 const fixtures = manifest.fixtures.filter(fixture => existsSync(fixtureFile(fixture.id, "estudio-reply.json")));
@@ -165,10 +165,13 @@ const problems = [];
 const gate = (holds, message) => { if (!holds) { problems.push(message); console.log(`${SUITE}: FAIL ${message}`); } };
 
 try {
-  for (const language of ["en", "es"]) {
-    const group = fixtures.filter(fixture => fixture.lang === language).map(fixture => ({ ...fixture, file: `${fixture.id}.md`, ...recorded(fixture.id) }));
-    // The battery covers both languages of the recorded sheets.
-    assert.equal(group.length, 4, `${language}: four recorded fixtures`);
+  // The battery covers both languages of the recorded sheets.
+  const groups = ["en", "es"].map(language => [language, fixtures.filter(fixture => fixture.lang === language).map(fixture => ({ ...fixture, file: `${fixture.id}.md`, ...recorded(fixture.id) }))]);
+  for (const [language, group] of groups) assert.equal(group.length, 4, `${language}: four recorded fixtures`);
+  // The reply whose taper line the checker refuses gets its own app: beside the newer sheet of the same note, the app would reuse that sheet.
+  const refused = fixtures.find(fixture => fixture.id === "04-beta-blockers");
+  groups.push(["en", [{ ...refused, id: `${refused.id}-refused`, file: `${refused.id}.md`, ...recorded(refused.id, "estudio-reply-v1.json") }]]);
+  for (const [language, group] of groups) {
     const { app, page, t, errors } = await launch(language, Object.fromEntries(group.map(fixture => [fixture.file, fixture.markdown])));
     try {
       await learning(page, t);
@@ -198,7 +201,6 @@ try {
         const chunks = current.chunks.length;
         // Every recorded item reaches exactly one source chunk's first response; retries cannot inflate chunk budgets.
         for (const item of current.items) assert.equal(item.chunks.length, 1, `${fixture.id}: "${item.needle}" was served to ${item.chunks.length} chunk calls`);
-        // Spec §4: a chunk holds at most 12 units.
         for (const [index, chunk] of current.chunks.entries()) assert.ok(chunk.units <= CHUNK_UNITS, `${fixture.id}: chunk ${index + 1} holds ${chunk.units} units`);
         assert.deepEqual(current.retries.flatMap(({ retry }) => retry), fixture.refusals.map(({ block, text, lost }) => ({ block, text, lost })),
           `${fixture.id}: only the established unsupported facts are retried`);

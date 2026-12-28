@@ -426,7 +426,7 @@ test("Estudio retains the recorded Q → A and source actions in the original fu
   const { DocumentStore } = await import("../electron/store.mjs");
   const directory = new URL("./fixtures/fold/01-adhf-ward-guide/", import.meta.url);
   const content = await readFile(new URL("input.md", directory), "utf8"), units = extractUnits(content);
-  const recorded = JSON.parse(await readFile(new URL("estudio-reply.json", directory), "utf8"));
+  const recorded = JSON.parse(await readFile(new URL("estudio-reply-v1.json", directory), "utf8"));
   const card = recorded.cards.find(card => card.q === "Low blood pressure with congestion: give fluids?");
   assert.ok(card);
   const evidence = card.evidence.map(({ quote }) => {

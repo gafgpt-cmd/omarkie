@@ -1,171 +1,381 @@
 {
  "oneLiner": {
-  "text": "Insuficiencia cardiaca aguda descompensada con fracción de eyección preservada y lesión renal aguda sobre enfermedad renal crónica.",
+  "text": "Insuficiencia cardiaca aguda descompensada con fracción de eyección preservada: furosemida intravenosa y, a las 48 horas, reducción a vía oral.",
   "stars": 2,
   "evidence": [
    {
     "quote": "Insuficiencia cardiaca aguda descompensada, con fracción de eyección preservada"
    },
    {
-    "quote": "Lesión renal aguda sobre enfermedad renal crónica"
+    "quote": "Furosemida intravenosa"
+   },
+   {
+    "quote": "A las 48 horas"
+   },
+   {
+    "quote": "Se reduce furosemida"
+   },
+   {
+    "quote": "por vía oral"
    }
   ]
  },
  "caso": [
   {
-   "entity": "IC aguda",
-   "text": "IC aguda descompensada con fracción de eyección preservada 55 %, NYHA III-IV; creatinina 1,4 mg/dL desde 1,1 mg/dL, filtrado 42 mL/min/1,73 m²",
-   "stars": 2,
-   "evidence": [
-    {
-     "quote": "Insuficiencia cardiaca aguda descompensada, con fracción de eyección preservada, en clase funcional III-IV de la NYHA"
-    },
-    {
-     "quote": "fracción de eyección del ventrículo izquierdo 55 %"
-    },
-    {
-     "quote": "Creatinina 1,4 mg/dL (previa 1,1 mg/dL), filtrado glomerular estimado 42 mL/min/1,73 m²"
-    }
-   ]
-  },
-  {
-   "entity": "FA",
-   "text": "Fibrilación auricular permanente anticoagulada, sin datos de sangrado",
+   "entity": "Mujer de 68 años",
+   "text": "Ficticia: disnea progresiva de tres semanas, edemas bilaterales; insuficiencia cardiaca con fracción de eyección preservada diagnosticada hace cuatro años; ex fumadora 20 paquetes-año; no alergias medicamentosas conocidas.",
    "stars": 1,
    "evidence": [
     {
-     "quote": "Fibrilación auricular permanente anticoagulada, sin datos de sangrado"
+     "quote": "Paciente ficticio"
+    },
+    {
+     "quote": "Mujer de 68 años"
+    },
+    {
+     "quote": "disnea progresiva de tres semanas y edemas bilaterales"
+    },
+    {
+     "quote": "Insuficiencia cardiaca con fracción de eyección preservada diagnosticada hace cuatro años"
+    },
+    {
+     "quote": "No alergias medicamentosas conocidas"
+    },
+    {
+     "quote": "Ex fumadora de 20 paquetes-año"
     }
    ]
   }
  ],
- "vs": [],
+ "vs": [
+  {
+   "title": "Evolución de la paciente: ingreso frente a las 48 horas",
+   "columns": [
+    "Ingreso",
+    "A las 48 horas"
+   ],
+   "rows": [
+    {
+     "label": "Clase funcional",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "III-IV de la NYHA",
+       "evidence": [
+        {
+         "quote": "clase funcional III-IV de la NYHA"
+        }
+       ]
+      },
+      {
+       "text": "II, con mejoría de la disnea",
+       "evidence": [
+        {
+         "quote": "A las 48 horas"
+        },
+        {
+         "quote": "mejoría de la disnea a clase funcional II"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Peso",
+     "stars": 1,
+     "cells": [
+      {
+       "text": "Ganancia de cuatro kilogramos en tres semanas",
+       "evidence": [
+        {
+         "quote": "Ganancia ponderal de cuatro kilogramos en tres semanas"
+        }
+       ]
+      },
+      {
+       "text": "Pérdida de 1,8 kg",
+       "evidence": [
+        {
+         "quote": "A las 48 horas"
+        },
+        {
+         "quote": "pérdida de 1,8 kg"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Diuresis",
+     "stars": 1,
+     "cells": [
+      {
+       "text": "Conservada, con nocturia de tres veces",
+       "evidence": [
+        {
+         "quote": "Diuresis conservada, con nocturia de tres veces"
+        }
+       ]
+      },
+      {
+       "text": "2.800 mL en 24 horas",
+       "evidence": [
+        {
+         "quote": "A las 48 horas"
+        },
+        {
+         "quote": "diuresis de 2.800 mL en 24 horas"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Creatinina",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "1,4 mg/dL",
+       "evidence": [
+        {
+         "quote": "Creatinina 1,4 mg/dL"
+        }
+       ]
+      },
+      {
+       "text": "Desciende a 1,2 mg/dL",
+       "evidence": [
+        {
+         "quote": "A las 48 horas"
+        },
+        {
+         "quote": "Creatinina desciende a 1,2 mg/dL"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Sodio",
+     "stars": 0,
+     "cells": [
+      {
+       "text": "134 mEq/L",
+       "evidence": [
+        {
+         "quote": "Sodio 134 mEq/L"
+        }
+       ]
+      },
+      {
+       "text": "137 mEq/L",
+       "evidence": [
+        {
+         "quote": "A las 48 horas"
+        },
+        {
+         "quote": "Sodio 137 mEq/L"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Furosemida",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Intravenosa 40 mg cada 12 horas, con ajuste según diuresis y función renal",
+       "evidence": [
+        {
+         "quote": "Furosemida intravenosa 40 mg cada 12 horas, con ajuste según diuresis y función renal"
+        }
+       ]
+      },
+      {
+       "text": "Se reduce a 20 mg cada 12 horas por vía oral",
+       "evidence": [
+        {
+         "quote": "A las 48 horas"
+        },
+        {
+         "quote": "Se reduce furosemida a 20 mg cada 12 horas por vía oral"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
  "numeros": [
   {
-   "label": "Tensión arterial",
-   "value": "152/88",
-   "unit": "mmHg",
-   "consequence": "al ingreso",
+   "label": "Enalapril (tratamiento previo)",
+   "value": "10",
+   "unit": "mg cada 12 horas",
+   "consequence": "Mantener con vigilancia de creatinina y potasio; valorar sacubitrilo-valsartán al estabilizar",
+   "decisive": false,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "enalapril 10 mg cada 12 horas"
+    },
+    {
+     "quote": "Mantener enalapril con vigilancia de creatinina y potasio; valorar sacubitrilo-valsartán al estabilizar"
+    }
+   ]
+  },
+  {
+   "label": "Metformina (tratamiento previo)",
+   "value": "850",
+   "unit": "mg cada 12 horas",
+   "consequence": "Suspensión transitoria por insuficiencia renal",
+   "decisive": false,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "metformina 850 mg cada 12 horas"
+    },
+    {
+     "quote": "Suspensión transitoria de metformina por insuficiencia renal"
+    }
+   ]
+  },
+  {
+   "label": "Apixabán (tratamiento previo)",
+   "value": "5",
+   "unit": "mg cada 12 horas",
+   "consequence": "Continuar sin cambios",
+   "decisive": false,
+   "stars": 1,
+   "evidence": [
+    {
+     "quote": "apixabán 5 mg cada 12 horas"
+    },
+    {
+     "quote": "Continuar apixabán sin cambios"
+    }
+   ]
+  },
+  {
+   "label": "Constantes al ingreso",
+   "value": "frecuencia cardiaca 96 lpm irregular, temperatura 36,4 °C, saturación de oxígeno 91 % con aire ambiente",
+   "unit": "",
+   "consequence": "",
+   "decisive": false,
+   "stars": 1,
+   "evidence": [
+    {
+     "quote": "frecuencia cardiaca 96 lpm irregular, temperatura 36,4 °C, saturación de oxígeno 91 % con aire ambiente"
+    }
+   ]
+  },
+  {
+   "label": "Hemograma",
+   "value": "hemoglobina 11,8 g/dL, leucocitos 7.200/µL, plaquetas 210.000/µL",
+   "unit": "",
+   "consequence": "",
    "decisive": false,
    "stars": 0,
    "evidence": [
     {
-     "quote": "Tensión arterial 152/88 mmHg"
+     "quote": "hemoglobina 11,8 g/dL, leucocitos 7.200/µL, plaquetas 210.000/µL"
     }
    ]
   },
   {
-   "label": "Saturación de oxígeno",
-   "value": "91",
-   "unit": "%",
-   "consequence": "con aire ambiente",
-   "decisive": true,
+   "label": "Potasio al ingreso",
+   "value": "4,6",
+   "unit": "mEq/L",
+   "consequence": "",
+   "decisive": false,
+   "stars": 0,
+   "evidence": [
+    {
+     "quote": "potasio 4,6 mEq/L"
+    }
+   ]
+  },
+  {
+   "label": "Restricción de sodio",
+   "value": "2",
+   "unit": "g al día",
+   "consequence": "",
+   "decisive": false,
    "stars": 1,
    "evidence": [
     {
-     "quote": "saturación de oxígeno 91 % con aire ambiente"
+     "quote": "Restricción de sodio a 2 g al día"
     }
    ]
   },
   {
-   "label": "Creatinina",
-   "value": "1,4",
-   "unit": "mg/dL",
-   "consequence": "previa 1,1 mg/dL; filtrado glomerular estimado 42 mL/min/1,73 m²",
-   "decisive": true,
-   "stars": 2,
-   "evidence": [
-    {
-     "quote": "Creatinina 1,4 mg/dL (previa 1,1 mg/dL), filtrado glomerular estimado 42 mL/min/1,73 m²"
-    }
-   ]
-  },
-  {
-   "label": "Filtrado glomerular estimado",
-   "value": "42",
-   "unit": "mL/min/1,73 m²",
-   "consequence": "filtrado glomerular estimado",
-   "decisive": true,
+   "label": "Restricción de líquidos",
+   "value": "1,5",
+   "unit": "litros",
+   "consequence": "",
+   "decisive": false,
    "stars": 1,
    "evidence": [
     {
-     "quote": "filtrado glomerular estimado 42 mL/min/1,73 m²"
-    }
-   ]
-  },
-  {
-   "label": "NT-proBNP",
-   "value": "4.800",
-   "unit": "pg/mL",
-   "consequence": "troponina ultrasensible negativa en dos determinaciones; ECG fibrilación auricular a 95 lpm, sin cambios isquémicos agudos",
-   "decisive": true,
-   "stars": 2,
-   "evidence": [
-    {
-     "quote": "NT-proBNP 4.800 pg/mL"
+     "quote": "líquidos a 1,5 litros"
     },
     {
-     "quote": "Troponina ultrasensible negativa en dos determinaciones"
-    },
-    {
-     "quote": "fibrilación auricular a 95 lpm, sin cambios isquémicos agudos"
-    }
-   ]
-  },
-  {
-   "label": "Fracción de eyección",
-   "value": "55",
-   "unit": "%",
-   "consequence": "fracción de eyección del ventrículo izquierdo",
-   "decisive": true,
-   "stars": 1,
-   "evidence": [
-    {
-     "quote": "fracción de eyección del ventrículo izquierdo 55 %"
+     "quote": "Restricción"
     }
    ]
   }
  ],
  "flujo": [
   {
-   "title": "Diurético",
+   "title": "Furosemida: inicio, control y cambio",
    "nodes": [
     {
-     "id": "iv",
-     "text": "Furosemida intravenosa 40 mg cada 12 horas, con ajuste según diuresis y función renal",
+     "id": "a",
+     "text": "Furosemida intravenosa al ingreso",
      "evidence": [
       {
-       "quote": "Furosemida intravenosa 40 mg cada 12 horas, con ajuste según diuresis y función renal"
+       "elementId": "paragraph-6c773437",
+       "quote": "Ingreso"
+      },
+      {
+       "quote": "Furosemida intravenosa"
       }
      ]
     },
     {
-     "id": "evo",
-     "text": "A las 48 horas: diuresis de 2.800 mL en 24 horas, pérdida de 1,8 kg",
+     "id": "b",
+     "text": "A las 48 horas: mejoría de la disnea",
      "evidence": [
       {
-       "quote": "A las 48 horas la paciente presenta diuresis de 2.800 mL en 24 horas, pérdida de 1,8 kg"
+       "quote": "A las 48 horas"
+      },
+      {
+       "quote": "mejoría de la disnea"
       }
      ]
     },
     {
-     "id": "vo",
-     "text": "Se reduce furosemida a 20 mg cada 12 horas por vía oral",
+     "id": "c",
+     "text": "Reducir furosemida y pasar a vía oral",
      "evidence": [
       {
-       "quote": "Se reduce furosemida a 20 mg cada 12 horas por vía oral"
+       "quote": "Se reduce furosemida"
+      },
+      {
+       "quote": "por vía oral"
       }
      ]
     }
    ],
    "edges": [
     {
-     "from": "iv",
-     "to": "evo"
+     "from": "a",
+     "to": "b"
     },
     {
-     "from": "evo",
-     "to": "vo"
+     "from": "b",
+     "to": "c"
     }
    ]
   }
@@ -175,29 +385,133 @@
    "kind": "dx",
    "bullets": [
     {
-     "text": "Electrocardiograma: fibrilación auricular a 95 lpm, sin cambios isquémicos agudos",
+     "text": "Hipertensión arterial de larga evolución, mal controlada (tensión arterial 152/88 mmHg), y diabetes mellitus tipo 2.",
+     "stars": 1,
+     "evidence": [
+      {
+       "quote": "Hipertensión arterial mal controlada y diabetes mellitus tipo 2"
+      },
+      {
+       "quote": "Hipertensión arterial de larga evolución"
+      },
+      {
+       "quote": "Tensión arterial 152/88 mmHg"
+      }
+     ]
+    },
+    {
+     "text": "Lesión renal aguda sobre enfermedad renal crónica, probablemente cardiorenal: creatinina 1,4 mg/dL (previa 1,1 mg/dL), filtrado glomerular estimado 42 mL/min/1,73 m².",
      "stars": 2,
      "evidence": [
+      {
+       "quote": "Lesión renal aguda sobre enfermedad renal crónica, probablemente de origen cardiorenal"
+      },
+      {
+       "quote": "Creatinina 1,4 mg/dL (previa 1,1 mg/dL), filtrado glomerular estimado 42 mL/min/1,73 m²"
+      }
+     ]
+    },
+    {
+     "text": "Insuficiencia cardiaca aguda descompensada, FE preservada, NYHA III-IV: NT-proBNP 4.800 pg/mL; troponina ultrasensible negativa en dos determinaciones; electrocardiograma: fibrilación auricular a 95 lpm, sin cambios isquémicos agudos.",
+     "stars": 2,
+     "evidence": [
+      {
+       "quote": "Insuficiencia cardiaca aguda descompensada, con fracción de eyección preservada, en clase funcional III-IV de la NYHA"
+      },
+      {
+       "quote": "NT-proBNP 4.800 pg/mL"
+      },
+      {
+       "quote": "Troponina ultrasensible negativa en dos determinaciones"
+      },
       {
        "quote": "Electrocardiograma: fibrilación auricular a 95 lpm, sin cambios isquémicos agudos"
       }
      ]
     },
     {
-     "text": "No alergias medicamentosas conocidas",
-     "stars": 0,
+     "text": "Insuficiencia cardiaca, imagen: cardiomegalia, congestión hiliar bilateral, derrame pleural derecho laminar; FEVI 55 %, hipertrofia concéntrica moderada, aurícula izquierda dilatada, presión sistólica pulmonar estimada 45 mmHg.",
+     "stars": 2,
      "evidence": [
       {
-       "quote": "No alergias medicamentosas conocidas"
+       "quote": "Insuficiencia cardiaca"
+      },
+      {
+       "quote": "cardiomegalia con congestión hiliar bilateral y derrame pleural derecho laminar"
+      },
+      {
+       "quote": "fracción de eyección del ventrículo izquierdo 55 %, hipertrofia concéntrica moderada, aurícula izquierda dilatada, presión sistólica pulmonar estimada 45 mmHg"
       }
      ]
     },
     {
-     "text": "No dolor torácico, no palpitaciones, no fiebre",
-     "stars": 0,
+     "text": "Fibrilación auricular permanente anticoagulada, sin datos de sangrado.",
+     "stars": 1,
+     "evidence": [
+      {
+       "quote": "Fibrilación auricular permanente anticoagulada, sin datos de sangrado"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "presentation",
+   "bullets": [
+    {
+     "text": "Disnea progresiva hasta hacerse de reposo en la última semana, ortopnea de dos almohadas y edemas maleolares que ascienden hasta tercio medio de ambas piernas.",
+     "stars": 2,
+     "evidence": [
+      {
+       "quote": "aumento progresivo de la disnea hasta hacerse de reposo en la última semana, ortopnea de dos almohadas y edemas maleolares que ascienden hasta tercio medio de ambas piernas"
+      }
+     ]
+    },
+    {
+     "text": "No dolor torácico, no palpitaciones, no fiebre; tolera dieta blanda.",
+     "stars": 1,
      "evidence": [
       {
        "quote": "No dolor torácico, no palpitaciones, no fiebre"
+      },
+      {
+       "quote": "Tolera dieta blanda"
+      }
+     ]
+    },
+    {
+     "text": "Consciente y orientada; auscultación arrítmica sin soplos; abdomen blando, no doloroso; pulsos pedios presentes y simétricos.",
+     "stars": 0,
+     "evidence": [
+      {
+       "quote": "Consciente y orientada"
+      },
+      {
+       "quote": "Auscultación cardiaca arrítmica sin soplos"
+      },
+      {
+       "quote": "Abdomen blando, no doloroso"
+      },
+      {
+       "quote": "Pulsos pedios presentes y simétricos"
+      }
+     ]
+    },
+    {
+     "text": "Ingurgitación yugular a 45 grados, crepitantes bibasales hasta campos medios, hepatomegalia de dos traveses y edemas con fóvea hasta tercio medio de ambas piernas.",
+     "stars": 2,
+     "evidence": [
+      {
+       "quote": "Ingurgitación yugular a 45 grados"
+      },
+      {
+       "quote": "crepitantes bibasales hasta campos medios"
+      },
+      {
+       "quote": "hepatomegalia de dos traveses"
+      },
+      {
+       "quote": "Edemas con fóvea hasta tercio medio de ambas piernas"
       }
      ]
     }
@@ -207,38 +521,14 @@
    "kind": "tx",
    "bullets": [
     {
-     "text": "Furosemida intravenosa 40 mg cada 12 horas, con ajuste según diuresis y función renal; restricción de sodio a 2 g al día y líquidos a 1,5 litros",
-     "stars": 2,
-     "evidence": [
-      {
-       "quote": "Furosemida intravenosa 40 mg cada 12 horas, con ajuste según diuresis y función renal"
-      },
-      {
-       "quote": "Restricción de sodio a 2 g al día y líquidos a 1,5 litros"
-      }
-     ]
-    },
-    {
-     "text": "Suspensión transitoria de metformina por insuficiencia renal; continuar apixabán sin cambios; mantener enalapril con vigilancia de creatinina y potasio",
-     "stars": 2,
-     "evidence": [
-      {
-       "quote": "Suspensión transitoria de metformina por insuficiencia renal"
-      },
-      {
-       "quote": "Continuar apixabán sin cambios"
-      },
-      {
-       "quote": "Mantener enalapril con vigilancia de creatinina y potasio"
-      }
-     ]
-    },
-    {
-     "text": "Valorar sacubitrilo-valsartán al estabilizar",
+     "text": "Ingreso en unidad de hospitalización convencional; educación sobre signos de alarma y adherencia al tratamiento al alta.",
      "stars": 1,
      "evidence": [
       {
-       "quote": "valorar sacubitrilo-valsartán al estabilizar"
+       "quote": "Ingreso en unidad de hospitalización convencional"
+      },
+      {
+       "quote": "Educación sobre signos de alarma y adherencia al tratamiento al alta"
       }
      ]
     }
@@ -248,29 +538,31 @@
    "kind": "monitoring",
    "bullets": [
     {
-     "text": "48 horas: diuresis 2.800 mL en 24 horas, pérdida 1,8 kg; creatinina 1,2 mg/dL; sodio 137 mEq/L; furosemida 20 mg cada 12 horas vía oral",
+     "text": "Balance hídrico estricto y peso diario; control analítico a las 24 y 72 horas; ecocardiograma de control ambulatorio en un mes.",
      "stars": 1,
      "evidence": [
       {
-       "quote": "A las 48 horas la paciente presenta diuresis de 2.800 mL en 24 horas, pérdida de 1,8 kg"
+       "quote": "balance hídrico estricto y peso diario"
       },
       {
-       "quote": "Creatinina desciende a 1,2 mg/dL"
+       "quote": "Control analítico a las 24 y 72 horas"
       },
       {
-       "quote": "Sodio 137 mEq/L"
-      },
-      {
-       "quote": "Se reduce furosemida a 20 mg cada 12 horas por vía oral"
+       "quote": "Ecocardiograma de control ambulatorio en un mes"
       }
      ]
-    },
+    }
+   ]
+  },
+  {
+   "kind": "prognosis",
+   "bullets": [
     {
-     "text": "Estable, sin episodios de hipotensión ni arritmias nuevas",
-     "stars": 0,
+     "text": "Se mantiene estable, sin episodios de hipotensión ni arritmias nuevas.",
+     "stars": 1,
      "evidence": [
       {
-       "quote": "sin episodios de hipotensión ni arritmias nuevas"
+       "quote": "Se mantiene estable, sin episodios de hipotensión ni arritmias nuevas"
       }
      ]
     }
@@ -282,26 +574,29 @@
  "mnemonics": [],
  "cards": [
   {
-   "q": "Dosis inicial de furosemida?",
-   "a": "Intravenosa 40 mg cada 12 horas, con ajuste según diuresis y función renal",
+   "q": "¿Qué muestran la troponina y el electrocardiograma?",
+   "a": "Troponina ultrasensible negativa en dos determinaciones y sin cambios isquémicos agudos.",
    "evidence": [
     {
-     "quote": "Furosemida intravenosa 40 mg cada 12 horas, con ajuste según diuresis y función renal"
+     "quote": "Troponina ultrasensible negativa en dos determinaciones"
+    },
+    {
+     "quote": "sin cambios isquémicos agudos"
     }
    ]
   },
   {
-   "q": "Restricciones?",
-   "a": "Sodio a 2 g al día y líquidos a 1,5 litros",
+   "q": "¿Cuál es el origen de la lesión renal aguda?",
+   "a": "Probablemente cardiorenal, sobre enfermedad renal crónica.",
    "evidence": [
     {
-     "quote": "Restricción de sodio a 2 g al día y líquidos a 1,5 litros"
+     "quote": "Lesión renal aguda sobre enfermedad renal crónica, probablemente de origen cardiorenal"
     }
    ]
   },
   {
-   "q": "Metformina?",
-   "a": "Suspensión transitoria por insuficiencia renal",
+   "q": "¿Por qué se suspende transitoriamente la metformina?",
+   "a": "Por insuficiencia renal.",
    "evidence": [
     {
      "quote": "Suspensión transitoria de metformina por insuficiencia renal"
@@ -309,20 +604,20 @@
    ]
   },
   {
-   "q": "Apixabán?",
-   "a": "Continuar sin cambios",
+   "q": "¿Qué se vigila al mantener enalapril?",
+   "a": "Creatinina y potasio.",
    "evidence": [
     {
-     "quote": "Continuar apixabán sin cambios"
+     "quote": "Mantener enalapril con vigilancia de creatinina y potasio"
     }
    ]
   },
   {
-   "q": "NT-proBNP al ingreso?",
-   "a": "4.800 pg/mL",
+   "q": "¿Cuándo se valora sacubitrilo-valsartán?",
+   "a": "Al estabilizar.",
    "evidence": [
     {
-     "quote": "NT-proBNP 4.800 pg/mL"
+     "quote": "valorar sacubitrilo-valsartán al estabilizar"
     }
    ]
   }

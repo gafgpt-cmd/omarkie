@@ -1,84 +1,400 @@
 {
-  "oneLiner": { "text": "Crisis hipermetabólica farmacogenética desencadenada por volátiles halogenados y succinilcolina.", "stars": 2, "evidence": [{ "quote": "crisis hipermetabólica farmacogenética desencadenada por anestésicos volátiles halogenados (sevoflurano, desflurano, isoflurano) y succinilcolina" }] },
-  "caso": [
-    { "entity": "Hipertermia maligna", "text": "Primer signo: aumento progresivo del EtCO2 que no responde al aumentar la ventilación minuto", "stars": 2, "evidence": [{ "quote": "aumento progresivo del EtCO2 que no responde al aumentar la ventilación minuto" }] }
-  ],
-  "vs": [
+ "oneLiner": {
+  "text": "La hipertermia maligna es una crisis hipermetabólica farmacogenética en pacientes susceptibles.",
+  "stars": 2,
+  "evidence": [
+   {
+    "quote": "La hipertermia maligna es una crisis hipermetabólica farmacogenética"
+   },
+   {
+    "quote": "en pacientes susceptibles"
+   }
+  ]
+ },
+ "caso": [],
+ "vs": [
+  {
+   "title": "Fármacos frente a la hipertermia maligna",
+   "columns": [
+    "Agentes"
+   ],
+   "rows": [
     {
-      "title": "Desencadenantes frente a fármacos que no la desencadenan",
-      "columns": ["Fármacos", "Efecto"],
-      "rows": [
-        { "label": "Desencadenantes", "stars": 2, "cells": [
-          { "text": "Volátiles halogenados (sevoflurano, desflurano, isoflurano) y succinilcolina", "evidence": [{ "quote": "anestésicos volátiles halogenados (sevoflurano, desflurano, isoflurano) y succinilcolina" }] },
-          { "text": "Desencadenada por volátiles halogenados y succinilcolina", "evidence": [{ "quote": "desencadenada por anestésicos volátiles halogenados" }] }
-        ] },
-        { "label": "N2O y propofol", "stars": 2, "cells": [
-          { "text": "Óxido nitroso y propofol", "evidence": [{ "quote": "El óxido nitroso y el propofol" }] },
-          { "text": "El óxido nitroso y el propofol no la desencadenan", "evidence": [{ "quote": "El óxido nitroso y el propofol no la desencadenan" }] }
-        ] },
-        { "label": "Otros", "stars": 2, "cells": [
-          { "text": "Opioides, benzodiacepinas, anestésicos locales ni bloqueantes neuromusculares no despolarizantes", "evidence": [{ "quote": "los opioides, las benzodiacepinas, los anestésicos locales ni los bloqueantes neuromusculares no despolarizantes" }] },
-          { "text": "Tampoco lo hacen los opioides, las benzodiacepinas, los anestésicos locales ni los bloqueantes neuromusculares no despolarizantes", "evidence": [{ "quote": "tampoco lo hacen los opioides, las benzodiacepinas, los anestésicos locales ni los bloqueantes neuromusculares no despolarizantes" }] }
-        ] }
-      ]
-    }
-  ],
-  "numeros": [
-    { "label": "Hipertermia elevada", "value": ">40", "unit": "°C", "consequence": "signo tardío", "decisive": false, "stars": 2, "evidence": [{ "quote": "La hipertermia elevada (>40 °C) es un signo tardío" }] },
-    { "label": "Oxígeno", "value": "100", "unit": "%", "consequence": "hiperventilar con oxígeno al 100 % a alto flujo", "decisive": true, "stars": 1, "evidence": [{ "quote": "Hiperventilar con oxígeno al 100 % a alto flujo" }] },
-    { "label": "Alto flujo", "value": "≥10", "unit": "L/min", "consequence": "flujo alto de gas", "decisive": true, "stars": 1, "evidence": [{ "quote": "a alto flujo (≥10 L/min)" }] },
-    { "label": "Dantroleno sódico", "value": "2,5", "unit": "mg/kg", "consequence": "IV en bolo rápido, repetible cada 5-10 minutos", "decisive": true, "stars": 2, "evidence": [{ "quote": "Administrar dantroleno sódico 2,5 mg/kg IV en bolo rápido, repetible cada 5-10 minutos" }] },
-    { "label": "Dantroleno acumulado habitual", "value": "10", "unit": "mg/kg", "consequence": "puede requerirse más si los signos persisten", "decisive": true, "stars": 2, "evidence": [{ "quote": "dosis acumulada habitual de 10 mg/kg (puede requerirse más si los signos persisten)" }] },
-    { "label": "Enfriamiento activo", "value": "39", "unit": "°C", "consequence": "iniciar enfriamiento activo si la temperatura supera 39 °C", "decisive": true, "stars": 1, "evidence": [{ "quote": "Iniciar enfriamiento activo si la temperatura supera 39 °C" }] },
-    { "label": "Detener enfriamiento", "value": "38", "unit": "°C", "consequence": "enfriar si la temperatura supera 39 °C, pero detener el enfriamiento al alcanzar 38 °C para evitar hipotermia", "decisive": true, "stars": 1, "evidence": [{ "quote": "si la temperatura supera 39 °C con suero salino frío IV y lavado de cavidades, pero detener el enfriamiento al alcanzar 38 °C para evitar hipotermia" }] },
-    { "label": "Diuresis forzada", "value": "≥1-2", "unit": "mL/kg/h", "consequence": "proteger el riñón de la mioglobinuria", "decisive": true, "stars": 1, "evidence": [{ "quote": "forzar diuresis ≥1-2 mL/kg/h para proteger el riñón de la mioglobinuria" }] }
-  ],
-  "flujo": [
+     "label": "La desencadenan",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Anestésicos volátiles halogenados (sevoflurano, desflurano, isoflurano) y succinilcolina",
+       "evidence": [
+        {
+         "quote": "desencadenada por anestésicos volátiles halogenados (sevoflurano, desflurano, isoflurano) y succinilcolina"
+        }
+       ]
+      }
+     ]
+    },
     {
-      "title": "Manejo inmediato",
-      "nodes": [
-        { "id": "ayuda", "text": "Pedir ayuda y suspender de inmediato todos los anestésicos volátiles y la succinilcolina", "evidence": [{ "quote": "Pedir ayuda, solicitar el carro de hipertermia maligna y suspender de inmediato todos los anestésicos volátiles y la succinilcolina" }] },
-        { "id": "o2", "text": "Hiperventilar con oxígeno al 100 % a alto flujo (≥10 L/min)", "evidence": [{ "quote": "Hiperventilar con oxígeno al 100 % a alto flujo (≥10 L/min)" }] },
-        { "id": "dantro", "text": "Dantroleno sódico 2,5 mg/kg IV en bolo rápido", "evidence": [{ "quote": "dantroleno sódico 2,5 mg/kg IV en bolo rápido" }] },
-        { "id": "frio", "text": "Enfriamiento activo si la temperatura supera 39 °C", "evidence": [{ "quote": "Iniciar enfriamiento activo si la temperatura supera 39 °C" }] }
-      ],
-      "edges": [
-        { "from": "ayuda", "to": "o2" },
-        { "from": "o2", "to": "dantro" },
-        { "from": "dantro", "to": "frio" }
-      ]
+     "label": "No la desencadenan",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Ni óxido nitroso ni propofol; tampoco opioides, benzodiacepinas, anestésicos locales ni bloqueantes neuromusculares no despolarizantes",
+       "evidence": [
+        {
+         "quote": "El óxido nitroso y el propofol no la desencadenan, y tampoco lo hacen los opioides, las benzodiacepinas, los anestésicos locales ni los bloqueantes neuromusculares no despolarizantes."
+        }
+       ]
+      }
+     ]
     }
-  ],
-  "bloques": [
-    { "kind": "mechanism", "bullets": [
-      { "text": "Habitualmente mutación autosómica dominante en el receptor de rianodina RYR1", "stars": 2, "evidence": [{ "quote": "habitualmente portadores de una mutación autosómica dominante en el receptor de rianodina RYR1" }] },
-      { "text": "Liberación descontrolada de calcio desde el retículo sarcoplásmico: contracción sostenida, consumo de ATP y rabdomiólisis", "stars": 1, "evidence": [{ "quote": "La liberación descontrolada de calcio desde el retículo sarcoplásmico provoca contracción muscular sostenida, consumo extremo de ATP y rabdomiólisis" }] }
-    ] },
-    { "kind": "dx", "bullets": [
-      { "text": "Primer signo: aumento progresivo del EtCO2 que no responde al aumentar la ventilación minuto", "stars": 2, "evidence": [{ "quote": "aumento progresivo del EtCO2 que no responde al aumentar la ventilación minuto" }] },
-      { "text": "Taquicardia sinusal inexplicable y rigidez del masetero tras succinilcolina", "stars": 1, "evidence": [{ "quote": "taquicardia sinusal inexplicable y rigidez del músculo masetero tras succinilcolina" }] }
-    ] },
-    { "kind": "monitoring", "bullets": [
-      { "text": "Vigilar en UCI durante al menos 24 horas por riesgo de recrudescencia (hasta 25 % de los casos)", "stars": 1, "evidence": [{ "quote": "vigilar en UCI durante al menos 24 horas por riesgo de recrudescencia (hasta 25 % de los casos)" }] },
-      { "text": "Dantroleno 1 mg/kg IV cada 6 horas si reaparecen signos de hipermetabolismo", "stars": 1, "evidence": [{ "quote": "manteniendo dantroleno 1 mg/kg IV cada 6 horas si reaparecen signos de hipermetabolismo" }] }
-    ] }
-  ],
-  "nunca": [
-    { "text": "Nunca esperes a la fiebre para iniciar el tratamiento", "why": "", "stars": 2, "evidence": [{ "quote": "nunca esperes a la fiebre para iniciar el tratamiento" }] },
-    { "text": "No perder tiempo cambiando la máquina de anestesia antes de administrar dantroleno", "why": "", "stars": 2, "evidence": [{ "quote": "no perder tiempo cambiando la máquina de anestesia antes de administrar dantroleno" }] },
-    { "text": "No administrar bloqueantes de los canales de calcio (verapamilo, diltiazem) con dantroleno: pueden precipitar hiperpotasemia grave y colapso cardiovascular", "why": "", "stars": 2, "evidence": [{ "quote": "No administrar bloqueantes de los canales de calcio (como verapamilo o diltiazem) junto con dantroleno porque pueden precipitar hiperpotasemia grave y colapso cardiovascular" }] }
-  ],
-  "buzzwords": [
-    { "term": "RYR1", "concept": "receptor de rianodina mutado", "evidence": [{ "quote": "receptor de rianodina RYR1" }] }
-  ],
-  "mnemonics": [],
-  "cards": [
-    { "q": "¿Primer signo más sensible?", "a": "Aumento progresivo del EtCO2 que no responde al aumentar la ventilación minuto", "evidence": [{ "quote": "aumento progresivo del EtCO2 que no responde al aumentar la ventilación minuto" }] },
-    { "q": "¿Dosis inicial de dantroleno?", "a": "2,5 mg/kg IV en bolo rápido", "evidence": [{ "quote": "dantroleno sódico 2,5 mg/kg IV en bolo rápido" }] },
-    { "q": "¿El propofol la desencadena?", "a": "El óxido nitroso y el propofol no la desencadenan", "evidence": [{ "quote": "El óxido nitroso y el propofol no la desencadenan" }] },
-    { "q": "¿Cuándo detener el enfriamiento?", "a": "Al alcanzar 38 °C para evitar hipotermia", "evidence": [{ "quote": "detener el enfriamiento al alcanzar 38 °C para evitar hipotermia" }] },
-    { "q": "¿Cuánto vigilar en UCI?", "a": "Al menos 24 horas por riesgo de recrudescencia", "evidence": [{ "quote": "vigilar en UCI durante al menos 24 horas por riesgo de recrudescencia" }] },
-    { "q": "¿Cómo confirmar la susceptibilidad?", "a": "Prueba de contractura cafeína-halotano en biopsia muscular o estudio genético de RYR1", "evidence": [{ "quote": "prueba de contractura cafeína-halotano en biopsia muscular o estudio genético de RYR1" }] }
-  ],
-  "gaps": []
+   ]
+  }
+ ],
+ "numeros": [
+  {
+   "label": "Oxígeno para hiperventilar",
+   "value": "100 % a alto flujo ≥10",
+   "unit": "L/min",
+   "consequence": "",
+   "decisive": false,
+   "stars": 1,
+   "evidence": [
+    {
+     "quote": "Hiperventilar con oxígeno al 100 % a alto flujo (≥10 L/min)"
+    }
+   ]
+  },
+  {
+   "label": "Dantroleno sódico IV en bolo rápido",
+   "value": "2,5 mg/kg, repetible cada 5-10 minutos hasta una dosis acumulada habitual de 10",
+   "unit": "mg/kg",
+   "consequence": "Puede requerirse más si los signos persisten",
+   "decisive": true,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "Administrar dantroleno sódico 2,5 mg/kg IV en bolo rápido, repetible cada 5-10 minutos hasta una dosis acumulada habitual de 10 mg/kg (puede requerirse más si los signos persisten)."
+    }
+   ]
+  },
+  {
+   "label": "Iniciar enfriamiento activo si la temperatura",
+   "value": "supera 39",
+   "unit": "°C",
+   "consequence": "",
+   "decisive": true,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "Iniciar enfriamiento activo si la temperatura supera 39 °C"
+    }
+   ]
+  },
+  {
+   "label": "Detener el enfriamiento al alcanzar",
+   "value": "38",
+   "unit": "°C",
+   "consequence": "Para evitar hipotermia",
+   "decisive": true,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "detener el enfriamiento al alcanzar 38 °C para evitar hipotermia"
+    }
+   ]
+  },
+  {
+   "label": "Diuresis forzada",
+   "value": "≥1-2",
+   "unit": "mL/kg/h",
+   "consequence": "Protege el riñón de la mioglobinuria",
+   "decisive": false,
+   "stars": 1,
+   "evidence": [
+    {
+     "quote": "forzar diuresis ≥1-2 mL/kg/h para proteger el riñón de la mioglobinuria"
+    }
+   ]
+  },
+  {
+   "label": "Vigilancia en UCI tras controlar la crisis",
+   "value": "al menos 24",
+   "unit": "horas",
+   "consequence": "Por riesgo de recrudescencia (hasta 25 % de los casos)",
+   "decisive": true,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "Tras controlar la crisis, vigilar en UCI durante al menos 24 horas por riesgo de recrudescencia (hasta 25 % de los casos)"
+    }
+   ]
+  },
+  {
+   "label": "Dantroleno IV si reaparecen signos de hipermetabolismo",
+   "value": "1 mg/kg cada 6 horas",
+   "unit": "",
+   "consequence": "",
+   "decisive": false,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "manteniendo dantroleno 1 mg/kg IV cada 6 horas si reaparecen signos de hipermetabolismo"
+    }
+   ]
+  }
+ ],
+ "flujo": [
+  {
+   "title": "Manejo de la crisis",
+   "nodes": [
+    {
+     "id": "a",
+     "text": "Pedir ayuda y el carro de hipertermia maligna; suspender de inmediato todos los anestésicos volátiles y la succinilcolina",
+     "evidence": [
+      {
+       "quote": "Pedir ayuda, solicitar el carro de hipertermia maligna y suspender de inmediato todos los anestésicos volátiles y la succinilcolina."
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "text": "Hiperventilar con oxígeno y colocar filtros de carbón activado en el circuito anestésico",
+     "evidence": [
+      {
+       "quote": "Hiperventilar con oxígeno"
+      },
+      {
+       "quote": "colocar filtros de carbón activado en el circuito anestésico"
+      }
+     ]
+    },
+    {
+     "id": "c",
+     "text": "Administrar dantroleno",
+     "evidence": [
+      {
+       "quote": "Administrar dantroleno sódico"
+      }
+     ]
+    },
+    {
+     "id": "d",
+     "text": "Enfriamiento activo según temperatura: suero salino frío IV y lavado de cavidades",
+     "evidence": [
+      {
+       "quote": "Iniciar enfriamiento activo"
+      },
+      {
+       "quote": "con suero salino frío IV y lavado de cavidades"
+      }
+     ]
+    },
+    {
+     "id": "e",
+     "text": "Tratar la hiperpotasemia: calcio IV, insulina con glucosa y bicarbonato según gasometría; forzar diuresis",
+     "evidence": [
+      {
+       "quote": "Tratar la hiperpotasemia con calcio IV, insulina con glucosa y bicarbonato según gasometría, y forzar diuresis"
+      }
+     ]
+    },
+    {
+     "id": "f",
+     "text": "Tras controlar la crisis, vigilar en UCI",
+     "evidence": [
+      {
+       "quote": "Tras controlar la crisis, vigilar en UCI"
+      }
+     ]
+    },
+    {
+     "id": "g",
+     "text": "Confirmar posteriormente la susceptibilidad: prueba de contractura cafeína-halotano en biopsia muscular o estudio genético de RYR1",
+     "evidence": [
+      {
+       "quote": "Confirmar la susceptibilidad posteriormente mediante prueba de contractura cafeína-halotano en biopsia muscular o estudio genético de RYR1."
+      }
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "a",
+     "to": "b"
+    },
+    {
+     "from": "b",
+     "to": "c"
+    },
+    {
+     "from": "c",
+     "to": "d"
+    },
+    {
+     "from": "d",
+     "to": "e"
+    },
+    {
+     "from": "e",
+     "to": "f"
+    },
+    {
+     "from": "f",
+     "to": "g"
+    }
+   ]
+  }
+ ],
+ "bloques": [
+  {
+   "kind": "causes",
+   "bullets": [
+    {
+     "text": "Susceptibilidad: habitualmente mutación autosómica dominante en el receptor de rianodina RYR1, con menor frecuencia en CACNA1S",
+     "stars": 2,
+     "evidence": [
+      {
+       "quote": "habitualmente portadores de una mutación autosómica dominante en el receptor de rianodina RYR1 (y con menor frecuencia en CACNA1S)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "mechanism",
+   "bullets": [
+    {
+     "text": "Liberación descontrolada de calcio desde el retículo sarcoplásmico: contracción muscular sostenida, consumo extremo de ATP y rabdomiólisis",
+     "stars": 2,
+     "evidence": [
+      {
+       "quote": "La liberación descontrolada de calcio desde el retículo sarcoplásmico provoca contracción muscular sostenida, consumo extremo de ATP y rabdomiólisis."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "presentation",
+   "bullets": [
+    {
+     "text": "Primer signo más sensible en quirófano, suele ser: EtCO2 en aumento progresivo que no responde a más ventilación minuto, con taquicardia sinusal inexplicable y rigidez masetera tras succinilcolina",
+     "stars": 2,
+     "evidence": [
+      {
+       "quote": "El primer signo más sensible en quirófano suele ser el aumento progresivo del EtCO2 que no responde al aumentar la ventilación minuto, acompañado de taquicardia sinusal inexplicable y rigidez del músculo masetero tras succinilcolina."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "complications",
+   "bullets": [
+    {
+     "text": "Fases avanzadas: acidosis mixta (respiratoria y láctica), hiperpotasemia grave, arritmias ventriculares, mioglobinuria y coagulación intravascular diseminada",
+     "stars": 2,
+     "evidence": [
+      {
+       "quote": "En fases avanzadas aparecen acidosis mixta (respiratoria y láctica), hiperpotasemia grave, arritmias ventriculares, mioglobinuria y coagulación intravascular diseminada."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "nunca": [
+  {
+   "text": "Nunca esperar a la fiebre para iniciar el tratamiento",
+   "why": "La hipertermia elevada (>40 °C) es un signo tardío",
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "La hipertermia elevada (>40 °C) es un signo tardío"
+    },
+    {
+     "quote": "nunca esperes a la fiebre para iniciar el tratamiento"
+    }
+   ]
+  },
+  {
+   "text": "No perder tiempo cambiando la máquina de anestesia antes de administrar dantroleno",
+   "why": "",
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "no perder tiempo cambiando la máquina de anestesia antes de administrar dantroleno"
+    }
+   ]
+  },
+  {
+   "text": "No administrar bloqueantes de los canales de calcio (como verapamilo o diltiazem) junto con dantroleno",
+   "why": "Pueden precipitar hiperpotasemia grave y colapso cardiovascular",
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "No administrar bloqueantes de los canales de calcio (como verapamilo o diltiazem) junto con dantroleno"
+    },
+    {
+     "quote": "pueden precipitar hiperpotasemia grave y colapso cardiovascular"
+    }
+   ]
+  }
+ ],
+ "buzzwords": [],
+ "mnemonics": [],
+ "cards": [
+  {
+   "q": "Entre succinilcolina y bloqueantes neuromusculares no despolarizantes, ¿cuál desencadena la hipertermia maligna?",
+   "a": "La succinilcolina; los bloqueantes neuromusculares no despolarizantes no la desencadenan.",
+   "evidence": [
+    {
+     "quote": "y succinilcolina en pacientes susceptibles"
+    },
+    {
+     "quote": "tampoco lo hacen los opioides, las benzodiacepinas, los anestésicos locales ni los bloqueantes neuromusculares no despolarizantes"
+    }
+   ]
+  },
+  {
+   "q": "¿Se debe esperar a la fiebre para iniciar el tratamiento, y por qué?",
+   "a": "Nunca: la hipertermia elevada (>40 °C) es un signo tardío.",
+   "evidence": [
+    {
+     "quote": "La hipertermia elevada (>40 °C) es un signo tardío"
+    },
+    {
+     "quote": "nunca esperes a la fiebre para iniciar el tratamiento"
+    }
+   ]
+  },
+  {
+   "q": "¿Conviene cambiar la máquina de anestesia antes de administrar dantroleno?",
+   "a": "No perder tiempo cambiando la máquina antes de administrar dantroleno.",
+   "evidence": [
+    {
+     "quote": "no perder tiempo cambiando la máquina de anestesia antes de administrar dantroleno"
+    }
+   ]
+  },
+  {
+   "q": "¿Por qué detener el enfriamiento al alcanzar 38 °C?",
+   "a": "Para evitar hipotermia.",
+   "evidence": [
+    {
+     "quote": "detener el enfriamiento al alcanzar 38 °C para evitar hipotermia"
+    }
+   ]
+  },
+  {
+   "q": "¿Por qué no combinar verapamilo o diltiazem con dantroleno?",
+   "a": "Porque pueden precipitar hiperpotasemia grave y colapso cardiovascular.",
+   "evidence": [
+    {
+     "quote": "No administrar bloqueantes de los canales de calcio (como verapamilo o diltiazem) junto con dantroleno porque pueden precipitar hiperpotasemia grave y colapso cardiovascular."
+    }
+   ]
+  }
+ ],
+ "gaps": []
 }

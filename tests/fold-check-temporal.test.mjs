@@ -56,7 +56,7 @@ test("repeated temporal conditions cannot discharge a second missing relation", 
 
 test("the recorded beta-blocker Numbers item retries and drops its unsupported after label without rewriting source", async () => {
   const source = readFileSync(new URL("./fixtures/fold/04-beta-blockers/input.md", import.meta.url), "utf8");
-  const recorded = JSON.parse(readFileSync(new URL("./fixtures/fold/04-beta-blockers/estudio-reply.json", import.meta.url), "utf8"));
+  const recorded = JSON.parse(readFileSync(new URL("./fixtures/fold/04-beta-blockers/estudio-reply-v1.json", import.meta.url), "utf8"));
   const item = recorded.numeros.find(item => item.label === "Taper after abrupt withdrawal");
   assert.ok(item, "the unchanged recorded producer reply contains the observed label");
   const units = extractUnits(source);

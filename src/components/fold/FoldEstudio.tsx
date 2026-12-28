@@ -344,7 +344,7 @@ class Screens extends Component<{ pane: RefObject<HTMLDivElement | null>; sheet:
 
 const factOf = (card: Element) => card.querySelector<HTMLElement>("[data-fact]")?.dataset.fact;
 
-const blockTitle = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
+const blockTitle = { presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
 
 export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, source, openPalace, seekSource, dragSource, sendSource }: {
   title: string; study: EstudioState; projection: Projection; saved: boolean; note: string; vault: string | null; canWrite: boolean;
@@ -497,16 +497,6 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
     rows(sheet.caso, entries => <Block heading={t("Typical case")}><ul>{entries.map(({ item, at }) => <li key={at} data-estudio-row>
       <Fact id={`case-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.entity}:</strong> {item.text}</Fact>
     </li>)}</ul></Block>);
-    sheet.flujo.forEach((flow, index) => blocks.push((from, to) => <Flow flow={flow} index={index} from={from} to={to} available={!stale && !busy} run={caseRun}
-      update={run => { setOpened(null); setCaseRun(run); }} />));
-    rows(sheet.nunca, entries => <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>
-      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
-        <Fact id={`never-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong>{item.why && <> · {item.why}</>}</Fact>
-      </li>)}</ul></Block></div>);
-    sheet.bloques.forEach((block, index) => rows(block.bullets, entries => <Block heading={t(blockTitle[block.kind])}><ul>
-      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
-        <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>
-      </li>)}</ul></Block>));
     sheet.vs.forEach((table, index) => rows(table.rows, entries => <Block heading={t("{{title}} (vs)", { title: table.title })}>
       <div className="fold-estudio-table"><table aria-label={table.title}>
         <thead><tr><th scope="col">{t("Name")}</th>
@@ -517,13 +507,24 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
         </tr>)}</tbody>
       </table></div>
     </Block>));
+    sheet.flujo.forEach((flow, index) => blocks.push((from, to) => <Flow flow={flow} index={index} from={from} to={to} available={!stale && !busy} run={caseRun}
+      update={run => { setOpened(null); setCaseRun(run); }} />));
+    rows(sheet.nunca, entries => <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>
+      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
+        <Fact id={`never-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong>{item.why && <> · {item.why}</>}</Fact>
+      </li>)}</ul></Block></div>);
+    sheet.bloques.forEach((block, index) => rows(block.bullets, entries => <Block heading={t(blockTitle[block.kind])}><ul>
+      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
+        <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>
+      </li>)}</ul></Block>));
+    const effects = sheet.numeros.some(item => item.consequence);
     rows(sheet.numeros, entries => <Block heading={t("Numbers")}><div className="fold-estudio-table"><table aria-label={t("Numbers")}>
-      <thead><tr><th scope="col">{t("Label")}</th><th scope="col">{t("Value")}</th><th scope="col">{t("Consequence")}</th></tr></thead>
+      <thead><tr><th scope="col">{t("Label")}</th><th scope="col">{t("Value")}</th>{effects && <th scope="col">{t("Consequence")}</th>}</tr></thead>
       <tbody>{entries.map(({ item, at }) => {
         const value = [item.value, item.unit].filter(Boolean).join(" ");
         return <tr key={at} data-estudio-row><th scope="row"><Fact id={`number-${at}-label`} evidence={item.evidence} stars={item.stars}>{item.label}</Fact></th>
           <td className="fold-estudio-value"><Fact id={`number-${at}-value`} evidence={item.evidence}>{item.decisive ? <mark>{value}</mark> : value}</Fact></td>
-          <td><Fact id={`number-${at}-effect`} evidence={item.evidence}>{item.consequence}</Fact></td></tr>;
+          {effects && <td>{item.consequence && <Fact id={`number-${at}-effect`} evidence={item.evidence}>{item.consequence}</Fact>}</td>}</tr>;
       })}</tbody>
     </table></div></Block>);
     sheet.mnemonics.forEach((item, index) => rows(item.items, entries => <Block heading={`${t("Mnemonic")} · ${item.label}: ${item.word}`}><ul>

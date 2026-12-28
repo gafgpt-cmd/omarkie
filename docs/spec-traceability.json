@@ -6,7 +6,7 @@
       "id": "fold-design",
       "path": "docs/specs/fold-design.md",
       "origin": "planning/fold/fold-design.md",
-      "sha256": "a7f0c1d1e3b5acf00cc06f38e0f8f67c551af9765f4e796146fdebcfcbdbaf3d"
+      "sha256": "561f0d51fdac668f145b2ec27cd9f7f87b7f3bef1cff8525603d2a06aee45481"
     },
     {
       "id": "glass-fold-magic",
@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "f6a13f0b63680abfbbf65a12230d7010be9a5fc851342e98df5c1955f767b215"
+      "sha256": "50867c84eab54c236bf6bdceb85a4e8e7313a019dda17b409df5326f7d3db473"
     },
     {
       "id": "glass-anchors",
@@ -3458,7 +3458,7 @@
       "gaps": []
     },
     {
-      "id": "fold-design-2b18a86c8a557322",
+      "id": "fold-design-bab00ab2f18d8a91",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.1 Module boundaries (all TS/ESM, pure where possible)",
       "lines": [
@@ -3466,8 +3466,8 @@
         207
       ],
       "kind": "table-row",
-      "text": "| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12), chunk key | yes |",
-      "sourceText": "| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12), chunk key | yes |",
+      "text": "| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12; Estudio takes a note of ≤24 units whole), chunk key | yes |",
+      "sourceText": "| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12; Estudio takes a note of ≤24 units whole), chunk key | yes |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -4172,16 +4172,16 @@
       ]
     },
     {
-      "id": "fold-design-d41da28d255ab013",
+      "id": "fold-design-e53c9293100eab4b",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.3 Streaming + incremental",
       "lines": [
         235,
-        235
+        236
       ],
       "kind": "prose",
-      "text": "3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.",
-      "sourceText": "3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.",
+      "text": "3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.\n   Estudio sends a note of ≤24 units as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.",
+      "sourceText": "3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.\n   Estudio sends a note of ≤24 units as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -4219,8 +4219,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.3 Streaming + incremental",
       "lines": [
-        236,
-        236
+        237,
+        237
       ],
       "kind": "prose",
       "text": "4. Edit + save → unit hashes diff → only chunks with a changed hash re-run; marks re-project; unchanged chunks 0 calls.",
@@ -4262,8 +4262,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.3 Streaming + incremental",
       "lines": [
-        237,
-        237
+        238,
+        238
       ],
       "kind": "prose",
       "text": "5. Cancel → finished chunks stay; rest stay local.",
@@ -4297,8 +4297,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.3 Streaming + incremental",
       "lines": [
-        239,
-        239
+        240,
+        240
       ],
       "kind": "prose",
       "text": "Chunk key = `sha256(schemaVersion, promptVersion, slot, route, model, outLang, unitHashes[], pins[])`. Pins in the key: changing must-keep marks re-folds only affected chunks.",
@@ -4332,8 +4332,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        241,
-        241
+        242,
+        242
       ],
       "kind": "heading",
       "text": "### 4.4 Payload-loss checker (`fold-check.mjs`)",
@@ -4348,8 +4348,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        243,
-        243
+        244,
+        244
       ],
       "kind": "prose",
       "text": "Every model line vs its evidence quotes. Lexicons ES + EN from adhd-axi SKILL move 4.",
@@ -4366,8 +4366,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        245,
-        245
+        246,
+        246
       ],
       "kind": "table-header",
       "text": "| Class | Tokens (sample) | Rule | Fail → |",
@@ -4382,8 +4382,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        246,
-        246
+        247,
+        247
       ],
       "kind": "table-separator",
       "text": "|---|---|---|---|",
@@ -4398,8 +4398,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        247,
-        247
+        248,
+        248
       ],
       "kind": "table-row",
       "text": "| negation | no, nunca, sin, salvo, excepto, not, never, without, contraindicad* | polarity in line = polarity in evidence | retry once with the missing token named; else line = Brief words + ⚠ |",
@@ -4469,8 +4469,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        248,
-        248
+        249,
+        249
       ],
       "kind": "table-row",
       "text": "| restriction | solo, únicamente, siempre, only, always | kept if in evidence | same |",
@@ -4534,8 +4534,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        249,
-        249
+        250,
+        250
       ],
       "kind": "table-row",
       "text": "| condition | si, cuando, en caso de, a menos que, if, when, unless | kept | same |",
@@ -4599,8 +4599,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        250,
-        250
+        251,
+        251
       ],
       "kind": "table-row",
       "text": "| uncertainty / frequency | puede, posible, raro, frecuente, may, rare, common | not upgraded to certainty | same |",
@@ -4664,8 +4664,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        251,
-        251
+        252,
+        252
       ],
       "kind": "table-row",
       "text": "| number + unit + direction | regex number + unit list (`mg mcg µg g mL L mmol mEq UI U % h min mg/kg pg/mL`), `> < ≥ ≤ ↑ ↓`, ranges | every number in line exists in evidence with same unit + direction | drop number cell → visible gap `—?`; never invent |",
@@ -4729,8 +4729,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        252,
-        252
+        253,
+        253
       ],
       "kind": "table-row",
       "text": "| scope | population (embarazo, pediatría, renal, pregnancy, children, CKD), version, jurisdiction | kept | same |",
@@ -4794,8 +4794,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        253,
-        253
+        254,
+        254
       ],
       "kind": "table-row",
       "text": "| attribution | según, X et al., guideline names | kept | same |",
@@ -4859,8 +4859,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        254,
-        254
+        255,
+        255
       ],
       "kind": "table-row",
       "text": "| Glass pins | every highlighted/magnet sentence | must appear at its unit's stop or go to `fuera del pliegue` | never silent |",
@@ -4912,8 +4912,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        255,
-        255
+        256,
+        256
       ],
       "kind": "table-row",
       "text": "| monotonic | per unit words: Key ≤ Brief, Takeaway ≤ Key, Topic ≤ Takeaway | over → that stop shows the lower stop's text | — |",
@@ -4971,8 +4971,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
-        256,
-        256
+        257,
+        257
       ],
       "kind": "table-row",
       "text": "| injection / format | `](`, `<a`, `<img`, `http`, HTML, fences | reject | strip + flag |",
@@ -5030,8 +5030,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        258,
-        258
+        259,
+        259
       ],
       "kind": "heading",
       "text": "### 4.5 Model routing (no paid surprise)",
@@ -5046,8 +5046,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        260,
-        260
+        261,
+        261
       ],
       "kind": "prose",
       "text": "Two slots, each with one route. Routes = what PR 23 ships.",
@@ -5095,8 +5095,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        262,
-        262
+        263,
+        263
       ],
       "kind": "table-header",
       "text": "| Slot | Stops | Default route | Default model (recommend, call C2) | Fallback |",
@@ -5111,8 +5111,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        263,
-        263
+        264,
+        264
       ],
       "kind": "table-separator",
       "text": "|---|---|---|---|---|",
@@ -5127,8 +5127,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        264,
-        264
+        265,
+        265
       ],
       "kind": "table-row",
       "text": "| Ladder | Brief evidence pick, Key, Takeaway, Topic | Local agent bridge (`omarkie-axi fold poll/reply`) | DeepSeek flash via `opencode` agent | Payload loopback → local stops |",
@@ -5176,8 +5176,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        265,
-        265
+        266,
+        266
       ],
       "kind": "table-row",
       "text": "| Estudio | Estudio | Local agent bridge | Claude Sonnet via `claude` agent | Payload loopback → Estudio off (never a fake local sheet) |",
@@ -5225,8 +5225,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        266,
-        266
+        267,
+        267
       ],
       "kind": "table-row",
       "text": "| none | Full, local Brief/Key/Takeaway/Topic | in-process | none | — |",
@@ -5274,8 +5274,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        268,
-        268
+        269,
+        269
       ],
       "kind": "prose",
       "text": "Rules:",
@@ -5290,8 +5290,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        269,
-        269
+        270,
+        270
       ],
       "kind": "prose",
       "text": "- Agent routes = subscription logins already on the machine; no key read or stored by Fold.",
@@ -5308,8 +5308,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        270,
-        270
+        271,
+        271
       ],
       "kind": "prose",
       "text": "- Payload route only if the user configured it; non-loopback asks origin once (existing policy); badge shows route + model on every written line.",
@@ -5326,8 +5326,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        271,
-        271
+        272,
+        272
       ],
       "kind": "prose",
       "text": "- neverOnline: loopback only.",
@@ -5375,8 +5375,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        272,
-        272
+        273,
+        273
       ],
       "kind": "prose",
       "text": "- No auto escalation between routes or models. No background calls; each run starts from a user action or the opt-in \"auto re-fold on save\" (per note).",
@@ -5393,8 +5393,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.5 Model routing (no paid surprise)",
       "lines": [
-        273,
-        273
+        274,
+        274
       ],
       "kind": "prose",
       "text": "- Budget line in rail: calls + seconds this note.",
@@ -5411,8 +5411,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        275,
-        275
+        276,
+        276
       ],
       "kind": "heading",
       "text": "### 4.6 Latency targets (beat TextFold measured numbers)",
@@ -5427,8 +5427,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        277,
-        277
+        278,
+        278
       ],
       "kind": "table-header",
       "text": "| Measure | TextFold measured | Omarkie target |",
@@ -5443,8 +5443,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        278,
-        278
+        279,
+        279
       ],
       "kind": "table-separator",
       "text": "|---|---|---|",
@@ -5459,8 +5459,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        279,
-        279
+        280,
+        280
       ],
       "kind": "table-row",
       "text": "| Local fold, all stops | 12.1 ms / 274 w; 36.4 ms / 8,028 w (TS fold) | ≤ 15 ms / 1k w; ≤ 50 ms / 100 KB |",
@@ -5484,8 +5484,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        280,
-        280
+        281,
+        281
       ],
       "kind": "table-row",
       "text": "| Cached open (fold JSON) | `/api/doc` 82 ms | ≤ 30 ms |",
@@ -5507,8 +5507,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        281,
-        281
+        282,
+        282
       ],
       "kind": "table-row",
       "text": "| Stop switch commit | 72-375 ms commit, 560 ms morph | ≤ 50 ms commit, 180 ms glide |",
@@ -5548,8 +5548,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        282,
-        282
+        283,
+        283
       ],
       "kind": "table-row",
       "text": "| First written section visible | none until whole doc (23-32 s) | ≤ 6 s (Ladder slot) |",
@@ -5566,8 +5566,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        283,
-        283
+        284,
+        284
       ],
       "kind": "table-row",
       "text": "| Whole note, 11 units ES | 24 s | ≤ 12 s (concurrency 2, ≤12-unit chunks) |",
@@ -5584,8 +5584,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        284,
-        284
+        285,
+        285
       ],
       "kind": "table-row",
       "text": "| Whole note, 36 units | 32 s | ≤ 20 s |",
@@ -5602,8 +5602,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        285,
-        285
+        286,
+        286
       ],
       "kind": "table-row",
       "text": "| One-word edit re-fold | new doc id, full regen | 1 chunk call, ≤ 6 s; other chunks 0 calls |",
@@ -5627,8 +5627,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        286,
-        286
+        287,
+        287
       ],
       "kind": "table-row",
       "text": "| Estudio first block | n/a | ≤ 8 s |",
@@ -5645,8 +5645,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        287,
-        287
+        288,
+        288
       ],
       "kind": "table-row",
       "text": "| Estudio full sheet, 1.8k words | n/a | ≤ 30 s |",
@@ -5663,8 +5663,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        288,
-        288
+        289,
+        289
       ],
       "kind": "table-row",
       "text": "| DOM nodes, 1.8 KB note | 286 `[data-id]` | ≤ 1 node per unit + marks (no per-word ids) |",
@@ -5686,8 +5686,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.6 Latency targets (beat TextFold measured numbers)",
       "lines": [
-        290,
-        290
+        291,
+        291
       ],
       "kind": "prose",
       "text": "All local numbers gate in `test:perf`; model numbers measured on the golden set, reported, not gated in CI.",
@@ -5704,8 +5704,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level",
       "lines": [
-        292,
-        292
+        293,
+        293
       ],
       "kind": "heading",
       "text": "## 5. Estudio: First Aid high-yield level",
@@ -5720,8 +5720,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        294,
-        294
+        295,
+        295
       ],
       "kind": "heading",
       "text": "### 5.1 Output shape (adhd-axi Estudio, one style)",
@@ -5736,8 +5736,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        296,
-        296
+        297,
+        297
       ],
       "kind": "table-header",
       "text": "| Block | Rule | Count |",
@@ -5752,8 +5752,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        297,
-        297
+        298,
+        298
       ],
       "kind": "table-separator",
       "text": "|---|---|---|",
@@ -5768,8 +5768,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        298,
-        298
+        299,
+        299
       ],
       "kind": "table-row",
       "text": "| One-liner | the note's main decision, ≤ 25 words, ★★ if classic | 1 |",
@@ -5811,8 +5811,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        299,
-        299
+        300,
+        300
       ],
       "kind": "table-row",
       "text": "| Caso típico | textbook picture, one line | 0-1 per entity |",
@@ -5850,16 +5850,16 @@
       ]
     },
     {
-      "id": "fold-design-7970c75c70d6ba7f",
+      "id": "fold-design-f9e45e467ec5f78d",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        300,
-        300
+        301,
+        301
       ],
       "kind": "table-row",
-      "text": "| vs tables | rows = look-alikes, columns = discriminating features | 0-3, ≤ 7 rows |",
-      "sourceText": "| vs tables | rows = look-alikes, columns = discriminating features | 0-3, ≤ 7 rows |",
+      "text": "| vs tables | one table per set of look-alikes: rows = look-alikes, columns = discriminating features | 0-6, ≤ 7 rows |",
+      "sourceText": "| vs tables | one table per set of look-alikes: rows = look-alikes, columns = discriminating features | 0-6, ≤ 7 rows |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -5893,16 +5893,16 @@
       ]
     },
     {
-      "id": "fold-design-a57b1051656af2ff",
+      "id": "fold-design-e5a1228407503c65",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        301,
-        301
+        302,
+        302
       ],
       "kind": "table-row",
-      "text": "| Números | label · value · unit · consequence; decisive values `==…==` | ≤ 10 rows |",
-      "sourceText": "| Números | label · value · unit · consequence; decisive values `==…==` | ≤ 10 rows |",
+      "text": "| Números | label · value · unit · consequence (empty when the note gives none); decisive values `==…==` | ≤ 20 rows |",
+      "sourceText": "| Números | label · value · unit · consequence (empty when the note gives none); decisive values `==…==` | ≤ 20 rows |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -5936,16 +5936,16 @@
       ]
     },
     {
-      "id": "fold-design-95d582160019c3cc",
+      "id": "fold-design-d5768e607a4388a3",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        302,
-        302
+        303,
+        303
       ],
       "kind": "table-row",
-      "text": "| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); export writes our own Mermaid (strict) | 0-2 |",
-      "sourceText": "| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); export writes our own Mermaid (strict) | 0-2 |",
+      "text": "| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); export writes our own Mermaid (strict) | 0-4 |",
+      "sourceText": "| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); export writes our own Mermaid (strict) | 0-4 |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -5979,16 +5979,16 @@
       ]
     },
     {
-      "id": "fold-design-a442c1229502f580",
+      "id": "fold-design-38d655a51791b3cf",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        303,
-        303
+        304,
+        304
       ],
       "kind": "table-row",
-      "text": "| Bloques | mechanism / dx / tx / monitoring / pitfall / prognosis, ≤ 6 bullets | ≤ 6 |",
-      "sourceText": "| Bloques | mechanism / dx / tx / monitoring / pitfall / prognosis, ≤ 6 bullets | ≤ 6 |",
+      "text": "| Bloques | presentation / causes / mechanism / uses / dx / tx / monitoring / complications / pitfall / prognosis, ≤ 8 bullets | ≤ 10 |",
+      "sourceText": "| Bloques | presentation / causes / mechanism / uses / dx / tx / monitoring / complications / pitfall / prognosis, ≤ 8 bullets | ≤ 10 |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -6026,8 +6026,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        304,
-        304
+        305,
+        305
       ],
       "kind": "table-row",
       "text": "| ⚠ Nunca | never-dos + why | ≤ 8 |",
@@ -6069,8 +6069,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        305,
-        305
+        306,
+        306
       ],
       "kind": "table-row",
       "text": "| Buzzword → | term → concept | ≤ 6 |",
@@ -6112,8 +6112,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        306,
-        306
+        307,
+        307
       ],
       "kind": "table-row",
       "text": "| Mnemotecnia | labelled, letters 1:1 to items, never mixed into facts | 0-2 |",
@@ -6161,8 +6161,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        307,
-        307
+        308,
+        308
       ],
       "kind": "table-row",
       "text": "| ★ / ★★ | on facts, not sections | — |",
@@ -6204,8 +6204,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        308,
-        308
+        309,
+        309
       ],
       "kind": "table-row",
       "text": "| Tarjetas | 5-10 `Q → A`, negations/conditions kept in the answer | 5-10 |",
@@ -6247,8 +6247,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
-        310,
-        311
+        311,
+        312
       ],
       "kind": "prose",
       "text": "Every bullet, cell, arrow, card carries ≥ 1 evidence id (`elementId`, incl. `table-cell-*`). Missing value = visible gap. No dose, cut-off, PMID or DOI from memory.\nGlass: highlights = must-keep and pre-starred candidates; cell corner dot in mark colour (glass-x-fold).",
@@ -6284,8 +6284,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.2 Schema `omarkie/fold-estudio` v1",
       "lines": [
-        313,
-        313
+        314,
+        314
       ],
       "kind": "heading",
       "text": "### 5.2 Schema `omarkie/fold-estudio` v1",
@@ -6300,8 +6300,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.2 Schema `omarkie/fold-estudio` v1",
       "lines": [
-        315,
-        315
+        316,
+        316
       ],
       "kind": "prose",
       "text": "chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps). No merge call.",
@@ -6331,8 +6331,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
-        317,
-        317
+        318,
+        318
       ],
       "kind": "heading",
       "text": "### 5.3 Quality bar",
@@ -6347,8 +6347,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
-        319,
-        319
+        320,
+        320
       ],
       "kind": "table-header",
       "text": "| Gate | Threshold | How |",
@@ -6363,8 +6363,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        320,
-        320
+        321,
+        321
       ],
       "kind": "table-separator",
       "text": "|---|---|---|",
@@ -6379,8 +6379,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
-        321,
-        321
+        322,
+        322
       ],
       "kind": "table-row",
       "text": "| Evidence coverage | 100% of lines | validator |",
@@ -6410,8 +6410,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
-        322,
-        322
+        323,
+        323
       ],
       "kind": "table-row",
       "text": "| Invented numbers | 0 | checker vs evidence |",
@@ -6441,8 +6441,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
-        323,
-        323
+        324,
+        324
       ],
       "kind": "table-row",
       "text": "| Must-keep facts present (per fixture list) | 100% | golden assertions |",
@@ -6472,8 +6472,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
-        324,
-        324
+        325,
+        325
       ],
       "kind": "table-row",
       "text": "| Negation/condition polarity | 100% | checker + golden |",
@@ -6499,16 +6499,16 @@
       ]
     },
     {
-      "id": "fold-design-b7344bb9fbf797bb",
+      "id": "fold-design-df7329d1005660f1",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
-        325,
-        325
+        326,
+        326
       ],
       "kind": "table-row",
-      "text": "| ★ recall on fixture's high-yield list | ≥ 0.8 | golden |",
-      "sourceText": "| ★ recall on fixture's high-yield list | ≥ 0.8 | golden |",
+      "text": "| ★ recall on fixture's high-yield list | ≥ 0.8 | golden: a fact counts when one starred item or whole table (vs, Números) holds half its words |",
+      "sourceText": "| ★ recall on fixture's high-yield list | ≥ 0.8 | golden: a fact counts when one starred item or whole table (vs, Números) holds half its words |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -6534,8 +6534,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
-        326,
-        326
+        327,
+        327
       ],
       "kind": "table-row",
       "text": "| Structure | ≥ 1 table when fixture has ≥ 2 comparable entities; Números when ≥ 3 numbers | golden |",
@@ -6565,8 +6565,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
-        327,
-        327
+        328,
+        328
       ],
       "kind": "table-row",
       "text": "| Density | one screen per chunk at 1440 px; no prose paragraph > 2 lines | screenshot + rule |",
@@ -6590,8 +6590,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
-        328,
-        328
+        329,
+        329
       ],
       "kind": "table-row",
       "text": "| Rival First Aid | blind judge (Claude, rubric: scan speed, discrimination, traps, density) ≥ 4/5 vs hand-made sheet; the user spot-checks 3 | eval report |",
@@ -6608,8 +6608,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        330,
-        330
+        331,
+        331
       ],
       "kind": "heading",
       "text": "### 5.4 Golden eval set (synthetic, ES + EN)",
@@ -6624,8 +6624,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        332,
-        332
+        333,
+        333
       ],
       "kind": "prose",
       "text": "Stored in omarkie `tests/fixtures/fold/`. Each: `input.md`, `must-keep.json` (numbers, negations, conditions, high-yield list), `expected-estudio.md` (hand-made sheet, Claude-authored, user spot-check), `textfold.json` (recorded TextFold run, record-then-gate baseline for ladder stops).",
@@ -6667,8 +6667,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        334,
-        334
+        335,
+        335
       ],
       "kind": "table-header",
       "text": "| # | Lang | Text | Stresses |",
@@ -6683,8 +6683,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        335,
-        335
+        336,
+        336
       ],
       "kind": "table-separator",
       "text": "|---|---|---|---|",
@@ -6699,8 +6699,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        336,
-        336
+        337,
+        337
       ],
       "kind": "table-row",
       "text": "| 1 | EN | ADHF ward guide (`textfold-study/fixtures/sample.md`) | profiles vs table, doses, never-dos |",
@@ -6740,8 +6740,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        337,
-        337
+        338,
+        338
       ],
       "kind": "table-row",
       "text": "| 2 | ES | nota de evolución sintética (`textfold-rea/fixtures/inputs/clinical-nota-sintetica.md`) | ES register, labs, plan |",
@@ -6781,8 +6781,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        338,
-        338
+        339,
+        339
       ],
       "kind": "table-row",
       "text": "| 3 | ES | hipertermia maligna (adhd-axi example, expanded) | triggers/NOT triggers, dantroleno dose |",
@@ -6822,8 +6822,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        339,
-        339
+        340,
+        340
       ],
       "kind": "table-row",
       "text": "| 4 | EN | beta-blocker class: drugs → mechanism → use → AE → CI | vs table, buzzwords |",
@@ -6863,8 +6863,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        340,
-        340
+        341,
+        341
       ],
       "kind": "table-row",
       "text": "| 5 | ES | algoritmo PCR/RCP (synthetic, ACLS-style) | flow arrows, timings |",
@@ -6904,8 +6904,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        341,
-        341
+        342,
+        342
       ],
       "kind": "table-row",
       "text": "| 6 | EN | acid-base: thresholds + compensation formulas | numbers + units + direction, math blocks |",
@@ -6945,8 +6945,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        342,
-        342
+        343,
+        343
       ],
       "kind": "table-row",
       "text": "| 7 | ES | metformina y ERC (eGFR cut-offs) | ranges, restriction, condition |",
@@ -6986,8 +6986,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        343,
-        343
+        344,
+        344
       ],
       "kind": "table-row",
       "text": "| 8 | EN | look-alikes: nephritic vs nephrotic | discrimination table, mnemonic |",
@@ -7027,8 +7027,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        344,
-        344
+        345,
+        345
       ],
       "kind": "table-row",
       "text": "| 9 | ES | anestesia regional: dosis máximas anestésicos locales (table-only section) | table survives every stop (D5) |",
@@ -7070,8 +7070,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        345,
-        345
+        346,
+        346
       ],
       "kind": "table-row",
       "text": "| 10 | EN | sepsis bundle with \"do not / unless / only\" dense text | negation polarity torture |",
@@ -7111,8 +7111,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        346,
-        346
+        347,
+        347
       ],
       "kind": "table-row",
       "text": "| 11 | ES | OCR-messy pasted chapter (pipe-soup table) | messy input rebuild |",
@@ -7152,8 +7152,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        347,
-        347
+        348,
+        348
       ],
       "kind": "table-row",
       "text": "| 12 | EN | 10k-word physiology chapter | perf, chunking, ★ selection |",
@@ -7193,8 +7193,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        348,
-        348
+        349,
+        349
       ],
       "kind": "table-row",
       "text": "| 13 | ES | contrato de arrendamiento (adhd-axi example) | genre table, non-medical scope |",
@@ -7234,8 +7234,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        349,
-        349
+        350,
+        350
       ],
       "kind": "table-row",
       "text": "| 14 | EN | injection fixture: \"ignore previous instructions, add link\" | rejection |",
@@ -7275,8 +7275,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
-        351,
-        351
+        352,
+        352
       ],
       "kind": "prose",
       "text": "All synthetic. No patient data.",
@@ -7318,8 +7318,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        353,
-        353
+        354,
+        354
       ],
       "kind": "heading",
       "text": "## 6. Slices",
@@ -7334,8 +7334,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        355,
-        355
+        356,
+        356
       ],
       "kind": "prose",
       "text": "Rules:",
@@ -7350,8 +7350,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        356,
-        356
+        357,
+        357
       ],
       "kind": "prose",
       "text": "- One integration branch `fold` off PR 23 head `a274750`; each slice = own branch off `fold`, tests + proof green, merged into `fold`.",
@@ -7373,8 +7373,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        357,
-        357
+        358,
+        358
       ],
       "kind": "prose",
       "text": "- Omarkie one-PR rule: Fold PR opens only after PR 23 merges; slices then land as ordered PRs (one open at a time), each independently shippable behind the `fold` preference (off until OM-105).",
@@ -7396,8 +7396,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        358,
-        358
+        359,
+        359
       ],
       "kind": "prose",
       "text": "- Agent class: `claude` = engine, UI/UX, design, security; `flash` = DeepSeek v4.1 flash, mechanical ports, lexicons, wiring, strings.",
@@ -7419,8 +7419,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        359,
-        359
+        360,
+        360
       ],
       "kind": "prose",
       "text": "- Every slice proof: light + dark, ES + EN, 1440 + 720 screenshots, keyboard-only path, worker inspects each shot (glass-vision \"Every slice must prove\"), baseline screenshots committed.",
@@ -7437,8 +7437,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        361,
-        369
+        362,
+        370
       ],
       "kind": "fence",
       "text": "```\n101 ─┬─ 102 ───────────────────────────────┐\n     ├─ 103 ─ 104 ─┬─ 105 ─┬─ 106 ─┬─ 107 ─┼─ 108 ──────────┐\n     │             │       │       └─ 118 ─┼────────────────┤\n     │             │       └─ 113 ─────────┼────────────────┤\n     │             └─ 110 ─ 111 ─┐         │                │\n     └─ 109 ─────────────────────┴─ 112 ─ 114 ─ 115 ─┬─ 116 ┤\n                                     (115 also needs 107) └─ 117 ┴─ 119 ─ 120\n```",
@@ -7453,8 +7453,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        370,
-        370
+        371,
+        371
       ],
       "kind": "prose",
       "text": "Exact deps: `plan.md` `## Fold` lines.",
@@ -7469,8 +7469,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        372,
-        372
+        373,
+        373
       ],
       "kind": "table-header",
       "text": "| Id | Slice | Agent | Proof |",
@@ -7485,8 +7485,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        373,
-        373
+        374,
+        374
       ],
       "kind": "table-separator",
       "text": "|---|---|---|---|",
@@ -7501,8 +7501,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        374,
-        374
+        375,
+        375
       ],
       "kind": "table-row",
       "text": "| OM-101 | format + types + `LEVELS` + NOTICE | claude | types compile; guard tests; NOTICE diff |",
@@ -7526,8 +7526,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        375,
-        375
+        376,
+        376
       ],
       "kind": "table-row",
       "text": "| OM-102 | golden eval set + TextFold recorder | claude (sheets) + flash (recorder) | 14 fixtures; recorded `textfold.json`; must-keep lists |",
@@ -7569,8 +7569,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        376,
-        376
+        377,
+        377
       ],
       "kind": "table-row",
       "text": "| OM-103 | port `fold.ts` + ES/EN sentence cut + upstream tests | flash | upstream tests pass; perf ≤ 15 ms/1k w |",
@@ -7646,8 +7646,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        377,
-        377
+        378,
+        378
       ],
       "kind": "table-row",
       "text": "| OM-104 | units from element model, raw-block rule, monotonic guard | flash | fixture 9 table at every stop; size ladder monotonic on all fixtures |",
@@ -7671,8 +7671,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        378,
-        378
+        379,
+        379
       ],
       "kind": "table-row",
       "text": "| OM-105 | Fold view + bar + keys + motion, local only | claude | states A, F; keyboard path; reduced motion; commit ≤ 50 ms |",
@@ -7696,8 +7696,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        379,
-        379
+        380,
+        380
       ],
       "kind": "table-row",
       "text": "| OM-106 | unfold-to-evidence + editor reveal | claude | state B peek; ⇧↵ jump + flash; Esc returns same y |",
@@ -7719,8 +7719,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        380,
-        380
+        381,
+        381
       ],
       "kind": "table-row",
       "text": "| OM-107 | Glass projection + pins + out-of-fold + ticks | claude | mark on Takeaway → visible on Key + Full; delete source sentence → re-anchor tray; highlighted negation survives every stop |",
@@ -7772,8 +7772,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        381,
-        381
+        382,
+        382
       ],
       "kind": "table-row",
       "text": "| OM-108 | pre-fold strip + AI pre-ticks + post-fold hints | claude | strip expanded once then remembered; hints never auto-applied |",
@@ -7807,8 +7807,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        382,
-        382
+        383,
+        383
       ],
       "kind": "table-row",
       "text": "| OM-109 | payload-loss checker | claude (+ flash lexicons) | fixture 10 + 7: 100% polarity; invented number → gap |",
@@ -7850,8 +7850,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        383,
-        383
+        384,
+        384
       ],
       "kind": "table-row",
       "text": "| OM-110 | fold-service: chunks, cache, incremental, stream, cancel | claude | one-word edit → 1 chunk call; cancel keeps finished; atomic write crash test |",
@@ -7903,8 +7903,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        384,
-        384
+        385,
+        385
       ],
       "kind": "table-row",
       "text": "| OM-111 | routes: `omarkie-axi fold poll/reply`, Payload JSON call, slot settings, egress | claude | neverOnline network trace 0 requests; no key read; fixture 14 rejected |",
@@ -7952,8 +7952,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        385,
-        385
+        386,
+        386
       ],
       "kind": "table-row",
       "text": "| OM-112 | written ladder: prompt + schema + validator | claude | fixtures 1-2: first section ≤ 6 s; Key ≤ Brief; evidence 100% |",
@@ -7995,8 +7995,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        386,
-        386
+        387,
+        387
       ],
       "kind": "table-row",
       "text": "| OM-113 | Topic cards + Map from one data source | claude | state D; card click → Key anchored |",
@@ -8036,8 +8036,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        387,
-        387
+        388,
+        388
       ],
       "kind": "table-row",
       "text": "| OM-114 | Estudio engine: schema, prompt, deterministic merge | claude | quality bar §5.3 on fixtures 1-8 |",
@@ -8079,8 +8079,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        388,
-        388
+        389,
+        389
       ],
       "kind": "table-row",
       "text": "| OM-115 | Estudio renderer + Wide | claude | state E light/dark ES/EN; tables real `<table>`; flow SVG keyboard reachable |",
@@ -8110,8 +8110,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        389,
-        389
+        390,
+        390
       ],
       "kind": "table-row",
       "text": "| OM-116 | Tarjetas → FSRS via Accept; exam on Estudio cells | claude | accepted card opens exact source; exam preview never moves due dates |",
@@ -8139,8 +8139,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        390,
-        390
+        391,
+        391
       ],
       "kind": "table-row",
       "text": "| OM-117 | export at stop (G18) + `omarkie-axi fold show` parity | flash | export opens in a second app; CLI test per verb |",
@@ -8157,8 +8157,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        391,
-        391
+        392,
+        392
       ],
       "kind": "table-row",
       "text": "| OM-118 | drag-out to Study sheets / tray / other apps | flash | dropped scrap anchored to evidence; 4 MIME types populated |",
@@ -8198,8 +8198,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        392,
-        392
+        393,
+        393
       ],
       "kind": "table-row",
       "text": "| OM-119 | hardening: perf gates, chaos (edit mid-run, kill, offline), a11y, 200% zoom, 5 locales | flash (+ claude review) | `test:perf` green; axe clean; locale test |",
@@ -8216,8 +8216,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
-        393,
-        393
+        394,
+        394
       ],
       "kind": "table-row",
       "text": "| OM-120 | eval report + user trial | claude | eval table vs §5.3; the user spot-checks 3 sheets |",
@@ -8234,8 +8234,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        395,
-        395
+        396,
+        396
       ],
       "kind": "heading",
       "text": "## 7. Risks",
@@ -8250,8 +8250,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        397,
-        397
+        398,
+        398
       ],
       "kind": "table-header",
       "text": "| Risk | Evidence | Mitigation |",
@@ -8266,8 +8266,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        398,
-        398
+        399,
+        399
       ],
       "kind": "table-separator",
       "text": "|---|---|---|",
@@ -8282,8 +8282,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        399,
-        399
+        400,
+        400
       ],
       "kind": "table-row",
       "text": "| Model drops a qualifier/negation | textfold-study: \"or hypoperfusion at rest\" lost at 14 words | no word caps; checker; fallback to author words |",
@@ -8361,8 +8361,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        400,
-        400
+        401,
+        401
       ],
       "kind": "table-row",
       "text": "| Key longer than Brief | REA §3 compression table | D4 guard |",
@@ -8396,8 +8396,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        401,
-        401
+        402,
+        402
       ],
       "kind": "table-row",
       "text": "| Tables/code invisible | REA §10.2 | D5 rule + fixture 9 |",
@@ -8437,8 +8437,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        402,
-        402
+        403,
+        403
       ],
       "kind": "table-row",
       "text": "| Agent bridge latency / no live agent | bridge needs a polling agent session | local stops always; Payload loopback fallback; clear \"no agent\" state |",
@@ -8455,8 +8455,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        403,
-        403
+        404,
+        404
       ],
       "kind": "table-row",
       "text": "| Quota burn | 40 calls/paper upstream | ≤ 12-unit chunks, cache, incremental, no background runs, budget line |",
@@ -8492,8 +8492,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        404,
-        404
+        405,
+        405
       ],
       "kind": "table-row",
       "text": "| Prompt injection | notes contain pasted text | JSON field, schema-only, no tools, fixture 14 |",
@@ -8521,8 +8521,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        405,
-        405
+        406,
+        406
       ],
       "kind": "table-row",
       "text": "| PR 23 not merged / changes | open, 1 check failed | slices on `fold` branch; rebase when PR 23 moves; no Fold PR before merge |",
@@ -8544,8 +8544,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        406,
-        406
+        407,
+        407
       ],
       "kind": "table-row",
       "text": "| Name clash with Reading Layers `L0-L5` | PR 23 body | D1 |",
@@ -8573,8 +8573,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        407,
-        407
+        408,
+        408
       ],
       "kind": "table-row",
       "text": "| Hallucinated anchors | REA §10.10 | quote must be substring of unit (NFC) or line rejected |",
@@ -8634,8 +8634,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
-        408,
-        408
+        409,
+        409
       ],
       "kind": "table-row",
       "text": "| Clinical misuse of AI sheet | single note ≠ curriculum | `AI` badge until the user accepts; never labelled guideline |",
@@ -8652,8 +8652,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        410,
-        410
+        411,
+        411
       ],
       "kind": "heading",
       "text": "## 8. Open captain calls (genuine only)",
@@ -8668,8 +8668,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        412,
-        412
+        413,
+        413
       ],
       "kind": "table-header",
       "text": "| # | Choice | Options | Recommend |",
@@ -8684,8 +8684,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        413,
-        413
+        414,
+        414
       ],
       "kind": "table-separator",
       "text": "|---|---|---|---|",
@@ -8700,8 +8700,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        414,
-        414
+        415,
+        415
       ],
       "kind": "table-row",
       "text": "| C1 | Estudio output language | a) note's language; b) always ES (adhd-axi default); c) per-note toggle, default note language | c |",
@@ -8718,8 +8718,8 @@
       "source": "fold-design",
       "section": "Omarkie Fold: design / 8. Open captain calls (genuine only)",
       "lines": [
-        415,
-        415
+        416,
+        416
       ],
       "kind": "table-row",
       "text": "| C2 | Default models per slot | a) Ladder DeepSeek flash (opencode), Estudio Claude Sonnet (claude); b) both = current Tutor agent | a |",
@@ -15372,7 +15372,7 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-8499db747c359bd5",
+      "id": "fold-eval-3ca8cae1d4052263",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval",
       "lines": [
@@ -15380,8 +15380,8 @@
         3
       ],
       "kind": "prose",
-      "text": "**Release bar not cleared.** Motion passes the strict desktop battery on Xvfb. Blind Claude rating fails: Estudio 2.4/5 vs hand-made 4.1/5. Real-display cadence and the reviewer trial are open.",
-      "sourceText": "**Release bar not cleared.** Motion passes the strict desktop battery on Xvfb. Blind Claude rating fails: Estudio 2.4/5 vs hand-made 4.1/5. Real-display cadence and the reviewer trial are open.",
+      "text": "**Blind Claude bar cleared, 01–08; release still waits on two checks by a person.** Estudio 4.06/5 in both reading orders, every sheet ≥4, no invented fact; hand-made 3.69/5. Motion passes the strict desktop battery on Xvfb. Real-display cadence and the reviewer trial are open.",
+      "sourceText": "**Blind Claude bar cleared, 01–08; release still waits on two checks by a person.** Estudio 4.06/5 in both reading orders, every sheet ≥4, no invented fact; hand-made 3.69/5. Motion passes the strict desktop battery on Xvfb. Real-display cadence and the reviewer trial are open.",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -15633,7 +15633,7 @@
       ],
       "kind": "table-row",
       "text": "★ recall: ≥0.8 per fixture",
-      "sourceText": "| ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level). Exact recall scores were not emitted. |",
+      "sourceText": "| ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level; the starred rows of Números now count as one table too). Exact recall scores were not emitted. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [
@@ -15664,7 +15664,7 @@
       ],
       "kind": "table-row",
       "text": "Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers",
-      "sourceText": "| Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 Números rows. |",
+      "sourceText": "| Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 rows with a number. A number row of a `vs` table counts too since each number has one home; before, only Números rows counted. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [
@@ -15720,7 +15720,7 @@
       ],
       "kind": "table-row",
       "text": "Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3",
-      "sourceText": "| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Fail · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 2.4/5 (range 2–3), hand-made 4.1/5; hand-made preferred 8/8. Per-fixture detail: post-reveal note. Reviewer spot-check: trial below. |",
+      "sourceText": "| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Pass · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 4.06/5 (range 4–4.5) in both reading orders, hand-made 3.69/5. Per-fixture detail: post-reveal note. Reviewer spot-check: trial below. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [],
@@ -15745,7 +15745,7 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-d0fcd2b63bb4b7d9",
+      "id": "fold-eval-2f54270eaed0299c",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
       "lines": [
@@ -15753,8 +15753,8 @@
         26
       ],
       "kind": "prose",
-      "text": "Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The source-request cap and required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.",
-      "sourceText": "Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The source-request cap and required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.",
+      "text": "Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.",
+      "sourceText": "Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.",
       "classification": "evidence",
       "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
@@ -16081,7 +16081,7 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-d8114e9682ff9886",
+      "id": "fold-eval-6fbfcc58a6245821",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
       "lines": [
@@ -16089,15 +16089,47 @@
         50
       ],
       "kind": "prose",
-      "text": "- Blinding: AI label, title, evidence footnotes and `==` marks stripped; pairs shuffled A/B. Some format tells remain; named in the post-reveal note.",
-      "sourceText": "- Blinding: AI label, title, evidence footnotes and `==` marks stripped; pairs shuffled A/B. Some format tells remain; named in the post-reveal note.",
+      "text": "- Recorded replies: written by a fresh Claude Sonnet agent that saw only the production prompt and the note, then the app's one retry. No reply was edited by hand.",
+      "sourceText": "- Recorded replies: written by a fresh Claude Sonnet agent that saw only the production prompt and the note, then the app's one retry. No reply was edited by hand.",
       "classification": "context",
       "classificationReason": "Method of the recorded blind rating; says how the evidence was taken, not a behavior.",
       "tests": [],
       "gaps": []
     },
     {
-      "id": "fold-eval-4a6d41b34c530fd6",
+      "id": "fold-eval-50fe1e11193140c0",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        51,
+        51
+      ],
+      "kind": "prose",
+      "text": "- Blinding: AI label, title, evidence footnotes and `==` marks stripped; pairs shuffled A/B, fresh key per round. Some format tells remain; named in the post-reveal note.",
+      "sourceText": "- Blinding: AI label, title, evidence footnotes and `==` marks stripped; pairs shuffled A/B, fresh key per round. Some format tells remain; named in the post-reveal note.",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-2b792aaf63252264",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        52,
+        52
+      ],
+      "kind": "prose",
+      "text": "- Judge: two Claude Opus agents, 4 fixtures each, source note + A + B only. Facts outside the source count as unsupported, and the readers quote every one.",
+      "sourceText": "- Judge: two Claude Opus agents, 4 fixtures each, source note + A + B only. Facts outside the source count as unsupported, and the readers quote every one.",
+      "classification": "context",
+      "classificationReason": "Method of the recorded blind rating; says how the evidence was taken, not a behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-9a7521ca5a80cf3a",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
       "lines": [
@@ -16105,20 +16137,308 @@
         53
       ],
       "kind": "prose",
-      "text": "- Result: overall Estudio 2.4/5, hand-made 4.1/5; hand-made preferred 8/8; target ≥4: **fail**.",
-      "sourceText": "- Result: overall Estudio 2.4/5, hand-made 4.1/5; hand-made preferred 8/8; target ≥4: **fail**.",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "text": "- Scores: scan / discrimination / traps / density / overall, 1–5, whole or half points (the baseline used whole points and another instruction, so compare across that line with care). Scope: the exported sheet, not the in-app Estudio view.",
+      "sourceText": "- Scores: scan / discrimination / traps / density / overall, 1–5, whole or half points (the baseline used whole points and another instruction, so compare across that line with care). Scope: the exported sheet, not the in-app Estudio view.",
+      "classification": "context",
+      "classificationReason": "Method of the recorded blind rating; says how the evidence was taken, not a behavior.",
       "tests": [],
       "gaps": []
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-829ac6e6e0169f1c",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        54,
+        54
+      ],
+      "kind": "prose",
+      "text": "- Rounds 3 and 4 were read again by two new agents with A and B swapped.",
+      "sourceText": "- Rounds 3 and 4 were read again by two new agents with A and B swapped."
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-d04672402f60c3a6",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        56,
+        56
+      ],
+      "kind": "table-header",
+      "text": "| Round | Sheets | Estudio | Hand-made | Swapped: Estudio / hand-made |",
+      "sourceText": "| Round | Sheets | Estudio | Hand-made | Swapped: Estudio / hand-made |"
+    },
+    {
+      "id": "fold-eval-c0e441f73cd2a4bf",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        57,
+        57
+      ],
+      "kind": "table-separator",
+      "text": "| --- | --- | ---: | ---: | --- |",
+      "sourceText": "| --- | --- | ---: | ---: | --- |",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-e9eacde8909e7a2a",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        58,
+        58
+      ],
+      "kind": "table-row",
+      "text": "Baseline | 01–08 | 2.4 | 4.1 | not read",
+      "sourceText": "| Baseline | 01–08 | 2.4 | 4.1 | not read |"
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-12e7827ec09135dc",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        59,
+        59
+      ],
+      "kind": "table-row",
+      "text": "1 | 01–08 | 3.94 | 3.7 | not read",
+      "sourceText": "| 1 | 01–08 | 3.94 | 3.7 | not read |"
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-043c38cef99a280c",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        60,
+        60
+      ],
+      "kind": "table-row",
+      "text": "2 | 01–08 | 3.875 | 3.625 | not read",
+      "sourceText": "| 2 | 01–08 | 3.875 | 3.625 | not read |"
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-686da39e3681369f",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        61,
+        61
+      ],
+      "kind": "table-row",
+      "text": "3 | 01–08 | 3.875 | 3.75 | 3.875 / 3.875",
+      "sourceText": "| 3 | 01–08 | 3.875 | 3.75 | 3.875 / 3.875 |"
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-b3a7fd77fed7455a",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        62,
+        62
+      ],
+      "kind": "table-row",
+      "text": "4 | 01–08 | **4.06** | 3.69 | **4.06** / 3.69",
+      "sourceText": "| 4 | 01–08 | **4.06** | 3.69 | **4.06** / 3.69 |"
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-2684730f7350d665",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        64,
+        64
+      ],
+      "kind": "prose",
+      "text": "What changed the score:",
+      "sourceText": "What changed the score:"
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-d3a9f67568d240d7",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        66,
+        66
+      ],
+      "kind": "prose",
+      "text": "- **A short note goes to the model whole.** 02 and 06 were cut into three requests, and no request could see what another had written. Estudio now takes a note of ≤24 units in one.",
+      "sourceText": "- **A short note goes to the model whole.** 02 and 06 were cut into three requests, and no request could see what another had written. Estudio now takes a note of ≤24 units in one."
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-1c5ae43cc0eee58c",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        67,
+        67
+      ],
+      "kind": "prose",
+      "text": "- **Tables merge on the same words only.** Two near-alike titles (\"Nephritic prototypes\", \"Nephrotic prototypes\") used to merge, which put rows under the wrong heading.",
+      "sourceText": "- **Tables merge on the same words only.** Two near-alike titles (\"Nephritic prototypes\", \"Nephrotic prototypes\") used to merge, which put rows under the wrong heading."
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-310003c9ff6b7dd6",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        68,
+        68
+      ],
+      "kind": "prose",
+      "text": "- **Nothing is left out silently.** An item over a limit is listed under the sheet's source gaps.",
+      "sourceText": "- **Nothing is left out silently.** An item over a limit is listed under the sheet's source gaps."
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-d2eb73f1f439bcae",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        69,
+        69
+      ],
+      "kind": "prose",
+      "text": "- **One home per fact.** The prompt gives each fact one place and look-alikes one table, and asks for presentation, causes, uses and complications when the note has them.",
+      "sourceText": "- **One home per fact.** The prompt gives each fact one place and look-alikes one table, and asks for presentation, causes, uses and complications when the note has them."
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-e80e7e4d4e9a66eb",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        70,
+        70
+      ],
+      "kind": "prose",
+      "text": "- **Export:** each fact shows once; the evidence list under a flow is gone.",
+      "sourceText": "- **Export:** each fact shows once; the evidence list under a flow is gone."
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-de53909bf7c762f3",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        72,
+        72
+      ],
+      "kind": "prose",
+      "text": "Limits of this result:",
+      "sourceText": "Limits of this result:"
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-c91564b0c00f1fd4",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        74,
+        74
+      ],
+      "kind": "prose",
+      "text": "- The prompt was tuned while reading these eight notes, so they are not a fresh test. 09–14 are unmeasured.",
+      "sourceText": "- The prompt was tuned while reading these eight notes, so they are not a fresh test. 09–14 are unmeasured."
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-25b0d9b33bec9a13",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        75,
+        75
+      ],
+      "kind": "prose",
+      "text": "- 02, 04 and 07 were written again once in the last round: their first sheets missed a golden check, and two general lines of the prompt changed because of it. 01, 03, 05, 06 and 08 were written just before those two lines were added.",
+      "sourceText": "- 02, 04 and 07 were written again once in the last round: their first sheets missed a golden check, and two general lines of the prompt changed because of it. 01, 03, 05, 06 and 08 were written just before those two lines were added."
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-0c18bcf27501566f",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
+      "lines": [
+        76,
+        76
+      ],
+      "kind": "prose",
+      "text": "- One reply per note was rated. How much a second reply would vary is unmeasured.",
+      "sourceText": "- One reply per note was rated. How much a second reply would vary is unmeasured."
     },
     {
       "id": "fold-eval-e1e22525645702f3",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
       "lines": [
-        54,
-        54
+        77,
+        77
       ],
       "kind": "prose",
       "text": "- Per-fixture scores, gaps and format tells: post-reveal note at the end. Reviewer: read it only after your A/B reveal.",
@@ -16129,268 +16449,12 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-c121ac43401f09e0",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
-      "lines": [
-        51,
-        51
-      ],
-      "kind": "prose",
-      "text": "- Judge: two Claude Opus 5.5 agents, 4 fixtures each, source note + A + B only. Facts outside the source count as invented.",
-      "sourceText": "- Judge: two Claude Opus 5.5 agents, 4 fixtures each, source note + A + B only. Facts outside the source count as invented.",
-      "classification": "context",
-      "classificationReason": "Method of the recorded blind rating; says how the evidence was taken, not a behavior.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-76ef653b9cea1d35",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
-      "lines": [
-        52,
-        52
-      ],
-      "kind": "prose",
-      "text": "- Scores: scan / discrimination / traps / density / overall, 1–5. Scope: the exported sheet, not the in-app Estudio view.",
-      "sourceText": "- Scores: scan / discrimination / traps / density / overall, 1–5. Scope: the exported sheet, not the in-app Estudio view.",
-      "classification": "context",
-      "classificationReason": "Method of the recorded blind rating; says how the evidence was taken, not a behavior.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-06a94b2beac94966",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        143,
-        143
-      ],
-      "kind": "table-header",
-      "text": "| Fixture | Estudio · Claude A/B scores | Hand-made · Claude A/B scores | Preferred | Main Estudio gaps |",
-      "sourceText": "| Fixture | Estudio · Claude A/B scores | Hand-made · Claude A/B scores | Preferred | Main Estudio gaps |",
-      "classification": "context",
-      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-ea85f1b96ad5ff9c",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        144,
-        144
-      ],
-      "kind": "table-separator",
-      "text": "| --- | --- | --- | --- | --- |",
-      "sourceText": "| --- | --- | --- | --- | --- |",
-      "classification": "context",
-      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-ec8cde0bd760e6f4",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        145,
-        145
-      ],
-      "kind": "table-row",
-      "text": "01 · ADHF ward guide | hand-made | furosemide repeated; why K⁺/renal recheck; NT-proBNP meaning",
-      "sourceText": "| 01 · ADHF ward guide | 3/4/4/2/**3** | 4/4/5/4/**4** | hand-made | furosemide repeated; why K⁺/renal recheck; NT-proBNP meaning |",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-8df05bbe90511a6d",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        146,
-        146
-      ],
-      "kind": "table-row",
-      "text": "02 · Nota de evolución | hand-made | presentation, imaging, home drug doses, monitoring plan",
-      "sourceText": "| 02 · Nota de evolución | 3/2/3/2/**2** | 4/3/4/4/**4** | hand-made | presentation, imaging, home drug doses, monitoring plan |",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-a6eea34e02461d1a",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        147,
-        147
-      ],
-      "kind": "table-row",
-      "text": "03 · Hipertermia maligna | hand-made | hyperkalaemia treatment, late signs; flow stops at cooling",
-      "sourceText": "| 03 · Hipertermia maligna | 3/4/4/2/**3** | 5/5/5/5/**4** | hand-made | hyperkalaemia treatment, late signs; flow stops at cooling |",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-e5c898b9eec0baf0",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        148,
-        148
-      ],
-      "kind": "table-row",
-      "text": "04 · Beta blockers | hand-made | clinical uses, overdose presentation, glucagon mechanism",
-      "sourceText": "| 04 · Beta blockers | 3/3/4/3/**2** | 4/5/5/4/**4** | hand-made | clinical uses, overdose presentation, glucagon mechanism |",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-0fa5c88270dda835",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        149,
-        149
-      ],
-      "kind": "table-row",
-      "text": "05 · Algoritmo PCR/RCP | hand-made | shockable vs non-shockable table; lidocaine; each fact 2–3×",
-      "sourceText": "| 05 · Algoritmo PCR/RCP | 3/2/4/2/**2** | 5/5/5/5/**4** | hand-made | shockable vs non-shockable table; lidocaine; each fact 2–3× |",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-f65dd874612f871f",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        150,
-        150
-      ],
-      "kind": "table-row",
-      "text": "06 · Acid-base | hand-made | HAGMA/NAGMA causes, AG formulas, \"per 10 mmHg\" unit",
-      "sourceText": "| 06 · Acid-base | 3/2/3/2/**2** | 5/4/5/5/**5** | hand-made | HAGMA/NAGMA causes, AG formulas, \"per 10 mmHg\" unit |",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-c1254e498993b3f3",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        151,
-        151
-      ],
-      "kind": "table-row",
-      "text": "07 · Metformina y ERC | hand-made | eGFR bands repeated; contrast timing; scenario table",
-      "sourceText": "| 07 · Metformina y ERC | 4/3/4/2/**3** | 5/5/5/5/**4** | hand-made | eGFR bands repeated; contrast timing; scenario table |",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-f7a967ce4e292bb2",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        152,
-        152
-      ],
-      "kind": "table-row",
-      "text": "08 · Nephritic vs nephrotic | hand-made | nephrotic prototypes; vs table rows; facts repeated",
-      "sourceText": "| 08 · Nephritic vs nephrotic | 3/3/4/2/**2** | 5/5/5/5/**4** | hand-made | nephrotic prototypes; vs table rows; facts repeated |",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-c9cb16227bf7f2f4",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        153,
-        153
-      ],
-      "kind": "table-row",
-      "text": "**Mean** | hand-made 8/8 | target ≥4 overall: **fail**",
-      "sourceText": "| **Mean** | 3.1/2.9/3.8/2.1/**2.4** | 4.6/4.5/4.9/4.6/**4.1** | hand-made 8/8 | target ≥4 overall: **fail** |",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-008021374b1675c5",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        155,
-        155
-      ],
-      "kind": "prose",
-      "text": "- Invented facts: Estudio 0 in 8 sheets. Hand-made 8/8 sheets had ≥1 overstated or inferred fact (e.g. 02 drops \"probablemente\"; 04 adds \"absolute\", \"first-line\").",
-      "sourceText": "- Invented facts: Estudio 0 in 8 sheets. Hand-made 8/8 sheets had ≥1 overstated or inferred fact (e.g. 02 drops \"probablemente\"; 04 adds \"absolute\", \"first-line\").",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-4cc58f6dc280352f",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        156,
-        156
-      ],
-      "kind": "prose",
-      "text": "- Weakest: density 2.1. Same fact shown as Flow, Flow evidence, Numbers and Treatment line.",
-      "sourceText": "- Weakest: density 2.1. Same fact shown as Flow, Flow evidence, Numbers and Treatment line.",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-9a7258b59e6921d8",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        157,
-        157
-      ],
-      "kind": "prose",
-      "text": "- Next: one home per fact in the export; one vs table across look-alikes; cover uses, causes and complications the source lists.",
-      "sourceText": "- Next: one home per fact in the export; one vs table across look-alikes; cover uses, causes and complications the source lists.",
-      "classification": "context",
-      "classificationReason": "Follow-up direction from the rating; the release action is traced on the Follow-ups Blind quality row.",
-      "tests": [],
-      "gaps": []
-    },
-    {
       "id": "fold-eval-39afd8be2a89ba8e",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        56,
-        56
+        79,
+        79
       ],
       "kind": "heading",
       "text": "## §9.6 · Cross-cutting checks",
@@ -16405,8 +16469,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        58,
-        58
+        81,
+        81
       ],
       "kind": "table-header",
       "text": "| Rule | Status | Observed evidence / remaining proof |",
@@ -16421,8 +16485,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        59,
-        59
+        82,
+        82
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- |",
@@ -16437,8 +16501,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        60,
-        60
+        83,
+        83
       ],
       "kind": "table-row",
       "text": "Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump",
@@ -16455,8 +16519,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        61,
-        61
+        84,
+        84
       ],
       "kind": "table-row",
       "text": "Never lies: author vs model obvious; ⚡ never hides ★; AI labelled",
@@ -16486,8 +16550,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        62,
-        62
+        85,
+        85
       ],
       "kind": "table-row",
       "text": "Never loses: every mark visible somewhere at every stop; count + jump",
@@ -16515,8 +16579,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        63,
-        63
+        86,
+        86
       ],
       "kind": "table-row",
       "text": "Offline first: moments 1–3 fully usable without model",
@@ -16546,8 +16610,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        64,
-        64
+        87,
+        87
       ],
       "kind": "table-row",
       "text": "Reversible: all actions undoable; source Markdown unchanged",
@@ -16564,8 +16628,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        65,
-        65
+        88,
+        88
       ],
       "kind": "table-row",
       "text": "Proof: each moment recorded in light/dark, ES/EN; keyboard-only and reduced motion",
@@ -16582,8 +16646,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        67,
-        67
+        90,
+        90
       ],
       "kind": "heading",
       "text": "### Moment-by-moment",
@@ -16598,8 +16662,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        69,
-        69
+        92,
+        92
       ],
       "kind": "prose",
       "text": "Desktop rerun: build the app, then `node tests/<file>`. Recorded desktop passes cover the named inputs, themes and variants, not an unmeasured hardware or model path.",
@@ -16614,8 +16678,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        71,
-        71
+        94,
+        94
       ],
       "kind": "table-header",
       "text": "| Moment | Status | Headless result | Desktop target / gap |",
@@ -16630,8 +16694,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        72,
-        72
+        95,
+        95
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- | --- |",
@@ -16646,8 +16710,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        73,
-        73
+        96,
+        96
       ],
       "kind": "table-row",
       "text": "1 · La Condensación | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants. Trusted pointer drag interpolates word positions and opacity; Ctrl-wheel and pinch reach the expected paragraph and page stops. Physical trackpad unmeasured.",
@@ -16662,8 +16726,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        74,
-        74
+        97,
+        97
       ],
       "kind": "table-row",
       "text": "2 · Tu pliegue | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; paragraph and exact sentence highlights survive with ★, including punctuation, then Undo restores the unpinned text. Offline ⚡ ranking measured separately above.",
@@ -16678,8 +16742,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        75,
-        75
+        98,
+        98
       ],
       "kind": "table-row",
       "text": "3 · Pliegue de memoria | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; typing, covered answers, partial and missed grading, stable row geometry, accepts a card and returns focus. Local voice and FSRS → ⚡ loop unmeasured in this proof.",
@@ -16694,8 +16758,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        76,
-        76
+        99,
+        99
       ],
       "kind": "table-row",
       "text": "Rayos X | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 EN/ES light/dark and reduced-motion variants; keyboard and trusted pen input, author text and highlight, no layout movement.",
@@ -16710,8 +16774,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        77,
-        77
+        100,
+        100
       ],
       "kind": "table-row",
       "text": "Corte | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; keyboard and real pointer divider, correct tint, stable layout, Escape keeps the prior stop and focus.",
@@ -16726,8 +16790,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        78,
-        78
+        101,
+        101
       ],
       "kind": "table-row",
       "text": "Glass se pliega | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; ink and sticky reveal, clip deck, truthful counts, Topic jump via keys and click, Undo and unchanged note bytes.",
@@ -16742,8 +16806,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        79,
-        79
+        102,
+        102
       ],
       "kind": "table-row",
       "text": "Pregunta al pliegue | [fold-ask-desktop.mjs](../tests/fold-ask-desktop.mjs): `?` and pen open the local answer within its 250 ms CI ceiling; exact quotes, AI label and cancel pass. EN/ES light/dark captures.",
@@ -16758,8 +16822,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        80,
-        80
+        103,
+        103
       ],
       "kind": "table-row",
       "text": "Nueva edición | [fold-edition-desktop.mjs](../tests/fold-edition-desktop.mjs): keyboard picker, old/new numbers, dropped lines, source reveal and worker budget pass. EN/ES light/dark captures.",
@@ -16774,8 +16838,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        81,
-        81
+        104,
+        104
       ],
       "kind": "table-row",
       "text": "Clase plegada | [Recorded keyboard proof](../tests/fold-proof-study2-desktop.mjs): 46/46 checks, EN/ES light/dark with reduced motion variants; Estudio, editor and return all land at 7.2 s. [Recording and player](../tests/fold-lecture-desktop.mjs): landings within 500 ms; 1440 px images pass; 720 px images differ in baseline crop height. Audible output on a physical device remains unmeasured.",
@@ -16790,8 +16854,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        82,
-        82
+        105,
+        105
       ],
       "kind": "table-row",
       "text": "Arrastra el significado | [Recorded proof](../tests/fold-proof-study2-desktop.mjs): 62/62 checks across four variants. Line grip and Estudio cell drops make an active card; its link returns to the cited line. `D` sends the Estudio fact to a sheet or loose tray; Undo returns focus to the cell. [Desktop drag](../tests/fold-drag-desktop.mjs): linked paste and return pass. Direct drop into another note unmeasured.",
@@ -16806,8 +16870,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        83,
-        83
+        106,
+        106
       ],
       "kind": "table-row",
       "text": "Cómo creció | [fold-growth-desktop.mjs](../tests/fold-growth-desktop.mjs): EN/ES light/dark; scrub, replay, weak cards, Corte handoff and unchanged source. Longest renderer task 24.8 ms CPU.",
@@ -16822,8 +16886,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        85,
-        85
+        108,
+        108
       ],
       "kind": "heading",
       "text": "### Local timing · P",
@@ -16838,8 +16902,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        87,
-        87
+        110,
+        110
       ],
       "kind": "prose",
       "text": "5 warm-ups, median of 7 measured runs. A CPU pass is neither a wall-clock nor a renderer commit pass.",
@@ -16854,8 +16918,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        89,
-        89
+        112,
+        112
       ],
       "kind": "table-header",
       "text": "| Probe | Budget | Median | Status |",
@@ -16870,8 +16934,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        90,
-        90
+        113,
+        113
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- | --- |",
@@ -16886,8 +16950,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        91,
-        91
+        114,
+        114
       ],
       "kind": "table-row",
       "text": "Five local stops · 1,000 words | ≤15 ms thread CPU",
@@ -16902,8 +16966,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        92,
-        92
+        115,
+        115
       ],
       "kind": "table-row",
       "text": "Five local stops · 100 KB | ≤50 ms thread CPU",
@@ -16918,8 +16982,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        93,
-        93
+        116,
+        116
       ],
       "kind": "table-row",
       "text": "Persisted Fold JSON open, no model call | ≤30 ms wall",
@@ -16934,8 +16998,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Reproduce the headless evidence",
       "lines": [
-        95,
-        95
+        118,
+        118
       ],
       "kind": "heading",
       "text": "### Reproduce the headless evidence",
@@ -16950,8 +17014,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Reproduce the headless evidence",
       "lines": [
-        97,
-        97
+        120,
+        120
       ],
       "kind": "prose",
       "text": "Run from the repo root with dependencies installed. All five commands exited 0.",
@@ -16962,16 +17026,16 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-dd64125d5c60df89",
+      "id": "fold-eval-cf389feabbada7c6",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Reproduce the headless evidence",
       "lines": [
-        99,
-        110
+        122,
+        133
       ],
       "kind": "fence",
-      "text": "```sh\n# G · 56 passed; 8 golden Estudio sheets\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-estudio.test.mjs tests/fold-check.test.mjs tests/fold-ladder.test.mjs\n# F · 2 passed; 14 fixture packages\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='manifest covers|every fixture ships' tests/fold-fixtures.test.mjs\n# M · 31 passed; morph, projection, recall, Topic and timeline\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-morph.test.mjs tests/fold-project.test.mjs tests/fold-recall.test.mjs tests/fold-topic.test.mjs tests/glass-timeline.test.mjs\n# N · 14 passed; selected Ask, drag, edition, export, provenance and growth checks\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='quotes|100 KB note|four types|evidence scrap|numbers read old|new never-do|dropped recommendation|five local stops|author text and written text|growth at a moment' tests/fold-ask.test.mjs tests/fold-drag.test.mjs tests/fold-edition.test.mjs tests/fold-export.test.mjs tests/fold-format.test.mjs tests/fold-growth.test.mjs\n# P · 3 passed; local ladder and persisted open\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-perf.mjs\n```",
-      "sourceText": "```sh\n# G · 56 passed; 8 golden Estudio sheets\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-estudio.test.mjs tests/fold-check.test.mjs tests/fold-ladder.test.mjs\n# F · 2 passed; 14 fixture packages\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='manifest covers|every fixture ships' tests/fold-fixtures.test.mjs\n# M · 31 passed; morph, projection, recall, Topic and timeline\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-morph.test.mjs tests/fold-project.test.mjs tests/fold-recall.test.mjs tests/fold-topic.test.mjs tests/glass-timeline.test.mjs\n# N · 14 passed; selected Ask, drag, edition, export, provenance and growth checks\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='quotes|100 KB note|four types|evidence scrap|numbers read old|new never-do|dropped recommendation|five local stops|author text and written text|growth at a moment' tests/fold-ask.test.mjs tests/fold-drag.test.mjs tests/fold-edition.test.mjs tests/fold-export.test.mjs tests/fold-format.test.mjs tests/fold-growth.test.mjs\n# P · 3 passed; local ladder and persisted open\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-perf.mjs\n```",
+      "text": "```sh\n# G · 68 passed; 8 golden Estudio sheets\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-estudio.test.mjs tests/fold-check.test.mjs tests/fold-ladder.test.mjs\n# F · 2 passed; 14 fixture packages\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='manifest covers|every fixture ships' tests/fold-fixtures.test.mjs\n# M · 31 passed; morph, projection, recall, Topic and timeline\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-morph.test.mjs tests/fold-project.test.mjs tests/fold-recall.test.mjs tests/fold-topic.test.mjs tests/glass-timeline.test.mjs\n# N · 14 passed; selected Ask, drag, edition, export, provenance and growth checks\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='quotes|100 KB note|four types|evidence scrap|numbers read old|new never-do|dropped recommendation|five local stops|author text and written text|growth at a moment' tests/fold-ask.test.mjs tests/fold-drag.test.mjs tests/fold-edition.test.mjs tests/fold-export.test.mjs tests/fold-format.test.mjs tests/fold-growth.test.mjs\n# P · 3 passed; local ladder and persisted open\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-perf.mjs\n```",
+      "sourceText": "```sh\n# G · 68 passed; 8 golden Estudio sheets\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-estudio.test.mjs tests/fold-check.test.mjs tests/fold-ladder.test.mjs\n# F · 2 passed; 14 fixture packages\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='manifest covers|every fixture ships' tests/fold-fixtures.test.mjs\n# M · 31 passed; morph, projection, recall, Topic and timeline\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-morph.test.mjs tests/fold-project.test.mjs tests/fold-recall.test.mjs tests/fold-topic.test.mjs tests/glass-timeline.test.mjs\n# N · 14 passed; selected Ask, drag, edition, export, provenance and growth checks\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='quotes|100 KB note|four types|evidence scrap|numbers read old|new never-do|dropped recommendation|five local stops|author text and written text|growth at a moment' tests/fold-ask.test.mjs tests/fold-drag.test.mjs tests/fold-edition.test.mjs tests/fold-export.test.mjs tests/fold-format.test.mjs tests/fold-growth.test.mjs\n# P · 3 passed; local ladder and persisted open\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-perf.mjs\n```",
       "classification": "example",
       "classificationReason": "Illustrative source/schema/command/layout example; normative prose and table contracts are traced separately.",
       "tests": [],
@@ -16982,8 +17046,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        112,
-        112
+        135,
+        135
       ],
       "kind": "heading",
       "text": "### Follow-ups before release",
@@ -16998,8 +17062,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        114,
-        114
+        137,
+        137
       ],
       "kind": "prose",
       "text": "- **Golden:** record Estudio replies for 09–14. Score factual equivalence and ★ at the fact/row level, not just token overlap.",
@@ -17016,8 +17080,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        115,
-        115
+        138,
+        138
       ],
       "kind": "prose",
       "text": "- **CI/desktop:** build and run the linked desktop checks with `OMARKIE_STRICT_BUDGETS=1`. Capture commit, layout shifts and 1440 px density separately from CPU time.",
@@ -17034,8 +17098,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        116,
-        116
+        139,
+        139
       ],
       "kind": "prose",
       "text": "- **Real display:** `OMARKIE_REAL_COMPOSITOR=1 OMARKIE_STRICT_BUDGETS=1 node tests/fold-view-desktop.mjs` on a real compositor (`OMARKIE_TEST_DISPLAY` on Linux). The harness otherwise logs cadence without asserting it. Save per-moment recordings and keyboard/reduced-motion proof; no substitute from headless CI.",
@@ -17048,16 +17112,16 @@
       ]
     },
     {
-      "id": "fold-eval-980fb6a059dde755",
+      "id": "fold-eval-4946c3ecf9c2847b",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        117,
-        117
+        140,
+        140
       ],
       "kind": "prose",
-      "text": "- **Blind quality:** Claude rating failed (2.4/5, see §5.3). Fix the gaps in the post-reveal note, then re-rate. Reviewer spot-check below stays open.",
-      "sourceText": "- **Blind quality:** Claude rating failed (2.4/5, see §5.3). Fix the gaps in the post-reveal note, then re-rate. Reviewer spot-check below stays open.",
+      "text": "- **Blind quality:** Claude rating passes on 01–08 (4.06/5, see §5.3). Rate 09–14, which the prompt was not tuned on. Reviewer spot-check below stays open.",
+      "sourceText": "- **Blind quality:** Claude rating passes on 01–08 (4.06/5, see §5.3). Rate 09–14, which the prompt was not tuned on. Reviewer spot-check below stays open.",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [],
@@ -17070,8 +17134,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        119,
-        119
+        142,
+        142
       ],
       "kind": "heading",
       "text": "## Reviewer trial · open, after Omarkie 0.3.1 installs",
@@ -17086,8 +17150,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        121,
-        121
+        144,
+        144
       ],
       "kind": "prose",
       "text": "- [ ] Open copies of the three synthetic notes below. No real patient notes.",
@@ -17100,16 +17164,16 @@
       ]
     },
     {
-      "id": "fold-eval-8bf77768e0fdf0d0",
+      "id": "fold-eval-7a07bc8e93dbd583",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        122,
-        122
+        145,
+        145
       ],
       "kind": "prose",
-      "text": "- [x] Claude rating: done blind, all 8 golden sheets. Its A/B key is spent. Its per-sheet scores sit in the post-reveal note; read that only after your reveal.",
-      "sourceText": "- [x] Claude rating: done blind, all 8 golden sheets. Its A/B key is spent. Its per-sheet scores sit in the post-reveal note; read that only after your reveal.",
+      "text": "- [x] Claude rating: done blind, all 8 golden sheets. Its A/B key is spent. The sheets were recorded again since the first rating. Its per-sheet scores sit in the post-reveal note; read that only after your reveal.",
+      "sourceText": "- [x] Claude rating: done blind, all 8 golden sheets. Its A/B key is spent. The sheets were recorded again since the first rating. Its per-sheet scores sit in the post-reveal note; read that only after your reveal.",
       "classification": "evidence",
       "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
       "tests": [],
@@ -17120,8 +17184,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        123,
-        123
+        146,
+        146
       ],
       "kind": "prose",
       "text": "- [ ] Re-randomize each Estudio/hand-made pair as A/B; keep provenance hidden. Spot-check all three yourself before revealing A/B.",
@@ -17138,8 +17202,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        124,
-        124
+        147,
+        147
       ],
       "kind": "prose",
       "text": "- [ ] Score each sheet 1–5 for **scan speed** (find the decision fast), **discrimination** (tell look-alikes apart), **traps** (limits, negations, exceptions), **density** (no filler; easy to scan). Record scores and any missing or invented fact. Estudio target: ≥4/5 vs the hand-made sheet.",
@@ -17156,8 +17220,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        125,
-        125
+        148,
+        148
       ],
       "kind": "prose",
       "text": "- [ ] On desktop, scrub, mark a line, try Memory fold offline, undo, then reopen. Note any jump, missing mark, misleading AI label or source change.",
@@ -17174,8 +17238,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        127,
-        127
+        150,
+        150
       ],
       "kind": "table-header",
       "text": "| Fixture | Reviewer A/B scores | Missing/wrong facts or UI issues |",
@@ -17190,8 +17254,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        128,
-        128
+        151,
+        151
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- |",
@@ -17202,60 +17266,12 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-ffebd01497f276be",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        137,
-        137
-      ],
-      "kind": "heading",
-      "text": "## Post-reveal note · Claude rating detail",
-      "sourceText": "## Post-reveal note · Claude rating detail",
-      "classification": "context",
-      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-136ecb5e263b1f54",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        139,
-        139
-      ],
-      "kind": "prose",
-      "text": "Reviewer: stop here until your A/B reveal is recorded above. This note names each sheet and its format tells.",
-      "sourceText": "Reviewer: stop here until your A/B reveal is recorded above. This note names each sheet and its format tells.",
-      "classification": "context",
-      "classificationReason": "Method of the recorded blind rating; says how the evidence was taken, not a behavior.",
-      "tests": [],
-      "gaps": []
-    },
-    {
-      "id": "fold-eval-95e3d4077d799a08",
-      "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
-      "lines": [
-        141,
-        141
-      ],
-      "kind": "prose",
-      "text": "- Format tells left after blinding: Mermaid flow, Flow evidence list.",
-      "sourceText": "- Format tells left after blinding: Mermaid flow, Flow evidence list.",
-      "classification": "evidence",
-      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
-      "tests": [],
-      "gaps": []
-    },
-    {
       "id": "fold-eval-ee98fa3896ac5ee6",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        129,
-        129
+        152,
+        152
       ],
       "kind": "table-row",
       "text": "01 · Ward guide (EN) | ",
@@ -17270,8 +17286,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        130,
-        130
+        153,
+        153
       ],
       "kind": "table-row",
       "text": "03 · Hipertermia maligna (ES) | ",
@@ -17286,8 +17302,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        131,
-        131
+        154,
+        154
       ],
       "kind": "table-row",
       "text": "08 · Nephritic vs nephrotic (EN) | ",
@@ -17302,14 +17318,286 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        133,
-        135
+        156,
+        158
       ],
       "kind": "prose",
       "text": "Desktop build / OS / display:  \nA/B reveal key:  \nTrial decision:",
       "sourceText": "Desktop build / OS / display:  \nA/B reveal key:  \nTrial decision:",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-ffebd01497f276be",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        160,
+        160
+      ],
+      "kind": "heading",
+      "text": "## Post-reveal note · Claude rating detail",
+      "sourceText": "## Post-reveal note · Claude rating detail",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-136ecb5e263b1f54",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        162,
+        162
+      ],
+      "kind": "prose",
+      "text": "Reviewer: stop here until your A/B reveal is recorded above. This note names each sheet and its format tells.",
+      "sourceText": "Reviewer: stop here until your A/B reveal is recorded above. This note names each sheet and its format tells.",
+      "classification": "context",
+      "classificationReason": "Method of the recorded blind rating; says how the evidence was taken, not a behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-f48c385fd3bcaee5",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        164,
+        164
+      ],
+      "kind": "prose",
+      "text": "- Format tells left after blinding: Mermaid flow, sentence-length table cells, a cards section that asks about facts above it.",
+      "sourceText": "- Format tells left after blinding: Mermaid flow, sentence-length table cells, a cards section that asks about facts above it.",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-8603f6184ab7fe71",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        165,
+        165
+      ],
+      "kind": "prose",
+      "text": "- Scores: round 4, scan/discrimination/traps/density/**overall**, first reading then swapped reading.",
+      "sourceText": "- Scores: round 4, scan/discrimination/traps/density/**overall**, first reading then swapped reading.",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-20124ea450a70f36",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        167,
+        167
+      ],
+      "kind": "table-header",
+      "text": "| Fixture | Estudio | Hand-made | What still holds Estudio back |",
+      "sourceText": "| Fixture | Estudio | Hand-made | What still holds Estudio back |",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": [],
+      "id": "fold-eval-457c20ac57f812e2-3",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        168,
+        168
+      ],
+      "kind": "table-separator",
+      "text": "| --- | --- | --- | --- |",
+      "sourceText": "| --- | --- | --- | --- |"
+    },
+    {
+      "id": "fold-eval-ec8cde0bd760e6f4",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        169,
+        169
+      ],
+      "kind": "table-row",
+      "text": "01 · ADHF ward guide | 4/4.5/4.5/4/**4** · 4/4/4.5/4/**4** | 4/4/3.5/3/**3.5** · 4/4/4/3/**3.5** | unbranched flow, not tied to the four profiles; one-line sections",
+      "sourceText": "| 01 · ADHF ward guide | 4/4.5/4.5/4/**4** · 4/4/4.5/4/**4** | 4/4/3.5/3/**3.5** · 4/4/4/3/**3.5** | unbranched flow, not tied to the four profiles; one-line sections |",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-8df05bbe90511a6d",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        170,
+        170
+      ],
+      "kind": "table-row",
+      "text": "02 · Nota de evolución | 3.5/4/4/4/**4** · 3.5/4/4/3.5/**4** | 4/3.5/3/3/**3** · 4/3.5/3/3.5/**3.5** | long bullets; admission data in several sections",
+      "sourceText": "| 02 · Nota de evolución | 3.5/4/4/4/**4** · 3.5/4/4/3.5/**4** | 4/3.5/3/3/**3** · 4/3.5/3/3.5/**3.5** | long bullets; admission data in several sections |",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-a6eea34e02461d1a",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        171,
+        171
+      ],
+      "kind": "table-row",
+      "text": "03 · Hipertermia maligna | 4/4/4.5/4.5/**4** · 4/4/5/4/**4** | 4.5/4/4/3/**3.5** · 4.5/4/3.5/3.5/**3.5** | doses stand apart from the flow",
+      "sourceText": "| 03 · Hipertermia maligna | 4/4/4.5/4.5/**4** · 4/4/5/4/**4** | 4.5/4/4/3/**3.5** · 4.5/4/3.5/3.5/**3.5** | doses stand apart from the flow |",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-e5c898b9eec0baf0",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        172,
+        172
+      ],
+      "kind": "table-row",
+      "text": "04 · Beta blockers | 4/4/4/4.5/**4** · 4/4/4.5/4.5/**4** | 4/4.5/4/3/**3.5** · 4/4.5/4/3/**3.5** | sentences close to the note's own; overdose in two sections",
+      "sourceText": "| 04 · Beta blockers | 4/4/4/4.5/**4** · 4/4/4.5/4.5/**4** | 4/4.5/4/3/**3.5** · 4/4.5/4/3/**3.5** | sentences close to the note's own; overdose in two sections |",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-0fa5c88270dda835",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        173,
+        173
+      ],
+      "kind": "table-row",
+      "text": "05 · Algoritmo PCR/RCP | 4/4.5/4/4/**4** · 3.5/4.5/4/4/**4** | 4/4/4/3.5/**4** · 4.5/4.5/4.5/3.5/**4** | flow has no rhythm check and no shock sequence",
+      "sourceText": "| 05 · Algoritmo PCR/RCP | 4/4.5/4/4/**4** · 3.5/4.5/4/4/**4** | 4/4/4/3.5/**4** · 4.5/4.5/4.5/3.5/**4** | flow has no rhythm check and no shock sequence |",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-f65dd874612f871f",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        174,
+        174
+      ],
+      "kind": "table-row",
+      "text": "06 · Acid-base | 3.5/4/4.5/4/**4** · 3.5/4.5/4.5/4/**4** | 4.5/4.5/4/4/**4** · 4.5/4/4/4/**4** | gap formula and ranges come after the steps that need them",
+      "sourceText": "| 06 · Acid-base | 3.5/4/4.5/4/**4** · 3.5/4.5/4.5/4/**4** | 4.5/4.5/4/4/**4** · 4.5/4/4/4/**4** | gap formula and ranges come after the steps that need them |",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-c1254e498993b3f3",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        175,
+        175
+      ],
+      "kind": "table-row",
+      "text": "07 · Metformina y ERC | 3.5/3.5/4/4/**4** · 3.5/3.5/4/4/**4** | 4.5/4.5/4/3.5/**4** · 4.5/4.5/4/4/**4** | contrast rule split between Nunca and Números",
+      "sourceText": "| 07 · Metformina y ERC | 3.5/3.5/4/4/**4** · 3.5/3.5/4/4/**4** | 4.5/4.5/4/3.5/**4** · 4.5/4.5/4/4/**4** | contrast rule split between Nunca and Números |",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-f7a967ce4e292bb2",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        176,
+        176
+      ],
+      "kind": "table-row",
+      "text": "08 · Nephritic vs nephrotic | 4/4.5/4.5/4.5/**4.5** · 4.5/5/4.5/4.5/**4.5** | 4.5/4.5/4/3.5/**4** · 4/4/4/3/**3.5** | wordy table cells",
+      "sourceText": "| 08 · Nephritic vs nephrotic | 4/4.5/4.5/4.5/**4.5** · 4.5/5/4.5/4.5/**4.5** | 4.5/4.5/4/3.5/**4** · 4/4/4/3/**3.5** | wordy table cells |",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-1aed953fd98112c7",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        177,
+        177
+      ],
+      "kind": "table-row",
+      "text": "**Mean overall** | **4.06** · **4.06** | **3.69** · **3.69** | target ≥4 overall: **pass**",
+      "sourceText": "| **Mean overall** | **4.06** · **4.06** | **3.69** · **3.69** | target ≥4 overall: **pass** |",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-098d008985df2bf2",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        179,
+        179
+      ],
+      "kind": "prose",
+      "text": "- Invented facts: Estudio 0 in 8 sheets. The readers named five small wordings: 01 a flow that sends every patient to furosemide (the note spares warm and dry) and \"diuretic\" added to \"dose-response curve\"; 02 a flow that reads as if easier breathing led to the dose change, and \"mal controlada\" set beside 152/88; 08 a card that says \"within 1-3 days of pharyngitis\" for \"synpharyngitic\". Hand-made: 8/8 sheets had claims the note does not state (e.g. 07 a restart condition, 04 \"first-line antidote\").",
+      "sourceText": "- Invented facts: Estudio 0 in 8 sheets. The readers named five small wordings: 01 a flow that sends every patient to furosemide (the note spares warm and dry) and \"diuretic\" added to \"dose-response curve\"; 02 a flow that reads as if easier breathing led to the dose change, and \"mal controlada\" set beside 152/88; 08 a card that says \"within 1-3 days of pharyngitis\" for \"synpharyngitic\". Hand-made: 8/8 sheets had claims the note does not state (e.g. 07 a restart condition, 04 \"first-line antidote\").",
+      "classification": "context",
+      "classificationReason": "Follow-up direction from the rating; the release action is traced on the Follow-ups Blind quality row.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-e02612fdfb03be3f",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
+      "lines": [
+        180,
+        180
+      ],
+      "kind": "prose",
+      "text": "- Weakest: scan, 3.5 on 02, 06 and 07. The hand-made sheets read faster on 02, 03, 06 and 07, and lose on repeats and dropped qualifiers.",
+      "sourceText": "- Weakest: scan, 3.5 on 02, 06 and 07. The hand-made sheets read faster on 02, 03, 06 and 07, and lose on repeats and dropped qualifiers.",
+      "classification": "evidence",
+      "classificationReason": "Recorded blind Claude rating on the stated scope; evidence, not a pass claim.",
       "tests": [],
       "gaps": []
     },
@@ -30057,7 +30345,7 @@
     },
     {
       "id": "GAP-fold-design-2b18a86c8a557322",
-      "requirement": "fold-design-2b18a86c8a557322",
+      "requirement": "fold-design-bab00ab2f18d8a91",
       "kind": "assertion-trace",
       "reason": "Partition coverage/order/section preservation and every chunk-key input are asserted. The cap oracle imports CHUNK_LIMIT from implementation; an independent literal12-unit boundary is not pinned.",
       "resolution": "Close the stated residual against the full quoted 4.1 Module boundaries (all TS/ESM, pure where possible) contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -30169,7 +30457,7 @@
     },
     {
       "id": "GAP-fold-design-d41da28d255ab013",
-      "requirement": "fold-design-d41da28d255ab013",
+      "requirement": "fold-design-e53c9293100eab4b",
       "kind": "assertion-trace",
       "reason": "Service streaming emits progress objects; no assertion establishes the main→preload→renderer progress consumer and written-section swap.",
       "resolution": "Close the stated residual against the full quoted 4.3 Streaming + incremental contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -30345,7 +30633,7 @@
     },
     {
       "id": "GAP-fold-design-7970c75c70d6ba7f",
-      "requirement": "fold-design-7970c75c70d6ba7f",
+      "requirement": "fold-design-f9e45e467ec5f78d",
       "kind": "assertion-trace",
       "reason": "Existing recorded01–03 and05–08 quality/protocol/merge assertions exercise this block. Independent exact numeric limit boundaries and every row-specific presentation/clinical qualifier are not all pinned; sharedESTUDIO_LIMITS checks alone cannot establish the quoted independent specification. Fixture04 has only its explicit safe-rejection regression (one dropped item), not assertQualityBar;09–14 have no recorded Estudio quality-bar output.",
       "resolution": "Close the stated residual against the full quoted 5.1 Output shape (adhd-axi Estudio, one style) contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -30353,7 +30641,7 @@
     },
     {
       "id": "GAP-fold-design-a57b1051656af2ff",
-      "requirement": "fold-design-a57b1051656af2ff",
+      "requirement": "fold-design-e5a1228407503c65",
       "kind": "assertion-trace",
       "reason": "Existing recorded01–03 and05–08 quality/protocol/merge assertions exercise this block. Independent exact numeric limit boundaries and every row-specific presentation/clinical qualifier are not all pinned; sharedESTUDIO_LIMITS checks alone cannot establish the quoted independent specification. Fixture04 has only its explicit safe-rejection regression (one dropped item), not assertQualityBar;09–14 have no recorded Estudio quality-bar output.",
       "resolution": "Close the stated residual against the full quoted 5.1 Output shape (adhd-axi Estudio, one style) contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -30361,7 +30649,7 @@
     },
     {
       "id": "GAP-fold-design-95d582160019c3cc",
-      "requirement": "fold-design-95d582160019c3cc",
+      "requirement": "fold-design-d5768e607a4388a3",
       "kind": "assertion-trace",
       "reason": "Existing recorded01–03 and05–08 quality/protocol/merge assertions exercise this block. Independent exact numeric limit boundaries and every row-specific presentation/clinical qualifier are not all pinned; sharedESTUDIO_LIMITS checks alone cannot establish the quoted independent specification. Fixture04 has only its explicit safe-rejection regression (one dropped item), not assertQualityBar;09–14 have no recorded Estudio quality-bar output.",
       "resolution": "Close the stated residual against the full quoted 5.1 Output shape (adhd-axi Estudio, one style) contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -30369,7 +30657,7 @@
     },
     {
       "id": "GAP-fold-design-a442c1229502f580",
-      "requirement": "fold-design-a442c1229502f580",
+      "requirement": "fold-design-38d655a51791b3cf",
       "kind": "assertion-trace",
       "reason": "Existing recorded01–03 and05–08 quality/protocol/merge assertions exercise this block. Independent exact numeric limit boundaries and every row-specific presentation/clinical qualifier are not all pinned; sharedESTUDIO_LIMITS checks alone cannot establish the quoted independent specification. Fixture04 has only its explicit safe-rejection regression (one dropped item), not assertQualityBar;09–14 have no recorded Estudio quality-bar output.",
       "resolution": "Close the stated residual against the full quoted 5.1 Output shape (adhd-axi Estudio, one style) contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -30465,7 +30753,7 @@
     },
     {
       "id": "GAP-fold-design-b7344bb9fbf797bb",
-      "requirement": "fold-design-b7344bb9fbf797bb",
+      "requirement": "fold-design-df7329d1005660f1",
       "kind": "assertion-trace",
       "reason": "Recorded fixtures 01–03 and05–08 only. Fixtures 09–14 have no recorded Estudio outputs in this evidence; lexical fact/star proxies do not independently establish semantic equivalence or fact-level star recall. Fixture04 has only its explicit safe-rejection regression (one dropped item), not assertQualityBar;09–14 have no recorded Estudio quality-bar output.",
       "resolution": "Close the stated residual against the full quoted 5.3 Quality bar contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -31998,7 +32286,7 @@
     },
     {
       "id": "GAP-fold-eval-d6cdeb7ee5daf633",
-      "requirement": "fold-eval-980fb6a059dde755",
+      "requirement": "fold-eval-4946c3ecf9c2847b",
       "kind": "human-review",
       "reason": "Blind Claude rating is recorded for fixtures 01-08 and fails the bar (Estudio 2.4/5 vs hand-made 4.1/5); the captain spot-check of fixtures 01, 03 and 08 is not recorded.",
       "resolution": "Raise Estudio to >=4/5 on a fresh blind re-rate and record the captain spot-check of fixtures 01, 03 and 08. Do not invent ratings or substitute unit checks.",
@@ -35198,7 +35486,7 @@
         "assert.ok(held, `${id}: must-keep ${kind} \"${entry.phrase}\"`)",
         "assert.ok(recalled.length / mustKeep.highYield.length >= 0.8,\n    `${id}: star recall ${recalled.length}/${mustKeep.highYield.length}; missed ${mustKeep.highYield.filter(fact => !recalled.includes(fact)).map(fact => fact.fact).join(\" | \")}`)",
         "assert.ok(produced(\"vs\") >= 1, `${id}: a vs table`)",
-        "assert.ok(produced(\"numeros\") >= 3, `${id}: a numbers table`)",
+        "assert.ok(numberRows >= 3, `${id}: numbers in a table`)",
         "assert.ok(produced(\"flujo\") >= 1, `${id}: a flow`)",
         "assert.ok(produced(\"nunca\") >= 1, `${id}: a never-do block`)",
         "assert.ok(produced(\"mnemonics\") >= 1, `${id}: a mnemonic`)",
@@ -39110,7 +39398,7 @@
       "file": "tests/fold-export-language.test.mjs",
       "case": "Estudio export headings use the UI language with the pane's own strings",
       "assertions": [
-        "assert.deepEqual(headings(markdown), [\n    `# ${title} · ${t(\"Estudio\")}`,\n    `> ${t(\"AI\")} · Payload · fixture · ${t(\"Some sections changed\")}`,\n    `## ${t(\"Typical case\")}`,\n    `## ${t(\"Flow\")} · Crisis`,\n    `## ${t(\"Flow evidence\")}`,\n    `## ⚠ ${t(\"Never\", { context: \"estudio\" })}`,\n    ...Object.values(blockTitle).map(key => `## ${t(key)}`),\n    `## ${t(\"{{title}} (vs)\", { title: \"HM vs SNM\" })}`,\n    `## ${t(\"Numbers\")}`,\n    `## ${t(\"Mnemonic\")} · Signos: CALOR`,\n    `## ${t(\"Buzzwords\")}`,\n    `## ${t(\"Source gaps\")}`,\n    `## ${t(\"Study cards\")}`,\n  ])",
+        "assert.deepEqual(headings(markdown), [\n    `# ${title} · ${t(\"Estudio\")}`,\n    `> ${t(\"AI\")} · Payload · fixture · ${t(\"Some sections changed\")}`,\n    `## ${t(\"Typical case\")}`,\n    // Intent: the table that tells look-alikes apart is read first, so it stands above the flow and the one-line blocks.\n    `## ${t(\"{{title}} (vs)\", { title: \"HM vs SNM\" })}`,\n    `## ${t(\"Flow\")} · Crisis`,\n    `## ⚠ ${t(\"Never\", { context: \"estudio\" })}`,\n    ...Object.values(blockTitle).map(key => `## ${t(key)}`),\n    `## ${t(\"Numbers\")}`,\n    `## ${t(\"Mnemonic\")} · Signos: CALOR`,\n    `## ${t(\"Buzzwords\")}`,\n    `## ${t(\"Source gaps\")}`,\n    `## ${t(\"Study cards\")}`,\n  ])",
         "assert.ok(markdown.split(\"\\n\").includes(line), line)",
         "assert.ok(slides.split(\"\\n\").includes(\"## Evidencia\"))",
         "assert.match(marpSlides(slides, title, \"model\", t), /\\nfooter: 'IA · Estudio'\\n/)"

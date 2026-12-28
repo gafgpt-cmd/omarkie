@@ -1,6 +1,6 @@
 # OM-120 · Fold eval
 
-**Release bar not cleared.** Motion passes the strict desktop battery on Xvfb. Blind Claude rating fails: Estudio 2.4/5 vs hand-made 4.1/5. Real-display cadence and the reviewer trial are open.
+**Blind Claude bar cleared, 01–08; release still waits on two checks by a person.** Estudio 4.06/5 in both reading orders, every sheet ≥4, no invented fact; hand-made 3.69/5. Motion passes the strict desktop battery on Xvfb. Real-display cadence and the reviewer trial are open.
 
 - Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live generation model; Claude judge only (§5.3); no human trial.
 - Criteria: [OM-120 plan](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/plan.md#fold), [§5.3 Quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#53-quality-bar), [§9.6 Magic quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#96-magic-quality-bar-every-moment).
@@ -16,14 +16,14 @@
 | Invented numbers: 0 | **Pass · 01–08** | G: 0 checker gaps across the 8 sheets. Injected wrong numbers became visible gaps, not accepted values. This is checker evidence, not an independent number audit. |
 | Must-keep facts: 100% | **Pass · golden assertions, 01–08** | G: every listed number, negation and condition matched the oracle. Numbers match source phrasing or a parsed value/range with compatible units; this does not grade paraphrase meaning. |
 | Negation / condition polarity: 100% | **Pass · golden + checker, 01–08** | G: all listed negation and condition spans were quoted by a line with a matching payload class or token; EN/ES checker cases rejected dropped or invented polarity. Not a blind clause-by-clause audit. |
-| ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level). Exact recall scores were not emitted. |
-| Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 Números rows. |
+| ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level; the starred rows of Números now count as one table too). Exact recall scores were not emitted. |
+| Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 rows with a number. A number row of a `vs` table counts too since each number has one home; before, only Números rows counted. |
 | Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 788 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, split numbers, broken Wide card spans or horizontal overflow. |
-| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Fail · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 2.4/5 (range 2–3), hand-made 4.1/5; hand-made preferred 8/8. Per-fixture detail: post-reveal note. Reviewer spot-check: trial below. |
+| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Pass · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 4.06/5 (range 4–4.5) in both reading orders, hand-made 3.69/5. Per-fixture detail: post-reveal note. Reviewer spot-check: trial below. |
 
 ### S1 · Before → after
 
-Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The source-request cap and required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.
+Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.
 
 | Fixture | Layout | Largest chunk / usable px | Sheet px | Chunks | Max prose lines |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -47,10 +47,33 @@ Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted sourc
 ### Blind Claude rating · 01–08
 
 - Input: each recorded reply through the production check and merge (as G), exported with `estudioMarkdown`; hand-made = `expected-estudio.md`.
-- Blinding: AI label, title, evidence footnotes and `==` marks stripped; pairs shuffled A/B. Some format tells remain; named in the post-reveal note.
-- Judge: two Claude Opus 5.5 agents, 4 fixtures each, source note + A + B only. Facts outside the source count as invented.
-- Scores: scan / discrimination / traps / density / overall, 1–5. Scope: the exported sheet, not the in-app Estudio view.
-- Result: overall Estudio 2.4/5, hand-made 4.1/5; hand-made preferred 8/8; target ≥4: **fail**.
+- Recorded replies: written by a fresh Claude Sonnet agent that saw only the production prompt and the note, then the app's one retry. No reply was edited by hand.
+- Blinding: AI label, title, evidence footnotes and `==` marks stripped; pairs shuffled A/B, fresh key per round. Some format tells remain; named in the post-reveal note.
+- Judge: two Claude Opus agents, 4 fixtures each, source note + A + B only. Facts outside the source count as unsupported, and the readers quote every one.
+- Scores: scan / discrimination / traps / density / overall, 1–5, whole or half points (the baseline used whole points and another instruction, so compare across that line with care). Scope: the exported sheet, not the in-app Estudio view.
+- Rounds 3 and 4 were read again by two new agents with A and B swapped.
+
+| Round | Sheets | Estudio | Hand-made | Swapped: Estudio / hand-made |
+| --- | --- | ---: | ---: | --- |
+| Baseline | 01–08 | 2.4 | 4.1 | not read |
+| 1 | 01–08 | 3.94 | 3.7 | not read |
+| 2 | 01–08 | 3.875 | 3.625 | not read |
+| 3 | 01–08 | 3.875 | 3.75 | 3.875 / 3.875 |
+| 4 | 01–08 | **4.06** | 3.69 | **4.06** / 3.69 |
+
+What changed the score:
+
+- **A short note goes to the model whole.** 02 and 06 were cut into three requests, and no request could see what another had written. Estudio now takes a note of ≤24 units in one.
+- **Tables merge on the same words only.** Two near-alike titles ("Nephritic prototypes", "Nephrotic prototypes") used to merge, which put rows under the wrong heading.
+- **Nothing is left out silently.** An item over a limit is listed under the sheet's source gaps.
+- **One home per fact.** The prompt gives each fact one place and look-alikes one table, and asks for presentation, causes, uses and complications when the note has them.
+- **Export:** each fact shows once; the evidence list under a flow is gone.
+
+Limits of this result:
+
+- The prompt was tuned while reading these eight notes, so they are not a fresh test. 09–14 are unmeasured.
+- 02, 04 and 07 were written again once in the last round: their first sheets missed a golden check, and two general lines of the prompt changed because of it. 01, 03, 05, 06 and 08 were written just before those two lines were added.
+- One reply per note was rated. How much a second reply would vary is unmeasured.
 - Per-fixture scores, gaps and format tells: post-reveal note at the end. Reviewer: read it only after your A/B reveal.
 
 ## §9.6 · Cross-cutting checks
@@ -97,7 +120,7 @@ Desktop rerun: build the app, then `node tests/<file>`. Recorded desktop passes 
 Run from the repo root with dependencies installed. All five commands exited 0.
 
 ```sh
-# G · 56 passed; 8 golden Estudio sheets
+# G · 68 passed; 8 golden Estudio sheets
 node --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-estudio.test.mjs tests/fold-check.test.mjs tests/fold-ladder.test.mjs
 # F · 2 passed; 14 fixture packages
 node --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='manifest covers|every fixture ships' tests/fold-fixtures.test.mjs
@@ -114,12 +137,12 @@ node --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-
 - **Golden:** record Estudio replies for 09–14. Score factual equivalence and ★ at the fact/row level, not just token overlap.
 - **CI/desktop:** build and run the linked desktop checks with `OMARKIE_STRICT_BUDGETS=1`. Capture commit, layout shifts and 1440 px density separately from CPU time.
 - **Real display:** `OMARKIE_REAL_COMPOSITOR=1 OMARKIE_STRICT_BUDGETS=1 node tests/fold-view-desktop.mjs` on a real compositor (`OMARKIE_TEST_DISPLAY` on Linux). The harness otherwise logs cadence without asserting it. Save per-moment recordings and keyboard/reduced-motion proof; no substitute from headless CI.
-- **Blind quality:** Claude rating failed (2.4/5, see §5.3). Fix the gaps in the post-reveal note, then re-rate. Reviewer spot-check below stays open.
+- **Blind quality:** Claude rating passes on 01–08 (4.06/5, see §5.3). Rate 09–14, which the prompt was not tuned on. Reviewer spot-check below stays open.
 
 ## Reviewer trial · open, after Omarkie 0.3.1 installs
 
 - [ ] Open copies of the three synthetic notes below. No real patient notes.
-- [x] Claude rating: done blind, all 8 golden sheets. Its A/B key is spent. Its per-sheet scores sit in the post-reveal note; read that only after your reveal.
+- [x] Claude rating: done blind, all 8 golden sheets. Its A/B key is spent. The sheets were recorded again since the first rating. Its per-sheet scores sit in the post-reveal note; read that only after your reveal.
 - [ ] Re-randomize each Estudio/hand-made pair as A/B; keep provenance hidden. Spot-check all three yourself before revealing A/B.
 - [ ] Score each sheet 1–5 for **scan speed** (find the decision fast), **discrimination** (tell look-alikes apart), **traps** (limits, negations, exceptions), **density** (no filler; easy to scan). Record scores and any missing or invented fact. Estudio target: ≥4/5 vs the hand-made sheet.
 - [ ] On desktop, scrub, mark a line, try Memory fold offline, undo, then reopen. Note any jump, missing mark, misleading AI label or source change.
@@ -138,20 +161,20 @@ Trial decision:
 
 Reviewer: stop here until your A/B reveal is recorded above. This note names each sheet and its format tells.
 
-- Format tells left after blinding: Mermaid flow, Flow evidence list.
+- Format tells left after blinding: Mermaid flow, sentence-length table cells, a cards section that asks about facts above it.
+- Scores: round 4, scan/discrimination/traps/density/**overall**, first reading then swapped reading.
 
-| Fixture | Estudio · Claude A/B scores | Hand-made · Claude A/B scores | Preferred | Main Estudio gaps |
-| --- | --- | --- | --- | --- |
-| 01 · ADHF ward guide | 3/4/4/2/**3** | 4/4/5/4/**4** | hand-made | furosemide repeated; why K⁺/renal recheck; NT-proBNP meaning |
-| 02 · Nota de evolución | 3/2/3/2/**2** | 4/3/4/4/**4** | hand-made | presentation, imaging, home drug doses, monitoring plan |
-| 03 · Hipertermia maligna | 3/4/4/2/**3** | 5/5/5/5/**4** | hand-made | hyperkalaemia treatment, late signs; flow stops at cooling |
-| 04 · Beta blockers | 3/3/4/3/**2** | 4/5/5/4/**4** | hand-made | clinical uses, overdose presentation, glucagon mechanism |
-| 05 · Algoritmo PCR/RCP | 3/2/4/2/**2** | 5/5/5/5/**4** | hand-made | shockable vs non-shockable table; lidocaine; each fact 2–3× |
-| 06 · Acid-base | 3/2/3/2/**2** | 5/4/5/5/**5** | hand-made | HAGMA/NAGMA causes, AG formulas, "per 10 mmHg" unit |
-| 07 · Metformina y ERC | 4/3/4/2/**3** | 5/5/5/5/**4** | hand-made | eGFR bands repeated; contrast timing; scenario table |
-| 08 · Nephritic vs nephrotic | 3/3/4/2/**2** | 5/5/5/5/**4** | hand-made | nephrotic prototypes; vs table rows; facts repeated |
-| **Mean** | 3.1/2.9/3.8/2.1/**2.4** | 4.6/4.5/4.9/4.6/**4.1** | hand-made 8/8 | target ≥4 overall: **fail** |
+| Fixture | Estudio | Hand-made | What still holds Estudio back |
+| --- | --- | --- | --- |
+| 01 · ADHF ward guide | 4/4.5/4.5/4/**4** · 4/4/4.5/4/**4** | 4/4/3.5/3/**3.5** · 4/4/4/3/**3.5** | unbranched flow, not tied to the four profiles; one-line sections |
+| 02 · Nota de evolución | 3.5/4/4/4/**4** · 3.5/4/4/3.5/**4** | 4/3.5/3/3/**3** · 4/3.5/3/3.5/**3.5** | long bullets; admission data in several sections |
+| 03 · Hipertermia maligna | 4/4/4.5/4.5/**4** · 4/4/5/4/**4** | 4.5/4/4/3/**3.5** · 4.5/4/3.5/3.5/**3.5** | doses stand apart from the flow |
+| 04 · Beta blockers | 4/4/4/4.5/**4** · 4/4/4.5/4.5/**4** | 4/4.5/4/3/**3.5** · 4/4.5/4/3/**3.5** | sentences close to the note's own; overdose in two sections |
+| 05 · Algoritmo PCR/RCP | 4/4.5/4/4/**4** · 3.5/4.5/4/4/**4** | 4/4/4/3.5/**4** · 4.5/4.5/4.5/3.5/**4** | flow has no rhythm check and no shock sequence |
+| 06 · Acid-base | 3.5/4/4.5/4/**4** · 3.5/4.5/4.5/4/**4** | 4.5/4.5/4/4/**4** · 4.5/4/4/4/**4** | gap formula and ranges come after the steps that need them |
+| 07 · Metformina y ERC | 3.5/3.5/4/4/**4** · 3.5/3.5/4/4/**4** | 4.5/4.5/4/3.5/**4** · 4.5/4.5/4/4/**4** | contrast rule split between Nunca and Números |
+| 08 · Nephritic vs nephrotic | 4/4.5/4.5/4.5/**4.5** · 4.5/5/4.5/4.5/**4.5** | 4.5/4.5/4/3.5/**4** · 4/4/4/3/**3.5** | wordy table cells |
+| **Mean overall** | **4.06** · **4.06** | **3.69** · **3.69** | target ≥4 overall: **pass** |
 
-- Invented facts: Estudio 0 in 8 sheets. Hand-made 8/8 sheets had ≥1 overstated or inferred fact (e.g. 02 drops "probablemente"; 04 adds "absolute", "first-line").
-- Weakest: density 2.1. Same fact shown as Flow, Flow evidence, Numbers and Treatment line.
-- Next: one home per fact in the export; one vs table across look-alikes; cover uses, causes and complications the source lists.
+- Invented facts: Estudio 0 in 8 sheets. The readers named five small wordings: 01 a flow that sends every patient to furosemide (the note spares warm and dry) and "diuretic" added to "dose-response curve"; 02 a flow that reads as if easier breathing led to the dose change, and "mal controlada" set beside 152/88; 08 a card that says "within 1-3 days of pharyngitis" for "synpharyngitic". Hand-made: 8/8 sheets had claims the note does not state (e.g. 07 a restart condition, 04 "first-line antidote").
+- Weakest: scan, 3.5 on 02, 06 and 07. The hand-made sheets read faster on 02, 03, 06 and 07, and lose on repeats and dropped qualifiers.

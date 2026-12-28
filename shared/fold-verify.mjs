@@ -29,8 +29,8 @@ export function sheetNumberClaims(sheet) {
   });
   sheet.numeros.forEach(({ label, value, unit, consequence, decisive }, i) => {
     const amount = [value, unit].filter(Boolean).join(" ");
-    add(`number-${i}-label`, label, `${amount}: ${consequence}`);
-    add(`number-${i}-value`, amount, `${label}: ${consequence}`, decisive);
+    add(`number-${i}-label`, label, [amount, consequence].filter(Boolean).join(": "));
+    add(`number-${i}-value`, amount, [label, consequence].filter(Boolean).join(": "), decisive);
     add(`number-${i}-effect`, consequence, `${label}: ${amount}`);
   });
   sheet.flujo.forEach(({ title, nodes, edges }, i) => {

@@ -204,7 +204,7 @@ Light + dark: tokens only (`--paper --sidebar --ink --muted --border --accent`),
 | `shared/fold-format.mjs` + `.d.mts` | shared | types `omarkie/fold` v1, `LEVELS`, `AuthorText` vs `WrittenText`, guards | yes |
 | `shared/fold-text.mjs` | shared | deterministic ladder (port of `fold.ts`), sentence cut ES/EN | yes |
 | `shared/fold-units.mjs` | shared | units from `markdownElements` (`shared/element-model.mjs`), raw-block classes, unit hash | yes |
-| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12), chunk key | yes |
+| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12; Estudio takes a note of ≤24 units whole), chunk key | yes |
 | `shared/fold-prompt.mjs` | shared | ladder + Estudio prompts, schemas | yes |
 | `shared/fold-check.mjs` | shared | validator + payload-loss checker + monotonic guard | yes |
 | `shared/fold-project.mjs` | shared | Glass mark projection through evidence | yes |
@@ -233,6 +233,7 @@ Never stored: raw prompt, raw reply.
 1. Open → `fold-text` builds all local stops (sync, ≤ 15 ms/1k words).
 2. User picks model fold (strip button or first step past Brief, once per note) → chunks queued in document order, visible section first.
 3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.
+   Estudio sends a note of ≤24 units as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.
 4. Edit + save → unit hashes diff → only chunks with a changed hash re-run; marks re-project; unchanged chunks 0 calls.
 5. Cancel → finished chunks stay; rest stay local.
 
@@ -297,10 +298,10 @@ All local numbers gate in `test:perf`; model numbers measured on the golden set,
 |---|---|---|
 | One-liner | the note's main decision, ≤ 25 words, ★★ if classic | 1 |
 | Caso típico | textbook picture, one line | 0-1 per entity |
-| vs tables | rows = look-alikes, columns = discriminating features | 0-3, ≤ 7 rows |
-| Números | label · value · unit · consequence; decisive values `==…==` | ≤ 10 rows |
-| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); export writes our own Mermaid (strict) | 0-2 |
-| Bloques | mechanism / dx / tx / monitoring / pitfall / prognosis, ≤ 6 bullets | ≤ 6 |
+| vs tables | one table per set of look-alikes: rows = look-alikes, columns = discriminating features | 0-6, ≤ 7 rows |
+| Números | label · value · unit · consequence (empty when the note gives none); decisive values `==…==` | ≤ 20 rows |
+| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); export writes our own Mermaid (strict) | 0-4 |
+| Bloques | presentation / causes / mechanism / uses / dx / tx / monitoring / complications / pitfall / prognosis, ≤ 8 bullets | ≤ 10 |
 | ⚠ Nunca | never-dos + why | ≤ 8 |
 | Buzzword → | term → concept | ≤ 6 |
 | Mnemotecnia | labelled, letters 1:1 to items, never mixed into facts | 0-2 |
@@ -322,7 +323,7 @@ chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `b
 | Invented numbers | 0 | checker vs evidence |
 | Must-keep facts present (per fixture list) | 100% | golden assertions |
 | Negation/condition polarity | 100% | checker + golden |
-| ★ recall on fixture's high-yield list | ≥ 0.8 | golden |
+| ★ recall on fixture's high-yield list | ≥ 0.8 | golden: a fact counts when one starred item or whole table (vs, Números) holds half its words |
 | Structure | ≥ 1 table when fixture has ≥ 2 comparable entities; Números when ≥ 3 numbers | golden |
 | Density | one screen per chunk at 1440 px; no prose paragraph > 2 lines | screenshot + rule |
 | Rival First Aid | blind judge (Claude, rubric: scan speed, discrimination, traps, density) ≥ 4/5 vs hand-made sheet; the user spot-checks 3 | eval report |

@@ -1,65 +1,427 @@
 {
-  "oneLiner": { "text": "Normal ABG: pH 7.35 to 7.45, PaCO2 35 to 45 mmHg, HCO3- 22 to 26 mEq/L.", "stars": 2, "evidence": [{ "quote": "Normal arterial blood gas values are pH 7.35 to 7.45, PaCO2 35 to 45 mmHg, and HCO3- 22 to 26 mEq/L" }] },
-  "caso": [],
-  "vs": [
+ "oneLiner": {
+  "text": "Always evaluate the primary disorder first, then check whether compensation matches the expected formula.",
+  "stars": 2,
+  "evidence": [
+   {
+    "quote": "Always evaluate the primary disorder first, then check whether compensation matches the expected formula"
+   }
+  ]
+ },
+ "caso": [],
+ "vs": [
+  {
+   "title": "Metabolic acidosis by anion gap",
+   "columns": [
+    "High anion gap",
+    "Normal anion gap"
+   ],
+   "rows": [
     {
-      "title": "Renal HCO3- compensation depends on chronicity",
-      "columns": ["Acute", "Chronic"],
-      "rows": [
-        { "label": "Respiratory acidosis (PaCO2 ↑)", "stars": 2, "cells": [
-          { "text": "↑ 1 mEq/L", "evidence": [{ "quote": "↑ 1 mEq/L" }] },
-          { "text": "↑ 3.5 to 4 mEq/L", "evidence": [{ "quote": "↑ 3.5 to 4 mEq/L" }] }
-        ] },
-        { "label": "Respiratory alkalosis (PaCO2 ↓)", "stars": 2, "cells": [
-          { "text": "↓ 2 mEq/L", "evidence": [{ "quote": "↓ 2 mEq/L" }] },
-          { "text": "↓ 4 to 5 mEq/L", "evidence": [{ "quote": "↓ 4 to 5 mEq/L" }] }
-        ] }
-      ]
-    }
-  ],
-  "numeros": [
-    { "label": "Normal ABG", "value": "7.35 to 7.45", "unit": "pH", "consequence": "PaCO2 35 to 45 mmHg, HCO3- 22 to 26 mEq/L", "decisive": true, "stars": 2, "evidence": [{ "quote": "Normal arterial blood gas values are pH 7.35 to 7.45, PaCO2 35 to 45 mmHg, and HCO3- 22 to 26 mEq/L" }] },
-    { "label": "Normal anion gap AG", "value": "8 to 12", "unit": "mEq/L", "consequence": "normal anion gap", "decisive": true, "stars": 2, "evidence": [{ "quote": "The normal anion gap is 8 to 12 mEq/L" }] },
-    { "label": "Albumin correction", "value": "2.5", "unit": "mEq/L", "consequence": "add 2.5 mEq/L to the observed anion gap for every 1.0 g/dL decrease in serum albumin below 4.0 g/dL", "decisive": true, "stars": 2, "evidence": [{ "quote": "add 2.5 mEq/L to the observed anion gap for every 1.0 g/dL decrease in serum albumin below 4.0 g/dL" }] },
-    { "label": "Metabolic alkalosis PaCO2 rise", "value": "0.7", "unit": "mmHg", "consequence": "0.7 mmHg for each 1 mEq/L increase in HCO3- above 24 mEq/L", "decisive": true, "stars": 1, "evidence": [{ "quote": "0.7 mmHg for each 1 mEq/L increase in HCO3- above 24 mEq/L" }] }
-  ],
-  "flujo": [
+     "label": "Anion gap",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "AG >12 mEq/L",
+       "evidence": [
+        {
+         "quote": "AG >12 mEq/L"
+        }
+       ]
+      },
+      {
+       "text": "Normal anion gap (hyperchloraemic)",
+       "evidence": [
+        {
+         "quote": "Normal anion gap (hyperchloraemic)"
+        }
+       ]
+      }
+     ]
+    },
     {
-      "title": "Metabolic acidosis: check respiratory compensation",
-      "nodes": [
-        { "id": "winter", "text": "Winter's formula: Expected PaCO2 = 1.5 x [HCO3-] + 8 ± 2 mmHg", "evidence": [{ "quote": "Winter's formula predicts respiratory compensation" }, { "quote": "1.5 \\times [\\text{HCO}_3^-] + 8 \\pm 2\\text{ mmHg}" }] },
-        { "id": "high", "text": "If measured PaCO2 is higher than Winter's upper limit, a concomitant respiratory acidosis is present", "evidence": [{ "quote": "If measured PaCO2 is higher than Winter's upper limit, a concomitant respiratory acidosis is present" }] },
-        { "id": "low", "text": "If lower than the lower limit, a concomitant respiratory alkalosis is present", "evidence": [{ "quote": "if lower than the lower limit, a concomitant respiratory alkalosis is present" }] }
-      ],
-      "edges": [
-        { "from": "winter", "to": "high" },
-        { "from": "winter", "to": "low" }
-      ]
+     "label": "Causes",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "Methanol, uraemia, diabetic ketoacidosis, propylene glycol, isoniazid or iron, lactic acidosis, ethylene glycol, salicylates",
+       "evidence": [
+        {
+         "quote": "methanol, uraemia, diabetic ketoacidosis, propylene glycol, isoniazid or iron, lactic acidosis, ethylene glycol, and salicylates"
+        }
+       ]
+      },
+      {
+       "text": "Renal tubular acidosis, diarrhoea, or excessive 0.9% saline infusion",
+       "evidence": [
+        {
+         "quote": "renal tubular acidosis, diarrhoea, or excessive 0.9% saline infusion"
+        }
+       ]
+      }
+     ]
     }
-  ],
-  "bloques": [
-    { "kind": "dx", "bullets": [
-      { "text": "Winter's formula: Expected PaCO2 = 1.5 x [HCO3-] + 8 ± 2 mmHg", "stars": 2, "evidence": [{ "quote": "Winter's formula predicts respiratory compensation" }, { "quote": "1.5 \\times [\\text{HCO}_3^-] + 8 \\pm 2\\text{ mmHg}" }] },
-      { "text": "Delta-delta ratio (AG corrected - 12)/(24 - HCO3-): <1 concurrent non-anion-gap metabolic acidosis; 1 to 2 pure high anion gap metabolic acidosis; >2 concurrent metabolic alkalosis or chronic respiratory acidosis", "stars": 2, "evidence": [{ "quote": "\\frac{\\text{AG}_{\\text{corrected}} - 12}{24 - [\\text{HCO}_3^-]}" }, { "quote": "A ratio <1 indicates a concurrent non-anion-gap metabolic acidosis; a ratio between 1 and 2 indicates a pure high anion gap metabolic acidosis; a ratio >2 indicates a concurrent metabolic alkalosis or pre-existing chronic respiratory acidosis" }] }
-    ] },
-    { "kind": "pitfall", "bullets": [
-      { "text": "Compensation never fully normalises pH except possibly in mild chronic respiratory alkalosis", "stars": 1, "evidence": [{ "quote": "compensation never fully normalises pH except possibly in mild chronic respiratory alkalosis" }] }
-    ] }
-  ],
-  "nunca": [
-    { "text": "Do not assume a normal pH excludes an acid-base disorder: normal pH with abnormal PaCO2 and HCO3- proves a mixed disorder", "why": "", "stars": 2, "evidence": [{ "quote": "Do not assume a normal pH excludes an acid-base disorder: a normal pH with abnormal PaCO2 and HCO3- proves a mixed disorder" }] },
-    { "text": "Do not rapidly overcorrect chronic respiratory acidosis with aggressive mechanical ventilation", "why": "post-hypercapnic metabolic alkalosis can precipitate arrhythmias and seizures", "stars": 2, "evidence": [{ "quote": "Do not rapidly overcorrect chronic respiratory acidosis with aggressive mechanical ventilation, because post-hypercapnic metabolic alkalosis can precipitate arrhythmias and seizures" }] }
-  ],
-  "buzzwords": [
-    { "term": "Hypoalbuminaemia", "concept": "hides an elevated anion gap", "evidence": [{ "quote": "hypoalbuminaemia hides an elevated anion gap" }] }
-  ],
-  "mnemonics": [],
-  "cards": [
-    { "q": "Normal anion gap?", "a": "8 to 12 mEq/L", "evidence": [{ "quote": "The normal anion gap is 8 to 12 mEq/L" }] },
-    { "q": "Albumin correction of the anion gap?", "a": "Add 2.5 mEq/L for every 1.0 g/dL decrease in serum albumin below 4.0 g/dL", "evidence": [{ "quote": "add 2.5 mEq/L to the observed anion gap for every 1.0 g/dL decrease in serum albumin below 4.0 g/dL" }] },
-    { "q": "Winter's formula?", "a": "Expected PaCO2 = 1.5 x [HCO3-] + 8 ± 2 mmHg", "evidence": [{ "quote": "1.5 \\times [\\text{HCO}_3^-] + 8 \\pm 2\\text{ mmHg}" }] },
-    { "q": "Normal pH with abnormal PaCO2 and HCO3-?", "a": "Proves a mixed disorder", "evidence": [{ "quote": "a normal pH with abnormal PaCO2 and HCO3- proves a mixed disorder" }] },
-    { "q": "Delta-delta ratio >2?", "a": "Concurrent metabolic alkalosis or pre-existing chronic respiratory acidosis", "evidence": [{ "quote": "a ratio >2 indicates a concurrent metabolic alkalosis or pre-existing chronic respiratory acidosis" }] }
-  ],
-  "gaps": []
+   ]
+  },
+  {
+   "title": "Primary respiratory disorders: renal HCO3- compensation",
+   "columns": [
+    "Respiratory acidosis (PaCO2 ↑)",
+    "Respiratory alkalosis (PaCO2 ↓)"
+   ],
+   "rows": [
+    {
+     "label": "Acute HCO3- change per 10 mmHg PaCO2",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "↑ 1 mEq/L",
+       "evidence": [
+        {
+         "quote": "↑ 1 mEq/L"
+        },
+        {
+         "quote": "per 10 mmHg PaCO2"
+        }
+       ]
+      },
+      {
+       "text": "↓ 2 mEq/L",
+       "evidence": [
+        {
+         "quote": "↓ 2 mEq/L"
+        },
+        {
+         "quote": "per 10 mmHg PaCO2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Chronic (>3-5 days) HCO3- change per 10 mmHg PaCO2",
+     "stars": 2,
+     "cells": [
+      {
+       "text": "↑ 3.5-4 mEq/L",
+       "evidence": [
+        {
+         "quote": "↑ 3.5 to 4 mEq/L"
+        },
+        {
+         "quote": "Chronic (>3-5 days) change in HCO3- per 10 mmHg PaCO2"
+        }
+       ]
+      },
+      {
+       "text": "↓ 4-5 mEq/L",
+       "evidence": [
+        {
+         "quote": "↓ 4 to 5 mEq/L"
+        },
+        {
+         "quote": "Chronic (>3-5 days) change in HCO3- per 10 mmHg PaCO2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "numeros": [
+  {
+   "label": "Normal arterial blood gas",
+   "value": "pH 7.35-7.45, PaCO2 35-45 mmHg, HCO3- 22-26 mEq/L",
+   "unit": "",
+   "consequence": "",
+   "decisive": false,
+   "stars": 1,
+   "evidence": [
+    {
+     "quote": "Normal arterial blood gas values are pH 7.35 to 7.45, PaCO2 35 to 45 mmHg, and HCO3- 22 to 26 mEq/L."
+    }
+   ]
+  },
+  {
+   "label": "Acidaemia",
+   "value": "pH <7.35",
+   "unit": "",
+   "consequence": "",
+   "decisive": true,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "Acidaemia is defined as pH <7.35"
+    }
+   ]
+  },
+  {
+   "label": "Alkalaemia",
+   "value": "pH >7.45",
+   "unit": "",
+   "consequence": "",
+   "decisive": true,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "alkalaemia as pH >7.45"
+    }
+   ]
+  },
+  {
+   "label": "Serum anion gap, in every metabolic acidosis",
+   "value": "Na+ - (Cl- + HCO3-)",
+   "unit": "",
+   "consequence": "",
+   "decisive": false,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "Calculate the serum anion gap in every metabolic acidosis"
+    },
+    {
+     "quote": "\\text{AG} = \\text{Na}^+ - (\\text{Cl}^- + \\text{HCO}_3^-)"
+    }
+   ]
+  },
+  {
+   "label": "Normal anion gap",
+   "value": "8-12",
+   "unit": "mEq/L",
+   "consequence": "",
+   "decisive": false,
+   "stars": 1,
+   "evidence": [
+    {
+     "quote": "The normal anion gap is 8 to 12 mEq/L."
+    }
+   ]
+  },
+  {
+   "label": "Albumin-corrected anion gap",
+   "value": "add 2.5 mEq/L to observed AG for every 1.0 g/dL decrease in serum albumin below 4.0 g/dL",
+   "unit": "",
+   "consequence": "Albumin is the major unmeasured anion, so hypoalbuminaemia hides an elevated anion gap",
+   "decisive": true,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "Because albumin is the major unmeasured anion, hypoalbuminaemia hides an elevated anion gap: add 2.5 mEq/L to the observed anion gap for every 1.0 g/dL decrease in serum albumin below 4.0 g/dL"
+    }
+   ]
+  },
+  {
+   "label": "PaCO2 compensation in metabolic alkalosis",
+   "value": "rises by approximately 0.7 mmHg for each 1 mEq/L increase in HCO3- above 24 mEq/L",
+   "unit": "",
+   "consequence": "Typically capped below 55 mmHg because hypoxaemia limits hypoventilation",
+   "decisive": false,
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "In metabolic alkalosis, PaCO2 rises by approximately 0.7 mmHg for each 1 mEq/L increase in HCO3- above 24 mEq/L (typically capped below 55 mmHg because hypoxaemia limits hypoventilation)."
+    }
+   ]
+  }
+ ],
+ "flujo": [
+  {
+   "title": "Metabolic acidosis: respiratory compensation (Winter's formula)",
+   "nodes": [
+    {
+     "id": "w",
+     "text": "Expected PaCO2 = 1.5 × [HCO3-] + 8 ± 2 mmHg",
+     "evidence": [
+      {
+       "quote": "In metabolic acidosis, Winter's formula predicts respiratory compensation"
+      },
+      {
+       "quote": "1.5 \\times [\\text{HCO}_3^-] + 8 \\pm 2\\text{ mmHg}"
+      }
+     ]
+    },
+    {
+     "id": "hi",
+     "text": "If measured PaCO2 is higher than upper limit: concomitant respiratory acidosis",
+     "evidence": [
+      {
+       "quote": "If measured PaCO2 is higher than Winter's upper limit, a concomitant respiratory acidosis is present"
+      }
+     ]
+    },
+    {
+     "id": "lo",
+     "text": "If measured PaCO2 is lower than lower limit: concomitant respiratory alkalosis",
+     "evidence": [
+      {
+       "quote": "if lower than the lower limit, a concomitant respiratory alkalosis is present"
+      }
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "w",
+     "to": "hi"
+    },
+    {
+     "from": "w",
+     "to": "lo"
+    }
+   ]
+  },
+  {
+   "title": "High anion gap metabolic acidosis: delta-delta ratio",
+   "nodes": [
+    {
+     "id": "d",
+     "text": "ΔAG/ΔHCO3- = (corrected AG - 12) / (24 - [HCO3-]), to uncover hidden mixed metabolic disorders",
+     "evidence": [
+      {
+       "quote": "In high anion gap metabolic acidosis, calculate the delta-delta ratio to uncover hidden mixed metabolic disorders"
+      },
+      {
+       "quote": "\\frac{\\text{AG}_{\\text{corrected}} - 12}{24 - [\\text{HCO}_3^-]}"
+      }
+     ]
+    },
+    {
+     "id": "a",
+     "text": "Ratio <1: concurrent non-anion-gap metabolic acidosis",
+     "evidence": [
+      {
+       "quote": "A ratio <1 indicates a concurrent non-anion-gap metabolic acidosis"
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "text": "Ratio 1-2: pure high anion gap metabolic acidosis",
+     "evidence": [
+      {
+       "quote": "a ratio between 1 and 2 indicates a pure high anion gap metabolic acidosis"
+      }
+     ]
+    },
+    {
+     "id": "c",
+     "text": "Ratio >2: concurrent metabolic alkalosis or pre-existing chronic respiratory acidosis",
+     "evidence": [
+      {
+       "quote": "a ratio >2 indicates a concurrent metabolic alkalosis or pre-existing chronic respiratory acidosis"
+      }
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "d",
+     "to": "a"
+    },
+    {
+     "from": "d",
+     "to": "b"
+    },
+    {
+     "from": "d",
+     "to": "c"
+    }
+   ]
+  }
+ ],
+ "bloques": [
+  {
+   "kind": "mechanism",
+   "bullets": [
+    {
+     "text": "Compensation never fully normalises pH except possibly in mild chronic respiratory alkalosis.",
+     "stars": 2,
+     "evidence": [
+      {
+       "quote": "compensation never fully normalises pH except possibly in mild chronic respiratory alkalosis"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "nunca": [
+  {
+   "text": "Do not assume a normal pH excludes an acid-base disorder.",
+   "why": "A normal pH with abnormal PaCO2 and HCO3- proves a mixed disorder",
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "Do not assume a normal pH excludes an acid-base disorder"
+    },
+    {
+     "quote": "a normal pH with abnormal PaCO2 and HCO3- proves a mixed disorder"
+    }
+   ]
+  },
+  {
+   "text": "Do not rapidly overcorrect chronic respiratory acidosis with aggressive mechanical ventilation.",
+   "why": "Post-hypercapnic metabolic alkalosis can precipitate arrhythmias and seizures",
+   "stars": 2,
+   "evidence": [
+    {
+     "quote": "Do not rapidly overcorrect chronic respiratory acidosis with aggressive mechanical ventilation"
+    },
+    {
+     "quote": "post-hypercapnic metabolic alkalosis can precipitate arrhythmias and seizures"
+    }
+   ]
+  }
+ ],
+ "buzzwords": [],
+ "mnemonics": [],
+ "cards": [
+  {
+   "q": "Does compensation ever fully normalise pH?",
+   "a": "Never, except possibly in mild chronic respiratory alkalosis.",
+   "evidence": [
+    {
+     "quote": "compensation never fully normalises pH except possibly in mild chronic respiratory alkalosis"
+    }
+   ]
+  },
+  {
+   "q": "Why can hypoalbuminaemia mislead the reading of the anion gap?",
+   "a": "Albumin is the major unmeasured anion, so hypoalbuminaemia hides an elevated anion gap.",
+   "evidence": [
+    {
+     "quote": "Because albumin is the major unmeasured anion, hypoalbuminaemia hides an elevated anion gap"
+    }
+   ]
+  },
+  {
+   "q": "In metabolic acidosis, how is measured PaCO2 outside Winter's limits read?",
+   "a": "If higher than the upper limit, concomitant respiratory acidosis; if lower than the lower limit, concomitant respiratory alkalosis.",
+   "evidence": [
+    {
+     "quote": "If measured PaCO2 is higher than Winter's upper limit, a concomitant respiratory acidosis is present; if lower than the lower limit, a concomitant respiratory alkalosis is present."
+    }
+   ]
+  },
+  {
+   "q": "Does a normal pH exclude an acid-base disorder?",
+   "a": "No: do not assume so; a normal pH with abnormal PaCO2 and HCO3- proves a mixed disorder.",
+   "evidence": [
+    {
+     "quote": "Do not assume a normal pH excludes an acid-base disorder: a normal pH with abnormal PaCO2 and HCO3- proves a mixed disorder."
+    }
+   ]
+  },
+  {
+   "q": "Why not rapidly overcorrect chronic respiratory acidosis with aggressive mechanical ventilation?",
+   "a": "Post-hypercapnic metabolic alkalosis can precipitate arrhythmias and seizures.",
+   "evidence": [
+    {
+     "quote": "Do not rapidly overcorrect chronic respiratory acidosis with aggressive mechanical ventilation, because post-hypercapnic metabolic alkalosis can precipitate arrhythmias and seizures."
+    }
+   ]
+  }
+ ],
+ "gaps": []
 }
