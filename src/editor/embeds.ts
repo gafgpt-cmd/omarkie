@@ -2,6 +2,7 @@ import { htmlFragment } from "./htmlFragment.ts";
 // Fills `.note-embed` placeholders (from `![[Note#Heading]]`) with a read-only rendering of the section.
 // Live: the app feeds file stamps and open drafts; frames whose notes changed re-render, the rest stay.
 import { baseEmbed, createEmbedSource, type EmbedSection, type EmbedSource } from "../../shared/embeds.mjs";
+import { expandEmbeds } from "../../shared/embed-export.mjs";
 import { localImageSources, rememberImageSizes, renderMarkdown } from "./markdown.ts";
 import { blockNotice } from "./blockNotice.ts";
 import { t } from "../i18n.ts";
@@ -55,6 +56,8 @@ function message(result: EmbedSection) {
   }
 }
 
+const baseMessage = (found: { state: string; candidates?: string[] }) => found.state === "ambiguous" ? message({ state: "ambiguous", candidates: found.candidates }) : t("Embedded base not found.");
+
 function heading(raw: string, title: string, relative: string | undefined, line: number, hint: string) {
   const head = document.createElement("span"), open = document.createElement("a");
   head.className = "note-embed-head";
@@ -81,7 +84,7 @@ async function fillBase(frame: HTMLElement, note: Note & { base?: string }, raw:
   } else {
     const warning = document.createElement("span");
     warning.className = "note-embed-message"; warning.setAttribute("role", "note");
-    warning.textContent = found.state === "ambiguous" ? message({ state: "ambiguous", candidates: found.candidates }) : t("Embedded base not found.");
+    warning.textContent = baseMessage(found);
     body.append(warning);
   }
   frame.dataset.embedState = found.state;
@@ -142,6 +145,26 @@ export async function renderEmbeds(container: HTMLElement, documentId?: string) 
     frame.dataset.embedStamp = before === stamp([everyNote]) ? stamp(found) : "";
     if (found.includes(note.relative)) ownText.set(frame, note.content); else ownText.delete(frame);
   }));
+}
+
+// The note's Markdown with each embed's text in its place, for formats that know no embeds. An embed without text is listed
+// in `unresolved` as `note:line ![[target]] reason`; the caller stops there, before any file is written.
+export async function embeddedMarkdown(note: Note & { line?: number }, name = note.relative) {
+  if (!source) return { markdown: note.content, unresolved: [] };
+  const { markdown, problems } = await expandEmbeds<{ markdown?: string; reason?: string }>(note, {
+    section: source.section,
+    base: async (from, target) => {
+      const found = source!.resolveBase(from, target);
+      if (found.state !== "ok" || !found.relative) return { reason: baseMessage(found) };
+      const { baseMarkdown, loadBase } = await import("./bases.ts");
+      return baseMarkdown(await loadBase(found.relative, found.view || undefined));
+    },
+  });
+  return { markdown, unresolved: problems.map(({ relative, line, target, result }) => `${relative || name}:${line} ![[${target}]] ${"state" in result ? message(result) : result.reason}`) };
+}
+export function unresolvedEmbeds(unresolved: string[]) {
+  const shown = unresolved.slice(0, 5), more = unresolved.length - shown.length;
+  return new Error(t("Not exported. Embeds without text: {{list}}", { list: shown.join("; ") + (more ? `; +${more}` : "") }));
 }
 
 const relativeTo = (from: string, to: string) => {

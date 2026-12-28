@@ -20,6 +20,8 @@ test("draft order wins, ties are deterministic, and only export copies lose meta
   assert.deepEqual(projectChapters(snapshot, [draft], t).map(chapter => [chapter.relative, chapter.body]), [
     ["d.md", "Draft body"], ["a/chapter.md", "First tie\n"], ["b/chapter.md", "Second"], ["c.md", "Unordered"],
   ]);
+  // Intent: an embed that cannot be resolved is reported at its line of the note, properties included.
+  assert.deepEqual(projectChapters(snapshot, [draft], t).map(chapter => chapter.line), [4, 4, 4, 4]);
   assert.deepEqual(snapshot, original);
   assert.throws(() => projectChapters({ ...snapshot, truncated: true }, [], t), /Incomplete inventory/);
   assert.throws(() => projectChapters({ notes: [], truncated: false }, [], t), /no Markdown chapters/);

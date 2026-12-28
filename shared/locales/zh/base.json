@@ -240,6 +240,7 @@
   "Embedded base not found.": "未找到嵌入的数据库。",
   "Embedded from {{note}}": "嵌入自 {{note}}",
   "Embedded note not found.": "未找到嵌入的笔记。",
+  "Not exported. Embeds without text: {{list}}": "未导出。以下嵌入没有可用文本：{{list}}",
   "Embedded text is too long to show here.": "嵌入文本过长，无法在此显示。",
   "Embeds nested too deep; stopped here.": "嵌入层级过深，已在此停止。",
   "Empty": "空",

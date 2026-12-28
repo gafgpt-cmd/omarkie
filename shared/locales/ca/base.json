@@ -251,6 +251,7 @@
   "Embedded base not found.": "No es troba la base incrustada.",
   "Embedded from {{note}}": "Incrustat des de {{note}}",
   "Embedded note not found.": "No es troba la nota incrustada.",
+  "Not exported. Embeds without text: {{list}}": "No exportat. Incrustacions sense text: {{list}}",
   "Embedded text is too long to show here.": "El text incrustat és massa llarg per mostrar-lo aquí.",
   "Embeds nested too deep; stopped here.": "Massa incrustacions niades; s'atura aquí.",
   "Emoji 建议": "Suggeriments d'emojis",

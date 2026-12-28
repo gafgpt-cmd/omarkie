@@ -101,7 +101,7 @@ export async function convertExport(directory, format, source, html, destination
     if (pandoc) {
       const extra = [], output = path.join(temporary, format === "pdf" ? "output.html" : "output." + format);
       const filter = path.join(temporary, "html.lua");
-      await writeFile(filter, "function RawBlock(el) if el.format == 'html' then return pandoc.read(el.text, 'html').blocks end end\nfunction RawInline(el) if el.format == 'html' and el.text:match('^<img') then local blocks = pandoc.read(el.text, 'html').blocks; if #blocks > 0 then return blocks[1].content end end end", "utf8");
+      await writeFile(filter, "function RawBlock(el) if el.format == 'html' then return pandoc.read(el.text, 'html').blocks end end\nfunction RawInline(el) if el.format == 'html' and el.text:match('^<img') then local blocks = pandoc.read(el.text, 'html').blocks; if #blocks > 0 then return blocks[1].content end elseif el.format == 'html' and el.text:match('^<[bB][rR]%s*/?>') then return pandoc.LineBreak() end end", "utf8");
       extra.push("--lua-filter=" + filter);
       const pictures = path.join(temporary, "pictures"), savesPictures = ["latex", "mediawiki"].includes(format);
       if (savesPictures) {

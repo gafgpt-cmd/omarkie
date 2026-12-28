@@ -13,7 +13,7 @@ const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "embeds-desktop
 for (const folder of [vault, path.join(vault, "b"), profile]) await mkdir(folder, { recursive: true });
 const record = (relative, content) => ({ id: relative, path: path.join(vault, relative), name: path.basename(relative), content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), bom: false, encoding: "utf-8", lineEnding: "\n" });
 const topic = "# Señales\n\nVisible text\n\n# Other\n\nhidden\n";
-const notes = { "home.md": "# Home\n\n![[Topic#Señales]]\n\nAfter\n", "other.md": "# Second consumer\n\n![[b/Topic#Señales]]\n", "b/Topic.md": topic };
+const notes = { "home.md": "# Home\n\n![[Topic#Señales]]\n\nAfter\n", "other.md": "# Second consumer\n\n![[b/Topic#Señales]]\n", "b/Topic.md": topic, "loose.md": "# Loose\n\n![[Nowhere]]\n" };
 const pages = Array.from({ length: 30 }, (_, index) => `Sleep diary, night ${index + 1}.`).join("\n\n");
 notes["Plan.md"] = `# Study plan\n\n![[Sleep#^cycles]]\n\n![[Sleep#^naps]]\n\n![[Sleep#^stages]]\n\n[[Sleep#^cycles|cycle length]] and [[Sleep#^naps|naps]] and [[Sleep#^stages|stages]]\n\n[last step](#%5Elast) and [lost step](#%5Elost)\n\n${pages}\n\nThe last step. ^last\n`;
 notes["Sleep.md"] = `# Sleep\n\nLight sleep. ^stages\n\nDeep sleep. ^stages\n\n${pages}\n\nOne cycle lasts **ninety minutes**. ^cycles\n\n${pages}\n`;
@@ -30,7 +30,7 @@ try {
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const open = async relative => {
     await application.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "opened", document: id }), documents.find(item => item.id === relative));
-    await expect(rich.getByRole("heading", { level: 1 }).first()).toHaveText(relative === "b/Topic.md" ? "Señales" : { "home.md": "Home", "Plan.md": "Study plan" }[relative] ?? "Second consumer");
+    await expect(rich.getByRole("heading", { level: 1 }).first()).toHaveText(relative === "b/Topic.md" ? "Señales" : { "home.md": "Home", "Plan.md": "Study plan", "loose.md": "Loose" }[relative] ?? "Second consumer");
   };
   const embed = rich.locator(".note-embed");
   await expect(embed.locator(".note-embed-body")).toContainText("Visible text");
@@ -76,6 +76,23 @@ try {
   assert.match(html, /<div class="note-embed-body"><h1[^>]*>Señales<\/h1>\s*<p>Visible text plus draft<\/p>/);
   assert.ok(!html.includes(">hidden<")); assert.ok(!html.includes("data-embed-stamp"));
 
+  // Intent: Word carries the text of an embedded section, and an embed that cannot be resolved is reported before a file is written.
+  const word = async name => {
+    const file = path.join(root, name);
+    await application.evaluate(({ dialog, BrowserWindow }, file) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
+      BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "docx" });
+    }, file);
+    return file;
+  };
+  const docx = await word("export.docx");
+  await expect(page.getByText("DOCX exported.", { exact: true }).first()).toBeVisible({ timeout: 30000 });
+  assert.equal((await promisify(execFile)("pandoc", [docx, "--to=plain"])).stdout.trim().replace(/\n{2,}/g, "\n"), "Home\nSeñales\nVisible text plus draft\nAfter");
+  await open("loose.md");
+  const refused = await word("refused.docx");
+  await expect(page.getByText("Not exported. Embeds without text: loose.md:3 ![[Nowhere]] Embedded note not found.", { exact: true }).first()).toBeVisible();
+  await assert.rejects(readFile(refused), { code: "ENOENT" });
+  assert.equal(await readFile(path.join(vault, "home.md"), "utf8"), notes["home.md"]);
   // Asked for: `![[Note#^id]]` shows that one paragraph live, in HTML and in PDF; `[[Note#^id]]` opens the note at it; a
   // missing or repeated id shows a notice, never a guess.
   await open("Plan.md");
@@ -118,5 +135,5 @@ try {
     assert.doesNotMatch(text, /Light sleep|Deep sleep|\^cycles\s*</, format);
   }
   assert.deepEqual(errors, []);
-  console.log("PASS: section embeds update from drafts in two notes, open their source by click and Ctrl/Cmd+Enter, and freeze into HTML export; paragraph ids embed, open and export one paragraph, or say why not");
+  console.log("PASS: section embeds update from drafts in two notes, open their source by click and Ctrl/Cmd+Enter, freeze into HTML export, and reach Word as text or stop it; paragraph ids embed, open and export one paragraph, or say why not");
 } finally { await closeElectron(application); }

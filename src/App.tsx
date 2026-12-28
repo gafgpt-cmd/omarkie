@@ -24,7 +24,7 @@ import { speech } from "./speech";
 import { renderMath } from "./editor/math";
 import { blockFragment, findBlock } from "../shared/block-ids.mjs";
 import { blockNotice } from "./editor/blockNotice";
-import { configureEmbeds, freezeEmbeds, openVaultNote, renderEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
+import { configureEmbeds, embeddedMarkdown, freezeEmbeds, openVaultNote, renderEmbeds, unresolvedEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines, settleImages } from "./editor/print";
 import { commandForKey, commandKey, commandsByAction } from "./commands";
 import { focusScopes, loadPreferences, readPreferences } from "./preferences";
@@ -1433,7 +1433,14 @@ export default function App() {
     try {
       await host.persist({ documents: session.documents, activeId: session.activeId });
       await loadHighlighting();
-      const renderedPrint = new DOMParser().parseFromString(renderMarkdown(image?.selection && imageRange.current ? selectedLines(active.content, imageRange.current) : active.content, active.id, { smartPunctuation: preferences.smartPunctuation }), "text/html");
+      let text = image?.selection && imageRange.current ? selectedLines(active.content, imageRange.current) : active.content;
+      // Pandoc reads Markdown and knows no embeds, and it takes pictures and diagrams from the page: both come from one text.
+      if (options || !["png", "pdf", "html"].includes(kind)) {
+        const expanded = await embeddedMarkdown({ relative: vaultRelative(session.folder, active.path) ?? "", content: active.content }, active.name);
+        if (expanded.unresolved.length) throw unresolvedEmbeds(expanded.unresolved);
+        text = expanded.markdown;
+      }
+      const renderedPrint = new DOMParser().parseFromString(renderMarkdown(text, active.id, { smartPunctuation: preferences.smartPunctuation }), "text/html");
       printDocument.current.replaceChildren(...renderedPrint.body.childNodes);
       await fontFacesReady();
       await renderEmbeds(printDocument.current, active.id); freezeEmbeds(printDocument.current, active.id);
@@ -1447,7 +1454,7 @@ export default function App() {
       // Image export never fetches: remote pictures become their alt text.
       if (kind === "png") for (const remote of printDocument.current.querySelectorAll<HTMLImageElement>('img[src^="http:" i],img[src^="https:" i]')) remote.replaceWith(remote.alt);
       if (kind === "pdf" && !options) await settleImages(printDocument.current);
-      const result = kind === "png" ? await (host.exportImage ? host.exportImage(active.name, imagePage(await portableHtml(printDocument.current, active.name, image?.light ? light : undefined)), { scale: image?.scale ?? 1 }) : Promise.reject(new Error(t("Image export needs the desktop app.")))) : options ? await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name, onPaper ? light : undefined), options) : kind === "pdf" ? await host.exportPdf(exportHtml(printDocument.current, onPaper ? light : undefined), { paper: preferences.pdfPaper, margin: preferences.pdfMargin, header: preferences.pdfHeader, footer: preferences.pdfFooter, title: active.name }) : kind === "html" ? await host.exportHtml(active.name, await portableHtml(printDocument.current, active.name)) : await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current, undefined, kind === "latex" || kind === "mediawiki" ? kind : undefined), await portableHtml(printDocument.current, active.name, onPaper ? light : undefined));
+      const result = kind === "png" ? await (host.exportImage ? host.exportImage(active.name, imagePage(await portableHtml(printDocument.current, active.name, image?.light ? light : undefined)), { scale: image?.scale ?? 1 }) : Promise.reject(new Error(t("Image export needs the desktop app.")))) : options ? await host.exportConverted(active.id, kind, await conversionMarkdown(text, printDocument.current), await portableHtml(printDocument.current, active.name, onPaper ? light : undefined), options) : kind === "pdf" ? await host.exportPdf(exportHtml(printDocument.current, onPaper ? light : undefined), { paper: preferences.pdfPaper, margin: preferences.pdfMargin, header: preferences.pdfHeader, footer: preferences.pdfFooter, title: active.name }) : kind === "html" ? await host.exportHtml(active.name, await portableHtml(printDocument.current, active.name)) : await host.exportConverted(active.id, kind, await conversionMarkdown(text, printDocument.current, undefined, kind === "latex" || kind === "mediawiki" ? kind : undefined), await portableHtml(printDocument.current, active.name, onPaper ? light : undefined));
       if (result) session.setMessage(t("{{format}} 已导出。", { format: kind.toUpperCase() }));
     } catch (error) { session.setMessage(fileError(error, t("This file could not be written."))); }
     finally { document.body.classList.remove("printing", "printing-handout"); exportingRef.current = false; setExporting(false); }

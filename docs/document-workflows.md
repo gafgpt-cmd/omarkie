@@ -30,6 +30,8 @@
 - Visible states: missing note, several notes (write the folder), missing heading, duplicate heading, missing paragraph id, duplicate paragraph id, self/cycle, too deep (4 levels), too long (512 KiB total).
 - Vault notes only. No remote loads. Local reads: 64 notes per batch, 8 MiB per note, inside the vault.
 - HTML/PDF export: section or paragraph text frozen in, title links to the source note.
+- Word and the other Pandoc formats, one note or a whole folder: the section's or paragraph's text stands in place of the embed line, with its lists, tables, pictures, footnotes and links. In a table cell, heading or bold text it becomes running text.
+- An embed without text stops a Pandoc export before a file is written, listed as `note:line`.
 - Saved Markdown keeps `![[...]]`. Vault bundle: embed becomes a link to its note; an unresolved embed stops the export at `note:line`.
 
 ## Bases
@@ -42,7 +44,7 @@ Obsidian `.base` files: read-only table or cards of vault notes.
   - Read-only, live, click a row or card to open its note.
   - Ctrl/Cmd+Enter on the embed line opens the full base.
   - Unknown view: notice, first view shown. Missing or ambiguous file: notice.
-  - HTML export keeps the rows as drawn.
+  - HTML export keeps the rows as drawn. Word and the other Pandoc formats get them as a table; an unknown view stops the export.
 - Live: drafts, external edits, renames and deletes update rows. No reindex, no save needed.
 - Never writes the `.base` file. No network. No JS, DataviewJS, remote data or executable formulas.
 
