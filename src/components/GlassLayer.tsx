@@ -77,7 +77,7 @@ import { arrowDefaults, arrowFields, arrowFromMagnet, fractionIn, routeArrows, s
 import { glassLayerNames, glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
 import { magnetsAt } from "../../shared/glass-scrub.mjs";
 import { glassStepName } from "../history-names";
-import { activeGlassLayer, glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
+import { activeGlassLayer, glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers, type GlassMarkStep } from "../glass/layers";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { wordAt, wordRect } from "../glass/arrow-words";
@@ -596,7 +596,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const [layout, setLayout] = useState<Layout>({ places: {}, promptLines: {}, routes: [], names: {}, orphanArrows: [], checks: {} });
   const journalMagnets = useRef<readonly GlassMagnet[]>([]);
   const [keptFor, setKeptFor] = useState<Map<string, string>>(() => new Map());
-  useLayoutEffect(() => { journalMagnets.current = []; }, [scope]);
+  // The layer each mark added here went to: it can leave the page again before the journal has been read back.
+  const addedTo = useRef(new Map<string, string>());
+  useLayoutEffect(() => { journalMagnets.current = []; addedTo.current.clear(); }, [scope]);
   const kept = useMemo(() => {
     const result = new Set<string>();
     for (const [id, revision] of keptFor)
@@ -1100,6 +1102,17 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const value = await glassCall({ note: path, action: "history" });
     if ((owner.current ?? scope) === scope) acceptHistory(value);
   }, [acceptHistory, glassCall, scope]);
+  // Which layer counts a mark that is added, deleted or put back, before the store has answered.
+  const markStep = useCallback((mark: string, action: string, added: string | null): GlassMarkStep | undefined => {
+    if (added) {
+      addedTo.current.set(mark, added);
+      return { mark, layer: added, act: "add" };
+    }
+    if (action !== "delete" && action !== "restore") return undefined;
+    const known = journalMagnets.current.find(magnet => magnet.id === mark);
+    const layer = readGlassLayers().members[mark] ?? addedTo.current.get(mark) ?? glassLayerOf(String(known?.kind ?? known?.fields.kind ?? ""));
+    return layer ? { mark, layer, act: action } : undefined;
+  }, []);
   const send = useCallback((request: Record<string, unknown>, place = historyPlace()) => {
     const path = latest.current.note;
     if (!path || !scope) return Promise.resolve(undefined);
@@ -1120,30 +1133,30 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const group = (request.historyGroup ?? historyGroup.current ?? (target ? crypto.randomUUID() : undefined)) as string | undefined;
     if (group) mutation.historyGroup = group;
     if (target) revealLayer(target, group);
+    const mark = typeof request.magnet === "string" ? request.magnet : undefined;
+    const step = mark ? markStep(mark, String(request.action), added ? target : null) : undefined;
     const chipAtSend = chipGroup.current;
     pendingWrites.current += 1;
     setSaved("saving");
     const write = queueGlassWrite(scope, async () => {
-      try {
-        // Without the depths before it, a replay cannot be told from a step that was already gone.
-        if (replay && !historyNow.current) await readDepths(path);
-        const value = await glassCall(mutation, chipAtSend, place);
-        if (replay && counts(path, place)) acceptHistory(value, "replay");
-        if (Array.isArray(value.trash)) setTrash(value.trash);
-        pendingWrites.current = Math.max(0, pendingWrites.current - 1);
-        if (pendingWrites.current === 0) setSaved("saved");
-        if (["add", "delete", "restore", "voice-memo"].includes(String(request.action)) || (request.action === "set" && fields && "layer" in fields)) recount();
-        return value;
-      } catch (error) {
-        pendingWrites.current = Math.max(0, pendingWrites.current - 1);
-        setSaved("error");
-        setNotice(message(error));
-        return undefined;
-      }
+      // Without the depths before it, a replay cannot be told from a step that was already gone.
+      if (replay && !historyNow.current) await readDepths(path);
+      const value = await glassCall(mutation, chipAtSend, place);
+      if (replay && counts(path, place)) acceptHistory(value, "replay");
+      if (Array.isArray(value.trash)) setTrash(value.trash);
+      pendingWrites.current = Math.max(0, pendingWrites.current - 1);
+      if (pendingWrites.current === 0) setSaved("saved");
+      if (["add", "delete", "restore", "voice-memo"].includes(String(request.action)) || (request.action === "set" && fields && "layer" in fields)) recount();
+      return value;
+    }, step).catch(error => {
+      pendingWrites.current = Math.max(0, pendingWrites.current - 1);
+      setSaved("error");
+      setNotice(message(error));
+      return undefined;
     });
     // An online search counts when its finds land: Undo must not wait on the network for something not on the page yet.
     return replay || request.action === "study-find" ? write : stepComing("glass", write, place);
-  }, [acceptHistory, counts, glassCall, readDepths, recount, revealLayer, scope, setNotice]);
+  }, [acceptHistory, counts, glassCall, markStep, readDepths, recount, revealLayer, scope, setNotice]);
 
   const loadSeq = useRef(0);
   // One mapping from stored magnets to the live layers; the scrub replays the same shapes

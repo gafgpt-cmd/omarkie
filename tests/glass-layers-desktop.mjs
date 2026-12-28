@@ -361,6 +361,8 @@ try {
   await expect.poll(() => page.evaluate(() => window.__notices)).toContain("Ink layer shown again.");
   await expect(inkRow.getByRole("button", { name: "Hide Ink layer", exact: true })).toBeVisible();
   await expect(inkRow.locator("small")).toHaveText("2");
+  // The row counts what the page shows; the store must hold it too, or the stroke is lost with the window.
+  await expect.poll(async () => (await page.evaluate(note => window.desktop.glass({ note, action: "layers" }), doc)).value?.counts.ink, { timeout: 30_000 }).toBe(2);
   await toolOf("ink").click();
   await useTool(page, toolSelector("sticky"));
   await page.mouse.click(900, 600);

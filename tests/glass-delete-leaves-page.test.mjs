@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { after, before } from "node:test";
 import { JSDOM } from "jsdom";
-import { act, createElement } from "react";
+import { act, createElement, Fragment } from "react";
 import react from "@vitejs/plugin-react";
 import { createServer } from "vite";
 import { GlassService } from "../electron/glass-service.mjs";
 
 // The real Glass layer over a jsdom page, talking to a real Glass service in a temp vault.
 const note = "note.md";
-let server, createRoot, GlassLayer, top, dom;
+let server, createRoot, GlassLayer, GlassLayers, top, dom;
 before(async () => {
   top = await mkdtemp(path.join(tmpdir(), "omarkie-glass-delete-"));
   dom = new JSDOM("<!doctype html><body><div id='scroller'><div id='page' class='rich-document'></div></div><div id='app'></div></body>",
@@ -20,6 +20,10 @@ before(async () => {
   class Observer { observe() {} unobserve() {} disconnect() {} }
   window.ResizeObserver = Observer;
   window.Element.prototype.scrollIntoView = () => {};
+  window.Element.prototype.setPointerCapture = () => {};
+  // jsdom has no layout: nothing lies under the drawing surface, and words have no boxes.
+  window.document.elementsFromPoint = () => [];
+  window.Range.prototype.getClientRects = () => [];
   for (const key of Object.getOwnPropertyNames(window)) if (!(key in globalThis)) globalThis[key] = window[key];
   for (const key of ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "requestAnimationFrame", "cancelAnimationFrame"])
     Object.defineProperty(globalThis, key, { value: window[key], configurable: true, writable: true });
@@ -31,6 +35,7 @@ before(async () => {
     server: { middlewareMode: true, watch: null }, optimizeDeps: { noDiscovery: true },
   });
   ({ default: GlassLayer } = await server.ssrLoadModule("/src/components/GlassLayer.tsx"));
+  ({ default: GlassLayers } = await server.ssrLoadModule("/src/components/GlassLayers.tsx"));
 });
 after(async () => {
   await server?.close();
@@ -73,25 +78,34 @@ async function vaultOf(name, paragraphs) {
   return { vault, service, request: input => service.request({ note, ...input }) };
 }
 
-async function openNote({ vault, service }, paragraphs, props = {}) {
+// jsdom lays nothing out: each block gets a fixed box, 400 px wide and 40 px tall, stacked from y = 40.
+const boxOf = index => { const box = { left: 100, top: 40 + index * 60, width: 400, height: 40 }; return { ...box, right: 500, bottom: box.top + 40, x: 100, y: box.top }; };
+
+// `before` runs ahead of each request: it can hold one back, or refuse it by throwing.
+async function openNote({ vault, service }, paragraphs, before = () => undefined) {
   const { window } = dom, page = window.document.getElementById("page");
   let context = pageOf(paragraphs);
-  page.replaceChildren(...context.nodes.map(node => {
+  page.replaceChildren(...context.nodes.map((node, index) => {
     const element = window.document.createElement(node.kind === "heading" ? "h1" : "p");
     Object.assign(element.dataset, { cid: node.id, line: String(node.line), kind: node.kind });
     element.textContent = node.source.replace(/^#+\s+/u, "");
+    element.getBoundingClientRect = () => ({ ...boxOf(index), toJSON: () => boxOf(index) });
     return element;
   }));
   window.desktop = {
-    glass: request => tracked(async () => {
-      try { return { ok: true, value: await service.request(request) }; }
-      catch (error) { return { ok: false, error: error.message }; }
-    }),
+    glass: async request => {
+      try {
+        await before(request);
+        return { ok: true, value: await tracked(() => service.request(request)) };
+      } catch (error) { return { ok: false, error: error.message }; }
+    },
     onGlassChanged: () => () => {},
   };
   const editor = () => ({ readingContext: () => context, topOfLine: () => 0, jump() {}, view: () => null, focus() {}, trackChanges: () => () => {} });
   const root = createRoot(window.document.getElementById("app"));
-  await act(async () => root.render(createElement(GlassLayer, { editor, root: page, nodes: context.nodes, groups: [], note, vault, saved: true, ...props })));
+  await act(async () => root.render(createElement(Fragment, null,
+    createElement(GlassLayer, { editor, root: page, nodes: context.nodes, groups: [], note, vault, saved: true }),
+    createElement(GlassLayers, { note, vault, glassOn: true, saved: true, studyCounts: {}, onNotice() {} }))));
   await settle();
   const body = window.document.body;
   return {
@@ -105,6 +119,15 @@ async function openNote({ vault, service }, paragraphs, props = {}) {
       await act(async () => element.click());
       await settle();
     },
+    drag: async (...points) => {
+      for (const [at, [clientX, clientY]] of points.entries()) {
+        const type = at === 0 ? "pointerdown" : at === points.length - 1 ? "pointerup" : "pointermove";
+        await act(async () => body.querySelector("[data-ink-surface]").dispatchEvent(
+          new window.PointerEvent(type, { bubbles: true, cancelable: true, clientX, clientY, pointerId: 1, pointerType: "mouse", button: 0 })));
+      }
+      await settle();
+    },
+    ink: () => ({ page: body.querySelectorAll("[data-ink]").length, layers: Number(body.querySelector('[data-glass-layer-row="ink"] small').textContent) }),
     close: async () => { await act(async () => root.unmount()); },
   };
 }
@@ -131,4 +154,45 @@ test("a deleted voice memo, clipped page or extra sheet leaves the page at once"
   const list = await store.request({ action: "list" });
   assert.deepEqual(list.magnets.map(magnet => magnet.id), []);
   assert.deepEqual(list.trash.map(magnet => magnet.id).sort(), ["m-clip", "m-sheet", "m-voice"]);
+});
+
+// The bug: a stroke was on the page while its layer's count in Layers stayed one short, for as long as the save or the count read took.
+test("Layers counts a pen stroke as the page shows it: while its save waits, when it is refused and when the count reads after it fail", async t => {
+  const store = await vaultOf("ink-count", [heading, dose, last]);
+  t.after(() => store.service.close());
+  const stored = async () => (await store.request({ action: "list" })).magnets.length;
+  const refuse = new Set();
+  let held;
+  const view = await openNote(store, [heading, dose, last], async request => {
+    if (refuse.has(request.action)) throw new Error("The disk is full.");
+    if (held && ["add", "delete"].includes(request.action)) await held.promise;
+  });
+  t.after(() => view.close());
+  const release = async () => { const { resolve } = held; held = undefined; resolve(); await view.settle(); };
+
+  await view.click('[data-glass-tool="ink"]');
+  await view.drag([250, 110], [310, 112], [380, 114]);
+  assert.deepEqual([view.ink(), await stored()], [{ page: 1, layers: 1 }, 1], "a saved stroke");
+
+  held = Promise.withResolvers();
+  await view.drag([250, 170], [310, 172], [380, 174]);
+  assert.deepEqual([view.ink(), await stored()], [{ page: 2, layers: 2 }, 1], "a stroke whose save waits");
+  for (const read of ["layers", "list"]) refuse.add(read);
+  await release();
+  assert.deepEqual([view.ink(), await stored()], [{ page: 2, layers: 2 }, 2], "a saved stroke whose count reads failed");
+
+  // The reads still fail here, so none of them can put the count right.
+  refuse.add("add");
+  await view.drag([250, 50], [310, 52], [380, 54]);
+  assert.deepEqual([view.ink(), await stored()], [{ page: 2, layers: 2 }, 2], "a stroke the store refused");
+  assert.equal(view.find(".glass-notice")?.textContent, "The disk is full.", "and it says so");
+  refuse.clear();
+
+  await view.click('[data-glass-tool="eraser"]');
+  await view.click('[data-ink-eraser="stroke"]');
+  held = Promise.withResolvers();
+  await view.drag([310, 172], [311, 172]);
+  assert.deepEqual([view.ink(), await stored()], [{ page: 1, layers: 1 }, 2], "an erased stroke whose save waits");
+  await release();
+  assert.deepEqual([view.ink(), await stored()], [{ page: 1, layers: 1 }, 1], "an erased stroke");
 });

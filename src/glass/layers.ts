@@ -22,25 +22,62 @@ const fresh = (note: string | null): GlassLayerSnapshot => ({ note, layers: empt
 let snapshot: GlassLayerSnapshot = fresh(null);
 const listeners = new Set<() => void>();
 
-const noteQueues = new Map<string, { tail: Promise<unknown>; revision: number }>();
+// A mark that a write puts on the page or takes off it, and the layer that counts it.
+export interface GlassMarkStep { mark: string; layer: string; act: "add" | "delete" | "restore" }
+interface MarkOnItsWay { layer: string; saved: boolean; shown: boolean; lost: boolean; steps: GlassMarkStep[] }
+
+const noteQueues = new Map<string, { tail: Promise<unknown>; revision: number; marks: Map<string, MarkOnItsWay> }>();
 
 export const glassScope = (vault: string | null, note?: string) => vault && note ? JSON.stringify([vault, note]) : undefined;
 
 function noteQueue(note: string) {
   let queue = noteQueues.get(note);
   if (!queue) {
-    queue = { tail: Promise.resolve(), revision: 0 };
+    queue = { tail: Promise.resolve(), revision: 0, marks: new Map() };
     noteQueues.set(note, queue);
   }
   return queue;
 }
 
-export function queueGlassWrite<T>(note: string, write: () => Promise<T>) {
+// The page shows a mark before its save lands, so its layer counts it then too: a slow save, or a failed count read after it,
+// never leaves the two apart. No read publishes while a write is queued, so a step is counted once.
+export function queueGlassWrite<T>(note: string, write: () => Promise<T>, step?: GlassMarkStep) {
   const queue = noteQueue(note);
   queue.revision += 1;
   const run = queue.tail.then(write);
+  if (step) {
+    const settle = sendMark(note, step);
+    // Registered first, so the count settles before the next write or read in the queue starts.
+    run.then(() => settle(true), () => settle(false));
+  }
   queue.tail = run.catch(() => undefined);
   return run;
+}
+
+function sendMark(note: string, step: GlassMarkStep) {
+  const { marks } = noteQueue(note), before = step.act === "delete";
+  const mark = marks.get(step.mark) ?? { layer: step.layer, saved: before, shown: before, lost: false, steps: [] };
+  marks.set(step.mark, mark);
+  // The newest step still on its way decides, then what was saved. The store refuses every later step of a mark it never got.
+  const show = () => {
+    const newest = mark.steps.at(-1), shown = !mark.lost && (newest ? newest.act !== "delete" : mark.saved);
+    if (shown !== mark.shown && snapshot.note === note) {
+      const count = (snapshot.counts[mark.layer] ?? 0) + (shown ? 1 : -1);
+      // A count repaints no mark, so 500 deletes at once do not rewrite the layers' styles 500 times.
+      snapshot = { ...snapshot, counts: { ...snapshot.counts, [mark.layer]: Math.max(0, count) } };
+      tell();
+    }
+    mark.shown = shown;
+  };
+  mark.steps.push(step);
+  show();
+  return (landed: boolean) => {
+    mark.steps = mark.steps.filter(item => item !== step);
+    if (landed) mark.saved = step.act !== "delete";
+    else if (step.act === "add") mark.lost = true;
+    show();
+    if (!mark.steps.length) marks.delete(step.mark);
+  };
 }
 
 // A quit waits here: every write still queued for any note has reached the store.
@@ -142,8 +179,9 @@ function watchAdded() {
 function commit(next: GlassLayerSnapshot) {
   snapshot = next;
   apply(next.layers);
-  for (const listener of listeners) listener();
+  tell();
 }
+const tell = () => { for (const listener of listeners) listener(); };
 
 // A reply without a stack or members (the magnet list) keeps the ones already known for this note.
 export function publishGlassLayers(note: string | null, layers: Partial<Record<string, Partial<GlassLayerState>>> | undefined,
