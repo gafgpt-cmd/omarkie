@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addNotes, notesOnBoard, readyToOpen, refreshNotes } from "../src/board/board-notes.ts";
-import { allOpen, chainOrder, closedNote, closeNote, heldKey, isOpenNote, linkParts, noteMembers, noteOf, openNote, overlaps, settleInNote } from "../shared/board-notes.mjs";
+import { allOpen, chainOrder, closedNote, closeNote, heldKey, isOpenNote, linkParts, moveCards, noteMembers, noteOf, openNote, overlaps, settleInNote } from "../shared/board-notes.mjs";
 import { bringBack, takeOff, takenOff } from "../shared/board-off.mjs";
 import { canvasEdges, canvasHistory, canvasNodes, commitCanvas, emptyCanvas, moveNodes, parseCanvas, serializeCanvas, undoCanvas } from "../shared/json-canvas.mjs";
 import { fillBoard } from "../src/components/explode/explode-canvas.ts";
@@ -47,7 +47,7 @@ test("links between parts of closed notes hold to the notes' cards, join the cha
   assert.deepEqual([first.fromNode, first.toNode, first[heldKey], first.label], [card(board, "ward/heart.md").id, card(board, "ward/kidney.md").id, { from: dose, to: salt }, "then"]);
   assert.deepEqual([second.fromSide, second.toSide], ["right", "left"]);
   assert.deepEqual(chainOrder(history.canvas), [dose, salt, stop]);
-  assert.equal(linkParts(history.canvas, { from: dose, to: salt }), history.canvas, "the same link twice is one link");
+  assert.equal(linkParts(history.canvas, { from: dose, to: salt, toSide: "top" }), history.canvas, "the same link from another side is still one link");
   assert.equal(linkParts(history.canvas, { from: plan, to: "not-there" }), history.canvas);
   const saved = parseCanvas(serializeCanvas(history.canvas));
   assert.deepEqual([saved.issues, chainOrder(saved.canvas)], [[], [dose, salt, stop]]);
@@ -69,10 +69,12 @@ test("the first fill puts a note's parts in one open note, and a later one adds 
   }
 });
 
-test("a new part goes inside its own note when another note stands beside it", () => {
+test("a new part goes inside its own note and pushes aside the note right under it", () => {
   let board = fillBoard(layout(["## Plan"]), heart.file, emptyCanvas()).canvas;
   board = addNotes(board, [kidney]);
   board = openNote(board, card(board, kidney.file).id);
+  const above = card(board, heart.file), below = card(board, kidney.file);
+  board = moveCards(board, [below.id], above.x - below.x, above.y + above.height + 20 - below.y);
   const canvas = fillBoard(layout(["## Plan", "Give furosemide in the morning."]), heart.file, board).canvas;
   assert.deepEqual(wordsIn(canvas, heart.file), ["## Plan", "Give furosemide in the morning."]);
   assert.deepEqual(wordsIn(canvas, kidney.file), ["## Plan", "Check potassium after two days."]);
@@ -80,11 +82,11 @@ test("a new part goes inside its own note when another note stands beside it", (
 });
 
 test("two notes with the same words keep their own parts, and an edited one follows its note", () => {
-  const board = three(), edited = { ...kidney, text: "## Plan\n\nCheck potassium after three days.\n\nCall the lab.\n" };
+  const board = [heart, kidney].reduce((next, { file }) => openNote(next, card(next, file).id), three()), edited = { ...kidney, text: "## Plan\n\nCheck potassium after three days.\n\nCall the lab.\n" };
   assert.equal(refreshNotes(board, [heart, kidney, drugs]), board);
   const next = refreshNotes(board, [heart, edited]);
   assert.deepEqual(wordsIn(next, kidney.file), ["## Plan", "Check potassium after three days.", "Call the lab."]);
-  assert.deepEqual(card(next, heart.file), card(board, heart.file));
+  assert.deepEqual(wordsIn(next, heart.file), wordsIn(board, heart.file));
 });
 
 test("a part moved out of its note stays out when the note is filled again, and no second one comes", () => {
