@@ -27,7 +27,7 @@ const CORE_OWNED = [/^(docs|design|skills|\.github|scripts|tests)\//, /\.md$/i, 
 const coreOwned = file => CORE_OWNED.some(pattern => pattern.test(file));
 // Files that change how every CI shard sets up or runs: with `fallback` (CI shards and plain `--changed`) they select the
 // whole plan, since no one suite owns them. `targetedOnly` (the local check) runs the unit tests naming them.
-const SHARD_PLUMBING = /^(?:\.github\/workflows\/ci\.yml|scripts\/verify[^/]*\.mjs|scripts\/install-[^/]+\.sh|\.nvmrc|\.npmrc)$/;
+const SHARD_PLUMBING = /^(?:\.github\/workflows\/ci\.yml|\.github\/actions\/.+|scripts\/verify[^/]*\.mjs|scripts\/install-[^/]+\.sh|\.nvmrc|\.npmrc)$/;
 // One area holds up to 60 suites and a shared helper reaches all of them: a local run of those takes most of an hour.
 const LOCAL_SUITES = 3;
 const UNIT_GLOB = /\btests\/\S*\*\S*\.test\.mjs$/;
