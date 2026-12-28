@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
@@ -21,7 +22,9 @@ try {
   await closeElectron(app, grace);
   assert.notEqual(main.exitCode ?? main.signalCode, null, "Electron exited");
   assert.ok(Date.now() - started >= grace, "app.close() alone stayed stuck on the held output");
-  assert.equal(alive(holder), false, "the process holding Electron's output is gone");
+  // A killed process closes its output before the system drops its pid, so closeElectron can return in between.
+  // The holder itself would run for 300 s: only a kill makes it go within this wait.
+  await expect.poll(() => alive(holder), { message: "the process holding Electron's output is gone", timeout: 5000 }).toBe(false);
   console.log("PASS: closeElectron returns when a leftover helper holds Electron's output");
 } finally {
   if (alive(holder)) process.kill(holder, "SIGKILL");
