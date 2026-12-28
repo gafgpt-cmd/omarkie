@@ -205,6 +205,7 @@ Light + dark: tokens only (`--paper --sidebar --ink --muted --border --accent`),
 | `shared/fold-text.mjs` | shared | deterministic ladder (port of `fold.ts`), sentence cut ES/EN | yes |
 | `shared/fold-units.mjs` | shared | units from `markdownElements` (`shared/element-model.mjs`), raw-block classes, unit hash | yes |
 | `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12; Estudio takes a note of ≤24 units whole), chunk key | yes |
+| `shared/fold-choice.mjs` | shared | parts of a note, which checked items stay on a long note's sheet, the choosing request, what was left out by part | yes |
 | `shared/fold-prompt.mjs` | shared | ladder + Estudio prompts, schemas | yes |
 | `shared/fold-check.mjs` | shared | validator + payload-loss checker + monotonic guard | yes |
 | `shared/fold-project.mjs` | shared | Glass mark projection through evidence | yes |
@@ -216,7 +217,7 @@ IPC: `fold:get`, `fold:run {noteId, slot, sections?}`, `fold:cancel`, `fold:prog
 
 ### 4.2 Data
 
-Sidecar `.omarkie/folds/<note> ~<id>/fold.json` + `chunks/<chunkKey>.json` (guest rule, atomic tmp+rename, single writer = fold-service).
+Sidecar `.omarkie/folds/<note> ~<id>/fold.json` + `chunks/<chunkKey>.json`; Estudio has its own `estudio-chunks/<chunkKey>.json` and, for a long note, `estudio-choice.json` (the picked items' content keys, best first) (guest rule, atomic tmp+rename, single writer = fold-service).
 
 | Field | Content |
 |---|---|
@@ -234,6 +235,7 @@ Never stored: raw prompt, raw reply.
 2. User picks model fold (strip button or first step past Brief, once per note) → chunks queued in document order, visible section first.
 3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.
    Estudio sends a note of ≤24 units as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.
+   A sheet over 1,800 words asks once more when its chunks are in: which checked items stay, by number (§5.2). An edit asks again only when it brings new items.
 4. Edit + save → unit hashes diff → only chunks with a changed hash re-run; marks re-project; unchanged chunks 0 calls.
 5. Cancel → finished chunks stay; rest stay local.
 
@@ -313,7 +315,16 @@ Glass: highlights = must-keep and pre-starred candidates; cell corner dot in mar
 
 ### 5.2 Schema `omarkie/fold-estudio` v1
 
-chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps). No merge call.
+chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps).
+
+A long note is chosen, not cut. Over 1,800 words of items, the caps would keep the first pages and lose the rest, so one more call ranks what stays:
+
+- The model sees each checked item with a number, under its part of the note, and replies `{"keep":[numbers]}`. Anything that is not an item's number is refused, so this call cannot write.
+- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and five cards stay whatever the reply says; these alone may pass 1,800 words.
+- No usable reply (no route, an error, a cancel): the app ranks by stars, spread over the parts, and the sheet says so. Update asks again.
+- What stays off is one list, a row per part of the note with its count; the row opens on the quotes.
+
+One sheet per part was tried on the 10,000-word chapter and dropped: 14 sheets, 7,830 words.
 
 ### 5.3 Quality bar
 

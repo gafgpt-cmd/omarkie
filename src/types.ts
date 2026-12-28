@@ -147,8 +147,8 @@ export type TutorBridgeRequest = { lease: string } & (
 );
 export interface FoldRouteView { slot: "ladder" | "estudio"; route: SlotRoute; agent?: string; model?: string; egress: FoldEgress; ready: boolean; code: string | null; message: string | null }
 interface FoldChunkState { index: number; key: string | null; sectionIds: string[]; unitIds: string[]; state: string }
-export interface FoldState { noteId: string | null; sourceHash: string; fold: Fold | null; chunks: FoldChunkState[]; stale: number; running: boolean; route: FoldRouteView; sheetRevision?: string | null; verificationUnavailable?: string | null }
-export type FoldProgress = { runId: string; noteId: string; slot: Slot; phase: "start" | "chunk" | "done" | "cancelled" | "error"; error?: { message: string; code: string }; chunk?: FoldChunkState; chunks?: FoldChunkState[]; total?: number; calls?: number; ms?: number; warnings?: number; [field: string]: unknown };
+export interface FoldState { noteId: string | null; sourceHash: string; fold: Fold | null; chunks: FoldChunkState[]; stale: number; running: boolean; choosing?: boolean; unchosen?: boolean; route: FoldRouteView; sheetRevision?: string | null; verificationUnavailable?: string | null }
+export type FoldProgress = { runId: string; noteId: string; slot: Slot; phase: "start" | "chunk" | "choose" | "done" | "cancelled" | "error"; error?: { message: string; code: string }; chunk?: FoldChunkState; chunks?: FoldChunkState[]; total?: number; calls?: number; ms?: number; warnings?: number; [field: string]: unknown };
 interface FoldRunRequest { note: string; slot?: "ladder" | "estudio"; sections?: string[]; chunkIndexes?: number[]; sourceHash?: string; vault?: string; routeKey?: string; visible?: string; outLang?: string }
 export interface FoldAskRequest { id: string; note: string; elementId: string; hash: string; stop: "full" | "brief" | "key" | "takeaway" | "topic" }
 export interface FoldAskResult { route: FoldRouteView; answer: GroundedAsk }

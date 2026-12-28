@@ -2,6 +2,7 @@
 // A chunk is the unit of one model call and one cache file: ≤ CHUNK_LIMIT units, a section below the limit is never split;
 // Estudio takes a note of up to ESTUDIO_NOTE_LIMIT units whole.
 
+import { chooseEstudio } from "./fold-choice.mjs";
 import { estudioElements, filterEstudio, mergeEstudio } from "./fold-estudio.mjs";
 import { FOLD_FORMAT, FOLD_VERSION } from "./fold-format.mjs";
 import { sha256, toFoldUnit } from "./fold-units.mjs";
@@ -200,9 +201,10 @@ export function assembleFold(meta, units, chunks, records, previous = null) {
 /**
  * The note's Estudio sheet over the current units: each fresh chunk's checked sheet from its cache record, and for
  * edited chunks the previous sheet's items whose quotes all sit in those chunks and still fit (stale until re-run),
- * merged in reading order (`mergeEstudio`).
+ * merged in reading order (`mergeEstudio`). A note of several chunks shows what `chooseEstudio` keeps; `pending` is what
+ * a model could still rank for it, else null.
  */
-export function assembleEstudio(meta, units, chunks, records, previous = null) {
+export function assembleEstudio(meta, units, chunks, records, previous = null, { choice = null, pins = [] } = {}) {
   const carry = previous?.estudio && sameWriter(previous.meta, meta) ? previous.estudio : null;
   const elements = estudioElements(units);
   const sheets = [];
@@ -220,7 +222,8 @@ export function assembleEstudio(meta, units, chunks, records, previous = null) {
       return Boolean(element) && staleUnits.has(element.unitId) && element.text.slice(entry.start, entry.end) === entry.quote;
     }));
   }
-  return foldRecord(meta, units, [], [], mergeEstudio(sheets, { elements }));
+  const { estudio, pending } = chunks.length > 1 ? chooseEstudio(sheets, { units, elements, choice, pins }) : { estudio: mergeEstudio(sheets, { elements }), pending: null };
+  return { fold: foldRecord(meta, units, [], [], estudio), pending };
 }
 
 function remapEvidence(value, id) {

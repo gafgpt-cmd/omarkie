@@ -25,7 +25,8 @@ export function estudioElements(units) {
   return elements;
 }
 
-const evidenceOf = value => estudioEvidence(value).flatMap(([, entries]) => entries);
+/** Every quote of an item, its rows, steps and letters included. */
+export const evidenceOf = value => estudioEvidence(value).flatMap(([, entries]) => entries);
 const overlaps = (a, b) => a.elementId === b.elementId && a.start < b.end && b.start < a.end;
 const evidenceKey = entry => `${entry.elementId}\u0001${entry.start}\u0001${entry.end}`;
 const unionEvidence = (...lists) => [...new Map(lists.flat().map(entry => [evidenceKey(entry), entry])).values()];
@@ -38,7 +39,8 @@ function wordsOf(value, out = []) {
   else if (value && typeof value === "object") for (const [key, item] of Object.entries(value)) if (!TEXT_SKIP.has(key)) wordsOf(item, out);
   return out;
 }
-const textOf = value => wordsOf(value).filter(Boolean).join("; ");
+/** The words of an item as one line, without ids and quotes. */
+export const textOf = value => wordsOf(value).filter(Boolean).join("; ");
 
 const folded = text => String(text ?? "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 function grams(text) {
@@ -330,7 +332,7 @@ function sheetLines(sheet) {
  * most-starred items and list the rest in `checks.dropped`, so a fact never leaves without a trace. The one-liner is
  * the most-starred, the first on a tie.
  */
-export function mergeEstudio(sheets, { elements } = {}) {
+export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = {}) {
   const parts = sheets.filter(Boolean);
   const place = value => {
     let best = [Infinity, Infinity];

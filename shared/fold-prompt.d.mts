@@ -49,6 +49,8 @@ export declare function foldMessages(request: FoldChunkRequest): { role: "system
 export declare function parseFoldReply(text: string, slot?: "ladder"): FoldReply;
 export declare function parseFoldReply(text: string, slot: "estudio"): EstudioReply;
 export declare function parseFoldReply(text: string, slot?: Slot): FoldReply | EstudioReply;
+/** The JSON value of a reply's text, before any contract is checked. */
+export declare function replyValue(text: string): unknown;
 export declare function foldReplyObject(value: unknown, slot?: "ladder"): FoldReply;
 export declare function foldReplyObject(value: unknown, slot: "estudio"): EstudioReply;
 export declare function foldReplyObject(value: unknown, slot?: Slot): FoldReply | EstudioReply;

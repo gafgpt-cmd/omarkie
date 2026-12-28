@@ -172,11 +172,14 @@ const replyError = message => Object.assign(new Error(message), { code: "FOLD_RE
 
 /** A reply as text: one JSON object, optionally inside a single code fence. */
 export function parseFoldReply(text, slot = "ladder") {
+  return foldReplyObject(replyValue(text), slot);
+}
+
+/** The JSON value of a reply's text, before any contract is checked. */
+export function replyValue(text) {
   if (typeof text !== "string" || !text.trim() || text.length > FOLD_REPLY_BYTES) throw replyError("The fold reply is empty or too large.");
   const body = text.trim().replace(/^```(?:json)?\s*\n([\s\S]*)\n```$/u, "$1");
-  let value;
-  try { value = JSON.parse(body); } catch { throw replyError("The fold reply is not JSON."); }
-  return foldReplyObject(value, slot);
+  try { return JSON.parse(body); } catch { throw replyError("The fold reply is not JSON."); }
 }
 
 /** The reply object of a slot; a missing list reads as empty, so the checker judges what is there. */

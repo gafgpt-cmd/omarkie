@@ -480,7 +480,7 @@ test("estudio", async ({}, info) => twice(info, async () => {
       server.reply(nextReply);
       await study.getByRole("button", exact(t("Update study sheet"))).click();
       await expect(study.getByRole("button", exact(t("Cancel")))).toHaveCount(0);
-      if (view === "payload-check-warning") await expect(study.getByText(t("Not shown by checks"), { exact: true }).first()).toBeVisible();
+      if (view === "payload-check-warning") await expect(study.getByRole("heading", exact(t("Left out of this sheet")))).toBeVisible();
       await capture(view);
       rounds.push(server.calls.length - before);
     }

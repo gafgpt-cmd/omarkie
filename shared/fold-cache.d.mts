@@ -1,3 +1,5 @@
+import type { PendingChoice, StoredChoice } from "./fold-choice.mjs";
+import type { DocumentUnit } from "./fold-units.mjs";
 import type { EstudioSheet, Fold, FoldMeta, FoldUnit, Slot, WrittenSection, WrittenUnit } from "./fold-format.mjs";
 
 export declare const CHUNK_LIMIT: 12;
@@ -59,8 +61,9 @@ export declare function assembleFold(
 ): Fold;
 export declare function assembleEstudio(
   meta: FoldMeta,
-  units: readonly (FoldUnit & { text: string; cells?: readonly { elementId: string; row: number; column: number; text: string }[] })[],
+  units: readonly DocumentUnit[],
   chunks: readonly PlannedChunk[],
   records: ReadonlyMap<string, Fold>,
   previous?: Fold | null,
-): Fold;
+  options?: { choice?: StoredChoice | null; pins?: readonly PinRef[] },
+): { fold: Fold; pending: PendingChoice | null };

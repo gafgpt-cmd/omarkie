@@ -34764,7 +34764,7 @@
         "assert.deepEqual(server.calls, [\"estudio\", \"estudio\", \"estudio\", \"estudio\"], \"Reopening the real cached sheet stays local\")",
         "expect(rich(page)).toHaveAttribute(\"contenteditable\", \"true\")",
         "expect(study.getByText(t(\"Some sections changed\"), { exact: true })).toBeVisible()",
-        "expect(study.getByText(t(\"Not shown by checks\"), { exact: true }).first()).toBeVisible()",
+        "expect(study.getByRole(\"heading\", exact(t(\"Left out of this sheet\")))).toBeVisible()",
         "assert.deepEqual(rounds, [2, 1], \"A payload-check warning asks once more by name; a clean update asks once\")",
         "assert.deepEqual(server.calls, Array(7).fill(\"estudio\"))",
         "expect(verify).toBeEnabled()",
