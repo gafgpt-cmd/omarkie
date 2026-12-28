@@ -1,4 +1,5 @@
 import { safeDocumentHtml } from "./htmlResources.ts";
+import { parseDetailsBlock } from "../../shared/details-block.mjs";
 export { headingSlug } from "../../shared/wiki-syntax.mjs";
 import type { MarkdownIt } from "markdown-it";
 import { t } from "../i18n.ts";
@@ -39,7 +40,20 @@ export function alertTitle(kind: string, custom = false) {
 export function configureDocumentRendering(md: MarkdownIt) {
   md.core.ruler.before("text_join", "smart_punctuation", smartPunctuationRule);
   md.renderer.rules.html_break = () => "<br>";
-  md.renderer.rules.html_block = (tokens, index, _options, env) => safeDocumentHtml(tokens[index].content, typeof env?.documentId === "string" ? env.documentId : undefined);
+  md.renderer.rules.html_block = (tokens, index, _options, env) => {
+    const raw = tokens[index].content;
+    const docId = typeof env?.documentId === "string" ? env.documentId : undefined;
+    const details = parseDetailsBlock(raw);
+    if (details) {
+      const innerEnv = { ...env, fragment: true };
+      const summaryHtml = details.summary !== null ? `<summary>${md.renderInline(details.summary, innerEnv)}</summary>` : "";
+      const bodyHtml = details.body
+        ? (details.blockBody ? md.render(details.body, innerEnv) : `<p>${md.renderInline(details.body, innerEnv)}</p>`)
+        : "";
+      return safeDocumentHtml(`<details${details.open ? " open" : ""}>${summaryHtml}${bodyHtml}</details>`, docId);
+    }
+    return safeDocumentHtml(raw, docId);
+  };
   md.renderer.rules.alert_marker = (tokens, index) => alertTitle(tokens[index].content);
   md.renderer.rules.text = (tokens, index) => {
     const token = tokens[index], callout = token.meta?.callout as { type: string; custom: boolean; length: number } | undefined;
