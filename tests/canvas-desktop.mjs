@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
+import { holdBoard } from "./board-gate.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
 import { clipKey } from "../shared/papercut.mjs";
@@ -101,7 +102,7 @@ async function run(language, steps) {
   }
 }
 
-await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPassage, openMapa, settle, boardPath, notePath }) => {
+await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selectPassage, openMapa, settle, boardPath, notePath }) => {
   await openMapa();
   await page.evaluate(await readFile(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") + "\n;undefined");
   assert.deepEqual(await page.evaluate(async () => (await window.axe.run({ runOnly: ["landmark-no-duplicate-banner"] })).violations.flatMap(issue => issue.nodes.map(node => node.target))), []);
@@ -200,6 +201,60 @@ await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPass
   saved = await disk();
   assert.equal(saved.nodes.find(item => item.id === "ext1").text, "Nota externa");
   assert.equal(saved.nodes.find(item => item.id === clip.id).x, clip.x - 20);
+
+  // A slow disk: a reread that began before a save answers after it. The newer board and its Undo stay.
+  const focusWindow = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const shownX = () => node(clip.id).evaluate(card => new DOMMatrix(card.style.transform).e);
+  const savedX = async () => (await disk()).nodes.find(item => item.id === clip.id).x;
+  const banner = dialog.getByRole("alert").filter({ hasText: L("The board changed on disk. Your edits are kept.") });
+  const x = clip.x - 20;
+  await node(clip.id).focus();
+  const late = await holdBoard(app, page, "read");
+  await focusWindow();
+  await late.held();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(savedX).toBe(x + 20);
+  await settle();
+  await late.release();
+  assert.equal(await shownX(), x + 20, "a reread from before the save does not bring the older board back");
+  await expect(dialog.getByText(L("Reloaded the board from disk."), { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect.poll(savedX, { message: "Undo still works after the late reread" }).toBe(x);
+  assert.equal(await shownX(), x);
+  await settle();
+
+  // The reread sees the board's own save before that save reports back: not a change from outside.
+  const during = await holdBoard(app, page, "read", { at: "start" }), saving = await holdBoard(app, page, "save");
+  await focusWindow();
+  await during.held();
+  await page.keyboard.press("ArrowRight");
+  await saving.held();
+  await during.release();
+  await expect(banner, "the board's own save is not a change from outside").toHaveCount(0);
+  await saving.release();
+  await settle();
+  await page.keyboard.press("Control+z");
+  await expect.poll(savedX).toBe(x);
+  await settle();
+
+  // Load disk version is still reading when the reader picks Keep my version: the last choice stands.
+  const other = await disk();
+  other.nodes.find(item => item.id === "ext1").text = "Tercera app";
+  await writeFile(boardPath, JSON.stringify(other, null, "\t"));
+  await page.keyboard.press("ArrowRight");
+  await expect(banner).toBeVisible({ timeout: 10_000 });
+  const loading = await holdBoard(app, page, "read");
+  await dialog.getByRole("button", { name: L("Load disk version"), exact: true }).click();
+  await loading.held();
+  await dialog.getByRole("button", { name: L("Keep my version"), exact: true }).click();
+  await expect.poll(savedX).toBe(x + 20);
+  await settle();
+  await loading.release();
+  assert.equal(await shownX(), x + 20, "the kept version is not replaced by the disk version asked for before it");
+  await node(clip.id).focus();
+  await page.keyboard.press("Control+z");
+  await expect.poll(savedX).toBe(x);
+  await settle();
 
   // Jump to source closes the board and lands the editor on the passage.
   await node(clip.id).getByRole("button", { name: L("Jump to source"), exact: true }).click();

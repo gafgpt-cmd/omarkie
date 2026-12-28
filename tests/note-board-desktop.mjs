@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { selectionCard, sendCard } from "../shared/board-links.mjs";
 import { emptyCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
+import { holdBoard } from "./board-gate.mjs";
 import { checkShot, launch, learning, rich } from "./fold-desktop.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 import { openLayerMore } from "./shell-views.mjs";
@@ -116,6 +117,21 @@ try {
   const shot = path.join(evidence, "cards-layer.png");
   await page.locator(".document-editor:not([hidden])").screenshot({ path: shot, animations: "disabled" });
   await checkShot(shot, fileURLToPath(new URL("./fixtures/note-board", import.meta.url)), "cards-layer");
+
+  // A slow disk: the row and the page each reread the board on focus, a card is sent, then those older answers arrive.
+  const older = await holdBoard(app, page, "peek", { times: 2 });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await older.held();
+  await rich(page).getByText("Monitor serum potassium every six hours.", { exact: true }).selectText();
+  await page.keyboard.press("Alt+Enter");
+  const actions = page.getByRole("group", { name: t("选区操作"), exact: true });
+  await actions.locator("[data-send-to-menu]").click();
+  await actions.getByRole("menuitem", { name: "Note board", exact: true }).click();
+  await expect(count).toHaveText("2");
+  await expect(page.locator("[data-board-card]")).toHaveCount(2);
+  await older.release();
+  assert.equal(await count.textContent(), "2", "an older reread does not take the sent card off the count");
+  assert.equal(await page.locator("[data-board-card]").count(), 2, "an older reread does not take the sent card off the page");
 
   // OM-159: one name per board in the menus, the old names still found in the guide search.
   await page.getByRole("button", { name: t("显示"), exact: true }).click();

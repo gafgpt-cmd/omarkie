@@ -2,7 +2,7 @@ import { Ellipsis, Eye, EyeOff, LayoutDashboard } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { glassScope, soloGlassLayer, useGlassLayerSnapshot } from "../glass/layers";
-import { boardChangedEvent, boardSolo, noteBoardCards, setBoardLayer, useBoardLayer } from "./note-board";
+import { boardSolo, followBoard, setBoardLayer, useBoardLayer } from "./note-board";
 
 // The Note board layer sits on top of the stack: eye shows the board's cards beside the text they came
 // from, opacity fades them, Open shows the whole board.
@@ -14,15 +14,7 @@ export default function BoardRow({ note, vault, shortcut, onSpread }: { note: st
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState<{ note: string; cards: number; sent: number }>();
   // Counted whether shown or not: a peek never makes the board file.
-  useEffect(() => {
-    let current = true;
-    const load = () => void noteBoardCards(note).then(board => { if (current) setCount({ note, cards: board.cards.length + board.parts, sent: board.cards.length }); }).catch(() => undefined);
-    load();
-    const changed = (event: Event) => { if ((event as CustomEvent<{ note?: string }>).detail?.note === note) load(); };
-    window.addEventListener(boardChangedEvent, changed);
-    window.addEventListener("focus", load);
-    return () => { current = false; window.removeEventListener(boardChangedEvent, changed); window.removeEventListener("focus", load); };
-  }, [note]);
+  useEffect(() => followBoard(note, board => setCount({ note, cards: board.cards.length + board.parts, sent: board.cards.length })), [note]);
   const { cards, sent } = count?.note === note ? count : { cards: 0, sent: 0 };
   const commit = () => {
     if (draft !== undefined && draft !== layer.opacity) setBoardLayer(vault, note, { opacity: draft });
