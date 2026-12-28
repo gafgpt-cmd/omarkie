@@ -66,7 +66,7 @@ const clinic = buildIndex({ truncated: false, assets: [], notes: [
     "# Plan", "", "**Lead**:: [[Ana]]", "Dose is [strength:: 40] mg, given (route:: oral).", "Phase:: one", "Phase:: two", "",
     "## Before surgery", "",
     "- [ ] Order bloods [owner:: Ana] #urgent", "  - [x] Print the form", "- [x] Call **theatre**", "- Fasting [hours:: 6]", "",
-    "```", "Hidden:: yes", "- [ ] Not a task", "```", "", "`Code:: no` and `[code:: no]`", "", "Tool:: `a::b`",
+    "```", "Hidden:: yes", "- [ ] Not a task", "```", "", "`Code:: no` and `[code:: no]`", "", "Tool:: `a::b`", "", "::: note", "Site:: knee", ":::",
   ].join("\n")),
   { relative: "clinic/round.md", content: "1. [/] Review scans (owner:: Luis)\n2. [link](plan.md)\n" },
 ] });
@@ -78,6 +78,7 @@ test("Dataview inline fields work in TABLE, LIST and WHERE", () => {
   assert.deepEqual(table.rows.map(row => row.slice(1)), [[40, "oral", ["one", "two"], "north", 6]]);
   assert.deepEqual(ask("LIST lead WHERE lead").items.map(item => item.value.path), ["Ana"]);
   assert.deepEqual(ask("LIST tool WHERE tool").items.map(item => item.value), ["`a::b`"]);
+  assert.deepEqual(ask("LIST site WHERE site").items.map(item => item.value), ["knee"], "a field in a ::: block is read");
   assert.deepEqual(ask("LIST WHERE hidden OR code").items, [], "text in code is not a field");
   assert.deepEqual(ask("LIST WHERE owner").items, [], "a field on a task belongs to the task");
 });
@@ -107,6 +108,7 @@ test("every listed task carries the line that holds it, whatever blocks stand be
     id => `Some text ${id}`, id => `# Heading ${id}`, id => `- plain ${id}\n  - [ ] shown-${id}`, id => `- [ ] shown-${id}\n  - [x] shown-${id}-child`,
     id => `1. [x] shown-${id}\n   more text`, id => `> - [ ] shown-${id}`, id => `\`\`\`\n- [ ] hidden-${id}\n\`\`\``,
     id => `- item ${id}\n\n  ~~~\n  - [ ] hidden-${id}\n  ~~~`, id => `<!--\n- [ ] hidden-${id}\n-->`, id => `| a | b |\n| - | - |\n| ${id} | - [ ] hidden |`,
+    id => `::: note\n- [ ] shown-${id}\n\n:::: tip\n- [x] shown-${id}-inner\n::::\n:::`,
   ];
   let sequences = [[]], notes = 0;
   for (let size = 1; size <= 3; size++) {
@@ -119,7 +121,7 @@ test("every listed task carries the line that holds it, whatever blocks stand be
       notes++;
     }
   }
-  assert.equal(notes, 4 * (10 + 100 + 1000));
+  assert.equal(notes, 4 * (11 + 121 + 1331));
 });
 
 test("Spaced Repetition cards parse every syntax with anchors into the source note", () => {

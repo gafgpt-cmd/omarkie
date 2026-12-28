@@ -2,6 +2,7 @@
 // src/data-import/{inline-field,markdown-file}.ts and src/data-model/markdown.ts. Provenance: third-party/obsidian-ports/NOTICE.
 // Obsidian's metadata cache is replaced by the block rules of shared/markdown.mjs: they tell a list item or a paragraph
 // from front matter, code, formulas and HTML, whose text is never a field or a task.
+import type { Token } from "markdown-it";
 import { createMarkdown } from "../../../shared/markdown.mjs";
 import { sourceLines } from "../../../shared/source-lines.mjs";
 import { parseInlineValue } from "./dataview-query.ts";
@@ -106,12 +107,30 @@ export function fieldValues(groups: FieldGroups): Data {
   return Object.fromEntries([...groups, ...canonical].map(([key, values]) => [key, values.length === 1 ? values[0] : values]));
 }
 
+/** The note's block tokens, with the blocks a `:::` div keeps as raw text in the div's place, on their lines of the note. */
+function blockTokens(source: string): Token[] {
+  const parse = (text: string, offset: number) => {
+    const found: Token[] = [];
+    md.block.parse(text, md, {}, found);
+    for (const token of found) if (token.map) token.map = [token.map[0] + offset, token.map[1] + offset];
+    return found.values();
+  };
+  // A stack instead of recursion: a note may nest divs deeper than calls can go.
+  const tokens: Token[] = [], pending = [parse(source, 0)];
+  while (pending.length) {
+    const { value: token, done } = pending.at(-1)!.next();
+    if (done) pending.pop();
+    else if (token.type === "pandoc_div") pending.push(parse(token.content, token.map![0] + 1));
+    else tokens.push(token);
+  }
+  return tokens;
+}
+
 /** Body fields are added to `fields`; the result holds every list item of the note in order. `headings` count lines from 1. */
 export function readNote(relative: string, content: string, headings: { title: string; line: number }[], fields: FieldGroups): Data[] {
   const items: Data[] = [];
   if (!content.includes("::") && !/^[ \t>]*(?:[-+*]|\d+[.)])(?:\s|$)/m.test(content)) return items;
-  const tokens: import("markdown-it").Token[] = [];
-  md.block.parse(sourceLines(content).lines.join("\n"), md, {}, tokens);
+  const tokens = blockTokens(sourceLines(content).lines.join("\n"));
   const open: Data[] = [], lists: number[] = [];
   tokens.forEach((token, position) => {
     if (/^(?:bullet|ordered)_list_open$/.test(token.type)) lists.push(token.map![0]);
