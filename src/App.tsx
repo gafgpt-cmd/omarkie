@@ -816,7 +816,11 @@ export default function App() {
     setScratch(null);
     if (scratchpadTurnedStudyOn.current && learningNow()) learningActor.send({ type: "DISABLE" });
     scratchpadTurnedStudyOn.current = false;
-    window.setTimeout(() => { if (focusBack instanceof HTMLElement && focusBack.isConnected && focusBack !== document.body) focusBack.focus({ preventScroll: true }); });
+    window.setTimeout(() => {
+      if (focusBack instanceof HTMLElement && focusBack.isConnected && focusBack !== document.body) focusBack.focus({ preventScroll: true });
+      // Fold opened under the box and hides the page it was called from.
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>(".fold-document")?.focus({ preventScroll: true });
+    });
   }
   // Another note, Focus mode or Study turned off took it from the screen: it does not come back by itself.
   const scratchpadGone = !!scratchpad && !scratchpadOpen, dropScratchpad = useEffectEvent(() => closeScratchpad(null));

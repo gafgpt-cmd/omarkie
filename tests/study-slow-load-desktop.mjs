@@ -49,7 +49,9 @@ async function check(label, run) {
 
 const pad = page => page.locator("[data-scratchpad] input");
 const doubt = (page, text) => page.getByRole("article", { name: text, exact: true });
-const studyLoaded = page => expect(page.locator(".glass-layers")).toBeAttached();
+// Study sets this once it listens; its Layers list is no sign, since it draws nothing while Study is only lent to a key.
+const studyLoaded = page => expect(page.locator("html")).toHaveAttribute("data-study-selection", "ready");
+const studyNotLoaded = page => expect(page.locator("html")).not.toHaveAttribute("data-study-selection");
 const study = page => page.locator(".app-shell.learning-mode");
 const scratchpadKey = page => page.keyboard.press("Control+Shift+J");
 const workspaceKey = (page, digit) => page.keyboard.press(`Control+Alt+${digit}`);
@@ -67,7 +69,7 @@ async function startOverHoldingStudy({ page, app }) {
       await act();
       await expect.poll(() => asked, "the app asks for Study's file").toBe(true);
       await page.waitForTimeout(1_000);
-      await expect(page.locator(".glass-layers, .study-rail, .fold-document")).toHaveCount(0);
+      await studyNotLoaded(page);
     },
     release,
   };
@@ -206,6 +208,8 @@ await check("Scratchpad keeps the caret when a workspace key pressed before it a
   await page.waitForTimeout(500);
   await page.keyboard.type(" thought");
   await expect(pad(page)).toHaveValue("half a thought");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".fold-document"), "closing the box gives the keys to the Fold now on screen").toBeFocused();
 }));
 
 await check("workspace keys set the note's own sheets once a slow Study has loaded", start => start(async ({ page, app }) => {
