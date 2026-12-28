@@ -132,6 +132,15 @@ const repeats = (row, kept, columns = []) => numbersOf(row) === numbersOf(kept)
     && (overlaps(entry, other) || entry.quote.includes(other.quote) || other.quote.includes(entry.quote))))
   && (sameWords(textOf(row), textOf(kept)) || !semanticLoss(textOf(kept), evidenceOf(row), null, rowWithColumnsText(kept, columns))?.lost);
 
+// A retry may send a passed row back under a new name ("Plasma para el INR" for "Corregir INR con plasma"). A label with a
+// word, letter or sign the kept row lacks ("Clase B" beside "Clase A", "<30") names something else, though both quote one passage.
+const LABEL_LINK_RE = /^(?:el|la|los|las|els|les|de|del|dels|para|per|the|of|for)$/u;
+const labelWords = text => String(text ?? "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().split(/[\s,;:.()]+/u).filter(Boolean);
+const relabels = (row, kept, columns) => {
+  const words = labelWords(row.label).filter(word => !LABEL_LINK_RE.test(word)), shown = new Set(labelWords(textOf(kept)));
+  return words.length > 0 && words.every(word => shown.has(word)) && repeats(row, kept, columns);
+};
+
 // An arrow label names a branch; its nodes carry the payload, so a label may add none of its own.
 const addedPayload = (text, evidence) => lossOf([{ added: checkLine(text, evidence).addedTokens }]);
 
@@ -396,7 +405,8 @@ export async function checkEstudioChunk(ask, { units, pins = [], outLang = null,
     // A table needs two rows, so a retry of one refused row brings a passed row back with it, at times reworded: that
     // row is no second fact, whatever the check would say of it.
     const passed = first.sheet.vs.flatMap(table => table.rows.map(row => ({ title: table.title, columns: table.columns, row })));
-    const onSheet = (title, row) => passed.some(entry => sameWords(entry.title, title) && sameWords(entry.row.label, row.label) && repeats(row, entry.row, entry.columns));
+    const onSheet = (title, row) => passed.some(entry => sameWords(entry.title, title)
+      && (sameWords(entry.row.label, row.label) ? repeats(row, entry.row, entry.columns) : relabels(row, entry.row, entry.columns)));
     const second = checkReply(await ask(first.pending.map(entry => entry.retry)), elements, onSheet, checkOptions);
     parts.push(second.sheet);
     dropped.push(...second.dropped);
@@ -505,7 +515,7 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
   const vs = [];
   for (const table of tables) {
     const folds = (row, kept) => { if (!repeats(row, kept, table.columns)) merged("vs")(row); };
-    const deduped = dedupe(table.rows, (a, b) => sameWords(a.label, b.label), folds);
+    const deduped = dedupe(table.rows, (kept, row) => sameWords(kept.label, row.label) || relabels(row, kept, table.columns), folds);
     const rowLimit = isRuleExceptionTable(table) || deduped.every(row => isRedFlag(textOf(row))) ? Infinity : L.vsRows;
     const rows = capped(deduped, rowLimit, merged("vs"));
     if (rows.length >= 2) vs.push({ ...table, rows });

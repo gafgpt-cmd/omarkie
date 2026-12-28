@@ -627,6 +627,31 @@ test("Estudio retry: a passed row sent back in other words is no source gap, and
   assert.deepEqual(await listed(other), [["vs", other.cells.flatMap(cell => cell.evidence.map(({ quote }) => quote))]]);
 });
 
+// Intent (one fact, one home): the retry of one refused ban sent a passed ban back under another name, and both stood on the sheet.
+test("Estudio retry: a passed row sent back under a new label stays one row, and a row for another thing stays its own", async () => {
+  const text = "No corregir el INR con plasma, porque se pierde el mejor marcador, salvo sangrado. Dar 5 mg con la comida y la cena. No dar carbón si está somnoliento.";
+  const units = extractUnits(text);
+  const table = (...rows) => ({ vs: [{ title: "Prohibiciones", columns: ["Regla", "Excepción"], rows }] });
+  const plasma = (label, rule) => vsRow(label, [rule, "No corregir el INR con plasma, porque se pierde el mejor marcador"], ["Salvo sangrado", "salvo sangrado"]);
+  const charcoal = rule => vsRow("Carbón", [rule, "No dar carbón si está somnoliento"], ["—", "carbón"]);
+  const dose = label => vsRow(label, ["5 mg", "Dar 5 mg con la comida y la cena"], ["—", "5 mg"]);
+  const labels = async (first, again) => {
+    const { asked, estudio } = await answered(units, first, again);
+    assert.equal(asked.length, 2);
+    return { rows: estudio.vs[0].rows.map(row => row.label), dropped: estudio.checks.dropped };
+  };
+  assert.deepEqual(await labels(
+    table(plasma("Corregir INR con plasma", "No: se pierde el mejor marcador"), charcoal("Dar")),
+    table(plasma("Plasma para el INR", "No corregir: se pierde el mejor marcador"), charcoal("No dar si está somnoliento")),
+  ), { rows: ["Corregir INR con plasma", "Carbón"], dropped: [] });
+  for (const [one, other] of [["Comida", "Cena"], ["Clase A", "Clase B"], ["Bloqueante α", "Bloqueante β"]]) {
+    assert.deepEqual((await labels(
+      table(dose(one), charcoal("Dar")),
+      table(dose(other), charcoal("No dar si está somnoliento")),
+    )).rows, [one, other, "Carbón"]);
+  }
+});
+
 test("Estudio retry: the request names the words to put back apart from the words to take out, and an answer that follows it is kept", async () => {
   const { chunks: [units] } = noteOf("13-contrato-arrendamiento");
   const notice = (label, consequence) => ({ numeros: [{ label, value: "≥30", unit: "days", consequence, decisive: false, stars: 2,
