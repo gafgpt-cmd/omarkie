@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -16,7 +16,7 @@ import { flip } from "./display-switch.mjs";
 import { closeView } from "./shell-views.mjs";
 import { useTool } from "./glass-tray.mjs";
 
-const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-clips-live-"));
+const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-clips-live-")));
 const vault = path.join(home, "vault"), doc = "map.md", file = path.join(vault, doc);
 const heading = "Reading a contour map";
 const first = "Closely spaced contour lines indicate a steep slope.";

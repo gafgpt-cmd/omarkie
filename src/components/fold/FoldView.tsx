@@ -273,6 +273,8 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
     const pane = section.current;
     if (strip.parentNode !== root) root.prepend(strip);
     let view: FoldEngine | null = null, glass: FoldRails | null = null, sliced = false;
+    // A workspace key pressed just before the Scratchpad opens Fold under it: letters still go to its box.
+    const held = () => strip.contains(document.activeElement) || !!document.activeElement?.closest("[data-scratchpad]");
     const cancel = buildInSlices(ladder, id, rendered.current, built => {
       const opening = !rendered.current, { line, focus, strip: above, scroll } = place.current;
       let { y } = place.current;
@@ -299,18 +301,18 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
       page.style.overflowAnchor = "";
       // Built in slices, the reader may have moved on meanwhile: only the page's own focus moves to the unit.
       const active = document.activeElement, waiting = active === root || active === document.body;
-      if (!strip.contains(active) && (!sliced || waiting)) (focus && unit ? unit.root : root).focus({ preventScroll: true });
+      if (!held() && (!sliced || waiting)) (focus && unit ? unit.root : root).focus({ preventScroll: true });
       void renderMath(root).catch(() => {});
       if (root.querySelector(".mermaid-block")) void renderDiagrams(root).catch(() => {});
       setReady(engineView);
     });
     sliced = true;
     // Keys reach the page while its units build.
-    if (!view && !strip.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (!view && !held()) root.focus({ preventScroll: true });
     // A caret left behind in the hidden editor is still the page selection, and the browser re-walks that whole
     // hidden page for it on every frame.
     const caret = getSelection();
-    if (caret?.anchorNode && !pane?.contains(caret.anchorNode)) caret.removeAllRanges();
+    if (caret?.anchorNode && !held() && !pane?.contains(caret.anchorNode)) caret.removeAllRanges();
     return () => {
       cancel();
       const built = view as FoldEngine | null;
