@@ -145,10 +145,10 @@ export default function GlassImageFrame({ image, place, selected, note, scroller
       onDrop({ dx: current.dx, dy: current.dy, clientX: event.clientX, clientY: event.clientY });
       onSettle?.(element);
     } else if (current.mode === "resize") {
-      const width = Math.round(element.getBoundingClientRect().width), height = Math.round(element.getBoundingClientRect().height);
-      element.style.removeProperty("width");
-      element.style.removeProperty("height");
-      if (paint.current) { paint.current.style.removeProperty("width"); paint.current.style.removeProperty("height"); }
+      // Layout size, not the client rect: the 1.02 lift scale is still easing out here and would be stored with it.
+      const width = element.offsetWidth, height = element.offsetHeight;
+      // React rewrites only a side whose value changed, so each side goes back to the last rendered value, never to none.
+      for (const target of [element, paint.current]) if (target) { target.style.width = `${place.width}px`; target.style.height = `${place.height}px`; }
       onPatch({ w: width, h: height }, true);
     } else {
       const raw = element.style.getPropertyValue("--glass-image-rot");

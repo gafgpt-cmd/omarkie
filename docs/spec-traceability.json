@@ -40176,7 +40176,7 @@
         "expect(rich).toHaveClass(/glass-above/)",
         "assert.ok(under.paint && under.block, \"both painted\")",
         "expect(secondBlock.locator(\".glass-flow\")).toHaveCount(0)",
-        "assert.ok(Math.abs(shifted.w / shifted.h - aspect) < 0.06 * aspect, `shift kept the picture ratio: ${aspect} vs ${shifted.w / shifted.h}`)",
+        "expect.poll(storedSize, { timeout: 15_000 }).toEqual(shifted)",
         "expect(firstFrame.locator(\"[data-glass-image-tape]\")).toHaveCount(1)",
         "expect(firstFrame.locator(\"[data-glass-handle]\")).toHaveCount(0)",
         "assert.equal(locked.tape, true)",

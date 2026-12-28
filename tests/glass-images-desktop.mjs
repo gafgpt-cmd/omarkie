@@ -171,11 +171,13 @@ async function pasteFile(page, bytes, name) {
 async function pointerDrag(page, locator, dx, dy, modifiers = []) {
   const box = await locator.boundingBox();
   assert.ok(box, "handle has a box");
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // Whole pixels, so the pull a test asks for is the pull the app reads.
+  const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2);
+  await page.mouse.move(x, y);
   for (const key of modifiers) await page.keyboard.down(key);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + dx / 2, box.y + box.height / 2 + dy / 2, { steps: 6 });
-  await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 6 });
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 6 });
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
   await page.mouse.up();
   for (const key of modifiers) await page.keyboard.up(key);
 }
@@ -285,14 +287,31 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
     const handles = await firstFrame.locator("[data-glass-handle]").evaluateAll(elements => elements.map(element => [element.offsetWidth, element.offsetHeight]));
     assert.equal(handles.length, 2);
     assert.ok(handles.every(([width, height]) => width >= 24 && height >= 24), `GS-15: resize and rotate targets: ${JSON.stringify(handles)}`);
-    await pointerDrag(page, firstFrame.locator('[data-glass-handle="se"]'), 80, 20);
-    await expect.poll(async () => (await storedFields()).w, { timeout: 15_000 }).toBeGreaterThan(moved.w + 60);
-    const sized = await storedFields();
-    await pointerDrag(page, firstFrame.locator('[data-glass-handle="se"]'), 90, 6, ["Shift"]);
-    await expect.poll(async () => (await storedFields()).w, { timeout: 15_000 }).toBeGreaterThan(sized.w + 60);
-    const shifted = await storedFields();
-    const aspect = image.fields.aspect;
-    assert.ok(Math.abs(shifted.w / shifted.h - aspect) < 0.06 * aspect, `shift kept the picture ratio: ${aspect} vs ${shifted.w / shifted.h}`);
+    // Regression: the stored size was read while the lifted picture was drawn at 1.02 scale, about 2% over the pull.
+    const storedSize = async () => { const { w, h } = await storedFields(); return { w, h }; };
+    const corner = firstFrame.locator('[data-glass-handle="se"]');
+    await pointerDrag(page, corner, 80, 20);
+    const sized = { w: moved.w + 80, h: moved.h + 20 };
+    await expect.poll(storedSize, { timeout: 15_000 }).toEqual(sized);
+    await pointerDrag(page, corner, 90, 6, ["Shift"]);
+    const shifted = { w: sized.w + 90, h: Math.round((sized.w + 90) / image.fields.aspect) };
+    await expect.poll(storedSize, { timeout: 15_000 }).toEqual(shifted);
+
+    // Regression: a side that ends where it started lost its size. Behind text, the frame and the painted picture both keep it.
+    await firstFrame.locator('[data-glass-wrap="behind"]').click();
+    const painted = page.locator("[data-glass-under] [data-glass-image-paint]");
+    await expect(painted).toHaveCount(1);
+    const drawn = () => Promise.all([firstFrame, painted].map(part => part.evaluate(node => ({ w: node.offsetWidth, h: node.offsetHeight }))));
+    const narrowed = { w: shifted.w - 60, h: shifted.h };
+    await pointerDrag(page, corner, -60, 0);
+    await expect.poll(storedSize, { timeout: 15_000 }).toEqual(narrowed);
+    await expect.poll(drawn).toEqual([narrowed, narrowed]);
+    const lowered = { w: narrowed.w, h: narrowed.h - 40 };
+    await pointerDrag(page, corner, 0, -40);
+    await expect.poll(storedSize, { timeout: 15_000 }).toEqual(lowered);
+    await expect.poll(drawn).toEqual([lowered, lowered]);
+    await firstFrame.locator('[data-glass-wrap="front"]').click();
+    await expect(painted).toHaveCount(0);
 
     // Rotate by its handle.
     await pointerDrag(page, firstFrame.locator('[data-glass-handle="rotate"]'), 120, 60);
