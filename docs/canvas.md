@@ -4,7 +4,7 @@
 
 - Top bar **Board** (`X`): with a note open, **Read**, the note pulled apart ([document-workflows](document-workflows.md)). **Arrange** there opens the note's own board, filled. With no note open, **Board** opens the board used last.
 - Every board in the folder: **All boards** in Read or on a board, or **Display → Canvas…**. An empty board is **New empty board** there. Old name: Canvas board.
-- Cards: text (Markdown), note (live, optional `#Heading` subpath), link, group. Edges keep sides, ends, colour, label.
+- Cards: text (Markdown), note (live, optional `#Heading` or `#^id` subpath; a missing or repeated id shows a notice), link, group. Edges keep sides, ends, colour, label.
 - Save: after a short pause; closing flushes. Writes are atomic and check the file hash first.
 - Off until opened: the board UI is a lazy chunk; no `.canvas` read at startup.
 

@@ -1379,11 +1379,13 @@ const handlers = {
     if (result.response === 1) await shell.openExternal(parsed.href);
   },
   documentLink: async (_, id, address) => {
-    const record = store.require(id), relative = decodeURIComponent(String(address).split("#")[0]);
+    const record = store.require(id), [file, ...fragment] = String(address).split("#"), relative = decodeURIComponent(file);
+    let anchor = fragment.join("#");
+    try { anchor = decodeURIComponent(anchor); } catch { /* A stray % is part of the heading. */ }
     if (!record.path || path.isAbsolute(relative) || relative.includes(":") || relative.includes("\\")) throw new Error(t("请先保存文档，并使用相对 Markdown 文件路径。"));
     const base = await realpath(path.dirname(record.path)), target = await realpath(path.resolve(base, relative));
     if (!target.startsWith(base + path.sep)) throw new Error(t("链接位于当前文档目录之外，请用“打开文件”选择目标。"));
-    send({ action: "opened", document: await store.open(target) });
+    send({ action: "opened", document: await store.open(target), anchor });
   },
   discard: async (_, name) => {
     const result = await dialog.showMessageBox(window, {

@@ -1,5 +1,6 @@
 // JSON Canvas 1.0 (jsoncanvas.org): one plain JSON document is the board's only source of truth.
 // Nodes and edges stay the objects read from disk, so key order and unknown keys survive every edit.
+import { findBlock } from "./block-ids.mjs";
 
 export const canvasLimits = { nodes: 4000, edges: 8000, bytes: 20 * 1024 * 1024, grid: 20, minSize: 40, maxSize: 20_000, coordinate: 10_000_000, label: 2000 };
 export const canvasNodeTypes = ["text", "file", "link", "group"];
@@ -268,20 +269,14 @@ export function markdownHeadings(markdown) {
 }
 
 // A file node's subpath: "#Heading", "#Parent#Child" or "#^block". Locates the section's lines
-// (0-based, end exclusive), or null when the target no longer exists.
+// (0-based, end exclusive), or null when the target no longer exists or several blocks share the id.
 export function locateSubpath(markdown, subpath) {
   const { lines, headings } = markdownHeadings(markdown);
   if (!subpath) return { lines, start: 0, end: lines.length };
   if (!subpath.startsWith("#")) return null;
   if (subpath.startsWith("#^")) {
-    const id = subpath.slice(2);
-    if (!/^[\w-]+$/.test(id)) return null;
-    const marker = new RegExp(`(?:^|\\s)\\^${id}\\s*$`);
-    const last = lines.findIndex(line => marker.test(line));
-    if (last < 0) return null;
-    let first = last;
-    while (first > 0 && lines[first - 1].trim() && !atx.test(lines[first - 1])) first -= 1;
-    return { lines, start: first, end: last + 1, marker };
+    const { line, end } = findBlock(markdown, subpath.slice(1));
+    return line ? { lines, start: line - 1, end } : null;
   }
   const path = subpath.split("#").slice(1).map(headingKey).filter(Boolean);
   if (!path.length) return { lines, start: 0, end: lines.length };
@@ -300,9 +295,7 @@ export function locateSubpath(markdown, subpath) {
 // The section's Markdown for a file card, or null when the subpath no longer resolves.
 export function canvasSubpath(markdown, subpath) {
   if (!subpath) return markdown;
+  if (subpath.startsWith("#^")) return findBlock(markdown, subpath.slice(1)).markdown ?? null;
   const found = locateSubpath(markdown, subpath);
-  if (!found) return null;
-  const { lines, start, end, marker } = found;
-  if (marker) return [...lines.slice(start, end - 1), lines[end - 1].replace(marker, "")].join("\n").trim();
-  return lines.slice(start, end).join("\n").trimEnd();
+  return found && found.lines.slice(found.start, found.end).join("\n").trimEnd();
 }
