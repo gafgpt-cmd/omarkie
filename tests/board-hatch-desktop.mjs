@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { launch, learning } from "./fold-desktop.mjs";
 import { closeElectron } from "./desktop-window.mjs";
+import { isOpenNote } from "../shared/board-notes.mjs";
 
 const note = [
   "# Ward Guide",
@@ -62,8 +63,9 @@ try {
     assert.ok(fit, "a short snapshot card shows its whole text");
 
   // Disk .canvas file matches and stays standard JSON Canvas.
+  // The note's own open box is one item of the file beside its cards.
   const canvasRaw = JSON.parse(await readFile(path.join(folder, "ward.canvas"), "utf8"));
-  assert.equal(canvasRaw.nodes.length, 4);
+  assert.deepEqual([canvasRaw.nodes.filter(isOpenNote).length, canvasRaw.nodes.length], [1, 5]);
   assert.equal(canvasRaw.edges.length, 1);
 
   // Backlink on the card jumps back to ward.md, and reopening free board reuses the exact same ward.canvas file!
@@ -75,7 +77,7 @@ try {
   await explode.locator("[data-board-mode=arrange]").click();
   await expect(shell).toBeVisible();
   const canvasAgain = JSON.parse(await readFile(path.join(folder, "ward.canvas"), "utf8"));
-  assert.equal(canvasAgain.nodes.length, 4, "reopening the same .canvas file must not duplicate cards");
+  assert.equal(canvasAgain.nodes.length, 5, "reopening the same .canvas file must not duplicate cards");
 
   assert.equal(await readFile(path.join(folder, "ward.md"), "utf8"), note);
   assert.deepEqual(requests, []);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { linkKey } from "../shared/board-links.mjs";
+import { closeNote, toScraps, wrapNote } from "../shared/board-notes.mjs";
 import { recallCard, recallScene } from "../shared/board-recall.mjs";
 
 const card = (id, x, y, link) => ({ id, type: "text", text: id, x, y, width: 200, height: 100, ...(link ? { [linkKey]: link } : {}) });
@@ -25,4 +26,14 @@ test("the scene frames the card and its nearest neighbours, never groups", () =>
   assert.ok(scene.frame.x < 0 && scene.frame.y < 0);
   assert.ok(scene.frame.x + scene.frame.width > 500 && scene.frame.y + scene.frame.height > 300);
   assert.equal(recallScene(canvas, { note: "c.md", magnet: "m1" }), null);
+});
+
+test("a card inside a closed note is asked for where it stands once the note opens, and a scrap never is", () => {
+  // Bug: spatial recall found no card once its note was closed on the board.
+  const a = canvas.nodes.find(node => node.id === "target"), b = card("beside", 0, 160);
+  const open = wrapNote({ nodes: [a, b], edges: [] }, ["target", "beside"], { file: "a.md", label: "a", id: "note" });
+  const scene = recallScene(closeNote(open, "note"), { note: "a.md", magnet: "m1" });
+  assert.deepEqual([scene.target.id, scene.target.x, scene.target.y, scene.neighbours.map(node => node.id)], ["target", 0, 0, ["beside"]]);
+  assert.equal(recallScene(toScraps(canvas, ["target"]), { note: "a.md", magnet: "m1" }), null);
+  assert.deepEqual(recallScene(toScraps(canvas, ["near"]), { note: "a.md", magnet: "m1" }, 2).neighbours.map(node => node.id), ["other-note", "far"]);
 });

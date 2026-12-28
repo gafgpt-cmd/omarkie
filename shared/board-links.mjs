@@ -1,6 +1,7 @@
 // Note board cards sent from the note keep where they came from under one extra key: the note, the
 // layer, the Glass or study element and its line. The board jumps back and filters by layer with it;
 // Obsidian ignores it. Deleting on either side never deletes the other.
+import { noteOf, overlaps } from "./board-notes.mjs";
 import { glassLayerIds, glassLayerOf } from "./glass-layers.mjs";
 import { addNode, canvasIds, canvasLimits, canvasNodes, newCanvasId, nodeBounds, snapToGrid, updateNode } from "./json-canvas.mjs";
 import { clipSource, snapshotNode } from "./papercut.mjs";
@@ -68,13 +69,16 @@ function noteCard(canvas, file) {
 // Adds a sent card beside the note card (added first if missing), below the last card sent from that note.
 export function sendCard(canvas, node) {
   const file = node[linkKey]?.file;
-  if (file && !canvasNodes(canvas).some(item => item.type === "file" && item.file === file)) canvas = addNode(canvas, noteCard(canvas, file));
+  const stands = item => item.type === "file" && item.file === file || noteOf(item) === file;
+  if (file && !canvasNodes(canvas).some(stands)) canvas = addNode(canvas, noteCard(canvas, file));
   const nodes = canvasNodes(canvas);
-  const center = nodes.find(item => item.type === "file" && item.file === file) ?? nodeBounds(nodes) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const center = nodes.find(stands) ?? nodeBounds(nodes) ?? { x: 0, y: 0, width: 0, height: 0 };
   const column = nodes.filter(item => cardLink(item) && item.x >= center.x + center.width);
   const bottom = column.reduce((low, item) => Math.max(low, item.y + item.height), center.y - canvasLimits.grid * 2);
   const id = newCanvasId(canvasIds(canvas));
   const placed = { ...node, id, x: snapToGrid(center.x + center.width + canvasLimits.grid * 4), y: snapToGrid(bottom + canvasLimits.grid * 2) };
+  // Beside a note that opens there can be another note: the card goes below what is there.
+  if (noteOf(center) !== undefined) for (let hit; (hit = nodes.find(item => overlaps(item, placed)));) placed.y = snapToGrid(hit.y + hit.height + canvasLimits.grid * 2);
   return { canvas: addNode(canvas, placed), id };
 }
 

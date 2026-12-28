@@ -1,5 +1,5 @@
 import { parseCanvas, serializeCanvas } from "../../shared/json-canvas.mjs";
-import { boardMarks, explodeToCanvas, withNewInk } from "../components/explode/explode-canvas";
+import { boardMarks, fillBoard, withNewInk } from "../components/explode/explode-canvas";
 import { inkShape, type ExplodeLayout } from "../components/explode/explode-model";
 import { host } from "../host";
 import type { CanvasBoard } from "../types";
@@ -29,7 +29,7 @@ export async function fillNoteBoard(note: string, pages: ExplodeLayout, retry = 
     const saved = await host.canvas!({ action: "asset", ...where, board: board.file, name: "ink", extension: "svg", text: shape.svg });
     drawings.set(artefact.id, { file: saved.file, width: shape.width, height: shape.height });
   }
-  const { canvas, focusMap } = explodeToCanvas(layout, note, parsed.canvas, drawings);
+  const { canvas, focusMap } = fillBoard(layout, note, parsed.canvas, drawings);
   if (canvas === parsed.canvas) return focusMap;
   try { await host.canvas!({ action: "save", ...where, file: board.file, text: serializeCanvas(canvas), base: board.hash }); }
   catch (failure) {

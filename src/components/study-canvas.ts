@@ -2,6 +2,7 @@ import {
   addNode, canvasIds, canvasLimits, canvasNodes, newCanvasId,
   type CanvasNode, type JsonCanvas,
 } from "../../shared/json-canvas.mjs";
+import { isOpenNote, isScrap, isScraps } from "../../shared/board-notes.mjs";
 
 const sourceKey = "x-omarkie-estudio";
 const width = 480, gap = 60, laneStep = width + gap;
@@ -14,9 +15,14 @@ export interface Rect { x: number; y: number; width: number; height: number }
 // With a view, the card stays inside it and clear of the board's own tools; a view too small or too full falls back to anywhere.
 export function openSpot(canvas: JsonCanvas, wanted: Rect, view?: { within: Rect; avoid: Rect[] }) {
   const { width, height } = wanted;
-  const cards: Rect[] = canvasNodes(canvas).filter(node => node.type !== "group");
+  const nodes = canvasNodes(canvas), cards: Rect[] = nodes.filter(node => node.type !== "group" && !isScrap(node)), open = nodes.filter(isOpenNote);
+  const holds = (node: Rect, x: number, y: number) => x >= node.x && x <= node.x + node.width && y >= node.y && y <= node.y + node.height;
   const gap = canvasLimits.grid, step = canvasLimits.grid * 2;
   const clear = (left: number, top: number, rects: Rect[]) => !rects.some(node => left < node.x + node.width + gap && node.x < left + width + gap && top < node.y + node.height + gap && node.y < top + height + gap);
+  // A card asked for inside an open note lands wholly inside it; any other stays off it, so no card straddles a note's edge.
+  const offNotes = (left: number, top: number) => open.every(note => clear(left, top, [note])
+    || holds(note, wanted.x + width / 2, wanted.y + height / 2) && holds(note, left, top) && holds(note, left + width, top + height));
+  const free = (left: number, top: number) => clear(left, top, cards) && offNotes(left, top);
   const search = (x: number, y: number, fits: (left: number, top: number) => boolean) => {
     for (let ring = 0; ring <= 40; ring++) {
       const spots: [number, number][] = [];
@@ -33,11 +39,11 @@ export function openSpot(canvas: JsonCanvas, wanted: Rect, view?: { within: Rect
     if (left <= right && top <= bottom) {
       const inside = (x: number, y: number) => x >= left && x <= right && y >= top && y <= bottom;
       const spot = search(Math.min(right, Math.max(left, snap(wanted.x))), Math.min(bottom, Math.max(top, snap(wanted.y))),
-        (x, y) => inside(x, y) && clear(x, y, cards) && clear(x, y, view.avoid));
+        (x, y) => inside(x, y) && free(x, y) && clear(x, y, view.avoid));
       if (spot) return spot;
     }
   }
-  return search(wanted.x, wanted.y, (x, y) => clear(x, y, cards)) ?? { x: wanted.x, y: wanted.y };
+  return search(wanted.x, wanted.y, free) ?? { x: wanted.x, y: wanted.y };
 }
 
 export function studySource(node: CanvasNode) {
@@ -49,6 +55,7 @@ export function placeStudySheet(canvas: JsonCanvas, { file, text }: StudySnapsho
   const lanes = [0, 0, 0];
   for (const node of canvasNodes(canvas)) {
     if (studySource(node) === file) return { canvas, id: node.id };
+    if (isScrap(node) || isScraps(node)) continue;
     for (let lane = 0; lane < lanes.length; lane++) {
       const left = lane * laneStep;
       if (node.x < left + width + gap && left < node.x + node.width + gap)

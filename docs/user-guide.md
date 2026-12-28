@@ -253,6 +253,9 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 - **Peek**: hold `Space` (or press-and-hold an artefact) to jump-peek its source block.
 - **Read** and **Arrange**: Board opens in Read. **Arrange** opens the note's saved board, filled with its parts, highlights and ink. Cards you placed stay where they are.
 - **Take off** (`Delete`) removes a part from the board, and it stays off. **Bring back** returns the parts you took off. The note never changes.
+- **Add notes** puts several notes of the folder on the board at once. The arrow on a note opens it into its parts where it sits, and closes it again. A part you drag out stays out.
+- **Link**, then press a card, chains parts of different notes; dragging the dot on a card's edge does the same. The numbers show the order **Play** walks. A closed note opens for its step.
+- **Scraps** (bottom left) keeps loose text, pictures and parts at hand. Drag one onto the board when you need it. Play skips them.
 - **All boards**: every board in the folder, and **New empty board**.
 - **Exit**: press `Esc` (if a toolbar button has focus, press `Esc` once to return focus to the canvas, then `Esc` to exit) or click `×`.
 

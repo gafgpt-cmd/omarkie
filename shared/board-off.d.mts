@@ -8,4 +8,4 @@ export function partKeys(node: CanvasNode | undefined): string[];
 export function heldCard(canvas: JsonCanvas, node: CanvasNode): CanvasNode | undefined;
 export function takenOff(canvas: JsonCanvas): TakenOff[];
 export function takeOff(canvas: JsonCanvas, nodeIds?: string[], edgeIds?: string[]): JsonCanvas;
-export function bringBack(canvas: JsonCanvas): JsonCanvas;
+export function bringBack(canvas: JsonCanvas, wanted?: (entry: TakenOff) => boolean): JsonCanvas;

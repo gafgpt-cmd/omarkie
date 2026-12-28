@@ -1,0 +1,43 @@
+.canvas-flow .board-note{border-width:2px;border-radius:12px;background:color-mix(in srgb,var(--card,var(--accent)) 5%,transparent)}
+.canvas-flow .board-note-head{position:absolute;inset:8px 10px auto;margin:0;font-size:15px;font-weight:600;color:var(--ink)}
+.canvas-flow .board-note-head .canvas-file-name{font-size:15px}
+.canvas-flow .board-note-toggle{margin-left:-4px;color:var(--ink)}
+.canvas-flow .board-note-parts{margin:6px 12px 0;font-size:13px;color:var(--muted)}
+.canvas-flow .board-chain-place{position:absolute;top:-11px;left:12px;z-index:3;min-width:22px;padding:1px 7px;border-radius:11px;background:var(--canvas-yarn);color:#fff;font-size:12px;font-weight:600;line-height:20px;text-align:center;font-variant-numeric:tabular-nums;box-sizing:border-box;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.canvas-flow .board-link-from .canvas-card,.canvas-flow .board-link-from .canvas-group{outline:3px solid var(--accent);outline-offset:2px}
+/* The point a link is dragged from stays in sight, so linking needs no hover and works with a pen. */
+.canvas-flow .react-flow__node.connectable .canvas-handle.react-flow__handle-right{opacity:.65}
+.board-scraps{position:absolute;left:62px;bottom:15px;z-index:6;box-sizing:border-box;max-width:190px;padding:4px;border:1px solid var(--border);border-radius:10px;background:var(--paper);color:var(--ink);font-size:13px}
+.board-scraps:has(form,ul){width:190px}
+.board-scraps-target{outline:2px dashed var(--accent);outline-offset:2px}
+.board-scraps-head{display:flex;align-items:center;gap:6px;width:100%;padding:5px 7px;border:0;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.board-scraps-head small{font-weight:400;color:var(--muted)}
+.board-scraps-head svg:last-child{margin-left:auto}
+.board-scraps ul{display:flex;flex-direction:column;gap:2px;max-height:min(220px,30vh);margin:0;padding:0 2px;overflow:auto;list-style:none;scrollbar-width:thin}
+.board-scraps li{display:flex;align-items:center;gap:4px;padding:4px 5px;border-radius:6px;background:color-mix(in srgb,var(--ink) 5%,transparent);cursor:grab;touch-action:none;user-select:none}
+.board-scraps li>span{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.board-scraps li img{flex:1;min-width:0;height:56px;object-fit:contain;object-position:left}
+.board-scraps li>svg{flex:none}
+.board-scrap-carried{opacity:.45}
+.board-scrap-ghost{position:fixed;z-index:20;max-width:200px;padding:6px 10px;border-radius:8px;background:var(--paper);color:var(--ink);box-shadow:0 6px 20px rgb(0 0 0/.25);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;transform:translate(-50%,-50%);pointer-events:none}
+.board-scraps-take{display:flex;align-items:center;gap:6px;width:100%;padding:5px 7px;border:0;border-radius:6px;background:none;color:var(--accent);font:inherit;text-align:left;cursor:pointer}
+.board-scraps-take:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.board-scraps-take svg{flex:none}
+.board-scraps form{display:flex;align-items:center;gap:4px;padding:4px 2px 2px}
+.board-scraps input,.board-add-notes input[type=search]{flex:1;min-width:0;box-sizing:border-box;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--paper);color:var(--ink);font:inherit}
+.board-add-notes{position:absolute;left:16px;top:calc(var(--board-tools,52px) + 12px);z-index:8;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;width:min(340px,calc(100% - 32px));max-height:calc(100% - var(--board-tools,52px) - 88px);padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:0 8px 28px rgb(0 0 0/.18);font-size:14px}
+.board-add-notes header{display:flex;align-items:center;justify-content:space-between}
+.board-add-notes h3{margin:0;font-size:15px}
+.board-add-notes input[type=search]{flex:none}
+.board-add-notes ul{min-height:0;margin:0;padding:0;overflow:auto;list-style:none;scrollbar-width:thin}
+.board-add-notes label{display:flex;align-items:baseline;gap:8px;padding:5px 2px;cursor:pointer}
+.board-add-notes label span{min-width:0;overflow-wrap:anywhere}
+.board-add-notes label small{display:block;color:var(--muted)}
+.board-add-notes .canvas-primary{align-self:flex-end;padding:6px 14px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:var(--on-accent,#fff);font:inherit;cursor:pointer}
+.board-add-notes .canvas-primary:disabled{opacity:.5;cursor:default}
+.board-add-none{margin:0;color:var(--muted)}
+.canvas-flow .canvas-card:has(>.board-chain-place){overflow:visible}
+/* Below this width the bottom tools start a quarter of the way in, so Scraps stands above the zoom buttons beside them. */
+@media (max-width:1035px){.board-scraps{left:15px;bottom:105px;max-width:calc(25% - 16px)}}
+/* On a phone a quarter is too narrow to read or type in: Scraps takes its full width, above the bottom tools. */
+@media (max-width:620px){.board-scraps{bottom:max(105px,calc(var(--board-powers,0px) + 12px));max-width:190px}}

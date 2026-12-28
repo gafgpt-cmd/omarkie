@@ -192,7 +192,7 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
   await node(clip.id).focus();
   await page.keyboard.press("Enter");
   await expect(node(clip.id)).toHaveClass(/selected/);
-  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  for (const editor of ["Card text", "Group name"]) await expect(dialog.getByRole("textbox", { name: L(editor), exact: true })).toHaveCount(0);
   await page.keyboard.press("ArrowLeft");
   await expect(dialog.getByRole("alert").filter({ hasText: L("The board changed on disk. Your edits are kept.") })).toBeVisible({ timeout: 10_000 });
   await capture("conflict-light");
@@ -370,7 +370,8 @@ await run("en", async ({ page, L, dialog, node, disk, pickMapa, display, vault }
   await page.keyboard.press("-");
   await expect.poll(scale).toBeLessThan(start);
   await page.keyboard.press("0");
-  await expect.poll(scale).toBe(1);
+  // docs/canvas.md: Fit keeps cards clear of the tools and Scraps, so it may stop just short of full size. One net step out is 0.83.
+  await expect.poll(scale).toBeGreaterThan(0.9);
   await expect.poll(async () => JSON.parse(await readFile(`${vault}/Vacío.canvas`, "utf8")).nodes.length).toBe(3);
   await empty.getByRole("button", { name: L("Close board"), exact: true }).click();
   await expect(empty).toBeHidden();

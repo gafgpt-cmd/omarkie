@@ -101,3 +101,24 @@ test("a card added at the edge of the view lands fully inside it, clear of the b
   const outside = openSpot(full, { x: 400, y: 300, ...size }, view);
   assert.ok(!inside(outside) && clearOf(outside, full.nodes[0]), "a full view sends the card to the nearest free spot outside it");
 });
+
+// The board's own rule: what sits in an open note's box is a part of that note.
+test("a card added while a note is open lands wholly inside it or wholly off it", () => {
+  const size = { width: 280, height: 160 };
+  const canvas = { nodes: [
+    { id: "note", type: "group", label: "Kidney", x: 0, y: 0, width: 800, height: 900, "x-omarkie-note": "kidney.md" },
+    { id: "part", type: "text", text: "Creatinine may rise early.", x: 40, y: 60, width: 280, height: 80 },
+    { id: "clue", type: "text", text: "From the lecture", x: 40, y: 400, width: 280, height: 160, "x-omarkie-scrap": true },
+  ], edges: [] };
+  const inside = ({ x, y }) => x >= 0 && y >= 0 && x + size.width <= 800 && y + size.height <= 900;
+  const off = ({ x, y }) => x >= 800 || y >= 900 || x + size.width <= 0 || y + size.height <= 0;
+  for (const wanted of [{ x: 40, y: 60 }, { x: 640, y: 300 }]) {
+    const spot = openSpot(canvas, { ...wanted, ...size });
+    assert.ok(inside(spot), `${JSON.stringify(wanted)}, centred in the note, lands across its edge at ${JSON.stringify(spot)}`);
+  }
+  for (const wanted of [{ x: 680, y: 300 }, { x: -200, y: 300 }]) {
+    const spot = openSpot(canvas, { ...wanted, ...size });
+    assert.ok(off(spot), `${JSON.stringify(wanted)}, centred beside the note, lands across its edge at ${JSON.stringify(spot)}`);
+  }
+  assert.deepEqual(openSpot(canvas, { x: 40, y: 400, ...size }), { x: 40, y: 400 }, "a scrap is not in the way");
+});

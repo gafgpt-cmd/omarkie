@@ -64,6 +64,27 @@ Opening a note's board fills it: one card for each part, highlight, Glass item a
 - A board changed by another app while it fills is read again and filled once more, never written over.
 - A note that cannot be read in time: its board opens as saved and says so. A board over the card limit stays as it was.
 
+## Several notes on one board
+
+| Control | Does | Saved as |
+|---|---|---|
+| **Add notes** | tick notes of the folder: they land closed, side by side, over nothing; one undo | note cards |
+| Arrow at the top left of a note | opens the note into its parts where it sits, or closes it; cards beside it make room and come back | open: a group, `x-omarkie-note`. Closed: the note's file card, its parts folded in `x-omarkie-closed` |
+| Drag a part out of a note | it stays out when the note closes | its own card |
+| **Link** (`Ctrl+L`), then press a card; or drag the dot on a card's edge | links two cards | an edge |
+| Link to a part of a closed note | holds to the note's card and goes back to the part when the note opens | the edge ends on the note's card, the part in `x-omarkie-held` |
+| Number on a card | its place in the chain **Play** walks | nothing |
+| **Play** | opens a closed note for its step and closes it after | nothing |
+| **Scraps**, bottom left | loose text, pictures and parts. Type or drop to add; drag a card there, or select it and press **Put the selected cards in Scraps**. Drag one onto the board, or press **+** | a group named Scraps |
+| **Take off** on a note | takes it off with its parts; **Bring back**, **Add notes** or opening its card returns it | `x-omarkie-taken-off` |
+
+- Only notes inside the folder can be added.
+- An unchanged part follows its note, closed or open. A part rewritten on the board stays as you wrote it.
+- Play and the ledger skip Scraps; so do search, Tidy and the outline.
+- Obsidian shows a closed note as its note, each link drawn to a card that exists, and Scraps as a group.
+- Notes and groups cannot go in Scraps.
+- A board opens at 75% zoom or closer, so text stays readable. **Fit** shows all of it, clear of the tools and Scraps.
+
 ## Board powers
 
 | Control | Does | Saved as |
@@ -104,7 +125,7 @@ Viewport lives in local storage, not in the file.
 | Arrows (Shift = 4 steps) | move selected cards one grid step; one undo step each |
 | Enter / F2 | edit the selected text card, group name or link label |
 | Ctrl+Enter | new text card |
-| Ctrl+G / Ctrl+L | group selection / connect first to second selected |
+| Ctrl+G / Ctrl+L | group selection / link: two selected are linked at once, one waits for the card you press next (Escape cancels) |
 | Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y | undo, redo |
 | Delete | remove selection |
 | Escape | let go of the selection, focus stays on the board; nothing selected: close |
@@ -117,7 +138,7 @@ Viewport lives in local storage, not in the file.
 - Double-click empty board: new text card at the pointer.
 - New cards open on the nearest free spot inside the view, clear of the toolbar, zoom buttons and minimap; a new card closed empty is dropped (no undo step).
 - View full: the card goes to the nearest free spot outside it and the view pans just enough to show it.
-- Drag a link from a card's connection point and drop it anywhere on the other card.
+- Drag a link from the dot on a card's edge and drop it anywhere on the other card.
 - Double-click a link: edit its label (Enter saves, Escape cancels, empty removes it).
 - Wheel over a card zooms the board; a card whose text overflows scrolls its text instead.
 

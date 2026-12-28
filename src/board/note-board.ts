@@ -1,8 +1,9 @@
 // The note board as a layer: its eye and opacity per note, and sending cards to the paired board.
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { allOpen, isScrap, withNotesOpen } from "../../shared/board-notes.mjs";
 import { heldCard, partKeys } from "../../shared/board-off.mjs";
 import { cardLink, relinkCard, sendCard, sentWords, type CardLink } from "../../shared/board-links.mjs";
-import { canvasNodes, parseCanvas, removeItems, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
+import { canvasNodes, parseCanvas, removeItems, serializeCanvas, type CanvasNode, type JsonCanvas } from "../../shared/json-canvas.mjs";
 import { host } from "../host";
 
 export interface BoardLayerState { visible: boolean; opacity: number }
@@ -48,7 +49,9 @@ async function noteBoardCards(note: string): Promise<BoardLook> {
   const board = await host.canvas!({ action: "peek", note });
   const cards: LinkedCard[] = [];
   let free = 0, parts = 0;
-  for (const node of canvasNodes(parseCanvas(board.text).canvas)) {
+  // Scraps are kept aside, so they are not counted as cards of the board.
+  for (const node of canvasNodes(allOpen(parseCanvas(board.text).canvas))) {
+    if (isScrap(node)) continue;
     const link = cardLink(node);
     if (link?.file === note) cards.push({ node, link });
     else if (node.type !== "group" && !("file" in node && node.file === note)) {
@@ -84,39 +87,33 @@ export function useLinkedCards(note: string | undefined): LinkedCard[] {
 }
 const none: LinkedCard[] = [];
 
+/** One saved change to a note's board from outside the board view. The canvas it was given and the one it saved come back; a
+    change that returns the same canvas writes nothing. A board changed on disk meanwhile is refused, never overwritten. */
+export async function changeNoteBoard(note: string, change: (canvas: JsonCanvas) => JsonCanvas): Promise<{ before: JsonCanvas; after: JsonCanvas }> {
+  const board = await host.canvas!({ action: "pair", note });
+  const before = parseCanvas(board.text).canvas, after = change(before);
+  if (after === before) return { before, after };
+  await host.canvas!({ action: "save", file: board.file, text: serializeCanvas(after), base: board.hash, ...(board.home ? { home: true } : {}) });
+  window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note } }));
+  return { before, after };
+}
+
 // Puts a card on the note's board beside the note card and shows the Board layer. Returns every node it added (the card, and the note card when it was missing), for Undo; none when the board already holds that card.
 export async function sendToBoard(vault: string | null, note: string, node: CanvasNode): Promise<string[]> {
-  const board = await host.canvas!({ action: "pair", note });
-  const canvas = parseCanvas(board.text).canvas;
-  if (heldCard(canvas, node)) { setBoardLayer(vault, note, { visible: true }); return []; }
-  const before = new Set(canvasNodes(canvas).map(item => item.id));
-  const next = sendCard(canvas, node);
-  await host.canvas!({ action: "save", file: board.file, text: serializeCanvas(next.canvas), base: board.hash, ...(board.home ? { home: true } : {}) });
+  const { before, after } = await changeNoteBoard(note, canvas => heldCard(allOpen(canvas), node) ? canvas : sendCard(canvas, node).canvas), had = new Set(canvasNodes(before).map(item => item.id));
   setBoardLayer(vault, note, { visible: true });
-  window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note } }));
-  return canvasNodes(next.canvas).flatMap(item => before.has(item.id) ? [] : [item.id]);
+  return canvasNodes(after).flatMap(item => had.has(item.id) ? [] : [item.id]);
 }
 
 // Undo of a send: the card leaves the note's board with its connections; nothing else on the board moves.
 export async function unsendFromBoard(note: string, ids: string[]): Promise<void> {
-  const board = await host.canvas!({ action: "pair", note });
-  const canvas = parseCanvas(board.text).canvas;
-  const next = removeItems(canvas, ids);
-  if (next === canvas) return;
-  await host.canvas!({ action: "save", file: board.file, text: serializeCanvas(next), base: board.hash, ...(board.home ? { home: true } : {}) });
-  window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note } }));
+  await changeNoteBoard(note, canvas => withNotesOpen(canvas, open => removeItems(open, ids)));
 }
 
 // Re-anchor by drag: the card's link moves to another line of the note. Returns the line it had, for Undo; undefined when nothing moved.
 export async function reanchorCard(note: string, id: string, line: number): Promise<number | undefined> {
-  const board = await host.canvas!({ action: "pair", note });
-  const canvas = parseCanvas(board.text).canvas;
-  const before = cardLink(canvasNodes(canvas).find(node => node.id === id));
-  const next = relinkCard(canvas, id, line);
-  if (!before || next === canvas) return;
-  await host.canvas!({ action: "save", file: board.file, text: serializeCanvas(next), base: board.hash, ...(board.home ? { home: true } : {}) });
-  window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note } }));
-  return before.line;
+  const { before, after } = await changeNoteBoard(note, canvas => withNotesOpen(canvas, open => relinkCard(open, id, line)));
+  return after === before ? undefined : cardLink(canvasNodes(allOpen(before)).find(node => node.id === id))?.line;
 }
 
 // A sent card's words without the "Label · [[note]]" line its body ends with.
