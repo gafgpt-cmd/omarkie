@@ -190,7 +190,9 @@ try {
   await application.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, latex);
   await menu("Export LaTeX…");
   await expect.poll(() => readFile(latex, "utf8").catch(() => ""), { timeout: 30000 }).toContain("\\end{document}");
-  const pictures = await Promise.all([...(await readFile(latex, "utf8")).matchAll(/\\includegraphics\[[^\]]*\]\{([^}]+)\}/g)].map(async ([, link]) => {
+  const tex = await readFile(latex, "utf8");
+  assert.deepEqual([...tex.matchAll(/\\caption\{([^}]*)\}/g)].map(([, words]) => words), ["A turned photo", "A drawing"], "only the captions the writer wrote");
+  const pictures = await Promise.all([...tex.matchAll(/\\includegraphics\[[^\]]*\]\{([^}]+)\}/g)].map(async ([, link]) => {
     const image = sharp(path.join(output, link)), { format, width, height, orientation } = await image.metadata(), { dominant } = await image.stats();
     return { format, size: [width, height], orientation, main: ["r", "g", "b"].reduce((most, channel) => dominant[channel] > dominant[most] ? channel : most) };
   }));

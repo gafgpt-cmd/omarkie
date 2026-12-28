@@ -101,9 +101,9 @@ test('an exported diagram has no caption the writer did not write, and a picture
     const { stdout } = await exec(await pandocPath(), [file, `--from=${reader}`, '--to=html'], { cwd: root });
     const page = JSDOM.fragment(stdout);
     assert.equal(page.textContent.replace(/\s+/g, ' ').trim(), 'Before After Item Written caption', `${format} shows only the writer's words`);
-    // Pandoc writes no picture descriptions into OpenDocument, leaves embedded pictures out of LaTeX, and does not read a slide's lazy pictures back.
-    if (format === 'odt' || format === 'latex') continue;
+    // Pandoc writes no picture descriptions into OpenDocument, and does not read a slide's lazy pictures back.
+    if (format === 'odt') continue;
     const pictures = format === 'revealjs' ? JSDOM.fragment(await readFile(file, 'utf8')) : page;
-    assert.deepEqual([...pictures.querySelectorAll('img')].map(picture => picture.alt), ['图表', '图表', '图表', 'Written caption'], `${format} describes each picture`);
+    assert.deepEqual([...pictures.querySelectorAll('img')].map(picture => picture.alt.replace(/\s+/g, ' ')), ['图表', '图表', '图表', 'Written caption'], `${format} describes each picture`);
   }
 });
