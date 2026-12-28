@@ -23,6 +23,8 @@ import { refreshDiagrams, renderDiagrams } from "./editor/diagrams";
 import { speech } from "./speech";
 import { renderMath } from "./editor/math";
 import { blockFragment, findBlock } from "../shared/block-ids.mjs";
+import { resolveVaultRelative, type SourceTab } from "../shared/source-tabs.mjs";
+import { SourceTabs } from "./components/SourceTabs";
 import { parsePdfLink } from "../shared/pdf-link.mjs";
 import { blockNotice } from "./editor/blockNotice";
 import { configureEmbeds, embeddedMarkdown, freezeEmbeds, openVaultNote, renderEmbeds, unresolvedEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
@@ -258,6 +260,22 @@ export default function App() {
     }
     if (session.folder || /^omarkie-(wiki|tag):/.test(url)) setTools({ tab: "references", id: record.id, request: url });
     else await host.openDocumentLink(record.id, url);
+  }
+  async function openFrontmatterSource(record: DocumentRecord, tab: SourceTab) {
+    if (tab.kind === "markdown" && session.folder) {
+      const noteRelative = record.path && record.path.startsWith(session.folder)
+        ? record.path.slice(session.folder.length).replace(/^[\\/]+/, "").replaceAll("\\", "/")
+        : null;
+      const candidates = [resolveVaultRelative(noteRelative, tab.target), resolveVaultRelative(null, tab.target)].filter((item): item is string => Boolean(item));
+      for (const candidate of candidates) {
+        const match = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === candidate);
+        if (match) {
+          await session.openToken(match.token);
+          return;
+        }
+      }
+    }
+    await followReference(record, tab.target);
   }
   const [view, viewActor] = useMachineActor(() => readingViewMachine);
   const { clean: cleanId, fold: foldId } = view.context;
@@ -1942,6 +1960,12 @@ export default function App() {
                 hidden={record.id !== session.activeId || cleanVisible || foldVisible && !pageOnly}
                 key={record.id}
               >
+                {record.id === session.activeId && !focus && !pageOnly && (
+                  <SourceTabs
+                    content={record.content}
+                    onOpen={tab => void openFrontmatterSource(record, tab).catch(error => session.setMessage(error instanceof Error ? error.message : String(error)))}
+                  />
+                )}
                 <MarkdownEditor
                   key={`${record.id}-${record.lineEnding}`}
                   ref={(handle) => {
