@@ -91,8 +91,14 @@ test("shell", async ({}, info) => twice(info, async () => {
       await capture(`tools-${tab}`);
     }
     await tools.getByRole("button", exact(t("知识库图谱"))).click();
-    await tools.getByRole("button", exact(t("刷新知识库索引"))).click();
-    await expect(tools.getByRole("group", exact(t("知识库图谱")))).toBeVisible();
+    const graph = tools.getByRole("group", exact(t("知识库图谱"))), refresh = tools.getByRole("button", exact(t("刷新知识库索引")));
+    // The graph loads from its own file and the centred dialog grows around it, which moves this button. A click before
+    // that left the pointer off the button, a later one left it hovered: wait for the graph, then park the pointer.
+    await expect(graph).toBeVisible();
+    await refresh.click();
+    await expect(refresh).toBeEnabled();
+    await expect(graph).toBeVisible();
+    await page.mouse.move(0, 0);
     await capture("vault-graph");
     await page.keyboard.press("Escape");
     await command(page, t, "clean-converted");

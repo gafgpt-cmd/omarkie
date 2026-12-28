@@ -234,7 +234,10 @@ async function dismiss() {
   for (let index = 0; index < 3 && await dialog.count().catch(() => 0); index++) {
     const close = dialog.last().getByRole("button", { name: /^(Cancel|Close|Done|OK|Not now|Keep)/ });
     if (!await close.count()) break;
+    const leaving = await dialog.last().elementHandle({ timeout: 2_000 }).catch(() => null);
     await close.first().click({ timeout: 2_000 }).catch(() => {});
+    // A board saves before it closes. Until it is gone the next open() would take it for open and lose it mid-click.
+    await leaving?.waitForElementState("hidden", { timeout: 6_000 }).catch(() => {});
   }
   await page.mouse.move(2, 450).catch(() => {});
 }
