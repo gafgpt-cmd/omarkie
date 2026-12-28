@@ -7,17 +7,20 @@
 // and fails unless all M shards ran and passed.
 // `--changed REF` runs the local targeted set against the merge base with REF (scripts/verify-touched.mjs); with `--shard`
 // the shard keeps its full-plan steps that the diff reaches (CI affected selection; `--needs` prints `run=false` when none).
-// `--targeted-only` never widens it to the full plan for unmapped files (local runs; CI shards widen: unmapped means everything).
+// `--targeted-only` is the short local check before a push: the unit test files and nearest suites covering the diff, never
+// the full plan (CI shards widen: unmapped means everything).
 // `--summary` with `--soft-visual` reports visual-only shard failures without failing.
-// A functional failure is never rerun (only a PERF-only overrun is, once, under CI): an intermittent step is quarantined
-// (scripts/flake-quarantine.mjs), never skipped, retried on a functional failure or given more time.
+// `OMARKIE_VERIFY_PERF=report`: a step over its time limit with every test passed warns instead of failing, on local runs
+// and pull request CI only (timeLimitsWarn); main and the nightly run fail on it.
+// A functional failure is never rerun (only a PERF-only overrun is, once, under CI where it would fail): an intermittent
+// step is quarantined (scripts/flake-quarantine.mjs), never skipped, retried on a functional failure or given more time.
 // `--durations DIR` reads shard JSONs from downloaded CI runs under DIR and sets every measured suite manifest's
 // seconds to the slowest run of the command there, so perf budgets follow what CI measures now.
 // Without `--shard`, a local run fans out: build steps first, then `--parallel N` shards at once (default from free
 // cores and memory, `OMARKIE_VERIFY_PARALLEL`, 1 under CI). Each shard gets its own TMPDIR (so its own Electron
 // user data and singleton lock), its own Xvfb display when OMARKIE_TEST_DISPLAY is set, and its own log file.
-// Without `--shard` or CI, runs take the machine-wide Electron lock themselves (scripts/verify-lock.mjs): each shard
-// one of N host slots, timing-budget steps and serial runs the whole host.
+// Without `--shard` or CI, runs take the machine-wide Electron lock themselves, step by step (scripts/verify-lock.mjs): each
+// step one of N host slots, a timing-budget step or a serial run's step the whole host, so runs share it without a wrapper.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -25,8 +28,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { verifyLock } from "./verify-lock.mjs";
-import { measuredDurations, parseShard, shardPlan, shardSelection, stepDurations, summarizeShards, verifyPlan, verifySteps } from "./verify-steps.mjs";
+import { unlocked, verifyLock } from "./verify-lock.mjs";
+import { measuredDurations, parseShard, shardPlan, shardSelection, stepDurations, summarizeShards, timeLimitsWarn, verifyPlan, verifySteps } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" }, "targeted-only": { type: "boolean" }, parallel: { type: "string" }, durations: { type: "string" }, "soft-visual": { type: "boolean" } } });
@@ -34,9 +37,10 @@ const { values: options } = parseArgs({ options: { shard: { type: "string" }, js
 // One shard holds one Electron app plus its Playwright driver and node test process.
 const MEMORY_PER_SHARD = 1.5 * 2 ** 30;
 
+const askedParallel = (options.parallel ?? process.env.OMARKIE_VERIFY_PARALLEL) || undefined;
 function parallelCount() {
-  const value = options.parallel ?? process.env.OMARKIE_VERIFY_PARALLEL;
-  if (value !== undefined && value !== "") {
+  const value = askedParallel;
+  if (value !== undefined) {
     if (!/^[1-9]\d*$/.test(value)) throw new Error(`--parallel expects a positive integer, got "${value}"`);
     return Number(value);
   }
@@ -219,54 +223,58 @@ function printFailures(failed) {
   }
 }
 
-// Runs `list` in order into the shared `results`; a shard passes its env, line prefix, log and name.
-async function runSteps(list, results, { budgets, reportPerf, env, prefix = "", log, shard }) {
-  const say = (write, line) => { write(`${line.startsWith("\n") ? "\n" : ""}${prefix}${line.replace(/^\n/, "")}`); log?.write(`${line}\n`); };
-  for (const [index, command] of list.entries()) {
-    say(console.log, `\n=== verify ${index + 1}/${list.length}: ${command}`);
-    let started = performance.now();
-    let result = await run(command, { env, prefix, log });
-    let elapsedSeconds = (performance.now() - started) / 1000;
-    const budget = budgets[command];
-    // Retry once under CI when every functional assertion passed and only a noisy-host jitter spike tripped the perf budget.
-    if (result.code === 0 && budget !== undefined && elapsedSeconds > budget && process.env.CI === "true") {
-      say(console.warn, `=== verify PERF retry (${elapsedSeconds.toFixed(3)} s > ${budget.toFixed(3)} s): ${command}`);
-      started = performance.now();
-      result = await run(command, { env, prefix, log });
-      elapsedSeconds = (performance.now() - started) / 1000;
-    }
-    results.seconds[command] = elapsedSeconds;
-    if (result.code !== 0) results.failed.push({ command, ...result, ...(shard && { shard }) });
-    else if (budget !== undefined && elapsedSeconds > budget) {
-      const overrun = {
-        command, ...result, kind: "performance",
-        budgetSeconds: budget, elapsedSeconds,
-        notes: [`PERF: ${elapsedSeconds.toFixed(3)} s exceeds ${budget.toFixed(3)} s`],
-        ...(shard && { shard }),
-      };
-      if (reportPerf) results.overruns.push(overrun);
-      else results.failed.push(overrun);
-    }
+// The lock `take` grants, or undefined once a wait that reached its limit is recorded as one failed `lock` step.
+async function granted(take, results, shard) {
+  try { return await take(); } catch (error) {
+    results.failed.push({ command: "lock", code: 1, signal: null, notes: [String(error.message)], ...(shard && { shard }) });
+    return undefined;
   }
 }
 
-// Runs `body` while holding the lock `take` returns; a lock never granted fails as one `lock` step.
-async function locked(take, results, body, shard) {
-  let release;
-  try {
-    release = await take();
-  } catch (error) {
-    results.failed.push({ command: "lock", code: 1, signal: null, notes: [String(error.message)], ...(shard && { shard }) });
-    return false;
+// Runs `list` in order into the shared `results`, each step under its own `take` lock so another run gets in between;
+// a shard passes its env, line prefix, log and name. False when a lock was never granted.
+async function runSteps(list, results, { take, ...options }) {
+  for (const [index, command] of list.entries()) {
+    const release = await granted(take, results, options.shard);
+    if (!release) return false;
+    try { await runStep(command, `${index + 1}/${list.length}`, results, options); } finally { await release(); }
   }
-  try { await body(); } finally { release(); }
   return true;
+}
+
+async function runStep(command, position, results, { budgets, reportPerf, env, prefix = "", log, shard }) {
+  const say = (write, line) => { write(`${line.startsWith("\n") ? "\n" : ""}${prefix}${line.replace(/^\n/, "")}`); log?.write(`${line}\n`); };
+  say(console.log, `\n=== verify ${position}: ${command}`);
+  let started = performance.now();
+  let result = await run(command, { env, prefix, log });
+  let elapsedSeconds = (performance.now() - started) / 1000;
+  const budget = budgets[command];
+  // Retry once under CI when every functional assertion passed and only a noisy-host jitter spike tripped the perf budget;
+  // where the overrun only warns, a second run of a slow step buys nothing.
+  if (result.code === 0 && budget !== undefined && elapsedSeconds > budget && process.env.CI === "true" && !reportPerf) {
+    say(console.warn, `=== verify PERF retry (${elapsedSeconds.toFixed(3)} s > ${budget.toFixed(3)} s): ${command}`);
+    started = performance.now();
+    result = await run(command, { env, prefix, log });
+    elapsedSeconds = (performance.now() - started) / 1000;
+  }
+  results.seconds[command] = elapsedSeconds;
+  if (result.code !== 0) results.failed.push({ command, ...result, ...(shard && { shard }) });
+  else if (budget !== undefined && elapsedSeconds > budget) {
+    const overrun = {
+      command, ...result, kind: "performance",
+      budgetSeconds: budget, elapsedSeconds,
+      notes: [`PERF: ${elapsedSeconds.toFixed(3)} s exceeds ${budget.toFixed(3)} s`],
+      ...(shard && { shard }),
+    };
+    if (reportPerf) results.overruns.push(overrun);
+    else results.failed.push(overrun);
+  }
 }
 
 // Build steps write dist/ that desktop suites load, so they run first; the rest split into shards that run at once.
 async function runParallel(list, count, results, { scripts, secondsByStep, lock, ...stepOptions }) {
   const build = new Set(scripts.build === undefined ? [] : verifySteps(scripts, "build"));
-  if (!await locked(lock.shared, results, () => runSteps(list.filter(command => build.has(command)), results, stepOptions))) return;
+  if (!await runSteps(list.filter(command => build.has(command)), results, { ...stepOptions, take: lock.shard })) return;
   const rest = list.filter(command => !build.has(command));
   const solo = rest.filter(measuresTime);
   const plans = shardPlan(rest.filter(command => !solo.includes(command)), count, secondsByStep).filter(plan => plan.steps.length);
@@ -274,7 +282,7 @@ async function runParallel(list, count, results, { scripts, secondsByStep, lock,
   const runDir = mkdtempSync(path.join(os.tmpdir(), "omarkie-verify-"));
   console.log(`\nverify: ${plans.length} shards in parallel, then ${solo.length} timing-budget steps alone; logs in ${runDir}`);
   if (process.env.OMARKIE_TEST_DISPLAY) stopDisplaysOnExit();
-  const runShard = (shard, name, steps, budgets = stepOptions.budgets) => locked(shard === "solo" ? lock.exclusive : lock.shard, results, async () => {
+  const runShard = async (shard, name, steps, take, budgets = stepOptions.budgets) => {
     const dir = path.join(runDir, name);
     mkdirSync(dir);
     // Chromium's SingletonSocket lands under TMPDIR and a Unix socket path stops at 107 bytes: keep the shard TMPDIR one short level deep.
@@ -289,10 +297,11 @@ async function runParallel(list, count, results, { scripts, secondsByStep, lock,
     } catch (error) {
       results.failed.push({ command: "Xvfb", code: 1, signal: null, notes: [String(error.message)], shard });
       log.end();
-      return;
+      return true;
     }
+    let locked;
     try {
-      await runSteps(steps, results, { ...stepOptions, budgets, env: { ...env, ...display?.env }, prefix: `[${shard}] `, log, shard });
+      locked = await runSteps(steps, results, { ...stepOptions, take, budgets, env: { ...env, ...display?.env }, prefix: `[${shard}] `, log, shard });
       const died = display?.died();
       if (died) results.failed.push({ command: "Xvfb", code: 1, signal: null, notes: [died], shard });
     } finally {
@@ -301,10 +310,11 @@ async function runParallel(list, count, results, { scripts, secondsByStep, lock,
     }
     // Keep a failing shard's scratch for inspection; a passing shard's Electron profiles are only bulk.
     if (!results.failed.some(entry => entry.shard === shard)) rmSync(tmp, { recursive: true, force: true });
-  }, shard);
+    return locked;
+  };
   // Per-step wall budgets are calibrated on a serial run: shards contending for CPU skip them; the solo lane keeps them.
-  const granted = await Promise.all(plans.map((plan, index) => runShard(`${index + 1}/${plans.length}`, `shard-${index + 1}`, plan.steps, {})));
-  if (solo.length && granted.every(Boolean)) await runShard("solo", "solo", solo);
+  const locked = await Promise.all(plans.map((plan, index) => runShard(`${index + 1}/${plans.length}`, `shard-${index + 1}`, plan.steps, lock.shard, {})));
+  if (solo.length && locked.every(Boolean)) await runShard("solo", "solo", solo, lock.exclusive);
 }
 
 async function verify() {
@@ -327,9 +337,10 @@ async function verify() {
   let selected;
   if (options.changed !== undefined) {
     const { changedPlan } = await import("./verify-touched.mjs");
-    const plan = changedPlan(root, scripts, all, options.changed, { targetedOnly: options["targeted-only"] });
+    const plan = changedPlan(root, scripts, all, options.changed, { targetedOnly: options["targeted-only"], seconds: secondsByStep, alone: measuresTime });
     list = plan.steps;
     selected = plan.steps;
+    Object.assign(secondsByStep, plan.seconds);
     // --needs writes $GITHUB_OUTPUT lines on stdout: keep the note on stderr there.
     (options.needs ? console.error : console.log)(plan.note);
   }
@@ -348,14 +359,21 @@ async function verify() {
     return;
   }
   const results = { failed: [], seconds: {}, overruns: [] };
-  // Local gates on slower hosts report perf overruns without failing; CI always enforces every budget.
-  const reportPerf = process.env.OMARKIE_VERIFY_PERF === "report" && process.env.CI !== "true";
+  const reportPerf = timeLimitsWarn();
   const count = shard ? 1 : Math.min(parallelCount(), list.length);
   // CI and `--shard` runs sit inside the caller's flock(1) on the same file: taking it again would wait on themselves.
-  const free = async () => () => {};
-  const lock = shard || process.env.CI === "true" ? { shared: free, shard: free, exclusive: free } : verifyLock();
-  if (count > 1) await runParallel(list, count, results, { scripts, secondsByStep, lock, budgets, reportPerf });
-  else await locked(lock.exclusive, results, () => runSteps(list, results, { budgets, reportPerf }));
+  const local = !shard && process.env.CI !== "true";
+  const lock = local ? verifyLock() : unlocked;
+  // A serial run measures every step, so each one takes the whole host. Little free memory alone must not cause that:
+  // such a run still goes through the slots, one shard at a time.
+  const parallel = count > 1 || (local && askedParallel === undefined && list.length > 1);
+  // An empty selection takes no lock: it must not wait behind other runs to say so.
+  const release = list.length ? await granted(() => lock.checkout(root), results) : undefined;
+  if (release) {
+    if (parallel) await runParallel(list, count, results, { scripts, secondsByStep, lock, budgets, reportPerf });
+    else await runSteps(list, results, { take: lock.exclusive, budgets, reportPerf });
+    await release();
+  }
   const { failed, seconds, overruns } = results;
   if (options.json) {
     mkdirSync(path.dirname(path.resolve(options.json)), { recursive: true });
@@ -364,7 +382,8 @@ async function verify() {
       performance: { ratio: 1.25, budgets, unmeasured: list.filter(command => budgets[command] === undefined) },
     }, null, 2) + "\n", "utf8");
   }
-  for (const { command, notes } of overruns) console.warn(`=== verify PERF reported (not failing, OMARKIE_VERIFY_PERF=report): ${command}: ${notes[0]}`);
+  const elsewhere = process.env.CI === "true" ? "CI on main fails on it: record the new time in scripts/verify-durations" : "CI measures its own time";
+  for (const { command, notes } of overruns) console.warn(`=== verify PERF reported, not failing: ${command}: ${notes[0]}; every test in it passed. ${elsewhere}`);
   if (!failed.length) {
     console.log(`\nVERIFY PASS: ${label}${list.length}/${list.length} steps`);
   } else {
@@ -382,6 +401,7 @@ function summarize(dir) {
   const { count, shards, ok } = summarizeShards(shardResults(dir), { softVisual: options["soft-visual"] });
   if (!count) console.error(`VERIFY FAIL: no shard results in ${dir}`);
   for (const shard of shards) {
+    for (const { command, notes } of shard.overruns ?? []) console.warn(`${shard.label}: ${command} passed over its time limit, not blocking: ${notes[0]}`);
     if (shard.state === "missing") console.error(`${shard.label}: no result (setup failed, cancelled or timed out)`);
     else if (shard.state === "duplicate") console.error(`${shard.label}: ${shard.copies} results for one attempt`);
     else if (shard.state === "pass") console.log(`${shard.label}: pass, ${shard.steps} steps`);

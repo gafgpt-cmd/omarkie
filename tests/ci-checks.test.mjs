@@ -77,6 +77,20 @@ test("visual drift on a stacked PR reports without blocking; a functional failur
   assert.deepEqual(functional.lines.filter(line => line.blocking).map(line => line.job), ["checks-shard (2)"]);
 });
 
+// The user's request: a step over its recorded time with every test passed warns on a pull request, where people look.
+test("a step over its time limit with every test passed prints as a warning naming its times, and does not block", () => {
+  const overrun = { command: "node tests/fold-view-desktop.mjs", code: 0, kind: "performance", budgetSeconds: 52.5, elapsedSeconds: 61.234 };
+  const result = verdict({ needs: green, jobs: jobs(), verify: [shard(1), shard(2, [], { overruns: [overrun] }), shard(3)], ...main });
+  assert.equal(result.ok, true);
+  assert.deepEqual(render(result), [
+    "::warning::checks-shard (2): over its time limit (node tests/fold-view-desktop.mjs took 61.2 s, limit 52.5 s) - every test passed, not blocking; main fails on it until scripts/verify-durations records the new time",
+    "checks: pass (1 non-blocking)",
+  ]);
+  const failing = verdict({ needs: { ...green, "checks-shard": { result: "failure" } }, jobs: [job("checks-shard (2)", "failure")], verify: [shard(1), shard(2, [broken], { overruns: [overrun] }), shard(3)], ...main });
+  assert.equal(failing.ok, false, "a failing test beside the overrun still blocks");
+  assert.deepEqual(failing.lines.map(line => [line.state, line.blocking]), [["failure", true], ["over its time limit", false]]);
+});
+
 test("a shard job that passed without a verify result still blocks", () => {
   const result = verdict({ needs: green, jobs: jobs(), verify: [shard(1), shard(3)], ...main });
   assert.equal(result.ok, false);

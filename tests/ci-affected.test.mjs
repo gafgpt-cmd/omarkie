@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { shardPlan, shardSelection, summarizeShards, visualOnly } from "../scripts/verify-steps.mjs";
-import { touchedPlan } from "../scripts/verify-touched.mjs";
+import { changedPlan, touchedPlan } from "../scripts/verify-touched.mjs";
 
 const core = ["node scripts/locales.mjs", "tsc -b", "unit"];
 const suites = ["node tests/glass-sticky-desktop.mjs", "node tests/fold-view-desktop.mjs", "node tests/menu-file-desktop.mjs", "node tests/canvas-desktop.mjs"];
@@ -18,6 +22,32 @@ test("files that change how every shard sets up or runs select the full plan, bu
     assert.deepEqual(plan([file]), steps, file);
     assert.deepEqual(touchedPlan({ steps, core, files: [file], read: () => undefined, closure: list => list, fallback: false }).steps, core, `${file} locally`);
   }
+});
+
+// The user's request: the check before a push covers the change and no more. A real repository, since the plan reads git.
+test("the local check builds, runs the unit files and suites covering the change, and nothing for a docs-only one", t => {
+  const root = mkdtempSync(path.join(tmpdir(), "local-check-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root });
+  const write = files => {
+    for (const [file, text] of Object.entries(files)) { mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); writeFileSync(path.join(root, file), text); }
+    git("add", "-A");
+    git("commit", "-q", "-m", "change");
+  };
+  const scripts = { build: "tsc -b && vite build", test: "node --test tests/*.test.mjs", "verify:steps": "npm run build && npm test" };
+  const suites = ["node tests/glass-ink-desktop.mjs", "node tests/menu-file-desktop.mjs"];
+  const local = () => changedPlan(root, scripts, ["tsc -b", "vite build", "node --test tests/*.test.mjs", ...suites], "base", { targetedOnly: true, alone: command => command.includes("ink-speed") });
+  git("init", "-q");
+  write({
+    "package.json": JSON.stringify({ scripts }), "docs/testing.md": "Tests", "shared/ink.mjs": "export const ink = 1;",
+    "tests/ink-model.test.mjs": 'import { ink } from "../shared/ink.mjs";', "tests/ink-speed.test.mjs": 'import { ink } from "../shared/ink.mjs";', "tests/menu-model.test.mjs": "",
+    "tests/glass-ink-desktop.mjs": 'import "../shared/ink.mjs";', "tests/menu-file-desktop.mjs": "",
+  });
+  git("branch", "base");
+  write({ "docs/testing.md": "Tests and checks" });
+  assert.deepEqual(local().steps, []);
+  write({ "shared/ink.mjs": "export const ink = 2;" });
+  assert.deepEqual(local().steps, ["tsc -b", "vite build", "node --test tests/ink-model.test.mjs", "node --test tests/ink-speed.test.mjs", suites[0]]);
 });
 
 test("a source change selects the suites of its area", () => {

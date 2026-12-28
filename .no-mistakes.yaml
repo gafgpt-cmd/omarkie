@@ -1,11 +1,12 @@
-# Local test: targeted set only (verify:steps + suites the diff reaches; unmapped paths run no desktop suite here).
-# Full plan and broad regression: CI `npm run verify` shards; the no-mistakes CI step fixes their failures.
+# Local test, once before a push: the build, the unit test files and the nearest suites covering the diff.
+# Everything the diff reaches, and the full plan: CI `npm run verify` shards; the no-mistakes CI step fixes their failures.
 commands:
   # Electron fetches its binary on first use; fetch it here (as CI does) or parallel verify shards race (spawn ETXTBSY).
   prepare: npm ci && node -e "require('electron')" && npx playwright install chromium
-  # The host lock serializes Electron runs. No wait limit: a lock wait is a queue, never a test result.
+  # verify takes the host lock itself, step by step, so runs from several checkouts share the computer. An outer flock
+  # here would make them take turns again.
   test: >-
-    flock -o /tmp/omarkie-electron.lock.gate flock -o /tmp/omarkie-electron.lock xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main --targeted-only'
+    xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main --targeted-only'
   # Lint takes the lock only to stay off a verify run's CPU. A long wait (exit 75) runs it unlocked: its result does not depend on the lock.
   lint: >-
     sh -c 'flock -w 600 -E 75 -o /tmp/omarkie-electron.lock npm run lint; rc=$?; [ "$rc" -eq 75 ] || exit "$rc"; echo "electron lock busy 10m: lint runs unlocked" >&2; exec npm run lint'
@@ -27,4 +28,5 @@ review:
         A restore request does not authorize removing features or replacing the current contract with an older release.
         Keep the five illustrated introductions, local/Obsidian pictures, editing, menus, plugins, exports and saved-session recovery.
         Require executable compatibility proof. Do not hide failures by removing controls, weakening expectations, skipping tests or making budgets report-only.
+        One exception stands: a verify step over its recorded time with every test passed warns on pull requests and local runs; main and the nightly run fail on it.
         Any intentional feature removal or reduced coverage needs the user's explicit approval for that exact change.

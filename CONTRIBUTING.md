@@ -18,7 +18,7 @@ Remove personal information and credentials from examples.
 
 Use Node.js 26 and npm. Linux and Windows use Electron; macOS needs macOS 14+ and Xcode Command Line Tools.
 - `npm run verify` requires Pandoc 3, LibreOffice, Playwright Chromium and Poppler's `pdftotext` on PATH.
-- Linux also needs Xvfb and xauth for the command below. `npm run verify` takes the host lock itself; the no-mistakes gate and CI wrap it with `flock(1)`.
+- Linux also needs Xvfb and xauth for the local check below. `npm run verify` takes the host lock itself, so runs in several checkouts share the computer; only CI wraps it with `flock(1)`.
 - Missing Chromium libraries: `npx playwright install --with-deps chromium`.
 - The Linux CI job uses Ubicloud Ubuntu with these dependencies and the latest digest-verified Pandoc; converters are mandatory via `OMARKIE_REQUIRE_CONVERTERS=1`.
 
@@ -38,10 +38,20 @@ The development command launches Vite and an Electron host. `npm run dev` runs a
 2. Keep Markdown, selection, and undo behavior intact. Do not change existing documents as a side effect of rendering.
    Restore/revert requests do not authorize shipped-feature removal or reduced test coverage; either needs explicit approval.
 3. Add a regression test when fixing a data-loss, encoding, selection, or editing-history bug.
-4. Run the checks relevant to your change and describe the results in the pull request.
+4. Run the local check below once before you push and describe the results in the pull request.
 5. Update user documentation when behavior or requirements change.
 
-Required compatibility checks in CI and no-mistakes:
+Local check on Linux, once before a push (no-mistakes runs the first and last line too):
+
+```sh
+npm run lint
+ci-axi preflight   # maintainers' tool: checks the workflows; skip it when it is not installed
+xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main --targeted-only'
+```
+
+The last line builds, then runs the unit test files covering your change and the suites nearest to it. [How it picks them](docs/testing.md#start).
+
+Required compatibility checks in CI:
 
 ```sh
 npm run verify
@@ -50,6 +60,7 @@ npm run verify
 Includes the production build, unit tests, browser startup, Electron compatibility suites and strict timing (`test:perf`).
 Desktop checks cover shared undo, photo previews, reading tools, document workflows, packaged citations and collision-safe file operations.
 Timing fails any exceeded budget; see [performance targets](README.md#performance-targets).
+A whole step over its recorded time only warns on pull requests when every test in it passed; it fails on `main` and in the nightly run.
 Every step runs even after a failure; the run ends with `VERIFY PASS` or `VERIFY FAIL` and lists each failing step with its first error.
 Steps: build/unit in `verify:steps` (package.json); each standalone suite is one `scripts/verify-durations/<suite>.json`. A suite without a manifest never runs.
 

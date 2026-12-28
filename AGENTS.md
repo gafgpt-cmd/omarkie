@@ -4,14 +4,17 @@ Guide for agents working in this repo. Human setup, the full verify plan and the
 
 ## Commands
 
-Fast check, the local gate (`.no-mistakes.yaml` `commands.test`):
+Before a push, once each, in this order:
 
 ```sh
-flock -o /tmp/omarkie-electron.lock.gate flock -o /tmp/omarkie-electron.lock xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main --targeted-only'
+git fetch origin main
+npm run lint
+ci-axi preflight
+xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main --targeted-only'
 ```
 
-- It runs only the tests the diff reaches, against the merge base with `origin/main`. Fetch `origin/main` first.
-- The two `flock` calls serialize Electron runs on the host. A wait is a queue, not a failure.
+- The last line is `.no-mistakes.yaml` `commands.test`. It builds, then runs the unit test files covering the diff and the suites nearest to it. CI runs every suite the diff reaches: do not widen the local run.
+- `npm run verify` shares the computer with other runs by itself. Do not wrap it in `flock`. A wait is a queue, not a failure.
 - `npm run verify` needs Pandoc 3, LibreOffice, Playwright Chromium and `pdftotext` on PATH (see CONTRIBUTING.md).
 
 One test file:
@@ -28,11 +31,10 @@ Translation catalogues (`shared/locales/<language>/<feature>.json`, or a `t()` c
 npm run test:locales
 ```
 
-Lint (`.no-mistakes.yaml` `commands.lint`): `npm run lint`.
-
 ## CI
 
-- The full `npm run verify` runs on CI, not locally. Do not run it as a local gate; use the fast check above.
+- The full `npm run verify` runs on CI, not locally. Do not run it as a local gate; use the check above.
+- A step over its recorded time warns on a pull request when every test in it passed. It fails on `main`: record the new time in `scripts/verify-durations/`.
 - Pull requests and pushes to `main` run the Linux checks in `.github/workflows/ci.yml`.
 
 After a push, wait for the result and read the failures:
