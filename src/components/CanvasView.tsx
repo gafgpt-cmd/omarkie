@@ -843,6 +843,15 @@ function Board({board: initial, parsed, vault, clips, study, focusId, problem = 
     } catch { return undefined; }
   }, [vault, initial.file]);
 
+  // The outline stands open while the board is worked on, so it starts below the tools, however many rows they take.
+  useEffect(() => {
+    const board = shell.current, tools = board?.querySelector(".canvas-toolbar");
+    if (!outline || !board || !tools) return;
+    const observer = new ResizeObserver(() => board.style.setProperty("--board-tools", `${tools.getBoundingClientRect().bottom - board.getBoundingClientRect().top}px`));
+    observer.observe(tools);
+    return () => observer.disconnect();
+  }, [outline]);
+
   const onNodesChange = useCallback((changeset: NodeChangeset<Card>) => {
     const changes = changeset.toArray();
     const moving = drag.current;
