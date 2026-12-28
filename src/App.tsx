@@ -426,8 +426,8 @@ export default function App() {
     return () => { current = false; stop?.(); };
   }, [glassSupported, session.folder, glassActor]);
   const studyBarOpen = useEffectEvent(() => studyBar);
-  // A tool opened before the read answered keeps its page.
-  const endBorrowedReading = useEffectEvent(() => { if (borrowed && !toolOpen) learningActor.send({ type: "DISABLE" }); });
+  // A tool opened before the read answered keeps its page, and so does a press that still waits for the page to be drawn.
+  const endBorrowedReading = useEffectEvent(() => { if (borrowed && !toolOpen && !opening) learningActor.send({ type: "DISABLE" }); });
   function toggleGlass() {
     if (!glassSupported) return;
     if (!glassActor.getSnapshot().context.value) performance.mark("omarkie:glass-toggle");
@@ -688,11 +688,12 @@ export default function App() {
     if (sidebarRequired) setSidebar(true);
   }
   if (tutor && tutor !== tutorKey) setTutor(null);
-  // A press waits for its own note only, so the next note does not open pulled apart unasked.
+  // A press waits for its own note only, so the next note does not open pulled apart, or its Flatten preview, unasked.
+  const pressWaits = opening === "explode" || opening === "flatten";
   const [openingNote, setOpeningNote] = useState(active?.id);
   if (openingNote !== active?.id) {
     setOpeningNote(active?.id);
-    if (opening === "explode") setOpening(null);
+    if (pressWaits) setOpening(null);
   }
   if (opening === "tutor" && tutorKey) {
     setOpening(null);
@@ -715,6 +716,8 @@ export default function App() {
     setPageOnlySince(pageDoors.some((door, index) => door && door !== pageOnlySince[index]) ? null : pageDoors);
   }
   const pageOnly = !!pageOnlySince && !!active;
+  // Layers closed, or hidden by Focus mode or Reader, before the press could act: it must not act by itself later.
+  if (pressWaits && (!learningEnabled || focus || pageOnly)) setOpening(null);
   // The fold unmounts only when foldShown turns false or its key (note, memory) changes, so a leave is settled in the commit
   // that recorded it, or in the next one when Learning or Focus mode hid the fold: its CLOSE_FOLD commits right after.
   const foldShown = foldVisible && !pageOnly;
@@ -778,7 +781,8 @@ export default function App() {
   }
   const drawVisible = glassOn && readingVisible && !foldVisible && !pageOnly;
   const studyVisible = readingVisible && !pageOnly && (foldVisible || studyBar && !glassOn);
-  const toolOpen = readingVisible && (glassOn || studyBar || foldVisible || exploded || flattening || tutorOpen || opening !== null || !!canvasRequest?.filling || !!flashcardPanel);
+  const toolShown = readingVisible && (glassOn || studyBar || foldVisible || exploded || flattening || tutorOpen || opening === "tutor" || !!canvasRequest?.filling || !!flashcardPanel);
+  const toolOpen = toolShown || readingVisible && pressWaits;
   const [toolWasOpen, setToolWasOpen] = useState(toolOpen);
   if (toolWasOpen !== toolOpen) {
     setToolWasOpen(toolOpen);
@@ -817,6 +821,13 @@ export default function App() {
   }
   // Study closed, or hidden by Focus mode, before it could listen: its key must not act the next time Study opens.
   useEffect(() => { if (!readingVisible) waitingWorkspace.current = null; }, [readingVisible]);
+  // Set after Study's own effects, which run first: the app gives X up in the same step in which Study starts to hear it.
+  const noteReadable = useRef(false);
+  useEffect(() => { noteReadable.current = !!activeEditorReady; }, [activeEditorReady]);
+  // With the layers open, X belongs to Study: it also closes Read and yields to a selection or a dialog.
+  // Until Study hears keys the app takes X, and yields to what Study would.
+  const explodeKeyYields = useEffectEvent(() => pageOnly || readingVisible && (studyListening.current && noteReadable.current ||
+    foldVisible || cleanVisible || !!flashcardPanel || !!document.querySelector('[role="dialog"]:not(dialog), dialog[open]')));
   // The Scratchpad belongs to the note it opened on. Its text is the app's own, so only what it saves needs Study.
   const [scratchpad, setScratchpad] = useState<{ note: string; from: Element | null } | null>(null);
   const [scratch, setScratch] = useState<ScratchSave | null>(null);
@@ -858,7 +869,8 @@ export default function App() {
       openSidebar();
       return;
     }
-    if (toolOpen) { setBorrowed(true); setShowFiles(true); } else toggleReading();
+    if (pressWaits) setOpening(null);
+    if (toolShown) { setBorrowed(true); setShowFiles(true); } else toggleReading();
     if (columnBefore.current === "hidden") { if (halfTile) setDrawer(false); setSidebar(false); }
   }
   function pressFiles() {
@@ -900,16 +912,20 @@ export default function App() {
     // Kept until the note can be read: just after a start or a note switch nothing listens for the event yet.
     setOpening("explode");
   }
+  // Pressed before the last session is back: it runs on the note that comes back, or says why it cannot.
+  const earlyPress = useRef<"board" | "explode" | "glass-flatten" | null>(null);
+  const runEarlyPress = useEffectEvent((action: "board" | "explode" | "glass-flatten") => { if (action === "board") pressBoard(); else commands.current({ action }); });
   // One word for a note's board: it opens pulled apart to read; with no note open, the board used last opens.
   function pressBoard() {
-    if (canvasRequest) void showCanvas(null);
+    if (!session.ready) earlyPress.current = "board";
+    else if (canvasRequest) void showCanvas(null);
     else if (active && readingSupported) pressExplode();
     else openCanvas(undefined, true);
   }
   function pressFlatten() {
-    if (readingVisible) { window.dispatchEvent(new CustomEvent("omarkie:flatten")); return; }
+    if (flattening) return;
     if (!active?.path || active.content !== active.savedContent) { session.setMessage(t("Save the note before flattening.")); return; }
-    borrowReading();
+    if (!readingVisible || pageOnly) borrowReading();
     setOpening("flatten");
   }
   function pressTutor() {
@@ -959,7 +975,7 @@ export default function App() {
     study: readingSupported ? { on: studyVisible, press: pressStudy, reason: needsNote } : undefined,
     draw: glassSupported && readingSupported ? { on: drawVisible, press: pressDraw, reason: needsNote } : undefined,
     board: readingSupported || host.canvas ? { on: exploded && readingVisible || !!canvasRequest, press: pressBoard,
-      reason: active && readingSupported || session.folder && host.canvas ? undefined : host.canvas ? t("Open a folder first.") : needsNote } : undefined,
+      reason: !session.ready || active && readingSupported || session.folder && host.canvas ? undefined : host.canvas ? t("Open a folder first.") : needsNote } : undefined,
     reader: { on: pageOnly, press: () => commands.current({ action: "page-only" }), reason: needsNote },
     tutor: payloadSupported && readingSupported ? { on: tutorOpen && !pageOnly, press: pressTutor, reason: needsNote ?? (noteOnDisk ? undefined : t("Save the note in the open folder first.")) } : undefined,
     outline: { on: outlineOn && !!active && !pageOnly, press: pressOutline, reason: needsNote },
@@ -1538,6 +1554,7 @@ export default function App() {
       session.setMessage(t("Layers are closed so you can edit. Open them again to study."));
       return;
     }
+    if (!session.ready && (action === "explode" || action === "glass-flatten")) { earlyPress.current = action; return; }
     if (context && !active) { session.setMessage(t("Open a note first.")); return; }
     if (["rich", "table"].includes(context || "") && !editor()?.richMode()) { session.setMessage(t("This command works on the formatted page. Leave source mode to use it.")); return; }
     if (action === "notice") { if (message) session.setMessage(message); }
@@ -1693,6 +1710,9 @@ export default function App() {
     if (!session.ready) return;
     performance.mark("omarkie:session-restored");
     void window.desktop?.ready?.();
+    const press = earlyPress.current;
+    earlyPress.current = null;
+    if (press) runEarlyPress(press);
   }, [session.ready]);
   useEffect(() => {
     if (!session.ready || activeId && !activeEditorReady) return;
@@ -1733,8 +1753,7 @@ export default function App() {
       const action = commandForKey(event);
       const commandDef = action ? commandsByAction.get(action) : undefined;
       const printable = commandDef?.key;
-      // With the layers open, X belongs to them: it also closes Explode and yields to a selection or a dialog.
-      if (action === "explode" && document.querySelector(".app-shell.learning-mode, .app-shell.page-only")) return;
+      if (action === "explode" && explodeKeyYields()) return;
       if (printable && /^[A-Za-z]$/.test(printable) && event.target instanceof Element && event.target.closest(`${typingField},[contenteditable="true"]`)) return;
       if (action && document.querySelector(".fold-view, .explode-view") && (
         commandDef?.context === "rich" || commandDef?.context === "table" ||
@@ -1981,7 +2000,7 @@ export default function App() {
               key={studyKey} id={active.id} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
               saved={learningSaved} cleanVisible={cleanVisible} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} layersOpen={layersVisible}
-              studyBar={{ open: studyVisible, set: setStudyBar }} flattenSoon={opening === "flatten"} onFlatten={open => { setOpening(null); setFlattening(open); }} explodeSoon={opening === "explode"} onExplode={open => { setOpening(null); setExploded(open); }} shared={sharedOn && sharedSupported}
+              studyBar={{ open: studyVisible, set: setStudyBar }} flattenSoon={opening === "flatten"} onFlatten={(open, problem) => { setOpening(null); setFlattening(open); if (problem) session.setMessage(problem); }} explodeSoon={opening === "explode"} onExplode={open => { setOpening(null); setExploded(open); }} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               followReference={url => {
                 if (/^(?:https?:|mailto:)/i.test(url)) void host.openLink(url).catch(error => session.setMessage(error.message));

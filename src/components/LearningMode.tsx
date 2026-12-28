@@ -156,7 +156,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   sheetsRoot: HTMLElement | null; canWrite: boolean; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   followReference(url: string): void;
-  layersOpen: boolean; studyBar: { open: boolean; set(open: boolean): void }; explodeSoon: boolean; onExplode(open: boolean): void; flattenSoon: boolean; onFlatten(open: boolean): void; onListening(): () => void; scratch: ScratchSave | null;
+  layersOpen: boolean; studyBar: { open: boolean; set(open: boolean): void }; explodeSoon: boolean; onExplode(open: boolean): void; flattenSoon: boolean; onFlatten(open: boolean, problem?: string): void; onListening(): () => void; scratch: ScratchSave | null;
   askPayload?(source: string): void;
   cleanVisible: boolean; pageOnly: { on: boolean; enter(): void; leave(): void }; cardsKind?: "cards" | "study"; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: (number | string)[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardRequest?: { note: string; magnet: string; at: number }; remoteMedia?: boolean;
@@ -826,23 +826,24 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       if (parsed.text?.trim()) { event.preventDefault(); pullDroppedExcerpt(parsed.text.trim(), parsed.line); }
     } catch { /* not a fold payload */ }
   });
-  const onFlattenPress = useEffectEvent(() => { if (note && saved && glassSaved) setFlattenOpen(true); else setError(t("Save the note before flattening.")); });
+  // The app shows the reason: Study may be on for this press alone, and then it closes with it.
+  const onFlattenPress = useEffectEvent(() => { if (note && saved && glassSaved) setFlattenOpen(true); else onFlatten(false, t("Save the note before flattening.")); });
   useEffect(() => {
-    const press = () => onExplodePress(), flatten = () => onFlattenPress();
+    const press = () => onExplodePress();
     window.addEventListener("omarkie:explode", press);
-    window.addEventListener("omarkie:flatten", flatten);
     // Words dragged out of Fold land on the Board word as an excerpt.
     const over = (event: DragEvent) => { if (onExplodeWord(event) && event.dataTransfer?.types.includes(foldDragType)) event.preventDefault(); };
     const drop = (event: DragEvent) => { if (onExplodeWord(event)) onExcerptDrop(event); };
     window.addEventListener("dragover", over);
     window.addEventListener("drop", drop);
-    return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); window.removeEventListener("omarkie:explode", press); window.removeEventListener("omarkie:flatten", flatten); };
+    return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); window.removeEventListener("omarkie:explode", press); };
   }, []);
   const explodeReady = explodeSoon && !!context;
   useEffect(() => { if (explodeReady) onExplodePress(); }, [explodeReady]);
   const isExploded = exploded !== undefined, reportExplode = useEffectEvent((open: boolean) => onExplode(open));
   useEffect(() => { if (isExploded) { reportExplode(true); return () => reportExplode(false); } }, [isExploded]);
-  const flattenReady = flattenSoon && !!context;
+  // Flatten takes the note's highlights once, as it opens, so it waits until they are read.
+  const flattenReady = flattenSoon && !!context && (!saved || readRevision === revision);
   useEffect(() => {
     if (!flattenReady) return;
     const frame = requestAnimationFrame(() => onFlattenPress());
