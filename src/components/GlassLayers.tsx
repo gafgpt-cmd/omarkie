@@ -121,11 +121,14 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, st
       const magnets = (list?.ok && Array.isArray(list.value?.magnets) ? list.value.magnets : []) as { id?: string; kind?: string; fields?: { kind?: string; layer?: string } }[];
       const targets = magnets.filter(m => typeof m.id === "string" && magnetLayerOf(m) === layer);
       const historyGroup = crypto.randomUUID();
+      let refusal: string | undefined;
       for (const target of targets) {
-        await write(scope, { action: "delete", magnet: target.id, historyGroup }, glassStepName({ action: "clear-layer" }));
+        const reply = await write(scope, { action: "delete", magnet: target.id, historyGroup }, glassStepName({ action: "clear-layer" }));
+        if (!reply?.ok) refusal = reply?.error ?? t("Could not change the layer.");
       }
       window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, reload: true } }));
       if (reloadLayers.current !== reload) return;
+      if (refusal) onNotice(refusal);
       await reload?.();
     } finally {
       if (reloadLayers.current === reload) setPulse(undefined);
