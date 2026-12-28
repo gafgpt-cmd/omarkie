@@ -64,7 +64,9 @@ try {
   await expect(step("pick")).toBeFocused();
   await expect(button(t("Send {{count}} notes", { count: 0 }))).toBeDisabled();
   await box("start").check();
-  await expect.poll(() => readFile(path.join(folder, "start.md"), "utf8"), "the plan reads a note's newest words").toContain("Today's list. Read beta blockers.");
+  // The count ends once the disk has confirmed the save, which a busy disk can hold for several seconds.
+  await expect(panel.locator("dl")).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+  assert.match(await readFile(path.join(folder, "start.md"), "utf8"), /Today's list\. Read beta blockers\./, "the plan reads a note's newest words");
   await panel.getByRole("combobox").selectOption("course");
   for (const name of names) await box(name).check();
   await expect(panel).toContainText(t("The text of {{count}} notes", { count: 3 }));
@@ -72,6 +74,11 @@ try {
   await expect(panel).toContainText(t("{{size}} characters", { size: "6,251" }));
   await expect(panel).toContainText("Claude Code");
   await expect(panel).toContainText(t("{{count}} requests", { count: 4 }));
+  // The app's own scan of the folder changes nothing about the picks, so Send stays ready through it.
+  await panel.evaluate(root => { window.recounts = 0; new MutationObserver(() => window.recounts++).observe(root.querySelector("dl"), { attributes: true, attributeFilter: ["aria-busy"] }); });
+  await writeFile(path.join(folder, "later.md"), "# Later\n", "utf8");
+  await expect(page.locator("body")).toContainText("later.md", { timeout: 15_000 });
+  assert.equal(await page.evaluate(() => window.recounts), 0, "a folder scan does not count again");
   await shot("panel-pick");
   assert.deepEqual(await sent(), [], "nothing is sent before Send");
 
@@ -140,7 +147,7 @@ try {
   await panel.getByRole("combobox").selectOption("course");
   await box("fasting").check();
   const kept = await board(), send = button(t("Send {{count}} notes", { count: 1 }));
-  for (const [mode, words] of [["signed-out", /not signed in/], ["offline", /offline/], ["limit", /no allowance left/], ["chat", /not with a plan/]]) {
+  for (const [mode, words] of [["signed-out", /not signed in/], ["offline", /offline/], ["limit", /no allowance left.*resets Jan 1/], ["chat", /not with a plan/]]) {
     await programs.setMode(mode);
     await send.click();
     await expect(panel.getByRole("alert")).toContainText(words);

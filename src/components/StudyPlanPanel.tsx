@@ -36,7 +36,10 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
 
   const directories = useMemo(() => files.filter(file => file.isDirectory === "true").map(relativeOf), [files]);
   const shownFolder = directories.includes(folder) ? folder : "";
-  const notes = useMemo(() => courseNotes(files, shownFolder).map(relativeOf), [files, shownFolder]);
+  // The app scans the folder every few seconds and hands over a new list each time: only another set of names is a change,
+  // or every scan would count again and take Send away meanwhile. Send itself refuses a note whose text changed.
+  const names = courseNotes(files, shownFolder).map(relativeOf).join("\0");
+  const notes = useMemo(() => names ? names.split("\0") : [], [names]);
   const picked = useMemo(() => notes.filter(note => picks.has(note)), [notes, picks]);
 
   // A count belongs to the picks it was made for: until it arrives, Send stays off and the old numbers are not shown.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { decide, linkRequest, localPlan, noteSize, readLinkReply, readNoteReply, sentText, splitNote } from "../shared/study-plan.mjs";
+import { decide, linkRequest, localPlan, noteSize, quoteWords, readLinkReply, readNoteReply, sentText, splitNote } from "../shared/study-plan.mjs";
 
 // Intent for every test here: the approved AI study plan (picked text only leaves, long notes split by section past 24,000
 // characters, quotes word for word or dropped, nothing saved before accept, folder order and local cards without AI).
@@ -18,6 +18,12 @@ function seeded(seed) {
   };
 }
 const pick = (random, list) => list[Math.floor(random() * list.length)];
+
+test("a quote is shown as words, without the table bars, bullets and stars of its note", async () => {
+  const row = (await fixture("14-prompt-injection")).split("\n").find(line => line.startsWith("| Breast milk")), point = beta.split("\n").find(line => line.startsWith("- **Ischaemic"));
+  assert.equal(quoteWords(row), "Breast milk\u20034 hours\u2003Human breast milk");
+  assert.equal(quoteWords(point), "Ischaemic heart disease and post-MI: reduce myocardial oxygen demand by slowing heart rate and decreasing contractility.");
+});
 
 test("a comment, picture, embed or property never leaves with the note, wherever it stands", () => {
   const random = seeded(95);
