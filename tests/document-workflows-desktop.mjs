@@ -205,6 +205,23 @@ try {
   assert.equal(pictures.length, 5);
   // Mermaid styles the label of each of these two diagram types with a rule of its own.
   for (const { file, format } of pictures.slice(3)) { assert.equal(format, "png"); assert.equal((await diagramReading(file)).through, 1, "the arrow does not show through its label"); }
+  // A wiki page finds its pictures by name once they are uploaded from the folder, and shows a drawn one at the size the note does.
+  const wikiFile = path.join(output, "pictures.wiki");
+  await application.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, wikiFile);
+  await menu("Export MediaWiki…");
+  await expect.poll(() => readFile(wikiFile, "utf8").catch(() => ""), { timeout: 30000 }).toContain("[[File:");
+  const wiki = await readFile(wikiFile, "utf8"); assert.doesNotMatch(wiki, /data:image/);
+  const files = await Promise.all([...wiki.matchAll(/\[\[File:([^|\]]+)([^\]]*)\]\]/g)].map(async ([, name, options]) => {
+    const { format, width } = await sharp(path.join(output, "pictures.assets", name)).metadata();
+    return { format, width, shown: Number(/\|(\d+)px/.exec(options)?.[1]) || undefined, caption: /\|thumb\|.*\|(.+)$/.exec(options)?.[1] };
+  }));
+  assert.deepEqual(files.slice(0, 3), [
+    { format: "jpeg", width: 60, shown: undefined, caption: "A turned photo" },
+    { format: "webp", width: 24, shown: undefined, caption: undefined },
+    { format: "png", width: 100, shown: 50, caption: "A drawing" },
+  ]);
+  assert.equal(files.length, 5);
+  for (const { format, width, shown, caption } of files.slice(3)) assert.deepEqual([format, shown * 2, caption], ["png", width, undefined]);
   // A full graph shows one name at a time instead of all of them on top of each other.
   for (let at = 0; at < 25; at++) await writeFile(path.join(project, `filler-${at}.md`), `# Filler ${at}\n`);
   await page.keyboard.press("Escape"); await expect(page.locator(".dialog-backdrop")).toHaveCount(0);
@@ -212,7 +229,7 @@ try {
   const filler = dialog.getByRole("group", { name: "Vault graph" }).getByRole("button", { name: "filler-7.md", exact: true });
   await expect(filler.locator("text")).toHaveCSS("opacity", "0");
   await filler.focus(); await expect(filler.locator("text")).toHaveCSS("opacity", "1"); await expect(filler.locator("text")).toHaveText("filler-7.md");
-  console.log(JSON.stringify({ passed: ["wiki aliases and heading navigation", "visible ambiguity", "tag search", "linked mentions", "lazy graph", "LaTeX pictures beside the file", "property preview and undo", "explicit make-ready", "non-destructive asset report", "maintained Markdown checks", "reusable templates", "real citeproc DOCX and PDF", "copied OKF bundle", "original bytes unchanged", "mixed line endings preserve exact body and undo", "cyclic YAML properties do not crash", "lazy project export with draft ordering, one bibliography, one letterhead, and chapter-local assets", "no outbound renderer requests"], artifacts: qa, exports: output }, null, 2));
+  console.log(JSON.stringify({ passed: ["wiki aliases and heading navigation", "visible ambiguity", "tag search", "linked mentions", "lazy graph", "LaTeX pictures beside the file", "MediaWiki pictures beside the file", "property preview and undo", "explicit make-ready", "non-destructive asset report", "maintained Markdown checks", "reusable templates", "real citeproc DOCX and PDF", "copied OKF bundle", "original bytes unchanged", "mixed line endings preserve exact body and undo", "cyclic YAML properties do not crash", "lazy project export with draft ordering, one bibliography, one letterhead, and chapter-local assets", "no outbound renderer requests"], artifacts: qa, exports: output }, null, 2));
 } catch (error) {
   await page.screenshot({ path: path.join(qa, "failure.png") });
   await writeFile(path.join(qa, "failure.txt"), String(error) + "\n" + await page.locator("body").innerText());

@@ -54,14 +54,36 @@ export function conversionOptions(options = {}) {
   if (options.letterhead !== undefined && (!options.letterhead || typeof options.letterhead.name !== "string" || typeof options.letterhead.detail !== "string" || options.letterhead.name.length > 200 || options.letterhead.detail.length > 2000 || Object.keys(options.letterhead).some(key => !["name", "detail"].includes(key)))) throw new Error(t("信头无效"));
   return options;
 }
-// Pandoc's LaTeX writer drops a picture given as data, without a warning, so each one becomes a file in a folder beside the
-// .tex. A second filter: the first one's Image elements never reach the Image functions of its own table.
-const pictureFilter = folder => `function Image(el)
+// Pandoc's MediaWiki writer shows a figure's caption only while the pointer is over the picture, unless a paragraph holds that
+// picture alone under a title that starts with "fig:". It also leaves a | in a caption as it is, where a wiki drops the words before it.
+const wikiCaptions = `
+local function caption(words)
+  return words:walk{Str = function(el)
+    local parts = pandoc.List()
+    for word, bar in el.text:gmatch('([^|]*)(|?)') do
+      if word ~= '' then parts:insert(pandoc.Str(word)) end
+      if bar ~= '' then parts:insert(pandoc.RawInline('mediawiki', '&#124;')) end
+    end
+    return parts
+  end}
+end
+function Figure(el)
+  local image = #el.content == 1 and #el.content[1].content == 1 and el.content[1].content[1]
+  if not image or image.t ~= 'Image' then return end
+  image.title = 'fig:' .. image.title
+  image.caption = caption(pandoc.utils.blocks_to_inlines(el.caption.long))
+  return pandoc.Para{image}
+end`;
+// Pandoc's LaTeX writer drops a picture given as data, without a warning, and its MediaWiki writer prints the data as text, so
+// each one becomes a file in a folder beside the document. A wiki has no folders: a page finds an uploaded file by its name alone.
+// A second filter: the first one's Image elements never reach the Image functions of its own table.
+const pictureFilter = (format, folder) => `${format === "mediawiki" ? wikiCaptions : ""}
+function Image(el)
   if not el.src:match('^data:image/') then return end
   local mime, bytes = pandoc.mediabag.fetch(el.src)
   local name = pandoc.utils.sha1(bytes):sub(1, 20) .. '.' .. mime:match('^image/(%w+)')
   local file = assert(io.open('pictures/' .. name, 'wb')); file:write(bytes); file:close()
-  el.src = ${JSON.stringify(encodeURIComponent(folder) + "/")} .. name
+  el.src = ${JSON.stringify(format === "mediawiki" ? "" : encodeURIComponent(folder) + "/")} .. name${format === "mediawiki" ? "; el.caption = caption(el.caption)" : ""}
   return el
 end`;
 // TeX cannot open a path with these characters, even escaped, nor one with a leading or a double space.
@@ -81,10 +103,10 @@ export async function convertExport(directory, format, source, html, destination
       const filter = path.join(temporary, "html.lua");
       await writeFile(filter, "function RawBlock(el) if el.format == 'html' then return pandoc.read(el.text, 'html').blocks end end\nfunction RawInline(el) if el.format == 'html' and el.text:match('^<img') then local blocks = pandoc.read(el.text, 'html').blocks; if #blocks > 0 then return blocks[1].content end end end", "utf8");
       extra.push("--lua-filter=" + filter);
-      const pictures = path.join(temporary, "pictures");
-      if (format === "latex") {
+      const pictures = path.join(temporary, "pictures"), savesPictures = ["latex", "mediawiki"].includes(format);
+      if (savesPictures) {
         const pictureLua = path.join(temporary, "pictures.lua");
-        await mkdir(pictures); await writeFile(pictureLua, pictureFilter(pictureFolder(destination)), "utf8"); extra.push("--lua-filter=" + pictureLua);
+        await mkdir(pictures); await writeFile(pictureLua, pictureFilter(format, pictureFolder(destination)), "utf8"); extra.push("--lua-filter=" + pictureLua);
       }
       if (!project && Object.keys(options).length) {
         const { frontmatter } = await import("../shared/frontmatter.mjs"); source = frontmatter(source).body;
@@ -112,10 +134,10 @@ export async function convertExport(directory, format, source, html, destination
       if (format !== "revealjs") {
         const theme = path.join(temporary, "code.theme"); await writeFile(theme, codeTheme, "utf8"); extra.push("--highlight-style=" + theme);
       }
-      await exec(pandoc, [...files, "--sandbox", "--to=" + (format === "pdf" ? "html5" : format), "--standalone", "--output=" + output, ...extra], { cwd: project || format === "latex" ? temporary : undefined, timeout: 30000, maxBuffer: 50 * 1024 * 1024 });
+      await exec(pandoc, [...files, "--sandbox", "--to=" + (format === "pdf" ? "html5" : format), "--standalone", "--output=" + output, ...extra], { cwd: project || savesPictures ? temporary : undefined, timeout: 30000, maxBuffer: 50 * 1024 * 1024 });
       if (format === "pdf") { if (!renderPdf) throw new Error(t("PDF 渲染器不可用")); await atomicWrite(destination, await renderPdf(output)); }
       else {
-        if (format === "latex") for (const name of await readdir(pictures)) await atomicWrite(path.join(path.dirname(destination), pictureFolder(destination), name), await readFile(path.join(pictures, name)));
+        if (savesPictures) for (const name of await readdir(pictures)) await atomicWrite(path.join(path.dirname(destination), pictureFolder(destination), name), await readFile(path.join(pictures, name)));
         await atomicWrite(destination, await readFile(output));
       }
     }

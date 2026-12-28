@@ -226,12 +226,12 @@ test("default pasted attachments are inventoried and copied without admitting hi
     await assert.rejects(exportBundle(store, { ...plan, assets: [{ ...plan.assets[0], relative }] }, output));
   }
 });
+const picture = async (background, format = "png") => {
+  const bytes = await sharp({ create: { width: 30, height: 20, channels: 3, background } }).toFormat(format).toBuffer();
+  return { bytes, data: `data:image/${format};base64,${bytes.toString("base64")}` };
+};
 test("LaTeX export writes each picture to a folder beside the file and links it", { skip: !(await pandocPath()) }, async t => {
   const root = await fixture(t);
-  const picture = async (background, format = "png") => {
-    const bytes = await sharp({ create: { width: 30, height: 20, channels: 3, background } }).toFormat(format).toBuffer();
-    return { bytes, data: `data:image/${format};base64,${bytes.toString("base64")}` };
-  };
   const photo = await picture("red", "jpeg"), inline = await picture("blue"), diagram = await picture("green");
   const source = `![A photo](${photo.data})\n\nAn inline ![dot](${inline.data}) picture.\n\n<img src="${diagram.data}" alt="Diagram">\n\n| Cell |\n|---|\n| ![](${inline.data}) |\n\n![The photo again](${photo.data}){width=300}\n`;
   // The name holds characters TeX cannot open in a path.
@@ -242,6 +242,21 @@ test("LaTeX export writes each picture to a folder beside the file and links it"
   assert.match(tex, /\\caption\{A photo\}/); assert.doesNotMatch(tex, /data:image/);
   await convertExport(root, "latex", "Only words.\n", "", path.join(root, "plain.tex"));
   assert.deepEqual((await readdir(root)).sort(), ["C# 50% {notes}.tex", "C- 50- -notes-.assets", "plain.tex"]);
+});
+// The bug: the page held each picture's data as text. A wiki has no folders, so a link with one leads nowhere.
+test("MediaWiki export saves each picture in a folder beside the file and links it by its name alone", { skip: !(await pandocPath()) }, async t => {
+  const root = await fixture(t);
+  const photo = await picture("red", "jpeg"), inline = await picture("blue"), diagram = await picture("green");
+  const source = `![Before | after](${photo.data})\n\nAn inline ![dot](${inline.data}) picture.\n\n<img src="${diagram.data}" alt="Diagram">\n\n| Cell |\n|---|\n| ![](${inline.data}) |\n\n![The photo again](${photo.data}){width=300}\n`;
+  await convertExport(root, "mediawiki", source, "", path.join(root, "Round 1.wiki"));
+  const wiki = await readFile(path.join(root, "Round 1.wiki"), "utf8"), links = [...wiki.matchAll(/\[\[File:([^|\]]+)/g)].map(match => match[1]);
+  assert.doesNotMatch(wiki, /data:image/);
+  assert.deepEqual(await Promise.all(links.map(link => readFile(path.join(root, "Round 1.assets", link)))), [photo, inline, diagram, inline, photo].map(({ bytes }) => bytes));
+  assert.deepEqual(links.filter(link => /[/\\:]/.test(link)), []);
+  // A thumb shows its last part under the picture, and a bare | would end the part before it.
+  assert.deepEqual([...wiki.matchAll(/\|thumb\|[^\]]*\|([^|\]]+)\]\]/g)].map(match => match[1]), ["Before &#124; after", "The photo again"]);
+  await convertExport(root, "mediawiki", "Only words.\n", "", path.join(root, "plain.wiki"));
+  assert.deepEqual((await readdir(root)).sort(), ["Round 1.assets", "Round 1.wiki", "plain.wiki"]);
 });
 test("converter options reject arbitrary CLI arguments, CSL paths and malformed bibliography before execution", () => {
   assert.throws(() => conversionOptions({ args: ["--lua-filter=unsafe.lua"] }));

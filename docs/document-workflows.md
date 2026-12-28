@@ -322,6 +322,7 @@ These rules cover a picture alone on its line with no size of its own:
 - Citation or letterhead exports strip frontmatter from the export copy, not the note.
 - PDF rendering blocks network access. Local images travel through the existing portable conversion path.
 - **File → Export LaTeX…** writes `<name>.tex` and puts the note's pictures and diagrams in `<name>.assets` beside it. Move the two together. A character TeX cannot open in a path, such as `#` or `%`, becomes `-` in the folder's name. WebP, GIF, AVIF and SVG pictures become PNG, and a photo with a rotation tag is saved upright. A note without pictures gets no folder.
+- **File → Export MediaWiki…** writes `<name>.wiki` and puts the note's pictures and diagrams in `<name>.assets` beside it. Upload those files to the wiki under the names they have: the page links each one by name, because a wiki has no folders. AVIF and SVG pictures become PNG, which every wiki takes. A caption shows under its picture.
 - Pandoc required for document-tool PDF and all citation/letterhead exports. No plain-text or textutil substitute for these.
 - Templates persist locally; using one creates a separate draft. While a vault is open, the draft finds the pictures its text names in that vault, as a saved note does.
 
