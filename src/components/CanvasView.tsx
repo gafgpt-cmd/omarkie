@@ -1695,7 +1695,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
               <strong>{t("Blank canvas board")}</strong>
               <p>{t("Add a card or drag connection handles between ideas. To send selected words here, use Send to, then Note board or A board you pick. To send Glass notes, use Send to board.")}</p>
               <button type="button" onClick={() => addText()}><StickyNote size={14} aria-hidden="true" />{t("Add text card")}</button>
-              {studyPlan && <button type="button" onClick={() => setPlanning(true)}><Sparkles size={14} aria-hidden="true" />{t("AI study plan")}</button>}
+              {studyPlan && <button type="button" className="ai-plan-open" onClick={() => setPlanning(true)}><Sparkles size={14} aria-hidden="true" />{t("AI study plan")}</button>}
             </div>
           </div>}
         </div>
