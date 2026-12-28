@@ -227,8 +227,14 @@ try {
   await page.screenshot({ path: path.join(evidence, "explode-map.png") });
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.keyboard.down("Control");
-  await page.mouse.wheel(0, 120);
-  await stays(page, "zoom out at the whole note");
+  await page.mouse.wheel(0, -120);
+  await stays(page, "zoom in from the whole note");
+  // One gesture that only reaches the whole note stops there; a second one goes on to the board (one-board-desktop.mjs).
+  // Sent in one go: on a busy computer separate wheel turns can rest long enough to count as two gestures.
+  await view(page).evaluate((element, at) => {
+    for (let turn = 0; turn < 4; turn++) element.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, ctrlKey: true, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }));
+  }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  await stays(page, "zoom out to the whole note");
   await expect(view(page)).toHaveAttribute("data-level", "note");
   assert.ok(Math.abs((await camera(page)).zoom - map.zoom) < 0.002, "no zoom out past the whole note");
 

@@ -1,7 +1,7 @@
 // One Board in place of Explode and Canvas, from the feature's own request: one word opens it, every way to a note's
 // board finds it filled, a part taken off stays off, and neither reading nor arranging writes to the note.
 import assert from "node:assert/strict";
-import { access, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { takenOff } from "../shared/board-off.mjs";
