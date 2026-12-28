@@ -26,12 +26,15 @@ function inkPicture(lines: readonly InkLine[]) {
 
 /** The text reader program behind handwriting. A reading that arrives after the answer is gone is dropped. */
 export function useInkReader(setError: (message: string) => void) {
-  const [ready, setReady] = useState(false), [reading, setReading] = useState(false);
+  // What keeps handwriting from being read here; nothing once a reader answers.
+  const [setup, setSetup] = useState<string | undefined>(() => t("Reading ink needs a text recognition program, and none is set up on this computer."));
+  const [reading, setReading] = useState(false);
   const run = useRef<object>(null);
   useEffect(() => {
     let live = true;
-    void window.desktop?.ocrAvailable?.<{ value?: { available: boolean } }>().then(reply => {
-      if (live) setReady(!!reply.value?.available);
+    void window.desktop?.ocrAvailable?.<{ value?: { available: boolean; reason?: string } }>().then(reply => {
+      if (!live) return;
+      if (reply.value?.available) setSetup(undefined); else if (reply.value?.reason) setSetup(reply.value.reason);
     }, () => { /* no answer: the pen button keeps saying a reader is needed */ });
     return () => { live = false; run.current = null; };
   }, []);
@@ -54,7 +57,7 @@ export function useInkReader(setError: (message: string) => void) {
       if (run.current === token) { run.current = null; setReading(false); }
     }
   }
-  return { ready, reading, read, busy: () => !!run.current };
+  return { setup, reading, read, busy: () => !!run.current };
 }
 
 const Line = memo(function Line({ line }: { line: InkLine }) { return <path d={pathOf(line)} />; });

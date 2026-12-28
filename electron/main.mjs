@@ -282,17 +282,16 @@ async function fileOperationNow(operation) {
 let bibliography;
 
 // G17 agent parity: an ink magnet id is the region. The renderer rasterises the stroke it is
-// already painting, then the local OCR hook reads it. Read-only; no journal write.
+// already painting, then the local text reader reads it. Read-only; no journal write.
 async function glassOcrRegion(payload) {
-  const { dataUrlBytes, ocrAvailable, runOcr } = await import("./ocr.mjs");
-  if (!(await ocrAvailable())) throw new Error("Reading ink needs a text recognition program: set OMARKIE_OCR to its command.");
+  const { dataUrlBytes, runOcr } = await import("./ocr.mjs");
   const id = typeof payload?.magnet === "string" ? payload.magnet : "";
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error("--region must be an ink magnet id.");
   if (!window) throw new Error("Open Omarkie to read an ink region.");
   const dataUrl = await window.webContents.executeJavaScript(`window.__omarkieInkPng?.(${JSON.stringify(id)}) ?? null`, true);
   const bytes = dataUrlBytes(dataUrl);
   if (!bytes) throw new Error("That ink stroke is not on screen.");
-  return runOcr(bytes);
+  return runOcr(bytes, language);
 }
 
 let glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, priority: null, started: Promise.resolve() };
@@ -686,12 +685,12 @@ async function screenPdf(image) {
 
 const handlers = {
   payloadRequest: async (_, request) => (await import("./payload.mjs")).requestPayload(request),
-  ocrAvailable: async () => ({ available: await (await import("./ocr.mjs")).ocrAvailable() }),
+  ocrAvailable: async () => (await import("./ocr.mjs")).ocrAvailable(language),
   glassOcr: async (_, request) => {
     const { dataUrlBytes, runOcr } = await import("./ocr.mjs");
     const bytes = dataUrlBytes(request?.png);
     if (!bytes) throw new Error("The ink image is invalid.");
-    return runOcr(bytes);
+    return runOcr(bytes, language);
   },
   payloadKey: async (_, baseUrl, value) => (await import("./payload.mjs")).setPayloadKey(baseUrl, value),
   viewState: (_, _focus, _typewriter, _sidebar, checked, disabled, context) => {

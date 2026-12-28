@@ -53,7 +53,6 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
   const reader = useInkReader(setError);
   const [writing, setWriting] = useState(ink.length > 0);
   const inputBusy = voice.phase !== "idle" || reader.reading;
-  const readerSetup = t("Reading ink needs a text recognition program, and none is set up on this computer.");
   const label = teachBack ? t("Teach-back") : quick ? t("Quick review") : t("Memory fold");
   const modelQuestion = result && answer.trim() ? JSON.stringify({ cue: question?.cue, answer: answer.trim() }) : "";
   const reference = useMemo(() => question?.hidden.join("\n") ?? "", [question]);
@@ -86,7 +85,7 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
     submitKept(`${memory}\nfold:recall`);
   }
   function readInk() {
-    if (!reader.ready) { setError(readerSetup); return; }
+    if (reader.setup) { setError(reader.setup); return; }
     void reader.read(ink, text => { setDraft(current => ({ text: joined(current, text), ink: [] })); input.current?.focus({ preventScroll: true }); });
   }
   async function saveCard(card: FoldStudyCard) {
@@ -154,9 +153,9 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
             {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
           </button>
           <button type="button" aria-label={t("Write your answer by hand")} aria-expanded={writing} disabled={reader.reading}
-            aria-disabled={!reader.ready || undefined} aria-description={reader.ready ? undefined : readerSetup}
-            title={reader.ready ? t("Write your answer by hand") : `${t("Write your answer by hand")}: ${readerSetup}`}
-            onClick={() => { setError(reader.ready ? "" : readerSetup); if (reader.ready) setWriting(!writing); }}>
+            aria-disabled={!!reader.setup || undefined} aria-description={reader.setup}
+            title={reader.setup ? `${t("Write your answer by hand")}: ${reader.setup}` : t("Write your answer by hand")}
+            onClick={() => { setError(reader.setup ?? ""); if (!reader.setup) setWriting(!writing); }}>
             <PenLine size={14} aria-hidden="true" />
           </button>
           {voice.status && <span role="status">{voice.status}</span>}

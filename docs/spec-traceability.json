@@ -12,7 +12,7 @@
       "id": "glass-fold-magic",
       "path": "docs/specs/glass-fold-magic.md",
       "origin": "planning/fold/glass-fold-magic.md",
-      "sha256": "ce134928c29b9fd42bd0e266394747adc7ea0cff52e1b82d8211632af9d9f353"
+      "sha256": "ccf60edcdb373ad1d274cf342fc6b7f62430566ce825451fc7c75ad20cb5892d"
     },
     {
       "id": "ideas",
@@ -54,7 +54,7 @@
       "id": "glass-study",
       "path": "docs/glass-study.md",
       "origin": "repository/docs/glass-study.md",
-      "sha256": "905682f3e30b561288b69ff74f3b54e6b544aba59b74bc4e2673878224d5360f"
+      "sha256": "206ec15d20ff8f6f285f45b25b63d4c20b7beda3629e7ba6e143e36583c5199e"
     },
     {
       "id": "glass-swap",
@@ -9887,7 +9887,7 @@
       "gaps": []
     },
     {
-      "id": "glass-fold-magic-25a1a2197fcce98c",
+      "id": "glass-fold-magic-599f8ec1508543b4",
       "source": "glass-fold-magic",
       "section": "Glass × Fold: the magic layer / The three signature moments (v1) / 3. Pliegue de memoria — the fold tests you on itself",
       "lines": [
@@ -9895,8 +9895,8 @@
         75
       ],
       "kind": "prose",
-      "text": "- Answer by keyboard or voice (`GlassVoice`, offline STT). Or by hand: pen strokes become correctable text through the G17 reader (`OMARKIE_OCR`), then the same check.",
-      "sourceText": "- Answer by keyboard or voice (`GlassVoice`, offline STT). Or by hand: pen strokes become correctable text through the G17 reader (`OMARKIE_OCR`), then the same check.",
+      "text": "- Answer by keyboard or voice (`GlassVoice`, offline STT). Or by hand: pen strokes become correctable text through the G17 reader (Tesseract on `PATH`, or `OMARKIE_OCR`), then the same check.",
+      "sourceText": "- Answer by keyboard or voice (`GlassVoice`, offline STT). Or by hand: pen strokes become correctable text through the G17 reader (Tesseract on `PATH`, or `OMARKIE_OCR`), then the same check.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -9908,7 +9908,7 @@
         }
       ],
       "gaps": [
-        "GAP-glass-fold-magic-25a1a2197fcce98c"
+        "GAP-glass-fold-magic-599f8ec1508543b4"
       ]
     },
     {
@@ -21420,7 +21420,7 @@
       "gaps": []
     },
     {
-      "id": "glass-study-7219d156daa93a29",
+      "id": "glass-study-fd28b01a8c9fe2ef",
       "source": "glass-study",
       "section": "Glass study / Memory fold",
       "lines": [
@@ -21428,8 +21428,8 @@
         81
       ],
       "kind": "prose",
-      "text": "- Handwriting needs a text recognition program on the computer. Name it in `OMARKIE_OCR` before Omarkie starts: one program, or a JSON list such as `[\"tesseract\",\"{image}\",\"stdout\"]`. It must print the text. Without one, the pen button says so.",
-      "sourceText": "- Handwriting needs a text recognition program on the computer. Name it in `OMARKIE_OCR` before Omarkie starts: one program, or a JSON list such as `[\"tesseract\",\"{image}\",\"stdout\"]`. It must print the text. Without one, the pen button says so.",
+      "text": "- Handwriting is read by [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) when it is on `PATH`, in the app’s language; nothing to set. If its data for that language is missing, the pen button names it. To use another program, set `OMARKIE_OCR` before Omarkie starts: one program, or a JSON list such as `[\"my-reader\",\"{image}\"]`. It must print the text, and it wins over Tesseract. With neither, the pen button says a program is needed.",
+      "sourceText": "- Handwriting is read by [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) when it is on `PATH`, in the app’s language; nothing to set. If its data for that language is missing, the pen button names it. To use another program, set `OMARKIE_OCR` before Omarkie starts: one program, or a JSON list such as `[\"my-reader\",\"{image}\"]`. It must print the text, and it wins over Tesseract. With neither, the pen button says a program is needed.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -21437,7 +21437,7 @@
           "file": "tests/fold-ink-desktop.mjs",
           "case": "<module entry>",
           "evidence": "ASSERT-8fd372cc3bda0919",
-          "scope": "One program set in OMARKIE_OCR enables the pen; an empty setting gives the setup sentence and no pad. The JSON list form is parsed in tests/ocr.test.mjs."
+          "scope": "Tesseract on PATH enables the pen with OMARKIE_OCR unset; without it, or without its data for the language, the button says so and no pad opens. The setting winning is checked in tests/ocr.test.mjs."
         }
       ],
       "gaps": []
@@ -31137,8 +31137,8 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-glass-fold-magic-25a1a2197fcce98c",
-      "requirement": "glass-fold-magic-25a1a2197fcce98c",
+      "id": "GAP-glass-fold-magic-599f8ec1508543b4",
+      "requirement": "glass-fold-magic-599f8ec1508543b4",
       "kind": "assertion-trace",
       "reason": "Handwriting and keyboard answers are linked; answering a Memory fold question by offline dictation has no linked assertion.",
       "resolution": "Link a named desktop assertion that a dictated Memory fold answer lands in the answer box and is graded; preserve the existing partial targets.",
@@ -41290,7 +41290,8 @@
       "case": "<module entry>",
       "assertions": [
         "expect(penButton).not.toHaveAttribute(\"aria-disabled\", \"true\")",
-        "expect(dialog.getByRole(\"alert\")).toHaveText(\"Para leer la tinta hace falta un programa de reconocimiento de texto y en este ordenador no hay ninguno configurado.\")"
+        "expect(penButton).toHaveAttribute(\"aria-description\", sentence)",
+        "expect(dialog.getByRole(\"alert\")).toHaveText(sentence)"
       ]
     }
   ]
