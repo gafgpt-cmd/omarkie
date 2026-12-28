@@ -211,7 +211,6 @@ try {
   // The board was filled when it opened, so it holds every block: sending one again says so and adds no card.
   const filled = (await board()).nodes.length;
   await openView(page, "draw");
-  await useTool(page, "[data-glass-tiles]");
   await useTool(page, '[data-glass-tool="tile"]');
   await tile.focus();
   await tileBoard.click();
