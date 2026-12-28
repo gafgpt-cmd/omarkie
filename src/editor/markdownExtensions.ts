@@ -62,6 +62,12 @@ export function configureDocumentRendering(md: MarkdownIt) {
   md.renderer.rules.frontmatter = () => "";
   md.renderer.rules.comment = () => "";
   md.renderer.rules.html_embed = (tokens, index, _options, env) => safeDocumentHtml(tokens[index].content, typeof env?.documentId === "string" ? env.documentId : undefined, false);
+  md.renderer.rules.source_citation = (tokens, index) => {
+    const token = tokens[index], meta = token.meta as { target?: string; label?: string } | undefined;
+    const href = md.utils.escapeHtml(String(meta?.target ?? ""));
+    const label = md.utils.escapeHtml(String(meta?.label ?? token.content));
+    return `<a class="source-citation-chip" href="${href}" title="${href}">${label}</a>`;
+  };
   md.renderer.rules.footnote_ref = (tokens, index) => {
     const token = tokens[index], id = md.utils.escapeHtml(token.content), definition = token.meta?.definition as FootnoteDefinition;
     return `<sup class="footnote-reference"><a href="#fn-${encodeURIComponent(token.content)}" data-footnote="${id}" title="${md.utils.escapeHtml(definition.text)}">${md.utils.escapeHtml(String(token.meta?.number))}</a></sup>`;
