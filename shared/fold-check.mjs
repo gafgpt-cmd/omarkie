@@ -668,7 +668,18 @@ const VERBAL_DIR_RE = new RegExp(
 );
 const VERBAL_DIR_MAP = new Map(VERBAL_DIRECTIONS.map(([phrase, dir]) => [phrase.replace(/\s+/g, " "), dir]));
 
-const TRAILING_DIR_RE = new RegExp(`^\\s+(?:(max|máx|máximo|maximum|màx|màxim)|(min|mín|mínimo|minimum|mínim))${BOUND_R}`, "iu");
+// A trailing "maximum" belongs to its own number only: never across quotes, nor when it leads the next figure
+// ("12 mg/kg, maximum 900 mg" limits the 900, not the 12).
+const TRAILING_DIR_RE = new RegExp(
+  `^[^\\S\\n]+(?:(max|máx|máximo|maximum|màx|màxim)|(min|mín|mínimo|minimum|mínim))${BOUND_R}(?!\\.?:?\\s*(?:(?:of|de|doses?|dosis?)\\s+){0,3}[€$£]?\\d)`,
+  "iu",
+);
+// Words that bound a number the way a symbol does. They never fail a line that drops them; they let "max 900 mg"
+// stand for "up to 900 mg" and "≥ 65 years" for "65 years or older", and refuse a maximum rewritten as a minimum.
+const LEADING_LIMIT_RE = new RegExp(
+  `(?<!\\p{N}\\s*)${BOUND_L}(?:(max|máx|máximo|maximum|màx|màxim|within|dentro\\s+de|en\\s+un\\s+plazo\\s+de|dins\\s+de|en\\s+un\\s+termini\\s+de)|(min|mín|mínimo|minimum|mínim))\\.?:?\\s+$`,
+  "iu",
+);
 
 // Words that bound a number as a sign does, though the note never puts them right before it: an article in between
 // ("hasta el 80 %", "superior al 5 %"), a verb ("pasa de 1.500 €"), a start ("a partir de los 65 años"), or the limit
@@ -695,6 +706,8 @@ const TRAILING_LIMIT_RE = new RegExp(
 function wordLimit(text, start, end, unit) {
   const before = text.slice(Math.max(0, start - 64), start);
   if (unit === "h" && CLOCK_ARTICLE_RE.test(before)) return null;
+  const leading = before.match(LEADING_LIMIT_RE);
+  if (leading) return leading[1] ? "≤" : "≥";
   const phrase = before.match(ARTICLE_LIMIT_RE);
   if (phrase) return VERBAL_DIR_MAP.get(phrase[1].toLowerCase().replace(/\s+/g, " ")) ?? null;
   if (STARTING_AT_RE.test(before)) return "≥";
@@ -788,7 +801,6 @@ function verbalDirection(text, start, unit, high) {
 
 // The second way a number's limit may be read, undefined when there is none.
 function otherReading(text, { start, end, unit, direction, high, numberStart }) {
-  if (high !== undefined) return undefined;
   if (direction === null) return wordLimit(text, start, end, unit) ?? undefined;
   return direction === ">" && DURATION_UNITS.has(unit) && ROUTE_LEAD_RE.test(text.slice(Math.max(0, numberStart - 48), numberStart)) ? null : undefined;
 }
@@ -1653,7 +1665,10 @@ function compareUncertainty(lineTokens, evTokens, action) {
 }
 
 const limitReadings = token => ("also" in token ? [token.direction, token.also] : [token.direction]);
-const sameLimit = (a, b) => limitReadings(a).some(reading => limitReadings(b).includes(reading));
+/** Whether two numbers point the same way: a symbol, a comparator phrase, or a limit word that means the same. Two limit words must agree, so a maximum never stands for a minimum. */
+const sameLimit = (a, b) => (a.direction === null && b.direction === null && a.also && b.also
+  ? a.also === b.also
+  : limitReadings(a).some(reading => limitReadings(b).includes(reading)));
 const EURO_THOUSANDS_DOT_RE = /^[-−]?[1-9]\d{0,2}\.\d{3}$/;
 function rawDotThousands(token) {
   const digits = String(token.raw ?? "").replace(/^[>=<≥≤↑↓€$£\s]+|[€$£%\s\p{L}\/²³µμ.-]+$/gu, "");
@@ -1670,7 +1685,7 @@ function sameNumericValue(a, b) {
 function numberMatches(lineNum, evNums, peerLineNums = []) {
   if (lineNum.high !== undefined) {
     const exactRange = evNums.some(
-      e => e.high !== undefined && e.value === lineNum.value && e.high === lineNum.high && e.unit === lineNum.unit && e.direction === lineNum.direction,
+      e => e.high !== undefined && e.value === lineNum.value && e.high === lineNum.high && e.unit === lineNum.unit && sameLimit(e, lineNum),
     );
     if (exactRange) return { ok: true };
     // Allow range composed from two evidence numbers sharing the same unit ("20% to 30%", "up to 20% to 30%").

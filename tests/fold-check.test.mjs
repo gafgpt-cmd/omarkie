@@ -234,6 +234,13 @@ test("number (EN + ES): verifies values, canonical units, directions, ranges, ES
   assert.equal(badRange.checks.number, "fail");
   assert.equal(badRange.text, "eGFR —?: reducir.");
 
+  // Intent: a dense line may write a limit as max, ≤ or ≥ where the note says it in words; a limit turned round never passes.
+  for (const [line, ...quotes] of [["12 mg/kg (max 900 mg)", "12 mg/kg, up to a maximum of 900 mg"], ["12 mg/kg (max 900 mg)", "12 mg/kg", "maximum 900 mg"], ["≥ 65 years → 5 mg", "aged 65 years or older", "5 mg"],
+    ["≥ 18 años", "18 años o más"], ["≤ 4 h", "within 4 hours"], ["max 72 h", "within 72 hours"], ["≤ 3 meses", "dentro de tres meses"], ["900 mg", "maximum 900 mg"]])
+    assert.equal(checkLine(line, quotes.map((quote, at) => ({ elementId: `u${at}`, quote }))).checks.number, "pass", `${line} ← ${quotes}`);
+  assert.equal(checkLine("min 900 mg", "maximum 900 mg").checks.number, "fail");
+  assert.equal(checkLine("≤ 65 years → 5 mg", "aged 65 years or older take 5 mg").checks.number, "fail");
+
   // Chemical/gene identifiers (RYR1, EtCO2, N2O, COVID-19) are NOT extracted as numeric measurements.
   assert.equal(extractPayload("Mutación RYR1: ↑EtCO2, no N2O ni COVID-19.").number.length, 0);
 });

@@ -165,8 +165,8 @@ test("Estudio show and export render only cached grounded facts and refuse missi
   assert.match(view.markdown, /> AI · claude · fixture/);
   assert.match(view.markdown, /\[\^e\d+\]: Close the upstream gate\./);
   const tokens = parse.parse(view.markdown, {});
-  const flow = tokens.find(token => token.type === "fence" && token.info === "mermaid");
-  assert.equal(flow?.content, 'flowchart TD\n  n1["Read the #34;ready#34; sign."]\n  n2["Close the upstream gate."]\n  n1 --> n2\n');
+  assert.equal(tokens.find(token => token.type === "fence"), undefined, "one unbranched sequence is read as steps, not as diagram code");
+  assert.match(view.markdown, /^1\. Read the "ready" sign\.\[\^e\d+\]\n2\. Close the upstream gate\.\[\^e\d+\]$/m, "each step in order with its own source");
   const html = parse.render(view.markdown);
   assert.match(html, /<p>- 5 marks the lower limit\./, "the signed lead stays literal, not a list item");
   assert.match(html, /<strong>5 min<\/strong>/);

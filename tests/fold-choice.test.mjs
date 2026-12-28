@@ -13,7 +13,7 @@ import { countWords } from "../shared/fold-check.mjs";
 import { CHOICE_WORDS, choiceJob, choiceMessages, choiceRecord, choiceReply, chooseEstudio, leftOutByPart, noteParts, readChoice } from "../shared/fold-choice.mjs";
 import { checkEstudioChunk, estudioElements, evidenceOf, textOf } from "../shared/fold-estudio.mjs";
 import { estudioMarkdown } from "../shared/fold-export.mjs";
-import { ESTUDIO_LIMITS, estudioProblems } from "../shared/fold-format.mjs";
+import { estudioProblems } from "../shared/fold-format.mjs";
 import { extractUnits, isHiddenUnit } from "../shared/fold-units.mjs";
 
 // The 10,000-word chapter: what a model answered for each of its chunks, and the ranking a model gave the checked items.
@@ -51,7 +51,7 @@ for (const [who, choice] of [["the app's own ranking", null], ["a model's record
     assert.deepEqual(mustKeep.conditions.filter(entry => !quoted(estudio, entry.phrase)).map(entry => entry.phrase), [], "rules with exceptions lost");
     assert.doesNotMatch(itemsOf(estudio).map(textOf).join(" "), /\btetany\b/i, "wrong term tetany never appears");
     assert.ok(wordsOf(estudio) <= CHOICE_WORDS * 1.05, `${wordsOf(estudio)} words`);
-    assert.ok(estudio.cards.length >= 5 && estudio.cards.length <= ESTUDIO_LIMITS.cards, `${estudio.cards.length} cards`);
+    assert.ok(estudio.cards.length >= 4 && estudio.cards.length <= 6, `${estudio.cards.length} cards`);
     const left = leftOutByPart(estudio.checks.dropped, units, elements);
     assert.ok(estudio.checks.dropped.length > 100 && left.length <= parts.length, `${left.length} rows for ${estudio.checks.dropped.length} left-out lines`);
     assert.equal(left.reduce((sum, part) => sum + part.count, 0), estudio.checks.dropped.length, "every left-out line is counted in one part");
@@ -146,25 +146,27 @@ test("parts are the note's own sections; a lone title is none, and a note withou
   assert.deepEqual(leftOutByPart([{ block: "cards", evidence: quote(bare[13]) }, { block: "cards", evidence: quote(bare[14]) }], bare, estudioElements(bare)).map(({ heading, line, count }) => [heading, line, count]), [[null, bare[12].line, 2]]);
 });
 
-test("a sheet over its card limit alone asks no model: cards are cut across the parts and a pinned one stays", () => {
+test("a sheet with too many cards alone asks no model: cards are cut across the parts and a pinned one stays", () => {
   const note = extractUnits(["One", "Two", "Three"].map(title => `# ${title}\n\n${Array.from({ length: 6 }, (_, at) => `Fact ${title} ${at}.`).join("\n\n")}`).join("\n\n"));
   const facts = note.filter(unit => unit.kind === "paragraph"), at = estudioElements(note), last = facts.at(-1);
   const cards = facts.map(unit => ({ q: `What is ${unit.text}`, a: unit.text, evidence: quote(unit) }));
   const { estudio, pending: open } = chooseEstudio([{ ...plain, cards: cards.slice(0, 9) }, { ...plain, cards: cards.slice(9) }], { units: note, elements: at, pins: [{ elementId: last.elementId, quote: last.text }] });
   assert.equal(open, null);
-  assert.equal(estudio.cards.length, ESTUDIO_LIMITS.cards);
-  assert.deepEqual(["One", "Two", "Three"].map(title => estudio.cards.filter(card => card.a.includes(title)).length >= 3), [true, true, true]);
+  assert.equal(estudio.cards.length, 6);
+  assert.deepEqual(["One", "Two", "Three"].map(title => estudio.cards.filter(card => card.a.includes(title)).length >= 1), [true, true, true]);
   assert.ok(estudio.cards.some(card => card.a === last.text));
-  assert.deepEqual(leftOutByPart(estudio.checks.dropped, note, at).reduce((sum, part) => sum + part.count, 0), facts.length - ESTUDIO_LIMITS.cards);
+  assert.deepEqual(leftOutByPart(estudio.checks.dropped, note, at).reduce((sum, part) => sum + part.count, 0), facts.length - 6);
 });
 
-test("the export names what a long note left out in one line per part, each with its quotes", () => {
+test("the export names what a long note left out on one line, each part with its count and quotes", () => {
   const { estudio } = chooseEstudio(sheets, { units, elements, choice: recordedChoice });
   const page = estudioMarkdown("Chapter", { estudio, meta: { model: "m" } }, false, { units });
   const section = page.split("\n## ").find(part => part.startsWith("Left out of this sheet")).split("\n").filter(line => line.startsWith("- "));
+  assert.equal(section.length, 1);
+  const named = section[0].slice(2).split(" · ");
   const left = leftOutByPart(estudio.checks.dropped, units, elements);
-  assert.deepEqual(section.map(line => line.replace(/\[\^e\d+\]$/, "")), left.map(part => `- ${part.heading.replace(".", "\\.")} (${part.count})`));
-  const id = section[0].match(/\[\^(e\d+)\]$/)[1], note = page.split("\n").find(line => line.startsWith(`[^${id}]:`));
+  assert.deepEqual(named.map(line => line.replace(/\[\^e\d+\]$/, "")), left.map(part => `${part.heading.replace(".", "\\.")} (${part.count})`));
+  const id = named[0].match(/\[\^(e\d+)\]$/)[1], note = page.split("\n").find(line => line.startsWith(`[^${id}]:`));
   assert.ok(left[0].evidence.length > 1 && note.includes(" … "), "one footnote holds the part's quotes");
   assert.doesNotMatch(page, /Not shown by checks/);
   const deck = estudioMarkdown("Chapter", { estudio, meta: { model: "m" } }, false, { units, slides: true }).split("\n");

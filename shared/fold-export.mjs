@@ -5,7 +5,8 @@ import { clockLabel } from "./voice.mjs";
 
 const inline = value => value.trim().replace(/\s+/gu, " ").replace(/&/g, "&amp;").replace(/[\\`*_[\]<>!#|~]/g, "\\$&")
   .replace(/^(?:[+-]|\d{1,9}[.)](?= |$))/, marker => `${marker.slice(0, -1)}\\${marker.at(-1)}`);
-const mermaidLabel = value => value.trim().replace(/\s+/gu, " ").replace(/["#&%|`<>\\]/g, char => `#${char.charCodeAt(0)};`);
+// Only what Mermaid would read as syntax is escaped, so "K+ > 6.5 & 10 %" stays legible in the note's own source view.
+const mermaidLabel = value => value.trim().replace(/\s+/gu, " ").replace(/["#|`\\]|<(?=[\p{L}/!?])|%(?=%)|&(?=#?\w+;)/gu, char => `#${char.charCodeAt(0)};`);
 const blockNames = {
   presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment",
   monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis",
@@ -29,6 +30,21 @@ export function topicMarkdown(title, ladder) {
     }
   }
   return `${blocks.filter(Boolean).join("\n\n")}\n`;
+}
+
+/** The nodes of a flow that is one unbranched path, each with the label of the edge into it; null when it branches or breaks. */
+function flowPath({ nodes, edges }) {
+  if (edges.length !== nodes.length - 1) return null;
+  const into = new Map(edges.map(edge => [edge.to, edge])), from = new Map(edges.map(edge => [edge.from, edge]));
+  const first = nodes.filter(node => !into.has(node.id));
+  if (into.size !== edges.length || from.size !== edges.length || first.length !== 1) return null;
+  const byId = new Map(nodes.map(node => [node.id, node])), path = [];
+  for (let node = first[0], label = ""; node;) {
+    path.push({ node, label });
+    const next = from.get(node.id);
+    node = byId.get(next?.to); label = next?.label ?? "";
+  }
+  return path.length === nodes.length ? path : null;
 }
 
 export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides = false, canvasLabel, t, units = [] } = {}) {
@@ -86,6 +102,8 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
       const steps = flow.edges.map(edge => `- ${step(edge.from)} → ${edge.label ? `**${inline(edge.label)}** → ` : ""}${step(edge.to)}`);
       for (const id of [...unseen.keys()]) steps.push(`- ${step(id)}`);
       blocks.push(steps.join("\n"));
+    } else if (flowPath(flow)) {
+      blocks.push(flowPath(flow).map(({ node, label }, index) => `${index + 1}. ${label ? `**${inline(label)}** → ` : ""}${fact(inline(node.text), node)}`).join("\n"));
     } else {
       const ids = new Map(flow.nodes.map((node, index) => [node.id, `n${index + 1}`]));
       const code = ["```mermaid", "flowchart TD"];
@@ -112,9 +130,11 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
   for (const item of sheet.mnemonics) list(`${label("Mnemonic")} · ${inline(item.label)}: ${inline(item.word)}`, item.items, part => fact(`**${inline(part.letter)}** → ${inline(part.text)}`, part));
   list(label("Buzzwords"), sheet.buzzwords, item => fact(`**${inline(item.term)}** → ${inline(item.concept)}`, item));
   list(label("Source gaps"), sheet.gaps, item => fact(inline(item.text), item));
-  // One note per part, its quotes together: a long note leaves out hundreds.
-  list(label("Left out of this sheet"), leftOutByPart(sheet.checks.dropped, units, estudioElements(units)), ({ heading, line, count, evidence }) =>
+  // One source per part, its quotes together: a long note leaves out hundreds. On a page the parts share one line, so
+  // what the sheet does not show takes no more room than one thing it does; a slide breaks between bullets only.
+  const left = leftOutByPart(sheet.checks.dropped, units, estudioElements(units)).map(({ heading, line, count, evidence }) =>
     `${inline(heading ?? label("From line {{line}}").replace("{{line}}", () => line))} (${count})${cite(`left:${line}`, evidence.map(entry => entry.quote))}`);
+  list(label("Left out of this sheet"), slides || !left.length ? left : [left.join(" · ")], line => line);
   list(label("Study cards"), sheet.cards, item => fact(`**${inline(item.q)}** → ${inline(item.a)}`, item));
   if (notes.size) {
     if (slides) blocks.push(`## ${label("Evidence")}`);

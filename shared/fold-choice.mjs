@@ -10,8 +10,10 @@ import { sha256 } from "./fold-units.mjs";
 
 /** Words a long note's sheet may hold: about three printed pages, whatever the note's length. */
 export const CHOICE_WORDS = 1800;
-// A sheet without cards leaves nothing to review: these stay before other items fill the room.
-const CARDS_KEPT = 5;
+// A sheet without cards leaves nothing to review: these stay before other items fill the room. Cards ask about facts
+// the sheet already shows, so past CARDS_MOST they only take room from facts it leaves out.
+const CARDS_KEPT = 4;
+const CARDS_MOST = 6;
 // Below this share of the word budget a model's pick is topped up from the app's own ranking.
 const UNDERFILLED = 0.85;
 const CHOICE_FORMAT = "omarkie/fold-choice";
@@ -117,7 +119,7 @@ export function chooseEstudio(sheets, { units, elements, choice = null, pins = [
   };
   // Cards over their limit alone are no reason to ask a model: they are cut evenly across the parts.
   const all = new Set([...items.filter(item => item.block !== "cards"),
-    ...own.filter(item => item.block === "cards").sort((a, b) => pinned(b) - pinned(a)).slice(0, ESTUDIO_LIMITS.cards)]);
+    ...own.filter(item => item.block === "cards").sort((a, b) => pinned(b) - pinned(a)).slice(0, CARDS_MOST)]);
   if (fixed + [...all].reduce((sum, item) => sum + item.words, 0) <= budget) return { estudio: sheet(all), pending: null };
 
   const rank = new Map((choice?.keep ?? []).map((key, index) => [key, index])), seen = new Set([...rank.keys(), ...(choice?.out ?? [])]);
@@ -146,7 +148,7 @@ export function chooseEstudio(sheets, { units, elements, choice = null, pins = [
   order.filter(item => item.block === "cards" && !judgedOut(item)).slice(0, CARDS_KEPT).forEach(keep);
   for (const item of order) {
     // Ranked and not picked means a model judged it out: its room stays empty unless the picks leave most of the sheet bare.
-    if (judgedOut(item) || words + item.words > budget || (item.block === "cards" && cards >= ESTUDIO_LIMITS.cards) || !fitsTables(item)) continue;
+    if (judgedOut(item) || words + item.words > budget || (item.block === "cards" && cards >= CARDS_MOST) || !fitsTables(item)) continue;
     keep(item);
   }
   // A model that picked too little would leave a long note on a half-empty sheet: its left-out items fill it, best-ranked first.
@@ -169,9 +171,9 @@ export const choiceInstruction = [
   "room is how many words the picked items may add up to; each item says its own words. Add up the words of your picks and keep picking until they pass room: the app takes them in your order until the room is used up, so what stands last may be cut.",
   "parts are the chapter's parts. Give each part one item among your first picks, the one that says most of what its reader must not get wrong. Then share the rest by weight: a part full of decisions gets more than a descriptive one.",
   "Then pick, from every part: numbers that decide (thresholds, trigger cut-offs, doses, targets, and the normal range a disease is defined against); rules with their exception or trigger condition (unless, except, only when, when below or above a threshold); traps, and findings that mislead; opposite effects of look-alikes (states, drugs, sensors, sites of action, test patterns); steps to act on; and the one mechanism that explains several of these. Leave out definitions and detail that changes nothing.",
-  "Weigh each item by its words. A number or a line costs 10 to 25 words, a table 50 to 250: pick a table only when most of its rows tell look-alikes apart, never more than half the room in tables, and when a few lines hold the same decisions, pick the lines.",
+  "Weigh each item by its words. A number or a line costs 10 to 25 words, a table 50 to 250: a table whose rows each settle a decision beats the same facts spread over lines, so pick it early and leave those lines out; leave out a table most of whose rows change nothing. Never more than two thirds of the room in tables.",
   "Say each fact once. always lists what the sheet shows anyway: leave out an item that only repeats it or another pick.",
-  `cards are question and answer pairs: pick ${CARDS_KEPT} to ${ESTUDIO_LIMITS.cards}, from different parts, on what is easiest to get wrong. The app keeps the first ${CARDS_KEPT} whatever else is cut.`,
+  `cards are question and answer pairs: pick ${CARDS_KEPT} to ${CARDS_MOST}, from different parts, on what is easiest to get wrong. The app keeps the first ${CARDS_KEPT} whatever else is cut.`,
   "stars are the writer's own mark (2 must know, 1 high yield, 0 support). Most items have two, so weigh the content.",
   "retry, when present, says what was wrong with your last reply.",
 ].join("\n");

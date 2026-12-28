@@ -55,7 +55,7 @@ test("Estudio export headings use the UI language with the pane's own strings", 
     `## ${t("Left out of this sheet")}`,
     `## ${t("Study cards")}`,
   ]);
-  for (const line of ["> IA · Payload · fixture · Algunas secciones han cambiado", "## Caso típico", "## Flujo · Crisis", "Evidencia del flujo: [^e5][^e6]",
+  for (const line of ["> IA · Payload · fixture · Algunas secciones han cambiado", "## Caso típico", "## Flujo · Crisis", "1. Sospecha[^e5]", "2. **confirmada** → Dantroleno[^e6]",
     "## ⚠ Nunca", "## Causas", "## Usos", "## Complicaciones", "## Mecanismo", "## Errores frecuentes", "## HM vs SNM (comparación)", "| Nombre | HM | SNM |", "## Números", "| Números | Valor | Consecuencia |",
     "## Fuera de esta ficha", "- Desde la línea 1 (1)[^e21]", "## Tarjetas"]) assert.ok(markdown.split("\n").includes(line), line);
   const slides = estudioMarkdown(title, fold, false, { slides: true, t });
@@ -64,7 +64,7 @@ test("Estudio export headings use the UI language with the pane's own strings", 
 });
 
 test("English UI and the CLI (no translator) export the same Numbers heading and bytes", () => {
-  const golden = { markdown: "be5e0531abc1028bc0e972f65a784a3e2585b7c275dc754d0d87114a0e602971",
+  const golden = { markdown: "d1e0cef7dd032b099fdb9cab2a13d9260d5153babf9eb3c742ced370d5d5f89e",
     slides: "3d5d8638a27f7f69e7448d4b5e7f45702db8478f5333acb4053e8d9579de1d81", deck: "ee1ba0be9b7bac850371e6daca9b72f94b093d3229d07c2159dcc8d33f025d60" };
   for (const t of [undefined, createTranslator("en")]) {
     const markdown = estudioMarkdown(title, fold, true, { t }), slides = estudioMarkdown(title, fold, false, { slides: true, t });
@@ -94,6 +94,26 @@ test("Estudio export writes each flow step once, a step no arrow reaches include
   const page = section(estudioMarkdown(title, sheet, false));
   for (const { text } of flow.nodes) assert.equal(page.filter(line => line.includes(text)).length, 1, text);
   assert.equal(page.at(-1), "Flow evidence: [^e5][^e6][^e7][^e8]");
+  assert.equal(section(estudioMarkdown(title, sheet, false, { t: createTranslator("es") }).replace("## Flujo", "## Flow")).at(-1), "Evidencia del flujo: [^e5][^e6][^e7][^e8]");
+});
+
+// Intent: the exported note is read as text too; a straight sequence hidden in diagram code cost a study sheet its steps.
+test("Estudio export writes an unbranched flow as numbered steps and keeps a diagram for a flow that branches, joins or breaks", () => {
+  const node = id => ({ id, text: `Step ${id}`, evidence: ev(`step ${id}`) });
+  const page = (ids, edges) => {
+    const flujo = [{ title: "Lock", nodes: ids.map(node), edges: edges.map(([from, to, label]) => ({ from, to, ...(label ? { label } : {}) })) }];
+    return estudioMarkdown(title, { ...fold, estudio: { ...fold.estudio, flujo } }, false).split("\n## Flow · Lock\n")[1].split("\n## ")[0].trim();
+  };
+  assert.equal(page(["b", "c", "a"], [["b", "c", "ready"], ["a", "b"]]), "1. Step a[^e5]\n2. Step b[^e6]\n3. **ready** → Step c[^e7]", "the arrows give the order, not the list");
+  for (const [ids, edges] of [[["a", "b", "c"], [["a", "b"], ["a", "c"]]], [["a", "b", "c"], [["a", "c"], ["b", "c"]]], [["a", "b", "c"], [["a", "b"]]], [["a", "b", "c"], [["a", "b"], ["b", "a"]]]])
+    assert.match(page(ids, edges), /^```mermaid\nflowchart TD\n/, JSON.stringify(edges));
+});
+
+test("a diagram's labels keep the note's own signs readable and escape only what Mermaid reads as syntax", () => {
+  const texts = ['K+ > 6.5 & QRS < 0.12 s, 10 %', 'say "ready"', "<b>x</b> #1 | `y` &lt; %% c"];
+  const flujo = [{ title: "Signs", nodes: texts.map((text, at) => ({ id: `s${at}`, text, evidence: ev(text) })), edges: [{ from: "s0", to: "s1" }, { from: "s0", to: "s2" }] }];
+  const code = estudioMarkdown(title, { ...fold, estudio: { ...fold.estudio, flujo } }, false).split("```mermaid\n")[1].split("\n```")[0].split("\n");
+  assert.deepEqual(code.slice(1, 4), ['  n1["K+ > 6.5 & QRS < 0.12 s, 10 %"]', '  n2["say #34;ready#34;"]', '  n3["#60;b>x#60;/b> #35;1 #124; #96;y#96; #38;lt; #37;% c"]']);
 });
 
 test("the app's Estudio Markdown and Marp exports follow the translator it passes; omitted keeps English", async t => {
@@ -124,7 +144,7 @@ test("the app's Estudio Markdown and Marp exports follow the translator it passe
   const es = createTranslator("es");
   const save = async (mode, file, translator) => readFile((await exportGlassNote({ root, note, mode, stop: "estudio", out: path.join(out, file), appData, t: translator })).out, "utf8");
   const sheet = await save("fold", "es.md", es);
-  for (const line of ["# lock · Estudio", "> IA · claude · fixture", "## Flujo · Lock sequence", "Evidencia del flujo: [^e1][^e2]", "## Números", "| Números | Valor | Consecuencia |"]) {
+  for (const line of ["# lock · Estudio", "> IA · claude · fixture", "## Flujo · Lock sequence", `1. ${first}[^e1]`, `2. ${second}[^e2]`, "## Números", "| Números | Valor | Consecuencia |"]) {
     assert.ok(sheet.split("\n").includes(line), line);
   }
   const deck = await save("slides", "es.marp.md", es);
@@ -132,7 +152,7 @@ test("the app's Estudio Markdown and Marp exports follow the translator it passe
   for (const line of ["> IA · claude · fixture", "## Flujo · Lock sequence", "## Evidencia"]) assert.ok(deck.split("\n").includes(line), line);
 
   const cli = await save("fold", "cli.md");
-  for (const line of ["> AI · claude · fixture", "## Flow · Lock sequence", "Flow evidence: [^e1][^e2]", "| Numbers | Value | Consequence |"]) assert.ok(cli.split("\n").includes(line), line);
+  for (const line of ["> AI · claude · fixture", "## Flow · Lock sequence", `1. ${first}[^e1]`, `2. ${second}[^e2]`, "| Numbers | Value | Consequence |"]) assert.ok(cli.split("\n").includes(line), line);
   const cliDeck = await save("slides", "cli.marp.md");
   assert.match(cliDeck, /\nfooter: 'AI · Estudio'\n/);
   assert.ok(cliDeck.split("\n").includes("## Evidence"));
