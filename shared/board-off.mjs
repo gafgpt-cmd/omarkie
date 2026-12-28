@@ -1,7 +1,7 @@
 // Note parts and marks the reader took off a note's board. The list lives in the board file, so filling the board
 // again skips them, and each entry keeps its card and connections, so Bring back returns the card itself.
 import { cardLink, sentWords } from "./board-links.mjs";
-import { closedNote, closeNote, isOpenNote, release, withNotesOpen } from "./board-notes.mjs";
+import { closedNote, closeNote, isOpenNote, noteOf, release, withNotesOpen } from "./board-notes.mjs";
 import { addEdge, addNode, canvasEdges, canvasIds, canvasNodes, inspectCanvas, newCanvasId, removeItems } from "./json-canvas.mjs";
 import { clipKey } from "./papercut.mjs";
 
@@ -53,7 +53,8 @@ export function takeOff(board, nodeIds = [], edgeIds = []) {
   return entries.length ? withTakenOff(next, [...takenOff(canvas), ...entries]) : next;
 }
 
-/** Returns the taken-off cards, or the `wanted` ones, to their places, with the connections whose two cards are on the board or in a closed note. */
+/** Returns the taken-off cards, or the `wanted` ones, to their places, with the connections whose two cards are on the board or in a closed note.
+    A note that already stands on the board keeps its one card, which takes the connections. */
 export function bringBack(board, wanted = () => true) {
   const entries = takenOff(board).filter(wanted), rest = takenOff(board).filter(entry => !wanted(entry));
   if (!entries.length) return board;
@@ -62,6 +63,8 @@ export function bringBack(board, wanted = () => true) {
     let next = withTakenOff(canvas, rest);
     const ids = canvasIds(canvas), held = new Set(canvasNodes(canvas).flatMap(partKeys));
     for (const { node } of entries) {
+      const standing = closedNote(node) && canvasNodes(next).find(item => noteOf(item) === node.file);
+      if (standing) { renamed.set(node.id, standing.id); continue; }
       if (partKeys(node).every(key => held.has(key))) continue;
       const id = ids.has(node.id) ? newCanvasId(ids) : node.id;
       ids.add(id);

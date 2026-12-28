@@ -55,7 +55,7 @@ function place(canvas, changes) {
   return changed ? { ...canvas, nodes } : canvas;
 }
 
-/** Sizes a card the reader dragged by its edge. An open note keeps the length its parts need. */
+/** Sizes a card the reader dragged by its edge. */
 export function resizeCard(canvas, id, box) {
   const size = value => Math.max(canvasLimits.minSize, value), wanted = { ...box, width: size(box.width), height: size(box.height) };
   return isOpenNote(canvasNodes(canvas).find(node => node.id === id)) ? place(canvas, { [id]: wanted }) : setGeometry(canvas, { [id]: wanted });

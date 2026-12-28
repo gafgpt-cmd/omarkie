@@ -128,6 +128,32 @@ test("a plain card of a note that is already on the board does not open a second
   assert.equal(noteElsewhere(both, card(board, heart.file).id), undefined);
 });
 
+// Bug: with a note taken off, its plain card opened a fresh copy, and Bring back then put the first one beside it.
+test("a note taken off stands on the board once, whether its plain card is opened or Bring back is pressed first", () => {
+  let board = three();
+  const dose = part(board, "Stop ibuprofen."), weigh = part(board, "Weigh the patient every day.");
+  board = linkParts(board, { from: weigh, to: dose });
+  const off = takeOff(board, [card(board, drugs.file).id]);
+  const withPlain = { ...off, nodes: [...canvasNodes(off), { id: "plain", type: "file", file: drugs.file, x: 0, y: 900, width: 320, height: 240 }] };
+  const standing = next => canvasNodes(next).filter(node => noteOf(node) === drugs.file).map(node => node.id);
+
+  const opened = openNote(readyToOpen(withPlain, "plain", drugs.text), "plain");
+  assert.deepEqual([standing(opened), wordsIn(opened, drugs.file), chainOrder(opened), takenOff(opened).length], [["plain"], ["Stop ibuprofen."], [weigh, dose], 0]);
+  assert.deepEqual([card(opened, drugs.file).x, card(opened, drugs.file).y], [0, 900]);
+  assert.equal(bringBack(opened), opened);
+
+  const back = bringBack(withPlain);
+  assert.deepEqual([standing(back), chainOrder(back)], [[card(board, drugs.file).id], [weigh, dose]]);
+  assert.equal(readyToOpen(back, "plain", drugs.text), back);
+
+  // A board saved while the bug was there holds both: the open or closed note keeps its one card and takes the link.
+  const fresh = addNotes({ ...off, "x-omarkie-taken-off": [] }, [drugs]), id = card(fresh, drugs.file).id;
+  for (const both of [fresh, openNote(fresh, id)]) {
+    const next = bringBack({ ...both, "x-omarkie-taken-off": takenOff(off) });
+    assert.deepEqual([standing(next), wordsIn(next, drugs.file), takenOff(next).length, canvasEdges(next).length], [[id], ["Stop ibuprofen."], 0, 1]);
+  }
+});
+
 // Bug: a note that grew past the board's limit threw while the board was drawn, and the window stopped.
 test("a note that grows past what the board can hold keeps the parts it has", () => {
   const board = three(), loose = Array.from({ length: 3980 }, (_, index) => ({ id: `q${index}`, type: "text", text: "Question", x: (index % 60) * 300, y: 900 + Math.floor(index / 60) * 140, width: 240, height: 100 }));

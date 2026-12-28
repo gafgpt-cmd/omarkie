@@ -41,13 +41,15 @@ export const noteElsewhere = (canvas: JsonCanvas, id: string): CanvasNode | unde
   const card = canvasNodes(canvas).find(node => node.id === id);
   return card?.type === "file" && noteOf(card) === undefined ? canvasNodes(canvas).find(node => node !== card && noteOf(node) === card.file) : undefined;
 };
-/** Makes the plain card of a note one that opens into its parts, where it stands. A note opens in one place only: with
-    two, its next edit would reach one of them and leave the other behind. */
+/** Makes the plain card of a note one that opens into its parts, where it stands. A note taken off the board comes back
+    in it, with the parts and links it had. A note opens in one place only: with two, its next edit would reach one of
+    them and leave the other behind. */
 export function readyToOpen(canvas: JsonCanvas, id: string, text: string): JsonCanvas {
   const nodes = canvasNodes(canvas), card = nodes.find(node => node.id === id);
   if (card?.type !== "file" || card.subpath !== undefined || noteOf(card) !== undefined || typeof card.file !== "string" || noteElsewhere(canvas, id)) return canvas;
-  const { x, y, width, height } = card, whole = cardFor({ file: card.file, text });
-  return { ...canvas, nodes: nodes.map(node => node === card ? { ...whole, ...card, x, y, width, height } : node) };
+  const { file } = card, old = takenOff(canvas).find(entry => closedNote(entry.node) && entry.node.file === file);
+  const ready = { ...canvas, nodes: nodes.map(node => node === card ? { ...(old?.node ?? cardFor({ file, text })), ...card } : node) };
+  return old ? bringBack(ready, entry => entry === old) : ready;
 }
 
 /** Brings the parts of notes already on the board up to date with their text. A note whose new parts do not fit on the
