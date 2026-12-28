@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { GlassService } from "../electron/glass-service.mjs";
 import { GlassSync } from "../electron/glass-sync.mjs";
+import { DocumentStore } from "../electron/store.mjs";
+import { Workspace } from "../electron/workspace.mjs";
 
 const scratch = [];
 after(async () => { for (const root of scratch) await rm(root, { recursive: true, force: true }); });
 
 async function fixture(files, shared = {}) {
-  const root = await mkdtemp(path.join(tmpdir(), "omarkie-sync-"));
+  // GlassSync.moved takes resolved paths, as the app hands them over; the temporary folder can be a symlink.
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-sync-")));
   scratch.push(root);
   const vault = path.join(root, "vault"), data = shared.data ?? path.join(root, "app-data"), cache = shared.cache ?? path.join(root, "cache");
   await mkdir(vault, { recursive: true });
@@ -276,5 +279,22 @@ test("a note renamed by the app keeps its glass at once, and a watcher move tell
     await sync.whenIdle();
     assert.deepEqual(announced, ["globe.md"]);
     assert.deepEqual(await texts("globe.md"), ["map pin"]);
+  } finally { await sync.close(); await service.close(); }
+});
+
+// Intent: a vault opened through a symbolic link keeps its glass at once after a rename, as by its real path.
+test("a note renamed in a vault opened through a link keeps its glass at once", async () => {
+  const environment = await fixture({ "map.md": "# Map\n\nContour lines.\n" });
+  const link = path.join(environment.root, "linked");
+  await symlink(environment.vault, link, process.platform === "win32" ? "junction" : "dir");
+  const store = new DocumentStore(environment.data), workspace = new Workspace(environment.data);
+  const { service, sync } = await open(environment);
+  try {
+    const note = (await store.scan(link)).files.find(file => file.relative === "map.md");
+    await service.request({ action: "add", note: "map.md", kind: "note", text: "map pin" });
+    const change = await workspace.execute({ action: "rename", path: note.path, name: "atlas.md" }, store);
+    await sync.moved(change.fromPath, change.toPath);
+    const { magnets } = await service.request({ action: "list", note: "atlas.md" });
+    assert.deepEqual(magnets.map(magnet => magnet.fields.text), ["map pin"]);
   } finally { await sync.close(); await service.close(); }
 });
