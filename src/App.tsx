@@ -26,6 +26,7 @@ import { blockFragment, findBlock } from "../shared/block-ids.mjs";
 import { resolveVaultRelative, type SourceTab } from "../shared/source-tabs.mjs";
 import { SourceTabs } from "./components/SourceTabs";
 import { parsePdfLink } from "../shared/pdf-link.mjs";
+import { parseMediaLink } from "../shared/media-link.mjs";
 import { blockNotice } from "./editor/blockNotice";
 import { configureEmbeds, embeddedMarkdown, freezeEmbeds, openVaultNote, renderEmbeds, unresolvedEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines, settleImages } from "./editor/print";
@@ -42,6 +43,7 @@ import type { InsertKind } from "./components/InsertDialog";
 import { QuickOpen } from "./components/QuickOpen";
 const HistoryPanel = lazy(() => import("./components/HistoryPanel").then(module => ({ default: module.HistoryPanel })));
 const PdfPanel = lazy(() => import("./components/PdfPanel"));
+const MediaPanel = lazy(() => import("./components/MediaPanel"));
 import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
 import { useSidebarGrip } from "./components/right-panel";
 import { Dialog, trapTab } from "./components/Dialog";
@@ -227,6 +229,7 @@ export default function App() {
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
   const [pdfView, setPdfView] = useState<{ docId: string; url: string; name: string; page: number; seq: number } | null>(null);
+  const [mediaView, setMediaView] = useState<{ docId: string; url: string; name: string; kind: "video" | "audio"; startSeconds: number; seq: number } | null>(null);
   // The line `^id` names in this text; with none or several, says so and gives 0.
   function blockLine(content: string, fragment: string, note: string) {
     const block = findBlock(content, fragment);
@@ -249,11 +252,25 @@ export default function App() {
     }
     const pdf = parsePdfLink(url);
     if (pdf && host.readPdf) {
+      setMediaView(null);
       setPdfView(prev => ({
         docId: record.id,
         url: pdf.path,
         name: pdf.path.split("/").pop() ?? pdf.path,
         page: pdf.page,
+        seq: (prev?.seq ?? 0) + 1,
+      }));
+      return;
+    }
+    const media = parseMediaLink(url);
+    if (media && host.native) {
+      setPdfView(null);
+      setMediaView(prev => ({
+        docId: record.id,
+        url: media.path,
+        name: media.path.split("/").pop() ?? media.path,
+        kind: media.kind,
+        startSeconds: media.startSeconds,
         seq: (prev?.seq ?? 0) + 1,
       }));
       return;
@@ -1067,13 +1084,13 @@ export default function App() {
     if (pageOnly) { leavePageOnly(); if (historyOpen) return; }
     if (historyOpen) { setHistoryOpen(false); editor()?.focus(); return; }
     if (sideTile === "board" && !await showCanvas(null)) return;
-    setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null); setPdfView(null);
+    setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null); setPdfView(null); setMediaView(null);
     setHistoryOpen(true);
   }
   async function openCockpit() {
     if (!session.folder) return;
     if (sideTile === "board" && !await showCanvas(null)) return;
-    setSideTile(null); setPayload(null); setTutor(null); setPdfView(null);
+    setSideTile(null); setPayload(null); setTutor(null); setPdfView(null); setMediaView(null);
     setCockpitVault(session.folder);
   }
   // Closing the plan hands focus to its opener in the commit that removes it. A frame-delayed hand-off could land
@@ -2079,7 +2096,12 @@ export default function App() {
           </>
         )}
       </main>
-      {pdfView ? <Suspense fallback={null}><PdfPanel
+      {mediaView ? <Suspense fallback={null}><MediaPanel
+        key={`${mediaView.docId}:${mediaView.url}`}
+        docId={mediaView.docId} url={mediaView.url} name={mediaView.name} kind={mediaView.kind}
+        startSeconds={mediaView.startSeconds} requestSeq={mediaView.seq}
+        close={() => { setMediaView(null); editor()?.focus(); }} /></Suspense>
+        : pdfView ? <Suspense fallback={null}><PdfPanel
         key={`${pdfView.docId}:${pdfView.url}`}
         docId={pdfView.docId} url={pdfView.url} name={pdfView.name} initialPage={pdfView.page} requestSeq={pdfView.seq}
         close={() => { setPdfView(null); editor()?.focus(); }} /></Suspense>

@@ -1582,6 +1582,18 @@ app
           return new Response(Readable.toWeb(createReadStream(file, span)), { status: 206, headers: { "Content-Type": type, "Accept-Ranges": "bytes",
             "Content-Range": `bytes ${span.start}-${span.end}/${size}`, "Content-Length": String(span.end - span.start + 1) } });
         }
+        if (url.hostname === "vault-media") {
+          const [id, ...rest] = url.pathname.slice(1).split("/");
+          const record = store.require(decodeURIComponent(id));
+          const { resolveDocumentMedia } = await import("./vault-media.mjs");
+          const target = await resolveDocumentMedia(record.path, store.folder, decodeURIComponent(rest.join("/")));
+          if (!target) return new Response("Media unavailable", { status: 404 });
+          const span = byteRange(request.headers.get("Range"), target.size);
+          if (span === null) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${target.size}` } });
+          if (!span) return new Response(Readable.toWeb(createReadStream(target.resolved)), { headers: { "Content-Type": target.mime, "Accept-Ranges": "bytes", "Content-Length": String(target.size) } });
+          return new Response(Readable.toWeb(createReadStream(target.resolved, span)), { status: 206, headers: { "Content-Type": target.mime, "Accept-Ranges": "bytes",
+            "Content-Range": `bytes ${span.start}-${span.end}/${target.size}`, "Content-Length": String(span.end - span.start + 1) } });
+        }
         const [id, ...rest] = url.pathname.slice(1).split("/");
         const file = await store.asset(
           decodeURIComponent(id),
