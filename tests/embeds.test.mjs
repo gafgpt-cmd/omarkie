@@ -63,7 +63,7 @@ test("embedded sections resolve headings, keep the target folder for links, and 
   assert.equal((await embeds.section(from, "Topic#Señales nerviosas")).markdown, "## Señales nerviosas\nTexto ñ.");
   assert.match((await embeds.section(from, "Topic#Anatomy#Overview")).markdown, /!\[chart\]\(\.\.\/b\/img\/chart\.png\)/);
   assert.equal((await embeds.section(from, "Topic#Missing")).state, "missing-heading");
-  assert.equal((await embeds.section(from, "Topic#^block-1")).state, "unsupported-block");
+  assert.equal((await embeds.section(from, "Topic#^block-1")).state, "missing-block");
   assert.deepEqual(await embeds.section(from, "Same"), { state: "ambiguous", candidates: ["c/Same.md", "d/Same.md"] });
   assert.equal((await embeds.section(from, "c/Same")).markdown, "x");
   assert.equal((await embeds.section(from, "Nowhere")).state, "missing");

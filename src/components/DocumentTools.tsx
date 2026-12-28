@@ -96,7 +96,7 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
     if (await exportProject(format, folder, documents, await options())) setMessage(t("{{format}} 已导出。", { format: format.toUpperCase() }));
   }
   const labels: Record<ToolTab, string> = { properties: t("属性"), references: t("链接与标签"), backlinks: t("反向链接"), graph: t("知识库图谱"), okf: t("OKF"), writing: t("写作与导出"), checks: t("知识库维护") };
-  const states: Record<string, string> = { resolved: t("已解析"), external: t("外部链接"), invalid: t("链接无效"), escape: t("链接指向知识库之外"), ambiguous: t("有多个同名目标"), missing: t("未找到目标"), "missing-heading": t("未找到标题") };
+  const states: Record<string, string> = { resolved: t("已解析"), external: t("外部链接"), invalid: t("链接无效"), escape: t("链接指向知识库之外"), ambiguous: t("有多个同名目标"), missing: t("未找到目标"), "missing-heading": t("未找到标题"), "missing-block": t("Paragraph not found"), "ambiguous-block": t("Several paragraphs share this id") };
   const issues: Record<string, string> = { "index-frontmatter": t("index.md 的前置元数据只能包含 okf_version"), "log-frontmatter": t("log.md 不应包含前置元数据"), "log-date": t("log.md 的日期标题必须是 YYYY-MM-DD"), "missing-frontmatter": t("缺少前置元数据"), "missing-type": t("缺少 type 属性"), "okf-delimiter": t("前置元数据结束标记应为 ---") };
   return <Dialog title={t("文档工具")} close={close}>
     <nav className="workflow-tabs" aria-label={t("文档工具")}>{(["properties", "references", "backlinks", "graph", "okf", "writing", "checks"] as ToolTab[]).map(value => <button key={value} data-tab={value} aria-pressed={tab === value} disabled={busy} onClick={() => { setTab(value); setPreview([]); setReport([]); }}>{labels[value]}</button>)}</nav>

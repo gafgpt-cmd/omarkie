@@ -1,4 +1,4 @@
-export type EmbedState = "ok" | "missing" | "ambiguous" | "missing-heading" | "ambiguous-heading" | "cycle" | "too-deep" | "too-large" | "unsupported-block";
+export type EmbedState = "ok" | "missing" | "ambiguous" | "missing-heading" | "ambiguous-heading" | "cycle" | "too-deep" | "too-large" | "missing-block" | "ambiguous-block";
 export interface EmbedSection {
   state: EmbedState;
   relative?: string;
@@ -9,6 +9,7 @@ export interface EmbedSection {
   chain?: string[];
   candidates?: string[];
   matches?: number;
+  block?: string;
 }
 export interface EmbedSource {
   files(): { relative: string; modified: string; created: string; draft: boolean }[];

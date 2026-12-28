@@ -4,7 +4,7 @@
 - File → Properties: preview one YAML property, then apply to draft.
 - Ctrl/Cmd-click wiki links and tags in rich mode.
 - Ambiguous targets list every candidate. Missing targets never create files.
-- Heading fragments open their target line.
+- Heading and paragraph fragments (`[[Note#Heading]]`, `[[Note#^id]]`) open their target line.
 - Open a folder before vault search, linked mentions or graph.
 - Graph loads only when opened. First 200 notes; reports use the bounded inventory below.
 
@@ -17,16 +17,19 @@
 | `![[#Heading]]` | section of this note |
 | `![[Note#Parent#Heading]]` | nested heading path |
 | `![[Note#Heading-1]]` | 2nd duplicate heading (`-1`, `-2`: same ids as heading links) |
-| `![[Note#^block-id]]` | not supported yet: visible notice |
+| `![[Note#^id]]` | the one paragraph that ends with ` ^id`, without the id |
 
 - Read-only preview in rich mode and reading layer. Source stays the line you wrote.
 - Click the title, or Ctrl/Cmd+Enter on the line: opens the source note at the heading. Arrow keys stop on embed lines.
-- Headings in fences and frontmatter never match. Exact heading text wins over slug match.
+- Paragraph ids: letters, digits, `-`, `_`; upper and lower case match alike.
+- At the end of a list item, ` ^id` names the item with its sub-items. Alone on a line, `^id` names the block above: a list, table, quote or code block.
+- A missing id, or one used twice in the note, shows a notice. Nothing is picked for you.
+- Headings and paragraph ids in fences and frontmatter never match. Exact heading text wins over slug match.
 - Paths and images inside the section resolve from the embedded note's folder.
 - Unsaved drafts win over disk. Every open note embedding a changed note refreshes, no save needed.
-- Visible states: missing note, several notes (write the folder), missing heading, duplicate heading, self/cycle, too deep (4 levels), too long (512 KiB total).
+- Visible states: missing note, several notes (write the folder), missing heading, duplicate heading, missing paragraph id, duplicate paragraph id, self/cycle, too deep (4 levels), too long (512 KiB total).
 - Vault notes only. No remote loads. Local reads: 64 notes per batch, 8 MiB per note, inside the vault.
-- HTML/PDF export: section text frozen in, title links to the source note.
+- HTML/PDF export: section or paragraph text frozen in, title links to the source note.
 - Saved Markdown keeps `![[...]]`. Vault bundle: embed becomes a link to its note; an unresolved embed stops the export at `note:line`.
 
 ## Bases

@@ -1,8 +1,9 @@
-// Note and heading embeds (`![[Note]]`, `![[Note#Heading]]`, `![[#Heading]]`): resolution, section text and
+// Note, heading and block embeds (`![[Note]]`, `![[Note#Heading]]`, `![[Note#^id]]`, `![[#Heading]]`): resolution, section text and
 // freshness. Pure apart from the `read` callback, so both hosts and the unit tests share it.
 import { frontmatter } from "./frontmatter.mjs";
 import { normalizePath, referenceIndex, referenceParts, references } from "./references.mjs";
 import { sectionRange } from "./glass-cards.mjs";
+import { blockFragment, findBlock } from "./block-ids.mjs";
 
 export const embedLimits = { depth: 4, bytes: 512 * 1024, read: 64 };
 const media = /\.(?:png|jpe?g|gif|webp|avif|svg|mp3|wav|m4a|ogg|mp4|webm)$/i;
@@ -149,9 +150,12 @@ export function createEmbedSource({ read }) {
       const key = `${relative}#${fragment.normalize("NFC").toLowerCase()}`, name = relative.split("/").at(-1)?.replace(/\.(?:md|markdown|mdown)$/i, "") || "";
       if (chain.includes(key)) return { state: "cycle", relative, title: name };
       if (chain.length > embedLimits.depth) return { state: "too-deep", relative, title: name };
-      if (fragment.startsWith("^")) return { state: "unsupported-block", relative, title: name };
       let markdown, line = 1, title = name;
-      if (fragment) {
+      if (blockFragment(fragment)) {
+        const block = findBlock(content, fragment);
+        if (block.matches !== 1) return { state: block.matches ? "ambiguous-block" : "missing-block", relative, title: name, block: fragment.slice(1), matches: block.matches };
+        ({ markdown, line } = block);
+      } else if (fragment) {
         const range = sectionRange(content, fragment.split("#").map(part => part.trim()).filter(Boolean));
         if (!range) return { state: "missing-heading", relative, title: name };
         if (range.matches > 1) return { state: "ambiguous-heading", relative, title: range.heading, matches: range.matches };

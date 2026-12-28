@@ -3,6 +3,7 @@ import { htmlFragment } from "./htmlFragment.ts";
 // Live: the app feeds file stamps and open drafts; frames whose notes changed re-render, the rest stay.
 import { baseEmbed, createEmbedSource, type EmbedSection, type EmbedSource } from "../../shared/embeds.mjs";
 import { localImageSources, rememberImageSizes, renderMarkdown } from "./markdown.ts";
+import { blockNotice } from "./blockNotice.ts";
 import { t } from "../i18n.ts";
 
 type Note = { relative: string; content: string };
@@ -49,7 +50,7 @@ function message(result: EmbedSection) {
     case "cycle": return t("This embed shows itself; stopped here.");
     case "too-deep": return t("Embeds nested too deep; stopped here.");
     case "too-large": return t("Embedded text is too long to show here.");
-    case "unsupported-block": return t("Block embeds (#^id) are not supported yet.");
+    case "missing-block": case "ambiguous-block": return blockNotice(result.block ?? "", result.relative ?? "", result.matches ?? 0);
     default: return "";
   }
 }
