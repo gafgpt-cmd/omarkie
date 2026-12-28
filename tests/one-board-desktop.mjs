@@ -5,6 +5,7 @@ import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
+import { isOpenNote } from "../shared/board-notes.mjs";
 import { takenOff } from "../shared/board-off.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { MISS_STORE, missKey } from "../shared/fold-personal.mjs";
@@ -130,7 +131,8 @@ try {
     // The first board loads its own code and pictures: on a starved computer that alone passed five seconds.
     await expect(shell, `${way} opens the board`).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("[data-board-unfilled]"), `${way} fills it`).toHaveCount(0);
-    const cards = canvasNodes(await board());
+    const nodes = canvasNodes(await board()), cards = nodes.filter(node => !isOpenNote(node));
+    assert.equal(nodes.length - cards.length, 1, `${way}: the parts sit in one open note`);
     for (const part of parts) assert.equal(partCard(cards, part).length, 1, `${way}: one card for "${part}"`);
     for (const text of [marks[0].fields.text, "40 mg"]) assert.equal(cards.filter(card => card.text?.includes(text)).length, 1, `${way}: one card for "${text}"`);
     assert.equal(cards.filter(card => card.color === "3" && card.text === ASSESS).length, 1, `${way}: one card for the highlight`);

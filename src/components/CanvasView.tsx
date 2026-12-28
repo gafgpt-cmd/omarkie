@@ -1581,7 +1581,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
             onSelectionChange={onSelectionChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete} isValidConnection={connection => connection.source !== connection.target}
             connectionMode={ConnectionMode.Loose} snapToGrid snapGrid={[canvasLimits.grid, canvasLimits.grid]} elevateNodesOnSelect={false} elevateEdgesOnSelect
             nodesDraggable={!frozen} nodesConnectable={!frozen} edgesReconnectable={false} deleteKeyCode={frozen || sketch ? null : ["Backspace", "Delete"]}
-            multiSelectionKeyCode={["Shift", "Meta", "Control"]} zoomOnDoubleClick={false} minZoom={0.1} maxZoom={4}
+            multiSelectionKeyCode={["Shift", "Meta", "Control"]} zoomOnDoubleClick={false} minZoom={0.02} maxZoom={4}
             defaultViewport={focusTarget ? undefined : savedViewport} fitView={!!focusTarget}
             fitViewOptions={{ padding: fitPadding, maxZoom: 1, minZoom: readableZoom, ...(focusTarget ? { nodes: [{ id: focusTarget }], duration: 240 } : {}) }}
             onlyRenderVisibleElements={hasStudy}
