@@ -11,8 +11,8 @@ import sharp from "sharp";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
-import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
-import { pdfReading } from "./pdf-reading.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { diagramReading, pdfReading } from "./pdf-reading.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 import { cardFields } from "../shared/glass-cards.mjs";
 import { stickerFields } from "../src/glass/sticker-model.ts";
@@ -127,13 +127,38 @@ try {
   }
   // Read from the rendered pages: margins, page and text each take their colour from a different rule.
   async function readsEasily(theme, route, paper) {
-    const pdf = await savePdf(route, `${theme}-${route}`.replace(/\W+/g, "-"));
+    await paperReadsEasily(`${theme}, ${route}`, await savePdf(route, `${theme}-${route}`.replace(/\W+/g, "-")), paper);
+  }
+  async function paperReadsEasily(route, pdf, paper, faint = []) {
     for (const [index, { edge, words }] of (await pdfReading(pdf)).entries()) {
-      const place = `${theme}, ${route}, page ${index + 1}`;
+      const place = `${route}, page ${index + 1}`;
       assert.deepEqual(edge, [paper], `${place}: one paper colour to the edges`);
       assert.ok(words.some(word => word.back === paper), `${place}: the text sits on that paper`);
-      assert.deepEqual(words.filter(word => word.contrast < 3).map(word => `${word.text} ${word.contrast.toFixed(2)}`), [], `${place}: every word stands out from what is behind it`);
+      assert.deepEqual(words.filter(word => word.contrast < 3 && !faint.includes(word.text)).map(word => `${word.text} ${word.contrast.toFixed(2)}`), [], `${place}: every word stands out from what is behind it`);
     }
+  }
+  // Intent: a file exported for white paper while a dark theme is on draws its diagrams in colours that read well there.
+  // 4.5 and 3 are the WCAG AA contrasts for text and for lines that carry meaning.
+  async function diagramReadsEasily(route, picture) {
+    const { words, arrow } = await diagramReading(picture), found = JSON.stringify({ words, arrow });
+    assert.ok(words.every(contrast => contrast >= 4.5), `${route}: every word in the diagram stands out from what is behind it ${found}`);
+    assert.ok(arrow >= 3, `${route}: the diagram's arrow stands out from the paper ${found}`);
+  }
+  async function saveAs(name, start) {
+    const target = path.join(out, name);
+    await saveNext(target);
+    await start();
+    await expect.poll(async () => (await readFile(target).catch(() => Buffer.alloc(0))).length, { timeout: 30_000 }).toBeGreaterThan(1000);
+    await expect(page.locator("body")).not.toHaveClass(/\bprinting\b/);
+    return target;
+  }
+  const appMenu = id => app.evaluate(({ Menu }, id) => Menu.getApplicationMenu().getMenuItemById(id).click(), id);
+  async function wordDiagram(docx) {
+    const media = `${docx}-media`;
+    await exec("pandoc", [docx, "--to=plain", `--extract-media=${media}`]);
+    const pictures = (await readdir(media, { recursive: true })).filter(name => name.endsWith(".png"));
+    assert.equal(pictures.length, 1, `${path.basename(docx)}: one picture, the diagram`);
+    return path.join(media, pictures[0]);
   }
   async function openNext(folder) {
     await app.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, folder);
@@ -333,6 +358,28 @@ try {
   const onScreen = () => rich.evaluate(note => [getComputedStyle(document.body).backgroundColor, getComputedStyle(note.querySelector("h1")).color, getComputedStyle(note.querySelector(".mermaid-block svg .nodeLabel, .mermaid-block svg text")).fill]);
   const screen = await onScreen();
   await readsEasily("omarchy-dark", "Export PDF…", "#ffffff");
+  await diagramReadsEasily("omarchy-dark, Word", await wordDiagram(await saveAs("omarchy-dark.docx", () => appMenu("docx"))));
+  await diagramReadsEasily("omarchy-dark, picture in the Light theme", await saveAs("omarchy-dark.png", async () => {
+    await appMenu("image-export");
+    const image = page.getByRole("dialog", { name: "Export image" });
+    await image.getByLabel("Theme", { exact: true }).selectOption("light");
+    await image.getByRole("button", { name: "Export", exact: true }).click();
+  }));
+  await menuCommand(page, "Document tools…");
+  const tools = page.getByRole("dialog", { name: "Document tools", exact: true });
+  await tools.getByRole("button", { name: "Writing and export", exact: true }).click();
+  await tools.getByLabel("Letterhead name", { exact: true }).fill("Example Organization");
+  await tools.getByLabel("Letterhead details", { exact: true }).fill("Document service");
+  const toolExport = name => tools.getByRole("button", { name, exact: true }).click();
+  await diagramReadsEasily("omarchy-dark, letterhead Word", await wordDiagram(await saveAs("letterhead.docx", () => toolExport("Export letterhead DOCX"))));
+  await diagramReadsEasily("omarchy-dark, project Word", await wordDiagram(await saveAs("project.docx", () => toolExport("Export project as DOCX"))));
+  const letterhead = await saveAs("letterhead.pdf", () => toolExport("Export letterhead PDF"));
+  // Pandoc gives code comments its own faint colour in every theme.
+  await paperReadsEasily("omarchy-dark, letterhead PDF", letterhead, "#ffffff", ["//", "later"]);
+  await exec("pdfimages", ["-png", letterhead, path.join(out, "letterhead")]);
+  await diagramReadsEasily("omarchy-dark, letterhead PDF", path.join(out, "letterhead-000.png"));
+  await page.keyboard.press("Escape");
+  await expect(tools).toBeHidden();
   assert.deepEqual(await onScreen(), screen, "the note on screen keeps the dark theme's colours");
   await page.evaluate(() => localStorage.setItem("omarkie-theme", "custom:ember.css"));
   await page.reload();
@@ -340,9 +387,10 @@ try {
   await expect(rich.getByRole("heading", { name: "Plain", exact: true })).toHaveCSS("color", "rgb(255, 243, 232)");
   await expect(diagram).toBeVisible();
   await readsEasily("custom", "Export PDF…", "#ffffff");
+  await diagramReadsEasily("custom, Word", await wordDiagram(await saveAs("custom.docx", () => appMenu("docx"))));
 
   assert.deepEqual(errors, [], "no page errors");
-  console.log(JSON.stringify({ passed: ["shared-layer", "cheatsheet-order", "page", "flat", "handout", "pdf", "pdf-dark-theme", "bundle-round-trip", "baselines"], errors }, null, 2));
+  console.log(JSON.stringify({ passed: ["shared-layer", "cheatsheet-order", "page", "flat", "handout", "pdf", "pdf-dark-theme", "diagrams-dark-theme", "bundle-round-trip", "baselines"], errors }, null, 2));
 } finally {
   await closeElectron(app);
 }

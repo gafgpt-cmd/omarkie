@@ -9,6 +9,8 @@ function diagramTheme() {
   // Theme colours may be color-mix(); the computed value is rgb() or color(srgb …), converted to the hex Mermaid parses.
   const probe = document.createElement("span"); document.body.append(probe);
   const hex = (name: string) => {
+    // A variable nobody set leaves the inherited colour, black, which would pass for a theme of black on black.
+    if (!value(name)) return "";
     probe.style.color = `var(${name})`;
     const color = getComputedStyle(probe).color, srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(color), rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
     const channels = srgb ? srgb.slice(1).map(v => Math.round(Number(v) * 255)) : rgb ? rgb.slice(1).map(Number) : null;
@@ -28,7 +30,7 @@ export async function refreshDiagrams() {
     await renderDiagrams(container);
   }
 }
-// `onPaper` is a dark theme's PDF: the page is white there, so its diagrams use Mermaid's print set.
+// `onPaper` is an export under a dark theme whose page is white: its diagrams use Mermaid's print set.
 export async function renderDiagrams(container: HTMLElement, onPaper = false) {
   const targets = [
     ...container.querySelectorAll<HTMLElement>(".mermaid-block"),

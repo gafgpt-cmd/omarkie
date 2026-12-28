@@ -60,7 +60,7 @@ function lightOnDark() {
   note.remove();
   return ink > paper;
 }
-/** The active theme shows light text on a dark page, so its PDFs use the Light theme's colours. */
+/** The active theme shows light text on a dark page, so exports on white paper do not take its colours. */
 export const darkThemeActive = () => Boolean(document.querySelector("style[data-dark-theme]"));
 export function applyTheme(id: string, custom: { id: string; css: string }[] = [], omarchy?: OmarchyPalette | null) {
   const builtin = id === "omarchy" && omarchy ? omarchyTheme(omarchy) : id === "omarchy-toypora" && omarchy ? toyporaOmarchyTheme(omarchy) : id === "toypora-omarchy" ? omarchyFontsTheme(omarchy?.font ?? null) : builtInThemes.find(theme => theme.id === id) || builtInThemes[0];
