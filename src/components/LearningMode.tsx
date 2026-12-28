@@ -160,11 +160,13 @@ function measureStudyBar(bar: HTMLDivElement | null) {
 
 const neverChanges = () => () => {};
 
-export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, onListening, scratch, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, fill, onFilled, tutorRequest, recallTutor, followReference }: {
+export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, onListening, scratch, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, fill, onFilled, tutorRequest, recallTutor, followReference, notKept }: {
   id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   followReference(url: string): void;
+  // Says why a change to this note was refused, for one refused after another note has taken its place.
+  notKept(reason: string): void;
   layersOpen: boolean; studyBar: { open: boolean; set(open: boolean): void }; explodeSoon: boolean; onExplode(open: boolean): void; flattenSoon: boolean; onFlatten(open: boolean, problem?: string): void; onListening(): () => void; scratch: ScratchSave | null;
   askPayload?(source: string): void;
   cleanVisible: boolean; pageOnly: { on: boolean; enter(): void; leave(): void }; cardsKind?: "cards" | "study"; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: (number | string)[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
@@ -255,6 +257,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     writable.current = canWrite;
     return () => { writable.current = false; };
   }, [canWrite]);
+  const onScreen = useRef(false);
+  useLayoutEffect(() => { onScreen.current = true; return () => { onScreen.current = false; }; }, []);
   const [tutorRoute, setTutorRoute] = useState<"local" | "payload">("local");
   const live = useLiveTutor(id, saved && !!tutor, () => invalidate(value => value + 1), receiveTutor);
   const sendTutor = live?.send;
@@ -323,7 +327,11 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         setPicking(undefined);
         dismiss(focus);
         return true;
-      } catch (err) { setError(t((err as Error).message)); return false; }
+      } catch (err) {
+        const reason = (err as Error).message;
+        if (onScreen.current) setError(t(reason)); else notKept(reason);
+        return false;
+      }
       // After a failure too: a change of several items may have kept the first ones.
       finally { invalidate(value => value + 1); if (--pending.current.count === 0) setBusy(false); }
     });
@@ -1096,7 +1104,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     }, focus, undefined, studyStepName(item, off)));
   }
   // The Highlighter's words are read through the selection, as the menu reads them, so both save the same highlight.
-  async function markWords(range: Range, colour: SheetColour) {
+  async function markWords(range: Range, colour: SheetColour, leaving = false) {
     if (!saved) return "Save the note first.";
     if (draft !== undefined) return "Finish the note you are writing first.";
     const current = editor(), native = window.getSelection();
@@ -1111,7 +1119,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     const unseen = sheet && !visibleSheet(sheet.id);
     if (unseen) setSolo(undefined);
     // The drag's own paint stays until the kept highlight is drawn, or the words would blink between the two.
-    if (await mark(colour, words, false, unseen && !sheet.visible ? sheet : undefined)) await new Promise<void>(done => { readBack.current.push(done); });
+    if (await mark(colour, words, false, unseen && !sheet.visible ? sheet : undefined) && !leaving) await new Promise<void>(done => { readBack.current.push(done); });
   }
   // OM-151: one capture = highlight + card + FSRS review item (same object, no copy).
   async function captureOne() {
@@ -1586,7 +1594,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     {root && !pageOnly.on && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && !pageOnly.on && (glass || layersOpen
       ? <><GlassLayer key={`${id}:${glass}`} documentId={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved} view={!glass}
-          live={live} setupAi={tutor && (() => void goTo(agentSetup))} reloadNote={reloadNote} boardRequest={glass ? boardRequest : undefined} remoteMedia={remoteMedia} onWords={markWords} />
+          live={live} setupAi={tutor && (() => void goTo(agentSetup))} reloadNote={reloadNote} boardRequest={glass ? boardRequest : undefined} remoteMedia={remoteMedia} onWords={markWords} notKept={notKept} />
         {glass && <ElementHalo key={`halo:${id}`} root={root} editor={editor} />}</>
       : groups.length > 0 && <LearningOverlays root={root} nodes={context.nodes} groups={groups} />)}
     {root && floats.length > 0 && <FloatImages root={root} images={floats} />}

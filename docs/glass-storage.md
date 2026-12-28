@@ -86,6 +86,7 @@ A glass image is a photo magnet: it anchors to one paragraph like a sticky note 
 - In Learning mode, press `G`, then Pen (`P`), Highlighter (`H`) or Eraser (`E`).
 - Pen: width and colour popover above the active pen, with round colour swatches. Highlighter: chisel nib, translucent, multiplies under the text. Eraser: bite (partial) or whole stroke.
 - Undo/redo: one stack for all Glass changes. Each stroke or eraser bite is one step.
+- A stroke still in hand when its note changes, closes or is renamed, when Draw closes or when the app quits is stored as far as it was drawn, on the note it was drawn on. The same goes for a highlight along the words, a traced picture and ink on a page. If it cannot be stored, a notice names the note and says why.
 - Pencil case: one Tab stop; arrow keys move between tools.
 - A stroke splits per element box (paragraph, list item, table cell, formula, code block) and each part stays glued to its box through edits, reflow and scrolling. Ink drawn beside or below the text anchors to the nearest element.
 - Points are stored as fractions of the box, so ink on the text stretches with it. A part that leaves its box also stores `drawn`, the box's width and height in pixels at that time: outside the box the ink keeps its distance in pixels from the nearest edge, so it stays put when a one-line paragraph wraps. The page scrolls far enough to reach the lowest ink.

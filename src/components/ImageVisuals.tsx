@@ -7,6 +7,7 @@ import {
 } from "../../shared/glass-visual.mjs";
 import type { ImageSheet } from "../../shared/glass-images.mjs";
 import type { GlassImage } from "../glass/image-model";
+import { holdInk } from "../glass/ink-in-hand";
 import type { MeasureMark, SheetLabel, TraceMark } from "../glass/visual-model";
 
 export type MeasureMode = "line" | "angle" | "scale";
@@ -153,13 +154,8 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
     setDraft(draftRef.current);
   };
 
-  const endTrace = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (drawing.current !== event.pointerId) return;
+  const finishTrace = () => {
     drawing.current = null;
-    const at = point(event), last = draftRef.current.at(-1);
-    if (last && draftRef.current.length === 1 && Math.hypot(at[0] - last[0], at[1] - last[1]) > 0) {
-      draftRef.current = [...draftRef.current, [at[0], at[1], pressureOf(event.pointerType || "mouse", event.pressure)]];
-    }
     const targetSheet = current ?? pendingSheet.current;
     if (draftRef.current.length >= 2 && targetSheet) {
       let points = draftRef.current;
@@ -176,6 +172,16 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
     }
     draftRef.current = [];
     setDraft([]);
+  };
+  useLayoutEffect(() => tracing ? holdInk(() => { if (drawing.current !== null) finishTrace(); }) : undefined);
+
+  const endTrace = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (drawing.current !== event.pointerId) return;
+    const at = point(event), last = draftRef.current.at(-1);
+    if (last && draftRef.current.length === 1 && Math.hypot(at[0] - last[0], at[1] - last[1]) > 0) {
+      draftRef.current = [...draftRef.current, [at[0], at[1], pressureOf(event.pointerType || "mouse", event.pressure)]];
+    }
+    finishTrace();
   };
 
   const beginLine = (event: React.PointerEvent<HTMLDivElement>) => {

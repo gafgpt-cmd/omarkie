@@ -1,6 +1,7 @@
 {
   "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.": "内容过长，无法保存：{{size}} / {{limit}} 个字符。请缩短，或将部分内容复制到别处。您的文字仍保留在此处。",
   "This page has no room for more ink. That stroke was not kept.": "此页已无法添加更多墨迹。该笔画未保存。",
+  "A change to “{{note}}” was not kept. {{reason}}": "对“{{note}}”的一处更改未保存。{{reason}}",
   "{{layer}} layer shown again.": "已重新显示{{layer}}图层。",
   "That picture is locked. Unlock it to delete it.": "此图片已锁定。解锁后才能删除。",
   "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "语音功能需要语音识别程序。请在 Omarchy Setup > Defaults > Dictation 中选择 voxtype，或安装带模型的 whisper-cli。",

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { liveBlocks } from "../glass/anchor-map";
 import type { GlassMagnet } from "../glass/glass-model";
+import { holdInk } from "../glass/ink-in-hand";
 import { takeOut } from "../glass/take-out";
 import { dragWords, type WordDrag } from "../glass/word-drag";
 import { paintHighlights } from "../highlight-style";
@@ -159,8 +160,8 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   straight: boolean;
   // Set while the Highlighter colours the words themselves: the drag is handed over as a range and leaves no ink.
   words?: HighlightPresetId;
-  // Resolves once the highlight is kept and drawn, with the reason when it was refused.
-  onWords?(range: Range, colour: HighlightPresetId): Promise<string | undefined>;
+  // Resolves once the highlight is kept and drawn, with the reason when it was refused. `leaving`: kept is enough, for the page is going.
+  onWords?(range: Range, colour: HighlightPresetId, leaving?: boolean): Promise<string | undefined>;
   api?: { current: InkApi | null };
   onNotice?(text: string): void;
   onStroke?(stroke: InkStroke, points: readonly InkSample[], historyGroup: string): void;
@@ -407,21 +408,22 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   }, [flushLive]);
   useEffect(() => () => cancelAnimationFrame(liveFrame.current), []);
 
-  const finishDraw = useCallback((gesture: Pending) => {
+  const finishDraw = useCallback((gesture: Pending, leaving: boolean) => {
     const points = drawnPoints(gesture), { tool, color, size } = gesture;
     if (tool === "eraser" || !points.length || !gesture.note || gesture.note !== latest.current.note) return;
     if (gesture.sheet?.isConnected) { callbacks.current.onSheetStroke?.(gesture.sheet, { tool, color, size }, points, gesture.historyGroup); return; }
     const list = liveBlocks(latest.current.editor()?.readingContext(), root);
     const stroke: InkStroke = { id: newInkId(), tool, color, size, parts: splitStroke(points, liveBoxes(list), list, root) };
     addStroke(stroke, gesture.historyGroup);
-    callbacks.current.onStroke?.(stroke, points, gesture.historyGroup);
+    // Smart ink reads a stroke the hand finished; half of one is kept as drawn.
+    if (!leaving) callbacks.current.onStroke?.(stroke, points, gesture.historyGroup);
   }, [addStroke, root]);
 
-  const finishWords = useCallback(async ({ note, words }: Pending) => {
+  const finishWords = useCallback(async ({ note, words }: Pending, leaving: boolean) => {
     const range = note === latest.current.note ? words!.drag.range() : undefined;
     paintWords(range, words!.colour);
     if (!range) return;
-    const refused = await callbacks.current.onWords?.(range, words!.colour);
+    const refused = await callbacks.current.onWords?.(range, words!.colour, leaving);
     if (refused) callbacks.current.onNotice?.(refused);
     // A drag begun meanwhile owns the paint.
     if (!pending.current?.words) paintWords();
@@ -478,23 +480,25 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     reload.current = true;
   }, [applyEdit]);
 
-  const settleGesture = useCallback(() => {
+  const settleGesture = useCallback((leaving = false) => {
     const gesture = pending.current;
     pending.current = null;
     drawing.current = false;
     cancelAnimationFrame(liveFrame.current);
     liveFrame.current = 0;
     live.current?.setAttribute("d", "");
-    if (gesture?.words) void finishWords(gesture);
-    else if (gesture && gesture.tool !== "eraser") { finishDraw(gesture); reload.current = true; }
+    const words = gesture?.words && finishWords(gesture, leaving);
+    if (gesture && !words && gesture.tool !== "eraser") { finishDraw(gesture, leaving); reload.current = true; }
     if (reload.current) {
       reload.current = false;
       // The read queues behind the add, so the snapshot it brings is authoritative for every stroke sent before it.
       const sent = [...pendingAdds.current.keys()];
       void Promise.resolve(reloadInk()).then(() => { for (const id of sent) pendingAdds.current.delete(id); });
     }
+    return words;
   }, [finishDraw, finishWords, reloadInk]);
-  const stopGesture = useCallback(() => { settleGesture(); setHeld(undefined); }, [settleGesture]);
+  const stopGesture = useCallback((leaving?: boolean) => { setHeld(undefined); return settleGesture(leaving); }, [settleGesture]);
+  useLayoutEffect(() => holdInk(() => stopGesture(true)), [stopGesture]);
 
   const moveGesture = useCallback((event: PointerEvent) => {
     const gesture = pending.current;

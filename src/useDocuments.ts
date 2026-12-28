@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { boardsUnsaved, leaveBoards, watchBoards } from "./board/leave";
+import { answered, boardsUnsaved, leaveBoards, watchBoards } from "./board/leave";
+import { finishInkInHand } from "./glass/ink-in-hand";
+import { glassSettled } from "./glass/layers";
 import { host } from "./host";
 import { getSetting, setSetting } from "./settings";
 import { newNote } from "../shared/new-note.mjs";
@@ -10,6 +12,12 @@ import type { ConflictRequest, DocumentRecord, FileEntry, FolderResult, PathChan
 // File operations name native paths: Windows separates them with "\", and only POSIX starts an absolute path with "/".
 const separator = (path: string) => path.startsWith("/") ? "/" : "\\";
 const inside = (base: string, path: string) => path === base || path.startsWith(base + separator(base));
+// What is still being drawn on a board or on the open note is written where it belongs before its folder or its path changes.
+async function leaveDrawings() {
+  if (!await leaveBoards()) return false;
+  await answered(glassSettled());
+  return true;
+}
 export function useDocuments(canPrepare: () => boolean = () => true) {
   const prepareEditor = useRef(canPrepare);
   useLayoutEffect(() => { prepareEditor.current = canPrepare; }, [canPrepare]);
@@ -95,7 +103,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     if (!ready || !activePath || folder && !pinned || pinned && files.some(file => file.path === activePath)) return;
     let stale = false;
     // A board is written into the folder it came from before another one takes over.
-    void leaveBoards().then(left => left && !stale ? host.adoptFolder(activeId) : null).then(result => {
+    void leaveDrawings().then(left => left && !stale ? host.adoptFolder(activeId) : null).then(result => {
       if (stale || !result) return;
       current.current = { ...current.current, folder: result.folder };
       setFolder(result.folder); setFiles(result.files); reportFolderScan(result);
@@ -298,7 +306,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   }
   async function openFolder() {
     try {
-      if (!await leaveBoards()) return;
+      if (!await leaveDrawings()) return;
       const result = await host.openFolder();
       if (result) {
         setFiles(result.files);
@@ -314,7 +322,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   }
   async function openShowcase() {
     try {
-      if (!await leaveBoards()) return;
+      if (!await leaveDrawings()) return;
       const result = await host.showcase();
       if (result.folder) {
         setFiles(result.files);
@@ -354,7 +362,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       closing.current = true; setFileOperationBusy(true);
       let ok = false;
       try {
-        if (!await leaveBoards()) return false;
+        if (!await leaveDrawings()) return false;
         await Promise.allSettled([...inFlight.current.values()]);
         for (const record of current.current.documents) {
           if (!change.removedPath || !record.path || !inside(change.removedPath, record.path) || record.content === record.savedContent) continue;
@@ -404,7 +412,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     return result;
   }
   async function recentAction(action: string, path?: string) {
-    if (!await leaveBoards()) return;
+    if (!await leaveDrawings()) return;
     const result = await host.recentAction(action, path);
     if (result && !Array.isArray(result)) {
       if ("files" in result) { setFiles(result.files); setFolder(result.folder); reportFolderScan(result); }
@@ -434,6 +442,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
         else if (record.path) await host.reload(id).catch(() => {});
       }
     }
+    // A highlight still in hand is written under the note's own id, which the close retires.
+    await answered(finishInkInHand());
     const documents = current.current.documents, at = documents.findIndex(item => item.id === id);
     const remaining = documents.filter((item) => item.id !== id);
     // Closing the active tab moves to its right-hand neighbour, else the left one.

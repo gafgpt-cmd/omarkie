@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import {
   glassLayerDefaults, glassLayerIds, layerStack, manualLayerId, validGlassLayer, type GlassLayerId, type GlassLayerState, type GlassLayerStates, type GlassStackEntry,
 } from "../../shared/glass-layers.mjs";
+import { finishInkInHand } from "./ink-in-hand";
 
 // One small store for the five shared layers. The panel writes, GlassLayer reads through CSS variables,
 // so a toggle over 500 magnets repaints without re-rendering any magnet.
@@ -80,13 +81,14 @@ function sendMark(note: string, step: GlassMarkStep) {
   };
 }
 
-// A quit waits here: every write still queued for any note has reached the store.
-async function glassWritesIdle() {
+// A quit, a rename and another folder wait here: a stroke still in hand has ended, and every write still queued for any note has reached the store.
+export async function glassSettled() {
+  await finishInkInHand();
   const tails = () => [...noteQueues.values()].map(queue => queue.tail);
   let seen: Promise<unknown>[] = [];
   for (let now = tails(); now.some((tail, index) => tail !== seen[index]); now = tails()) await Promise.all(seen = now);
 }
-if (typeof window === "object") window.desktop?.onGlassDrain?.(glassWritesIdle);
+if (typeof window === "object") window.desktop?.onGlassDrain?.(glassSettled);
 
 export async function queueGlassRead(note: string, current: () => boolean, read: (fresh: () => boolean) => Promise<void>) {
   if (!current()) return;

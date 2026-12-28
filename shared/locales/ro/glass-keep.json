@@ -1,6 +1,7 @@
 {
   "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.": "Prea lung pentru a fi salvat: {{size}} din {{limit}} caractere. Scurtează-l sau copiază o parte în altă parte. Textul tău rămâne aici.",
   "This page has no room for more ink. That stroke was not kept.": "Pagina nu mai are loc pentru cerneală. Acea trăsătură nu a fost păstrată.",
+  "A change to “{{note}}” was not kept. {{reason}}": "O modificare din „{{note}}” nu a fost păstrată. {{reason}}",
   "{{layer}} layer shown again.": "Stratul {{layer}} este afișat din nou.",
   "That picture is locked. Unlock it to delete it.": "Imaginea este blocată. Deblocheaz-o ca să o ștergi.",
   "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "Vocea are nevoie de un program de recunoaștere. Alege voxtype în Omarchy Setup > Defaults > Dictation sau instalează whisper-cli cu un model.",

@@ -1,6 +1,7 @@
 {
   "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.": "Massa llarg per desar: {{size}} de {{limit}} caràcters. Escurça-ho o copia’n una part a un altre lloc. El teu text continua aquí.",
   "This page has no room for more ink. That stroke was not kept.": "Aquesta pàgina no admet més tinta. Aquest traç no s’ha desat.",
+  "A change to “{{note}}” was not kept. {{reason}}": "No s’ha desat un canvi a «{{note}}». {{reason}}",
   "{{layer}} layer shown again.": "S'ha tornat a mostrar la capa {{layer}}.",
   "That picture is locked. Unlock it to delete it.": "Aquesta imatge està bloquejada. Desbloqueja-la per eliminar-la.",
   "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "La veu necessita un programa de reconeixement. Tria voxtype a Omarchy Setup > Defaults > Dictation, o instal·la whisper-cli amb un model.",

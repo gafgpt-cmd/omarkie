@@ -1,6 +1,7 @@
 {
   "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.": "Too long to save: {{size}} of {{limit}} characters. Shorten it, or copy part of it elsewhere. Your text stays here.",
   "This page has no room for more ink. That stroke was not kept.": "This page has no room for more ink. That stroke was not kept.",
+  "A change to “{{note}}” was not kept. {{reason}}": "A change to “{{note}}” was not kept. {{reason}}",
   "{{layer}} layer shown again.": "{{layer}} layer shown again.",
   "That picture is locked. Unlock it to delete it.": "That picture is locked. Unlock it to delete it.",
   "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.",

@@ -6,6 +6,7 @@ import { glassAsset } from "../glass/glass-assets";
 import { inkColors } from "../../shared/ink-core.mjs";
 import { clipDefaults, extraPageDefaults, validSheetStrokes, type SheetStroke } from "../../shared/glass-clips.mjs";
 import type { ClipPage, Cutout, ExtraPage } from "../glass/clip-model";
+import { holdInk } from "../glass/ink-in-hand";
 import { heldText, holdText, OverLimit } from "./GlassHeld";
 
 interface Place { x: number; y: number; width: number; height: number }
@@ -21,7 +22,8 @@ function SheetInk({ strokes, color, size, active, onChange, onFull, label }: {
 }) {
   const surface = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<[number, number][]>([]);
-  const drawing = useRef<number | undefined>(undefined);
+  const drawing = useRef<number | undefined>(undefined), drawn = useRef<[number, number][]>([]);
+  const show = (points: [number, number][]) => { drawn.current = points; setDraft(points); };
   const unit = (event: React.PointerEvent) => {
     const box = surface.current?.getBoundingClientRect();
     if (!box?.width || !box?.height) return [0, 0] as [number, number];
@@ -33,29 +35,26 @@ function SheetInk({ strokes, color, size, active, onChange, onFull, label }: {
     event.preventDefault();
     event.stopPropagation();
     drawing.current = event.pointerId;
-    setDraft([unit(event)]);
+    show([unit(event)]);
     (event.target as HTMLElement).setPointerCapture?.(event.pointerId);
   }
   function move(event: React.PointerEvent) {
     if (drawing.current !== event.pointerId || !active) return;
     event.preventDefault();
-    const point = unit(event);
-    setDraft(current => {
-      const last = current.at(-1);
-      if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < 1.5) return current;
-      return [...current, point];
-    });
+    const point = unit(event), last = drawn.current.at(-1);
+    if (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) >= 1.5) show([...drawn.current, point]);
   }
-  function end(event: React.PointerEvent) {
-    if (drawing.current !== event.pointerId) return;
+  function finish() {
     drawing.current = undefined;
-    const points = draft.length > 1 ? draft : [];
-    setDraft([]);
-    if (!points.length) return;
+    const points = drawn.current;
+    show([]);
+    if (points.length < 2) return;
     // Past the store's limits the new stroke is refused and said so; older ink never makes room for it.
     const next = [...strokes, { color, size, points }];
     if (validSheetStrokes(next)) onChange(next); else onFull();
   }
+  const end = (event: React.PointerEvent) => { if (drawing.current === event.pointerId) finish(); };
+  useLayoutEffect(() => holdInk(() => { if (drawing.current !== undefined) finish(); }));
   return <div ref={surface} className="glass-sheet-ink" data-sheet-ink={active ? "on" : "off"} role="img" aria-label={label}
     onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
     <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
