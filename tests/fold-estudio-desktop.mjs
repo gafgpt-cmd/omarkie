@@ -39,7 +39,7 @@ Object.assign(examples, {
   zh: { title: "运河船闸", lead: "先关闭上游闸门，再打开下游闸门。", typical: "一艘船在闸室内等待。",
     first: "关闭上游闸门。", next: "打开下游闸门。", never: "切勿同时移动两扇闸门。", why: "水位必须保持分隔。",
     measure: "等待 5 min 让水面平稳。", result: "让水面平稳", unit: "等待", table: "旋转方向", column: "操作",
-    left: "上游", right: "下游", leftAction: "顺时针转动。", rightAction: "逆时针转动。",
+    left: "上游侧", right: "下游侧", leftAction: "顺时针转动。", rightAction: "逆时针转动。",
     background: "看守员在值班开始时记录水位。门旁的图表显示全年的正常范围。暴风雨过后，可见的潮汐标记常常高于该范围。夜间掉落的树枝可能会卡住闸门。检查步道是否有松动的木板，并在船只进入前请船员清理干净。在值班日志中记录每次通行的时刻与方向。下一位看守员在接班前阅读这些记录。",
     wide: "宽版", write: "生成学习提要", numbers: "数值", cards: "学习卡片" },
 });
