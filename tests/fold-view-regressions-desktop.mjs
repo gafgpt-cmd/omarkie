@@ -262,6 +262,29 @@ const steadiest = (before, after) => before.reduce((best, entry) => {
   const now = after.find(other => other.line === entry.line);
   return now && (!best || Math.abs(now.top - entry.top) < best.shift) ? { line: entry.line, shift: Math.abs(now.top - entry.top) } : best;
 }, null);
+// A reader stops scrolling and only reads: from then on, in how many of twelve frames did the page change its length or a
+// line its place? They stop with a paragraph just past the edge of the area kept laid out, one screen up. Above a block
+// with no margin of its own the paragraph's margin counts inside its box only while it is far, so it came back into that
+// area each time it left.
+const restlessFrames = page => page.evaluate(async () => {
+  const scroller = document.querySelector(".fold-scroller"), units = [...scroller.querySelectorAll(".fold-unit")];
+  const frames = async count => { for (let i = 0; i < count; i++) await new Promise(resolve => requestAnimationFrame(resolve)); };
+  const margin = (element, side) => element ? parseFloat(getComputedStyle(element)[`margin${side}`]) : 0;
+  const view = scroller.getBoundingClientRect(), rests = [];
+  const seen = () => [scroller.scrollHeight, ...units.map(unit => unit.getBoundingClientRect()).filter(box => box.bottom > view.top && box.top < view.bottom).map(box => Math.round(box.top))].join();
+  for (const [at, unit] of units.entries()) {
+    if (!units[at + 1] || margin(unit.lastElementChild, "Bottom") <= margin(units[at + 1].firstElementChild, "Top")) continue;
+    // Laid out first, so the resting place is measured on its real height.
+    scroller.scrollTop += unit.getBoundingClientRect().top - view.top;
+    await frames(4);
+    scroller.scrollTop += unit.getBoundingClientRect().bottom - (view.top - scroller.clientHeight - 3);
+    await frames(8);
+    let last = seen(), moved = 0;
+    for (let i = 0; i < 12; i++) { await frames(1); const now = seen(); if (now !== last) moved++; last = now; }
+    rests.push({ line: unit.dataset.line, moved });
+  }
+  return rests;
+});
 // At rest once two real frames have rendered: settle's timeout stands in for a frame, and a hidden window renders only
 // now and then, so a timed wait read the page before the units a switch brought near had laid out.
 const atRest = async page => {
@@ -692,6 +715,8 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
         gate(held && held.shift <= ANCHOR_SHIFT, `R9 chapter@${share}/to-${name}: reading line ${held ? `${held.line} moved ${held.shift.toFixed(2)} px` : "lost"}`);
       }
     }
+    const rests = await restlessFrames(page);
+    gate(rests.length > 2 && rests.every(({ moved }) => moved === 0), `R9 chapter/reading: with nobody touching it the page moved in ${rests.map(({ line, moved }) => `${moved} of 12 frames (line ${line})`).join(", ")}`);
     assert.deepEqual(errors, []);
   } catch (error) {
     sectionFailure("chapter", error);

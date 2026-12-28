@@ -98,7 +98,7 @@ function engineOf(ladder) {
   scroller.append(container); document.body.append(scroller);
   Object.assign(layout, { scroller, container });
   const engine = new FoldEngine(scroller, container, ladder, "doc");
-  return { engine, scroller, container, observer: intersections.at(-1), settle: resizes.at(-1) };
+  return { engine, scroller, container, leaving: intersections.at(-2), observer: intersections.at(-1), settle: resizes.at(-1) };
 }
 // The observer reports every unit inside the one-screen band either side of the viewport.
 const near = ({ engine, observer }, units = engine.units) => observer.run(units.map(unit => ({
@@ -378,14 +378,67 @@ test("a kept line stays under the eye when content above it resizes late, until 
   assert.equal(scroller.scrollTop, 50);
 });
 
-test("units the observer reports far away lay out a frame later, nearest first; leaving drops them", () => {
-  const view = engineOf(page()), { engine, observer } = view;
+// A clock a test moves by hand; every deadline in the engine reads it.
+function clock(t) {
+  const real = performance.now;
+  let at = real.call(performance);
+  performance.now = () => at;
+  t.after(() => { performance.now = real; });
+  return ms => { at += ms; };
+}
+
+test("a held line that a late height pushed off the screen goes back; one the reader scrolled away from is let go", () => {
+  const { engine, scroller, observer } = engineOf(page());
+  const unit = engine.units[25], above = engine.units.slice(1, 25);
+  for (const { root } of above) root.hidden = true;
+  engine.keep(unit);
+  assert.equal(unit.root.getBoundingClientRect().top, 20);
+  for (const { root } of above) root.hidden = false;
+  assert.ok(unit.root.getBoundingClientRect().top > 300, "the late heights pushed the line past the screen");
+  observer.run([]);
+  assert.equal(unit.root.getBoundingClientRect().top, 20);
+  scroller.scrollTop -= 400;
+  const scrolled = scroller.scrollTop;
+  observer.run([]);
+  assert.equal(scroller.scrollTop, scrolled);
+});
+
+test("a line stays held while the page keeps laying out late, however long that takes, but not past a scroll", t => {
+  const pass = clock(t), { engine, scroller, observer, settle } = engineOf(page());
+  const unit = engine.units[12];
+  scroller.scrollTop = 200;
+  engine.keep(unit);
+  const top = unit.root.getBoundingClientRect().top;
+  const late = at => { engine.units[at].root.hidden = true; settle.run(); };
+  for (let at = 1; at <= 5; at++) {
+    pass(400);
+    late(at);
+    assert.equal(unit.root.getBoundingClientRect().top, top, `late height ${at}`);
+  }
+  // The reader scrolls: the next late heights end the hold on time instead of carrying it along.
+  scroller.dispatchEvent(new dom.window.Event("wheel"));
+  observer.run([]);
+  pass(400);
+  late(6);
+  pass(400);
+  const before = scroller.scrollTop;
+  late(7);
+  assert.equal(scroller.scrollTop, before);
+});
+
+test("units the observer reports far away lay out a frame later, nearest first; only leaving the wider band drops them", () => {
+  const view = engineOf(page()), { engine, observer, leaving } = view;
   const unit = engine.units[20];
   observer.run([{ target: unit.root, isIntersecting: true, rootBounds: box(0, -300, 400, 900), boundingClientRect: box(0, 500, 400, 40) }]);
   assert.equal(has(unit.root, "fold-near"), false);
   flush();
   assert.equal(has(unit.root, "fold-near"), true);
+  // Out of the band it came in by, its own margins would bring it straight back: it stays until it is well clear.
   observer.run([{ target: unit.root, isIntersecting: false }, { target: document.body, isIntersecting: true }]);
+  assert.equal(has(unit.root, "fold-near"), true);
+  leaving.run([{ target: unit.root, isIntersecting: true }, { target: document.body, isIntersecting: false }]);
+  assert.equal(has(unit.root, "fold-near"), true);
+  leaving.run([{ target: unit.root, isIntersecting: false }]);
   assert.equal(has(unit.root, "fold-near"), false);
 });
 
@@ -538,9 +591,10 @@ test("a unit's source is its Full Markdown rendered once, and empty when it has 
 });
 
 test("dispose stops observing and no longer lets a scroll reset the held line", () => {
-  const { engine, scroller, observer, settle } = engineOf(page());
+  const { engine, scroller, observer, leaving, settle } = engineOf(page());
   engine.dispose();
   assert.equal(observer.off, true);
+  assert.equal(leaving.off, true);
   assert.equal(settle.off, true);
   scroller.scrollTop = 70;
   engine.keep(engine.units[3]);

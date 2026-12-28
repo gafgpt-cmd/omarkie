@@ -24,6 +24,7 @@ import CompareSlider from "../CompareSlider";
 import type { LiveTutor } from "../tutor-live";
 import type { StudySnapshot } from "../study-canvas";
 import type { StudyMark } from "../learning-overlays";
+import { BeforeCommit } from "./BeforeCommit";
 import { compareEditions } from "./edition";
 import { FoldAsk } from "./FoldAsk";
 import { FoldAudio } from "./FoldAudio";
@@ -67,6 +68,10 @@ const STRIP_STORE = "omarkie-fold-strip:";
 // Cómo creció playback: one moment per beat.
 const PLAY_MS = 450;
 
+// Where a build lands. `y` is the line's top on screen, `strip` the strip's height while it was in view (the lines then
+// follow it), `scroll` where the page stood when the last build went away, `rest` where the landing put the line: still
+// there, the reader has not moved.
+interface Place { line: number; y?: number; focus?: boolean; strip?: number; scroll?: number; rest?: { root: HTMLElement; top: number; index: number } }
 // One card under a line: its evidence (Enter) or the Tutor's why-this-line answer (? or a pen circle, OM-125).
 interface Peek { unit: FoldUnitView; host: HTMLElement; y: number; mode: "evidence" | "ask" }
 // Nueva edición: the picked earlier edition, its text once read, and the fold of what changed.
@@ -231,8 +236,10 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
   const ink = useRef<SVGPolylineElement>(null);
   // Opened at Topic, the page under the cards is collapsed and holds no place: the opening line stands until the reader moves.
   const covered = useRef<{ line: number; y?: number } | null>(null);
-  const latest = useRef({ index, start, leave, togglePeek, openAsk, feed, shown, hints });
-  latest.current = { index, start, leave, togglePeek, openAsk, feed, shown, hints };
+  const latest = useRef({ index, leave, togglePeek, openAsk, feed, shown, hints });
+  latest.current = { index, leave, togglePeek, openAsk, feed, shown, hints };
+  // Where the next build lands. It stays out of `latest`: a build in slices lets other renders in before it reads this.
+  const place = useRef<Place>(start);
   const setPeek = (next: Peek | null) => { peekRef.current = next; setPeekState(next); };
   // The last build's rendered HTML: a rebuild for new pins re-renders only the units they changed.
   const rendered = useRef<ReadonlyMap<string, string>>(undefined);
@@ -240,17 +247,42 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
   const [ready, setReady] = useState<FoldEngine | null>(null);
   useLayoutEffect(() => () => {
     const view = engine.current;
-    latest.current.leave(covered.current?.line ?? (view ? view.topLine() : latest.current.start.line), !!section.current?.contains(document.activeElement));
+    latest.current.leave(covered.current?.line ?? (view ? view.topLine() : place.current.line), !!section.current?.contains(document.activeElement));
   }, []);
+  // A rebuild (new pins) reopens at the same line, same height, same focus. A choice can hide that very line, or leave the
+  // page too short to hold it there, so until the reader moves the place they had stands and an undo returns to it.
+  const keepPlace = () => {
+    const view = engine.current, page = scroller.current;
+    if (!view || !page || covered.current) return;
+    // The browser makes up for the strip's new height on some layouts and not on others: the landing alone does it.
+    page.style.overflowAnchor = "none";
+    const active = document.activeElement, own = section.current?.contains(active) ? view.unitOf(active) : undefined;
+    const focused = own && showing(own) ? own : undefined, { rest } = place.current, scroll = page.scrollTop;
+    if (rest && rest.index === index && (!focused || focused.root === rest.root) && Math.abs(rest.root.getBoundingClientRect().top - rest.top) < 1) {
+      place.current = { ...place.current, focus: !!focused, scroll };
+      return;
+    }
+    const kept = focused ?? view.unitAtLine(view.topLine()), above = strip.getBoundingClientRect();
+    place.current = !kept ? { line: view.topLine(), scroll } : {
+      line: kept.unit.line, y: kept.root.getBoundingClientRect().top, focus: !!focused, scroll,
+      strip: above.bottom > page.getBoundingClientRect().top ? above.height : undefined,
+    };
+  };
   useLayoutEffect(() => {
-    const root = article.current!, first = strip.parentNode !== root;
+    const root = article.current!, page = scroller.current!;
     const pane = section.current;
-    if (first) root.prepend(strip);
+    if (strip.parentNode !== root) root.prepend(strip);
     let view: FoldEngine | null = null, glass: FoldRails | null = null, sliced = false;
     const cancel = buildInSlices(ladder, id, rendered.current, built => {
+      const opening = !rendered.current, { line, focus, strip: above, scroll } = place.current;
+      let { y } = place.current;
+      // The reader may have scrolled while the build waited. A page cut short under them is not their scroll.
+      const now = page.scrollTop, cut = scroll !== undefined && now < scroll && now >= page.scrollHeight - page.clientHeight - 1;
+      const moved = scroll === undefined || cut ? 0 : now - scroll;
+      if (y !== undefined) y += (above === undefined ? 0 : strip.getBoundingClientRect().height - above) - moved;
       // A rebuild keeps the last build's units on the page until the new ones are whole.
       while (root.lastChild && root.lastChild !== strip) root.lastChild.remove();
-      const engineView = view = new FoldEngine(scroller.current!, root, ladder, id, rendered.current, built);
+      const engineView = view = new FoldEngine(page, root, ladder, id, rendered.current, built);
       rendered.current = engineView.rendered;
       const rail = glass = new FoldRails(engineView, root, ladder, () => { setPainted(count => count + 1); squeezeLatest.current?.paintHits(); });
       rail.setHints(latest.current.hints);
@@ -258,12 +290,13 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
       engine.current = engineView; rails.current = rail; engineView.riders = tiles ? tileRiders(rail, () => engineView.units) : rail;
       setTicks(rail.ticks());
       engineView.jump(latest.current.index);
-      const { line, y, focus } = latest.current.start;
       if (STOPS[latest.current.index] === "topic") covered.current ??= { line, y };
-      const unit = engineView.scrollToLine(line, y === undefined ? 0 : y - scroller.current!.getBoundingClientRect().top);
+      const unit = engineView.scrollToLine(line, y === undefined ? 0 : y - page.getBoundingClientRect().top);
       setTabLine((unit ?? engineView.units.find(item => !item.root.classList.contains("fold-off")))?.root);
       // Opening on the first line opens at the top, the strip above it in view.
-      if (first && unit === engineView.units.find(showing)) scroller.current!.scrollTop = 0;
+      if (opening && unit === engineView.units.find(showing)) page.scrollTop = 0;
+      place.current = { ...place.current, scroll: undefined, rest: unit && y !== undefined && !moved ? { root: unit.root, top: unit.root.getBoundingClientRect().top, index: latest.current.index } : undefined };
+      page.style.overflowAnchor = "";
       // Built in slices, the reader may have moved on meanwhile: only the page's own focus moves to the unit.
       const active = document.activeElement, waiting = active === root || active === document.body;
       if (!strip.contains(active) && (!sliced || waiting)) (focus && unit ? unit.root : root).focus({ preventScroll: true });
@@ -282,10 +315,6 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
       cancel();
       const built = view as FoldEngine | null;
       if (built && glass) {
-        // A rebuild (new pins) reopens at the same line, same height, same focus.
-        const focused = pane?.contains(document.activeElement) ? built.unitOf(document.activeElement) : undefined;
-        const kept = focused && showing(focused) ? focused : built.unitAtLine(built.topLine());
-        if (!covered.current) latest.current.start = kept ? { line: kept.unit.line, y: kept.root.getBoundingClientRect().top, focus: kept === focused } : { line: built.topLine() };
         (glass as FoldRails).dispose();
         built.dispose();
       }
@@ -1177,7 +1206,7 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
     if (handled) { event.preventDefault(); event.stopPropagation(); }
   }}>
     {topicShown && <TopicModelLines.Provider value={modelLines}><FoldTopic topic={topic} title={title} documentId={id} view={view} setView={chooseView}
-      reading={() => engine.current?.topLine() ?? latest.current.start.line} open={openAt} unread={personal.unread}
+      reading={() => engine.current?.topLine() ?? place.current.line} open={openAt} unread={personal.unread}
       out={topicOut.map(mark => mark.id)} showOut={() => {
         const glass = rails.current; if (!glass) return;
         const located = topicOut.filter(mark => glass.unitOf(mark) >= 0);
@@ -1202,6 +1231,7 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
       }}
       resumeCase={caseResume.current} source={start.focus && !start.estudioCase ? start : undefined}
       openFull={mark => { focusAfter.current = mark ?? null; pick(0); if (!mark) setTray(true); }} />}
+    <BeforeCommit on={ladder} run={keepPlace} />
     <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || topicShown || undefined}
       onPointerUp={() => requestAnimationFrame(selectFromPage)} onClick={event => {
         const chip = (event.target as Element).closest<HTMLElement>("button[data-action]");
