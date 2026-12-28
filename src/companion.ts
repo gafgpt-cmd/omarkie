@@ -28,7 +28,11 @@ function database() {
       for (const store of ["notes", "images"]) request.result.createObjectStore(store, { keyPath: "path" });
       request.result.createObjectStore("meta");
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      // A browser can drop the connection of a suspended page: the next read or save opens it again.
+      request.result.onclose = () => { opened = null; };
+      resolve(request.result);
+    };
     request.onerror = () => { opened = null; reject(request.error); };
   });
   return opened;

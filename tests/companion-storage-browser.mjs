@@ -123,5 +123,15 @@ try {
     return { stale: stale.code, text: (await call({ action: "read", file: "Trip.canvas" })).text === note, hash: saved.hash === (await call({ action: "read", file: "Trip.canvas" })).hash, created, own: own === note, redrawn: redrawn === drawn, later: later !== drawn, kept: await (await companion.image(drawn)).blob.text(), words: companion.boardWords(note) };
   });
   assert.deepEqual(board, { stale: "EXTERNAL_CHANGE", text: true, hash: true, created: "Trip 2.canvas", own: true, redrawn: true, later: true, kept: "two", words: "Low tide" });
+
+  // Bug fixed here: once the browser dropped the storage connection, every read and save failed until a reload.
+  // Clearing the origin's storage is the one way to make Chromium drop it on demand.
+  await (await context.newCDPSession(page)).send("Storage.clearDataForOrigin", { origin, storageTypes: "indexeddb" });
+  const reopened = await page.evaluate(() => window.attempt((async () => {
+    await window.importVault([["index.md", "back\n"]]);
+    await window.companion.saveText("index.md", "saved again\n", "back\n");
+    return (await window.companion.text("index.md")).text;
+  })()));
+  assert.deepEqual(reopened, { value: "saved again\n" });
   console.log(`Companion storage: ${vaults} vaults and ${edits} edits (seed ${seed}) read back and exported as saved; two tabs and a save during an export lose nothing`);
 } finally { await browser.close(); }
