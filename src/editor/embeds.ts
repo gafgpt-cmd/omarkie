@@ -2,13 +2,14 @@ import { htmlFragment } from "./htmlFragment.ts";
 // Fills `.note-embed` placeholders (from `![[Note#Heading]]`) with a read-only rendering of the section.
 // Live: the app feeds file stamps and open drafts; frames whose notes changed re-render, the rest stay.
 import { baseEmbed, createEmbedSource, type EmbedSection, type EmbedSource } from "../../shared/embeds.mjs";
-import { renderMarkdown } from "./markdown.ts";
+import { localImageSources, rememberImageSizes, renderMarkdown } from "./markdown.ts";
 import { t } from "../i18n.ts";
 
 type Note = { relative: string; content: string };
 type Options = {
   read(relatives: string[]): Promise<Note[]>;
   note(documentId: string): Note | undefined;
+  sizes?(documentId: string, sources: string[]): Promise<Record<string, [number, number]>>;
   open(relative: string, line: number, documentId: string): void;
 };
 
@@ -88,6 +89,15 @@ async function fillBase(frame: HTMLElement, note: Note & { base?: string }, raw:
   return found.relative ? [found.relative, everyNote] : [];
 }
 
+// The host sizes only the pictures a note names itself; a JPEG drawn without a size loads as a preview, which never tells its real one.
+async function sizeImages(markdown: string, documentId: string) {
+  const sources = options?.sizes ? localImageSources(markdown) : [];
+  if (!sources.length) return;
+  const sized = options!.sizes!(documentId, sources).then(sizes => rememberImageSizes(documentId, sizes)).catch(() => {});
+  // A photo on a disk that hangs must not hold back the text; it is then shaped once its original loads.
+  await Promise.race([sized, new Promise(resolve => setTimeout(resolve, 2000))]);
+}
+
 async function fill(frame: HTMLElement, note: Note & { base?: string }, chain: string[], budget: { bytes: number }, documentId: string): Promise<string[]> {
   const raw = frame.dataset.embed || "";
   if (baseEmbed(raw)) return fillBase(frame, note, raw);
@@ -97,7 +107,9 @@ async function fill(frame: HTMLElement, note: Note & { base?: string }, chain: s
   const body = document.createElement("div");
   body.className = "note-embed-body";
   if (result.state === "ok") {
-    body.replaceChildren(htmlFragment(renderMarkdown(result.markdown ?? "", documentId, { fragment: true }), body));
+    const markdown = result.markdown ?? "";
+    await sizeImages(markdown, documentId);
+    body.replaceChildren(htmlFragment(renderMarkdown(markdown, documentId, { fragment: true, embedded: true }), body));
     const nested = { relative: result.relative ?? "", content: result.content ?? "", base: note.base ?? note.relative };
     for (const child of outer(body)) for (const relative of await fill(child, nested, result.chain ?? [], budget, documentId)) deps.add(relative);
   } else {

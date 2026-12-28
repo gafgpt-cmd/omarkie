@@ -176,7 +176,8 @@ function aloneInPage(image: HTMLImageElement) {
     return !beside || pageBlock.test(beside.nodeName);
   });
 }
-function cleanHtml(html: string, documentId?: string, standalone?: boolean) {
+const ownSize = ({ style }: HTMLImageElement) => !!(style.width || style.height || style.inlineSize || style.blockSize);
+function cleanHtml(html: string, documentId?: string, standalone?: boolean, embedded = false) {
   const safe = sanitizeDocumentMedia(html, allowRemoteImages ? cleanRemote : cleanLocal);
   const template = document.createElement("template");
   template.content.append(htmlFragment(safe));
@@ -210,14 +211,16 @@ function cleanHtml(html: string, documentId?: string, standalone?: boolean) {
     for (const attribute of ["width", "height"]) if (image.hasAttribute(attribute) && !/^\d+(?:\.\d+)?%?$/.test(image.getAttribute(attribute)!)) image.removeAttribute(attribute);
     if (standalone === true && !image.classList.contains("md-standalone") &&
         !image.hasAttribute("width") && !image.hasAttribute("height") &&
-        !image.style.width && !image.style.height && !image.style.inlineSize && !image.style.blockSize) {
+        !ownSize(image)) {
       const parent = image.parentElement ?? template.content;
       if ((parent === template.content || image.parentElement?.tagName === "P") &&
           parent.children.length === 1 && !parent.textContent?.trim()) image.classList.add("md-fit-image");
     }
+    // An embedded note is read on screen like the note itself, so its HTML pictures follow the same rule.
+    if (embedded && aloneInPage(image) && !ownSize(image)) image.classList.add("md-fit-image");
     const size = imageSizes.get(image.getAttribute("src") || "");
     // Without header dimensions, let the original provide the intrinsic width, not a JPEG preview.
-    if ((size || standalone !== true || !image.classList.contains("md-fit-image")) && typeof navigator !== "undefined" && /Electron\//.test(navigator.userAgent) && /^omarkie-asset:/.test(image.src) && /\.jpe?g$/i.test(assetPath(image.src))) {
+    if ((size || standalone !== true && !embedded || !image.classList.contains("md-fit-image")) && typeof navigator !== "undefined" && /Electron\//.test(navigator.userAgent) && /^omarkie-asset:/.test(image.src) && /\.jpe?g$/i.test(assetPath(image.src))) {
       image.loading = "lazy"; image.decoding = "async";
       image.setAttribute("sizes", "auto");
       image.setAttribute("srcset", [800, 1200, 1600, 2400].map(width => `${image.src}?preview=${width} ${width}w`).join(", "));
@@ -274,7 +277,7 @@ export function renderMarkdown(
   documentId?: string,
   environment: Record<string, unknown> = {},
 ) {
-  return cleanHtml(md.render(source, { ...environment, documentId }), documentId, typeof environment.standalone === "boolean" ? environment.standalone : undefined);
+  return cleanHtml(md.render(source, { ...environment, documentId }), documentId, typeof environment.standalone === "boolean" ? environment.standalone : undefined, environment.embedded === true);
 }
 /** renderMarkdown for many small sources with one sanitizer pass; a source with unbalanced HTML sends the batch one by one. */
 export function renderMarkdownEach(sources: readonly string[], documentId?: string) {
