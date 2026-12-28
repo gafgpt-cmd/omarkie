@@ -106,6 +106,16 @@ if (debugLogFile) {
 const testGlassDelay = Number(process.env.OMARKIE_TEST_GLASS_DELAY_MS) || 0;
 // Tests hold the Glass close back before the watcher unsubscribes to model a close still in flight at quit.
 const testGlassCloseDelay = Number(process.env.OMARKIE_TEST_GLASS_CLOSE_DELAY_MS) || 0;
+// Each wait a quit can hang on writes its start and end to stderr; tests/desktop-launch.mjs names those that never end.
+const testQuitWaits = process.env.OMARKIE_TEST_QUIT_WAITS === "1";
+function quitWait(name, work) {
+  if (testQuitWaits && work) {
+    const say = mark => console.error(`Omarkie quit wait ${mark}: ${name}`);
+    say("began");
+    void work.then(() => say("ended"), () => say("ended"));
+  }
+  return work;
+}
 // Tests hold app Glass replies to model slow IPC: with this set, a test installs globalThis.omarkieTestGlassHold in the main process.
 const testGlassHold = process.env.OMARKIE_TEST_GLASS_HOLD === "1";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -245,7 +255,7 @@ ipcMain.on("app:renderer-error", (event, report) => {
 ipcMain.on("app:reload-window", event => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) window.webContents.reload(); });
 function drainGlassWrites() {
   if (!window || window.isDestroyed() || !glassRuntime.service) return Promise.resolve();
-  return glassDrains.drain(window.webContents);
+  return quitWait("Glass writes", glassDrains.drain(window.webContents));
 }
 // An export never replaces an open note, by whatever path the dialog reached it.
 async function exportTarget(file) {
@@ -423,14 +433,14 @@ async function closeGlassRuntimeNow() {
   glassRetries = 0;
   const current = glassRuntime, fold = foldRuntime;
   foldRuntime = null;
-  await fold?.then(host => host.close()).catch(() => {});
+  await quitWait("Fold", fold?.then(host => host.close()))?.catch(() => {});
   glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, priority: null, started: Promise.resolve() };
   current.driveEngine?.close();
-  await current.started?.catch(() => {});
-  await current.close?.().catch(() => {});
+  await quitWait("Glass start", current.started)?.catch(() => {});
+  await quitWait("Glass bridge", current.close?.())?.catch(() => {});
   if (testGlassCloseDelay) await new Promise(resolve => setTimeout(resolve, testGlassCloseDelay));
   await current.sync?.close().catch(() => {});
-  await current.service?.close().catch(() => {});
+  await quitWait("Glass storage", current.service?.close())?.catch(() => {});
   if (current.folder) debugLog("glass closed");
 }
 async function syncGlassNow(folder) {
@@ -469,7 +479,7 @@ async function syncGlassNow(folder) {
     service.subscribe(status => window?.webContents.send("glass:storage", status));
     let sync = null;
     try {
-      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), only: () => store.pinned,
+      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), waiting: quitWait, only: () => store.pinned,
         onMoved: paths => { for (const note of paths) window?.webContents.send("glass:changed", { note, action: "move" }); } });
       service.sync = sync;
       glassRuntime.sync = sync;
@@ -1497,7 +1507,7 @@ app
     app.on("will-quit", event => {
       if (!keptWriting) return;
       event.preventDefault();
-      void keptWriting.then(() => app.quit());
+      void quitWait("kept drafts", keptWriting).then(() => app.quit());
     });
     // Glass records append asynchronously; a quit right after a click must not drop the last ones.
     // Every quit attempt waits while Glass is open, starting or closing. The second quit of a normal exit
@@ -1514,7 +1524,7 @@ app
         // No Glass start while the quit runs: a renderer request would reopen it and hold the next quit, forever.
         glassQuitting = true;
         await closeGlassRuntime().catch(() => {});
-        while (glassWork.size) await Promise.allSettled([...glassWork]);
+        while (glassWork.size) await quitWait("other Glass work", Promise.allSettled([...glassWork]));
         quitAfterGlass = null;
         app.quit();
       })();

@@ -9,7 +9,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 import { decode } from "@toon-format/toon";
 import electron from "electron";
 import sharp from "sharp";
@@ -281,11 +281,9 @@ function record(area, item, result, detail = "") {
   results.push({ area, name: item.name || item.key, result, detail, id });
   console.log(`${result.padEnd(12)} ${area.padEnd(14)} ${item.name || item.key}${detail ? `: ${detail}` : ""}`);
 }
-// The first line of a failed click, plus what covers the control when something does.
+// The whole error on one line. Its call log tells a page too slow to answer from a click that landed and closed the menu.
 function clickError(error) {
-  const text = String(error.message ?? error);
-  const cover = text.match(/<[^>]+> (?:from <[^>]+> subtree )?intercepts pointer events/)?.[0];
-  return `${text.split("\n")[0].slice(0, 100)}${cover ? `; ${cover.slice(0, 140)}` : text.includes("not stable") ? "; never stable" : text.includes("not visible") ? "; not visible" : ""}`;
+  return stripVTControlCharacters(String(error.message ?? error)).split("\n").map(line => line.trim()).filter(Boolean).join("; ");
 }
 const listed = (table, area, name) => table.get(`${area}|${name}`) ?? table.get(`*|${name}`);
 
@@ -568,7 +566,7 @@ try {
         await area.open();
         await tryControl(area, item);
       } catch (error) {
-        record(area.name, item, "blocked", String(error.message).split("\n")[0].slice(0, 160));
+        record(area.name, item, "blocked", clickError(error));
       }
       if (problems.length) record(area.name, item, "page error", problems.join("; ").slice(0, 200));
       // Put the area back: Escape, a second click on a toggle, else a fresh copy of the app.
@@ -587,7 +585,7 @@ try {
         await start();
         await area.open();
       } catch (error) {
-        record(area.name, { name: "(area)", key: area.name }, "blocked", `cannot reopen the area: ${String(error.message).split("\n")[0].slice(0, 160)}`);
+        record(area.name, { name: "(area)", key: area.name }, "blocked", `cannot reopen the area: ${clickError(error)}`);
         break;
       }
     }

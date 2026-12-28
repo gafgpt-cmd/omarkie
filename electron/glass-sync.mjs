@@ -37,7 +37,7 @@ async function coarseFilesystem(root) {
 
 // One index, one watcher and one mover per open vault.
 export class GlassSync {
-  constructor({ service, cacheDir, appData, watcherFactory = createWatcher, indexFactory = GlassIndex, trace = () => {}, only = () => null, onMoved = () => {} }) {
+  constructor({ service, cacheDir, appData, watcherFactory = createWatcher, indexFactory = GlassIndex, trace = () => {}, waiting = (_name, work) => work, only = () => null, onMoved = () => {} }) {
     if (!service?.root || !cacheDir || !appData) throw new Error("Glass sync needs a service, a cache folder and app data.");
     this.service = service;
     this.root = service.root;
@@ -50,6 +50,8 @@ export class GlassSync {
     this.onMoved = onMoved;
     // trace(step, ms): startup step durations for the app's debug log.
     this.trace = trace;
+    // waiting(name, work): told each wait of close(), which has no time limit.
+    this.waiting = waiting;
     this.finder = new GlassFinder({ file: path.join(appData, "glass-finder.jsonl") });
     this.queue = Promise.resolve();
     this.studyRevision = 0;
@@ -681,8 +683,8 @@ export class GlassSync {
     this.unsubscribe?.();
     this.service.finder = null;
     this.service.afterInitialize = null;
-    await Promise.resolve(this.watcher?.close()).catch(() => {});
-    await this.queue.catch(() => {});
-    await this.index?.close().catch(() => {});
+    await Promise.resolve(this.waiting("file watcher", this.watcher?.close())).catch(() => {});
+    await this.waiting("index queue", this.queue).catch(() => {});
+    await this.waiting("index worker", this.index?.close())?.catch(() => {});
   }
 }

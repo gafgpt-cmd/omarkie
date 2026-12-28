@@ -28,7 +28,7 @@
     - waiting prints one line and has no time limit: it is a queue, never a failure. `OMARKIE_VERIFY_LOCK_SECONDS=N` sets a limit, which fails as step `lock`.
     - `--shard N/M` and `CI=true` skip it: CI takes the same files with `flock(1)`, so a CI shard on the machine runs alone. A run already inside a `flock` on it runs under that lock instead of waiting on itself, and other runs wait for all of it.
   - shards contend for CPU, so steps in parallel shards skip the per-step PERF wall budget; the solo lane, `--parallel 1`, `--shard N/M` and CI enforce it. In-test timing asserts always run.
-- Hang watchdog (every run, CI too): a step that printed `PASS` and stays silent and alive 300 s fails as `hung after PASS`, lists its process tree, ends it. Override `OMARKIE_VERIFY_EXIT_GRACE_SECONDS=N`.
+- Hang watchdog (every run, CI too): a step that printed `PASS` and stays silent and alive 300 s fails as `hung after PASS`, lists every process with its type, ends its tree. A desktop suite whose app is still closing after 10 s logs which waits on quit never ended (file watcher, index worker, Glass storage…). Override `OMARKIE_VERIFY_EXIT_GRACE_SECONDS=N`.
 - Run `npm run verify -- --changed origin/main` for the targeted set:
   - always: `verify:steps` (locales, `tsc -b`, vite build, unit tests).
   - plus: steps the diff against the merge base reaches: named in the command, in the suite's import closure, a fixture it names, or its area (`glass-*-desktop` for `GlassLayer.tsx`).
