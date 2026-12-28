@@ -69,7 +69,7 @@ import { helpTopic } from "../help/help-topics";
 import type { ScratchSave } from "./Scratchpad";
 import { queueLayerRestore, readViewBefore, readWorkspaces, saveViewBefore, saveWorkspace, workspaceSlots, type ViewBefore, type Workspace } from "./workspaces";
 import { glassScope, readGlassLayers } from "../glass/layers";
-import { didStep, forgetSteps, historyList, kept, ownHistory, redidStep, undidStep, useOneStep } from "../app-history";
+import { didStep, forgetSteps, historyList, kept, ownHistory, redidStep, stepComing, undidStep, useOneStep } from "../app-history";
 import { studyStepName } from "../history-names";
 import "./reading-layers.css";
 import "./rail.css";
@@ -315,7 +315,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       finally { if (--pending.current.count === 0) setBusy(false); }
     });
     pending.current.queue = turn;
-    return turn;
+    return replay ? turn : stepComing("study", turn);
   }
   async function put(items: StudyItem[]) { for (const item of items) await store(id, { action: "put", item }); }
   function write(item: StudyItem, previous?: StudyItem, focus = false, quiet = false) {
