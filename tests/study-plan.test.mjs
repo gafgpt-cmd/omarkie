@@ -114,7 +114,7 @@ test("the order names every note once and a link joins two different notes, what
   for (let run = 0; run < 3000; run++) {
     const reply = JSON.stringify({
       order: Array.from({ length: Math.floor(random() * 6) }, () => pick(random, [{ note: 1 + Math.floor(random() * 5), quote: id() }, null, { note: "2" }, 3])),
-      links: Array.from({ length: Math.floor(random() * 5) }, () => ({ from: id(), to: id(), why: pick(random, ["Same dose", "Both say 5 mg", "Both say 6 mg", "", 4, "[x](http://a.b)"]) })),
+      links: Array.from({ length: Math.floor(random() * 5) }, () => ({ from: id(), to: id(), why: pick(random, ["Same dose", "Both say 5 mg", "Both say 6 mg", "", 4, "[x](http://a.b)", "Same dose for the same patients ".repeat(4)]) })),
     });
     const { order, links } = readLinkReply(notes, ids, reply);
     assert.deepEqual(order.map(item => item.note).sort(), ["a.md", "b.md", "c.md"], reply);

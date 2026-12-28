@@ -91,7 +91,7 @@ export const LINK_INSTRUCTIONS = [
   "You order several study notes and link the ones that touch the same idea. You see each note's title and numbered quotes from it.", dataRule,
   "Reply as {\"order\":[{\"note\":1,\"quote\":\"1.2\"}],\"links\":[{\"from\":\"1.2\",\"to\":\"3.1\",\"why\":\"…\"}]}.",
   "order: every note once, by its number, what is needed first before what builds on it. quote: the number of the quote that best shows why the note stands there.",
-  "links: up to 12, only between two different notes whose quotes speak about the same thing, where reading one helps with the other. why: at most eight words in the notes' language that name what the two quotes share, using only what they state; it is the label on the line between them. No link is better than a weak one.",
+  "links: up to 12, only between two different notes whose quotes speak about the same thing, where reading one helps with the other. why: at most eight words in the notes' language that name what the two quotes share, using only what they state; it is the label on the line between them, and past 100 characters the link is left out. No link is better than a weak one.",
 ].join("\n");
 
 /** The one JSON object of a reply, also from inside a code fence or a sentence. Null when there is none. */
@@ -190,7 +190,7 @@ export function readLinkReply(notes, ids, reply) {
   for (const link of offered) {
     const from = ids.get(String(link?.from)), to = ids.get(String(link?.to));
     const why = typeof link?.why === "string" ? squeeze(link.why) : "";
-    if (!from || !to || from.at === to.at || !why || why.length > 300 || !plainAnswer(why) || links.length >= 12) continue;
+    if (!from || !to || from.at === to.at || !why || why.length > 100 || !plainAnswer(why) || links.length >= 12) continue;
     const known = new Set(numbers(`${from.quote} ${to.quote}`)), pair = [link.from, link.to].map(String).sort().join(" ");
     if (pairs.has(pair) || numbers(why).some(number => !known.has(number))) continue;
     pairs.add(pair);

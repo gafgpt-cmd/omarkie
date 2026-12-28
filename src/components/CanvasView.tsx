@@ -2,7 +2,7 @@ import { RenderedHtml } from "./RenderedHtml";
 import { createContext, lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import {
   Background, BaseEdge, ConnectionMode, Controls, Handle, MarkerType, MiniMap, NodeResizer, Panel, Position, ReactFlow, ReactFlowProvider,
-  useReactFlow,
+  getBezierPath, useReactFlow,
   type Connection, type Edge, type EdgeProps, type EdgeChangeset, type FinalConnectionState, type Node, type NodeChange, type NodeChangeset, type NodeProps, type OnSelectionChangeParams, type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -12,6 +12,7 @@ import { pinInNote, playInNote } from "../board/note-requests";
 import { answered, boardsChanged, guardBoard } from "../board/leave";
 import { BoardModes } from "../board/BoardModes";
 import { AddNotes } from "../board/AddNotes";
+import { labelSpots, yarnPath } from "../board/edge-labels";
 import { BoardStudyPlan, type StudyPlanTools } from "../board/BoardStudyPlan";
 import { addNotes, noteElsewhere, notesOnBoard, readyToOpen, refreshNotes, type NoteText } from "../board/board-notes";
 import { ChainPlace, NoteHead, noteTitle, NoteToggle } from "../board/NoteHead";
@@ -27,7 +28,7 @@ import { formatTime } from "../glass/timeline-model";
 import {
   addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupNodes,
   locateSubpath, newCanvasId, parseCanvas, redoCanvas, serializeCanvas, snapToGrid, undoCanvas, updateEdge, updateNode,
-  type CanvasInspection, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
+  type CanvasInspection, type CanvasEdge, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
 } from "../../shared/json-canvas.mjs";
 import { clipSource, quoteLine, type ClipSource } from "../../shared/papercut.mjs";
 import { boardLayerIds, cardLayer, cardLink } from "../../shared/board-links.mjs";
@@ -161,6 +162,8 @@ function cardLabel(node: CanvasNode) {
 // A typed string says how two cards relate; its weight is how strongly, drawn as thickness. Corcho draws yarn.
 function flowEdges(canvas: JsonCanvas, selected: Set<string>, corcho = false): Edge[] {
   const byId = new Map(canvasNodes(canvas).filter(node => !isScrap(node)).map(node => [node.id, node]));
+  const labelOf = (edge: CanvasEdge) => { const relation = edgeRelation(edge); return typeof edge.label === "string" ? edge.label : relation ? relationName(relation) : undefined; };
+  const spots = labelSpots(canvas, labelOf, corcho);
   return canvasEdges(canvas).flatMap(edge => {
     const from = byId.get(edge.fromNode), to = byId.get(edge.toNode);
     if (!from || !to || !finite(from) || !finite(to)) return [];
@@ -170,23 +173,25 @@ function flowEdges(canvas: JsonCanvas, selected: Set<string>, corcho = false): E
     const marker = { type: MarkerType.ArrowClosed, width: 18, height: 18, ...(color ? { color } : {}) };
     return [{
       id: edge.id, source: edge.fromNode, target: edge.toNode, sourceHandle: edge.fromSide ?? fromSide, targetHandle: edge.toSide ?? toSide,
-      label: typeof edge.label === "string" ? edge.label : relation ? relationName(relation) : undefined, selected: selected.has(edge.id),
+      label: labelOf(edge), selected: selected.has(edge.id),
       markerEnd: edge.toEnd === "none" ? undefined : marker, markerStart: edge.fromEnd === "arrow" ? marker : undefined,
       type: corcho ? "yarn" : undefined, className: relation ? `canvas-edge-${relation}` : undefined,
       style: color || weight > 1 ? { ...(color ? { stroke: color } : {}), ...(weight > 1 ? { strokeWidth: 1 + weight } : {}) } : undefined,
-      data: { weight },
+      data: { weight, lift: spots.get(edge.id)?.lift ?? 0 },
     }];
   });
 }
 
-// Yarn: a string pinned at both ends sags under its own weight.
-function YarnEdge({ id, sourceX, sourceY, targetX, targetY, markerEnd, markerStart, style, label, selected }: EdgeProps) {
-  const sag = Math.min(90, Math.hypot(targetX - sourceX, targetY - sourceY) * 0.2);
-  const middle = { x: (sourceX + targetX) / 2, y: (sourceY + targetY) / 2 + sag };
-  return <BaseEdge id={id} path={`M ${sourceX} ${sourceY} Q ${middle.x} ${middle.y} ${targetX} ${targetY}`} markerEnd={markerEnd} markerStart={markerStart}
-    style={style} className={`canvas-yarn${selected ? " selected" : ""}`} label={label} labelX={(sourceX + 2 * middle.x + targetX) / 4} labelY={(sourceY + 2 * middle.y + targetY) / 4} />;
+function YarnEdge({ id, sourceX, sourceY, targetX, targetY, markerEnd, markerStart, style, label, selected, data }: EdgeProps) {
+  const [path, x, y] = yarnPath({ x: sourceX, y: sourceY }, { x: targetX, y: targetY });
+  return <BaseEdge id={id} path={path} markerEnd={markerEnd} markerStart={markerStart}
+    style={style} className={`canvas-yarn${selected ? " selected" : ""}`} label={label} labelX={x} labelY={y + Number(data?.lift ?? 0)} />;
 }
-const edgeTypes = { yarn: YarnEdge };
+function PlainEdge({ id, sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, markerEnd, markerStart, style, label, data }: EdgeProps) {
+  const [path, x, y] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
+  return <BaseEdge id={id} path={path} markerEnd={markerEnd} markerStart={markerStart} style={style} label={label} labelX={x} labelY={y + Number(data?.lift ?? 0)} />;
+}
+const edgeTypes = { default: PlainEdge, yarn: YarnEdge };
 const noneUnsourced: ReadonlySet<string> = new Set();
 
 interface CardContext {

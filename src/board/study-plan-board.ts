@@ -44,8 +44,8 @@ export function noteCards(canvas: JsonCanvas, items: readonly PlanItem[]) {
 }
 
 const columnOf = 6, below = 60, beside = 320;
-// A link's reason is one line of text at the middle of its line, behind the cards. Side by side it has only the gap between
-// two cards to be read in; one above the other it has the free width at both sides.
+// A link's reason is one line of text at the middle of its line. Side by side it has only the gap between two cards; one
+// above the other it has the free width at both sides, so it stays on its own line.
 function inColumns(canvas: JsonCanvas, before: JsonCanvas, order: readonly string[]): JsonCanvas {
   const old = new Set(canvasNodes(before).map(node => node.id)), turn = (node: CanvasNode) => order.indexOf(noteOf(node) ?? "");
   const added = canvasNodes(canvas).filter(node => !old.has(node.id)).sort((a, b) => turn(a) - turn(b));

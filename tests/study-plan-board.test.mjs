@@ -9,6 +9,7 @@ import { canvasEdges, canvasNodes, emptyCanvas, moveNodes, parseCanvas, serializ
 import { clipSource } from "../shared/papercut.mjs";
 import { buildPlan, readNoteReply, sentText } from "../shared/study-plan.mjs";
 import { notesOnBoard, refreshNotes } from "../src/board/board-notes.ts";
+import { labelSpots } from "../src/board/edge-labels.ts";
 import { acceptsOn, lostQuote, notesOf, putOnBoard, queueCard } from "../src/board/study-plan-board.ts";
 import { estudioSources } from "../src/components/fold/estudio-study.ts";
 
@@ -54,6 +55,23 @@ test("nothing on the board covers the line a link's reason is written on, a note
     for (const { fromNode, toNode } of chain) {
       const from = cards.get(fromNode), middle = (from.y + from.height + cards.get(toNode).y) / 2;
       assert.deepEqual([...cards.values()].filter(card => card.y - 20 < middle && middle < card.y + card.height + 20).map(noteOf), []);
+    }
+  }
+});
+
+// The same reason between notes the reader had already set side by side, 60 apart, or with a card of theirs in the way.
+test("a link's reason moves to where no card covers it when its notes already stand on the board", () => {
+  const start = putOnBoard(emptyCanvas(), "a", [plan.order], notes), why = "Decompensated heart failure: do not give the drug";
+  const at = { "metformin.md": [0, 0], "beta.md": [300, 0], "prompt.md": [600, 0] }, apart = { "metformin.md": [0, 0], "beta.md": [900, 0], "prompt.md": [450, -20] };
+  for (const [name, places] of Object.entries({ at, apart })) for (const corcho of [false, true]) {
+    const placed = { nodes: canvasNodes(start).map(node => ({ ...node, x: places[noteOf(node)][0], y: places[noteOf(node)][1] })), edges: [] };
+    const linked = putOnBoard(placed, "b", plan.links.map(link => ({ ...link, why })), notes), spots = [...labelSpots(linked, edge => edge.label, corcho).values()];
+    assert.ok(spots.length >= 2, name);
+    for (const [index, spot] of spots.entries()) {
+      // 49 letters at 10 px are more than 200 px wide.
+      assert.ok(spot.width > 200);
+      const covers = box => box.x < spot.x + spot.width && spot.x < box.x + box.width && box.y < spot.y + spot.height && spot.y < box.y + box.height;
+      assert.deepEqual([...canvasNodes(linked).filter(covers).map(noteOf), ...spots.slice(0, index).filter(covers)], [], name);
     }
   }
 });
