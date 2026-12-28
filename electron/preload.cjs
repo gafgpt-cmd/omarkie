@@ -133,7 +133,7 @@ contextBridge.exposeInMainWorld("desktop", {
   importImage: (id, bytes, name, options) => call("image", id, bytes, name, options),
   exportPdf: (_html, options) => call("pdf", options),
   openLink: (url) => call("link", url),
-  openDocumentLink: (id, url) => call("documentLink", id, url),
+  openDocumentLink: (id, url, wiki) => call("documentLink", id, url, wiki),
   readPdf: (id, url) => call("readPdf", id, url),
   openPdfExternal: (id, url) => call("openPdfExternal", id, url),
   confirmDiscard: (name) => call("discard", name),

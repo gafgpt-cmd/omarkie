@@ -1389,14 +1389,14 @@ const handlers = {
     });
     if (result.response === 1) await shell.openExternal(parsed.href);
   },
-  documentLink: async (_, id, address) => {
+  documentLink: async (_, id, address, wiki = false) => {
     const record = store.require(id), [file, ...fragment] = String(address).split("#"), relative = decodeURIComponent(file);
     let anchor = fragment.join("#");
     try { anchor = decodeURIComponent(anchor); } catch { /* A stray % is part of the heading. */ }
     if (!record.path || path.isAbsolute(relative) || relative.includes(":") || relative.includes("\\")) throw new Error(t("请先保存文档，并使用相对 Markdown 文件路径。"));
     const base = await realpath(path.dirname(record.path));
-    // A link may leave the extension out, as it may in an indexed folder.
-    const names = /\.[^/]+$/.test(relative) ? [relative] : [".md", ".markdown", ".mdown"].map(extension => relative + extension);
+    // A link may leave the extension out, as it may in an indexed folder. A wiki link's name may hold a dot: [[Dr. Nap]].
+    const names = (wiki ? /\.(?:md|markdown|mdown)$/i : /\.[^/]+$/).test(relative) ? [relative] : [".md", ".markdown", ".mdown"].map(extension => relative + extension);
     let target;
     for (const name of names) target ??= await realpath(path.resolve(base, name)).catch(error => { if (error.code !== "ENOENT") throw error; });
     if (!target) throw new Error(t("未找到目标"));
