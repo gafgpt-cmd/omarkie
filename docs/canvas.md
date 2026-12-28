@@ -188,6 +188,38 @@ Left by design: Explode fly-to-focus centres the focused card, so neighbours can
 - **Send to** → **Heading**: a live note card on that section; it follows the note.
 - **Ask Tutor**: user-triggered only. A preview shows exactly the selected clips first. No Tutor state in the `.canvas`.
 
+## AI study plan
+
+**AI study plan** in the board's tools (Arrange) opens a panel with three steps.
+
+1. **Pick notes**: one folder's notes, or the whole folder. The panel names the notes, their characters, the program and the number of requests. Unsaved edits of a picked note are saved first.
+2. **Send**: the program reads each note, then orders and links them. **Cancel** stops it. A request stops after 3 minutes.
+3. **Accept or reject**: a reading order, links between notes and draft cards.
+
+| Accepted | Becomes |
+|---|---|
+| Reading order | the notes on the board, chained in that order |
+| Link | an edge between the parts it quotes, with its reason as label |
+| Draft card | a card in **Study plan**, due now |
+
+- One **Undo** takes back the last accept, its cards too. **Accept all** is one accept.
+- A rejected piece leaves nothing. Nothing is saved before an accept.
+- Each link and card quotes its notes word for word. One that does not is left out, and the panel says how many.
+- **Plan without AI**: the folder's own order and cards from the notes' own words. No program runs, and it works offline.
+
+What leaves the computer, only on **Send**:
+
+| Sent | Never sent |
+|---|---|
+| Text of the picked notes, one request each; a note past 24,000 characters goes in parts | Ink, pictures, comments, scraps, other notes |
+| One last request with titles and quotes only, for two notes or more | API keys: they are taken out of the program's environment |
+
+- It goes to **Claude Code**, **Codex** or **Gemini CLI**, signed in to your own plan, with its tools off. An API key sign-in is refused.
+- Your own standing instruction file for Codex (`AGENTS.md`) or Gemini (`GEMINI.md`) goes along, because the program adds it. Gemini CLI also makes a small request of its own to choose a model.
+- Claude Code needs 2.1.248 or newer.
+- A folder set to never go online is refused; plan it without AI.
+- Do not send notes that name patients.
+
 ## Memory palace
 
 - In **Estudio**, choose **Add to memory palace**, then pick a board or create one.
@@ -197,6 +229,7 @@ Left by design: Explode fly-to-focus centres the focused card, so neighbours can
 
 ## Offline
 
+- Only **Send** in the AI study plan reaches the network, through the program you chose.
 - Link cards render URL text only; no fetch, no favicon, no preview.
 - Desktop test (`tests/canvas-desktop.mjs`) asserts zero HTTP(S) requests through open, clip, edit, reload, conflict, jump and Tutor preview.
 

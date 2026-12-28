@@ -2,7 +2,7 @@ import { RenderedHtml } from "./RenderedHtml";
 import { createContext, lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import {
   Background, BaseEdge, ConnectionMode, Controls, Handle, MarkerType, MiniMap, NodeResizer, Panel, Position, ReactFlow, ReactFlowProvider,
-  useReactFlow,
+  getBezierPath, useReactFlow,
   type Connection, type Edge, type EdgeProps, type EdgeChangeset, type FinalConnectionState, type Node, type NodeChange, type NodeChangeset, type NodeProps, type OnSelectionChangeParams, type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -12,6 +12,8 @@ import { pinInNote, playInNote } from "../board/note-requests";
 import { answered, boardsChanged, guardBoard } from "../board/leave";
 import { BoardModes } from "../board/BoardModes";
 import { AddNotes } from "../board/AddNotes";
+import { labelSpots, yarnPath } from "../board/edge-labels";
+import { BoardStudyPlan, type StudyPlanTools } from "../board/BoardStudyPlan";
 import { addNotes, noteElsewhere, notesOnBoard, readyToOpen, refreshNotes, type NoteText } from "../board/board-notes";
 import { ChainPlace, NoteHead, noteTitle, NoteToggle } from "../board/NoteHead";
 import { overScraps, ScrapsPanel } from "../board/ScrapsPanel";
@@ -26,7 +28,7 @@ import { formatTime } from "../glass/timeline-model";
 import {
   addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupNodes,
   locateSubpath, newCanvasId, parseCanvas, redoCanvas, serializeCanvas, snapToGrid, undoCanvas, updateEdge, updateNode,
-  type CanvasInspection, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
+  type CanvasInspection, type CanvasEdge, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
 } from "../../shared/json-canvas.mjs";
 import { clipSource, quoteLine, type ClipSource } from "../../shared/papercut.mjs";
 import { boardLayerIds, cardLayer, cardLink } from "../../shared/board-links.mjs";
@@ -68,6 +70,7 @@ export interface CanvasViewProps {
   // focus: the Glass element to select once the note is open.
   openNote(file: string, line: number, focus?: string): void;
   askTutor?(text: string): void;
+  studyPlan?: StudyPlanTools;
   // The folder's notes, by path in it, for Add notes.
   folderNotes: string[];
   // The note being read, its own board, and its board pulled apart to read.
@@ -159,6 +162,8 @@ function cardLabel(node: CanvasNode) {
 // A typed string says how two cards relate; its weight is how strongly, drawn as thickness. Corcho draws yarn.
 function flowEdges(canvas: JsonCanvas, selected: Set<string>, corcho = false): Edge[] {
   const byId = new Map(canvasNodes(canvas).filter(node => !isScrap(node)).map(node => [node.id, node]));
+  const labelOf = (edge: CanvasEdge) => { const relation = edgeRelation(edge); return typeof edge.label === "string" ? edge.label : relation ? relationName(relation) : undefined; };
+  const spots = labelSpots(canvas, labelOf, corcho);
   return canvasEdges(canvas).flatMap(edge => {
     const from = byId.get(edge.fromNode), to = byId.get(edge.toNode);
     if (!from || !to || !finite(from) || !finite(to)) return [];
@@ -168,23 +173,25 @@ function flowEdges(canvas: JsonCanvas, selected: Set<string>, corcho = false): E
     const marker = { type: MarkerType.ArrowClosed, width: 18, height: 18, ...(color ? { color } : {}) };
     return [{
       id: edge.id, source: edge.fromNode, target: edge.toNode, sourceHandle: edge.fromSide ?? fromSide, targetHandle: edge.toSide ?? toSide,
-      label: typeof edge.label === "string" ? edge.label : relation ? relationName(relation) : undefined, selected: selected.has(edge.id),
+      label: labelOf(edge), selected: selected.has(edge.id),
       markerEnd: edge.toEnd === "none" ? undefined : marker, markerStart: edge.fromEnd === "arrow" ? marker : undefined,
       type: corcho ? "yarn" : undefined, className: relation ? `canvas-edge-${relation}` : undefined,
       style: color || weight > 1 ? { ...(color ? { stroke: color } : {}), ...(weight > 1 ? { strokeWidth: 1 + weight } : {}) } : undefined,
-      data: { weight },
+      data: { weight, lift: spots.get(edge.id)?.lift ?? 0 },
     }];
   });
 }
 
-// Yarn: a string pinned at both ends sags under its own weight.
-function YarnEdge({ id, sourceX, sourceY, targetX, targetY, markerEnd, markerStart, style, label, selected }: EdgeProps) {
-  const sag = Math.min(90, Math.hypot(targetX - sourceX, targetY - sourceY) * 0.2);
-  const middle = { x: (sourceX + targetX) / 2, y: (sourceY + targetY) / 2 + sag };
-  return <BaseEdge id={id} path={`M ${sourceX} ${sourceY} Q ${middle.x} ${middle.y} ${targetX} ${targetY}`} markerEnd={markerEnd} markerStart={markerStart}
-    style={style} className={`canvas-yarn${selected ? " selected" : ""}`} label={label} labelX={(sourceX + 2 * middle.x + targetX) / 4} labelY={(sourceY + 2 * middle.y + targetY) / 4} />;
+function YarnEdge({ id, sourceX, sourceY, targetX, targetY, markerEnd, markerStart, style, label, selected, data }: EdgeProps) {
+  const [path, x, y] = yarnPath({ x: sourceX, y: sourceY }, { x: targetX, y: targetY });
+  return <BaseEdge id={id} path={path} markerEnd={markerEnd} markerStart={markerStart}
+    style={style} className={`canvas-yarn${selected ? " selected" : ""}`} label={label} labelX={x} labelY={y + Number(data?.lift ?? 0)} />;
 }
-const edgeTypes = { yarn: YarnEdge };
+function PlainEdge({ id, sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, markerEnd, markerStart, style, label, data }: EdgeProps) {
+  const [path, x, y] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
+  return <BaseEdge id={id} path={path} markerEnd={markerEnd} markerStart={markerStart} style={style} label={label} labelX={x} labelY={y + Number(data?.lift ?? 0)} />;
+}
+const edgeTypes = { default: PlainEdge, yarn: YarnEdge };
 const noneUnsourced: ReadonlySet<string> = new Set();
 
 interface CardContext {
@@ -523,7 +530,7 @@ function InkOverlay({ arrow, toFlow, done }: { arrow: boolean; toFlow(point: { x
   </div>;
 }
 
-function Board({board: initial, parsed, vault, folderNotes, clips, study, focusId, problem = "", close, showAll, read, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; folderNotes: string[]; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; problem?: string; close(): void; showAll(): void; read?(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
+function Board({board: initial, parsed, vault, folderNotes, clips, study, focusId, problem = "", close, showAll, read, openNote, askTutor, studyPlan }: { studyPlan?: StudyPlanTools; board: CanvasBoard; parsed: ParsedBoard; vault: string; folderNotes: string[]; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; problem?: string; close(): void; showAll(): void; read?(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
   // A note board in the store home is read and saved there; a copy of it lands there too.
   const where = useMemo(() => initial.home ? { home: true } : {}, [initial.home]);
   const flow = useReactFlow(), backdrop = useRef<HTMLDivElement>(null), shell = useRef<HTMLElement>(null);
@@ -538,6 +545,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
   const focusTarget = explicitFocus ?? opening.id;
   const [history, setHistory] = useState(opening.history);
   const historyRef = useRef(history), metaRef = useRef(meta);
+  const [planning, setPlanning] = useState(false);
   const [lastSaved, setLastSaved] = useState(parsed.canvas);
   const saved = useRef<JsonCanvas>(parsed.canvas);
   const selection = useRef<string[]>(explicitFocus ? [explicitFocus] : []);
@@ -1631,6 +1639,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
                 {off > 0 && <button type="button" data-board-bring-back onClick={returnParts} title={t("Return every part taken off this board to its place")}><CornerUpLeft size={15} />{t("Bring back {{count}}", { count: off })}</button>}
                 <button type="button" onClick={undo} disabled={!history.past.length} title={`${t("Undo")} (Ctrl+Z)`} aria-label={t("Undo")}><Undo2 size={15} /></button>
                 <button type="button" onClick={redo} disabled={!history.future.length} title={`${t("Redo")} (Ctrl+Shift+Z)`} aria-label={t("Redo")}><Redo2 size={15} /></button>
+                {studyPlan && <button type="button" data-board-tool="plan" aria-pressed={planning} onClick={() => setPlanning(!planning)} title={t("Pick notes and get a reading order, links and cards to accept or reject")}><Sparkles size={15} />{t("AI study plan")}</button>}
               </>}
               <button type="button" data-canvas-fold aria-pressed={outline} onClick={() => setOutline(open => !open)}
                 title={t("Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows")}><ListTree size={15} />{t("Fold board")}</button>
@@ -1678,12 +1687,15 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
           </ReactFlow>
           {!playing && (!readOnly || scraps.length > 0) && <ScrapsPanel scraps={scraps} pictures={pictures} target={toCorner} readOnly={readOnly} take={!readOnly && canvasNodes(canvas).some(node => selected.includes(node.id) && canScrap(node)) ? () => { if (intoScraps(selected)) shell.current?.focus({ preventScroll: true }); } : undefined} add={text => keepScrap({ type: "text", text, width: 260, height: 140 })}
             addPicture={() => void scrapPicture()} put={putScrap} remove={id => remove([id], [])} dropFiles={host.canvasDrop && (event => dropCards([...event.dataTransfer.files], treeFile(event), { x: 0, y: 0 }, true))} />}
+          {studyPlan && !readOnly && <BoardStudyPlan vault={vault} folder={(initial.note ?? meta.file).split("/").slice(0, -1).join("/")} tools={studyPlan} history={history} board={historyRef} commit={commit} say={setNotice}
+            open={planning} hidden={!!playing} close={() => { setPlanning(false); shell.current?.focus({ preventScroll: true }); }} leaveFor={leaveFor} />}
           {drawing && <InkOverlay arrow={drawing === "arrow"} toFlow={point => flow.screenToFlowPosition(point)} done={saveInk} />}
           {nodes.length === 0 && !readOnly && <div className="canvas-empty" data-canvas-empty>
             <div className="canvas-empty-card">
               <strong>{t("Blank canvas board")}</strong>
               <p>{t("Add a card or drag connection handles between ideas. To send selected words here, use Send to, then Note board or A board you pick. To send Glass notes, use Send to board.")}</p>
               <button type="button" onClick={() => addText()}><StickyNote size={14} aria-hidden="true" />{t("Add text card")}</button>
+              {studyPlan && <button type="button" className="ai-plan-open" onClick={() => setPlanning(true)}><Sparkles size={14} aria-hidden="true" />{t("AI study plan")}</button>}
             </div>
           </div>}
         </div>
@@ -1770,7 +1782,7 @@ function Picker({ vault, close, open, problem, study, note, openNoteBoard }: { n
   </div>;
 }
 
-export default function CanvasView({ vault, folderNotes, request, close, openNote, askTutor, note, openNoteBoard, read }: CanvasViewProps) {
+export default function CanvasView({ vault, folderNotes, request, close, openNote, askTutor, note, openNoteBoard, read, studyPlan }: CanvasViewProps) {
   // key: the file asked for, or the note whose own board is asked for (found or made by the host).
   const [opened, setOpened] = useState<{ key: string; board: CanvasBoard; parsed: ParsedBoard } | null>(null);
   const [error, setError] = useState("");
@@ -1836,6 +1848,6 @@ export default function CanvasView({ vault, folderNotes, request, close, openNot
     onClick={event => { if (event.target === event.currentTarget) close(); }}><Loader2 size={22} className="board-spin" /></div>;
   return <ReactFlowProvider>
     <Board key={`${opened.board.file}:${opened.board.hash}:${request.study ? request.at : ""}:${request.focusId ?? ""}`} board={opened.board} parsed={opened.parsed} vault={vault} folderNotes={folderNotes} clips={request.clips}
-      study={request.study} focusId={request.focusId} problem={opened.key === requested ? request.problem : undefined} read={request.note && request.note === note && opened.key === requested ? read : undefined} close={close} showAll={showAll} openNote={openNote} askTutor={askTutor} />
+      study={request.study} focusId={request.focusId} problem={opened.key === requested ? request.problem : undefined} read={request.note && request.note === note && opened.key === requested ? read : undefined} close={close} showAll={showAll} openNote={openNote} askTutor={askTutor} studyPlan={studyPlan} />
   </ReactFlowProvider>;
 }

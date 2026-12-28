@@ -192,9 +192,12 @@ function terminateChild(child) {
   child.once("close", () => clearTimeout(killer));
 }
 
-function runAgentPrompt({ binary, agentId, label, prompt, cwd, env = process.env, signal, timeoutMs = 180_000, spawnProcess = spawn }) {
-  const { args, stdin } = buildAgentInvocation(agentId, prompt);
-  const name = label || byId.get(agentId)?.label || agentId;
+function runAgentPrompt({ agentId, label, prompt, ...options }) {
+  return runAgentProgram({ ...options, ...buildAgentInvocation(agentId, prompt), name: label || byId.get(agentId)?.label || agentId });
+}
+
+/** One run of a CLI program. A failure carries `code`, and what the program wrote as `stdout` and `stderr`. */
+export function runAgentProgram({ binary, args, stdin = null, name, cwd, env = process.env, signal, timeoutMs = 180_000, spawnProcess = spawn }) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(Object.assign(new Error("The local agent was disconnected."), { name: "AbortError" }));
@@ -215,11 +218,11 @@ function runAgentPrompt({ binary, agentId, label, prompt, cwd, env = process.env
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
     };
-    const finish = (error, value) => {
+    const finish = (error, value, code) => {
       if (settled) return;
       settled = true;
       cleanup();
-      if (error) reject(error);
+      if (error) reject(code ? Object.assign(error, { code, stdout: stripAnsi(stdout), stderr: stripAnsi(stderr) }) : error);
       else resolve(value);
     };
     const onAbort = () => {
@@ -255,7 +258,7 @@ function runAgentPrompt({ binary, agentId, label, prompt, cwd, env = process.env
     child.on("error", error => {
       finish(error.code === "ENOENT"
         ? new Error("That CLI agent is not installed on PATH.")
-        : new Error(`${name} could not start: ${error.message}`));
+        : new Error(`${name} could not start: ${error.message}`), undefined, error.code === "ENOENT" ? "AGENT_MISSING" : "AGENT_FAILED");
     });
     child.once("close", (code, exitSignal) => {
       stdout += outDecoder.end();
@@ -265,22 +268,22 @@ function runAgentPrompt({ binary, agentId, label, prompt, cwd, env = process.env
         return;
       }
       if (timedOut) {
-        finish(new Error(`${name} timed out before replying.`));
+        finish(new Error(`${name} timed out before replying.`), undefined, "AGENT_TIMEOUT");
         return;
       }
       if (overflow) {
-        finish(new Error(`${name} returned too much output.`));
+        finish(new Error(`${name} returned too much output.`), undefined, "AGENT_FAILED");
         return;
       }
       if (code !== 0) {
         const detail = stripAnsi(stderr).trim().split(/\r?\n/).filter(Boolean).at(-1);
         const reason = detail ? detail.slice(0, 200) : (exitSignal ? `signal ${exitSignal}` : `exit ${code}`);
-        finish(new Error(`${name} failed: ${reason}`));
+        finish(Object.assign(new Error(`${name} failed: ${reason}`), { exitCode: code }), undefined, "AGENT_FAILED");
         return;
       }
       const reply = stripAnsi(stdout).replace(/\r\n?/g, "\n").trim();
       if (!reply) {
-        finish(new Error(`${name} returned an empty reply.`));
+        finish(new Error(`${name} returned an empty reply.`), undefined, "AGENT_EMPTY");
         return;
       }
       finish(undefined, reply.slice(0, maxReplyChars));

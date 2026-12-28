@@ -226,7 +226,7 @@ Open from **Draw → Card**:
 Open from bottom bar **Study** → **Study plan** (needs an open folder):
 - **Retention & Streak**: 7 / 30 / 90-day pass rate and active streak.
 - **Mastery map**: per-section status (`Solid`, `Shaky`, `Weak`, `Unseen`) for the current note; click any section to jump directly to it.
-- **Lanes**: **Due cards** (click **Review due cards**), **Weak spots** (click one to open its part on the note's board), and **Unread sections** across the entire vault.
+- **Lanes**: **Due cards** (click **Review due cards**; a card new from an AI study plan says so), **Weak spots** (click one to open its part on the note's board), and **Unread sections** across the entire vault.
 
 ---
 
@@ -256,6 +256,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 - **Add notes** puts several notes of the folder on the board at once. The arrow on a note opens it into its parts where it sits, and closes it again. A part you drag out stays out.
 - **Link**, then press a card, chains parts of different notes; dragging the dot on a card's edge does the same. The numbers show the order **Play** walks. A closed note opens for its step.
 - **Scraps** (bottom left) keeps loose text, pictures and parts at hand. Drag one onto the board when you need it. Play skips them.
+- **AI study plan**: pick notes or a folder, check what is sent and to which program, then **Send**. Accept or reject the reading order, links and cards it proposes; one **Undo** takes back the last accept. **Plan without AI** works offline. What leaves the computer: [Canvas](canvas.md#ai-study-plan).
 - **All boards**: every board in the folder, and **New empty board**.
 - **Exit**: press `Esc` (if a toolbar button has focus, press `Esc` once to return focus to the canvas, then `Esc` to exit) or click `×`.
 

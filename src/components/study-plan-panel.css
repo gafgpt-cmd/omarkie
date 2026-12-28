@@ -1,0 +1,45 @@
+.ai-plan { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-wrap: anywhere; }
+.ai-plan-body { flex: 1 1 auto; min-height: 0; padding: 14px 16px; overflow: auto; }
+.ai-plan > footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px; border-block-start: 1px solid var(--border); }
+.ai-plan > footer p { flex-basis: 100%; box-sizing: border-box; margin: 0; }
+/* Out of the row while empty, but still there for a screen reader to hear the next words. */
+.ai-plan > footer p:empty { position: absolute; }
+.ai-plan :is(h3, h4) { margin: 0 0 8px; font-size: 15px; }
+.ai-plan h4 { margin-block-start: 18px; font-size: 14px; }
+.ai-plan :is(h3, h4) > span { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.ai-plan h3:focus { outline: none; }
+.ai-plan button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 5px; font: inherit; color: var(--ink); background: var(--paper); cursor: pointer; }
+.ai-plan button:hover:not(:disabled) { border-color: var(--accent); }
+.ai-plan button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ai-plan button:disabled { opacity: .5; cursor: default; }
+.ai-plan .primary-button:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.ai-plan-folder { display: grid; gap: 4px; margin-block-end: 10px; }
+.ai-plan-folder select { min-width: 0; padding: 5px; border: 1px solid var(--border); border-radius: 4px; font: inherit; color: inherit; background: var(--paper); }
+/* The list gives way first: what is sent, to whom, and the line about patients stay in view above Send. */
+.ai-plan-pick { display: flex; flex-direction: column; }
+.ai-plan-pick > * { flex: none; }
+.ai-plan-pick > .ai-plan-picks { flex: 0 1 auto; min-height: 96px; overflow: auto; scrollbar-width: thin; }
+.ai-plan-picks { border-block: 1px solid var(--border); }
+.ai-plan-picks span { min-width: 0; }
+.ai-plan-picks small { display: block; color: var(--muted); }
+.ai-plan-picks label { display: flex; align-items: center; gap: 8px; padding: 6px 2px; cursor: pointer; }
+.ai-plan-picks label + label { border-block-start: 1px solid var(--border); }
+.ai-plan-picks input { flex: none; margin: 0; accent-color: var(--accent); }
+.ai-plan dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 10px 0; }
+.ai-plan dt, .ai-plan-mute, .ai-plan-note span, .ai-plan-source { color: var(--muted); }
+.ai-plan dd { margin: 0; }
+.ai-plan dd > p { margin: 4px 0 0; }
+.ai-plan-error { padding: 8px 10px; border-inline-start: 3px solid var(--error, #b3261e); background: var(--sidebar); }
+.ai-plan-note p { margin: 10px 0 4px; }
+.ai-plan-note progress { display: block; width: 100%; height: 6px; accent-color: var(--accent); }
+.ai-plan-body > ul { margin: 0; padding: 0; list-style: none; }
+.ai-plan-item { padding: 10px 0; border-block-end: 1px solid var(--border); }
+.ai-plan-item > p, .ai-plan-answer { margin: 0 0 6px; }
+.ai-plan-answer { white-space: pre-wrap; }
+.ai-plan-answer.card-answer-table { white-space: normal; overflow-x: auto; }
+.ai-plan-item ol { margin: 0 0 6px; padding-inline-start: 22px; }
+.ai-plan-item q { display: block; margin: 3px 0 6px; padding-inline-start: 8px; border-inline-start: 2px solid var(--border); color: var(--muted); }
+.ai-plan-item .ai-plan-source q { display: inline; padding: 0; border: 0; }
+.ai-plan-item[data-decided="rejected"] > :not(.ai-plan-choice) { opacity: .55; }
+.ai-plan-choice { display: flex; gap: 8px; }
+.ai-plan-choice b { display: inline-flex; align-items: center; gap: 5px; }

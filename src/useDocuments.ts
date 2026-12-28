@@ -135,25 +135,26 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   useEffect(() => {
     setSetting("omarkie-autosave", String(autosave));
   }, [autosave]);
+  /** True once this note's text is on disk. A refusal is told to the reader here, never thrown. */
   async function save(
     saveAs = false,
     id = current.current.activeId,
     force = false,
     automatic = false,
-  ) {
+  ): Promise<boolean> {
     let record = current.current.documents.find((record) => record.id === id);
-    if (!record) return;
-    if (!prepareEditor.current()) { if (!automatic) setMessage(t("请先完成当前输入法组合输入，再保存。")); return; }
-    if (record.conflict && !force && !saveAs) { if (!automatic) setMessage(host.resolveConflict ? t("The file on disk has changed. Choose Compare versions or Save a Copy.") : t("磁盘文件已改变，请选择重新载入、另存副本或确认覆盖。")); return; }
+    if (!record) return false;
+    if (!prepareEditor.current()) { if (!automatic) setMessage(t("请先完成当前输入法组合输入，再保存。")); return false; }
+    if (record.conflict && !force && !saveAs) { if (!automatic) setMessage(host.resolveConflict ? t("The file on disk has changed. Choose Compare versions or Save a Copy.") : t("磁盘文件已改变，请选择重新载入、另存副本或确认覆盖。")); return false; }
     if (
       automatic &&
       (!record.path || record.conflict || inFlight.current.has(id))
     )
-      return;
+      return false;
     // Several presses can wait on one write; only the first to wake may start the next, the rest wait for that one.
     while (inFlight.current.has(id)) await inFlight.current.get(id);
     record = current.current.documents.find(item => item.id === id);
-    if (!record) return;
+    if (!record) return false;
     const snapshot = record;
     setSaving(true);
     const promise = host
@@ -168,18 +169,20 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
             bom: result.bom, encoding: result.encoding,
             conflict: false,
           });
+        return !!result;
       })
       .catch((error) => {
-        if ((error as { code?: string }).code !== "EXTERNAL_CHANGE") return notify(error);
+        if ((error as { code?: string }).code !== "EXTERNAL_CHANGE") { notify(error); return false; }
         update(id, { conflict: true });
         if (saveAs) setMessage(t("Nothing was saved: that file changed outside Omarkie. Choose a different name."));
+        return false;
       })
       .finally(() => {
         inFlight.current.delete(id);
         setSaving(inFlight.current.size > 0);
       });
     inFlight.current.set(id, promise);
-    await promise;
+    return promise;
   }
   const autosaveRecord = useEffectEvent((id: string) => save(false, id, false, true));
   const refreshFiles = useEffectEvent(refresh);

@@ -18,7 +18,7 @@ import "./study-cockpit.css";
 // Where a cockpit number is made: the Study panel, Learning mode (layers + presets), Fold, Glass, or the note board.
 export type StudyPlace = "study-make" | "study-quiz" | "study-review" | "learning" | "fold" | "glass" | "board";
 export interface CockpitTarget { note: string; section?: string; source?: string; evidence?: readonly PersonalQuote[]; exact?: boolean }
-interface Due { id: string; note: string; front: string }
+interface Due { id: string; note: string; front: string; planned?: boolean }
 interface Weak extends CockpitTarget { id: string; front: string; weight: number; kind: "card" | "exam" }
 interface Unread { note: string; section: StudySection }
 interface Inventory { notes: Set<string>; sectionsByNote: Map<string, StudySection[]>; unread: Unread[]; misses: Weak[] }
@@ -338,7 +338,7 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
               action={snapshot.due.length > 0 && <div className="dialog-actions cockpit-review">
                 <button className="primary-button" type="button" onClick={event => start(event.currentTarget)}>{t("Review due cards")}</button>
               </div>}
-              row={card => <li key={card.id}><button type="button" onClick={event => start(event.currentTarget, card.id)}><strong>{card.front}</strong><small>{card.note}</small></button></li>} />
+              row={card => <li key={card.id}><button type="button" onClick={event => start(event.currentTarget, card.id)}><strong>{card.front}</strong><small>{card.planned ? t("{{note}}, new from the AI study plan", { note: card.note }) : card.note}</small></button></li>} />
             <Lane id="weak" icon={<Bolt />} title={t("Weak spots")} empty={t("No weak spots yet.")} rows={snapshot.weak}
               row={spot => <li key={JSON.stringify([spot.kind, spot.note, spot.id])}><button type="button" disabled={jumping} title={t(openBoard ? "Open this on the note's board" : "Go to where this comes from in the note")}
                 aria-current={here(JSON.stringify([spot.kind, spot.note, spot.id]))} onClick={() => void jump(spot, JSON.stringify([spot.kind, spot.note, spot.id]), spot.front, openBoard)}>
