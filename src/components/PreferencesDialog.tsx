@@ -34,7 +34,7 @@ function NumberField({ label, value, min, max, step, apply }: { label: string; v
   }} /><small>{min}–{max}</small></>;
 }
 
-export function PreferencesDialog({ value, change, theme, changeTheme, themes, installTheme, removeTheme, background, chooseBackground, clearBackground, plugins, close, agentSlot, foldNote }: { value: Preferences; change(next: Preferences): void; theme: string; changeTheme(theme: string): void; themes: { id: string; name: string }[]; installTheme(): Promise<void>; removeTheme(id: string): Promise<void>; background: BackgroundAsset | null; chooseBackground(): Promise<void>; clearBackground(): Promise<void>; plugins(): void; close(): void; agentSlot?(element: HTMLElement | null): void; foldNote?: { key: string; name: string } }) {
+export function PreferencesDialog({ value, change, theme, changeTheme, themes, installTheme, removeTheme, background, chooseBackground, clearBackground, plugins, close, saveSession, agentSlot, foldNote }: { value: Preferences; change(next: Preferences): void; theme: string; changeTheme(theme: string): void; themes: { id: string; name: string }[]; installTheme(): Promise<void>; removeTheme(id: string): Promise<void>; background: BackgroundAsset | null; chooseBackground(): Promise<void>; clearBackground(): Promise<void>; plugins(): void; close(): void; saveSession(): Promise<unknown>; agentSlot?(element: HTMLElement | null): void; foldNote?: { key: string; name: string } }) {
   const [conversion, setConversion] = useState<{ pandoc: string; word: boolean; libreOffice?: string }>({ pandoc: "", word: false }), [error, setError] = useState(""), [themeError, setThemeError] = useState("");
   useEffect(() => { void host.conversionSettings().then(setConversion).catch(e => setError(e.message)); }, []);
   const [voice, setVoice] = useState<VoiceInfo>();
@@ -47,7 +47,12 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
   const grammar = grammarEndpoint(value.grammarUrl ?? grammarDefault);
   const options = [["imageAutoUpload", t("插入后通过 PicGo 自动上传")], ["remoteImages", t("显示远程图片")], ["imagePrefix", t("相对图片路径使用 ./ 前缀")], ["imageEscape", t("自动转义图片路径")], ["spellcheck", t("拼写检查")], ["autoPair", t("自动配对括号与引号")], ["highlight", t("高亮：==文字==")], ["subscript", t("下标：H~2~O")], ["superscript", t("上标：X^2^")], ["emoji", t("Emoji：:smile:")], ["inlineMath", t("行内公式：$x^2$")]] as const;
   async function changeLanguage(choice: string) {
-    if (window.desktop?.setLanguage) { const result = await window.desktop.setLanguage(choice); if (!result?.ok) setError(result?.error || t("语言无效。")); return; }
+    if (window.desktop?.setLanguage) {
+      // The switch reloads the window, and a session save still waiting for a pause in typing goes with the old page.
+      try { await saveSession(); } catch (e) { setError((e as Error).message); return; }
+      const result = await window.desktop.setLanguage(choice); if (!result?.ok) setError(result?.error || t("语言无效。"));
+      return;
+    }
     localStorage.setItem(languageKey, choice);
     location.reload();
   }
