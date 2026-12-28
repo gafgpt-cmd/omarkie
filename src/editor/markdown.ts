@@ -364,7 +364,7 @@ export function numberedBlocks(nodes: { line: number; kind: string; source: stri
   return items;
 }
 export function extractHeadings(source: string): Heading[] {
-  const env: { headings?: Heading[] } = {};
+  const env: { headings?: Heading[]; cautious: boolean; headingsOnly: boolean } = { cautious: true, headingsOnly: true };
   md.parse(source.replace(/\r\n/g, "\n"), env);
   return env.headings || [];
 }

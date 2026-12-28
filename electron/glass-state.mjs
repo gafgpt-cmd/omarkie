@@ -85,15 +85,17 @@ export async function glassStateFile(root, { appData } = {}) {
 // Writes and the watcher's read take turns: a read that started before a write finished must not
 // broadcast after the write's reply, or the window flips back to the state it just left.
 // The service picks its vault id in a turn too, so a switch saved before the first edit lands under that same id.
-let turn = Promise.resolve();
+// Turns are numbered: a broadcast and a write's reply reach the window by separate routes, in either order,
+// and the number tells it which of the two is older.
+let turn = Promise.resolve(), turns = 0;
 export function inTurn(work) {
-  const run = turn.then(work);
+  const run = turn.then(() => work(++turns));
   turn = run.catch(() => {});
   return run;
 }
 
 export function writeGlassSettings(root, patch, options) {
-  return inTurn(() => saveGlassSettings(root, patch, options));
+  return inTurn(async order => ({ ...await saveGlassSettings(root, patch, options), order }));
 }
 
 async function saveGlassSettings(root, patch, { appData } = {}) {
@@ -178,11 +180,11 @@ export function watchGlass(root, notify, options) {
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (closed) return;
-      void inTurn(async () => {
+      void inTurn(async order => {
         await arm();
         if (closed) return;
         const settings = await readGlassSettings(root, options);
-        notify(settings.visible, settings);
+        notify(settings.visible, { ...settings, order });
       });
     }, 80);
   }

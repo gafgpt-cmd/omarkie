@@ -51,6 +51,44 @@ async function opened(page, t) {
   await expect(card(page, t).locator(".fold-ask-chips")).toContainText("100", { timeout: 15_000 });
 }
 
+// Opens the evidence card with its glide held still, looks at what lies over "Why this line?" at every 2 ms of it, then presses the button midway.
+async function pressDuringGlide(page, t) {
+  const ask = card(page, t);
+  await focusUnit(page, DEFINITION);
+  await laidOut(page);
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate, held = [];
+    Element.prototype.animate = function (...args) {
+      const glide = animate.apply(this, args);
+      if (this.closest(".fold-document")) { glide.pause(); held.push(glide); }
+      return glide;
+    };
+    window.__glide = {
+      count: () => held.length,
+      at(ms) {
+        for (const glide of held) glide.currentTime = ms;
+        const button = document.querySelector(".fold-peek-open"), rect = button.getBoundingClientRect(), x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        return { ms, x, y, over: button.contains(hit) ? null : hit?.textContent.trim().slice(0, 40) ?? "nothing" };
+      },
+      release() { Element.prototype.animate = animate; for (const glide of held) glide.finish(); },
+    };
+  });
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__glide.count() > 1 && document.querySelector(".fold-peek-open"));
+  const steps = await page.evaluate(() => Array.from({ length: 90 }, (_, step) => window.__glide.at(step * 2)));
+  assert.deepEqual(steps.filter(step => step.over), [], "no line gliding past lies over the card's button");
+  const { x, y } = await page.evaluate(() => window.__glide.at(40));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.evaluate(() => window.__glide.at(60));
+  await page.mouse.up();
+  await expect(ask).toBeVisible();
+  await page.evaluate(() => window.__glide.release());
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+}
+
 let { app, page, errors, t } = await launch("en", { "ward.md": ward });
 try {
   await learning(page, t);
@@ -124,6 +162,9 @@ try {
   await expect(page.locator(".fold-peek-card")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(ask).toHaveCount(0);
+
+  // A press while the lines below still glide past the new card reaches its button.
+  await pressDuringGlide(page, t);
 
   // Reduced motion: the card appears without its fade.
   await page.emulateMedia({ reducedMotion: "reduce" });

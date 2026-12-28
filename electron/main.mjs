@@ -642,7 +642,7 @@ function syncGlassWatch() {
     const { watchGlass } = await import("./glass-state.mjs");
     if (store.folder !== folder) return;
     glassWatch.root = root;
-    glassWatch.close = await watchGlass(root, visible => { if (glassWatch.folder === folder) window?.webContents.send("glass:event", { visible }); }, { appData: app.getPath("userData") });
+    glassWatch.close = await watchGlass(root, (visible, { order }) => { if (glassWatch.folder === folder) window?.webContents.send("glass:event", { visible, order }); }, { appData: app.getPath("userData") });
   });
   glassWatchQueue = run.catch(() => {});
   return run;
@@ -952,12 +952,14 @@ const handlers = {
   },
   glassState: async (_, request) => {
     if (!request || !["read", "write"].includes(request.action)) throw new Error("Invalid Glass request.");
-    const { readGlass, writeGlass } = await import("./glass-state.mjs");
+    const { readGlass, writeGlassSettings } = await import("./glass-state.mjs");
     await syncGlassWatch();
     if (!glassWatch.root) throw new Error(t("请先打开文件夹并保存文档。"));
     if (request.action === "write" && typeof request.visible !== "boolean") throw new Error("Invalid Glass request.");
     const options = { appData: app.getPath("userData") };
-    return { visible: request.action === "read" ? await readGlass(glassWatch.root, options) : await writeGlass(glassWatch.root, request.visible, options) };
+    if (request.action === "read") return { visible: await readGlass(glassWatch.root, options) };
+    const { visible, order } = await writeGlassSettings(glassWatch.root, { visible: request.visible }, options);
+    return { visible, order };
   },
   sharedGlassState: async (_, request) => {
     if (!request || !["read", "write"].includes(request.action)) throw new Error("Invalid Glass request.");

@@ -66,12 +66,12 @@ function graphCoverage(t, { machine, live, input, events, serializeState }) {
 const toggleSerialize = snapshot => JSON.stringify({ value: snapshot.value, ...snapshot.context, generation: undefined });
 const toggleEvents = snapshot => [
   { type: "TOGGLE" }, { type: "RESET" },
-  { type: "BROADCAST", value: true }, { type: "BROADCAST", value: false },
+  { type: "BROADCAST", value: true }, { type: "BROADCAST", value: false }, { type: "BROADCAST", value: true, order: 1 },
   { type: "LOADED", value: true, generation: snapshot.context.generation },
   { type: "LOADED", value: false, generation: snapshot.context.generation },
   { type: "LOADED", value: true, generation: snapshot.context.generation - 1 },
   ...snapshot.matches("writing") ? [
-    { type: "xstate.done.actor.write", output: true }, { type: "xstate.done.actor.write", output: false },
+    { type: "xstate.done.actor.write", output: { value: true, order: 2 } }, { type: "xstate.done.actor.write", output: { value: false, order: 2 } },
     { type: "xstate.error.actor.write", error: "refused" },
     { type: afterEvent(remoteToggleMachine, "writing") },
   ] : [],
@@ -216,11 +216,11 @@ test("learning mode: random doors, edits across mode switches, and late renders 
 // The host side of a remote switch: one stored value, writes and reads that travel through the scheduler.
 function toggleHost(s, { refuse = () => false } = {}) {
   // RESET moves the switch to another store (another folder): a write still on its way belongs to the old one.
-  const host = { stored: false, store: 0, inFlight: new Map(), most: 0 };
+  const host = { stored: false, store: 0, inFlight: new Map(), most: 0, order: 0 };
   host.write = scheduledCall(s, "write", value => {
     if (refuse(value)) throw new Error("refused");
     host.stored = value;
-    return value;
+    return { value, order: ++host.order };
   });
   host.read = scheduledCall(s, "read", () => host.stored);
   return host;
@@ -260,6 +260,23 @@ test("remote toggle: presses and reads in any order end on the stored value, one
     assert.equal(snapshot.context.value, expected, "screen shows the last press");
     assert.equal(host.stored, expected, "host stores the last press");
     assert.equal(snapshot.context.confirmed, expected);
+    actor.stop();
+  }), propertyOptions(t, { numRuns: 150 }));
+});
+
+test("remote toggle: the host's news of its own store, however late it arrives, never undoes a press", async t => {
+  await fc.assert(fc.asyncProperty(fc.scheduler(), fc.array(fc.constantFrom("toggle", "news"), { minLength: 2, maxLength: 12 }), async (s, steps) => {
+    const host = toggleHost(s), { actor } = toggleActor(host);
+    // The host reads its store when it sends the news; only the way to the window is slow.
+    const arrive = scheduledCall(s, "news", event => actor.send(event));
+    const expected = steps.filter(step => step === "toggle").length % 2 === 1;
+    const done = scheduleSteps(s, steps, step => step === "toggle" ? actor.send({ type: "TOGGLE" })
+      : void arrive({ type: "BROADCAST", value: host.stored, order: ++host.order }));
+    await settle(s);
+    await done();
+    assert.equal(actor.getSnapshot().value, "idle");
+    assert.equal(actor.getSnapshot().context.value, expected, "screen shows the last press");
+    assert.equal(host.stored, expected, "host stores the last press");
     actor.stop();
   }), propertyOptions(t, { numRuns: 150 }));
 });

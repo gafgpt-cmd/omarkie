@@ -1,30 +1,17 @@
-// Blocks below this size parse and paint in well under a frame budget; only larger ones are probed.
-export const guardBlockSize = 8_000;
-// Parsing one block over this makes every keystroke in it lag; the probe never holds the note past guardWait.
-const guardBudget = 250, guardWait = 3_000;
-// Chromium parses N nested inline elements in roughly quadratic time: 20 000 froze the window for
-// minutes, a few hundred render instantly.
-const guardDepth = 128;
-// Rows and cells of one table, or links of one paragraph, all render at once: 60 000 elements took 45 s, 5 000 about 1 s.
-const guardElements = 5_000;
-// One unbroken run of monospace text with ligatures wraps quadratically: 10 000 characters took 0.6 s.
-const guardRun = 4_000;
+// A parser silent for this many ticks (3 s) is stuck. Ticks, not one timer: a window that was itself held up
+// for seconds gets one late tick, so the answer already waiting for it still counts.
+const tick = 250, stuck = 12;
 
-export interface MarkdownVerdict { rich: boolean; source: boolean }
-type Reply = { kind: "rich"; ms: number; depth: number; elements: number; run: number } | { kind: "source"; ms: number };
-
+// Whether both views can show these blocks without freezing.
 // Inline (a blob worker): the desktop page loads from file://, where a module worker URL cannot start.
-export async function probeMarkdown(blocks: string[]): Promise<MarkdownVerdict> {
-  const verdict: MarkdownVerdict = { rich: false, source: false }, { promise, resolve } = Promise.withResolvers<MarkdownVerdict>();
-  let worker: Worker;
-  try { worker = new (await import("./markdownGuard.worker?worker&inline")).default(); } catch { return verdict; }
-  const finish = () => { clearTimeout(deadline); worker.terminate(); resolve(verdict); };
-  const deadline = setTimeout(finish, guardWait);
-  worker.onmessage = ({ data }: MessageEvent<Reply>) => {
-    if (data.kind === "rich") verdict.rich = data.ms <= guardBudget && data.depth <= guardDepth && data.elements <= guardElements && data.run <= guardRun;
-    else { verdict.source = data.ms <= guardBudget; finish(); }
-  };
-  worker.onerror = worker.onmessageerror = finish;
+export async function probeMarkdown(blocks: string[]): Promise<boolean> {
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  let worker: Worker, silent = 0;
+  try { worker = new (await import("./markdownGuard.worker?worker&inline")).default(); } catch { return false; }
+  const finish = (safe: boolean) => { clearInterval(watch); worker.terminate(); resolve(safe); };
+  const watch = setInterval(() => { if (++silent >= stuck) finish(false); }, tick);
+  worker.onmessage = ({ data }: MessageEvent<"reading" | boolean>) => { silent = 0; if (typeof data === "boolean") finish(data); };
+  worker.onerror = worker.onmessageerror = () => finish(false);
   worker.postMessage(blocks);
   return promise;
 }

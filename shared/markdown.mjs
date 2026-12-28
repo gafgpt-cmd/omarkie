@@ -10,7 +10,7 @@ import { configureMath } from "./math-syntax.mjs";
 import { configureDocumentSyntax } from "./document-syntax.mjs";
 export function createMarkdown(options = {}) {
   const md = new MarkdownIt({ html: true, linkify: true, breaks: false, ...options })
-    .use(taskLists, { enabled: false, label: true }).use(configureMath)
+    .use(tasks).use(configureMath)
     .use(mark).use(sub).use(sup).use(emoji)
     .use(configureDocumentSyntax).disable("html_inline");
   const validate = md.validateLink;
@@ -20,6 +20,12 @@ export function createMarkdown(options = {}) {
 export function setSyntaxOptions(md, options = {}) {
   for (const [rule, key] of [["mark", "highlight"], ["sub", "subscript"], ["sup", "superscript"], ["emoji", "emoji"], ["math_inline", "inlineMath"]])
     options[key] === false ? md.disable(rule, true) : md.enable(rule, true);
+}
+// The plugin walks from every task back to the start of its list, so a list of thousands takes seconds. A cautious parse
+// (see document-syntax.mjs) needs the blocks alone and leaves the checkboxes out.
+function tasks(md) {
+  const after = (place, name, rule) => md.core.ruler.after(place, name, state => { if (!state.env.cautious) rule(state); });
+  taskLists({ core: { ruler: { after } } }, { enabled: false, label: true });
 }
 // markdown-it-emoji `full`, no shortcuts, with a linear scanner instead of its ~1900-name alternation
 // regex (compiling that cost ~50 ms on each launch's first parse). Names are [\w+-]+, so at each colon

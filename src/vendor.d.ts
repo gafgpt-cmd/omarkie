@@ -9,6 +9,7 @@ declare module "*shared/wiki-syntax.mjs" {
   export function headingSlug(text: string): string;
 }
 declare module "*shared/document-syntax.mjs" {
+  export const guardBlockSize: number;
   export function imageAttributes(source: string): { source: string; width?: string; height?: string; entries: { name: string; value: string; from: number; to: number }[] } | null;
 }
 declare module "*shared/new-note.mjs" { export function newNote(name: string, now?: string): string; }
