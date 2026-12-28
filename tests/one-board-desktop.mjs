@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { takenOff } from "../shared/board-off.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
@@ -10,7 +11,7 @@ import { MISS_STORE, missKey } from "../shared/fold-personal.mjs";
 import { canvasEdges, canvasNodes, parseCanvas } from "../shared/json-canvas.mjs";
 import { studyMemory } from "../shared/study-sections.mjs";
 import { closeElectron } from "./desktop-window.mjs";
-import { launch, learning, rich } from "./fold-desktop.mjs";
+import { launch, learning, openFold, rich } from "./fold-desktop.mjs";
 import { menuCommand } from "./menu-command.mjs";
 import { viewWord } from "./shell-views.mjs";
 
@@ -30,6 +31,7 @@ const marks = [
     parts: [{ box: { kind: "block" }, anchor: anchor(DEFINITION, [top]), points: [[0.04, 0.3, 0.5], [0.18, 0.42, 0.6], [0.34, 0.28, 0.6], [0.52, 0.46, 0.5]] }] } },
 ];
 
+process.env.OMARKIE_CLEAN_SCRIPT = JSON.stringify([process.execPath, fileURLToPath(new URL("./fixtures/clean-script.cjs", import.meta.url)), "complete"]);
 const { app, page, t, errors, folder } = await launch("en", { "start.md": "# Start\n\nToday's list.\n" });
 const noteFile = path.join(folder, "ward.md"), boardFile = path.join(folder, "ward.canvas");
 await writeFile(noteFile, ward, "utf8");
@@ -193,6 +195,23 @@ try {
   await menuCommand(page, t("源码模式"));
   await open("ward.md");
   await untouched("filling from source view");
+
+  // Fold and Clean take the page's place: asked for from either, the board fills at once and the page is back behind it.
+  const instead = {
+    "Fold": { show: () => openFold(page, t), view: page.locator(".fold-view") },
+    "Clean": { show: () => menuCommand(page, t("清理转换文本…")), view: page.getByTestId("clean-back") },
+  };
+  for (const [name, { show, view }] of Object.entries(instead)) for (const way of ["the Note board row", "Arrange"]) {
+    await rm(boardFile);
+    await show();
+    await expect(view).toBeVisible();
+    await ways[way]();
+    await filled(`${way} from ${name}`);
+    await shut();
+    await expect(view, `${name} gives the page back`).toHaveCount(0);
+    await expect(rich(page)).toBeVisible();
+    await untouched(`${way} from ${name}`);
+  }
 
   // Marks that cannot be read end the wait: the board opens as saved and says so, and no other board says it.
   await writeFile(path.join(folder, "Plan.canvas"), JSON.stringify({ nodes: [mine], edges: [] }), "utf8");

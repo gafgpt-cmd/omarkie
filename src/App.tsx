@@ -1103,7 +1103,11 @@ export default function App() {
   const renderedView = active ? renderedFor(active) : rendered;
   // A board is filled from its own note's formatted page, which holds the ink. The note open before it keeps its view.
   const fillsHere = canvasRequest?.filling && canvasRequest.note === readNote ? canvasRequest.at : undefined;
-  const showFilledPage = useEffectEvent(() => { if (!readingVisible || !renderedView || pageOnly) borrowReading(); });
+  // Fold and Clean stand in the page's place, so both close: behind either the page never shows and the fill would never start.
+  const showFilledPage = useEffectEvent(() => {
+    closeFold(); viewActor.send({ type: "CLOSE_CLEAN" });
+    if (!readingVisible || !renderedView || pageOnly) borrowReading();
+  });
   useEffect(() => { if (fillsHere !== undefined) showFilledPage(); }, [fillsHere]);
   const suppressRemoteImages = readingVisible || cleanVisible;
   const remoteImages = preferences.remoteImages && !suppressRemoteImages;
