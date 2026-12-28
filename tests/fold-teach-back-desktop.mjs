@@ -173,7 +173,7 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
           await shot(appearance, "tutor-accepted");
         } else await misses.nth(0).getByRole("button", exact(t("Cancel"))).press("Enter");
         if (evidence) {
-          await resize(app, page, 480);
+          await resize(app, page, 660);
           await shot(appearance, "tutor-narrow");
           await resize(app, page, 1440);
         }
