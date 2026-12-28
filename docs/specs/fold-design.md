@@ -253,6 +253,8 @@ Every model line vs its evidence quotes. Lexicons ES + EN from adhd-axi SKILL mo
 | uncertainty / frequency | puede, posible, raro, frecuente, may, rare, common | not upgraded to certainty | same |
 | number + unit + direction | regex number + unit list (`mg mcg µg g mL L mmol mEq UI U % h min mg/kg pg/mL`), `> < ≥ ≤ ↑ ↓`, limits in words (`hasta el 80 %`, `pasa de`, `a partir de`, `or more`), ranges | every number in line exists in evidence with same unit + direction; a verb that sets a limit counts (`supere 250 €` = `> 250 €`); in a study sheet a limit may take the one unit its own row, column or heading gives in brackets, and a cell reads with the unit of its heading | Estudio: retry once naming the number; then drop number cell → visible gap `—?`; never invent |
 | scope | population (embarazo, pediatría, renal, pregnancy, children, CKD), version, jurisdiction | kept | same |
+| term | abbreviations, germs, diagnoses, technical words | Estudio: in the sections the item quotes or the headings above them; a sheet in another language than its note is held to the whole note | same |
+| relative time | now, ahora, ara, acum after a sentence that dates it (`After 24 hours…`) | Estudio: the line gives a time | same |
 | attribution | según, X et al., guideline names | kept | same |
 | Glass pins | every highlighted/magnet sentence | must appear at its unit's stop or go to `fuera del pliegue` | never silent |
 | monotonic | per unit words: Key ≤ Brief, Takeaway ≤ Key, Topic ≤ Takeaway | over → that stop shows the lower stop's text | — |
@@ -315,7 +317,7 @@ Glass: highlights = must-keep and pre-starred candidates; cell corner dot in mar
 
 ### 5.2 Schema `omarkie/fold-estudio` v1
 
-chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps; prohibitions have no cap).
+chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps; prohibitions have no cap). A ban and the exception another part gives it stand on one line, in the note's words for both. One part's top line heads the sheet; another part's goes to its block when it is a ban or holds an exception.
 
 A long note is chosen, not cut. Over 1,800 words of items, the caps would keep the first pages and lose the rest, so one more call ranks what stays:
 
