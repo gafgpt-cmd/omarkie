@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { glassFile, readGlass, watchGlass, writeGlass, writeShared } from "../electron/glass-state.mjs";
+import { glassFile, readGlass, watchGlass, writeGlass, writeGlassSettings, writeShared } from "../electron/glass-state.mjs";
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -51,9 +51,10 @@ test("a running fresh vault follows external preferences in app data without cre
   const seen = [];
   const close = watchGlass(root, (_visible, settings) => seen.push(settings), { appData });
   try {
-    await writeGlass(root, true, { appData });
+    const saved = await writeGlassSettings(root, { visible: true }, { appData });
     for (let wait = 0; !seen.at(-1)?.visible && wait < 100; wait++) await sleep(10);
     assert.equal(seen.at(-1)?.visible, true, "the app-data registry creation is observed");
+    assert.ok(seen.at(-1).order > saved.order, `news read after a write counts as newer than its answer (${seen.at(-1).order}, ${saved.order})`);
     await writeShared(root, true, { appData });
     for (let wait = 0; !seen.at(-1)?.shared && wait < 100; wait++) await sleep(10);
     assert.equal(seen.at(-1)?.shared, true, "later writes to the existing app-data preference file are observed");

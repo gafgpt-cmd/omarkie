@@ -298,7 +298,7 @@ export type DesktopBridge = { [Name in keyof Omit<Host, "native" | HostListener>
   readResource: DesktopCall;
   setLanguage: DesktopCall;
   ready: DesktopCall;
-  onGlass: DesktopListener<{ visible?: boolean }>;
+  onGlass: DesktopListener<{ visible?: boolean; order?: number }>;
   onGlassChanged: DesktopListener<{ note?: string; action?: string; markdownChanged?: boolean }>;
   language(): { language: string; choice: string };
   loadPreferences(): string | null;

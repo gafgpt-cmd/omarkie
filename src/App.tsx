@@ -87,7 +87,7 @@ import { imeKey } from "./editor/composition";
 import type { BackgroundAsset } from "./background";
 import { fromPromise } from "xstate";
 import { useMachineActor } from "./machines/use-actor";
-import { remoteToggleMachine } from "./machines/remote-toggle";
+import { remoteToggleMachine, type HostAnswer } from "./machines/remote-toggle";
 import { busyTaskMachine } from "./machines/busy-task";
 import { learningModeMachine } from "./machines/learning-mode";
 import { readingViewMachine } from "./machines/reading-view";
@@ -386,10 +386,10 @@ export default function App() {
   const glassSupported = !!window.desktop?.glassState;
   // The last press owns the state: one write at a time, presses during it queue, a silent host times out (remote-toggle.ts).
   const [glassToggle, glassActor] = useMachineActor(() => remoteToggleMachine.provide({
-    actors: { write: fromPromise(async ({ input }: { input: { value: boolean } }) => {
-      const response = await window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "write", visible: input.value });
+    actors: { write: fromPromise<HostAnswer, { value: boolean }>(async ({ input }) => {
+      const response = await window.desktop!.glassState<DesktopReply<{ visible?: boolean; order?: number }>>({ action: "write", visible: input.value });
       if (!response?.ok) throw new Error(response?.error ?? t("当前不可编辑"));
-      return response.value?.visible === true;
+      return { value: response.value?.visible === true, order: response.value?.order };
     }) },
     actions: { report: (_, problem) => say.current(problem.reason === "timeout" ? t("Glass did not answer. Try again.") : problem.message) },
   }));
@@ -407,7 +407,7 @@ export default function App() {
       if (current && response?.ok && response.value?.visible !== true && generation === 0) endBorrowedReading();
     }).catch(() => {});
     // A broadcast from a write this window did not start wins; our own late echoes arrive while writing and are ignored.
-    const stop = window.desktop!.onGlass?.((event: { visible?: boolean }) => glassActor.send({ type: "BROADCAST", value: event?.visible === true }));
+    const stop = window.desktop!.onGlass?.(event => glassActor.send({ type: "BROADCAST", value: event?.visible === true, order: event?.order }));
     return () => { current = false; stop?.(); };
   }, [glassSupported, session.folder, glassActor]);
   const studyBarOpen = useEffectEvent(() => studyBar);
@@ -420,7 +420,7 @@ export default function App() {
   }
   const sharedSupported = !!window.desktop?.sharedGlassState;
   const [sharedToggle, sharedActor] = useMachineActor(() => remoteToggleMachine.provide({
-    actors: { write: fromPromise(async ({ input }: { input: { value: boolean } }) => (await host.sharedGlassState!({ action: "write", shared: input.value })).shared === true) },
+    actors: { write: fromPromise<HostAnswer, { value: boolean }>(async ({ input }) => ({ value: (await host.sharedGlassState!({ action: "write", shared: input.value })).shared === true })) },
     actions: { report: (_, problem) => say.current(problem.reason === "timeout" ? t("Shared glass did not answer. Try again.") : problem.message) },
   }));
   const sharedOn = sharedToggle.context.value;

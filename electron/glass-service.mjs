@@ -2157,7 +2157,7 @@ export class GlassService {
     const root = await vaultRoot(path.dirname(file), this.root);
     if (request.neverOnline === undefined) return { note: name, ...(await readGlassSettings(root, { appData: this.appData })) };
     this.assertWritable();
-    const settings = await writeGlassSettings(root, { neverOnline: request.neverOnline === true }, { appData: this.appData });
+    const { order: _, ...settings } = await writeGlassSettings(root, { neverOnline: request.neverOnline === true }, { appData: this.appData });
     return { note: name, ...settings };
   }
 

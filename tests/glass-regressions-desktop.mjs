@@ -175,6 +175,35 @@ try {
     await assert.rejects(stat(path.join(vault, ".omarkie")), error => error.code === "ENOENT",
       ".omarkie absent after opening, switching, and reading Glass");
   });
+  // The host's news and its answer to a press can arrive in either order: "off", sent before the press, may come after the answer.
+  await check("Draw: older news that arrives after the answer to a press does not turn Draw off", async () => {
+    const draw = page.locator('[data-view="draw"]'), heard = () => page.evaluate(() => window.glassNews);
+    const held = () => app.evaluate(() => globalThis.heldGlassNews.map(([event]) => event.visible));
+    await learning(page, false);
+    await expect(draw).toHaveAttribute("aria-pressed", "false");
+    await page.evaluate(() => { window.glassNews = 0; window.desktop.onGlass(() => { window.glassNews += 1; }); });
+    await app.evaluate(({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0].webContents, send = contents.send;
+      globalThis.heldGlassNews = [];
+      contents.send = (name, ...rest) => { if (name === "glass:event") globalThis.heldGlassNews.push(rest); else send.call(contents, name, ...rest); };
+      globalThis.tellGlassNews = () => { contents.send = send; for (const rest of globalThis.heldGlassNews) contents.send("glass:event", ...rest); };
+    });
+    await draw.click();
+    await draw.click();
+    await expect(draw).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(async () => (await held()).at(-1)).toBe(false);
+    await draw.click();
+    await expect.poll(() => page.evaluate(async () => (await window.desktop.glassState({ action: "read" })).value.visible)).toBe(true);
+    await expect.poll(async () => (await held()).at(-1), "the switch is saved and answered").toBe(true);
+    const before = await heard(), told = (await held()).length;
+    await app.evaluate(() => globalThis.tellGlassNews());
+    await expect.poll(async () => await heard() - before).toBeGreaterThanOrEqual(told);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(draw).toHaveAttribute("aria-pressed", "true");
+    await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
+    await learning(page, true);
+    await glassMenu(page, true);
+  });
   await expect(page.locator(".element-halo")).toHaveAttribute("data-element-halo", "on");
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const rich = richOf(page), pencil = page.locator(".glass-tray"), assetRoot = path.join(vault, ".omarkie", "assets");
