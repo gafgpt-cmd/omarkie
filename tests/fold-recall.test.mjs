@@ -4,7 +4,7 @@ import test from "node:test";
 import { foldDocumentLadder } from "../shared/fold-units.mjs";
 import { cardId, dueStudyCards, parseStudyText } from "../shared/srs-core.mjs";
 import { estudioSource } from "../src/components/fold/estudio-study.ts";
-import { gradeRecall, gradeTeachBack, recallCard, recallRounds, teachBackSections } from "../src/components/fold/recall.ts";
+import { gradeRecall, gradeTeachBack, recallCard, recallRounds, teachBackMisses, teachBackSections } from "../src/components/fold/recall.ts";
 
 const fixture = name => readFileSync(new URL(`./fixtures/fold/${name}/input.md`, import.meta.url), "utf8");
 const ward = fixture("01-adhf-ward-guide");
@@ -104,10 +104,26 @@ test("Teach-back uses visible Key prose only, preserving pins and section bounda
   const content = "# Canal\n\n## Gate\n\nNever raise both gates. Check the amber lamp. The logs are in the office.\n\n"
     + "- Wait 5 min. Then log the time.\n  - This detail stays folded.\n\n## Pump\n\n> Check the inlet before starting.\n\n```js\nalert(123);\n```\n";
   const ladder = foldDocumentLadder(content, { pins: [{ line: 5, quote: "Check the amber lamp." }] });
-  assert.deepEqual(teachBackSections(ladder, "Canal"), [
-    { title: "Gate", facts: ["Never raise both gates.", "Check the amber lamp.", "Wait 5 min."] },
-    { title: "Pump", facts: ["Check the inlet before starting."] },
+  assert.deepEqual(teachBackSections(ladder, "Canal").map(({ title, facts, units }) => ({ title, facts, lines: units.map(unit => unit.line) })), [
+    { title: "Gate", facts: ["Never raise both gates.", "Check the amber lamp.", "Wait 5 min."], lines: [5, 5, 7] },
+    { title: "Pump", facts: ["Check the inlet before starting."], lines: [12] },
   ]);
+});
+
+// Intent: Tutor names what a teach-back missed or got wrong, so an answer it garbles must never read as "nothing missed".
+test("Teach-back takes Tutor's points only when every one names a real Key line", () => {
+  const [gate] = teachBackSections(foldDocumentLadder("# Canal\n\n## Gate\n\nWait 5 min before opening the gate.\n\nNever cross the marked line.\n"), "Canal");
+  const wrong = { line: 1, verdict: "wrong", note: "You said ten minutes; the wait is 5 min. ", question: " How long do you wait before opening the gate?" };
+  const missed = { line: 2, verdict: "missed", note: "You left out the marked line.", question: "What must you never cross?" };
+  assert.deepEqual(teachBackMisses(gate, [wrong, missed]), [
+    { fact: 0, verdict: "wrong", note: "You said ten minutes; the wait is 5 min.", question: "How long do you wait before opening the gate?" },
+    { fact: 1, verdict: "missed", note: "You left out the marked line.", question: "What must you never cross?" },
+  ]);
+  assert.deepEqual(teachBackMisses(gate, []), []);
+  for (const bad of [null, "missed", { ...missed, line: 0 }, { ...missed, line: 3 }, { ...missed, line: "2" }, { ...missed, line: 1.5 },
+    { ...missed, verdict: "correct" }, { ...missed, note: " " }, { ...missed, question: "" }]) {
+    assert.equal(teachBackMisses(gate, [wrong, bad]), null, JSON.stringify(bad));
+  }
 });
 
 test("Teach-back separates a missed fact, a wrong measurement, and a correct spoken detail", () => {

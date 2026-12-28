@@ -854,6 +854,8 @@
 .fold-teach-report h3 { margin-block: 12px 4px; }
 .fold-teach-report ul { list-style: none; padding: 0; margin-block: 8px; display: grid; gap: 6px; }
 .fold-teach-report li { display: grid; gap: 3px; padding: 6px 8px; border-inline-start: 2px solid var(--recall-grade); background: var(--sidebar); }
+.fold-teach-report li .exam-actions { margin-block-start: 3px; }
+.fold-card-question { flex-basis: 100%; }
 
 .exam-panel.fold-patient { display: none; inset-block: clamp(12px, 12dvh, 120px) auto; width: min(650px, calc(100vw - 24px)); max-height: 82dvh; padding: 16px; }
 .exam-panel.fold-patient[open] { display: block; }

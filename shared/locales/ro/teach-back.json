@@ -12,5 +12,10 @@
   "Matched": "Corespunde",
   "Not matched": "Nu corespunde",
   "Review wording or details": "Verifică formularea sau detaliile",
-  "Edit explanation": "Editează explicația"
+  "Edit explanation": "Editează explicația",
+  "Ask AI what I missed": "Întreabă IA ce am omis",
+  "What did I miss or get wrong?": "Ce am omis sau ce am greșit?",
+  "AI can be wrong. Compare each point with its Key line.": "IA poate greși. Compară fiecare punct cu rândul lui din Esențial.",
+  "AI found nothing missed or wrong.": "IA nu a găsit nimic omis sau greșit.",
+  "Missed": "Omis"
 }

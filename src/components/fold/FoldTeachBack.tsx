@@ -4,6 +4,9 @@ import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { speechText } from "../../editor/markdown";
 import { t } from "../../i18n";
 import { submitKept, useKept } from "../../kept-drafts";
+import type { LiveTutor } from "../tutor-live";
+import type { FoldStudyCard } from "./estudio-study";
+import { FoldTeachBackTutor } from "./FoldTeachBackTutor";
 import { teachBackSections, type TeachBackGrade } from "./recall";
 import { stopLabel } from "./stops";
 import { useFoldDictation } from "./useFoldDictation";
@@ -12,7 +15,10 @@ const answerLimit = 4000;
 // Display only: the grader gets the Markdown source.
 const plain = (text: string) => speechText(text) || text;
 
-export function FoldTeachBack({ memory, ladder, title }: { memory: string; ladder: FoldDocumentLadder; title: string }) {
+export function FoldTeachBack({ memory, ladder, title, judge, canAccept, busy, save }: {
+  memory: string; ladder: FoldDocumentLadder; title: string;
+  judge?: LiveTutor["send"]; canAccept: boolean; busy: boolean; save(card: FoldStudyCard): Promise<void>;
+}) {
   const sections = useMemo(() => teachBackSections(ladder, title), [ladder, title]);
   const [chosen, setTopic] = useKept(`${memory}\nfold:teach-topic`, 0), [answer, setAnswer] = useKept(`${memory}\nfold:teach`, "");
   const topic = chosen < sections.length ? chosen : 0;
@@ -52,7 +58,7 @@ export function FoldTeachBack({ memory, ladder, title }: { memory: string; ladde
   return <div className="fold-teach-back">
     <label className="fold-teach-topic">
       <span>{t("Topic")}</span>
-      <select dir="auto" value={topic} disabled={voice.phase !== "idle" || checking}
+      <select dir="auto" value={topic} disabled={voice.phase !== "idle" || checking || busy}
         onChange={event => { setTopic(Number(event.target.value)); setError(""); setResult(undefined); }}>
         {sections.map(({ title }, i) => <option key={i} value={i}>{plain(title)}</option>)}
       </select>
@@ -94,10 +100,10 @@ export function FoldTeachBack({ memory, ladder, title }: { memory: string; ladde
         </li>)}
       </ul>
       {result.extra.length > 0 && <p>{t("Unexpected: {{tokens}}", { tokens: result.extra.join(" · ") })}</p>}
-      <div className="exam-actions">
-        <button type="button" onClick={() => { setError(""); setResult(undefined); }}>{t("Edit explanation")}</button>
-        <button type="button" onClick={reset}>{t("Try again")}</button>
-      </div>
+      <FoldTeachBackTutor section={section} answer={answer.trim()} judge={judge} canAccept={canAccept} busy={busy} save={save}>
+        <button type="button" disabled={busy} onClick={() => { setError(""); setResult(undefined); }}>{t("Edit explanation")}</button>
+        <button type="button" disabled={busy} onClick={reset}>{t("Try again")}</button>
+      </FoldTeachBackTutor>
     </section>}
   </div>;
 }

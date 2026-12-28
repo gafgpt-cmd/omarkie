@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
+import { decode } from "@toon-format/toon";
+import electronPath from "electron";
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
@@ -19,6 +23,10 @@ const examples = {
     hidden: "The spare hinge is in the cupboard.",
     spoken: "Wait ten minutes before opening the gate. Inspect the seal.",
     wrong: "ten minutes",
+    points: [
+      { line: 1, verdict: "wrong", note: "You said ten minutes; the wait is 5 min.", question: "How long do you wait before opening the gate?" },
+      { line: 2, verdict: "missed", note: "You left out the marked line.", question: "What must you never cross?" },
+    ],
   },
   es: {
     sections: ["Bomba", "Compuerta"],
@@ -27,6 +35,10 @@ const examples = {
     hidden: "La bisagra de repuesto está en el armario.",
     spoken: "Espera diez minutos antes de abrir la compuerta. Inspecciona el sello.",
     wrong: "diez minutos",
+    points: [
+      { line: 1, verdict: "wrong", note: "Dijiste diez minutos; la espera es de 5 min.", question: "¿Cuánto esperas antes de abrir la compuerta?" },
+      { line: 2, verdict: "missed", note: "Omitiste la línea marcada.", question: "¿Qué no debes cruzar nunca?" },
+    ],
   },
 };
 const evidence = process.env.OMARKIE_QA_DIR;
@@ -50,6 +62,8 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: language,
     OMARKIE_STT: withVoice ? JSON.stringify([process.execPath, hook]) : "" });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
+  const axi = async (...args) => decode((await promisify(execFile)(electronPath, [path.resolve("electron/omarkie-axi.mjs"), ...args],
+    { cwd: folder, env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 60_000 })).stdout);
   const app = await electron.launch({ args: [process.cwd(), ...headlessArguments,
     "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], env });
   try {
@@ -124,6 +138,46 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
       await expect(dialog).toContainText(t("Unexpected: {{tokens}}", { tokens: example.wrong }));
       await expect(dialog).not.toContainText(example.hidden);
       await shot(appearance, "feedback");
+      if (withVoice) {
+        // On request a local agent (a stub, no network) compares the explanation with the Key lines; the local check stays above it.
+        const report = dialog.getByRole("region", exact(`${t("AI")} · ${t("Key")}`)), misses = report.getByRole("listitem");
+        await expect(report).toHaveCount(0);
+        await button("Ask AI what I missed").press("Enter");
+        await expect(dialog.getByRole("status")).toHaveText(t("Waiting for Tutor…"));
+        const { ask } = await axi("poll", "--owner", "Test agent", "--wait");
+        const { ask: full } = await axi("ask", "view", ask.id, "--full");
+        assert.equal(full.verb, "teach");
+        assert.equal(full.quote, example.spoken);
+        assert.equal(full.paragraph, example.key.map((line, i) => `${i + 1}. ${line}`).join("\n"));
+        await axi("reply", ask.id, "--text", JSON.stringify({ points: example.points }));
+        await expect(misses).toHaveCount(2);
+        await focusRing(report.getByRole("heading"));
+        await expect(misses.nth(1).getByRole("button", exact(t("Make card")))).toBeInViewport({ ratio: 1 });
+        await expect(misses.locator("strong")).toHaveText([t("Wrong"), t("Missed")]);
+        await expect(misses.locator("q")).toHaveText(example.key.slice(0, 2));
+        for (const [i, { note }] of example.points.entries()) await expect(misses.nth(i)).toContainText(note);
+        await expect(dialog).toContainText(t("Unexpected: {{tokens}}", { tokens: example.wrong }));
+        await shot(appearance, "tutor");
+        await misses.nth(0).getByRole("button", exact(t("Make card"))).press("Enter");
+        const accept = misses.nth(0).getByRole("button", exact(t("Accept card: {{question}}", { question: example.points[0].question })));
+        await expect(accept).toBeFocused();
+        await expect(misses.nth(0)).toContainText(example.points[0].question);
+        await shot(appearance, "tutor-card");
+        const cards = async () => (await page.evaluate(note => window.desktop.glass({ action: "srs-note", note }), name)).value.cards;
+        if (appearance === "light") {
+          assert.equal((await cards()).length, 0, "a proposal saves nothing");
+          await accept.press("Enter");
+          await expect(misses.nth(0).getByRole("status")).toHaveText(t("Accepted"));
+          await expect(misses.nth(0).getByRole("status")).toBeFocused();
+          assert.deepEqual((await cards()).map(({ front, back }) => ({ front, back })), [{ front: example.points[0].question, back: example.key[0] }]);
+          await shot(appearance, "tutor-accepted");
+        } else await misses.nth(0).getByRole("button", exact(t("Cancel"))).press("Enter");
+        if (evidence) {
+          await resize(app, page, 480);
+          await shot(appearance, "tutor-narrow");
+          await resize(app, page, 1440);
+        }
+      }
       await button("Edit explanation").press("Enter");
       await expect(input).toBeFocused();
       await expect(input).toHaveValue(example.spoken);

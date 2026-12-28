@@ -2,6 +2,7 @@ import { checkFormat, extractPayload } from "../../../shared/fold-check.mjs";
 import { firstSentence } from "../../../shared/fold-text.mjs";
 import { headingMarkdown } from "../../../shared/fold-topic.mjs";
 import { unitSentences, type FoldDocumentLadder } from "../../../shared/fold-units.mjs";
+import cardLimits from "../../../shared/srs-card-limits.json" with { type: "json" };
 import { foldStudyCard, type FoldStudyCard } from "./estudio-study.ts";
 
 const stops = ["topic", "takeaway", "key"] as const;
@@ -39,21 +40,46 @@ export function recallRounds(ladder: FoldDocumentLadder) {
 
 export function teachBackSections(ladder: FoldDocumentLadder, title: string) {
   const sections = [];
-  let section = { title, facts: [] as string[] };
+  // units[i] is the source of facts[i].
+  let section = { title, facts: [] as string[], units: [] as RecallQuestion["unit"][] };
   sections.push(section);
   for (const { unit, stops } of ladder.byUnit) {
     if (unit.kind === "heading") {
-      section = { title: headingMarkdown(unit.markdown) || title, facts: [] };
+      section = { title: headingMarkdown(unit.markdown) || title, facts: [], units: [] };
       sections.push(section);
     } else if (stops.key && unit.raw === null) {
       const markdown = stops.key.replace(/ …(?: |$)/gmu, " ");
       for (const part of unitSentences({ ...unit, markdown })) {
         const text = clean(part);
-        if (terms(text).some(word => !fillers.has(word))) section.facts.push(text);
+        if (terms(text).some(word => !fillers.has(word))) { section.facts.push(text); section.units.push(unit); }
       }
     }
   }
   return sections.filter(section => section.facts.length);
+}
+
+export type TeachBackSection = ReturnType<typeof teachBackSections>[number];
+export interface TeachBackMiss { fact: number; verdict: "missed" | "wrong"; note: string; question: string }
+
+/** The Key lines as Tutor sees them: numbered from 1, one per line, so its answer can only point at a line that exists. */
+export const teachBackKey = ({ facts }: TeachBackSection) => facts.map((fact, at) => `${at + 1}. ${fact.replace(/\s+/gu, " ")}`).join("\n");
+
+/** Null when any point is malformed or names no Key line: dropping one could turn a found mistake into "nothing missed". */
+export function teachBackMisses({ facts }: TeachBackSection, points: readonly unknown[]): TeachBackMiss[] | null {
+  const misses: TeachBackMiss[] = [];
+  for (const point of points) {
+    if (!point || typeof point !== "object") return null;
+    const { line, verdict, note, question } = point as Record<string, unknown>;
+    if (typeof line !== "number" || !Number.isInteger(line) || line < 1 || line > facts.length) return null;
+    if (verdict !== "missed" && verdict !== "wrong" || typeof note !== "string" || !note.trim()) return null;
+    if (typeof question !== "string" || !question.trim() || question.trim().length > cardLimits.frontLimit) return null;
+    misses.push({ fact: line - 1, verdict, note: note.trim(), question: question.trim() });
+  }
+  return misses;
+}
+
+export function teachBackCard({ facts, units }: TeachBackSection, { fact, question }: TeachBackMiss): FoldStudyCard | null {
+  return foldStudyCard("recall", units[fact].elementId, units[fact], question, facts[fact]);
 }
 
 export function recallCard({ unit, cue, hidden }: RecallQuestion): FoldStudyCard | null {
