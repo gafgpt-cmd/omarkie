@@ -247,7 +247,7 @@ Every model line vs its evidence quotes. Lexicons ES + EN from adhd-axi SKILL mo
 
 | Class | Tokens (sample) | Rule | Fail → |
 |---|---|---|---|
-| negation | no, nunca, sin, salvo, excepto, not, never, without, contraindicad* | polarity in line = polarity in evidence | retry once with the missing token named; else line = Brief words + ⚠ |
+| negation | no, nunca, sin, salvo, excepto, not, never, without, contraindicad* | polarity in line = polarity in evidence | retry once naming the words to put back apart from the words to take out; else line = Brief words + ⚠ |
 | restriction | solo, únicamente, siempre, only, always | kept if in evidence | same |
 | condition | si, cuando, en caso de, a menos que, if, when, unless | kept | same |
 | uncertainty / frequency | puede, posible, raro, frecuente, may, rare, common | not upgraded to certainty | same |
@@ -315,7 +315,7 @@ Glass: highlights = must-keep and pre-starred candidates; cell corner dot in mar
 
 ### 5.2 Schema `omarkie/fold-estudio` v1
 
-chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps).
+chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps; prohibitions have no cap).
 
 A long note is chosen, not cut. Over 1,800 words of items, the caps would keep the first pages and lose the rest, so one more call ranks what stays:
 

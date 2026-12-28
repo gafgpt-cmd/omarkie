@@ -36,7 +36,7 @@ test("density loopback declines refused retry facts without duplicating or dropp
     replies.push(result.estudio);
   }
   assert.equal(calls, current.chunks.length + 1, "one real safety retry is separate from the number of source chunks");
-  assert.deepEqual(current.retries.flatMap(({ retry }) => retry), fixture.refusals.map(({ block, text, lost }) => ({ block, text, lost })));
+  assert.deepEqual(current.retries.flatMap(({ retry }) => retry), fixture.refusals.map(({ block, text, added }) => ({ block, text, added })));
   for (const item of current.items) assert.equal(item.chunks.length, 1, `${item.needle}: served exactly once, not excused by needle collisions`);
   const sheet = mergeEstudio(replies, { elements: estudioElements(units) });
   const unsupported = fixture.items.find(item => item.refused === 0).value;

@@ -205,7 +205,7 @@ try {
         // Every recorded item reaches exactly one source chunk's first response; retries cannot inflate chunk budgets.
         for (const item of current.items) assert.equal(item.chunks.length, 1, `${fixture.id}: "${item.needle}" was served to ${item.chunks.length} chunk calls`);
         for (const [index, chunk] of current.chunks.entries()) assert.ok(chunk.units <= CHUNK_UNITS, `${fixture.id}: chunk ${index + 1} holds ${chunk.units} units`);
-        assert.deepEqual(current.retries.flatMap(({ retry }) => retry), fixture.refusals.map(({ block, text, lost }) => ({ block, text, lost })),
+        assert.deepEqual(current.retries.flatMap(({ retry }) => retry), fixture.refusals.map(({ block, text, added }) => ({ block, text, added })),
           `${fixture.id}: only the established unsupported facts are retried`);
         // Every ordinary fixture remains warning-free. The negative golden must visibly reject exactly its unsupported claim.
         await expect(study.locator(".fold-estudio-badge")).toContainText(fixture.refusals.length ? "⚠" : "✓");

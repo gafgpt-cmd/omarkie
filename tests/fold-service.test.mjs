@@ -266,7 +266,7 @@ test("a dropped negation retries once naming the token, then falls back to the a
     const retries = model.calls.filter(call => call.retry);
     assert.equal(retries.length, 1);
     assert.deepEqual(Object.keys(retries[0].retry), [target.elementId]);
-    assert.ok(retries[0].retry[target.elementId].length > 0);
+    assert.ok(retries[0].retry[target.elementId].lost.length > 0);
     const { fold: saved } = await fold.get({ noteId: NOTE, title: "Sepsis", markdown });
     const entry = saved.written.find(item => item.elementId === target.elementId);
     if (fixed) {

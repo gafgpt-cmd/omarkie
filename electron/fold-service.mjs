@@ -272,7 +272,7 @@ export class FoldService extends EventEmitter {
     return untilAborted(pending, signal);
   }
 
-  // One chunk: the slot's shared checker calls, validates, payload-checks and retries once naming the lost tokens;
+  // One chunk: the slot's shared checker calls, validates, payload-checks and retries once naming the lost and the added tokens;
   // the ladder then falls back to Brief words (`checkLadderChunk`), Estudio drops the item (`checkEstudioChunk`).
   async #foldChunk({ noteId, meta, chunk, chunkUnits: allUnits, stops, pins, connection, signal, tally }) {
     // HTML comments are invisible on the page: the model never sees them, so no line can quote or obey them.

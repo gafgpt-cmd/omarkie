@@ -156,7 +156,7 @@ test("payload loss: a dropped negation retries once naming it, then shows the au
         const entry = result.written.find(item => item.elementId === target.elementId);
         assert.deepEqual(result.retried, [target.elementId], `${id} ${token}: ${phrase}`);
         assert.equal(result.asked.length, 2);
-        assert.ok(result.asked[1][target.elementId].length > 0, `${id} ${token}: the retry names the lost words`);
+        assert.ok(result.asked[1][target.elementId].lost.length > 0, `${id} ${token}: the retry names the lost words`);
         if (fixed) {
           assert.deepEqual([entry.key.by, entry.key.text], ["model", phrase], `${id} ${token}`);
           assert.equal(entry.checks.negation, "pass");
@@ -170,6 +170,14 @@ test("payload loss: a dropped negation retries once naming it, then shows the au
     }
   }
   assert.ok(cases >= 8, `negation cases found: ${cases}`);
+});
+
+test("payload loss: the retry names the words to put back apart from the words to take out", async () => {
+  const { chunks: [chunk], stops } = chunked("Inspect the relief valve before opening the main gate.\n");
+  const [unit] = chunk.units, source = "Inspect the relief valve before opening the main gate", swapped = source.replace("before", "after");
+  const { asked, written } = await validate(chunk, stops, (units, retry) => faithful(units, () => model(unit, retry ? source : swapped, source)));
+  assert.deepEqual(asked, [null, { [unit.elementId]: { lost: ["before"], added: ["after"] } }]);
+  assert.deepEqual([written[0].key.by, written[0].key.text], ["model", source]);
 });
 
 test("payload loss: a failed retry call still shows the author's words, never the lossy line", async () => {

@@ -161,7 +161,7 @@ export const ESTUDIO_BLOCKS = Object.freeze(["caso", "vs", "numeros", "flujo", "
 export const BLOQUE_KINDS = Object.freeze(["presentation", "causes", "mechanism", "uses", "dx", "tx", "monitoring", "complications", "pitfall", "prognosis"]);
 export const ESTUDIO_LIMITS = Object.freeze({
   oneLinerWords: 25, lineWords: 30, vs: 6, vsRows: 7, vsColumns: 5, numeros: 20, flujo: 4, flujoNodes: 10,
-  bloques: 10, bullets: 8, nunca: 8, buzzwords: 6, mnemonics: 2, cards: 10, caso: 6, gaps: 10,
+  bloques: 10, bullets: 8, buzzwords: 6, mnemonics: 2, cards: 10, caso: 6, gaps: 10,
 });
 
 const TYPE_OK = Object.freeze({
