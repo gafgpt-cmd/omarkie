@@ -466,6 +466,8 @@ export class DocumentStore {
     await operation;
   }
   async restore() {
+    // The window can reload over a running app while the disk still writes its last save; the file is one save behind until then.
+    await this.persistQueue.catch(() => {});
     try {
       const session = JSON.parse(
         await readFile(path.join(this.dataDir, "session.json"), "utf-8"),

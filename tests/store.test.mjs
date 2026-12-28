@@ -168,6 +168,28 @@ test("untitled documents survive session recovery", async () => {
   assert.equal(result.documents[0].content, "草稿");
   assert.equal(result.documents[0].path, null);
 });
+// Bug: a window reload while the disk was still writing the last save (a language switch on a busy computer) brought
+// back the note open before it and dropped the newest draft text.
+test("restoring in a running app gives back the last session handed over, whichever saves are still being written", async () => {
+  for (const landed of [0, 1, 2]) for (const waiting of [1, 2, 3]) {
+    const { store, record } = await setup();
+    const draft = store.registerDraft({ id: "draft", name: "未命名.md", content: "" });
+    const save = version => store.persist({
+      documents: [record, { ...draft, content: `草稿 ${version}` }],
+      activeId: version % 2 ? draft.id : record.id,
+    });
+    for (let version = 1; version <= landed; version++) await save(version);
+    const last = landed + waiting, writing = [];
+    for (let version = landed + 1; version <= last; version++) writing.push(save(version));
+    const restored = await store.restore();
+    await Promise.all(writing);
+    assert.deepEqual(
+      { active: restored?.activeId, draft: restored?.documents[1].content },
+      { active: last % 2 ? "draft" : record.id, draft: `草稿 ${last}` },
+      `${landed} saves on disk, ${waiting} still being written`,
+    );
+  }
+});
 test("folder inventory ignores symlinks and only grants Markdown files", async () => {
   const { store, directory } = await setup();
   await writeFile(path.join(directory, "private.txt"), "not markdown");
