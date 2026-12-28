@@ -964,12 +964,12 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }
   function replayHistory(direction: Replay) {
     if (!studySteps[direction].length) return Promise.resolve(false);
-    return change(async () => {
+    return sheetsMove(vault, change(async () => {
       // Read at its turn: a write still on its way is the newest step by then.
       const step = studySteps[direction].at(-1);
       if (step) await put(step[direction]);
       return step;
-    }, false, direction);
+    }, false, direction));
   }
   // The app history routes Undo and Redo here when a study step (a side note peeled off, a highlight) is the newest.
   const replayStep = useEffectEvent((direction: Replay) => studySteps[direction].length > 0 && replayHistory(direction).then(done => done || kept));
@@ -1086,14 +1086,14 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (!words?.range || words.range.start >= words.range.end) return;
     const item = { type: "mark", id: crypto.randomUUID(), sheet: activeSheet ?? "highlights", anchor: words.target, colour, ...words.range } as const;
     const off = { ...item, deleted: true };
-    return change(async () => {
+    return sheetsMove(vault, change(async () => {
       // Read at its turn: a drag just before this one may have brought the sheet back already, and that step owns its hiding.
       const last = studySteps.undo.flatMap(step => step.redo).findLast(entry => entry.type === "sheet" && entry.id === hidden?.id);
       const step: StudyStep = hidden && !(last?.type === "sheet" && last.visible)
         ? { undo: [off, hidden], redo: [{ ...hidden, visible: true }, item] } : { undo: [off], redo: [item] };
       await put(step.redo);
       return step;
-    }, focus, undefined, studyStepName(item, off));
+    }, focus, undefined, studyStepName(item, off)));
   }
   // The Highlighter's words are read through the selection, as the menu reads them, so both save the same highlight.
   async function markWords(range: Range, colour: SheetColour) {

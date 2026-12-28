@@ -355,32 +355,61 @@ async function openNote(page, name, words) {
   await page.keyboard.press("Enter");
   await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toContainText(words);
 }
-for (const [position, nth] of [["first", 1], ["fourth", 4]]) await check(`Annotate pressed again after a visit to another note brings back the view before it while the ${position} sheet is still being saved`, (start, file) => start(async ({ page, app }) => {
-  await writeFile(path.join(path.dirname(file), "liver.md"), "# Liver\n");
-  const eye = page.locator(".study-rail [data-sheet='doubts'] .study-sheet-eye");
-  // A doubt puts its sheet in the list, where its eye shows whether the sheet is on.
-  await studyOn(page);
-  await scratchpadKey(page); await pad(page).fill("Why is this so?"); await page.keyboard.press("Enter");
-  await expect(eye).toHaveAttribute("aria-pressed", "true");
-
-  const held = await holdSheetWrite(app, nth);
-  await workspaceKey(page, 3);
-  await held.reached();
+// Leaves the note while a sheet write is held and comes back before it is saved.
+async function visitAnotherNote(page) {
   await openNote(page, "liver.md", "Liver");
   await openNote(page, "kidney.md", "Kidney");
   await studyLoaded(page);
+}
+const hiddenSheets = async file => {
+  const rows = (await readFile(path.join(path.dirname(file), ".omarkie", "store.jsonl"), "utf8")).trim().split("\n").map(row => JSON.parse(row).entry);
+  return [...new Map(rows.filter(entry => entry.type === "sheet").map(sheet => [sheet.id, sheet.visible]))].filter(([, visible]) => !visible).map(([id]) => id);
+};
+const doubtsEye = page => page.locator(".study-rail [data-sheet='doubts'] .study-sheet-eye");
+// A doubt puts its sheet in the list, where its eye shows whether the sheet is on.
+async function doubtsListed(page, file) {
+  await writeFile(path.join(path.dirname(file), "liver.md"), "# Liver\n");
+  await studyOn(page);
+  await scratchpadKey(page); await pad(page).fill("Why is this so?"); await page.keyboard.press("Enter");
+  await expect(doubtsEye(page)).toHaveAttribute("aria-pressed", "true");
+}
+// Longer than the note takes to read its sheets, so a press that did not wait has acted on the half saved ones by then.
+const pressHadTime = page => page.waitForTimeout(1_700);
+
+for (const [position, nth] of [["first", 1], ["fourth", 4]]) await check(`Annotate pressed again after a visit to another note brings back the view before it while the ${position} sheet is still being saved`, (start, file) => start(async ({ page, app }) => {
+  await doubtsListed(page, file);
+  const held = await holdSheetWrite(app, nth);
   await workspaceKey(page, 3);
-  // Longer than the note takes to read its sheets, so a press that did not wait has acted on the half hidden ones by now.
-  await page.waitForTimeout(1_700);
+  await held.reached();
+  await visitAnotherNote(page);
+  await workspaceKey(page, 3);
+  await pressHadTime(page);
   await held.release();
   await expect(viewWord(page, "draw")).toHaveAttribute("aria-pressed", "false");
   await openView(page, "layers");
-  await expect(eye).toHaveAttribute("aria-pressed", "true");
-  const hidden = async () => {
-    const rows = (await readFile(path.join(path.dirname(file), ".omarkie", "store.jsonl"), "utf8")).trim().split("\n").map(row => JSON.parse(row).entry);
-    return [...new Map(rows.filter(entry => entry.type === "sheet").map(sheet => [sheet.id, sheet.visible]))].filter(([, visible]) => !visible).map(([id]) => id);
-  };
-  await expect.poll(hidden, "every sheet is shown again").toEqual([]);
+  await expect(doubtsEye(page)).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => hiddenSheets(file), "every sheet is shown again").toEqual([]);
+}));
+
+await check("Annotate pressed after a visit to another note keeps the sheet that an Undo is still bringing back", (start, file) => start(async ({ page, app }) => {
+  await doubtsListed(page, file);
+  await doubtsEye(page).click();
+  await expect(doubtsEye(page)).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => hiddenSheets(file)).toEqual(["doubts"]);
+  const held = await holdSheetWrite(app, 1);
+  await page.keyboard.press("Control+z");
+  await held.reached();
+  await visitAnotherNote(page);
+  await workspaceKey(page, 3);
+  await pressHadTime(page);
+  await held.release();
+  await expect(viewWord(page, "draw")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => hiddenSheets(file), "Annotate hides all eight sheets, the one that came back too").toHaveLength(8);
+  await workspaceKey(page, 3);
+  await expect(viewWord(page, "draw")).toHaveAttribute("aria-pressed", "false");
+  await openView(page, "layers");
+  await expect(doubtsEye(page)).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => hiddenSheets(file), "every sheet is shown again").toEqual([]);
 }));
 
 // The app's own menu greys Flatten out until then; a system menu can still send it.
