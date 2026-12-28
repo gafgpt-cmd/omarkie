@@ -1,8 +1,10 @@
 const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 const call = (name, ...args) => ipcRenderer.invoke(`document:${name}`, ...args);
-// A quit asks for the Glass writes the page still holds; with nothing held the answer is immediate.
-let glassDrain = null;
-ipcRenderer.on("glass:drain", (_, id) => { void Promise.resolve().then(() => glassDrain?.()).catch(() => {}).then(() => ipcRenderer.send("glass:drained", id)); });
+// A quit asks for the Glass and study writes the page still holds; with nothing held the answer is immediate.
+const glassDrains = new Set();
+ipcRenderer.on("glass:drain", (_, id) => {
+  void Promise.allSettled(Array.from(glassDrains, drain => Promise.resolve().then(drain))).then(() => ipcRenderer.send("glass:drained", id));
+});
 // The frame's checker answers from the language dictionaries alone, never from "Add to dictionary": those words are read once and kept here.
 let learned = null;
 const learnedWords = () => learned ??= call("spelling").then(reply => new Set(reply.value));
@@ -92,7 +94,7 @@ contextBridge.exposeInMainWorld("desktop", {
     ipcRenderer.on("glass:changed", listener);
     return () => ipcRenderer.removeListener("glass:changed", listener);
   },
-  onGlassDrain: callback => { glassDrain = callback; },
+  onGlassDrain: callback => { glassDrains.add(callback); return () => glassDrains.delete(callback); },
   onGlassStorage: callback => {
     const listener = (_, status) => callback(status);
     ipcRenderer.on("glass:storage", listener);

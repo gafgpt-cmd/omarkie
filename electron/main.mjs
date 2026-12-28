@@ -242,9 +242,9 @@ function prepareOperation(phase, change) {
     catch (error) { clearTimeout(timeout); handshakes.delete(id); reject(error); }
   });
 }
-// Glass writes the page still holds in its queue must reach the service before a quit closes it.
+// Glass and study sheet writes the page still holds in its queue must land before a quit closes it.
 const glassDrains = glassDrainer();
-let glassDrained = false;
+let glassDrained = false, pageDrain = null;
 ipcMain.on("glass:drained", (event, id) => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) glassDrains.drained(id); });
 // A renderer error the page could not show in place lands in the main-process log, so a blank or broken view leaves a trace.
 ipcMain.on("app:renderer-error", (event, report) => {
@@ -253,9 +253,10 @@ ipcMain.on("app:renderer-error", (event, report) => {
 });
 // will-navigate blocks a renderer location.reload(), so the recovery view asks here.
 ipcMain.on("app:reload-window", event => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) window.webContents.reload(); });
+const canDrainWrites = () => Boolean(window && !window.isDestroyed() && rendererReady && (glassRuntime.service || store?.folder));
 function drainGlassWrites() {
-  if (!window || window.isDestroyed() || !glassRuntime.service) return Promise.resolve();
-  return quitWait("Glass writes", glassDrains.drain(window.webContents));
+  if (!canDrainWrites()) return Promise.resolve();
+  return pageDrain ??= quitWait("Glass writes", glassDrains.drain(window.webContents)).finally(() => { pageDrain = null; });
 }
 // An export never replaces an open note, by whatever path the dialog reached it.
 async function exportTarget(file) {
@@ -1163,7 +1164,7 @@ const handlers = {
     try { send({ action: "opened", document: await store.open(file) }); }
     catch (error) { showError(error); }
   } return true; },
-  cancelClose: () => { closing = false; },
+  cancelClose: () => { closing = false; glassDrained = false; },
   recent: () => workspace.recent(),
   recentAction: async (_, action, file) => { if (action !== "open") return workspace.recentAction(action, file); const item = (await workspace.recent()).find(item => item.path === file); if (!item) throw new Error(t("最近项目已移除。")); void workspace.remember(file, item.folder).catch(showError); return item.folder ? store.scan(file) : store.open(file); },
   searchFiles: async (_, query, options) => {
@@ -1517,12 +1518,13 @@ app
     // already reads empty; will-quit is the last gate for work that began after before-quit let go.
     let quitAfterGlass = null;
     const holdQuitForGlass = event => {
-      if (!quitAfterGlass && !glassWork.size && !glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !foldRuntime) return;
+      if (!quitAfterGlass && (glassDrained || !canDrainWrites()) && !glassWork.size && !glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !foldRuntime) return;
       event.preventDefault();
       firstWindowShown();
       quitAfterGlass ??= (async () => {
-        // The writes the page still holds are Glass requests: they go in before the latch refuses them.
+        // The writes the page still holds go in before the latch refuses Glass requests or the window closes.
         await drainGlassWrites();
+        glassDrained = true;
         // No Glass start while the quit runs: a renderer request would reopen it and hold the next quit, forever.
         glassQuitting = true;
         await closeGlassRuntime().catch(() => {});
@@ -1799,10 +1801,11 @@ app
       window.on("close", (event) => {
         if (!closing && dirty) {
           event.preventDefault();
+          glassDrained = false;
           send("quit");
           // The unsaved note keeps the app open: Glass, closed for the quit, comes back.
           if (glassQuitting) { glassQuitting = false; void syncGlass(store?.folder ?? null).catch(() => { /* scheduleGlassRetry retries it */ }); }
-        } else if (!glassDrained && glassRuntime.service) {
+        } else if (!glassDrained && canDrainWrites()) {
           event.preventDefault();
           const closed = window;
           void drainGlassWrites().then(() => { glassDrained = true; if (closed === window && !closed.isDestroyed()) closed.close(); });
@@ -1812,6 +1815,7 @@ app
       window.on("closed", () => {
         timedOutPrepares.clear();
         glassDrained = false;
+        pageDrain = null;
         stopSpeech();
         detachTutor(contents);
         window = null;
