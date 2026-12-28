@@ -23,7 +23,18 @@ function defaultLabel(target) {
   return base.replace(/\.[^.]+$/, "") || base;
 }
 
-function normalizeTarget(raw) {
+function normalizeBase(raw) {
+  if (typeof raw !== "string") return "";
+  const value = raw.trim().replace(/\/+$/, "");
+  if (!value || value.includes("\0") || value.includes("\\") || value.includes(":") || value.startsWith("/") || SCHEME_RE.test(value)) {
+    return "";
+  }
+  const parts = value.split("/");
+  if (parts.some(part => !part || part === "." || part === "..")) return "";
+  return parts.join("/");
+}
+
+function normalizeTarget(raw, base = "") {
   if (typeof raw !== "string") return null;
   let value = raw.trim();
   let alias = "";
@@ -38,6 +49,9 @@ function normalizeTarget(raw) {
   }
   const bare = value.split(/[?#]/, 1)[0];
   if (!bare || bare.includes(":")) return null;
+  if (base && !value.startsWith("./") && !value.startsWith("../")) {
+    value = `${base}/${value}`;
+  }
   return { target: value, alias };
 }
 
@@ -51,6 +65,7 @@ export function extractSourceTabs(markdown) {
   }
   const rawSources = values?.sources ?? values?.fuentes;
   if (!rawSources) return [];
+  const base = normalizeBase(values?.base);
 
   const entries = [];
   if (Array.isArray(rawSources)) {
@@ -78,7 +93,7 @@ export function extractSourceTabs(markdown) {
   const seen = new Set();
   const result = [];
   for (const entry of entries) {
-    const normalized = normalizeTarget(entry.raw);
+    const normalized = normalizeTarget(entry.raw, base);
     if (!normalized) continue;
     if (seen.has(normalized.target)) continue;
     seen.add(normalized.target);

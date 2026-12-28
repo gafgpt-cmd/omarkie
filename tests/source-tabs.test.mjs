@@ -42,6 +42,21 @@ test("extractSourceTabs parses mapping, list, wikilink, and fuentes alias shapes
     { label: "Original PDF", target: "docs/atlas.pdf", kind: "pdf" },
     { label: "Converted Notes", target: "notes/source.md", kind: "markdown" },
   ]);
+
+  const withBase = [
+    "---",
+    "base: Subjects/Unit01/",
+    "fuentes:",
+    "  D: Topics/Lesson01.pdf#page=3",
+    "  Local: ./Sibling.md",
+    "---",
+    "# Study",
+  ].join("\n");
+
+  assert.deepEqual(extractSourceTabs(withBase).map(({ label, target, kind }) => ({ label, target, kind })), [
+    { label: "D", target: "Subjects/Unit01/Topics/Lesson01.pdf#page=3", kind: "pdf" },
+    { label: "Local", target: "./Sibling.md", kind: "markdown" },
+  ]);
 });
 
 test("extractSourceTabs returns empty for notes without frontmatter or with invalid YAML", () => {
