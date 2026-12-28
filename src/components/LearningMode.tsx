@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkPlus, BookOpen, ChevronDown, CircleX, Download, Ellipsis, Expand, Eye, EyeOff, FoldVertical, GraduationCap, Heading, HelpCircle, Layers2, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, Redo2, Scissors, Search, Send, Sparkles, SquareStack, StickyNote, Undo2, X } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
@@ -148,6 +148,8 @@ function measureStudyBar(bar: HTMLDivElement | null) {
   measure();
   return () => { observer.disconnect(); area.style.removeProperty("--study-bar-height"); };
 }
+
+const neverChanges = () => () => {};
 
 export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, onListening, scratch, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, fill, onFilled, tutorRequest, recallTutor, followReference }: {
   id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
@@ -1215,7 +1217,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       onClick={() => void write({ ...scrap, folded: !scrap.folded }, scrap)}><StickyNote size={13} />{children.has(scrap.id) ? 1 + children.get(scrap.id)!.length : null}</button>),
     tucks: [...(ink.get(line) ?? []).map(inkCard), ...scraps.filter(scrap => !scrap.folded).map(scrap => scrapCard(scrap))],
   });
-  const root = context && rendered ? document.querySelector<HTMLElement>(".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden]) > .rich-document") : null;
+  // The page's own view hides it behind Fold and Clean in the same commit that draws this, so what drawing finds can be out of date.
+  // The store hook looks again once the commit is in the document, and draws again when the page came or went.
+  const root = useSyncExternalStore(neverChanges, () => context && rendered ? document.querySelector<HTMLElement>(".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden]) > .rich-document") : null);
   const floats = !bare && root && context ? context.nodes.flatMap(node => {
     const images = byLine.get(node.line)?.images;
     return images?.length ? [{ blockId: node.id, content: images.map(scrap => imageCard(scrap, true)) }] : [];

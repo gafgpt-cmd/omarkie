@@ -197,6 +197,16 @@ try {
   await untouched("filling from source view");
 
   // Fold and Clean take the page's place: asked for from either, the board fills at once and the page is back behind it.
+  // A folder scan or the editor reporting its caret redraws the app and would hide a fill that waits for one:
+  // scans are held back, and the note holds no caret, as in one just opened.
+  await app.evaluate(({ ipcMain }) => {
+    const channel = "document:scan", original = ipcMain._invokeHandlers.get(channel);
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    globalThis.releaseScan = () => { ipcMain.removeHandler(channel); ipcMain.handle(channel, original); release(); };
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, async (...args) => { await gate; return original(...args); });
+  });
   const instead = {
     "Fold": { show: () => openFold(page, t), view: page.locator(".fold-view") },
     "Clean": { show: () => menuCommand(page, t("清理转换文本…")), view: page.getByTestId("clean-back") },
@@ -205,13 +215,20 @@ try {
     await rm(boardFile);
     await show();
     await expect(view).toBeVisible();
-    await ways[way]();
+    if (way === "Arrange") {
+      await board$.click();
+      // With every mark read, no later answer redraws the page either.
+      await expect(read.locator(".explode-artefact", { hasText: marks[0].fields.text })).toBeAttached();
+      await page.evaluate(() => getSelection().removeAllRanges());
+      await page.locator("[data-board-mode=arrange]").click();
+    } else await ways[way]();
     await filled(`${way} from ${name}`);
     await shut();
     await expect(view, `${name} gives the page back`).toHaveCount(0);
     await expect(rich(page)).toBeVisible();
     await untouched(`${way} from ${name}`);
   }
+  await app.evaluate(() => globalThis.releaseScan());
 
   // Marks that cannot be read end the wait: the board opens as saved and says so, and no other board says it.
   await writeFile(path.join(folder, "Plan.canvas"), JSON.stringify({ nodes: [mine], edges: [] }), "utf8");
@@ -272,8 +289,12 @@ try {
   assert.equal(await readFile(noteFile, "utf8"), edited, "the note's bytes after Bring back");
 
   // With no note open, Board opens the last board, and an empty one is a choice in All boards.
-  const tabs = page.locator("[data-note-tab]");
-  for (let left = await tabs.count(); left > 0; left--) await page.keyboard.press("Control+W");
+  // A close pressed while another is under way is ignored, so each note goes before the next press.
+  const notes = page.locator(".document-editor");
+  for (let left = await notes.count(); left > 0; left--) {
+    await page.keyboard.press("Control+W");
+    await expect(notes).toHaveCount(left - 1);
+  }
   await board$.click();
   await expect(shell).toBeVisible();
   await expect(shell.locator(".board-title-row strong")).toHaveText("ward");
