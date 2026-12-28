@@ -148,6 +148,15 @@ const sig = () => page.evaluate(() => {
 });
 const total = value => Object.values(value).reduce((sum, item) => sum + item, 0);
 const delta = (before, after) => Object.fromEntries(Object.keys(after).map(key => [key, after[key] - before[key]]).filter(([, value]) => value));
+const journal = () => page.evaluate(async note => {
+  const reply = await window.desktop.glass({ note, action: "history" });
+  if (!reply?.ok) throw new Error(reply?.error ?? "the Glass history did not answer");
+  return reply.value;
+}, doc);
+// Where Undo has to lead back to: the marks on the page and the steps the Glass journal holds.
+const here = async () => ({ marks: await sig(), steps: (await journal()).undoDepth });
+// A busy computer may hold a write or an Undo for many seconds; each wait ends as soon as the step lands.
+const stored = { timeout: 20_000 };
 
 async function settle() {
   for (let index = 0; index < 3; index++) await page.keyboard.press("Escape");
@@ -157,17 +166,19 @@ async function settle() {
     if (await select.getAttribute("aria-pressed") !== "true") await select.click();
   }
 }
-// Undo is enabled only once the main process has stored the write, so each step waits for the button, then for the change.
+// The journal, not the page, says when to press again: a press still on its way looks like one that changed nothing you can
+// see (the words of a sticky note), and a second press then takes back a mark this case never made.
 async function undoTo(base) {
-  const undo = tray.locator("[data-glass-undo]");
-  for (let index = 0; index < 6 && total(await sig()) !== total(base); index++) {
-    try { await expect(undo).toBeEnabled({ timeout: 4_000 }); } catch { break; }
-    const before = total(await sig());
+  const undo = tray.locator("[data-glass-undo]"), change = async () => JSON.stringify(delta(base.marks, await sig()));
+  // A cutout shows before its write is stored.
+  if (await change() !== "{}") await expect.poll(async () => (await journal()).undoDepth, { ...stored, message: "the action is stored as a step" }).toBeGreaterThan(base.steps);
+  for (let now = await journal(); now.undoDepth > base.steps; now = await journal()) {
     await undo.click();
-    await expect.poll(async () => total(await sig()), { timeout: 3_000 }).not.toBe(before).catch(() => {});
-    if (process.env.TOOLBAR_COMBOS_DEBUG) console.log("undo", JSON.stringify(delta(base, await sig())));
+    await expect.poll(async () => (await journal()).redoDepth, { ...stored, message: "Undo takes one step back" }).toBe(now.redoDepth + 1);
+    if (process.env.TOOLBAR_COMBOS_DEBUG) console.log("undo", await change());
   }
-  await expect.poll(async () => total(await sig()), { message: "Undo takes the action back" }).toBe(total(base));
+  await expect.poll(change, { ...stored, message: "Undo takes the action back" }).toBe("{}")
+    .catch(async error => { throw new Error(`Undo takes the action back (change ${await change()})`, { cause: error }); });
 }
 // Not stuck: Escape and Select leave no palette, dialog or armed ink surface behind.
 async function notStuck() {
@@ -258,7 +269,7 @@ const only = process.env.TOOLBAR_COMBOS_ONLY ? new RegExp(process.env.TOOLBAR_CO
 const shots = process.env.TOOLBAR_COMBOS_SHOTS;
 async function check(group, id, run) {
   if (only && !only.test(`${group} ${id}`)) return;
-  const started = Date.now(), before = problems.length, base = await sig();
+  const started = Date.now(), before = problems.length, base = await here();
   let error;
   try {
     await run();
@@ -276,18 +287,18 @@ async function check(group, id, run) {
 
 // Create, see it, undo it: the core of every tool case.
 async function roundTrip(name, { allowRefuse = false } = {}) {
-  // The picture a label pins to; an earlier Undo may have taken the fixture back. Added before the baseline, so Undo leaves it.
+  // The picture a label pins to; a run of chosen cases may have skipped it. Added before the baseline, so Undo leaves it.
   if (name === "label" && !await page.locator(".glass-image").count()) { await addImage(); await expect(page.locator(".glass-image").first()).toBeVisible(); await settle(); }
-  const base = await sig();
+  const base = await here();
   const kind = await tools[name]();
   // The mark lands after its write returns; Escape before then would drop a stroke still in flight.
-  await expect.poll(async () => (await sig())[kind], { timeout: 3_000 }).toBeGreaterThan(base[kind]).catch(() => {});
+  await expect.poll(async () => (await sig())[kind], { timeout: 3_000 }).toBeGreaterThan(base.marks[kind]).catch(() => {});
   await settle();
   const after = await sig();
-  if (after[kind] <= base[kind]) {
-    if (allowRefuse && total(after) === total(base)) return "refused";
+  if (after[kind] <= base.marks[kind]) {
+    if (allowRefuse && total(after) === total(base.marks)) return "refused";
     const where = kind === "ink" ? await page.evaluate(() => [...document.querySelectorAll("[data-ink]")].map(node => `${node.tagName}<${node.parentElement?.closest("[class]")?.className}`).slice(0, 4)) : [];
-    throw new Error(`${name}: no new ${kind} (change ${JSON.stringify(delta(base, after))}) ${where.join(" ")}`);
+    throw new Error(`${name}: no new ${kind} (change ${JSON.stringify(delta(base.marks, after))}) ${where.join(" ")}`);
   }
   await undoTo(base);
   await notStuck();
@@ -339,13 +350,13 @@ try {
 
     // The image every picture tool needs: chosen through the real file chooser.
     await check("tool", "image", async () => {
-      const base = await sig();
+      const base = await here();
       await addImage();
-      await expect.poll(async () => (await sig()).image).toBe(base.image + 1);
+      await expect.poll(async () => (await sig()).image).toBe(base.marks.image + 1);
       await undoTo(base);
-      await expect.poll(async () => (await sig()).image).toBe(base.image);
+      await expect.poll(async () => (await sig()).image).toBe(base.marks.image);
       await tray.locator("[data-glass-redo]").click();
-      await expect.poll(async () => (await sig()).image).toBe(base.image + 1);
+      await expect.poll(async () => (await sig()).image).toBe(base.marks.image + 1);
       await notStuck();
     });
 
@@ -360,16 +371,16 @@ try {
       await notStuck();
     });
     await check("tool", "eraser", async () => {
-      const base = await sig();
+      const base = await here();
       await tools.pen();
-      await expect.poll(async () => (await sig()).ink).toBe(base.ink + 1);
+      await expect.poll(async () => (await sig()).ink).toBe(base.marks.ink + 1);
       await pick("eraser");
       const whole = page.locator('[data-ink-eraser="stroke"]');
       if (await whole.count()) await whole.click();
       await line("a", 0.5, 0.1, 0.6);
-      await expect.poll(async () => (await sig()).ink, { message: "the eraser rubs the stroke out" }).toBe(base.ink);
+      await expect.poll(async () => (await sig()).ink, { message: "the eraser rubs the stroke out" }).toBe(base.marks.ink);
       await tray.locator("[data-glass-undo]").click();
-      await expect.poll(async () => (await sig()).ink, { message: "Undo brings the erased stroke back" }).toBe(base.ink + 1);
+      await expect.poll(async () => (await sig()).ink, { message: "Undo brings the erased stroke back" }).toBe(base.marks.ink + 1);
       await undoTo(base);
       await notStuck();
     });
@@ -386,10 +397,10 @@ try {
       await notStuck();
     });
     await check("tool", "timeline", async () => {
-      const base = await sig();
+      const base = await here();
       await tray.locator("[data-glass-media]").click();
       await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
-      await expect.poll(async () => (await sig()).timeline).toBe(base.timeline + 1);
+      await expect.poll(async () => (await sig()).timeline).toBe(base.marks.timeline + 1);
       await undoTo(base);
       await notStuck();
     });
@@ -429,7 +440,7 @@ try {
       await notStuck();
     });
     await check("tool", "smart ink (automatic + pen underline)", async () => {
-      const base = await sig();
+      const base = await here();
       await smartInk("auto");
       await arm("ink");
       await inkReady("a");
@@ -510,15 +521,15 @@ try {
       await notStuck();
     });
     await check("tool", "undo/redo", async () => {
-      const base = await sig();
+      const base = await here();
       // A sticker is one history step; a sticky note with text is two (the note, then its words).
       await tools.sticker();
       await settle();
-      await expect.poll(async () => (await sig()).sticker).toBe(base.sticker + 1);
+      await expect.poll(async () => (await sig()).sticker).toBe(base.marks.sticker + 1);
       await tray.locator("[data-glass-undo]").click();
-      await expect.poll(async () => (await sig()).sticker, { message: "Undo removes the sticker" }).toBe(base.sticker);
+      await expect.poll(async () => (await sig()).sticker, { message: "Undo removes the sticker" }).toBe(base.marks.sticker);
       await tray.locator("[data-glass-redo]").click();
-      await expect.poll(async () => (await sig()).sticker, { message: "Redo brings it back" }).toBe(base.sticker + 1);
+      await expect.poll(async () => (await sig()).sticker, { message: "Redo brings it back" }).toBe(base.marks.sticker + 1);
       await undoTo(base);
       await notStuck();
     });
@@ -540,7 +551,7 @@ try {
       await notStuck();
     });
     await check("tool", "merge ink", async () => {
-      const base = await sig();
+      const base = await here();
       await tools.pen();
       await settle();
       await arm("ink");
@@ -571,6 +582,12 @@ try {
       "preset annotate": { on: () => page.keyboard.press("Control+Alt+3"), off: async () => {} },
     },
   };
+  // A layer switch is a step of its own: it is stored before a case counts the steps it adds.
+  const switchLayer = async button => {
+    const { undoDepth } = await journal();
+    await button.click();
+    await expect.poll(async () => (await journal()).undoDepth, { ...stored, message: "the layer switch is stored as a step" }).toBe(undoDepth + 1);
+  };
   // A layer row exists only while it holds a mark: one fixture per layer, away from where the tools click.
   if (runs("pairs-2")) {
     await pick("sticker");
@@ -594,7 +611,7 @@ try {
             const count = () => rail.locator(`li.glass-layer-row[data-glass-layer-row="${row}"] small`).textContent().then(text => Number(text) || 0);
             const marks = await count();
             if (toggle.layer === "Lock") await openLayerMore(rail.locator(`li.glass-layer-row[data-glass-layer-row="${row}"]`));
-            await layerButton(row, toggle.layer).click();
+            await switchLayer(layerButton(row, toggle.layer));
             try {
               // A hidden or locked layer may refuse the mark; it must never take one the page does not show.
               if (await roundTrip(name, { allowRefuse: true }) === "refused") expect(await count(), "no invisible mark on the layer").toBe(marks);
@@ -602,7 +619,7 @@ try {
               else if (toggle.layer === "Hide" && name !== "label") await expect(layerButton(row, "Show")).toBeVisible();
             } finally {
               const back = layerButton(row, toggle.undo);
-              if (toggle.layer === "Lock" || await back.count()) await back.click();
+              if (toggle.layer === "Lock" || await back.count()) await switchLayer(back);
             }
             return;
           }
