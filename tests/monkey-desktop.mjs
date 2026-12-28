@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { headlessArguments, packagedScreenshotArguments } from "./desktop-window.mjs";
-import { blockedRequests, closeTrial, freshHome, ORACLE, stepRecorder, stubMain, watch, within } from "./monkey-harness.mjs";
+import { blockedRequests, closeTrial, freshHome, ORACLE, SKIP, stepRecorder, stubMain, watch, within } from "./monkey-harness.mjs";
 
 if (process.platform === "win32") process.exit(0);
 
@@ -94,8 +94,7 @@ class Plan extends fc.Arbitrary {
 }
 const input = fc.noBias(fc.record({ edits: new Plan(edit, edits), chaos: new Plan(chaos, steps) }));
 
-// Visible, hit-testable controls; quitting, closing or printing ones are left to the lifecycle and export suites.
-const SKIP = /^(quit|close window|new window|print|exit|退出|关闭窗口|新建窗口|打印)/i;
+// Visible, hit-testable controls; a pick never lands on one SKIP names, which the harness keeps from acting.
 function controls([skip, pick]) {
   const found = [];
   for (const node of document.querySelectorAll("button, a[href], [role=button], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=tab], [role=switch], [role=checkbox], [role=radio], summary, select, input[type=checkbox], input[type=radio]")) {

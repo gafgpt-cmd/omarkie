@@ -1,7 +1,12 @@
 // The monkey's step recorder: what a saved crash's step list and problems say when an action or a check fails.
+// And its PATH: Drive sync finds no rclone on it, so no Google login starts.
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
-import { stepRecorder, within } from "./monkey-harness.mjs";
+import { DriveSync } from "../electron/drive-sync.mjs";
+import { freshHome, stepRecorder, within } from "./monkey-harness.mjs";
 
 const recorder = (checks, { closed = () => false } = {}) => {
   const log = [], problems = [], ran = [];
@@ -48,4 +53,19 @@ test("passing steps each add one numbered line and no problem", async () => {
   await act('edit {"kind":"type","text":"ab"}', async () => 'type "ab"');
   assert.deepEqual(log, ["1: open oracle.md", '2: type "ab"']);
   assert.deepEqual(problems, []);
+});
+
+// Bug: a monkey click on Connect a Google account opened a real Chrome on a host with rclone installed.
+test("with rclone installed, Connect a Google account starts no login from the monkey's home", { skip: process.platform === "win32" }, async context => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-monkey-rclone-")), bin = path.join(root, "bin"), calls = path.join(root, "calls");
+  const hostPath = process.env.PATH;
+  context.after(async () => { process.env.PATH = hostPath; await rm(root, { recursive: true, force: true }); });
+  await mkdir(bin);
+  await writeFile(calls, "");
+  await writeFile(path.join(bin, "rclone"), `#!/bin/sh\necho "$1 $2" >> "${calls}"\n[ "$1" = version ] && echo "rclone v1.70.0"\nexit 0\n`, { mode: 0o755 });
+  process.env.PATH = [bin, hostPath].join(path.delimiter);
+  const { env } = await freshHome();
+  const drive = new DriveSync({ root, appData: path.join(root, "appdata"), env });
+  await assert.rejects(drive.connect({ name: "gdrive" }), { code: "DRIVE_NO_RCLONE" });
+  assert.equal(await readFile(calls, "utf8"), "", "rclone ran");
 });

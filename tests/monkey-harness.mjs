@@ -1,6 +1,7 @@
-// What the monkey (tests/monkey-desktop.mjs) runs the app inside: a scratch home and vault, a PATH with no agent CLI,
-// a main process whose dialogs, shell and network calls are stubbed, page watchers that turn errors into problems,
-// the step recorder that writes the step list a failure saves, and the close that ends each trial's app.
+// What the monkey (tests/monkey-desktop.mjs) runs the app inside: a scratch home and vault, a PATH with no agent CLI
+// and no rclone, a main process whose dialogs, shell and network calls are stubbed, a page where no SKIP control acts,
+// page watchers that turn errors into problems, the step recorder that writes the step list a failure saves,
+// and the close that ends each trial's app.
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { rmSync } from "node:fs";
 import os from "node:os";
@@ -36,18 +37,41 @@ export async function freshHome() {
   await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: documents[0].id, folder: vault, documents }), "utf8");
   // HOME points into the scratch dir so the Tutor finds no local agent CLI to start; the PATH keeps none either,
   // but keeps every other program, since GTK and the converters run tools from the same folders.
+  // rclone goes too: Connect a Google account has it open the login in a real browser, past the shell stub.
   const isolated = await isolatedEnvironment({ ...process.env, HOME: home, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: process.env.OMARKIE_TEST_HIDDEN ?? "0",
     OMARKIE_TUTOR_STUB: "Monkey tutor reply." });
   delete isolated.OMARKIE_DEV_URL; delete isolated.ELECTRON_RUN_AS_NODE; delete isolated.npm_config_prefix; delete isolated.NPM_CONFIG_PREFIX;
-  const env = await withoutCommands(isolated, TUTOR_AGENT_CATALOG.map(agent => agent.command), home);
+  const env = await withoutCommands(isolated, [...TUTOR_AGENT_CATALOG.map(agent => agent.command), "rclone"], home);
   const left = await detectInstalledAgents({ env });
   if (left.length) throw new Error(`monkey: agent CLIs still reachable: ${left.map(agent => agent.path).join(", ")}`);
   return { env, oracle };
 }
 
-// Dialogs answer cancel, shell, trash and relaunch calls do nothing, remote requests fail;
-// uncaught main errors and gone renderers are recorded for the checks.
+// Quitting, closing and printing controls, by how their name starts: the lifecycle and export suites own them.
+// Every UI language is listed, since the monkey can switch language in Preferences.
+export const SKIP = new RegExp(`^(${["quit|close window|new window|print|exit", "退出|关闭窗口|新建窗口|打印", "salir|cerrar ventana|nueva ventana|imprimir",
+  "sortir|tancar la finestra|obrir una finestra nova|imprimeix", "ieși|închide fereastra|fereastră nouă|tipărește"].join("|")})`, "i");
+// Runs in the page. Space, Enter and a click at any point all reach a control as a click. Quick Open is the exception:
+// Enter in its search field runs the option aria-activedescendant names, with no click, so Enter is read on its own.
+function blockSkipped(skip) {
+  const block = event => {
+    if (event.type === "keydown" && event.key !== "Enter" || !(event.target instanceof Element)) return;
+    const active = event.type === "keydown" && document.getElementById(event.target.getAttribute("aria-activedescendant") ?? "");
+    const node = active || event.target.closest("button, a[href], summary, [role^=menuitem], [role=button], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=option]");
+    const name = (node?.getAttribute("aria-label") || node?.textContent || node?.getAttribute("title") || "").replace(/\s+/g, " ").trim();
+    if (new RegExp(skip, "i").test(name)) { event.preventDefault(); event.stopImmediatePropagation(); }
+  };
+  addEventListener("click", block, true);
+  addEventListener("keydown", block, true);
+}
+
+// No control SKIP names acts in the first window; dialogs answer cancel, shell, trash and relaunch calls do nothing,
+// remote requests fail; uncaught main errors and gone renderers are recorded for the checks.
 export async function stubMain(app) {
+  // The init script covers reloads (a language switch is one); the page already loaded needs the direct call.
+  const page = await app.firstWindow();
+  await page.addInitScript(blockSkipped, SKIP.source);
+  await page.evaluate(blockSkipped, SKIP.source);
   await app.evaluate(({ app, dialog, shell, session, net }) => {
     const errors = globalThis.monkeyMainErrors = [];
     const cancel = name => (...args) => {
