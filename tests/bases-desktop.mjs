@@ -116,7 +116,8 @@ try {
   await expect.poll(embedNames).toEqual(["Emma"]);
   await expect(embeds.first().locator(".base-row").first()).not.toHaveAttribute("tabindex");
   await expect(embeds.nth(1).locator(".base-card")).toHaveCount(5);
-  const [cardList, firstCard, secondCard] = await Promise.all([embeds.nth(1).locator(".base-cards"), embeds.nth(1).locator(".base-card").first(), embeds.nth(1).locator(".base-card").nth(1)].map(item => item.boundingBox()));
+  // One read in the page: a redraw after the file changes above can replace the cards between two separate reads.
+  const [cardList, firstCard, secondCard] = await rich.evaluate(root => { const list = root.querySelectorAll(".note-embed")[1].querySelector(".base-cards"); return [list, ...[...list.querySelectorAll(".base-card")].slice(0, 2)].map(item => { const { x, y } = item.getBoundingClientRect(); return { x, y }; }); });
   assert.ok(firstCard.x - cardList.x < 8 && firstCard.y === secondCard.y, "embedded cards drop the editor's list indent and line up");
   await expect(embeds.nth(2).locator(".base-notice-alert")).toHaveText("View \"Nope\" not found; showing \"Unread\".");
   await expect(embeds.nth(3).locator(".note-embed-message")).toHaveText("Embedded base not found.");
