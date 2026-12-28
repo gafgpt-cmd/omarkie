@@ -1905,10 +1905,10 @@ export class GlassService {
     if (!this.initialized) await this.loadExisting();
     this.assertReady();
     const { note: name, file } = await this.validateNote(request.note);
-    const note = this.notesByPath.get(name);
-    if (!note) throw new Error("Glass note not found.");
-    const journal = this.journalFor(note);
-    const replay = await this.readJournal(journal);
+    // Highlights live outside Glass, so a note can have them and no record here. Only Accept makes one: a preview writes nothing.
+    const note = this.notesByPath.get(name) ?? null;
+    const journal = note && this.journalFor(note);
+    const magnets = journal ? (await this.readJournal(journal)).magnets : new Map();
     const before = await readFile(file);
     const { bom, text } = decodeNote(before);
     const eol = noteLineEnding(text);
@@ -1916,7 +1916,7 @@ export class GlassService {
     const settings = await this.mergeSettingsFor(file, name);
     const directory = this.attachmentDir(settings.root, settings.attachmentFolder);
     const taken = new Set(await readdir(directory).catch(() => []));
-    const views = [...replay.magnets.values()].filter(magnet => !magnet.deleted?.active).map(magnetViewFromMap).filter(view => view.kind);
+    const views = [...magnets.values()].filter(magnet => !magnet.deleted?.active).map(magnetViewFromMap).filter(view => view.kind);
     const byId = new Map(views.map(view => [view.id, view]));
     const locate = fields => {
       if (fields?.source && typeof fields.source.line === "number") {
@@ -1998,15 +1998,19 @@ export class GlassService {
       stays: built.stays };
   }
 
+  describeFlatten({ name, note, file }) {
+    return note ? this.describe(note, file) : { note: name, id: null, journal: null };
+  }
+
   async flattenPreview(request) {
     const built = await this.buildFlatten(request);
-    return { ...this.describe(built.note, built.file), flatten: this.publicFlatten(built) };
+    return { ...this.describeFlatten(built), flatten: this.publicFlatten(built) };
   }
 
   async flattenAccept(request) {
     if (!request.approved) {
       const preview = await this.buildFlatten(request);
-      return { ...this.describe(preview.note, preview.file), needsUser: true, preview: this.publicFlatten(preview),
+      return { ...this.describeFlatten(preview), needsUser: true, preview: this.publicFlatten(preview),
         message: "Preview only. The user presses Accept in Omarkie; an agent never writes the page." };
     }
     await this.initialize();
@@ -2014,16 +2018,18 @@ export class GlassService {
     const built = await this.buildFlatten(request);
     const stale = async () => {
       const again = await this.buildFlatten(request);
-      return { ...this.describe(again.note, again.file), stale: true, preview: this.publicFlatten(again) };
+      return { ...this.describeFlatten(again), stale: true, preview: this.publicFlatten(again) };
     };
     if (typeof request.expectedHash === "string" && request.expectedHash && request.expectedHash !== built.baseHash) return stale();
     const wanted = new Set(Array.isArray(request.accept) ? request.accept.filter(id => typeof id === "string") : []);
     const chosen = built.hunks.filter(hunk => wanted.has(hunk.id));
     if (!chosen.length) throw new Error("Tick at least one change to flatten.");
+    const note = built.note ?? await this.identify(built.name);
+    const journal = this.journalFor(note);
     if (hashBytes(await readFile(built.file)) !== built.baseHash) return stale();
     const buffer = encodeNote({ bom: built.bom, text: applyFlatten(built.text, chosen, built.eol) });
     const mergeId = `mg-${randomBytes(6).toString("hex")}`;
-    const undoRel = `assets/${path.basename(built.journal, ".jsonl")}/undo-${mergeId}.md`;
+    const undoRel = `assets/${path.basename(journal, ".jsonl")}/undo-${mergeId}.md`;
     const undoAbs = path.join(this.storeDir, ...undoRel.split("/"));
     await mkdir(path.dirname(undoAbs), { recursive: true, mode: 0o700 });
     await writeBytesAtomic(undoAbs, built.beforeBuffer);
@@ -2042,20 +2048,20 @@ export class GlassService {
         await writeBytesAtomic(asset.abs, asset.bytes);
         written.push(asset.abs);
       }
-      await this.appendRecord(built.journal, { op: "merge", mergeId, kind: "flatten", magnetIds, highlights, line: null,
+      await this.appendRecord(journal, { op: "merge", mergeId, kind: "flatten", magnetIds, highlights, line: null,
         baseHash: built.baseHash, afterHash: hashBytes(buffer), undo: undoRel,
         ...(assets.length ? { attachments: assets.map(asset => asset.rel) } : {}), hlc: this.clock.next(), device: this.deviceName });
       await this.writeNoteBytes(built.file, buffer, built.name);
     } catch (error) {
       for (const file of written) await unlink(file).catch(() => {});
-      await this.appendRecord(built.journal, { op: "merge-undo", mergeId, automatic: true, hlc: this.clock.next(), device: this.deviceName }).catch(() => {});
+      await this.appendRecord(journal, { op: "merge-undo", mergeId, automatic: true, hlc: this.clock.next(), device: this.deviceName }).catch(() => {});
       throw error;
     }
-    for (const magnetId of magnetIds) await this.appendRecord(built.journal, { op: "delete", magnetId, hlc: this.clock.next(), device: this.deviceName });
+    for (const magnetId of magnetIds) await this.appendRecord(journal, { op: "delete", magnetId, hlc: this.clock.next(), device: this.deviceName });
     await this.identify(built.name).catch(() => {});
     this.notify();
     const merge = { id: mergeId, kind: "flatten", magnets: magnetIds, highlights, baseHash: built.baseHash, afterHash: hashBytes(buffer), undone: false, at: null };
-    return { ...this.describe(built.note, built.file), flattened: true, merge, history: await this.mergeHistoryOf(built.journal) };
+    return { ...this.describe(note, built.file), flattened: true, merge, history: await this.mergeHistoryOf(journal) };
   }
 
   async liftUp(request) {

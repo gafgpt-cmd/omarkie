@@ -272,14 +272,10 @@ for (const [name, press] of [["X", page => page.keyboard.press("x")], ["Board", 
 
 await check("Flatten pressed while a Study left on is still loading opens once the note's highlights are read", start => start(async ({ page, app }) => {
   const block = "Water balance point 1: the kidney adjusts this **quantity** minute by minute, so a single reading says little.", quote = "Water balance";
-  const kept = await page.evaluate(async ({ block, quote, line }) => [
-    await window.desktop.readingStore("kidney", { action: "put", item: {
-      id: "mark-water", type: "mark", sheet: "highlights", anchor: { quote, block, headings: ["Kidney", "Water balance"], line }, start: 0, end: quote.length, colour: "amber" } }),
-    // Flatten refuses a note that never had anything on Glass.
-    await window.desktop.glass({ action: "add", note: "kidney.md", magnet: "sticky", fields: { kind: "sticky", text: "Remember this.", color: "yellow", w: 232, h: 168, folded: false, x: 0, y: 0,
-      anchor: { version: 2, landmarks: [{ kind: "block", block, headings: ["Kidney", "Water balance"] }] } } }),
-  ], { block, quote, line: source.split("\n").indexOf(block) + 1 });
-  assert.ok(kept.every(answer => answer?.ok), JSON.stringify(kept));
+  const kept = await page.evaluate(({ block, quote, line }) => window.desktop.readingStore("kidney", { action: "put", item: {
+    id: "mark-water", type: "mark", sheet: "highlights", anchor: { quote, block, headings: ["Kidney", "Water balance"], line }, start: 0, end: quote.length, colour: "amber" } }),
+  { block, quote, line: source.split("\n").indexOf(block) + 1 });
+  assert.ok(kept?.ok, JSON.stringify(kept));
   await studyOn(page);
   const held = await startOverHoldingStudy({ page, app });
   await held.whileLoading(() => flattenCommand(page));

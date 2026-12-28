@@ -35,6 +35,8 @@ async function axi(...args) {
   return decode(stdout);
 }
 const text = () => readFile(file, "utf8");
+// Every note Glass knows has a line here; a note that never had a mark has none.
+const glassNotes = () => readFile(path.join(vault, ".omarkie", "notes.jsonl"), "utf8").catch(error => { if (error.code === "ENOENT") return ""; throw error; });
 const magnets = async () => (await axi("glass", "list", "--note", doc)).magnets.map(magnet => magnet.id).sort();
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
 const glassOf = page => page.locator(".glass-layer[data-glass='on']");
@@ -64,7 +66,7 @@ async function glassMenu(page, on) {
   await flip(page, "Draw", on, async () => ((await glassOf(page).count()) > 0) === on);
 }
 async function seed(page) {
-  await page.evaluate(async ({ doc, first, last, heading, anchors }) => {
+  await page.evaluate(async ({ doc, heading, anchors }) => {
     const ok = async (name, request) => { const reply = await request; if (!reply.ok) throw new Error(`${name}: ${reply.error}`); };
     await ok("sticky", window.desktop.glass({ action: "add", note: doc, magnet: "m-sticky",
       fields: { kind: "sticky", text: "Remember this.", color: "yellow", w: 232, h: 168, folded: false, x: 0, y: 0, anchor: anchors.first } }));
@@ -74,12 +76,16 @@ async function seed(page) {
       parts: [{ box: { kind: "block" }, anchor: anchors.last, points: [[0.1, 0.1, 0.5], [0.3, 0.4, 0.5]] }] } }));
     await ok("prompt", window.desktop.glass({ action: "add", note: doc, magnet: "m-prompt",
       fields: { kind: "card", card: "prompt", question: "Why salt?", answer: "Osmosis.", anchor: anchors.first } }));
+  }, { doc, heading, anchors: { first: anchor(first), last: anchor(last) } });
+}
+async function highlight(page) {
+  await page.evaluate(async ({ first, heading }) => {
     const quote = "salt water";
-    await ok("highlight", window.desktop.readingStore("fixture", { action: "put", item: {
+    const reply = await window.desktop.readingStore("fixture", { action: "put", item: {
       id: "mark-salt", type: "mark", sheet: "highlights", anchor: { quote, block: first, headings: [heading], line: 3 },
-      start: first.indexOf(quote), end: first.indexOf(quote) + quote.length, colour: "amber" } }));
-    void last;
-  }, { doc, first, last, heading, anchors: { first: anchor(first), last: anchor(last) } });
+      start: first.indexOf(quote), end: first.indexOf(quote) + quote.length, colour: "amber" } });
+    if (!reply.ok) throw new Error(`highlight: ${reply.error}`);
+  }, { first, heading });
 }
 async function liveMarks(page) {
   return page.evaluate(async () => {
@@ -94,7 +100,37 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   page.on("request", request => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
+  const open = page.locator("[data-glass-flatten-open]").filter({ visible: true }).first();
+  const panel = page.locator("[data-glass-flatten]");
+  const hunks = panel.locator("[data-glass-flatten-hunk]");
+  const undo = panel.locator("[data-glass-flatten-undo]");
   await ready(page);
+
+  // Bug: Flatten said "Glass note not found." on a note with highlights that never had anything on Glass.
+  // This runs before the first mark: after one, the note is known to Glass and the bug cannot show.
+  await highlight(page);
+  await ready(page);
+  await learning(page, true);
+  assert.deepEqual(await liveMarks(page), ["mark-salt"]);
+  assert.equal(await glassNotes(), "", "the note has never been on Glass");
+  await open.click();
+  await expect(panel).toBeVisible();
+  await expect(hunks.or(panel.locator("p[role='alert']"))).toBeVisible();
+  await shot(page, "flatten-highlight-only");
+  await expect(hunks).toHaveCount(1);
+  await expect(hunks).toHaveAttribute("data-glass-flatten-hunk", "hl-mark-salt");
+  await expect(hunks).toContainText("First paragraph with ==salt water==.");
+  await expect(panel.locator("p[role='alert']")).toHaveCount(0);
+  assert.equal(await glassNotes(), "", "looking at the preview puts nothing on Glass");
+  await panel.locator("[data-glass-flatten-accept]").click();
+  await expect(panel.locator("[data-glass-flatten-done]")).toBeVisible();
+  await expect.poll(text).toBe(source.replace("salt water", "==salt water=="));
+  await expect.poll(() => liveMarks(page)).toEqual([]);
+  await undo.click();
+  await expect.poll(text).toBe(source);
+  await expect.poll(() => liveMarks(page)).toEqual(["mark-salt"]);
+  await expect(panel).toHaveCount(0);
+
   await seed(page);
   await ready(page);
   await learning(page, true);
@@ -103,12 +139,9 @@ try {
   assert.deepEqual(await liveMarks(page), ["mark-salt"]);
 
   // Open: one diff, four ticked hunks, the review prompt stays on Glass, nothing written.
-  const open = page.locator("[data-glass-flatten-open]").filter({ visible: true }).first();
   assert.ok(await open.getAttribute("title"), "the Flatten button has a tooltip");
   await open.click();
-  const panel = page.locator("[data-glass-flatten]");
   await expect(panel).toBeVisible();
-  const hunks = panel.locator("[data-glass-flatten-hunk]");
   await expect(hunks).toHaveCount(4);
   assert.deepEqual((await hunks.evaluateAll(items => items.map(item => item.getAttribute("data-kind")))).sort(), ["comment", "highlight", "ink", "sticky"]);
   await expect(panel.locator("[data-glass-flatten-stay]")).toHaveCount(1);
@@ -144,7 +177,6 @@ try {
   await shot(page, "flatten-done");
 
   // Undo once: the note is byte-identical and the marks come back.
-  const undo = panel.locator("[data-glass-flatten-undo]");
   assert.ok(await undo.getAttribute("title"));
   await undo.click();
   await expect.poll(text).toBe(source);
@@ -245,7 +277,7 @@ try {
 
   assert.deepEqual(errors, []);
   assert.deepEqual(requests, [], "flatten never reaches the network");
-  console.log("PASS: flatten previews one diff, writes only the ticked hunks, undoes byte for byte, re-previews a stale note, and routes comments to the agent as tracked edits");
+  console.log("PASS: flatten opens a note that only has highlights, previews one diff, writes only the ticked hunks, undoes byte for byte, re-previews a stale note, and routes comments to the agent as tracked edits");
 } finally {
   await closeElectron(app);
 }
