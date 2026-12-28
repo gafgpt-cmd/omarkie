@@ -76,6 +76,24 @@ export async function portableHtml(content: HTMLElement, title: string, fixed?: 
   return exportHtml(clone, fixed).replace(/<link rel="stylesheet"[^>]+\/>/g, "").replace("<head>", () => `<head><title>${safeTitle}</title><style>${styles.join("\n")}</style>`);
 }
 
+function drawOnWhite(image: HTMLImageElement, width: number, height: number, density: number, type = "image/png") {
+  const scale = Math.min(density, 4096 / Math.max(width, height)), canvas = document.createElement("canvas"); canvas.width = Math.ceil(width * scale); canvas.height = Math.ceil(height * scale);
+  const context = canvas.getContext("2d"); if (!context) throw new Error(t("无法生成图表图片。"));
+  context.fillStyle = "white"; context.fillRect(0, 0, canvas.width, canvas.height); context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL(type, .92);
+}
+// LaTeX opens PNG and JPEG only and ignores EXIF, so any other picture is drawn as a PNG and a turned photo is drawn upright.
+async function latexPicture(data: string, url: string) {
+  const [, type, bytes] = /^data:(image\/(?:png|jpe?g));base64,(.+)/i.exec(data) ?? [], image = new Image(); let photo: boolean;
+  try {
+    const head = type ? Array.from(atob(bytes.slice(0, 8192)), byte => byte.charCodeAt(0).toString(16).padStart(2, "0")).join("") : "";
+    // "Exif", then its orientation entry (tag 0x0112) with a value from 2 to 8, in either byte order.
+    photo = /457869660000(?:..)*?(?:12010300010000000[2-8]00|0112000300000001000[2-8])/.test(head);
+    if (type && !photo) return data;
+    image.src = data; await image.decode();
+  } catch { throw new Error(t("无法读取导出图片：{{url}}", { url: url.slice(0, 200) })); }
+  return drawOnWhite(image, image.naturalWidth || 640, image.naturalHeight || 240, /^data:image\/svg/i.test(data) ? 2 : 1, photo ? "image/jpeg" : undefined);
+}
 async function diagramPNG(svg: SVGSVGElement) {
   const copy = svg.cloneNode(true) as SVGSVGElement;
   const box = svg.viewBox.baseVal;
@@ -84,15 +102,12 @@ async function diagramPNG(svg: SVGSVGElement) {
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: "image/svg+xml" }));
   try {
     const image = new Image(); image.src = url; await image.decode();
-    const scale = Math.min(2, 4096 / Math.max(width, height)), canvas = document.createElement("canvas"); canvas.width = Math.ceil(width * scale); canvas.height = Math.ceil(height * scale);
-    const context = canvas.getContext("2d"); if (!context) throw new Error(t("无法生成图表图片。"));
-    context.fillStyle = "white"; context.fillRect(0, 0, canvas.width, canvas.height); context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/png");
+    return drawOnWhite(image, width, height, 2);
   } finally { URL.revokeObjectURL(url); }
 }
 // Convert only on export. The editor's Markdown and undo history remain untouched.
 const same = (a: string, b: string) => { const d = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } }; return a === b || d(a) === d(b); };
-export async function conversionMarkdown(source: string, rendered: HTMLElement, chapterToken?: string) {
+export async function conversionMarkdown(source: string, rendered: HTMLElement, chapterToken?: string, latex = false) {
   const changes: { from: number; to: number; text: string }[] = [], resources = new Map<string, Promise<string>>();
   async function embed(url: string) {
     let pending = resources.get(url);
@@ -107,7 +122,9 @@ export async function conversionMarkdown(source: string, rendered: HTMLElement, 
         try { return image.src.startsWith("omarkie-asset:") ? same(decodeURIComponent(new URL(image.src).pathname.split("/").slice(2).join("/")), url) : image.getAttribute("src") === url; } catch { return false; }
       })?.src;
       if (!address) throw new Error(t("无法读取导出图片：{{url}}", { url }));
-      pending = address.startsWith("data:") ? Promise.resolve(address) : resource(address).then(value => value.data); resources.set(url, pending);
+      pending = address.startsWith("data:") ? Promise.resolve(address) : resource(address).then(value => value.data);
+      if (latex) pending = pending.then(data => latexPicture(data, url));
+      resources.set(url, pending);
     }
     return pending;
   }
