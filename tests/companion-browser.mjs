@@ -90,7 +90,8 @@ try {
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 180_000 }).toBe(true);
 
   let dialog = await importVault(page, labels);
-  await expect(page.locator(".toast")).toContainText("Import finished: notes 2, boards 1, Bases 1, pictures 1, other files skipped 2.");
+  // A trial tap fails when something covers the message, as the dialog did on a phone.
+  await dialog.getByText("Import finished: notes 2, boards 1, Bases 1, pictures 1, other files skipped 2.").tap({ trial: true });
   await dialog.locator(".dialog-heading > button").tap();
   await expect(dialog).toBeHidden();
 
@@ -126,6 +127,7 @@ try {
   const boardDialog = page.locator(".canvas-backdrop");
   await expect(boardDialog.getByText("Count the puffins at dusk")).toBeVisible();
   await expect(boardDialog.locator(".canvas-file")).toContainText("saw a seal");
+  await expect(boardDialog.locator(".react-flow__minimap"), "the overview has no room beside the tools on a phone").toBeHidden();
   await boardDialog.getByRole("button", { name: "Text card", exact: true }).tap();
   await boardDialog.getByRole("textbox", { name: "Card text" }).fill("Ask about the lamp oil");
   await boardDialog.getByRole("button", { name: "Close board", exact: true }).tap();
@@ -197,7 +199,7 @@ try {
   await dialog.getByRole("button", { name: "Remove from this device", exact: true }).tap();
   await expect(dialog.getByRole("alert")).toHaveText("Remove this vault from this device?");
   await dialog.getByRole("button", { name: "Remove", exact: true }).tap();
-  await expect(dialog.getByRole("status")).toHaveText(labels.empty);
+  await expect(dialog.getByRole("status")).toHaveText([labels.empty, "Removed the vault from this device."]);
   await page.keyboard.press("Escape");
   await page.reload();
   // No phantom mount: the folder is gone, the open note comes back as an unsaved draft with its text.

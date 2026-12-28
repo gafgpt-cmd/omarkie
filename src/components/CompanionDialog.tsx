@@ -7,10 +7,12 @@ import "./sync.css";
 
 type Pending = "folder" | "zip" | "forget" | null;
 
-export default function CompanionDialog({ close, notify, mounted, showFolder }: { close(): void; notify(message: string): void; mounted(): Promise<void>; showFolder(): void }) {
+export default function CompanionDialog({ close, mounted, showFolder }: { close(): void; mounted(): Promise<void>; showFolder(): void }) {
   const [state, setState] = useState<companion.CompanionStatus | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Said in the dialog: on a phone it covers the place where the app's own messages show.
+  const [done, setDone] = useState("");
   const [pending, setPending] = useState<Pending>(null);
   const folderInput = useRef<HTMLInputElement>(null), zipInput = useRef<HTMLInputElement>(null);
   const refresh = useCallback(() => companion.status().then(setState, problem => setError((problem as Error).message)), []);
@@ -18,13 +20,13 @@ export default function CompanionDialog({ close, notify, mounted, showFolder }: 
   useEffect(() => { folderInput.current?.setAttribute("webkitdirectory", ""); }, []);
 
   async function run(work: () => Promise<string | null>) {
-    setBusy(true); setError(""); setPending(null);
+    setBusy(true); setError(""); setDone(""); setPending(null);
     try {
       const message = await work();
       await resetCompanionImages();
       await mounted();
       await refresh();
-      if (message) notify(message);
+      if (message) setDone(message);
     } catch (problem) { setError((problem as Error).message); }
     finally { setBusy(false); }
   }
@@ -67,6 +69,7 @@ export default function CompanionDialog({ close, notify, mounted, showFolder }: 
       {pending && <p className="sync-warning" role="alert">{pending !== "forget"
         ? t("Some changes are not exported yet. Importing replaces them.")
         : state?.changed ? t("Remove this vault from this device? Changes not exported yet are lost.") : t("Remove this vault from this device?")}</p>}
+      {done && <p className="sync-muted" role="status">{done}</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <p className="dialog-note">{t("Export puts changed and new files in a zip. Unzip it into the desktop vault: each arrives as a copy beside its original, so nothing is overwritten. Omarkie offers to compare each note.")}</p>
       <div className="dialog-actions companion-actions">
