@@ -1,4 +1,5 @@
 import { safeDocumentHtml } from "./htmlResources.ts";
+import { pandocDivTone } from "../../shared/pandoc-divs.mjs";
 export { headingSlug } from "../../shared/wiki-syntax.mjs";
 import type { MarkdownIt } from "markdown-it";
 import { t } from "../i18n.ts";
@@ -47,6 +48,21 @@ export function configureDocumentRendering(md: MarkdownIt) {
   };
   md.renderer.rules.frontmatter = () => "";
   md.renderer.rules.comment = () => "";
+  md.renderer.rules.pandoc_div = (tokens, index, _options, env) => {
+    const token = tokens[index];
+    const classes = Array.isArray(token.meta?.classes) ? (token.meta.classes as string[]) : [];
+    const tone = pandocDivTone(classes);
+    const safeClasses = classes.map(name => `pandoc-class-${md.utils.escapeHtml(name)}`).join(" ");
+    const inner = md.render(token.content, { ...env, fragment: true });
+    return `<div class="pandoc-div pandoc-tone-${tone} ${safeClasses}" data-pandoc-div="${md.utils.escapeHtml(classes[0] ?? "")}">${inner}</div>\n`;
+  };
+  md.renderer.rules.pandoc_span = (tokens, index) => {
+    const token = tokens[index];
+    const classes = Array.isArray(token.meta?.classes) ? (token.meta.classes as string[]) : [];
+    const tone = pandocDivTone(classes);
+    const safeClasses = classes.map(name => `pandoc-class-${md.utils.escapeHtml(name)}`).join(" ");
+    return `<span class="pandoc-span pandoc-tone-${tone} ${safeClasses}">${md.utils.escapeHtml(token.content)}</span>`;
+  };
   md.renderer.rules.html_embed = (tokens, index, _options, env) => safeDocumentHtml(tokens[index].content, typeof env?.documentId === "string" ? env.documentId : undefined, false);
   md.renderer.rules.footnote_ref = (tokens, index) => {
     const token = tokens[index], id = md.utils.escapeHtml(token.content), definition = token.meta?.definition as FootnoteDefinition;

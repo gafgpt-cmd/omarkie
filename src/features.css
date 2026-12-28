@@ -79,6 +79,10 @@ mark,.rich-document mark,.print-document mark{background:var(--selected);color:v
 .markdown-alert-title{font-weight:600;color:var(--alert-colour)}.markdown-alert-title::before{content:"ⓘ";margin-right:.45em}
 .markdown-alert>p:first-child{font-weight:normal}
 .markdown-alert-title::before{content:none}.markdown-alert-title .alert-icon{display:inline-block;width:1em;height:1em;vertical-align:-.12em;margin-right:.45em}
+.pandoc-div{--pandoc-tone:var(--accent);border-left:4px solid var(--pandoc-tone);background:color-mix(in srgb,var(--pandoc-tone) 5%,var(--paper));padding:10px 14px;border-radius:4px;margin:10px 0}
+.pandoc-div>:first-child{margin-top:0}.pandoc-div>:last-child{margin-bottom:0}
+.pandoc-tone-info{--pandoc-tone:var(--accent)}.pandoc-tone-tip{--pandoc-tone:var(--success,#2b8a3e)}.pandoc-tone-warning{--pandoc-tone:var(--warning,#d97706)}.pandoc-tone-danger{--pandoc-tone:var(--error,#c92a2a)}.pandoc-tone-example{--pandoc-tone:var(--accent)}.pandoc-tone-neutral{--pandoc-tone:var(--muted)}
+.pandoc-span{display:inline-block;padding:1px 7px;border-radius:999px;font-size:.86em;font-weight:600;border:1px solid color-mix(in srgb,var(--pandoc-tone,var(--accent)) 40%,transparent);background:color-mix(in srgb,var(--pandoc-tone,var(--accent)) 10%,var(--paper));color:var(--pandoc-tone,var(--ink));vertical-align:baseline}
 .rich-document{max-width:var(--editor-columns,80ch)!important;line-height:var(--editor-line-height,1.6)!important}
 .source-surface .cm-content{max-width:calc(var(--editor-columns,80ch) + 60px)!important}
 .source-surface .cm-scroller,.source-surface .cm-content{line-height:var(--editor-line-height,1.6)!important}
