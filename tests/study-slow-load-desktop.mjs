@@ -1,5 +1,6 @@
 // Real app: while Study is still loading, the Scratchpad opens at its key and takes every letter; what it saves and a workspace
 // key do their work once Study is there, and so do Board and Flatten. Study's own file is held back for longer than any fixed delay would wait.
+// A workspace key also waits for the sheets that an earlier opening of a note is still saving.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
@@ -322,17 +323,64 @@ await check("a Flatten press that waits for Study stays with its own note", (sta
   await writeFile(path.join(path.dirname(file), "liver.md"), "# Liver\n");
   const held = await startOverHoldingStudy({ page, app });
   await held.whileLoading(() => flattenCommand(page));
-  await page.keyboard.press("Control+P");
-  const quick = page.getByRole("dialog", { name: "Quick Open", exact: true });
-  await quick.getByRole("combobox").fill("liver.md");
-  await expect(quick.getByRole("option", { selected: true })).toContainText("liver.md");
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toContainText("Liver");
+  await openNote(page, "liver.md", "Liver");
   held.release();
   await studyOn(page);
   await studyLoaded(page);
   await page.waitForTimeout(500);
   await expect(flatten(page)).toHaveCount(0);
+}));
+
+// Holds one write of a study sheet, the `nth` from now, until `release`.
+async function holdSheetWrite(app, nth) {
+  await app.evaluate(({ ipcMain }, nth) => {
+    const channel = "document:readingStore", original = ipcMain._invokeHandlers.get(channel);
+    const held = new Promise(resolve => { globalThis.omarkieTestRelease = () => { ipcMain._invokeHandlers.set(channel, original); resolve(); }; });
+    globalThis.omarkieTestSheetWrites = 0;
+    ipcMain._invokeHandlers.set(channel, async (...args) => {
+      if (args.some(value => value?.action === "put" && value.item?.type === "sheet") && ++globalThis.omarkieTestSheetWrites === nth) await held;
+      return original(...args);
+    });
+  }, nth);
+  return {
+    reached: () => expect.poll(() => app.evaluate(() => globalThis.omarkieTestSheetWrites), "the sheet write is on its way").toBe(nth),
+    release: () => app.evaluate(() => globalThis.omarkieTestRelease()),
+  };
+}
+async function openNote(page, name, words) {
+  await page.keyboard.press("Control+P");
+  const quick = page.getByRole("dialog", { name: "Quick Open", exact: true });
+  await quick.getByRole("combobox").fill(name);
+  await expect(quick.getByRole("option", { selected: true })).toContainText(name);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toContainText(words);
+}
+for (const [position, nth] of [["first", 1], ["fourth", 4]]) await check(`Annotate pressed again after a visit to another note brings back the view before it while the ${position} sheet is still being saved`, (start, file) => start(async ({ page, app }) => {
+  await writeFile(path.join(path.dirname(file), "liver.md"), "# Liver\n");
+  const eye = page.locator(".study-rail [data-sheet='doubts'] .study-sheet-eye");
+  // A doubt puts its sheet in the list, where its eye shows whether the sheet is on.
+  await studyOn(page);
+  await scratchpadKey(page); await pad(page).fill("Why is this so?"); await page.keyboard.press("Enter");
+  await expect(eye).toHaveAttribute("aria-pressed", "true");
+
+  const held = await holdSheetWrite(app, nth);
+  await workspaceKey(page, 3);
+  await held.reached();
+  await openNote(page, "liver.md", "Liver");
+  await openNote(page, "kidney.md", "Kidney");
+  await studyLoaded(page);
+  await workspaceKey(page, 3);
+  // Longer than the note takes to read its sheets, so a press that did not wait has acted on the half hidden ones by now.
+  await page.waitForTimeout(1_700);
+  await held.release();
+  await expect(viewWord(page, "draw")).toHaveAttribute("aria-pressed", "false");
+  await openView(page, "layers");
+  await expect(eye).toHaveAttribute("aria-pressed", "true");
+  const hidden = async () => {
+    const rows = (await readFile(path.join(path.dirname(file), ".omarkie", "store.jsonl"), "utf8")).trim().split("\n").map(row => JSON.parse(row).entry);
+    return [...new Map(rows.filter(entry => entry.type === "sheet").map(sheet => [sheet.id, sheet.visible]))].filter(([, visible]) => !visible).map(([id]) => id);
+  };
+  await expect.poll(hidden, "every sheet is shown again").toEqual([]);
 }));
 
 // The app's own menu greys Flatten out until then; a system menu can still send it.

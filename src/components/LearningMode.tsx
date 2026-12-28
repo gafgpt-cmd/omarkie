@@ -98,6 +98,15 @@ function stepsLeft(document: string): Record<Replay, StudyStep[]> {
   const redos = steps.slice(at).filter(step => step.owner === "study").length;
   return { undo: studySteps.undo.slice(Math.max(0, studySteps.undo.length - undos)), redo: studySteps.redo.slice(Math.max(0, studySteps.redo.length - redos)) };
 }
+// The sheet writes under way, by vault. Sheets belong to the vault and each write waits for the disk, so the writes outlive the
+// note that asked for them: a note opened meanwhile would take half moved sheets for the view the person chose.
+const sheetMoves = new Map<string | null, Promise<unknown>>();
+// `turn` never rejects: a write that failed answers false.
+function sheetsMove(vault: string | null, turn: Promise<boolean>) {
+  const moves: Promise<unknown> = Promise.all([sheetMoves.get(vault), turn]).then(() => { if (sheetMoves.get(vault) === moves) sheetMoves.delete(vault); });
+  sheetMoves.set(vault, moves);
+  return turn;
+}
 const levels = ["Not rated", "Lost", "Shaky", "Solid"] as const;
 const keyVerb: Readonly<Record<string, TutorVerb>> = { a: "answer", p: "propose", e: "explain", q: "quiz" };
 const defaultSheets: Sheet[] = [
@@ -305,7 +314,6 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       setError("");
       try {
         const step = await run();
-        invalidate(value => value + 1);
         const { undo, redo } = studySteps;
         if (replay === "undo" || replay === "redo") {
           if (step && replay === "undo") { if (hold(undo.slice(0, -1), [...redo, step])) undidStep("study"); }
@@ -316,17 +324,25 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         dismiss(focus);
         return true;
       } catch (err) { setError(t((err as Error).message)); return false; }
-      finally { if (--pending.current.count === 0) setBusy(false); }
+      // After a failure too: a change of several items may have kept the first ones.
+      finally { invalidate(value => value + 1); if (--pending.current.count === 0) setBusy(false); }
     });
     pending.current.queue = turn;
     return replay ? turn : stepComing("study", turn);
   }
   async function put(items: StudyItem[]) { for (const item of items) await store(id, { action: "put", item }); }
   function write(item: StudyItem, previous?: StudyItem, focus = false, quiet = false) {
-    return change(async () => {
+    const turn = change(async () => {
       await put([item]);
       return previous && { undo: [previous], redo: [item] };
     }, focus, quiet ? "quiet" : undefined, studyStepName(item, previous));
+    return item.type === "sheet" ? sheetsMove(vault, turn) : turn;
+  }
+  // One change for all of them: with a change per sheet, only the sheet being written would count as under way.
+  function moveSheets(wanted: (sheet: Sheet) => boolean | undefined) {
+    const undo = sheets.filter(sheet => (wanted(sheet) ?? sheet.visible) !== sheet.visible);
+    const redo = undo.map(sheet => ({ ...sheet, visible: !sheet.visible }));
+    return !undo.length || sheetsMove(vault, change(async () => { await put(redo); return { undo, redo }; }, false, "quiet"));
   }
   function anchorFor(block: HTMLElement, context: ReturnType<EditorHandle["readingContext"]>) {
     const node = context?.nodes.find(node => node.id === block.dataset.cid);
@@ -1294,9 +1310,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     setActiveSheet(sheet.id);
   }
   const sheetsShown = sheets.some(sheet => sheet.visible);
-  async function showSheets(visible: boolean) {
+  function showSheets(visible: boolean) {
     setSolo(undefined);
-    for (const sheet of sheets) if (sheet.visible !== visible && !await write({ ...sheet, visible }, sheet, false, true)) return;
+    void moveSheets(() => visible);
   }
   // One click sets Fold, study sheets and Glass together; a second click goes back to the view before it.
   // Reader is the exception: it hides everything and changes nothing.
@@ -1326,7 +1342,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (!before) {
       if (fold.open) fold.toggle();
       if (glass) toggleGlass?.();
-      if (saved && (solo || sheets.some(sheet => !sheet.visible))) void showSheets(true);
+      if (saved && (solo || sheets.some(sheet => !sheet.visible))) showSheets(true);
       return;
     }
     void applyWorkspace(before.workspace);
@@ -1355,7 +1371,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (wantFold) { fold.setStop?.("key"); studyBar.set(true); }
     if (!wantFold && fold.open) fold.toggle();
     if (glass !== (next === "annotate")) toggleGlass?.();
-    if (saved && sheetsShown !== wantFold) void showSheets(wantFold);
+    if (saved && sheetsShown !== wantFold) showSheets(wantFold);
   }
   // Workspaces: digits 1 to 3 are the presets, 4 to 9 the Custom mixes saved under a name.
   const [workspaces, setWorkspaces] = useState(readWorkspaces);
@@ -1387,15 +1403,18 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (next.fold.open && next.fold.stop && next.fold.stop !== "estudio") fold.setStop?.(next.fold.stop);
     if (glass !== next.glass) toggleGlass?.();
     if (next.glass) queueLayerRestore(next.layers);
-    if (saved) for (const sheet of sheets) {
-      const visible = next.sheets[sheet.id];
-      if (visible !== undefined && visible !== sheet.visible && !await write({ ...sheet, visible }, sheet, false, true)) return;
-    }
+    if (saved && !await moveSheets(sheet => next.sheets[sheet.id])) return;
     setSolo(next.sheetSolo && sheets.some(sheet => sheet.id === next.sheetSolo) ? next.sheetSolo : undefined);
   }
   const startSavingWorkspace = () => setSavingWorkspace({ name: "", slot: workspaceSlots.find(slot => !workspaces[slot]) ?? workspaceSlots[0] });
   const waitingWorkspace = useRef<string | null>(null);
-  const sheetsMoving = busy || saved && (!ready || readRevision !== revision);
+  const [earlierMoves, setEarlierMoves] = useState(() => sheetMoves.get(vault));
+  useEffect(() => {
+    let current = true;
+    void earlierMoves?.then(() => { if (current) { setEarlierMoves(undefined); invalidate(value => value + 1); } });
+    return () => { current = false; };
+  }, [earlierMoves]);
+  const sheetsMoving = busy || saved && (!!earlierMoves || !ready || readRevision !== revision);
   useEffect(() => { if (!sheetsMoving) for (const done of readBack.current.splice(0)) done(); }, [sheetsMoving]);
   const onWorkspace = useEffectEvent((action: string) => {
     if (action === "workspace-save") {
@@ -1531,7 +1550,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     </div>
   </div>;
   const layerList = <GlassLayers note={note} vault={vault} glassOn={glass || layersOpen} openBoard={note && saved ? openBoard : undefined} saved={saved} studyCounts={studyCounts} onNotice={setError}
-    sheets={sheetRows} flatten={flattenButton} sheetsShown={saved ? sheetsShown : undefined} showSheets={visible => void showSheets(visible)} />;
+    sheets={sheetRows} flatten={flattenButton} sheetsShown={saved ? sheetsShown : undefined} showSheets={showSheets} />;
   return <>
     {sheetsRoot ? createPortal(<section className="layers-rail study-rail" aria-label={t("Layers")}>
       {layerList}
