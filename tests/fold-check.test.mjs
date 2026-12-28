@@ -1042,3 +1042,16 @@ test("a digit glued to a capital names a thing (4F-PCC, 4Ts, type 2B, 5-HT3): no
   assert.deepEqual(extractPayload("give 50mg IV").number.map(token => [token.value, token.unit]), [[50, "mg"]]);
   assert.equal(checkLine("give 60mg IV", ["give 50mg IV"]).checks.number, "fail");
 });
+
+test("a verb or noun that sets a limit reads as one: supere 250 € is > 250 €, never exceed 40 mg is ≤ 40 mg", () => {
+  const number = (line, quote) => checkLine(line, [quote]).checks.number;
+  for (const [line, quote] of [
+    ["> 250 €", "el importe supere los 250 €"], ["250 €", "el importe supere los 250 €"], ["hasta 1.800 €", "hasta un tope de 1.800 €"], ["> 40 mg", "a dose exceeding 40 mg"],
+    ["≤ 40 mg", "must never exceed 40 mg"], ["máx. 12 h", "sin superar las 12 h"],
+    ["≥ 6.5 mEq/L", "potassium at or above 6.5 mEq/L"], ["≤ 90 mmHg", "igual o inferior a 90 mmHg"], ["> 4 mg", "do not treat unless it exceeds 4 mg"],
+  ]) assert.equal(number(line, quote), "pass", `${line} from "${quote}"`);
+  for (const [line, quote] of [
+    ["< 250 €", "el importe supere los 250 €"], ["> 40 mg", "must never exceed 40 mg"], ["≤ 4 mg", "do not treat unless it exceeds 4 mg"], ["> 1.800 €", "hasta un tope de 1.800 €"],
+    ["< 6.5 mEq/L", "potassium at or above 6.5 mEq/L"],
+  ]) assert.equal(number(line, quote), "fail", `${line} from "${quote}"`);
+});

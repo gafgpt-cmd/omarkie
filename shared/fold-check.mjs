@@ -574,6 +574,11 @@ const VERBAL_DIRECTIONS = [
   ["not over", "≤"],
   // >=
   ["greater than or equal to", "≥"],
+  ["equal to or greater than", "≥"],
+  ["equal to or above", "≥"],
+  ["at or above", "≥"],
+  ["igual o superior a", "≥"],
+  ["superior o igual a", "≥"],
   ["mayor o igual que", "≥"],
   ["igual o mayor que", "≥"],
   ["mayor o igual a", "≥"],
@@ -588,6 +593,11 @@ const VERBAL_DIRECTIONS = [
   ["at least", "≥"],
   // <=
   ["less than or equal to", "≤"],
+  ["equal to or less than", "≤"],
+  ["equal to or below", "≤"],
+  ["at or below", "≤"],
+  ["igual o inferior a", "≤"],
+  ["inferior o igual a", "≤"],
   ["menor o igual que", "≤"],
   ["igual o menor que", "≤"],
   ["menor o igual a", "≤"],
@@ -610,6 +620,7 @@ const VERBAL_DIRECTIONS = [
   // >
   ["por encima de", ">"],
   ["greater than", ">"],
+  ["higher than", ">"],
   ["more than", ">"],
   ["superior a", ">"],
   ["mayor que", ">"],
@@ -622,6 +633,7 @@ const VERBAL_DIRECTIONS = [
   ["inferior a", "<"],
   ["fewer than", "<"],
   ["less than", "<"],
+  ["lower than", "<"],
   ["menor que", "<"],
   ["menor de", "<"],
   ["menos de", "<"],
@@ -680,6 +692,17 @@ const LEADING_LIMIT_RE = new RegExp(
   `(?<!\\p{N}\\s*)${BOUND_L}(?:(max|máx|máximo|maximum|màx|màxim|within|dentro\\s+de|en\\s+un\\s+plazo\\s+de|dins\\s+de|en\\s+un\\s+termini\\s+de)|(min|mín|mínimo|minimum|mínim))\\.?:?\\s+$`,
   "iu",
 );
+// "supere 250 €", "exceeds 40 mg", "un tope de 1.800 €": a verb or noun that says a limit is crossed or set.
+const CROSSED_RE = new RegExp(
+  `${BOUND_L}(?:exceed(?:s|ed|ing)?|super(?:a|e|an|en|ar|ado|ada|ando)|exced(?:e|a|en|an|er|ido|ida)|sobrepas(?:a|e|an|en|ar)|excedeix(?:i|en|in)?|ultrapass(?:a|i|en|in|ar)|dep[aă][sș]e(?:ște|asc[aă]|sc))\\s+(?:(?:de|del|a|al|los|las|the|els|les)\\s+){0,2}$`,
+  "iu",
+);
+const CAPPED_RE = new RegExp(`${BOUND_L}(?:tope|cap|ceiling|sostre|topall)\\s+(?:de|of)\\s+$|${BOUND_L}capped\\s+at\\s+$`, "iu");
+// "must never exceed" turns the limit round; "do not treat unless pain exceeds 4" does not.
+const NOT_CROSSED_RE = new RegExp(
+  `${BOUND_L}(?:no|not|never|nunca|jam[aá]s|sin|without|ni|nor|mai|sense|nu)(?:\\s+(?!(?:if|unless|until|when|while|which|that|and|or|but|si|salvo|excepto|cuando|mientras|hasta|que|y|o|pero|quan|fins|i|dacă|când|care|și|sau)${BOUND_R})\\p{L}+){0,3}\\s+$`,
+  "iu",
+);
 
 // Words that bound a number as a sign does, though the note never puts them right before it: an article in between
 // ("hasta el 80 %", "superior al 5 %"), a verb ("pasa de 1.500 €"), a start ("a partir de los 65 años"), or the limit
@@ -706,6 +729,9 @@ const TRAILING_LIMIT_RE = new RegExp(
 function wordLimit(text, start, end, unit) {
   const before = text.slice(Math.max(0, start - 64), start);
   if (unit === "h" && CLOCK_ARTICLE_RE.test(before)) return null;
+  const crossed = before.match(CROSSED_RE);
+  if (crossed) return NOT_CROSSED_RE.test(before.slice(0, crossed.index)) ? "≤" : ">";
+  if (CAPPED_RE.test(before)) return "≤";
   const leading = before.match(LEADING_LIMIT_RE);
   if (leading) return leading[1] ? "≤" : "≥";
   const phrase = before.match(ARTICLE_LIMIT_RE);

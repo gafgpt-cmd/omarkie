@@ -174,6 +174,7 @@ function numbersBeside(evidence, elements) {
 // Numbers no quote holds become the visible gap "—?"; the field keeps every other word.
 const numberCheck = (text, evidence, elements) => checkLine(text, [...evidence, ...numbersBeside(evidence, elements)]);
 const grounded = (text, evidence, elements) => (text ? numberCheck(text, evidence, elements).text : text);
+const refusedNumbers = (text, evidence, elements) => numberCheck(text, evidence, elements).findings.filter(finding => finding.class === "number").flatMap(finding => finding.extra);
 const markup = (...texts) => texts.some(text => typeof text === "string" && text && !checkFormat(text).ok);
 
 // A value that already gives its unit ("38 °C", "1 mg/kg every 6 hours") would show it twice. A value that ends in a
@@ -189,9 +190,18 @@ function unitOnce(item) {
 const labelDirection = label => (/\b(?:max(?:imum)?|m[aáà]x(?:im[oa]s?)?|cap|tope|hasta|up\s+to)\b/iu.test(label ?? "") ? "≤"
   : /\b(?:min(?:imum)?|m[ií]n(?:im[oa]s?)?|at\s+least|al\s+menos)\b/iu.test(label ?? "") ? "≥" : "");
 
+const headingUnit = heading => (heading ?? "").match(/[(,]\s*([^\d(),]+)\)?\s*$/u)?.[1].trim() ?? "";
+// A cell reads with its column's heading: under "Maximum dose (mg)" the bare "50" says "up to 50 mg".
+function withHeading(text, heading) {
+  const unit = headingUnit(heading), direction = /[<>≤≥]/u.test(text) ? "" : labelDirection(heading);
+  const bare = unit ? extractNumbers(text).filter(token => !token.unit) : [];
+  const measured = bare.reduceRight((line, token) => `${line.slice(0, token.end)} ${unit}${line.slice(token.end)}`, text);
+  return direction ? measured.replace(/(?=\d)/u, direction) : measured;
+}
+
 /**
- * Checks one line item: `{ item }` passes (invented numbers gapped), `{ loss, item }` lost or added payload words,
- * `{ long, item }` runs over its word cap, `{ drop }` cannot stand (bad shape, quote, markup).
+ * Checks one line item: `{ item }` passes, with `refused` when numbers no quote holds became gaps, `{ loss, item }` lost
+ * or added payload words, `{ long, item }` runs over its word cap, `{ drop }` cannot stand (bad shape, quote, markup).
  */
 function checkItem(kind, item, fits, elements, schema = ITEM_SCHEMA[kind], { noteTerms = null, outLang = null, heading = "" } = {}) {
   if (schema && jsonSchemaProblems(schema, item, kind).length) return { drop: "schema" };
@@ -201,9 +211,10 @@ function checkItem(kind, item, fits, elements, schema = ITEM_SCHEMA[kind], { not
   if (kind === "numeros") item = unitOnce(item);
   const fixed = { ...item };
   for (const field of spec.fields) if (field !== "value" && field !== "unit") fixed[field] = grounded(item[field], item.evidence, elements);
-  // A cell under "Maximum dose" may write the bare number its quote gives as "up to 50 mg".
-  const headingDir = kind === "cell" && fixed.text !== item.text && !/[<>≤≥]/u.test(item.text) ? labelDirection(heading) : "";
-  if (headingDir && grounded(item.text.replace(/(?=\d)/u, headingDir), item.evidence, elements) === item.text.replace(/(?=\d)/u, headingDir)) fixed.text = item.text;
+  if (kind === "cell" && fixed.text !== item.text) {
+    const read = withHeading(item.text, heading);
+    if (read !== item.text && grounded(read, item.evidence, elements) === read) fixed.text = item.text;
+  }
   if (kind === "numeros") {
     // An aside after the number ("10 (one every 6 seconds)") would part it from its unit, so the unit is read before it.
     const [, amount, aside] = item.value.match(/^([^()]*)(\([^()]*\))?$/u) ?? [null, item.value];
@@ -214,20 +225,24 @@ function checkItem(kind, item, fits, elements, schema = ITEM_SCHEMA[kind], { not
       fixed.value = NUMBER_GAP;
     }
   }
+  const refused = spec.fields.filter(field => fixed[field] !== item[field])
+    .flatMap(field => (field === "value" ? [[item.value, item.unit].filter(Boolean).join(" ")] : refusedNumbers(item[field], item.evidence, elements)));
+  const numbers = refused.length ? { refused } : {};
   const joined = spec.fields.map(field => item[field]).filter(Boolean).join("; ");
   if (!spec.plain) {
     const loss = semanticLoss(joined, item.evidence, noteTerms);
     const wrongLang = outLang && countWords(joined) >= 5 && isWrongLanguage(joined, outLang);
-    if (loss || wrongLang) return { loss: { ...loss, ...(wrongLang ? { lang: outLang } : {}) }, item: fixed };
+    if (loss || wrongLang) return { loss: { ...loss, ...(wrongLang ? { lang: outLang } : {}) }, item: fixed, ...numbers };
   }
-  if (spec.long && countWords(fixed[spec.long[0]]) > spec.long[1]) return { long: spec.long[1], item: fixed };
-  return { item: fixed };
+  if (spec.long && countWords(fixed[spec.long[0]]) > spec.long[1]) return { long: spec.long[1], item: fixed, ...numbers };
+  return { item: fixed, ...numbers };
 }
 
-// Reads `parts` (results of checkItem) of one nested item: any drop drops it, any loss retries it.
+// Reads `parts` (results of checkItem) of one nested item: any drop drops it, any loss or refused number retries it.
 const nested = parts => ({
   drop: parts.some(part => part.drop),
   loss: lossOf(parts.map(part => part.loss)),
+  refused: parts.flatMap(part => part.refused ?? []),
 });
 
 /**
@@ -249,14 +264,14 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
     if (evidence.length) dropped.push({ block, evidence });
   };
   const hold = (block, fragment, result) => pending.push({
-    block, fragment, reason: result.loss ? "loss" : "long",
-    retry: { block, text: textOf(fragment), ...(result.loss ?? { words: result.long }) },
+    block, fragment, reason: result.loss ? "loss" : "kept",
+    retry: { block, text: textOf(fragment), ...(result.loss ?? (result.long ? { words: result.long } : {})), ...(result.refused?.length ? { numbers: [...new Set(result.refused)] } : {}) },
   });
   // `block` names the sheet block the reader and the stored sheet know; `kind` the line shape inside it.
   const flat = (block, item, place, fragment, kind = block) => {
     const result = checkItem(kind, item, fits, elements, ITEM_SCHEMA[kind], options);
     if (result.drop) return drop(block, item);
-    if (result.loss || result.long) return hold(block, fragment(result.item), result);
+    if (result.loss || result.long || result.refused) return hold(block, fragment(result.item), result);
     place(result.item);
   };
   const value = anchor(reply ?? {});
@@ -278,7 +293,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
     if (jsonSchemaProblems(SCHEMA[block].items, item, block).length || estudioShapeProblems({ [block]: [item] }).length) return drop(block, item);
     const result = check(item);
     if (result.drop || (result.item && estudioShapeProblems({ [block]: [result.item] }).length)) return drop(block, item);
-    if (result.loss) return hold(block, { [block]: [result.item] }, result);
+    if (result.loss || result.refused?.length) return hold(block, { [block]: [result.item] }, result);
     if (result.item) sheet[block].push(result.item);
   };
   for (const table of list("vs")) {
@@ -305,11 +320,12 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
         // A whole table holds the other rows' numbers too, so it grounds no label.
         const label = grounded(row.label, [...rowEvidence, ...passages(quoted.filter(entry => !elements.get(entry.elementId).table))], elements);
         const fixed = { ...row, label, cells: cells.map(cell => cell.item) };
+        const refused = [...(label === row.label ? [] : refusedNumbers(row.label, rowEvidence, elements)), ...verdict.refused];
         const rowText = [row.label, ...row.cells.map(cell => cell.text)].filter(Boolean).join("; ");
         const rowWithColumns = [row.label, ...row.cells.map((cell, at) => [table.columns[at], cell.text].filter(Boolean).join(": "))].filter(Boolean).join("; ");
         const loss = semanticLoss(rowText, rowEvidence, noteTerms, rowWithColumns);
         const wrongLang = outLang && countWords(rowText) >= 5 && isWrongLanguage(rowText, outLang);
-        if (loss || wrongLang) hold("vs", { vs: [{ ...table, rows: [fixed] }] }, { loss: { ...loss, ...(wrongLang ? { lang: outLang } : {}) } });
+        if (loss || wrongLang || refused.length) hold("vs", { vs: [{ ...table, rows: [fixed] }] }, { loss: loss || wrongLang ? { ...loss, ...(wrongLang ? { lang: outLang } : {}) } : null, refused });
         else rows.push(fixed);
       }
       const tablesOf = new Set(evidence.map(entry => elements.get(entry.elementId)?.unitId));
@@ -334,7 +350,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
       });
       const flowTitleTerms = noteTerms ? checkTerms(flow.title, noteTerms) : { ok: true, extra: [] };
       const flowTitleLoss = flowTitleTerms.ok ? null : { added: flowTitleTerms.extra };
-      return { loss: lossOf([verdict.loss, flowTitleLoss, ...edges.map(edge => edge.loss)]), item: { title: grounded(flow.title, evidenceOf(flow), elements), nodes: nodes.map(node => node.item), edges: edges.map(edge => edge.edge) } };
+      return { loss: lossOf([verdict.loss, flowTitleLoss, ...edges.map(edge => edge.loss)]), refused: verdict.refused, item: { title: grounded(flow.title, evidenceOf(flow), elements), nodes: nodes.map(node => node.item), edges: edges.map(edge => edge.edge) } };
     });
   }
   for (const mnemonic of list("mnemonics")) {
@@ -342,7 +358,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
       if (markup(mnemonic.label, mnemonic.word, ...mnemonic.items.map(item => item.letter))) return { drop: true };
       const items = mnemonic.items.map(item => checkItem("letter", item, fits, elements, null, options));
       const verdict = nested(items);
-      return verdict.drop ? { drop: true } : { loss: verdict.loss, item: { ...mnemonic, items: items.map(item => item.item) } };
+      return verdict.drop ? { drop: true } : { loss: verdict.loss, refused: verdict.refused, item: { ...mnemonic, items: items.map(item => item.item) } };
     });
   }
   return { sheet, pending, dropped };
@@ -350,10 +366,10 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
 
 /**
  * Checks one Estudio chunk (design §4.6 classes on every item): `ask(retry)` returns a reply object, `retry` null
- * first, then the list of refused items. Every item must quote its own unit or table cell word for word. An invented
- * number becomes the gap "—?". An item that lost or added payload, or runs over its word cap, is asked for once more by
- * name; payload still wrong then drops it (never a fake), a long line stays and counts as long. Markup or a bad quote
- * drops the item. A dropped item keeps its evidence in `checks.dropped`, so the reader can open the source.
+ * first, then the list of refused items. Every item must quote its own unit or table cell word for word. An item that
+ * lost or added payload, holds a number no quote gives, or runs over its word cap, is asked for once more by name. Payload
+ * still wrong then drops it (never a fake), such a number becomes the gap "—?", a long line stays and counts as long.
+ * Markup or a bad quote drops the item. A dropped item keeps its evidence in `checks.dropped`, so the reader can open the source.
  */
 export async function checkEstudioChunk(ask, { units, pins = [], outLang = null, noteTerms: fullTerms = null }) {
   const elements = estudioElements(units);
@@ -380,12 +396,20 @@ export async function checkEstudioChunk(ask, { units, pins = [], outLang = null,
     const second = checkReply(await ask(first.pending.map(entry => entry.retry)), elements, onSheet, checkOptions);
     parts.push(second.sheet);
     dropped.push(...second.dropped);
-    const answered = [...evidenceOf(second.sheet), ...second.pending.flatMap(entry => evidenceOf(entry.fragment))];
-    // A refused item the retry answered (same quoted words) gives way to the answer; else a long line stays as it was.
-    const settle = entry => (entry.reason === "long" ? parts.push(entry.fragment) : drop(entry));
+    const quotesOf = entries => entries.flatMap(entry => evidenceOf(entry.fragment));
+    const shares = (entry, quotes) => evidenceOf(entry.fragment).some(quote => quotes.some(other => overlaps(quote, other)));
+    const standing = [...evidenceOf(second.sheet), ...quotesOf(second.pending.filter(entry => entry.reason === "kept"))];
+    const answered = [...standing, ...quotesOf(second.pending)];
     const drop = entry => dropped.push({ block: entry.block, evidence: unionEvidence(evidenceOf(entry.fragment)) });
-    for (const entry of first.pending) if (!evidenceOf(entry.fragment).some(quote => answered.some(other => overlaps(quote, other)))) settle(entry);
-    for (const entry of second.pending) settle(entry);
+    // A refused item the retry answered (same quoted words) gives way to the answer. A long line or one with a gap stays
+    // as it was unless its answer can stand: a worse answer must not take a fact off the sheet.
+    const stays = first.pending.filter(entry => entry.reason === "kept" && !shares(entry, standing));
+    for (const entry of first.pending) if (entry.reason === "loss" && !shares(entry, answered)) drop(entry);
+    for (const entry of second.pending) {
+      if (entry.reason === "kept") parts.push(entry.fragment);
+      else if (!shares(entry, quotesOf(stays))) drop(entry);
+    }
+    parts.push(...stays.map(entry => entry.fragment));
   }
   parts.push({ checks: { dropped } });
   const estudio = mergeEstudio(parts, { elements });

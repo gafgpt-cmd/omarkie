@@ -372,7 +372,7 @@ test("an Estudio run caches its own chunks beside the ladder's, merges the sheet
   assert.ok(events.filter(event => event.phase === "chunk").every(event => event.slot === "estudio" && event.estudio.format === "omarkie/fold-estudio"));
 
   const written = await study.get({ noteId: NOTE, title: "Physiology", markdown, slot: "estudio" }), sheet = written.fold.estudio;
-  assert.equal(sheet.cards.length, 10, "the merged sheet keeps its card cap");
+  assert.equal(sheet.cards.length, 6, "a chosen sheet keeps at most six cards");
   // The cards are spread over the note, so the edited unit is one whose chunk shows another card as well.
   const chunkOf = id => written.chunks.find(chunk => chunk.unitIds.includes(id)), idOf = card => card.evidence[0].elementId;
   const first = idOf(sheet.cards.find(card => sheet.cards.some(other => idOf(other) !== idOf(card) && chunkOf(idOf(other)) === chunkOf(idOf(card)))));

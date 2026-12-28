@@ -262,11 +262,37 @@ test("Estudio check: an invented number shows as a gap, markup drops the item, a
     buzzwords: [{ term: "Convulsiones", concept: "[suero](https://example.test) hipertónico", evidence: [at(SEIZURE)] }],
     mnemonics: [{ label: "Sodio", word: "ST", items: [{ letter: "S", text: "Suero hipertónico", evidence: [at("Suero hipertónico")] }, { letter: "X", text: "Tolvaptán", evidence: [at("Tolvaptán")] }] }],
   }));
-  assert.deepEqual(asked, [null]);
+  assert.deepEqual(asked, [null, [{ block: "cards", text: `¿Ritmo máximo?; No corregir ${NUMBER_GAP} en 24 horas`, numbers: ["más de 10 mmol/L"] }]]);
   assert.equal(estudio.cards[0].a, `No corregir ${NUMBER_GAP} en 24 horas`);
   assert.equal(estudio.checks.gapped, 1);
   assert.deepEqual([estudio.buzzwords, estudio.mnemonics], [[], []]);
   assert.deepEqual(estudio.checks.dropped.map(entry => entry.block).sort(), ["buzzwords", "mnemonics"]);
+});
+
+// Intent: a wrong number is asked for once more before the reader sees a hole, and a worse answer never takes the line away.
+test("Estudio retry: a refused number is asked for by name, its right answer fills the gap, a worse answer leaves it", async () => {
+  const card = a => reply({ cards: [{ q: "¿Ritmo máximo?", a, evidence: [at(LIMIT)] }] });
+  const first = card("No corregir más de 10 mmol/L en 24 horas");
+  const fixed = await run(first, card("No corregir más de 8 mmol/L en 24 horas"));
+  assert.deepEqual(fixed.estudio.cards.map(item => item.a), ["No corregir más de 8 mmol/L en 24 horas"]);
+  assert.deepEqual([fixed.retried, fixed.estudio.checks.gapped, fixed.estudio.checks.dropped], [1, 0, []]);
+  for (const worse of [card("Corregir más de 8 mmol/L en 24 horas"), reply({})]) {
+    const { estudio } = await run(first, worse);
+    assert.deepEqual(estudio.cards.map(item => item.a), [`No corregir ${NUMBER_GAP} en 24 horas`]);
+    assert.deepEqual([estudio.checks.gapped, estudio.checks.dropped], [1, []]);
+  }
+});
+
+// Intent: the sheet puts a shared unit in the column heading, so a bare number under it is no invented one.
+test("Estudio vs tables: a bare cell number reads with the unit of its heading, and a wrong unit there is still a gap", async () => {
+  const units = extractUnits("Mild: bicarbonate 15-18 mEq/L. Severe: bicarbonate below 10 mEq/L.\n");
+  const elementId = units[0].elementId;
+  const table = column => ({ ...empty(), vs: [{ title: "Severity", columns: [column], rows: [
+    { label: "Mild", stars: 1, cells: [{ text: "15-18", evidence: [{ elementId, quote: "Mild: bicarbonate 15-18 mEq/L" }] }] },
+    { label: "Severe", stars: 1, cells: [{ text: "< 10", evidence: [{ elementId, quote: "Severe: bicarbonate below 10 mEq/L" }] }] }] }] });
+  const cells = async column => (await checkEstudioChunk(async () => table(column), { units })).estudio.vs[0].rows.map(row => row.cells[0].text);
+  assert.deepEqual(await cells("Bicarbonate (mEq/L)"), ["15-18", "< 10"]);
+  assert.deepEqual(await cells("Bicarbonate (mg/dL)"), [NUMBER_GAP, NUMBER_GAP]);
 });
 
 test("Estudio vs tables: a row label or header copies its source cells; a row's payload is read across label and cells", async () => {
