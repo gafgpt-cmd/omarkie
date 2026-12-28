@@ -223,10 +223,10 @@ try {
 
   // 6. Explode, close: pieces fly out and home; no new note, no new file.
   await page.keyboard.press("Escape");
-  await page.locator("[data-view=explode]").filter({ visible: true }).first().click();
+  await page.locator("[data-view=board]").filter({ visible: true }).first().click();
   await expect(page.locator(".explode-view")).toHaveAttribute("data-ready", "true");
   await expect(page.locator('.explode-artefact[data-explode-kind="clip"]').first()).toBeVisible();
-  await page.locator("[data-view=explode]").filter({ visible: true }).first().click().catch(() => page.keyboard.press("Escape"));
+  await page.locator("[data-view=board]").filter({ visible: true }).first().click().catch(() => page.keyboard.press("Escape"));
   await expect(page.locator(".explode-view")).toHaveCount(0);
   near(await pinRect(excerpt), await wordsRect("pulmonary congestion"), "excerpt home after Explode");
   assert.deepEqual(await files(), before, "Explode makes no note and no file");

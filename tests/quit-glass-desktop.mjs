@@ -77,7 +77,7 @@ try {
   const explode = board.page.locator(".explode-view");
   // X only listens once Learning mode has its reading context after the reload; the explode button is
   // enabled by that same context, so it says when one press is enough.
-  await expect(board.page.locator("[data-view=explode]")).toBeEnabled();
+  await expect(board.page.locator("[data-view=board]")).toBeEnabled();
   await board.page.locator(".document-editor:not([hidden]) .rich-scroller:not([hidden])").click({ position: { x: 5, y: 5 } });
   await board.page.keyboard.press("x");
   await expect(explode).toHaveAttribute("data-ready", "true");
@@ -89,7 +89,7 @@ try {
     return before === JSON.stringify(await exploded.boundingBox());
   }, { timeout: 15000 }).toBe(true);
   await exploded.click();
-  await explode.locator("[data-explode-board]").click();
+  await explode.locator("[data-board-mode=arrange]").click();
   await expect(board.page.locator(".canvas-shell")).toContainText("ward.canvas");
   await quitClean("open board", board, () => board.page.evaluate(() => { void window.desktop.closeWindow(); }).catch(() => {}));
 

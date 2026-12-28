@@ -9,8 +9,6 @@
   "Hide board cards on the page": "在页面上隐藏画板卡片",
   "Hide cards from the {{layer}} layer": "隐藏{{layer}}图层的卡片",
   "Kept with this note's layers in app data": "与此笔记的图层一起保存在应用数据中",
-  "Lay these pages out on this note's board and open it": "把这些页面摆到此笔记的画板上并打开",
-  "Note board: {{note}}": "笔记画板：{{note}}",
   "Note text": "笔记正文",
   "Put the selected words on this note's board as a card that links back here": "把所选文字作为可链接回此处的卡片放到此笔记的画板上",
   "Put this mark on this note's board as a card that links back here": "把此标记作为可链接回此处的卡片放到此笔记的画板上",
@@ -20,8 +18,6 @@
   "Show board cards beside the text they came from": "在来源文字旁显示画板卡片",
   "Show cards by layer": "按图层显示卡片",
   "Show cards from the {{layer}} layer": "显示{{layer}}图层的卡片",
-  "Spread board": "展开画板",
-  "Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)": "展开：打开此笔记的完整画板，笔记位于中央（Ctrl+滚轮缩小）",
   "Note board": "笔记画板",
   "Alt-click: show only this layer.": "Alt+点击：只显示此图层。"
 }

@@ -167,22 +167,22 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
     - Estudio **Weak spots**: cue → answer, why (`Forgot 2 times in review`), **Accept** turns a missed exam cell into a review card. **Dudas**: each doubt (Doubt scraps, Doubts sheet, `?` stickers) with the exact sentence it sits on and your words.
     - Topic `◌`: a section you never opened. Read = 1 s on screen at Key or wider, in the fold or the editor.
     - Ranked at render. Never in `fold.json`, the fold cache key, pins, exports or the note.
-- **Explode the note** (`X`, or the button beside Fold view in the Learning rail and chips): pulls the page apart into its parts in one column, opening at the part in view. Never edits the note text.
+- **Board, Read** (`X`, or **Board** in the top bar; was Explode): pulls the page apart into its parts in one column, opening at the part in view. Never edits the note text.
   - Visible highlights and Glass artefacts dock beside the part they ride. **Dock** dial: by kind (cards, questions, notes right; highlights, ink, clips, drawings, labels left), all right, all left. `D` turns it. Choice remembered.
   - Keys and clicks frame one item at its own zoom: pictures fit; text, tables and cards keep at least reading size and read in pages when taller than the view; highlights and ink frame large.
   - Keys: arrows or `Tab` / `Shift+Tab` step (each part, then its artefacts; tall text/tables page by page), `+` `-` or `PageUp` `PageDown` zoom out to section and whole note and back, `Home` whole note. Click a part, artefact or section to frame it. `D` also moves focus into the top bar; there `Tab` cycles only the bar and layer buttons, `Esc` leaves. Page selection shortcuts are off while exploded.
   - Mouse: drag empty space to pan, wheel up and down, `Shift+wheel` sideways, `Ctrl+wheel` or pinch zooms at the pointer. The camera stays where you leave it until a key or click frames something.
-  - Drag any card to move it; its lines follow. Places last while Explode is open (the **Dock** dial docks marks again) and go along to the free board. Double-click a card returns to that part on the page.
+  - Drag any card to move it; its lines follow. Places last while Read is open (the **Dock** dial docks marks again) and go along to a board that has no card for it yet. Double-click a card returns to that part on the page.
   - Ink strokes that belong together are one card, named by the words they mark. `G`, or the button on the card, shows each stroke on its own and groups them again.
   - Step out one level: `Backspace` or click empty space. Camera history: `Alt+Left` / `Alt+Right`.
   - Layer buttons (Cards, Notes, Highlights, Ink, Clips): one tap hides or shows that layer. Only layers present show.
   - Side fling: `⇄` on an artefact, or `Shift+Left` / `Shift+Right` on the framed one, moves it to that side. Overrides the Dock dial for that piece; remembered.
-  - Excerpts: select text in the note, **Send to → Excerpt** keeps it as a Glass clip and opens Explode at it. Dragging a fold piece onto Explode or its button does the same. The quoted words get a faint tint in the source part.
+  - Excerpts: select text in the note, **Send to → Excerpt** keeps it as a Glass clip and opens Read at it. Dragging a fold piece onto Read or the **Board** button does the same. The quoted words get a faint tint in the source part.
   - Tether: leader line to the source lights while both are in view or the artefact is framed.
   - Peek: hold `Space` on a framed artefact, or press-hold it 220 ms, to fly to its source; release returns. Review schedule untouched.
   - Ink arrows between parts or Glass items draw as links, fading with distance. Click the line or the link pill on either end to fly to the other end.
   - AI square on every part and artefact asks Tutor about that piece (Tutor on only).
-  - **Open free board**: writes the layout into the paired board beside the note (`note.md` → `note.canvas`), then opens it at the framed card. Reopening updates cards in place (matched by text, then line); no duplicates. A read-only board opens untouched.
+  - **Arrange**: opens the note's own board (`note.md` → `note.canvas`) at the framed card, filled with the parts it lacks. `Ctrl+wheel` out from the whole note does the same. See [filling](canvas.md#filling). A read-only board opens untouched.
   - `Esc` or `Enter` returns to the page at the framed line.
 - Minor edits reattach scraps at 0.8 similarity; missing or ambiguous anchors go to **Loose scraps**. Existing margin notes appear as scraps without rewriting history.
 - **Export notes and cards** saves a separate Markdown copy for the vault. It never overwrites a file.
@@ -261,7 +261,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - **Retention stats**: 7-, 30- and 90-day pass rates (real non-Again reviews, previews excluded) and consecutive-day review streak (UTC days).
 - **Mastery map**: per-section FSRS stability for the open note (or the first vault note with sections). Cards match headings by whole words or CJK runs. States: `solid` (median ≥14 d), `shaky` (3–<14 d), `weak` (<3 d or last rating Again), `unseen` (no reviewed cards). Click a section to jump there.
 - **Due cards**: start anywhere in the FSRS queue. `Space` reveals; `1`–`4` grades. Study cards included.
-- **Weak spots**: forgotten cards and quiz misses. Open an item to return to its note.
+- **Weak spots**: forgotten cards and quiz misses. Open an item to see its part on the note's board.
 - **Unread sections**: headings and opening text not yet seen on this device; the open note's come first. Choose one to jump there.
 - Updates as the folder changes or cards come due. No setup, model call, or Markdown changes.
 

@@ -1,19 +1,17 @@
-// OM-154: Convert the 3-page Explode layout to/from a standard JSON Canvas (.canvas) file.
-// Uses the same .canvas file both ways: preserves existing node positions and merges new parts/artefacts.
+// OM-154: fills a note's board (a standard JSON Canvas `.canvas` file) with the note's parts and marks.
+// A fill adds what is missing and never moves, resizes or drops a card.
 import {
-  addEdge, addNode, updateNode, canvasEdges, canvasIds, canvasLimits, canvasNodes, emptyCanvas, newCanvasId, snapToGrid,
-  type CanvasNode, type JsonCanvas,
+  addEdge, addNode, updateNode, canvasIds, canvasLimits, canvasNodes, emptyCanvas, newCanvasId, nodeBounds, snapToGrid,
+  type CanvasNode, type CanvasRect, type JsonCanvas,
 } from "../../../shared/json-canvas.mjs";
+import { goneKey, partIdKey, partKeys, partStrokesKey, takenOff, takenOffKey, type TakenOff } from "../../../shared/board-off.mjs";
 import { kindKey } from "../../../shared/board-powers.mjs";
 import { clipKey } from "../../../shared/papercut.mjs";
 import type { ExplodeLayout } from "./explode-model";
 
-export const explodeIdKey = "x-omarkie-explode-id";
-// The ink strokes a drawing on the board holds.
-const explodeStrokesKey = "x-omarkie-explode-strokes";
-const strokeKeys = (node: CanvasNode) => { const held = node[explodeStrokesKey]; return Array.isArray(held) ? held.filter(key => typeof key === "string") : []; };
-/** Every part and mark a board already holds a card for, each stroke of a drawing included. */
-export const boardMarks = (canvas: JsonCanvas): ReadonlySet<unknown> => new Set(canvasNodes(canvas).flatMap(node => [node[explodeIdKey], ...strokeKeys(node)]));
+/** Every part and mark a board holds a card for or had taken off it, each stroke of a drawing included. */
+export const boardMarks = (canvas: JsonCanvas): ReadonlySet<unknown> =>
+  new Set([...canvasNodes(canvas), ...takenOff(canvas).map(entry => entry.node)].flatMap(partKeys));
 /** A mark whose strokes are partly on the board brings only the ones that are not. */
 export function withNewInk(layout: ExplodeLayout, held: ReadonlySet<unknown>): ExplodeLayout {
   return { ...layout, artefacts: layout.artefacts.flatMap(item => {
@@ -44,106 +42,181 @@ function partKey(source: string, seen: Map<string, number>): string {
   return `${base}:${occurrence}`;
 }
 
-/** Merge an ExplodeLayout into an existing (or fresh) JsonCanvas without duplicating nodes. */
+const clipOf = (node: CanvasNode, note: string) => {
+  const clip = node[clipKey] as { file?: unknown; line?: unknown } | undefined;
+  return clip?.file === note && typeof clip.line === "number" ? clip.line : undefined;
+};
+const wordsOf = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu));
+const shared = (left: string, right: string) => { const words = wordsOf(right); return [...wordsOf(left)].filter(word => words.has(word)).length; };
+
+type Moved = { was: number; now: number };
+/** The lines a part may be on now: as far from the unchanged part above or below it as it was. */
+function placesOf(line: number, anchors: Moved[]) {
+  const sorted = [...anchors].sort((a, b) => a.was - b.was);
+  const near = [sorted.findLast(anchor => anchor.was < line), sorted.find(anchor => anchor.was > line)];
+  const places = near.flatMap(anchor => anchor ? [line + anchor.now - anchor.was] : []);
+  return new Set(places.length ? places : [line]);
+}
+// A paragraph edited in the note has a new key. Its card, on the board or taken off it, is found by its place.
+// Where both places hold a new part, the more alike one is it.
+function editedParts<T extends { line: number; text: string }>(cards: T[], anchors: Moved[], parts: { line: number; source: string }[]) {
+  const open = new Map(parts.map(part => [part.line, part])), pairs = new Map<number, T>();
+  for (const card of cards) {
+    const found = [...placesOf(card.line, anchors)].flatMap(line => open.get(line) ?? [])
+      .sort((a, b) => shared(card.text, b.source) - shared(card.text, a.source))[0];
+    if (!found) continue;
+    open.delete(found.line);
+    pairs.set(found.line, card);
+  }
+  return pairs;
+}
+
+const overlaps = (a: CanvasRect, b: CanvasRect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const aside = 80, between = 40;
+/** Where new cards go: where the layout puts them beside their neighbour's card, else in a free column right of the board. */
+function placer(held: CanvasRect[]) {
+  const boxes = [...held], bounds = nodeBounds(held);
+  const column = bounds ? snapToGrid(bounds.x + bounds.width + aside) : 0;
+  return (item: CanvasRect, neighbour?: { was: { x: number; y: number }; card: CanvasRect }): CanvasRect => {
+    const delta = neighbour ? { x: neighbour.card.x - neighbour.was.x, y: neighbour.card.y - neighbour.was.y } : { x: 0, y: 0 };
+    let box = { ...item, x: snapToGrid(item.x + delta.x), y: snapToGrid(item.y + delta.y) };
+    if (bounds && boxes.some(other => overlaps(box, other))) {
+      box = { ...box, x: column };
+      for (let hit; (hit = boxes.find(other => overlaps(box, other)));) box = { ...box, y: snapToGrid(hit.y + hit.height + between) };
+    }
+    boxes.push(box);
+    return box;
+  };
+}
+
+/** Fill a note's board from its layout. The same canvas comes back when nothing is missing. */
 export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: JsonCanvas,
   drawings: ReadonlyMap<string, { file: string; width: number; height: number }> = new Map()): {
   canvas: JsonCanvas;
   focusMap: Record<string, string>;
 } {
   let canvas: JsonCanvas = existing ?? emptyCanvas();
-  const taken = canvasIds(canvas);
-  const byExplodeId = new Map<string, string>();
-  for (const node of canvasNodes(canvas)) {
-    const key = node[explodeIdKey];
-    if (typeof key === "string" && key) byExplodeId.set(key, node.id);
-  }
-  for (const node of canvasNodes(canvas)) for (const key of strokeKeys(node)) if (!byExplodeId.has(key)) byExplodeId.set(key, node.id);
+  const taken = canvasIds(canvas), off = takenOff(canvas).map(entry => ({ ...entry }));
+  const byKey = new Map<string, string>(), offByKey = new Map<string, TakenOff>();
+  const cards = new Map(canvasNodes(canvas).map(node => [node.id, node]));
+  // A card's own mark counts before a stroke inside another drawing.
+  for (const node of cards.values()) { const own = node[partIdKey]; if (typeof own === "string" && own) byKey.set(own, node.id); }
+  for (const node of cards.values()) for (const key of partKeys(node)) if (!byKey.has(key)) byKey.set(key, node.id);
+  for (const entry of off) for (const key of partKeys(entry.node)) if (!byKey.has(key)) offByKey.set(key, entry);
   const focusMap: Record<string, string> = {};
+  // A taken-off card keeps its place free, for Bring back.
+  const place = placer([...cards.values(), ...off.map(entry => entry.node)]);
+  const add = (key: string, node: CanvasNode) => { taken.add(node.id); canvas = addNode(canvas, node); cards.set(node.id, node); byKey.set(key, node.id); };
+  const change = (id: string, patch: Record<string, unknown>) => { canvas = updateNode(canvas, id, patch); cards.set(id, { ...cards.get(id)!, ...patch } as CanvasNode); };
 
-  const ensureNode = (key: string, focusId: string, place: { x: number; y: number; moved?: boolean }, make: (id: string) => CanvasNode): string => {
-    const id = byExplodeId.get(key) ?? newCanvasId(taken);
-    if (!byExplodeId.has(key)) {
-      taken.add(id);
-      canvas = addNode(canvas, make(id));
-      byExplodeId.set(key, id);
-    } else if (place.moved) canvas = updateNode(canvas, id, { x: snapToGrid(place.x), y: snapToGrid(place.y) });
-    focusMap[focusId] = id;
-    return id;
+  const rekey = (key: string, id?: string, entry?: TakenOff) => {
+    byKey.delete(key);
+    offByKey.delete(key);
+    if (id) { change(id, { [partIdKey]: key }); byKey.set(key, id); }
+    else if (entry) { entry.node = { ...entry.node, [partIdKey]: key }; offByKey.set(key, entry); }
+  };
+  const swap = (one: string, two: string) => {
+    const [id, entry, otherId, otherEntry] = [byKey.get(one), offByKey.get(one), byKey.get(two), offByKey.get(two)];
+    rekey(one, otherId, otherEntry);
+    rekey(two, id, entry);
   };
 
   const seen = new Map<string, number>();
   const keyed = layout.parts.map(part => ({ part, key: partKey(part.source, seen) }));
-  const consumed = new Set(keyed.map(({ key }) => byExplodeId.get(key)));
-  const byLine = new Map<number, string>(), rewritten = new Set<number>();
-  for (const node of canvasNodes(canvas)) {
-    const key = node[explodeIdKey], clip = node[clipKey] as { file?: unknown; line?: unknown } | undefined;
-    if (typeof key !== "string" || !key.startsWith("t:") || consumed.has(node.id)) continue;
-    if (clip?.file !== note || typeof clip.line !== "number") continue;
-    // Only a card still holding its paragraph follows the note: one rewritten on the board is the writer's own and stays.
-    if (node.type !== "text" || !key.startsWith(`${textKey(String(node.text))}:`)) rewritten.add(clip.line);
-    else if (!byLine.has(clip.line)) byLine.set(clip.line, node.id);
+  const holderOf = (key: string) => byKey.has(key) ? cards.get(byKey.get(key)!) : offByKey.get(key)?.node;
+  const moved = (list: typeof keyed) => list.flatMap(({ part, key }): Moved[] => {
+    const holder = holderOf(key), was = holder && clipOf(holder, note);
+    return was === undefined ? [] : [{ was, now: part.line }];
+  });
+  // Paragraphs with the same words differ only by their count, so once one of them is edited, added or removed the count
+  // names the wrong card. Where a board and the note hold a different number of them, each takes the card in its place.
+  const baseOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
+  const same = new Map<string, string[]>();
+  for (const key of [...byKey.keys(), ...offByKey.keys()]) if (key.startsWith("t:")) same.set(baseOf(key), [...same.get(baseOf(key)) ?? [], key]);
+  const uneven = ({ key }: { key: string }) => same.has(baseOf(key)) && same.get(baseOf(key))!.length !== seen.get(baseOf(key));
+  const steady = moved(keyed.filter(item => !uneven(item)));
+  for (const { part, key } of keyed.filter(uneven)) {
+    const there = (name: string) => { const holder = holderOf(name), line = holder && !holder[goneKey] ? clipOf(holder, note) : undefined; return line !== undefined && placesOf(line, steady).has(part.line); };
+    const other = there(key) ? undefined : same.get(baseOf(key))!.find(there);
+    if (other) swap(key, other);
   }
+  // Words that left the note and are back: a card counted past the note's own paragraphs is theirs.
+  const counted = new Set(keyed.map(({ key }) => key));
+  for (const key of counted) if (!holderOf(key)) {
+    const spare = same.get(baseOf(key))?.find(name => !counted.has(name) && holderOf(name));
+    if (spare) swap(key, spare);
+  }
+  const anchors = moved(keyed), used = new Set<unknown>(keyed.flatMap(({ key }) => byKey.get(key) ?? offByKey.get(key) ?? []));
+  const isPart = (node: CanvasNode) => String(node[partIdKey]).startsWith("t:");
+  const isOwn = (node: CanvasNode) => node.type !== "text" || !String(node[partIdKey]).startsWith(`${textKey(String(node.text))}:`);
+  const loose: { line: number; text: string; id?: string; entry?: TakenOff }[] = [];
+  const look = (node: CanvasNode, holder: { id?: string; entry?: TakenOff }) => {
+    const line = isPart(node) && !used.has(holder.id ?? holder.entry) ? clipOf(node, note) : undefined;
+    // Only a card still holding its paragraph follows the note: one rewritten on the board is the writer's own and stays.
+    if (line === undefined || node[goneKey] || holder.id && isOwn(node)) return;
+    loose.push({ line, text: String(isOwn(node) ? (node[clipKey] as { quote?: unknown }).quote ?? "" : node.text), ...holder });
+  };
+  for (const node of cards.values()) look(node, { id: node.id });
+  for (const entry of off) look(entry.node, { entry });
+  const edited = editedParts(loose, anchors, keyed.filter(({ key }) => !byKey.has(key) && !offByKey.has(key)).map(({ part }) => part));
 
-  const partCanvasIds = new Map<string, string>();
+  const partCards = new Map<string, string>(), found = new Set<unknown>();
+  let above: { was: { x: number; y: number }; card: CanvasRect } | undefined;
   for (const { part, key } of keyed) {
-    const text = part.source.trim().slice(0, 4000);
-    const clip = { file: note, quote: text.slice(0, 240), line: part.line };
-    const reused = byExplodeId.get(key), fallback = reused ? undefined : byLine.get(part.line);
-    if (reused) canvas = updateNode(canvas, reused, { [clipKey]: clip });
-    else if (fallback) {
-      byLine.delete(part.line);
-      canvas = updateNode(canvas, fallback, { text, [explodeIdKey]: key, [clipKey]: clip });
-      byExplodeId.set(key, fallback);
+    const text = part.source.trim().slice(0, 4000), clip = { file: note, quote: text.slice(0, 240), line: part.line };
+    const match = edited.get(part.line);
+    let id: string | undefined = byKey.get(key);
+    const entry = id ? undefined : offByKey.get(key) ?? match?.entry;
+    if (entry) {
+      // Off the board it still follows the note, so Bring back returns today's words, unless the card had its own.
+      entry.node = { ...entry.node, ...(isOwn(entry.node) ? {} : { text }), [partIdKey]: key, [clipKey]: clip, [goneKey]: undefined } as CanvasNode;
+      found.add(entry);
+      continue;
     }
-    // The new paragraph's card goes under everything, so it never covers the rewritten one.
-    const under = !reused && !fallback && rewritten.has(part.line)
-      ? Math.max(...canvasNodes(canvas).map(node => node.y + node.height)) + 40 : undefined;
-    partCanvasIds.set(part.id, ensureNode(key, part.id, part, id => ({
-      id,
-      type: "text",
-      text,
-      x: snapToGrid(part.x),
-      y: snapToGrid(under ?? part.y),
-      width: Math.max(canvasLimits.minSize, snapToGrid(part.w)),
-      height: Math.max(canvasLimits.minSize, snapToGrid(part.h)),
-      [explodeIdKey]: key,
-      [clipKey]: clip,
-    })));
+    if (id) change(id, { [clipKey]: clip, [goneKey]: undefined });
+    else if (match?.id) change(id = match.id, { text, [partIdKey]: key, [clipKey]: clip });
+    else {
+      const box = place({ x: part.x, y: part.y, width: Math.max(canvasLimits.minSize, snapToGrid(part.w)), height: Math.max(canvasLimits.minSize, snapToGrid(part.h)) }, above);
+      id = newCanvasId(taken);
+      add(key, { id, type: "text", text, ...box, [partIdKey]: key, [clipKey]: clip });
+    }
+    found.add(id);
+    focusMap[part.id] = id;
+    partCards.set(part.id, id);
+    above = { was: part, card: cards.get(id)! };
   }
 
   const partById = new Map(layout.parts.map(part => [part.id, part]));
-  const linked = new Set(canvasEdges(canvas).map(edge => edge.toNode));
   for (const artefact of layout.artefacts) {
+    const held = byKey.get(artefact.id);
+    if (held) { focusMap[artefact.id] = held; continue; }
+    if (offByKey.has(artefact.id)) continue;
     const words = [artefact.text, artefact.question, artefact.answer].filter(Boolean).join("\n\n").trim().slice(0, 4000);
     const text = words || (artefact.kind === "question" ? "?" : ""), drawing = drawings.get(artefact.id);
     // A mark with no words and no drawing gets no card: its kind's name is not something the writer wrote.
-    if (!text && !drawing && !byExplodeId.has(artefact.id)) continue;
-    const sourceQuote = (partById.get(artefact.part)?.source.trim() || text).slice(0, 240);
-    const artefactCanvasId = ensureNode(artefact.id, artefact.id, artefact, id => ({
+    if (!text && !drawing) continue;
+    const part = partById.get(artefact.part), partCard = partCards.get(artefact.part), id = newCanvasId(taken);
+    const box = place({ x: artefact.x, y: artefact.y, width: Math.max(canvasLimits.minSize, snapToGrid(drawing?.width ?? artefact.w)),
+      height: Math.max(canvasLimits.minSize, snapToGrid(drawing?.height ?? artefact.h)) }, part && partCard ? { was: part, card: cards.get(partCard)! } : above);
+    add(artefact.id, {
       id,
-      ...(drawing ? { type: "file" as const, file: drawing.file, [kindKey]: "ink", ...(artefact.strokes && artefact.strokes.length > 1 ? { [explodeStrokesKey]: artefact.strokes.map(stroke => `a:${stroke.id}`) } : {}) } : { type: "text" as const, text }),
-      x: snapToGrid(artefact.x),
-      y: snapToGrid(artefact.y),
-      width: Math.max(canvasLimits.minSize, snapToGrid(drawing?.width ?? artefact.w)),
-      height: Math.max(canvasLimits.minSize, snapToGrid(drawing?.height ?? artefact.h)),
+      ...(drawing ? { type: "file" as const, file: drawing.file, [kindKey]: "ink", ...(artefact.strokes && artefact.strokes.length > 1 ? { [partStrokesKey]: artefact.strokes.map(stroke => `a:${stroke.id}`) } : {}) } : { type: "text" as const, text }),
+      ...box,
       color: artefact.side === "right" ? "4" : "3",
-      [explodeIdKey]: artefact.id,
-      [clipKey]: { file: note, quote: sourceQuote, line: artefact.line },
-    }));
-    const partCanvasId = partCanvasIds.get(artefact.part);
-    if (partCanvasId && !linked.has(artefactCanvasId)) {
-      const edgeId = newCanvasId(taken);
-      taken.add(edgeId);
-      canvas = addEdge(canvas, {
-        id: edgeId,
-        fromNode: partCanvasId,
-        fromSide: artefact.side,
-        toNode: artefactCanvasId,
-        toSide: artefact.side === "right" ? "left" : "right",
-      });
-      linked.add(artefactCanvasId);
-    }
+      [partIdKey]: artefact.id,
+      [clipKey]: { file: note, quote: (part?.source.trim() || text).slice(0, 240), line: artefact.line },
+    });
+    focusMap[artefact.id] = id;
+    if (!partCard) continue;
+    const edge = newCanvasId(taken);
+    taken.add(edge);
+    canvas = addEdge(canvas, { id: edge, fromNode: partCard, fromSide: artefact.side, toNode: id, toSide: artefact.side === "right" ? "left" : "right" });
   }
 
+  // Its paragraph left the note: a new one written in that place is another part, on the board or off it.
+  const left = (node: CanvasNode, holder: unknown) => isPart(node) && !node[goneKey] && !found.has(holder) && clipOf(node, note) !== undefined;
+  for (const [id, node] of cards) if (left(node, id)) change(id, { [goneKey]: true });
+  for (const entry of off) if (left(entry.node, entry)) entry.node = { ...entry.node, [goneKey]: true };
+  if (off.length && JSON.stringify(off) !== JSON.stringify(takenOff(canvas))) canvas = { ...canvas, [takenOffKey]: off };
   return { canvas, focusMap };
 }

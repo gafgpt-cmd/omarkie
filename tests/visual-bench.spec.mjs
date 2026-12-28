@@ -604,10 +604,12 @@ test("study", async ({}, info) => twice(info, async () => {
     await capture("test-me-answer");
     await recall.getByRole("button", exact(t("返回卡片"))).click();
     await cards.getByRole("button", exact(t("关闭{{title}}", { title: t("Study cards") }))).click();
-    await page.getByRole("button", exact(t("Canvas"))).click();
-    const picker = page.getByRole("dialog", exact(t("Canvas")));
+    await page.getByRole("button", exact(t("显示"))).click();
+    await page.getByRole("menuitem", exact(t("Canvas…"))).click();
+    const picker = page.getByRole("dialog", exact(t("All boards")));
     await expect(picker).toBeVisible();
     await capture("board-picker");
+    await picker.locator(".canvas-new").click();
     await picker.getByRole("textbox", exact(t("New board name"))).fill("Gate practice");
     await page.keyboard.press("Enter");
     const board = page.getByRole("dialog", exact("Gate practice.canvas"));

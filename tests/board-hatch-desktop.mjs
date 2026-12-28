@@ -47,7 +47,7 @@ try {
   await expect(explode).toHaveAttribute("data-focus", "a:note-1");
 
   // 1-click free-board escape hatch: opens ward.canvas and flies directly to the focused card.
-  await explode.locator("[data-explode-board]").click();
+  await explode.locator("[data-board-mode=arrange]").click();
   const shell = page.locator(".canvas-shell");
   await expect(shell).toBeVisible();
   await expect(shell).toContainText("ward.canvas");
@@ -72,7 +72,7 @@ try {
   await page.locator(".document-editor:not([hidden]) .rich-scroller:not([hidden])").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("x");
   await expect(explode).toHaveAttribute("data-ready", "true");
-  await explode.locator("[data-explode-board]").click();
+  await explode.locator("[data-board-mode=arrange]").click();
   await expect(shell).toBeVisible();
   const canvasAgain = JSON.parse(await readFile(path.join(folder, "ward.canvas"), "utf8"));
   assert.equal(canvasAgain.nodes.length, 4, "reopening the same .canvas file must not duplicate cards");

@@ -19,8 +19,8 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | Draw, stick notes, add pictures | Top bar **Draw** | `G` (outside text) |
 | Study tools, cards & review | Top bar **Study** | — |
 | Compress long note (Fold) | **Study** bar → **Fold** | `Ctrl+Shift+H` |
-| Spatial map (Explode) | Top bar **Explode** | `X` (outside text) |
-| Free board for this folder | Top bar **Canvas** | — |
+| The note's board | Top bar **Board** | `X` (outside text) |
+| All boards in this folder | **Board**, then **All boards**; or **Display → Canvas…** | — |
 | Vault progress & Mastery map | Bottom bar **Study** → **Study plan** | — |
 | AI summary of the note | Bottom bar **Study** → **AI summary** | — |
 | Ask local AI Tutor | Top bar **Tutor** | `A` (on selection) |
@@ -67,7 +67,7 @@ Hover a button: tooltip = name + shortcut. A dimmed button cannot run yet; its t
 
 ## 4. The Words in the Top Bar
 
-**Files · Layers · Study · Draw · Explode · Canvas · Reader · Tutor · Outline**
+**Files · Layers · Study · Draw · Board · Reader · Tutor · Outline**
 
 One rule for all: press = open, press again = closed, and the page is as it was before.
 Launch = plain note: every study layer off.
@@ -153,7 +153,7 @@ With **Layers**, **Study** or **Draw** on, select any text (press `Alt+Enter` if
   - **Note board**: the quote on this note's own board (Board layer). Ink, comments, voice memos, Timeline pins and tiles send too, each with **Undo**. On the board, **Fold board** shows it as a read-only outline. See [canvas](canvas.md).
   - **A board you pick**: the quote on a Canvas board you pick.
   - **Heading**: the section on that board as a live card.
-  - **Excerpt**: pull the quote into Explode view with a live tether.
+  - **Excerpt**: pull the quote into Board, **Read**, with a live tether.
   - **Sticker**: lift the words into a sticker over themselves; drag it off, it stays tethered.
 
 ---
@@ -226,11 +226,11 @@ Open from **Draw → Card**:
 Open from bottom bar **Study** → **Study plan** (needs an open folder):
 - **Retention & Streak**: 7 / 30 / 90-day pass rate and active streak.
 - **Mastery map**: per-section status (`Solid`, `Shaky`, `Weak`, `Unseen`) for the current note; click any section to jump directly to it.
-- **Lanes**: **Due cards** (click **Review due cards**), **Weak spots**, and **Unread sections** across the entire vault.
+- **Lanes**: **Due cards** (click **Review due cards**), **Weak spots** (click one to open its part on the note's board), and **Unread sections** across the entire vault.
 
 ---
 
-## 8. Fold View & Explode View
+## 8. Fold View & Board
 
 ### Fold View (`Ctrl+Shift+H` or **Study** → **Fold**)
 - Switches between **Full**, **Key**, **Takeaway**, and **Topic**; each stop shows the share of this note it keeps.
@@ -246,12 +246,14 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
   - **Markdown** / **Marp**: export the current level as Markdown or Marp slides (Marp: Key or Estudio only).
   - **Recall** (`Q`): memory fold. **Handout** (`P`): patient handout.
 
-### Explode View (`X` or top bar **Explode**)
+### Board (`X` or top bar **Board**)
 - Separates every heading, paragraph, callout, and table into spatial cards with Glass marks docked alongside by live tethers.
 - **Navigate**: `Arrow` keys or `Tab` step through elements; `+` `-` zoom between Note / Section / Element stops. Drag empty space or turn the wheel to move around, `Ctrl+wheel` to zoom, drag a card to place it.
 - **Dock dial (`D`)**: cycles docked artefacts between *by kind*, *all right*, and *all left* (or click the fling icon on one card to flip its side).
 - **Peek**: hold `Space` (or press-and-hold an artefact) to jump-peek its source block.
-- **Open free board**: exports the exploded layout straight into a Canvas board.
+- **Read** and **Arrange**: Board opens in Read. **Arrange** opens the note's saved board, filled with its parts, highlights and ink. Cards you placed stay where they are.
+- **Take off** (`Delete`) removes a part from the board, and it stays off. **Bring back** returns the parts you took off. The note never changes.
+- **All boards**: every board in the folder, and **New empty board**.
 - **Exit**: press `Esc` (if a toolbar button has focus, press `Esc` once to return focus to the canvas, then `Esc` to exit) or click `×`.
 
 ---
@@ -277,7 +279,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 | `Ctrl+Shift+H` | Toggle Fold view |
 | `Alt+0`…`Alt+9` (Draw on) | Layer eye on / off: Board `0`, then the stack top down |
 | `Alt+Shift+0`…`Alt+Shift+9` (Draw on) | Show only that layer; again = all back |
-| `X` (outside text) | Toggle Explode view |
+| `X` (outside text) | Open or close Board |
 | `Alt+Enter` | Open Selection actions menu |
 | `N` / `P` / `H` / `E` (in Glass) | Sticky / Pen / Highlighter / Eraser |
 | `Ctrl+Shift+K` (in Glass) | Paper clip on the paragraph |

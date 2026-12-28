@@ -446,11 +446,11 @@ const areas = [
   { name: "sticky note", parent: "glass", open: stickyNote },
   { name: "media", parent: "glass", open: glassImage },
   { name: "glass trash", parent: "glass", open: async () => { await glass(true); await tray().getByRole("button", { name: /^Glass trash/ }).click(); } },
-  { name: "note board", parent: "glass", open: async () => { await glass(true); await page.getByRole("button", { name: "Spread board", exact: true }).click(); await page.waitForTimeout(800); } },
+  { name: "note board", parent: "glass", open: async () => { await glass(true); await page.getByRole("button", { name: "Open the filled board", exact: true }).click(); await page.waitForTimeout(800); } },
   { name: "board card", parent: "note board", open: async () => {
     await glass(true);
     const board = page.getByRole("dialog").last();
-    if (!await page.locator(".react-flow__pane").count()) { await page.getByRole("button", { name: "Spread board", exact: true }).click(); await expect(page.locator(".react-flow__pane")).toBeVisible(); }
+    if (!await page.locator(".react-flow__pane").count()) { await page.getByRole("button", { name: "Open the filled board", exact: true }).click(); await expect(page.locator(".react-flow__pane")).toBeVisible(); }
     if (!await page.locator(".react-flow__node").count()) {
       await board.getByRole("button", { name: "Text card", exact: true }).click();
       // A card left empty is dropped and Escape cancels the edit, so the text is typed into its editor and kept with Ctrl+Enter.
@@ -474,7 +474,7 @@ const areas = [
   { name: "right panel", parent: "learning", open: async () => { await learning(true); if (!await page.locator("[data-right-panel]").count()) await page.getByRole("button", { name: "Tutor", exact: true }).first().click(); await page.waitForTimeout(500); } },
   { name: "study cards", parent: "learning", open: async () => { await learning(true); await practice("Study cards"); } },
   { name: "study", parent: "learning", open: async () => { await learning(true); await practice("Study session"); } },
-  { name: "canvas", parent: "learning", open: async () => { await learning(true); await practice("Canvas"); } },
+  { name: "read", parent: "learning", open: async () => { await learning(true); await openView(page, "board"); } },
   { name: "fold", parent: "learning", open: async () => {
     await learning(true);
     await openView(page, "study");
@@ -486,7 +486,6 @@ const areas = [
 ];
 // A button of the Study bar, once: a second press would close what the first opened.
 async function practice(name) {
-  if (name === "Canvas") { await openView(page, "canvas"); return; }
   await openView(page, "study");
   const button = page.locator(name === "Study cards" ? "[data-open-cards]" : "[data-study-open]");
   if (await button.getAttribute("aria-pressed") === "true" || await button.getAttribute("aria-expanded") === "true") return;
@@ -523,7 +522,7 @@ const parts = {
   "menus-3": ["menu Table", "menu Format"],
   "menus-4": ["menu Display"],
   "learning-1": ["learning"],
-  "learning-2": ["right panel", "canvas", "fold"],
+  "learning-2": ["right panel", "read", "fold"],
   "learning-3": ["study cards", "study"],
   "glass-1": ["glass"],
   "glass-3": ["sticky list", "picture list", "ask list", "page list", "media list"],

@@ -83,7 +83,7 @@ test("a paragraph changed in the note never overwrites a card rewritten on the b
   assert.equal(card.text, mine);
   const added = canvasNodes(second.canvas).find(node => node.id === second.focusMap["p:3"]);
   assert.equal(added.text, "Give torasemide.");
-  assert.ok(added.y >= card.y + card.height, "the new card does not cover the rewritten one");
+  assert.ok(added.x >= card.x + card.width || added.y >= card.y + card.height, "the new card does not cover the rewritten one");
   const third = explodeToCanvas(layout("Give bumetanide."), "ward.md", second.canvas);
   assert.equal(canvasNodes(third.canvas).length, 3);
   assert.equal(third.focusMap["p:3"], second.focusMap["p:3"]);

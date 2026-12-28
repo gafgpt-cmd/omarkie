@@ -6,15 +6,18 @@ import {
   type Connection, type Edge, type EdgeProps, type EdgeChangeset, type FinalConnectionState, type Node, type NodeChange, type NodeChangeset, type NodeProps, type OnSelectionChangeParams, type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ArrowUpRight, BookOpen, Eye, EyeOff, ExternalLink, FileText, Footprints, GitFork, Group, Image as ImageIcon, Link2, ListTree, Loader2, Network, PenLine, Pin, Play, Printer, Redo2, Save, Scale, Search, Shapes, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
+import { ArrowUpRight, BookOpen, CornerUpLeft, Eye, EyeOff, ExternalLink, FileText, FolderOpen, Footprints, GitFork, Group, Image as ImageIcon, Link2, ListTree, Loader2, Minus, Network, PenLine, Pin, Play, Printer, Redo2, Save, Scale, Search, Shapes, Sparkles, SquareDashed, StickyNote, Trash2, Undo2, X } from "lucide-react";
 import { boardChangedEvent, cardWords } from "../board/note-board";
 import { pinInNote, playInNote } from "../board/note-requests";
 import { answered, boardsChanged, guardBoard } from "../board/leave";
+import { BoardModes } from "../board/BoardModes";
+import { bringBack, partKeys, takenOff, takeOff } from "../../shared/board-off.mjs";
+import { boardFileForNote } from "./explode/explode-canvas";
 import type { SketchHandle } from "./SketchCard";
 import { formatTime } from "../glass/timeline-model";
 import {
   addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
-  locateSubpath, moveNodes, newCanvasId, parseCanvas, redoCanvas, removeItems, serializeCanvas, setGeometry, snapToGrid, undoCanvas, updateEdge, updateNode,
+  locateSubpath, moveNodes, newCanvasId, parseCanvas, redoCanvas, serializeCanvas, setGeometry, snapToGrid, undoCanvas, updateEdge, updateNode,
   type CanvasInspection, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
 } from "../../shared/json-canvas.mjs";
 import { clipSource, quoteLine, type ClipSource } from "../../shared/papercut.mjs";
@@ -43,7 +46,10 @@ type ParsedBoard = CanvasInspection & { canvas: JsonCanvas };
 type Status = "loading" | "ready" | "saving" | "saved" | "error";
 // note: open that note's own board (made on first use). last: reopen the board used last in this folder;
 // without note, file or last the picker opens.
-export interface CanvasRequest { note?: string; file?: string; last?: boolean; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; trigger?: HTMLButtonElement; at: number }
+export interface CanvasRequest { note?: string; file?: string; last?: boolean; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; trigger?: HTMLButtonElement; at: number;
+  // filling: the note's page is putting its parts on the board, which waits; line is where in the note to look.
+  // problem: why the board opened as it was saved.
+  filling?: true; line?: number; problem?: string }
 export interface CanvasViewProps {
   vault: string;
   request: CanvasRequest;
@@ -51,6 +57,8 @@ export interface CanvasViewProps {
   // focus: the Glass element to select once the note is open.
   openNote(file: string, line: number, focus?: string): void;
   askTutor?(text: string): void;
+  // The note being read, its own board, and its board pulled apart to read.
+  note?: string; openNoteBoard?(): void; read?(): void;
 }
 const layerName = (layer: string) => t(layer === "text" ? "Note text" : glassLayerNames[layer] ?? layer);
 const hiddenKey = (vault: string, file: string) => `omarkie-canvas-hidden:${vault}:${file}`;
@@ -461,7 +469,7 @@ function InkOverlay({ arrow, toFlow, done }: { arrow: boolean; toFlow(point: { x
   </div>;
 }
 
-function Board({board: initial, parsed, vault, clips, study, focusId, close, showAll, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; showAll(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
+function Board({board: initial, parsed, vault, clips, study, focusId, problem = "", close, showAll, read, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; problem?: string; close(): void; showAll(): void; read?(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
   // A note board in the store home is read and saved there; a copy of it lands there too.
   const where = useMemo(() => initial.home ? { home: true } : {}, [initial.home]);
   const flow = useReactFlow(), backdrop = useRef<HTMLDivElement>(null), shell = useRef<HTMLElement>(null);
@@ -880,12 +888,22 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, sho
   const remove = useCallback((nodeIds: string[], edgeIds: string[]) => {
     if (!nodeIds.length && !edgeIds.length) return;
     selection.current = selection.current.filter(id => !nodeIds.includes(id));
-    const linked = canvasNodes(historyRef.current.canvas).some(node => nodeIds.includes(node.id) && cardLink(node)?.id);
-    commit(current => removeItems(current, nodeIds, edgeIds));
+    const cards = canvasNodes(historyRef.current.canvas).filter(node => nodeIds.includes(node.id));
+    commit(current => takeOff(current, nodeIds, edgeIds));
     // The focused card or Delete button is gone: the board keeps the keyboard, so Undo still works.
     shell.current?.focus({ preventScroll: true });
-    if (linked) setNotice(t("Removed from the board only. The note keeps it."));
+    if (cards.some(node => partKeys(node).length)) setNotice(t("Off the board, and it stays off. The note is unchanged."));
+    else if (cards.some(node => cardLink(node)?.id)) setNotice(t("Removed from the board only. The note keeps it."));
   }, [commit]);
+
+  const off = useMemo(() => takenOff(history.canvas).length, [history.canvas]);
+  const returnParts = () => {
+    const before = historyRef.current;
+    commit(bringBack);
+    if (historyRef.current === before) return;
+    shell.current?.focus({ preventScroll: true });
+    setNotice(t("Back on the board."));
+  };
 
   const onBeforeDelete = useCallback(async ({ nodes: gone, edges: lines }: { nodes: Card[]; edges: Edge[] }) => {
     remove(gone.map(node => node.id), lines.map(edge => edge.id));
@@ -1282,6 +1300,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, sho
     }
   };
 
+  const partPicked = canvasNodes(canvas).some(node => selected.includes(node.id) && partKeys(node).length > 0);
   const dangling = issues.some(issue => issue.kind === "dangling-edge");
   const outlineHtml = useMemo(() => outline ? cardHtml(boardOutline(canvas, meta.name.replace(/\.canvas$/i, ""), { connections: t("Connections"), group: t("Group"), empty: t("(empty card)") })) : "", [outline, canvas, meta.name]);
   const colorMode = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
@@ -1298,14 +1317,15 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, sho
   return <div ref={backdrop} className="board-backdrop canvas-backdrop" role="dialog" aria-modal="true" aria-label={meta.name} onKeyDown={onKeyDown} onKeyDownCapture={onKeyDownCapture}>
     <section ref={shell} className={`board-shell canvas-shell${corcho ? " canvas-corcho" : ""}`} tabIndex={-1} data-focus-card={focusTarget}>
       <header className="board-heading">
-        <div><span className="board-title-row"><strong>{initial.note && meta.file === initial.file ? t("Note board: {{note}}", { note: initial.note.split("/").pop()!.replace(noteFile, "") }) : meta.name.replace(/\.canvas$/i, "")}</strong><HelpButton topic={initial.note ? "note-board" : "canvas"} /></span>
+        <div><span className="board-title-row"><strong>{initial.note && meta.file === initial.file ? initial.note.split("/").pop()!.replace(noteFile, "") : meta.name.replace(/\.canvas$/i, "")}</strong><HelpButton topic={initial.note ? "note-board" : "canvas"} /></span>
           <span className="board-hint">{initial.home ? t("Kept with this note's layers in app data") : meta.file} · {t("JSON Canvas · opens in Obsidian")}</span></div>
+        {read && <BoardModes mode="arrange" press={read} />}
         <div className="board-status" role="status" aria-live="polite">
           {status === "saving" && <Loader2 size={14} className="board-spin" />}
           {status === "saved" && <Save size={14} />}
           <span>{readOnly ? t("Read-only") : status === "saving" ? t("Saving…") : status === "error" ? t("Not saved") : status !== "saved" && canvas !== lastSaved ? t("Unsaved changes") : t("Saved")}</span>
         </div>
-        <button type="button" className="board-all" onClick={() => void leave().then(ok => { if (ok) showAll(); })}>{t("All boards")}</button>
+        <button type="button" className="board-all" onClick={() => void leave().then(ok => { if (ok) showAll(); })}><FolderOpen size={14} aria-hidden="true" />{t("All boards")}</button>
         <button type="button" className="board-close" aria-label={t("Close board")} onClick={dismiss} autoFocus={!!study}><X size={18} /></button>
       </header>
       {readOnly && <p className="board-warning" role="alert">{t("This board has cards Omarkie cannot edit. It is open read-only so nothing is lost.")}</p>}
@@ -1316,6 +1336,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, sho
         <button type="button" onClick={() => void loadDisk()}>{t("Load disk version")}</button>
         <button type="button" onClick={() => void saveCopy()}>{t("Save mine as a copy")}</button>
       </div>}
+      {problem && <p className="board-warning" role="alert" data-board-unfilled>{problem}</p>}
       {error && <p className="board-warning" role="alert">{error}</p>}
       {held && <p className="board-warning" role="alert" data-board-held>{t("Your board changes are not saved yet. Close again to discard them.")}</p>}
       {notice && <p className="canvas-notice" role="status" onAnimationEnd={() => setNotice("")}>{notice}</p>}
@@ -1363,7 +1384,8 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, sho
                 <button type="button" onClick={group} disabled={!selected.length} title={`${t("Group selected cards")} (Ctrl+G)`}><Group size={15} />{t("Group")}</button>
                 <button type="button" onClick={connect} disabled={selected.length < 2} title={`${t("Connect the first selected card to the second")} (Ctrl+L)`}><Link2 size={15} />{t("Connect")}</button>
                 <button type="button" onClick={() => togglePin()} disabled={!selected.length} title={`${t("Pin or unpin the selected cards")} (P)`} aria-label={t("Pin")}><Pin size={15} /></button>
-                <button type="button" onClick={() => remove(selection.current, selectedEdges)} disabled={!selected.length && !selectedEdges.length} title={`${t("Delete")} (Delete)`} aria-label={t("Delete")}><Trash2 size={15} /></button>
+                <button type="button" onClick={() => remove(selection.current, selectedEdges)} disabled={!selected.length && !selectedEdges.length} title={`${t(partPicked ? "Take off" : "Delete")} (Delete)`} aria-label={t(partPicked ? "Take off" : "Delete")} data-board-take-off={partPicked || undefined}>{partPicked ? <><Minus size={15} />{t("Take off")}</> : <Trash2 size={15} />}</button>
+                {off > 0 && <button type="button" data-board-bring-back onClick={returnParts} title={t("Return every part taken off this board to its place")}><CornerUpLeft size={15} />{t("Bring back {{count}}", { count: off })}</button>}
                 <button type="button" onClick={undo} disabled={!history.past.length} title={`${t("Undo")} (Ctrl+Z)`} aria-label={t("Undo")}><Undo2 size={15} /></button>
                 <button type="button" onClick={redo} disabled={!history.future.length} title={`${t("Redo")} (Ctrl+Shift+Z)`} aria-label={t("Redo")}><Redo2 size={15} /></button>
               </>}
@@ -1458,7 +1480,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, sho
   </div>;
 }
 
-function Picker({ vault, close, open, problem, study }: { vault: string; close(): void; open(board: CanvasBoard): void; problem: string; study?: StudySnapshot }) {
+function Picker({ vault, close, open, problem, study, note, openNoteBoard }: { note?: string; openNoteBoard?(): void; vault: string; close(): void; open(board: CanvasBoard): void; problem: string; study?: StudySnapshot }) {
   const [files, setFiles] = useState<{ file: string; name: string }[] | null>(null);
   const [name, setName] = useState(study ? t("Memory palace") : "");
   const [error, setError] = useState(problem);
@@ -1476,7 +1498,9 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
     } catch (failure) { setError(errorText(failure)); }
     finally { pending.current = false; setBusy(false); }
   }
-  const title = study ? t("Memory palace") : t("Canvas");
+  const [naming, setNaming] = useState(!!study);
+  const mine = study || !openNoteBoard ? undefined : note, others = files?.filter(file => !mine || file.file !== boardFileForNote(mine));
+  const title = study ? t("Memory palace") : t("All boards");
   const dismiss = () => { if (!pending.current) close(); };
   return <div className="board-picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) dismiss(); }} onKeyDown={event => { if (event.key === "Escape") dismiss(); }}>
     <section ref={picker} className="board-picker canvas-picker" role="dialog" aria-modal="true" aria-label={title} aria-busy={busy}>
@@ -1484,22 +1508,24 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
       {study && <p className="board-hint">{t("Choose a board or create one for this study sheet.")}</p>}
       {error && <p className="board-warning" role="alert">{error}</p>}
       {!files && !error && <p className="board-hint"><Loader2 size={13} className="board-spin" /> {t("Loading boards…")}</p>}
-      {files && !files.length && <p className="board-hint">{t("No .canvas boards in this folder yet.")}</p>}
-      {!!files?.length && <ul>{files.map(file => <li key={file.file}><button type="button" disabled={busy} onClick={() => void choose({ action: "read", file: file.file })}>{file.name.replace(/\.canvas$/i, "")}<span>{file.file}</span></button></li>)}</ul>}
-      <form onSubmit={event => { event.preventDefault(); void choose({ action: "create", name: name.trim() || t(study ? "Memory palace" : "Untitled board") }); }}>
+      {files && !files.length && !mine && <p className="board-hint">{t("No .canvas boards in this folder yet.")}</p>}
+      {(mine || !!others?.length) && <ul>{mine && <li><button type="button" data-note-board disabled={busy} autoFocus onClick={openNoteBoard}>{mine.split("/").pop()!.replace(noteFile, "")}<span>{t("This note's board")}</span></button></li>}
+        {others?.map(file => <li key={file.file}><button type="button" disabled={busy} onClick={() => void choose({ action: "read", file: file.file })}>{file.name.replace(/\.canvas$/i, "")}<span>{file.file}</span></button></li>)}</ul>}
+      {!naming && <button type="button" className="canvas-new" autoFocus={!mine} disabled={busy} onClick={() => setNaming(true)}><SquareDashed size={14} aria-hidden="true" />{t("New empty board")}</button>}
+      {naming && <form onSubmit={event => { event.preventDefault(); void choose({ action: "create", name: name.trim() || t(study ? "Memory palace" : "Untitled board") }); }}>
         <input value={name} onChange={event => setName(event.target.value)} placeholder={t("Untitled board")} aria-label={t("New board name")} autoFocus={!study} disabled={busy} />
         <div className="dialog-actions"><button type="submit" className="primary-button" disabled={busy}>{t("New board")}</button></div>
-      </form>
+      </form>}
     </section>
   </div>;
 }
 
-export default function CanvasView({ vault, request, close, openNote, askTutor }: CanvasViewProps) {
+export default function CanvasView({ vault, request, close, openNote, askTutor, note, openNoteBoard, read }: CanvasViewProps) {
   // key: the file asked for, or the note whose own board is asked for (found or made by the host).
   const [opened, setOpened] = useState<{ key: string; board: CanvasBoard; parsed: ParsedBoard } | null>(null);
   const [error, setError] = useState("");
-  const requested = request.note ? `\0note:${request.note}` : request.file;
-  const wanted = requested ?? (request.last ? localStorage.getItem(lastBoardKey(vault)) ?? undefined : undefined);
+  const requested = request.filling ? undefined : request.note ? `\0note:${request.note}` : request.file;
+  const wanted = requested ?? (request.last && !request.filling ? localStorage.getItem(lastBoardKey(vault)) ?? undefined : undefined);
   const [file, setFile] = useState(wanted);
   const [opening, setOpening] = useState({ at: request.at, wanted, requested, vault });
   if (opening.at !== request.at || opening.wanted !== wanted || opening.requested !== requested || opening.vault !== vault) {
@@ -1524,6 +1550,8 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
       finished: (_, output) => {
         const { key, value } = output as { key: string; value: CanvasBoard };
         setOpened({ key, board: value, parsed: parseCanvas(value.text) });
+        // With no note open, Board returns to the board used last. One in app data is reached through its note.
+        if (!value.home) localStorage.setItem(lastBoardKey(vault), value.file);
       },
       failed: ({ context }, problem) => {
         const { file, vault } = context.request as { file: string; vault: string };
@@ -1541,7 +1569,7 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
     boardActor.send({ type: "START", request: { file, vault } });
     return () => { boardActor.send({ type: "CANCEL" }); };
   }, [file, opened?.key, vault, boardActor]);
-  const waiting = !!file && opened?.key !== file;
+  const waiting = !!request.filling || !!file && opened?.key !== file;
   useEffect(() => {
     if (!waiting) return;
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); close(); } };
@@ -1553,11 +1581,11 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
     localStorage.setItem(lastBoardKey(vault), value.file); setError(""); setFile(value.file);
   };
   const showAll = () => { setOpened(null); setError(""); setFile(undefined); };
-  if (!file) return <Picker vault={vault} close={close} open={open} problem={error} study={request.study} />;
-  if (opened?.key !== file) return <div className="board-picker-backdrop" role="status" aria-label={t("Opening the board… Esc closes")} data-board-opening
+  if (!file && !request.filling) return <Picker note={note} openNoteBoard={openNoteBoard} vault={vault} close={close} open={open} problem={error || !request.note && request.problem || ""} study={request.study} />;
+  if (waiting || !opened) return <div className="board-picker-backdrop" role="status" aria-label={t("Opening the board… Esc closes")} data-board-opening
     onClick={event => { if (event.target === event.currentTarget) close(); }}><Loader2 size={22} className="board-spin" /></div>;
   return <ReactFlowProvider>
     <Board key={`${opened.board.file}:${opened.board.hash}:${request.study ? request.at : ""}:${request.focusId ?? ""}`} board={opened.board} parsed={opened.parsed} vault={vault} clips={request.clips}
-      study={request.study} focusId={request.focusId} close={close} showAll={showAll} openNote={openNote} askTutor={askTutor} />
+      study={request.study} focusId={request.focusId} problem={opened.key === requested ? request.problem : undefined} read={request.note && request.note === note && opened.key === requested ? read : undefined} close={close} showAll={showAll} openNote={openNote} askTutor={askTutor} />
   </ReactFlowProvider>;
 }

@@ -9,8 +9,6 @@
   "Hide board cards on the page": "Hide board cards on the page",
   "Hide cards from the {{layer}} layer": "Hide cards from the {{layer}} layer",
   "Kept with this note's layers in app data": "Kept with this note's layers in app data",
-  "Lay these pages out on this note's board and open it": "Lay these pages out on this note's board and open it",
-  "Note board: {{note}}": "Note board: {{note}}",
   "Note text": "Note text",
   "Put the selected words on this note's board as a card that links back here": "Put the selected words on this note's board as a card that links back here",
   "Put this mark on this note's board as a card that links back here": "Put this mark on this note's board as a card that links back here",
@@ -20,8 +18,6 @@
   "Show board cards beside the text they came from": "Show board cards beside the text they came from",
   "Show cards by layer": "Show cards by layer",
   "Show cards from the {{layer}} layer": "Show cards from the {{layer}} layer",
-  "Spread board": "Spread board",
-  "Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)": "Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)",
   "Note board": "Note board",
   "Alt-click: show only this layer.": "Alt-click: show only this layer."
 }

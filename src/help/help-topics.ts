@@ -30,7 +30,7 @@ const oldName = (name: string) => t(name) === name ? name : `${t(name)} · ${nam
 export const helpSections = ["start", "learning", "glass", "boards", "cards", "fold", "tutor"] as const;
 export const sectionTitle = (id: string) => ({
   start: t("Writing & navigation"), learning: t("Layers and study"), glass: t("Glass"), boards: t("Boards"), cards: t("Cards & review"),
-  fold: `${t("Fold")} & ${t("Explode the note")}`, tutor: t("Tutor"),
+  fold: t("Fold"), tutor: t("Tutor"),
 } as Record<string, string>)[id] ?? id;
 
 export const whoLabel = (who: Who) => ({ you: t("You do"), ai: t("AI does"), both: t("Both"), app: t("App does") })[who];
@@ -44,6 +44,7 @@ export function helpTopics(): readonly HelpTopic[] {
   const cards: HelpGoto = { label: t("Generate questions"), path: ["[data-view='study']", "[data-open-cards]", "[data-generate-questions]"] };
   const sheets: HelpGoto = { label: t("Study sheets"), path: ["[data-view='layers']", "[data-empty-sheets], .study-sheet"] };
   const glass: HelpGoto = { label: t("Draw", { context: "view" }), path: ["[data-view='draw']"] };
+  const boardWord: HelpGoto = { label: t("Board", { context: "view" }), path: ["[data-view='board']"] };
   const cockpit: HelpGoto = { label: t("Study cockpit"), path: ["[data-testid='cockpit-button']"] };
   return [
     { id: "live-render", section: "start", feature: t("即时渲染"), open: `${t("底部栏")} · ${shortcutLabel("Mod-/")}`, who: "you", detail: t("Edit Markdown directly with live formatting, or toggle raw source mode anytime.") },
@@ -89,8 +90,10 @@ export function helpTopics(): readonly HelpTopic[] {
     { id: "swap", section: "glass", feature: t("Element swap"), open: `${t("Draw", { context: "view" })} → ${t("X-ray")}`, who: "ai", detail: t("Find, generate or redraw a picture or passage; you review every candidate before it replaces anything."),
       needs: agent, goto: tutorSetup },
     { id: "sketch", section: "boards", feature: t("Sketch"), open: `${t("Draw", { context: "view" })} → ${t("Picture")} → ${t("Sketch")}`, was: `${oldName("Boards")} · ${oldName("Board add-on")}`, who: "you", detail: t("Draw a diagram on the Media layer; it saves as an SVG picture that stays editable.") },
-    { id: "note-board", section: "boards", feature: t("Note board"), was: `${oldName("Board")} · ${oldName("Board layer")}`, open: `${t("选区操作")} → ${t("Send to")} → ${t("Note board")}`, who: "you", detail: t("A board of cards beside the note; each card links back to its words."),
-      needs: t("Needs cards sent to the board."), goto: sheets },
+    { id: "explode", section: "boards", feature: t("Board", { context: "view" }), was: oldName("Explode"), open: `${t("Top bar")} → ${t("Board", { context: "view" })} (X)`, who: "you", detail: t("Pull every section and glass artefact apart on a spatial map. Step with Arrows or Tab, press D to dock, hold Space to peek, Esc to exit."),
+      goto: boardWord },
+    { id: "note-board", section: "boards", feature: t("Note board"), was: `${oldName("Board")} · ${oldName("Board layer")}`, open: `${t("Top bar")} → ${t("Board", { context: "view" })} → ${t("Arrange", { context: "board" })} / ${t("选区操作")} → ${t("Send to")} → ${t("Note board")}`, who: "you", detail: t("The note's own board opens filled with its parts, highlights and ink. A part you take off stays off until Bring back; the note never changes."),
+      goto: boardWord },
 
     { id: "cards", section: "cards", feature: t("学习卡片"), open: `${t("Top bar")} → ${t("Study", { context: "view" })} → ${t("Cards")}`, who: "you", detail: t("Add a New card manually, edit or delete saved cards, or draft cards from highlights, notes, and inline Q:/A: or :: pairs."),
       needs: t("Needs questions or cards on this note."), goto: cards },
@@ -111,9 +114,7 @@ export function helpTopics(): readonly HelpTopic[] {
       needs: t("Needs headings or text in the note."), goto: { label: t("Fold"), path: ["[data-view='study']", ".fold-toggle"] } },
     { id: "fold-modes", section: "fold", feature: t("Fold study modes"), open: `${t("Fold")} bottom bar`, who: "both", detail: t("Use Marks (M), Hits (/), Estudio, Audio listen, Recall, or export the folded summary as Markdown or Marp slides."),
       needs: t("Needs a Fold stop chosen; Estudio also needs an agent."), goto: { label: t("Fold"), path: ["[data-view='study']", ".fold-toggle"] } },
-    { id: "explode", section: "fold", feature: t("Explode the note"), open: `${t("Top bar")} → ${t("Explode", { context: "view" })} (X)`, who: "you", detail: t("Pull every section and glass artefact apart on a spatial map. Step with Arrows or Tab, press D to dock, hold Space to peek, Esc to exit."),
-      goto: { label: t("Explode the note"), path: ["[data-view='explode']"] } },
-    { id: "canvas", section: "boards", feature: t("Canvas"), open: `${t("显示")} → ${t("Canvas…")} / ${t("Top bar")} → ${t("Canvas", { context: "view" })}`, was: oldName("Canvas board"), who: "you", detail: t("A free board of notes, cards and links saved as a JSON Canvas file in the folder.") },
+    { id: "canvas", section: "boards", feature: t("Canvas"), open: `${t("显示")} → ${t("Canvas…")} / ${t("Top bar")} → ${t("Board", { context: "view" })} → ${t("All boards")}`, was: oldName("Canvas board"), who: "you", detail: t("A free board of notes, cards and links saved as a JSON Canvas file in the folder.") },
 
     { id: "tutor", section: "tutor", feature: t("Tutor"), open: `${t("Top bar")} → ${t("Tutor", { context: "view" })} / A`, who: "ai", detail: t("Ask a local agent about a paragraph, get vault citations, turn answers into cards, or review proposed paragraph edits before accepting."),
       needs: agent, goto: tutorSetup },

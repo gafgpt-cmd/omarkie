@@ -1,5 +1,5 @@
 {
-  "A board of cards beside the note; each card links back to its words.": "Un tauler de targetes al costat de la nota; cada targeta enllaça amb les seves paraules.",
+  "The note's own board opens filled with its parts, highlights and ink. A part you take off stays off until Bring back; the note never changes.": "El tauler de la nota s'obre ple amb les seves parts, subratllats i tinta. Una part que treus no torna fins que la recuperes; la nota no canvia mai.",
   "A free board of notes, cards and links saved as a JSON Canvas file in the folder.": "Un tauler lliure de notes, targetes i enllaços, desat com a fitxer JSON Canvas a la carpeta.",
   "AI does": "Ho fa la IA",
   "An AI card needs a connected agent; the others work alone.": "Una targeta d'IA necessita un agent connectat; les altres funcionen soles.",
@@ -34,7 +34,6 @@
   "Needs a saved note in a folder.": "Necessita una nota desada en una carpeta.",
   "Needs a text selection.": "Necessita una selecció de text.",
   "Needs a voice memo or lecture on the note.": "Necessita una nota de veu o una classe a la nota.",
-  "Needs cards sent to the board.": "Necessita targetes enviades al tauler.",
   "Needs Glass on.": "Necessita Glass activat.",
   "Needs headings or text in the note.": "Necessita títols o text a la nota.",
   "Needs marked phrases (highlights).": "Necessita frases marcades (ressaltats).",

@@ -658,6 +658,7 @@ export default function App() {
     closeFold(); viewActor.send({ type: "CLOSE_CLEAN" }); setFoldReturn(null); setFocus(false);
     const { id } = record;
     requestAnimationFrame(() => { if (!stale()) jumpTo(id, line, range); });
+    return line;
   }
   const activeEditorReady = active ? readyEditors[active.id] : undefined;
   // A new note is there to be written in: its editor takes the caret as soon as it is ready.
@@ -687,6 +688,12 @@ export default function App() {
     if (sidebarRequired) setSidebar(true);
   }
   if (tutor && tutor !== tutorKey) setTutor(null);
+  // A press waits for its own note only, so the next note does not open pulled apart unasked.
+  const [openingNote, setOpeningNote] = useState(active?.id);
+  if (openingNote !== active?.id) {
+    setOpeningNote(active?.id);
+    if (opening === "explode") setOpening(null);
+  }
   if (opening === "tutor" && tutorKey) {
     setOpening(null);
     setTutor(tutorKey);
@@ -771,7 +778,7 @@ export default function App() {
   }
   const drawVisible = glassOn && readingVisible && !foldVisible && !pageOnly;
   const studyVisible = readingVisible && !pageOnly && (foldVisible || studyBar && !glassOn);
-  const toolOpen = readingVisible && (glassOn || studyBar || foldVisible || exploded || flattening || tutorOpen || opening !== null || !!flashcardPanel);
+  const toolOpen = readingVisible && (glassOn || studyBar || foldVisible || exploded || flattening || tutorOpen || opening !== null || !!canvasRequest?.filling || !!flashcardPanel);
   const [toolWasOpen, setToolWasOpen] = useState(toolOpen);
   if (toolWasOpen !== toolOpen) {
     setToolWasOpen(toolOpen);
@@ -887,9 +894,17 @@ export default function App() {
     if (glassActor.getSnapshot().context.value) toggleGlass();
   }
   function pressExplode() {
-    if (readingVisible && !pageOnly) { window.dispatchEvent(new CustomEvent("omarkie:explode")); return; }
-    borrowReading();
+    const shown = readingVisible && !pageOnly;
+    if (shown && exploded) { window.dispatchEvent(new CustomEvent("omarkie:explode")); return; }
+    if (!shown) borrowReading();
+    // Kept until the note can be read: just after a start or a note switch nothing listens for the event yet.
     setOpening("explode");
+  }
+  // One word for a note's board: it opens pulled apart to read; with no note open, the board used last opens.
+  function pressBoard() {
+    if (canvasRequest) void showCanvas(null);
+    else if (active && readingSupported) pressExplode();
+    else openCanvas(undefined, true);
   }
   function pressFlatten() {
     if (readingVisible) { window.dispatchEvent(new CustomEvent("omarkie:flatten")); return; }
@@ -943,8 +958,8 @@ export default function App() {
     layers: readingSupported ? { on: layersVisible, press: () => commands.current({ action: "reading-layers" }), reason: needsNote } : undefined,
     study: readingSupported ? { on: studyVisible, press: pressStudy, reason: needsNote } : undefined,
     draw: glassSupported && readingSupported ? { on: drawVisible, press: pressDraw, reason: needsNote } : undefined,
-    explode: readingSupported ? { on: exploded && readingVisible, press: pressExplode, reason: needsNote } : undefined,
-    canvas: host.canvas ? { on: !!canvasRequest, press: () => { if (canvasRequest) void showCanvas(null); else openCanvas(undefined, true); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined,
+    board: readingSupported || host.canvas ? { on: exploded && readingVisible || !!canvasRequest, press: pressBoard,
+      reason: active && readingSupported || session.folder && host.canvas ? undefined : host.canvas ? t("Open a folder first.") : needsNote } : undefined,
     reader: { on: pageOnly, press: () => commands.current({ action: "page-only" }), reason: needsNote },
     tutor: payloadSupported && readingSupported ? { on: tutorOpen && !pageOnly, press: pressTutor, reason: needsNote ?? (noteOnDisk ? undefined : t("Save the note in the open folder first.")) } : undefined,
     outline: { on: outlineOn && !!active && !pageOnly, press: pressOutline, reason: needsNote },
@@ -1031,10 +1046,29 @@ export default function App() {
   }, [cockpitOpen, editor]);
   // The side tile's board is this note's board, or the last one used.
   function openSideBoard() { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(undefined, true); }
-  function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; note?: string; focusId?: string }) {
+  function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; note?: string; focusId?: string; line?: number }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
     const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
-    void showCanvas({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
+    // A note's own board waits until the page has filled it, which needs the formatted page.
+    const fill = options?.note && !clips && readingSupported ? { filling: true as const, line: options.line } : {};
+    void showCanvas({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), ...fill, at: Date.now() });
+  }
+  function boardFilled(at: number, note: string, focusId?: string, problem?: string, silent?: boolean) {
+    // A board whose file never answered cannot open: All boards says so.
+    const filled = { note: silent ? undefined : note, focusId, problem };
+    setCanvasRequest(now => now?.at === at && now.filling ? { ...now, filling: undefined, ...filled } : now);
+  }
+  // A page that cannot fill the board in time never keeps the board away: it opens as saved.
+  const fillingAt = canvasRequest?.filling ? canvasRequest.at : undefined;
+  useEffect(() => {
+    if (fillingAt === undefined) return;
+    const timer = window.setTimeout(() => setCanvasRequest(now => now?.at === fillingAt && now.filling ? { ...now, filling: undefined, problem: t("This board opened as it was saved. The note could not be read in time to fill it.") } : now), 15_000);
+    return () => window.clearTimeout(timer);
+  }, [fillingAt]);
+  // A weak spot opens on its note's board, at the part it came from.
+  async function openWeakSpot(target: CockpitTarget) {
+    const line = await openCockpitSource(target);
+    if (line !== undefined) openCanvas(undefined, false, { note: target.note, line });
   }
   async function openCanvasNote(file: string, line: number, focus?: string) {
     if (!await showCanvas(null)) return;
@@ -1089,6 +1123,14 @@ export default function App() {
   };
   const renderedFor = (record: DocumentRecord) => learningEnabled ? learningViews[record.id] ?? storedPreview(record.path) ?? rendered : rendered;
   const renderedView = active ? renderedFor(active) : rendered;
+  // A board is filled from its own note's formatted page, which holds the ink. The note open before it keeps its view.
+  const fillsHere = canvasRequest?.filling && canvasRequest.note === readNote ? canvasRequest.at : undefined;
+  // Fold and Clean stand in the page's place, so both close: behind either the page never shows and the fill would never start.
+  const showFilledPage = useEffectEvent(() => {
+    closeFold(); viewActor.send({ type: "CLOSE_CLEAN" });
+    if (!readingVisible || !renderedView || pageOnly) borrowReading();
+  });
+  useEffect(() => { if (fillsHere !== undefined) showFilledPage(); }, [fillsHere]);
   const suppressRemoteImages = readingVisible || cleanVisible;
   const remoteImages = preferences.remoteImages && !suppressRemoteImages;
   useInsertionEffect(() => {
@@ -1946,7 +1988,9 @@ export default function App() {
                 else void followReference(active, url).catch(error => session.setMessage(error.message));
               }}
               boardRequest={boardRequest} remoteMedia={preferences.remoteImages === true}
-              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
+              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !!clips && !options?.file && !options?.note, options) : undefined}
+              fill={canvasRequest?.filling && canvasRequest.note ? { ...canvasRequest, note: canvasRequest.note } : undefined}
+              onFilled={host.canvas && session.folder && readNote ? (at, focusId, problem, silent) => boardFilled(at, readNote, focusId, problem, silent) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}
               ready={!!activeEditorReady} rendered={activeEditorReady === "rich"} sheetsRoot={sheetsRoot} onListening={studyListens}
@@ -1980,7 +2024,7 @@ export default function App() {
       </main>
       {historyOpen ? <Suspense fallback={null}><HistoryPanel close={toggleHistory} /></Suspense>
         : cockpitOpen && cockpitVault ? <Suspense fallback={null}><StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
-        close={closeCockpit} openSource={openCockpitSource} go={cockpitGo} /></Suspense>
+        close={closeCockpit} openSource={async target => { await openCockpitSource(target); }} openBoard={host.canvas ? openWeakSpot : undefined} go={cockpitGo} /></Suspense>
         : sideTile && !activePayload && !tutorOpen ? <SideTile kind={sideTile} documents={session.documents} activeId={session.activeId}
         boardOpen={!!canvasRequest} openBoard={openSideBoard} close={async () => { if (sideTile === "board" && !await showCanvas(null)) return; setSideTile(null); editor()?.focus(); }} /> : payloadView}
       <footer className="statusbar">
@@ -2066,6 +2110,8 @@ export default function App() {
             if (document.activeElement !== trigger || trigger === document.body) editor()?.focus();
           });
         }} openNote={(file, line, focus) => void openCanvasNote(file, line, focus)}
+        note={readNote ?? undefined} openNoteBoard={readNote ? () => openCanvas(undefined, false, { note: readNote }) : undefined}
+        read={readingSupported && active ? () => menuCommand("explode") : undefined}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
       <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} removeTheme={removeTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog} agentSlot={readingSupported ? agentSlot.set : undefined}
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}

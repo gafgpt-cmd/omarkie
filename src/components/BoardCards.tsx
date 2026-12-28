@@ -145,7 +145,7 @@ export default function BoardCards({ root, editor, note, vault, spread }: Props)
       <span className="board-card-text">{t("No cards yet. Select text, then Send to, Note board.")}</span>
       {free ? <small data-board-free={free}>{t("Cards on the board: {{number}}", { number: free })}</small> : null}
       {spread && <button type="button" data-board-open onClick={spread}
-        title={t("Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)")}>{t("Open board")}</button>}
+        title={t("Open board: this note's own board, filled with its parts and marks (Ctrl+wheel out)")}>{t("Open board")}</button>}
     </div>}
     {placed.items.map(({ card, top }) => {
       const mine = drag?.id === card.node.id && drag.moving;

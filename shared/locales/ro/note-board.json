@@ -9,8 +9,6 @@
   "Hide board cards on the page": "Ascunde cardurile tablei pe pagină",
   "Hide cards from the {{layer}} layer": "Ascunde cardurile din stratul {{layer}}",
   "Kept with this note's layers in app data": "Păstrat cu straturile acestei note în datele aplicației",
-  "Lay these pages out on this note's board and open it": "Așază aceste pagini pe tabla acestei note și deschide-o",
-  "Note board: {{note}}": "Tabla notei: {{note}}",
   "Note text": "Textul notei",
   "Put the selected words on this note's board as a card that links back here": "Pune cuvintele selectate pe tabla acestei note ca un card care trimite înapoi aici",
   "Put this mark on this note's board as a card that links back here": "Pune acest semn pe tabla acestei note ca un card care trimite înapoi aici",
@@ -20,8 +18,6 @@
   "Show board cards beside the text they came from": "Arată cardurile tablei lângă textul de unde provin",
   "Show cards by layer": "Arată cardurile pe straturi",
   "Show cards from the {{layer}} layer": "Arată cardurile din stratul {{layer}}",
-  "Spread board": "Desfă tabla",
-  "Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)": "Desfă: deschide toată tabla acestei note, cu nota în mijloc (Ctrl+rotiță în afară)",
   "Note board": "Tabla notei",
   "Alt-click: show only this layer.": "Alt+clic: arată doar acest strat."
 }

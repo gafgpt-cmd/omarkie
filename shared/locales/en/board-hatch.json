@@ -1,3 +1,17 @@
 {
-  "Open free board": "Open free board"
+  "Arrange_board": "Arrange",
+  "Read_board": "Read",
+  "Board view": "Board view",
+  "Back on the board.": "Back on the board.",
+  "Bring back {{count}}_one": "Bring back {{count}}",
+  "Bring back {{count}}_other": "Bring back {{count}}",
+  "New empty board": "New empty board",
+  "Off the board, and it stays off. The note is unchanged.": "Off the board, and it stays off. The note is unchanged.",
+  "Open the filled board": "Open the filled board",
+  "Open the filled board (Ctrl+wheel out)": "Open the filled board (Ctrl+wheel out)",
+  "Open this on the note's board": "Open this on the note's board",
+  "Return every part taken off this board to its place": "Return every part taken off this board to its place",
+  "Take off": "Take off",
+  "This board opened as it was saved. The note could not be read in time to fill it.": "This board opened as it was saved. The note could not be read in time to fill it.",
+  "This note's board": "This note's board"
 }

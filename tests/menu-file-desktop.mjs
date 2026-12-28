@@ -576,7 +576,7 @@ await runMenuAudit(async () => {
     await expect(page.locator('.study-rail')).toBeHidden();
     pass(`reading-layers: ${route}`, 'Learning opens and the toolbar toggle closes it');
   }
-  for (const [action, view] of [['study-bar', 'study'], ['explode', 'explode'], ['tutor', 'tutor'], ['right-outline', 'outline']]) for (const route of ['menu', 'native']) {
+  for (const [action, view] of [['study-bar', 'study'], ['explode', 'board'], ['tutor', 'tutor'], ['right-outline', 'outline']]) for (const route of ['menu', 'native']) {
     const word = page.locator(`[data-view="${view}"]`), before = await word.getAttribute('aria-pressed'), after = before === 'true' ? 'false' : 'true';
     await rich().focus(); await command(action, route);
     await expect(word).toHaveAttribute('aria-pressed', after);
@@ -604,7 +604,7 @@ await runMenuAudit(async () => {
   }
   for (const route of ['menu', 'native']) {
     await command('canvas-boards', route);
-    const picker = page.getByRole('dialog', { name: t('Canvas'), exact: true });
+    const picker = page.getByRole('dialog', { name: t('All boards'), exact: true });
     await expect(picker).toBeVisible();
     await page.keyboard.press('Escape'); await expect(picker).toBeHidden();
     pass(`canvas-boards: ${route}`, 'Board picker for the open folder opens; Escape closes it');

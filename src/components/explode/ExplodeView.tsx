@@ -1,9 +1,9 @@
 import { RenderedHtml } from "../RenderedHtml";
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { Background, BackgroundVariant, ConnectionMode, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ArrowLeftRight, Columns2, Group, LayoutDashboard, Link2, Map as MapIcon, Sparkles, Ungroup, X } from "lucide-react";
+import { ArrowLeftRight, Columns2, FolderOpen, Group, Link2, Map as MapIcon, Sparkles, Ungroup, X } from "lucide-react";
 import { renderDiagrams } from "../../editor/diagrams";
 import { renderMarkdown } from "../../editor/markdown";
 import { renderMath } from "../../editor/math";
@@ -16,6 +16,7 @@ import { stickerFromMagnet, stickerName } from "../../glass/sticker-model";
 import { t } from "../../i18n";
 import { foldDragType } from "../fold/drag";
 import { CardAnswer } from "../CardAnswer";
+import { BoardModes } from "../../board/BoardModes";
 import { HelpButton } from "../HelpButton";
 import StickerArt from "../StickerArt";
 import { inkCards, placeName } from "./explode-ink";
@@ -288,9 +289,11 @@ function edgesOf(layout: ExplodeLayout, links: readonly InkLinkInput[], viewport
   return [...leaders, ...inkEdges];
 }
 
-function Exploded({ parts, artefacts: marks, links = [], documentId, page, note, magnets, start, onPullExcerpt, onOpenBoard, onAskPiece, onFollow, onClose }: {
+function Exploded({ parts, artefacts: marks, links = [], documentId, page, note, magnets, start, unseen = false, arrange, loaded = true, onPullExcerpt, onArrange, onAsk, onAllBoards, onAskPiece, onFollow, onClose }: {
   parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; page?: HTMLElement | null; note?: string; magnets?: readonly GlassMagnet[]; start?: number;
-  onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onFollow?(url: string): number | undefined; onClose(line?: number): void;
+  // unseen: laid out only to fill the board. arrange: when the board was asked for; a later ask is answered anew. onAsk asks for it, onArrange takes the pages. loaded: every mark has been read.
+  unseen?: boolean; arrange?: number; loaded?: boolean;
+  onPullExcerpt?(quote: string, line?: number): void; onArrange?(layout: ExplodeLayout, focusId?: string): void; onAsk?(): void; onAllBoards?(): void; onAskPiece?(text: string, line: number): void; onFollow?(url: string): number | undefined; onClose(line?: number): void;
 }) {
   const flow = useReactFlow<ExplodeNode>();
   const shell = useRef<HTMLDivElement>(null);
@@ -325,7 +328,7 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
   const didPeek = useRef(false);
   // The viewport the mouse left the camera at; undefined: it rests on its focus. A mouse gesture under way owns the camera.
   const [held, setHeld] = useState<Viewport>();
-  const gesture = useRef(false), wheelEnd = useRef<number | undefined>(undefined);
+  const gesture = useRef(false), fromFloor = useRef(false), wheelEnd = useRef<number | undefined>(undefined);
   // Counts the keys and clicks that call the camera back: it lands again even when the frame is the same.
   const [calls, setCalls] = useState(0);
   const release = useCallback(() => {
@@ -344,6 +347,14 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
     });
   }, [release]);
   const measured = layout.parts.every(part => sizes.has(part.id)) && layout.artefacts.every(artefact => sizes.has(artefact.id));
+  // The board takes every mark, those of a layer hidden here too, once all are read and measured.
+  const sent = useRef<number>(undefined), wanted = arrange !== undefined && loaded && measured && !!view;
+  const sendPages = useEffectEvent(() => onArrange?.(hiddenLayers.size ? placeMoved(layoutExplode(parts, artefacts, side, sizes, overrides), moved) : layout, focus.id));
+  useEffect(() => {
+    if (!wanted || sent.current === arrange) return;
+    sent.current = arrange;
+    sendPages();
+  }, [wanted, arrange]);
   const cameraFocus: Focus = useMemo(() => peeking ? { level: "element", id: peeking.to } : focus, [peeking, focus]);
   const rest = useMemo(() => view ? frameFocus(layout, cameraFocus, view).viewport : undefined, [layout, cameraFocus, view]);
   // Zooming out ends at the whole note.
@@ -499,7 +510,11 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
       if (!view || peeking || !(event.deltaX || event.deltaY)) return;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? view.h : 1, dx = event.deltaX * unit, dy = event.deltaY * unit, now = flow.getViewport();
       const pane = element.querySelector(".react-flow")!.getBoundingClientRect(), sideways = event.shiftKey && !dx;
-      const next = event.ctrlKey || event.metaKey
+      const zooms = event.ctrlKey || event.metaKey;
+      if (!gesture.current) fromFloor.current = zooms && now.zoom <= floor * 1.001;
+      // Zooming out of the whole note goes on to its board. A gesture that only just reached the whole note stops there.
+      if (zooms && dy > 0 && fromFloor.current && onAsk) { fromFloor.current = false; onAsk(); }
+      const next = zooms
         ? zoomAt(now, { x: event.clientX - pane.x, y: event.clientY - pane.y }, Math.exp(-Math.max(-30, Math.min(30, dy)) * 0.01), floor)
         : { ...now, x: now.x - (sideways ? dy : dx), y: now.y - (sideways ? 0 : dy) };
       gesture.current = true;
@@ -509,7 +524,7 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
     };
     element.addEventListener("wheel", wheel, { passive: false, capture: true });
     return () => element.removeEventListener("wheel", wheel, { capture: true });
-  }, [flow, floor, layout, peeking, view]);
+  }, [flow, floor, layout, onAsk, peeking, view]);
 
   const keys = (event: ReactKeyboardEvent) => {
     if (event.ctrlKey || event.metaKey) return;
@@ -580,7 +595,7 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
     }
   };
 
-  return <PictureContext.Provider value={pictures}><FlyContext.Provider value={flyTo}><PolishContext.Provider value={polishApi}><div ref={shell} className="explode-view" role="region" aria-label={t("Exploded note")} tabIndex={-1}
+  return <PictureContext.Provider value={pictures}><FlyContext.Provider value={flyTo}><PolishContext.Provider value={polishApi}><div ref={shell} className="explode-view" data-unseen={unseen || undefined} inert={unseen || arrange !== undefined} role="region" aria-label={t("Exploded note")} tabIndex={-1}
     onPointerDownCapture={press}
     onMouseDownCapture={event => {
       if (event.detail > 1) return;
@@ -608,11 +623,13 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
     data-history-index={history.index} data-history-length={history.stack.length}
     data-zoom={camera ? camera.zoom.toFixed(4) : undefined} data-camera={camera ? `${camera.x.toFixed(2)} ${camera.y.toFixed(2)} ${camera.zoom.toFixed(4)}` : undefined} data-side-mode={side} data-ready={measured && !!view || undefined}>
     <header className="explode-bar">
+      {note && <strong className="explode-note">{note.split("/").pop()!.replace(/\.(md|markdown|mdown)$/i, "")}</strong>}
+      {onAsk && <BoardModes mode="read" press={onAsk} />}
       <button type="button" onClick={() => move(old => ({ ...old, level: "note" }))} aria-pressed={focus.level === "note"} title={t("Whole note")}><MapIcon size={14} />{t("Whole note")}</button>
       <button ref={dial} type="button" data-explode-side onClick={turnDial} aria-keyshortcuts="D"
         title={t(sideLabel[side])}><Columns2 size={14} />{t(sideLabel[side])}</button>
-      {onOpenBoard && <button type="button" data-explode-board onClick={() => onOpenBoard(layout, focus.id)} title={t("Lay these pages out on this note's board and open it")}><LayoutDashboard size={14} aria-hidden="true" />{t("Open free board")}</button>}
       <p className="explode-hint">{t("Drag the background or a card, wheel scrolls, Ctrl+wheel zooms, arrows or Tab step, D docks, Esc returns to the page")}</p>
+      {onAllBoards && <button type="button" data-all-boards onClick={onAllBoards}><FolderOpen size={14} aria-hidden="true" />{t("All boards")}</button>}
       <button type="button" onClick={close} aria-label={t("Back to the page")} title={t("Back to the page")}><X size={15} /></button>
       <HelpButton topic="explode" /><HelpButton topic="floating" />
     </header>
@@ -660,6 +677,6 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
 }
 
 // The note pulled apart beside its Glass artefacts; Esc folds it back onto the page at the part in view.
-export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; page?: HTMLElement | null; note?: string; magnets?: readonly GlassMagnet[]; start?: number; onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onFollow?(url: string): number | undefined; onClose(line?: number): void }) {
+export default function ExplodeView(props: Parameters<typeof Exploded>[0]) {
   return <ReactFlowProvider><Exploded {...props} /></ReactFlowProvider>;
 }

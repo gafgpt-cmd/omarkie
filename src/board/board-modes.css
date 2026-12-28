@@ -1,0 +1,6 @@
+.board-modes { display: inline-flex; flex: none; padding: 1px; border: 1px solid var(--border); border-radius: 8px; }
+/* The Read bar draws its own buttons; the pair looks the same on both views. */
+.board-modes > button[data-board-mode] { min-height: 26px; margin: 0; padding: 2px 12px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.board-modes > button[data-board-mode]:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.board-modes > button[data-board-mode][aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); font-weight: 600; }
+.board-modes > button[data-board-mode]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

@@ -1,3 +1,18 @@
 {
-  "Open free board": "Obrir tauler lliure"
+  "Arrange_board": "Organitza",
+  "Read_board": "Llegeix",
+  "Board view": "Vista del tauler",
+  "Back on the board.": "Torna a ser al tauler.",
+  "Bring back {{count}}_one": "Recupera {{count}}",
+  "Bring back {{count}}_many": "Recupera {{count}}",
+  "Bring back {{count}}_other": "Recupera {{count}}",
+  "New empty board": "Tauler buit nou",
+  "Off the board, and it stays off. The note is unchanged.": "Fora del tauler, i no hi tornarà sol. La nota no canvia.",
+  "Open the filled board": "Obre el tauler ple",
+  "Open the filled board (Ctrl+wheel out)": "Obre el tauler ple (Ctrl+roda enfora)",
+  "Open this on the note's board": "Obre això al tauler de la nota",
+  "Return every part taken off this board to its place": "Torna al seu lloc cada part treta d'aquest tauler",
+  "Take off": "Treu",
+  "This board opened as it was saved. The note could not be read in time to fill it.": "Aquest tauler s'ha obert tal com es va desar. La nota no s'ha pogut llegir a temps per omplir-lo.",
+  "This note's board": "Tauler d'aquesta nota"
 }

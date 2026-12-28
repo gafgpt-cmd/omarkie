@@ -1,3 +1,16 @@
 {
-  "Open free board": "打开自由画板"
+  "Arrange_board": "排列",
+  "Read_board": "阅读",
+  "Board view": "画板视图",
+  "Back on the board.": "已放回画板。",
+  "Bring back {{count}}_other": "放回 {{count}} 张",
+  "New empty board": "新建空白画板",
+  "Off the board, and it stays off. The note is unchanged.": "已从画板移除，不会自动返回。笔记未改动。",
+  "Open the filled board": "打开已填好的画板",
+  "Open the filled board (Ctrl+wheel out)": "打开已填好的画板（Ctrl+滚轮向外）",
+  "Open this on the note's board": "在笔记的画板上打开",
+  "Return every part taken off this board to its place": "将从此画板移除的每个部分放回原位",
+  "Take off": "移除",
+  "This board opened as it was saved. The note could not be read in time to fill it.": "画板按上次保存的样子打开。未能及时读取笔记来填充它。",
+  "This note's board": "此笔记的画板"
 }
