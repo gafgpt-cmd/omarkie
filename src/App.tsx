@@ -352,8 +352,6 @@ export default function App() {
   if (!cockpitOpen && cockpitVault) setCockpitVault(null);
   // Bases (`.base`) in the file list open as read-only views; everything else opens as a document.
   const [baseOpen, setBaseOpen] = useState<string | null>(null);
-  // On a phone the file list lies over the page: what was picked shows, not the list. The desktop's narrow window keeps it.
-  function showPicked() { if (!host.native && drawerTile()) { setDrawer(false); setSidebar(false); } }
   function openListed(token: string) {
     showPicked();
     const file = session.files.find(item => item.token === token), relative = file?.relative.replaceAll("\\", "/");
@@ -1167,6 +1165,8 @@ export default function App() {
   if (payload && !activePayload) setPayload(null);
   // At 760 px or less the sidebar is an overlay drawer: it and a right panel never share the window.
   function drawerTile() { return window.matchMedia("(max-width: 760px)").matches; }
+  // On a phone the file list lies over the page: what was picked shows, not the list. The desktop's narrow window keeps it.
+  function showPicked() { if (!host.native && drawerTile()) { setDrawer(false); setSidebar(false); } }
   function openPayload(mode: "summary" | "question", selection?: string) {
     if (!active || !payloadAvailable) return;
     if (learningEnabled && halfTile) setDrawer(false);

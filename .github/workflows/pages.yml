@@ -96,7 +96,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci && npx playwright install --with-deps chromium
+      # The test reads the generated language catalogues; this job builds nothing else.
+      - run: npm ci && node scripts/locales.mjs && npx playwright install --with-deps chromium
       - name: Wait until the address serves this commit
         run: |
           for attempt in $(seq 1 40); do
