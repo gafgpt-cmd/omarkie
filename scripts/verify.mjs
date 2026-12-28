@@ -17,7 +17,7 @@
 // step is quarantined (scripts/flake-quarantine.mjs), never skipped, retried on a functional failure or given more time.
 // `--durations DIR` reads shard JSONs from downloaded CI runs under DIR and sets every measured suite manifest's
 // seconds to the slowest run of the command there, so perf budgets follow what CI measures now.
-// Without `--shard`, a local run fans out: build steps first, then `--parallel N` shards at once (default from free
+// Without `--shard`, a local run fans out: build steps first, Electron once when a remaining step uses it, then `--parallel N` shards at once (default from free
 // cores and memory, `OMARKIE_VERIFY_PARALLEL`, 1 under CI). Each shard gets its own TMPDIR (so its own Electron
 // user data and singleton lock), its own Xvfb display when OMARKIE_TEST_DISPLAY is set, and its own log file.
 // Without `--shard` or CI, runs take the machine-wide Electron lock themselves, step by step (scripts/verify-lock.mjs): each
@@ -139,12 +139,16 @@ const measuresTime = command => {
   return closure.has(frameBudgets) || [...closure.values()].some(source => timingBudget.test(source));
 };
 
+const FETCH_ELECTRON = `node -e "require('electron')"`;
+const usesElectron = /\b_electron\b|\b(?:from|import\s*\(|require\s*\()\s*['"]electron['"]|createRequire\([^)]*\)\s*\(\s*['"]electron['"]/;
+const needsElectron = steps => [...testClosure(steps).values()].some(source => usesElectron.test(source));
+
 // A shard (`prefix` set) writes whole lines tagged with its prefix and keeps a raw copy in `log`.
 function run(command, { env = process.env, prefix = "", log } = {}) {
   return new Promise(resolve => {
     const child = spawn(command, {
       cwd: root, shell: true, stdio: [prefix ? "ignore" : "inherit", "pipe", "pipe"],
-      env: { ...env, PATH: `${path.join(root, "node_modules", ".bin")}${path.delimiter}${env.PATH}` },
+      env: { ...env, PATH: [path.join(root, "node_modules", ".bin"), env.PATH, path.dirname(process.execPath)].filter(Boolean).join(path.delimiter) },
     });
     const output = outputOf(child.pid);
     const notes = [];
@@ -293,7 +297,18 @@ async function runStep(command, position, results, { budgets, env, prefix = "", 
   }
 }
 
-// Build steps write dist/ that desktop suites load, so they run first; the rest split into shards that run at once.
+// Electron 44+ omits postinstall and unpacks into node_modules/electron/dist on first require('electron').
+async function fetchElectron(results, take) {
+  const release = await granted(take, results);
+  if (!release) return false;
+  try {
+    const result = await run(FETCH_ELECTRON);
+    if (result.code !== 0) { results.failed.push({ command: FETCH_ELECTRON, ...result }); return false; }
+    return true;
+  } finally { await release(); }
+}
+
+// Build steps write dist/ and Electron unpacks into node_modules/electron/dist, so both finish before shards run at once.
 async function runParallel(list, count, results, { scripts, secondsByStep, lock, ...stepOptions }) {
   const build = new Set(scripts.build === undefined ? [] : verifySteps(scripts, "build"));
   if (!await runSteps(list.filter(command => build.has(command)), results, { ...stepOptions, take: lock.shard })) return;
@@ -301,6 +316,7 @@ async function runParallel(list, count, results, { scripts, secondsByStep, lock,
   const solo = rest.filter(measuresTime);
   const plans = shardPlan(rest.filter(command => !solo.includes(command)), count, secondsByStep).filter(plan => plan.steps.length);
   if (!plans.length && !solo.length) return;
+  if (needsElectron(rest) && !await fetchElectron(results, lock.shard)) return;
   const runDir = mkdtempSync(path.join(os.tmpdir(), "omarkie-verify-"));
   console.log(`\nverify: ${plans.length} shards in parallel, then ${solo.length} timing-budget steps alone; logs in ${runDir}`);
   if (process.env.OMARKIE_TEST_DISPLAY) stopDisplaysOnExit();
@@ -392,7 +408,7 @@ async function verify() {
   const release = list.length ? await granted(() => lock.checkout(root), results) : undefined;
   if (release) {
     if (parallel) await runParallel(list, count, results, { scripts, secondsByStep, lock, budgets });
-    else await runSteps(list, results, { take: lock.exclusive, budgets });
+    else if (!needsElectron(list) || await fetchElectron(results, lock.exclusive)) await runSteps(list, results, { take: lock.exclusive, budgets });
     await release();
   }
   const { failed, seconds, overruns } = results;
