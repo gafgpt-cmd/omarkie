@@ -4,9 +4,11 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { strFromU8, unzipSync } from "fflate";
 import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
+import { publicPageProblems } from "../scripts/check-public-page.mjs";
 
 // Intent: a phone opens the public page, keeps it offline, reads, searches and edits notes, boards and Bases there, brings
 // changes back without overwriting anything, and sends nothing of the vault anywhere. At phone size, on the built page.
@@ -33,6 +35,8 @@ for (const [name, content] of Object.entries(vaultFiles)) {
   await writeFile(path.join(vault, name), content);
 }
 const qa = process.env.OMARKIE_QA_DIR, live = process.env.OMARKIE_COMPANION_URL;
+// The publication runs this same scan only after a merge: a build it refuses would leave the public page on its old version.
+if (!live) assert.deepEqual(publicPageProblems(fileURLToPath(new URL("../dist", import.meta.url))), []);
 const server = live ? null : await preview({ preview: { host: "127.0.0.1", port: 0 } });
 const url = live ?? server.resolvedUrls.local[0];
 const phone = { viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };

@@ -4,10 +4,11 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const served = /\.(?:css|html|jpe?g|js|png|svg|ttf|txt|wasm|webmanifest|webp|woff2?)$/;
-const text = /\.(?:css|html|js|svg|txt|webmanifest)$/;
+const served = /\.(?:css|html|jpe?g|m?js|png|svg|ttf|txt|wasm|webmanifest|webp|woff2?)$/;
+const text = /\.(?:css|html|m?js|svg|txt|webmanifest)$/;
+// web_user is the made-up home folder Emscripten writes into every WebAssembly build.
 const privateText = [
-  ["home folder path", /(?:\/home\/|\/Users\/|[A-Za-z]:\\+Users\\+)(?!you\b|user\b|name\b|me\b)[A-Za-z0-9_][\w.-]*/],
+  ["home folder path", /(?:\/home\/|\/Users\/|[A-Za-z]:\\+Users\\+)(?!you\b|user\b|name\b|me\b|web_user\b)[A-Za-z0-9_][\w.-]*/],
   ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----\s*[A-Za-z0-9+/=]{16}/],
   ["access token", /\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{32,}|AKIA[0-9A-Z]{16}|AIza[\w-]{35}|xox[abprs]-[\w-]{20,})\b/],
 ];
