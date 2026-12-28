@@ -438,12 +438,14 @@ function MergeDiff({ rows, stamp }: { rows: MergeRow[]; stamp: string }) {
 const heldButton = () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]:not([data-exam-toggle])');
 const focusTray = () => heldButton()?.focus();
 
-export default function GlassLayer({ documentId, editor, root, nodes, groups, note, vault, saved: documentSaved, live, setupAi, reloadNote, boardRequest, remoteMedia = false, view = false, onWords }: {
+export default function GlassLayer({ documentId, editor, root, nodes, groups, note, vault, saved: documentSaved, live, setupAi, reloadNote, boardRequest, remoteMedia = false, view = false, onWords, notKept }: {
   documentId?: string; editor(): EditorHandle | undefined; root: HTMLElement; nodes: ReadingContext["nodes"]; groups: StudyOverlay[]; note?: string; vault: string | null; saved: boolean;
   live?: LiveTutor; setupAi?(): void; reloadNote?(): void | Promise<unknown>; boardRequest?: { note: string; magnet: string; at: number }; remoteMedia?: boolean;
   // Draw is off and the Layers list is open: the marks show and their eyes work, with no pens and no keys.
   view?: boolean;
   onWords?: GlassInkProps["onWords"];
+  // Says why a change to this note was refused once its page, and the notice on it, has gone.
+  notKept?(reason: string): void;
 }) {
   const scroller = root.parentElement!;
   // Stored x runs from the inline start; RTL notes mirror it at paint time, never in the journal.
@@ -674,6 +676,11 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const [openTrash, setOpenTrash] = useState(false);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [notice, setNotice] = useState("");
+  const onPage = useRef(false), afterPage = useRef(notKept);
+  useLayoutEffect(() => { afterPage.current = notKept; }, [notKept]);
+  useLayoutEffect(() => { onPage.current = true; return () => { onPage.current = false; }; }, []);
+  // One turn late: a stroke that ends because its page is going can be refused before the page has gone.
+  const refuse = useCallback((reason: string) => queueMicrotask(() => { if (onPage.current) setNotice(reason); else afterPage.current?.(reason); }), [setNotice]);
   const [swapTarget, setSwapTarget] = useState<{ id: string; kind: string; line: number }>();
   // Each open gets its own panel instance, so re-opening the same element reads the journal again.
   const [swapOpen, setSwapOpen] = useState(0);
@@ -1091,12 +1098,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (alone) soloGlassLayer(scope, undefined);
     if (Object.keys(patch).length) {
       patchGlassLayer(scope, id, patch);
-      void queueGlassWrite(scope, () => glassCall({ note: path, action: "layer", layer: id, ...patch, historyGroup })).catch(error => setNotice(message(error)));
+      void queueGlassWrite(scope, () => glassCall({ note: path, action: "layer", layer: id, ...patch, historyGroup })).catch(error => refuse(message(error)));
     }
     const standard = (glassLayerNames as Record<string, string>)[id];
     const name = stack.find(entry => entry.id === id)?.name;
     setNotice(t("{{layer}} layer shown again.", { layer: standard && (!name || name === standard) ? t(standard) : name ?? id }));
-  }, [glassCall, scope, setNotice]);
+  }, [glassCall, refuse, scope, setNotice]);
 
   // One write at a time, in the order the hand made them: a fresh note must exist before its text lands.
   const pendingWrites = useRef(0);
@@ -1154,13 +1161,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     }, step).catch(error => {
       pendingWrites.current = Math.max(0, pendingWrites.current - 1);
       setSaved("error");
-      setNotice(message(error));
+      refuse(message(error));
       if (mark && (added || target)) neverSaved.current.add(mark);
       return undefined;
     });
     // An online search counts when its finds land: Undo must not wait on the network for something not on the page yet.
     return replay || request.action === "study-find" ? write : stepComing("glass", write, place);
-  }, [acceptHistory, counts, glassCall, markStep, readDepths, recount, revealLayer, scope, setNotice]);
+  }, [acceptHistory, counts, glassCall, markStep, readDepths, recount, refuse, revealLayer, scope]);
 
   // Off the page at once; back where it was when the store refuses, unless another note is open by then.
   const deleteMark = useCallback((id: string, putBack: () => void, historyGroup?: string) => {
@@ -2159,12 +2166,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (!id || !box || !page) return;
     const strokes = edit(page.strokes, box);
     if (!strokes) return;
-    if (!validSheetStrokes(strokes)) { setNotice("This page has no room for more ink. That stroke was not kept."); return; }
+    if (!validSheetStrokes(strokes)) { refuse("This page has no room for more ink. That stroke was not kept."); return; }
     // An eraser moves several times before the next render: each move starts from what the last one left.
     if (clip) latest.current.clips = clips.map(item => item.id === id ? { ...item, strokes } : item);
     else latest.current.extraPages = extraPages.map(item => item.id === id ? { ...item, strokes } : item);
     grouped(() => clip ? patchClip(id, { strokes }) : patchPage(id, { strokes }), group);
-  }, [grouped, patchClip, patchPage, setNotice]);
+  }, [grouped, patchClip, patchPage, refuse]);
   const drawOnSheet = useCallback<NonNullable<GlassInkProps["onSheetStroke"]>>((sheet, stroke, points, group) => editSheetInk(sheet, group, (strokes, box) => {
     const drawn = sheetStrokeOf(box, stroke, points);
     return drawn && [...strokes, drawn];
@@ -4524,7 +4531,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       </div>
       {(ink.length > 0 || tool === "ink" || (!!note && inkNote === note)) && <GlassInk
         editor={editor} root={root} note={note} tool={scrub ? null : next.tool} color={next.color} size={next.size} straight={next.straight} words={next.words} onWords={onWords}
-        magnets={ink} send={send} deleteMark={deleteMark} reloadInk={load} saved={saved} eraser={next.eraser} api={inkApi} onNotice={setNotice}
+        magnets={ink} send={send} deleteMark={deleteMark} reloadInk={load} saved={saved} eraser={next.eraser} api={inkApi} onNotice={refuse}
         onStroke={onInkStroke} ocr={(tool === "read" || tool === "board") && !scrub} ocrMiss={tool === "board" ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={tool === "board" ? sendInk : ocrPick}
         onSheetStroke={drawOnSheet} onSheetErase={eraseOnSheet} locked={layers.ink.locked}
         onStart={group => revealLayer("ink", group)} />}
@@ -4563,7 +4570,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           onSelect={() => { setSelected(clip.id); setSelectedArrow(undefined); }}
           onText={text => patchClip(clip.id, { text })}
           onFold={() => patchClip(clip.id, { folded: !clip.folded })}
-          onStrokes={strokes => patchClip(clip.id, { strokes })} onInkFull={() => setNotice("This page has no room for more ink. That stroke was not kept.")}
+          onStrokes={strokes => patchClip(clip.id, { strokes })} onInkFull={() => refuse("This page has no room for more ink. That stroke was not kept.")}
           onSave={() => void saveClip(clip.id)}
           onJump={() => jumpWithBack(clip.id, anchorLine(clip.anchor), clip.title || t("Clip"))}
           onDelete={() => removeMark(clip.id)} />; })}
@@ -4572,7 +4579,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           inkColor={sheetInkColors[1]} inkSize={pagePenSize} ink={isOn(tools, { page: page.id })} onInk={on => setTool({ change: state => pickPagePen(state, page.id, on) })}
           onSelect={() => { setSelected(page.id); setSelectedArrow(undefined); }}
           onText={text => patchPage(page.id, { text })}
-          onStrokes={strokes => patchPage(page.id, { strokes })} onInkFull={() => setNotice("This page has no room for more ink. That stroke was not kept.")}
+          onStrokes={strokes => patchPage(page.id, { strokes })} onInkFull={() => refuse("This page has no room for more ink. That stroke was not kept.")}
           onJump={() => jumpWithBack(page.id, anchorLine(page.anchor), page.title || t("Extra page"))}
           onDelete={() => removeMark(page.id)} />; })}
       {cutouts.map(cutout => { const place = layout.places[cutout.id]; if (place?.status !== "resolved") return null;

@@ -30,6 +30,7 @@ import { parsePdfLink } from "../shared/pdf-link.mjs";
 import { parseMediaLink } from "../shared/media-link.mjs";
 import { blockNotice } from "./editor/blockNotice";
 import type { BaseFiles } from "./editor/base-history";
+import { BeforeCommit } from "./components/fold/BeforeCommit";
 import { configureEmbeds, embeddedMarkdown, embedFileWritten, freezeEmbeds, openVaultNote, renderEmbeds, unresolvedEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines, settleImages } from "./editor/print";
 import { commandForKey, commandKey, commandsByAction } from "./commands";
@@ -75,6 +76,7 @@ import { estudioSource } from "./components/fold/estudio-study";
 import { readingClipId, readingSourcePosition } from "../shared/incremental-reading.mjs";
 import { citationRange } from "../shared/tutor-citations.mjs";
 import { anchorFrom } from "./glass/glass-state";
+import { finishInkInHand } from "./glass/ink-in-hand";
 import type { LiveTutor } from "./components/tutor-live";
 import Scratchpad, { type ScratchSave } from "./components/Scratchpad";
 import { READ_DWELL, markRead } from "./components/fold/personal";
@@ -1893,6 +1895,7 @@ export default function App() {
       data-side-tile={sideTile ?? undefined} style={sidebarGrip.style}
       data-focus-scope={focus ? preferences.focusScope : undefined}
     >
+      <BeforeCommit on={`${studyKey}:${drawVisible}:${cleanVisible}:${activeEditorReady}:${renderedView}`} run={() => void finishInkInHand()} />
       <Toolbar
         checked={checked}
         name={active?.name || ""}
@@ -2090,6 +2093,7 @@ export default function App() {
               saved={learningSaved} cleanVisible={cleanVisible} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} layersOpen={layersVisible}
               studyBar={{ open: studyVisible, set: setStudyBar }} flattenSoon={opening === "flatten"} onFlatten={(open, problem) => { setOpening(null); setFlattening(open); if (problem) session.setMessage(problem); }} explodeSoon={opening === "explode"} onExplode={open => { setOpening(null); setExploded(open); }} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
+              notKept={reason => session.setMessage(t("A change to “{{note}}” was not kept. {{reason}}", { note: active.name, reason: t(reason) }))}
               followReference={url => {
                 if (/^(?:https?:|mailto:)/i.test(url)) void host.openLink(url).catch(error => session.setMessage(error.message));
                 else void followReference(active, url).catch(error => session.setMessage(error.message));
