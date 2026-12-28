@@ -3,13 +3,13 @@
   "status": "approved",
   "approved": {
     "en-light-1440-100/documents-base-dialog-cards.png": {
-      "sha256": "e12345954235c380e06a571ac0762af2ce558f0d1ea2d23842c23b00e08b884c",
+      "sha256": "7e33e669f2a172c07d9ca1098a67e58dc9337d845b519303c4e6e6615cd3b96d",
       "epoch": 1796510027,
       "seed": "db4469f94070ddfab32b52dae24153d9b97f75890ec618598e2ec1e9d5c05fba",
       "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
     },
     "en-light-1440-100/documents-base-dialog-table.png": {
-      "sha256": "b3101621ad8edfc2db243c972e708d78947aaced380ef2af20fd28d84af7c41f",
+      "sha256": "e2781d6f251b786cdee62eb184ada0db988f699973f2c4127c150e5992bd1a58",
       "epoch": 1796510027,
       "seed": "db4469f94070ddfab32b52dae24153d9b97f75890ec618598e2ec1e9d5c05fba",
       "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
@@ -459,7 +459,7 @@
       "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
     },
     "en-light-1440-100/shell-file-context.png": {
-      "sha256": "055ee3c2111e296cac3b3af2e260e21f591397e929e403171b7eea16592a9d8e",
+      "sha256": "02890dc98de1d97c8e6a9754b3ecbdbdc42b04300efb30e33ec5782159372ddd",
       "epoch": 1796510027,
       "seed": "db4469f94070ddfab32b52dae24153d9b97f75890ec618598e2ec1e9d5c05fba",
       "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
@@ -519,7 +519,7 @@
       "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
     },
     "en-light-1440-100/shell-menu-file.png": {
-      "sha256": "f2f349f7624b13f33d21880e88cddb3ead379005f04ec70e89dc014d5d69f901",
+      "sha256": "bd0cf0eaf6a0a2a3b3a6ee69c35b97111de845e2dc691dc8626ea85626169c76",
       "epoch": 1796510027,
       "seed": "db4469f94070ddfab32b52dae24153d9b97f75890ec618598e2ec1e9d5c05fba",
       "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
