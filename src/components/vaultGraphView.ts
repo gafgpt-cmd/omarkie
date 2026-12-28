@@ -5,6 +5,8 @@ import { clearLabels, type Dot, type Graph, type Label } from "../vaultGraph";
 export interface GraphScene { graph: Graph; near: number[][]; shown: number[]; places: Float32Array; current: number }
 const nameOf = (relative: string) => relative.split("/").at(-1)!.replace(/\.(md|markdown|mdown)$/i, "");
 const font = 12;
+// The zoom buttons lie over this corner of the canvas and would cut a name in half.
+const corner = { width: 44, height: 128 };
 
 /** Draws the graph on a canvas and owns its pan, zoom, hover and clicks. */
 export function graphView(canvas: HTMLCanvasElement, open: (place: number) => void) {
@@ -51,7 +53,7 @@ export function graphView(canvas: HTMLCanvasElement, open: (place: number) => vo
       if (x < 0 || y < 0 || x > width || y > height) continue;
       const above = radius(place) + font / 2 + (place === current ? 9 : 4), middle = x - wide / 2;
       const spots: Label["spots"] = [[x + gap, y], [x - gap - wide, y], [middle, y - above], [middle, y + above]];
-      const inside = spots.filter(([left, top]) => left >= 0 && left + wide <= width && top >= font / 2 && top <= height - font / 2);
+      const inside = spots.filter(([left, top]) => left >= 0 && left + wide <= width - (top > height - corner.height ? corner.width : 0) && top >= font / 2 && top <= height - font / 2);
       names.push({ place, width: wide, spots: inside.length || place !== hovered ? inside : [[Math.max(4, width - wide - 4), y]] });
     }
     // Few notes all get their name, even over a dot; in a crowd only the first ones may cover one.
