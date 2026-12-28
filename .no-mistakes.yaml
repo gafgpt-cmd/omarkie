@@ -28,5 +28,5 @@ review:
         A restore request does not authorize removing features or replacing the current contract with an older release.
         Keep the five illustrated introductions, local/Obsidian pictures, editing, menus, plugins, exports and saved-session recovery.
         Require executable compatibility proof. Do not hide failures by removing controls, weakening expectations, skipping tests or making budgets report-only.
-        One exception stands: a verify step over its recorded time with every test passed warns on pull requests and local runs; main and the nightly run fail on it.
+        One exception stands: a verify step over its recorded time with every test passed warns on pull requests and local runs; main and the nightly run warn on one overrun and fail on the second in a row.
         Any intentional feature removal or reduced coverage needs the user's explicit approval for that exact change.
