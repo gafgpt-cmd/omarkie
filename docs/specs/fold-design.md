@@ -204,7 +204,7 @@ Light + dark: tokens only (`--paper --sidebar --ink --muted --border --accent`),
 | `shared/fold-format.mjs` + `.d.mts` | shared | types `omarkie/fold` v1, `LEVELS`, `AuthorText` vs `WrittenText`, guards | yes |
 | `shared/fold-text.mjs` | shared | deterministic ladder (port of `fold.ts`), sentence cut ES/EN | yes |
 | `shared/fold-units.mjs` | shared | units from `markdownElements` (`shared/element-model.mjs`), raw-block classes, unit hash | yes |
-| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12; Estudio takes a note of ≤24 units whole), chunk key | yes |
+| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12; Estudio takes a note of ≤24 units or ≤1,000 words whole), chunk key | yes |
 | `shared/fold-choice.mjs` | shared | parts of a note, which checked items stay on a long note's sheet, the choosing request, what was left out by part | yes |
 | `shared/fold-prompt.mjs` | shared | ladder + Estudio prompts, schemas | yes |
 | `shared/fold-check.mjs` | shared | validator + payload-loss checker + monotonic guard | yes |
@@ -234,7 +234,7 @@ Never stored: raw prompt, raw reply.
 1. Open → `fold-text` builds all local stops (sync, ≤ 15 ms/1k words).
 2. User picks model fold (strip button or first step past Brief, once per note) → chunks queued in document order, visible section first.
 3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.
-   Estudio sends a note of ≤24 units as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.
+   Estudio sends a note of ≤24 units or ≤1,000 words as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.
    A sheet over 1,800 words asks once more when its chunks are in: which checked items stay, by number (§5.2). An edit asks again only when it brings new items.
 4. Edit + save → unit hashes diff → only chunks with a changed hash re-run; marks re-project; unchanged chunks 0 calls.
 5. Cancel → finished chunks stay; rest stay local.
@@ -251,7 +251,7 @@ Every model line vs its evidence quotes. Lexicons ES + EN from adhd-axi SKILL mo
 | restriction | solo, únicamente, siempre, only, always | kept if in evidence | same |
 | condition | si, cuando, en caso de, a menos que, if, when, unless | kept | same |
 | uncertainty / frequency | puede, posible, raro, frecuente, may, rare, common | not upgraded to certainty | same |
-| number + unit + direction | regex number + unit list (`mg mcg µg g mL L mmol mEq UI U % h min mg/kg pg/mL`), `> < ≥ ≤ ↑ ↓`, limits in words (`hasta el 80 %`, `pasa de`, `a partir de`, `or more`), ranges | every number in line exists in evidence with same unit + direction; in a study sheet a limit may take the one unit its own row, column or heading gives in brackets | drop number cell → visible gap `—?`; never invent |
+| number + unit + direction | regex number + unit list (`mg mcg µg g mL L mmol mEq UI U % h min mg/kg pg/mL`), `> < ≥ ≤ ↑ ↓`, limits in words (`hasta el 80 %`, `pasa de`, `a partir de`, `or more`), ranges | every number in line exists in evidence with same unit + direction; a verb that sets a limit counts (`supere 250 €` = `> 250 €`); in a study sheet a limit may take the one unit its own row, column or heading gives in brackets, and a cell reads with the unit of its heading | Estudio: retry once naming the number; then drop number cell → visible gap `—?`; never invent |
 | scope | population (embarazo, pediatría, renal, pregnancy, children, CKD), version, jurisdiction | kept | same |
 | attribution | según, X et al., guideline names | kept | same |
 | Glass pins | every highlighted/magnet sentence | must appear at its unit's stop or go to `fuera del pliegue` | never silent |
@@ -302,13 +302,13 @@ All local numbers gate in `test:perf`; model numbers measured on the golden set,
 | Caso típico | textbook picture, one line | 0-1 per entity |
 | vs tables | one table per set of look-alikes: rows = look-alikes, columns = discriminating features | 0-6, ≤ 7 rows |
 | Números | label · value · unit · consequence (empty when the note gives none); decisive values `==…==` | ≤ 20 rows |
-| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); export writes our own Mermaid (strict) | 0-4 |
-| Bloques | presentation / causes / mechanism / uses / dx / tx / monitoring / complications / pitfall / prognosis, ≤ 8 bullets | ≤ 10 |
+| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); a node keeps the dose, limit or target that decides it; export writes our own Mermaid (strict) for a flow that branches, numbered steps for one that does not | 0-4 |
+| Bloques | clinical note: presentation / uses / dx / tx / monitoring / complications / prognosis; any note: rules / exceptions / scope / criteria / causes / mechanism / pitfall / points; ≤ 8 bullets | ≤ 10 |
 | ⚠ Nunca | never-dos + why | ≤ 8 |
 | Buzzword → | term → concept | ≤ 6 |
 | Mnemotecnia | labelled, letters 1:1 to items, never mixed into facts | 0-2 |
 | ★ / ★★ | on facts, not sections | — |
-| Tarjetas | 5-10 `Q → A`, negations/conditions kept in the answer | 5-10 |
+| Tarjetas | `Q → A` on a contrast, a decision or a trap, negations/conditions kept in the answer; 2-3 asked per request | ≤ 10; 4-6 on a chosen sheet |
 
 Every bullet, cell, arrow, card carries ≥ 1 evidence id (`elementId`, incl. `table-cell-*`). Missing value = visible gap. No dose, cut-off, PMID or DOI from memory.
 Glass: highlights = must-keep and pre-starred candidates; cell corner dot in mark colour (glass-x-fold).
@@ -320,7 +320,7 @@ chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `b
 A long note is chosen, not cut. Over 1,800 words of items, the caps would keep the first pages and lose the rest, so one more call ranks what stays:
 
 - The model sees each checked item with a number, under its part of the note, and replies `{"keep":[numbers]}`. Anything that is not an item's number is refused, so this call cannot write.
-- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and five cards stay whatever the reply says; these alone may pass 1,800 words.
+- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and four cards stay whatever the reply says; these alone may pass 1,800 words. Six cards at most. Rules with an exception come next while they fit, each beside its exception.
 - No usable reply (no route, an error, a cancel): the app ranks by stars, spread over the parts, and the sheet says so. Update asks again.
 - What stays off is one list, a row per part of the note with its count; the row opens on the quotes.
 

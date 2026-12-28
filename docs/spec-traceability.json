@@ -3458,7 +3458,7 @@
       "gaps": []
     },
     {
-      "id": "fold-design-bab00ab2f18d8a91",
+      "id": "fold-design-94b7ab0b76f05fbd",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.1 Module boundaries (all TS/ESM, pure where possible)",
       "lines": [
@@ -3466,8 +3466,8 @@
         207
       ],
       "kind": "table-row",
-      "text": "| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12; Estudio takes a note of ≤24 units whole), chunk key | yes |",
-      "sourceText": "| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12; Estudio takes a note of ≤24 units whole), chunk key | yes |",
+      "text": "| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12; Estudio takes a note of ≤24 units or ≤1,000 words whole), chunk key | yes |",
+      "sourceText": "| `shared/fold-cache.mjs` | shared | chunking (≤12 units, never split a section < 12; Estudio takes a note of ≤24 units or ≤1,000 words whole), chunk key | yes |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -4213,7 +4213,7 @@
       ]
     },
     {
-      "id": "fold-design-dc13b3ee7ab33935",
+      "id": "fold-design-144aed45130b2a2f",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.3 Streaming + incremental",
       "lines": [
@@ -4221,8 +4221,8 @@
         238
       ],
       "kind": "prose",
-      "text": "3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.\n   Estudio sends a note of ≤24 units as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.\n   A sheet over 1,800 words asks once more when its chunks are in: which checked items stay, by number (§5.2). An edit asks again only when it brings new items.",
-      "sourceText": "3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.\n   Estudio sends a note of ≤24 units as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.\n   A sheet over 1,800 words asks once more when its chunks are in: which checked items stay, by number (§5.2). An edit asks again only when it brings new items.",
+      "text": "3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.\n   Estudio sends a note of ≤24 units or ≤1,000 words as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.\n   A sheet over 1,800 words asks once more when its chunks are in: which checked items stay, by number (§5.2). An edit asks again only when it brings new items.",
+      "sourceText": "3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.\n   Estudio sends a note of ≤24 units or ≤1,000 words as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.\n   A sheet over 1,800 words asks once more when its chunks are in: which checked items stay, by number (§5.2). An edit asks again only when it brings new items.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -6007,7 +6007,7 @@
       ]
     },
     {
-      "id": "fold-design-d5768e607a4388a3",
+      "id": "fold-design-1bbb2ef2fa909d80",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
@@ -6015,8 +6015,8 @@
         305
       ],
       "kind": "table-row",
-      "text": "| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); export writes our own Mermaid (strict) | 0-4 |",
-      "sourceText": "| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); export writes our own Mermaid (strict) | 0-4 |",
+      "text": "| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); a node keeps the dose, limit or target that decides it; export writes our own Mermaid (strict) for a flow that branches, numbered steps for one that does not | 0-4 |",
+      "sourceText": "| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); a node keeps the dose, limit or target that decides it; export writes our own Mermaid (strict) for a flow that branches, numbered steps for one that does not | 0-4 |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -6050,7 +6050,7 @@
       ]
     },
     {
-      "id": "fold-design-38d655a51791b3cf",
+      "id": "fold-design-3b6703705729f988",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
@@ -6058,8 +6058,8 @@
         306
       ],
       "kind": "table-row",
-      "text": "| Bloques | presentation / causes / mechanism / uses / dx / tx / monitoring / complications / pitfall / prognosis, ≤ 8 bullets | ≤ 10 |",
-      "sourceText": "| Bloques | presentation / causes / mechanism / uses / dx / tx / monitoring / complications / pitfall / prognosis, ≤ 8 bullets | ≤ 10 |",
+      "text": "| Bloques | clinical note: presentation / uses / dx / tx / monitoring / complications / prognosis; any note: rules / exceptions / scope / criteria / causes / mechanism / pitfall / points; ≤ 8 bullets | ≤ 10 |",
+      "sourceText": "| Bloques | clinical note: presentation / uses / dx / tx / monitoring / complications / prognosis; any note: rules / exceptions / scope / criteria / causes / mechanism / pitfall / points; ≤ 8 bullets | ≤ 10 |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -6271,7 +6271,7 @@
       ]
     },
     {
-      "id": "fold-design-d5fff2cb68208981",
+      "id": "fold-design-3fde178eb12ccecf",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.1 Output shape (adhd-axi Estudio, one style)",
       "lines": [
@@ -6279,8 +6279,8 @@
         311
       ],
       "kind": "table-row",
-      "text": "| Tarjetas | 5-10 `Q → A`, negations/conditions kept in the answer | 5-10 |",
-      "sourceText": "| Tarjetas | 5-10 `Q → A`, negations/conditions kept in the answer | 5-10 |",
+      "text": "| Tarjetas | `Q → A` on a contrast, a decision or a trap, negations/conditions kept in the answer; 2-3 asked per request | ≤ 10; 4-6 on a chosen sheet |",
+      "sourceText": "| Tarjetas | `Q → A` on a contrast, a decision or a trap, negations/conditions kept in the answer; 2-3 asked per request | ≤ 10; 4-6 on a chosen sheet |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -6450,7 +6450,7 @@
       "gaps": []
     },
     {
-      "id": "fold-design-69686993fa7732f1",
+      "id": "fold-design-88298580cf9b9b45",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.2 Schema `omarkie/fold-estudio` v1",
       "lines": [
@@ -6458,8 +6458,8 @@
         323
       ],
       "kind": "prose",
-      "text": "- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and five cards stay whatever the reply says; these alone may pass 1,800 words.",
-      "sourceText": "- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and five cards stay whatever the reply says; these alone may pass 1,800 words.",
+      "text": "- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and four cards stay whatever the reply says; these alone may pass 1,800 words. Six cards at most. Rules with an exception come next while they fit, each beside its exception.",
+      "sourceText": "- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and four cards stay whatever the reply says; these alone may pass 1,800 words. Six cards at most. Rules with an exception come next while they fit, each beside its exception.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -6529,7 +6529,7 @@
         },
         {
           "file": "tests/fold-choice.test.mjs",
-          "case": "the export names what a long note left out in one line per part, each with its quotes",
+          "case": "the export names what a long note left out on one line, each part with its count and quotes",
           "evidence": "ASSERT-b39520beea3ab393",
           "scope": "Exported Markdown and slides of the recorded chapter."
         }
@@ -16378,10 +16378,6 @@
       "gaps": []
     },
     {
-      "classification": "evidence",
-      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
-      "tests": [],
-      "gaps": [],
       "id": "fold-eval-829ac6e6e0169f1c",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16391,13 +16387,13 @@
       ],
       "kind": "prose",
       "text": "- Rounds 3 and 4 were read again by two new agents with A and B swapped.",
-      "sourceText": "- Rounds 3 and 4 were read again by two new agents with A and B swapped."
-    },
-    {
+      "sourceText": "- Rounds 3 and 4 were read again by two new agents with A and B swapped.",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-d04672402f60c3a6",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16407,7 +16403,11 @@
       ],
       "kind": "table-header",
       "text": "| Round | Sheets | Estudio | Hand-made | Swapped: Estudio / hand-made |",
-      "sourceText": "| Round | Sheets | Estudio | Hand-made | Swapped: Estudio / hand-made |"
+      "sourceText": "| Round | Sheets | Estudio | Hand-made | Swapped: Estudio / hand-made |",
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": []
     },
     {
       "id": "fold-eval-c0e441f73cd2a4bf",
@@ -16426,10 +16426,6 @@
       "gaps": []
     },
     {
-      "classification": "evidence",
-      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
-      "tests": [],
-      "gaps": [],
       "id": "fold-eval-e9eacde8909e7a2a",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16439,13 +16435,13 @@
       ],
       "kind": "table-row",
       "text": "Baseline | 01–08 | 2.4 | 4.1 | not read",
-      "sourceText": "| Baseline | 01–08 | 2.4 | 4.1 | not read |"
-    },
-    {
+      "sourceText": "| Baseline | 01–08 | 2.4 | 4.1 | not read |",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-12e7827ec09135dc",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16455,13 +16451,13 @@
       ],
       "kind": "table-row",
       "text": "1 | 01–08 | 3.94 | 3.7 | not read",
-      "sourceText": "| 1 | 01–08 | 3.94 | 3.7 | not read |"
-    },
-    {
+      "sourceText": "| 1 | 01–08 | 3.94 | 3.7 | not read |",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-043c38cef99a280c",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16471,13 +16467,13 @@
       ],
       "kind": "table-row",
       "text": "2 | 01–08 | 3.875 | 3.625 | not read",
-      "sourceText": "| 2 | 01–08 | 3.875 | 3.625 | not read |"
-    },
-    {
+      "sourceText": "| 2 | 01–08 | 3.875 | 3.625 | not read |",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-686da39e3681369f",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16487,13 +16483,13 @@
       ],
       "kind": "table-row",
       "text": "3 | 01–08 | 3.875 | 3.75 | 3.875 / 3.875",
-      "sourceText": "| 3 | 01–08 | 3.875 | 3.75 | 3.875 / 3.875 |"
-    },
-    {
+      "sourceText": "| 3 | 01–08 | 3.875 | 3.75 | 3.875 / 3.875 |",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-b3a7fd77fed7455a",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16503,13 +16499,13 @@
       ],
       "kind": "table-row",
       "text": "4 | 01–08 | **4.06** | 3.69 | **4.06** / 3.69",
-      "sourceText": "| 4 | 01–08 | **4.06** | 3.69 | **4.06** / 3.69 |"
-    },
-    {
+      "sourceText": "| 4 | 01–08 | **4.06** | 3.69 | **4.06** / 3.69 |",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-2684730f7350d665",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16519,13 +16515,13 @@
       ],
       "kind": "prose",
       "text": "What changed the score:",
-      "sourceText": "What changed the score:"
-    },
-    {
+      "sourceText": "What changed the score:",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-d3a9f67568d240d7",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16535,13 +16531,13 @@
       ],
       "kind": "prose",
       "text": "- **A short note goes to the model whole.** 02 and 06 were cut into three requests, and no request could see what another had written. Estudio now takes a note of ≤24 units in one.",
-      "sourceText": "- **A short note goes to the model whole.** 02 and 06 were cut into three requests, and no request could see what another had written. Estudio now takes a note of ≤24 units in one."
-    },
-    {
+      "sourceText": "- **A short note goes to the model whole.** 02 and 06 were cut into three requests, and no request could see what another had written. Estudio now takes a note of ≤24 units in one.",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-1c5ae43cc0eee58c",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16551,13 +16547,13 @@
       ],
       "kind": "prose",
       "text": "- **Tables merge on the same words only.** Two near-alike titles (\"Nephritic prototypes\", \"Nephrotic prototypes\") used to merge, which put rows under the wrong heading.",
-      "sourceText": "- **Tables merge on the same words only.** Two near-alike titles (\"Nephritic prototypes\", \"Nephrotic prototypes\") used to merge, which put rows under the wrong heading."
-    },
-    {
+      "sourceText": "- **Tables merge on the same words only.** Two near-alike titles (\"Nephritic prototypes\", \"Nephrotic prototypes\") used to merge, which put rows under the wrong heading.",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-41d4d2b82c4579b4",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16567,13 +16563,13 @@
       ],
       "kind": "prose",
       "text": "- **Nothing is left out silently.** An item left out is counted under its part of the note in \"Left out of this sheet\", with its quotes.",
-      "sourceText": "- **Nothing is left out silently.** An item left out is counted under its part of the note in \"Left out of this sheet\", with its quotes."
-    },
-    {
+      "sourceText": "- **Nothing is left out silently.** An item left out is counted under its part of the note in \"Left out of this sheet\", with its quotes.",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-d2eb73f1f439bcae",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16583,13 +16579,13 @@
       ],
       "kind": "prose",
       "text": "- **One home per fact.** The prompt gives each fact one place and look-alikes one table, and asks for presentation, causes, uses and complications when the note has them.",
-      "sourceText": "- **One home per fact.** The prompt gives each fact one place and look-alikes one table, and asks for presentation, causes, uses and complications when the note has them."
-    },
-    {
+      "sourceText": "- **One home per fact.** The prompt gives each fact one place and look-alikes one table, and asks for presentation, causes, uses and complications when the note has them.",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-e80e7e4d4e9a66eb",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16599,13 +16595,13 @@
       ],
       "kind": "prose",
       "text": "- **Export:** each fact shows once; the evidence list under a flow is gone.",
-      "sourceText": "- **Export:** each fact shows once; the evidence list under a flow is gone."
-    },
-    {
+      "sourceText": "- **Export:** each fact shows once; the evidence list under a flow is gone.",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-de53909bf7c762f3",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16615,13 +16611,13 @@
       ],
       "kind": "prose",
       "text": "Limits of this result:",
-      "sourceText": "Limits of this result:"
-    },
-    {
+      "sourceText": "Limits of this result:",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-cbd7c57c3792152b",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16631,13 +16627,13 @@
       ],
       "kind": "prose",
       "text": "- The prompt was tuned while reading these eight notes, so they are not a fresh test. 09–14 have no blind rating.",
-      "sourceText": "- The prompt was tuned while reading these eight notes, so they are not a fresh test. 09–14 have no blind rating."
-    },
-    {
+      "sourceText": "- The prompt was tuned while reading these eight notes, so they are not a fresh test. 09–14 have no blind rating.",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-25b0d9b33bec9a13",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16647,13 +16643,13 @@
       ],
       "kind": "prose",
       "text": "- 02, 04 and 07 were written again once in the last round: their first sheets missed a golden check, and two general lines of the prompt changed because of it. 01, 03, 05, 06 and 08 were written just before those two lines were added.",
-      "sourceText": "- 02, 04 and 07 were written again once in the last round: their first sheets missed a golden check, and two general lines of the prompt changed because of it. 01, 03, 05, 06 and 08 were written just before those two lines were added."
-    },
-    {
+      "sourceText": "- 02, 04 and 07 were written again once in the last round: their first sheets missed a golden check, and two general lines of the prompt changed because of it. 01, 03, 05, 06 and 08 were written just before those two lines were added.",
       "classification": "evidence",
       "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
       "tests": [],
-      "gaps": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-0c18bcf27501566f",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 01–08",
@@ -16663,7 +16659,11 @@
       ],
       "kind": "prose",
       "text": "- One reply per note was rated. How much a second reply would vary is unmeasured.",
-      "sourceText": "- One reply per note was rated. How much a second reply would vary is unmeasured."
+      "sourceText": "- One reply per note was rated. How much a second reply would vary is unmeasured.",
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": []
     },
     {
       "id": "fold-eval-e1e22525645702f3",
@@ -17851,10 +17851,6 @@
       "gaps": []
     },
     {
-      "classification": "evidence",
-      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
-      "tests": [],
-      "gaps": [],
       "id": "fold-eval-457c20ac57f812e2-3",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
@@ -17864,7 +17860,11 @@
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- | --- |",
-      "sourceText": "| --- | --- | --- | --- |"
+      "sourceText": "| --- | --- | --- | --- |",
+      "classification": "evidence",
+      "classificationReason": "Recorded evaluation result or its method; no independent behavior.",
+      "tests": [],
+      "gaps": []
     },
     {
       "id": "fold-eval-ec8cde0bd760e6f4",
@@ -30885,7 +30885,7 @@
     },
     {
       "id": "GAP-fold-design-2b18a86c8a557322",
-      "requirement": "fold-design-bab00ab2f18d8a91",
+      "requirement": "fold-design-94b7ab0b76f05fbd",
       "kind": "assertion-trace",
       "reason": "Partition coverage/order/section preservation and every chunk-key input are asserted. The cap oracle imports CHUNK_LIMIT from implementation; an independent literal12-unit boundary is not pinned.",
       "resolution": "Close the stated residual against the full quoted 4.1 Module boundaries (all TS/ESM, pure where possible) contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -30997,7 +30997,7 @@
     },
     {
       "id": "GAP-fold-design-d41da28d255ab013",
-      "requirement": "fold-design-dc13b3ee7ab33935",
+      "requirement": "fold-design-144aed45130b2a2f",
       "kind": "assertion-trace",
       "reason": "Service streaming emits progress objects; no assertion establishes the main→preload→renderer progress consumer and written-section swap.",
       "resolution": "Close the stated residual against the full quoted 4.3 Streaming + incremental contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -31189,7 +31189,7 @@
     },
     {
       "id": "GAP-fold-design-95d582160019c3cc",
-      "requirement": "fold-design-d5768e607a4388a3",
+      "requirement": "fold-design-1bbb2ef2fa909d80",
       "kind": "assertion-trace",
       "reason": "Existing recorded01–03 and05–08 quality/protocol/merge assertions exercise this block. Independent exact numeric limit boundaries and every row-specific presentation/clinical qualifier are not all pinned; sharedESTUDIO_LIMITS checks alone cannot establish the quoted independent specification. Fixture04 has only its explicit safe-rejection regression (one dropped item), not assertQualityBar;09–14 have no recorded Estudio quality-bar output.",
       "resolution": "Close the stated residual against the full quoted 5.1 Output shape (adhd-axi Estudio, one style) contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -31197,7 +31197,7 @@
     },
     {
       "id": "GAP-fold-design-a442c1229502f580",
-      "requirement": "fold-design-38d655a51791b3cf",
+      "requirement": "fold-design-3b6703705729f988",
       "kind": "assertion-trace",
       "reason": "Existing recorded01–03 and05–08 quality/protocol/merge assertions exercise this block. Independent exact numeric limit boundaries and every row-specific presentation/clinical qualifier are not all pinned; sharedESTUDIO_LIMITS checks alone cannot establish the quoted independent specification. Fixture04 has only its explicit safe-rejection regression (one dropped item), not assertQualityBar;09–14 have no recorded Estudio quality-bar output.",
       "resolution": "Close the stated residual against the full quoted 5.1 Output shape (adhd-axi Estudio, one style) contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -31237,7 +31237,7 @@
     },
     {
       "id": "GAP-fold-design-d5fff2cb68208981",
-      "requirement": "fold-design-d5fff2cb68208981",
+      "requirement": "fold-design-3fde178eb12ccecf",
       "kind": "assertion-trace",
       "reason": "Existing recorded01–03 and05–08 quality/protocol/merge assertions exercise this block. Independent exact numeric limit boundaries and every row-specific presentation/clinical qualifier are not all pinned; sharedESTUDIO_LIMITS checks alone cannot establish the quoted independent specification. Fixture04 has only its explicit safe-rejection regression (one dropped item), not assertQualityBar;09–14 have no recorded Estudio quality-bar output.",
       "resolution": "Close the stated residual against the full quoted 5.1 Output shape (adhd-axi Estudio, one style) contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -36079,7 +36079,7 @@
       "file": "tests/fold-estudio.test.mjs",
       "case": "Estudio check: an invented number shows as a gap, markup drops the item, a broken mnemonic or flow never stands",
       "assertions": [
-        "assert.deepEqual(asked, [null])",
+        "assert.deepEqual(asked, [null, [{ block: \"cards\", text: `¿Ritmo máximo?; No corregir ${NUMBER_GAP} en 24 horas`, numbers: [\"más de 10 mmol/L\"] }]])",
         "assert.equal(estudio.cards[0].a, `No corregir ${NUMBER_GAP} en 24 horas`)",
         "assert.equal(estudio.checks.gapped, 1)",
         "assert.deepEqual([estudio.buzzwords, estudio.mnemonics], [[], []])",
@@ -41873,9 +41873,10 @@
     {
       "id": "ASSERT-b39520beea3ab393",
       "file": "tests/fold-choice.test.mjs",
-      "case": "the export names what a long note left out in one line per part, each with its quotes",
+      "case": "the export names what a long note left out on one line, each part with its count and quotes",
       "assertions": [
-        "assert.deepEqual(section.map(line => line.replace(/\\[\\^e\\d+\\]$/, \"\")), left.map(part => `- ${part.heading.replace(\".\", \"\\\\.\")} (${part.count})`))",
+        "assert.equal(section.length, 1)",
+        "assert.deepEqual(named.map(line => line.replace(/\\[\\^e\\d+\\]$/, \"\")), left.map(part => `${part.heading.replace(\".\", \"\\\\.\")} (${part.count})`))",
         "assert.ok(left[0].evidence.length > 1 && note.includes(\" … \"), \"one footnote holds the part's quotes\")",
         "assert.doesNotMatch(page, /Not shown by checks/)",
         "assert.equal(deck.filter(line => line.startsWith(`- **${id}:** `)).length, left[0].evidence.length, \"a slide breaks between quotes, never inside one part's\")"
