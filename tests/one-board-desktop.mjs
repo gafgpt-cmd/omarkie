@@ -311,11 +311,14 @@ try {
 
   // With no note open, Board opens the last board, and an empty one is a choice in All boards.
   // A close pressed while another is under way is ignored, so each note goes before the next press.
-  const notes = page.locator(".document-editor");
-  for (let left = await notes.count(); left > 0; left--) {
+  // The tab row shows from two notes up, and a restart mounts only the note in front, so tabs count them and the page shows the last one go.
+  const tabs = page.getByRole("tablist", { name: t("Open notes"), exact: true }).getByRole("tab");
+  for (let left = await tabs.count() - 1; left > 0; left--) {
     await page.keyboard.press("Control+W");
-    await expect(notes).toHaveCount(left - 1);
+    await expect(tabs).toHaveCount(left > 1 ? left : 0);
   }
+  await page.keyboard.press("Control+W");
+  await expect(page.locator(".document-editor")).toHaveCount(0);
   await board$.click();
   await expect(shell).toBeVisible();
   await expect(shell.locator(".board-title-row strong")).toHaveText("ward");
