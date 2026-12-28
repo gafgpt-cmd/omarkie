@@ -63,3 +63,9 @@ button.cockpit-retention-pill:hover:not([aria-disabled="true"]) { border-color: 
 .cockpit-note button:hover:not(:disabled) { background: var(--sidebar); }
 .cockpit-note button:disabled { opacity: .5; cursor: default; }
 .cockpit-note small { color: var(--muted); font-size: 11px; }
+.cockpit-playlist { margin-bottom: 14px; }
+.cockpit-playlist-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cockpit-playlist-list { max-height: 260px; overflow: auto; }
+.cockpit-playlist-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; }
+.cockpit-playlist-list input[type="checkbox"] { margin-top: 11px; accent-color: var(--accent); cursor: pointer; }
+.cockpit-playlist-list li.is-done strong { text-decoration: line-through; color: var(--muted); }

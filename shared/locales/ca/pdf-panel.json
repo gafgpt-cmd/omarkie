@@ -1,0 +1,17 @@
+{
+  "PDF preview requires the desktop app.": "La previsualització de PDF requereix l'aplicació d'escriptori.",
+  "PDF viewer": "Visor PDF",
+  "Open in system PDF viewer": "Obre al visor PDF del sistema",
+  "Restore split width": "Restaura l'amplada dividida",
+  "Expand PDF viewer": "Expandeix el visor PDF",
+  "Close PDF viewer": "Tanca el visor PDF",
+  "Close PDF viewer (Esc)": "Tanca el visor PDF (Esc)",
+  "Previous page": "Pàgina anterior",
+  "Page number": "Número de pàgina",
+  "Next page": "Pàgina següent",
+  "Reset zoom to 100%": "Restableix el zoom al 100 %",
+  "Fit width": "Ajusta a l'amplada",
+  "Loading PDF...": "Carregant el PDF...",
+  "Office document preview requires LibreOffice; open it externally instead.": "La previsualització de documents d'Office requereix LibreOffice; obre'l externament.",
+  "LibreOffice did not produce a PDF preview.": "LibreOffice no ha generat cap previsualització en PDF."
+}
