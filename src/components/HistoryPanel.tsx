@@ -44,7 +44,7 @@ export function HistoryPanel({ close }: { close(): void }) {
     {panel.edge}
     <header>
       <h2>{t("History")}</h2>
-      <span className="right-panel-actions">{panel.toggle}
+      <span className="right-panel-actions">{panel.wideToggle}{panel.toggle}
         <button type="button" className="icon-button" aria-label={t("Close history")} title={t("Close history")} onClick={close}><X size={15} aria-hidden="true" /></button></span>
     </header>
     <div className="payload-body"><ol ref={list} className="history-steps" aria-label={t("Undo history")}>

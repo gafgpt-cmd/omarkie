@@ -434,7 +434,7 @@ function tokenInlineHtml(
     }
     if (token.type === "html_embed") { const source = spelling(token.content, cursor); append(object(source, renderMarkdown(token.content, documentId, { ...environment, fragment: true, standalone: raw.trim() === source }).replace(/^<p>|<\/p>\n?$/g, ""), "image", cursor)); cursor += source.length; continue; }
     if (token.type === "wiki_embed") { const decoded = token.markup + (token.meta?.attributes || ""), source = spelling(decoded, cursor); append(object(source, renderMarkdown(decoded, documentId, { ...environment, standalone: raw.trim() === source }).replace(/^<p>|<\/p>\n?$/g, ""), "image", cursor)); cursor += source.length; continue; }
-    if (token.type === "wiki_link" || token.type === "vault_tag") {
+    if (token.type === "wiki_link" || token.type === "vault_tag" || token.type === "source_citation") {
       const view = renderMarkdown(token.markup, documentId, { ...environment, fragment: true }).replace(/^<p>|<\/p>\n?$/g, "");
       const source = spelling(token.markup, cursor); append(object(source, view, "reference", cursor)); cursor += source.length; continue;
     }

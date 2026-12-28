@@ -255,6 +255,8 @@ export interface Host {
   readAloud?(text: string | null): Promise<void>;
   openLink(url: string): Promise<unknown>;
   openDocumentLink(id: string, url: string): Promise<unknown>;
+  readPdf?(id: string, url: string): Promise<{ name: string; bytes: Uint8Array }>;
+  openPdfExternal?(id: string, url: string): Promise<unknown>;
   confirmDiscard(name: string): Promise<boolean>;
   confirmClose(name: string): Promise<"save" | "discard" | "cancel">;
   setDirty(dirty: boolean): Promise<unknown>;

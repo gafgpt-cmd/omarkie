@@ -33,6 +33,7 @@ import {
 } from "../shared/srs-core.mjs";
 import { dropStream, streamFile, streamLimit } from "./lecture-stream.mjs";
 import { mayPair, planMoves } from "../shared/glass-moves.mjs";
+import { parseStudyPlaylist, togglePlaylistLine } from "../shared/study-playlist.mjs";
 import { needsRescue, rescueProposals } from "../shared/leech-rescue.mjs";
 import { assertCalcDefinition, calcLimits, evaluateCalc } from "../shared/calc-model.mjs";
 import {
@@ -1397,6 +1398,35 @@ export class GlassService {
   // FSRS schedule is replayed from the card definition plus its answers, so a crash loses nothing.
   studyFile() {
     return path.join(this.storeDir, "study.jsonl");
+  }
+
+  async studyPlaylistFile() {
+    for (const candidate of ["PLAYLIST.md", "playlist.md"]) {
+      const full = path.join(this.root, candidate);
+      const info = await stat(full).catch(() => null);
+      if (info?.isFile() && info.size <= 2 * 1024 * 1024) return { name: candidate, full };
+    }
+    return null;
+  }
+
+  async studyPlaylist() {
+    const found = await this.studyPlaylistFile();
+    if (!found) return { file: null, items: [] };
+    const text = await readFile(found.full, "utf8");
+    return { file: found.name, items: parseStudyPlaylist(text) };
+  }
+
+  async studyPlaylistToggle(input) {
+    if (this.readOnly) throw new Error("This vault is read-only.");
+    if (!Number.isInteger(input.line) || input.line < 1 || typeof input.done !== "boolean") {
+      throw new Error("Invalid playlist toggle request.");
+    }
+    const found = await this.studyPlaylistFile();
+    if (!found) throw new Error("No playlist file found in this vault.");
+    const text = await readFile(found.full, "utf8");
+    const next = togglePlaylistLine(text, input.line, input.done);
+    if (next.changed) await writeFileAtomic(found.full, next.markdown);
+    return { file: found.name, items: parseStudyPlaylist(next.markdown) };
   }
 
   async studyText() {
@@ -3205,6 +3235,10 @@ export class GlassService {
     if (input.action === "canvas-save") return this.canvasSave(input);
     if (input.action === "study-up") return this.studyUp(input);
     if (input.action === "study-find") return this.studyFind(input);
+    if (input.action === "study-playlist" || input.action === "study-playlist-toggle") {
+      this.assertReady();
+      return input.action === "study-playlist" ? this.studyPlaylist() : this.studyPlaylistToggle(input);
+    }
     if (input.action === "study-sections" || input.action === "study-cards") {
       this.assertReady();
       if (!this.sync) throw new Error("The vault index is not running. Open the folder in Omarkie first.");
