@@ -1,0 +1,17 @@
+{
+  "PDF preview requires the desktop app.": "PDF preview requires the desktop app.",
+  "PDF viewer": "PDF viewer",
+  "Open in system PDF viewer": "Open in system PDF viewer",
+  "Restore split width": "Restore split width",
+  "Expand PDF viewer": "Expand PDF viewer",
+  "Close PDF viewer": "Close PDF viewer",
+  "Close PDF viewer (Esc)": "Close PDF viewer (Esc)",
+  "Previous page": "Previous page",
+  "Page number": "Page number",
+  "Next page": "Next page",
+  "Reset zoom to 100%": "Reset zoom to 100%",
+  "Fit width": "Fit width",
+  "Loading PDF...": "Loading PDF...",
+  "Office document preview requires LibreOffice; open it externally instead.": "Office document preview requires LibreOffice; open it externally instead.",
+  "LibreOffice did not produce a PDF preview.": "LibreOffice did not produce a PDF preview."
+}

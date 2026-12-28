@@ -1,0 +1,17 @@
+{
+  "PDF preview requires the desktop app.": "PDF 预览需要桌面应用。",
+  "PDF viewer": "PDF 阅读器",
+  "Open in system PDF viewer": "在系统 PDF 阅读器中打开",
+  "Restore split width": "恢复分栏宽度",
+  "Expand PDF viewer": "展开 PDF 阅读器",
+  "Close PDF viewer": "关闭 PDF 阅读器",
+  "Close PDF viewer (Esc)": "关闭 PDF 阅读器 (Esc)",
+  "Previous page": "上一页",
+  "Page number": "页码",
+  "Next page": "下一页",
+  "Reset zoom to 100%": "重置缩放到 100%",
+  "Fit width": "适应宽度",
+  "Loading PDF...": "正在加载 PDF…",
+  "Office document preview requires LibreOffice; open it externally instead.": "预览 Office 文档需要安装 LibreOffice；请改用外部应用打开。",
+  "LibreOffice did not produce a PDF preview.": "LibreOffice 未生成 PDF 预览文件。"
+}
