@@ -438,7 +438,8 @@ try {
         assert.equal(options.title, language === "es" ? "Exportar Estudio como Markdown" : "Export Estudio as Markdown");
       }
       const markdown = await readFile(exported, "utf8");
-      assert.ok(markdown.includes(d.lead) && markdown.includes("```mermaid"));
+      assert.ok(markdown.includes(d.lead));
+      assert.match(markdown, new RegExp(`^1\\. ${d.first}\\S*\\n2\\. ${d.next}\\S*$`, "mu"), "a flow with no branch exports as numbered steps");
       if (language === "en" || language === "es") {
         for (const [shade, name] of [["light", "omarchy-light"], ["dark", "omarchy-dark"]]) {
           await theme(page, t, name);

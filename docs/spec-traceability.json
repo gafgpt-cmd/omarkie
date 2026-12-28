@@ -37545,7 +37545,8 @@
       "file": "tests/fold-estudio-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "assert.ok(markdown.includes(d.lead) && markdown.includes(\"```mermaid\"))",
+        "assert.ok(markdown.includes(d.lead))",
+        "assert.match(markdown, new RegExp(`^1\\\\. ${d.first}\\\\S*\\\\n2\\\\. ${d.next}\\\\S*$`, \"mu\"), \"a flow with no branch exports as numbered steps\")",
         "expect(fold(page, t).getByRole(\"status\").filter({ hasText: t(\"Marp slides exported.\") })).toBeVisible()",
         "assert.ok(slides.includes(`footer: '${t(\"AI\")} · ${t(\"Estudio\")}'`), `Marp footer in ${language}`)",
         "assert.ok(slides.replace(/ \\(e\\d+\\)/gu, \"\").includes(`- ${d.first} → ${d.next}`) && slides.includes(`## ${t(\"Evidence\")}`) && slides.includes(d.lead))",
