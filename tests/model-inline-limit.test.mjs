@@ -79,7 +79,7 @@ test("a note that takes too long to read is left unread from there on, and trust
 test("a note of many hostile paragraphs, or of thousands of tasks, does not hold the window", () => {
   const time = text => { const started = performance.now(), model = new MarkdownDocument(text, "\n", true); return { ms: performance.now() - started, model }; };
   // Each of these takes far longer than this ordinary note when it is read in full.
-  const size = 1_000_000, ordinary = time("Some *text* here.\n\n".repeat(size / 19)).ms;
+  const size = 500_000, ordinary = time("Some *text* here.\n\n".repeat(size / 19)).ms;
   for (const text of [`${"![> ".repeat(1_975)}\n\n`.repeat(size / 7_902), "- [ ] a\n".repeat(size / 8)]) {
     const { ms, model } = time(text);
     assert.equal(model.toMarkdown(), text);

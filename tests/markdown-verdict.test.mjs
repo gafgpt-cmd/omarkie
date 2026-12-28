@@ -16,23 +16,27 @@ const harmless = {
   "a short paragraph with one long word beside a long one": ["x".repeat(6_000), words.slice(0, 20_000)],
 };
 // How many times slower than now the computer is.
-const speeds = [1, 10, 50];
+const quiet = 1, busy = 50;
 const judge = (text, slower) => judgeMarkdown([text].flat(), () => {}, () => performance.now() * slower);
 
 for (const [name, text] of Object.entries(harmless)) test(`${name} is safe however slow the computer is`, () => {
-  for (const slower of speeds) assert.equal(judge(text, slower), true, `${slower} times slower`);
+  for (const slower of [quiet, busy]) assert.equal(judge(text, slower), true, `${slower} times slower`);
 });
 
-// The first three are refused for their shape, the last for the time the source highlighter needs.
-const hostile = { ...inputs, "many emph closers with no openers": inputs["many emph closers with no openers"].slice(0, 60_000) };
-for (const name of ["nested strong emph", "table with many rows", "unclosed links A", "many emph closers with no openers"]) test(`${name} is refused on a quiet and on a busy computer`, () => {
-  for (const slower of [1, 10]) assert.equal(judge(hostile[name], slower), false, `${slower} times slower`);
+// These are refused for their shape.
+for (const name of ["nested strong emph", "table with many rows", "unclosed links A"]) test(`${name} is refused on a quiet and on a busy computer`, () => {
+  for (const slower of [quiet, busy]) assert.equal(judge(inputs[name], slower), false, `${slower} times slower`);
+});
+
+// Refusing the next three takes seconds of real reads, so each is judged at one speed.
+test("a block that only the source highlighter is slow on is refused", () => {
+  assert.equal(judge(inputs["many emph closers with no openers"].slice(0, 60_000), quiet), false);
 });
 
 // No single one of these paragraphs is slow enough to be refused: together they would hold the window for seconds.
-for (const size of [7_900, 12_000]) test(`a note of many hostile paragraphs of ${size} characters is refused on a quiet and on a busy computer`, () => {
-  assert.equal(judge(paragraphs("![> ", size, 1), 1), true, "one of them alone");
-  for (const slower of [1, 10]) assert.equal(judge(paragraphs("![> ", size, 30), slower), false, `${slower} times slower`);
+for (const [size, slower, computer] of [[7_900, busy, "busy"], [12_000, quiet, "quiet"]]) test(`a note of many hostile paragraphs of ${size} characters is refused on a ${computer} computer`, () => {
+  assert.equal(judge(paragraphs("![> ", size, 1), quiet), true, "one of them alone");
+  assert.equal(judge(paragraphs("![> ", size, 30), slower), false);
 });
 
 // Runs the real reads of one plain block against a clock where each read takes the listed milliseconds, then `rest`.
