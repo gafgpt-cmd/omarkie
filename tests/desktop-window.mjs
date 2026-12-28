@@ -93,18 +93,22 @@ export async function isolatedEnvironment(environment, { pluginDefaults = false,
   return isolated;
 }
 
-// Read aloud falls back to an installed system voice, so a launch expecting "not configured" sees PATH with those voices shadowed out.
-export async function withoutSystemVoice(environment) {
-  const voices = new Set(["spd-say", "espeak-ng", "espeak"]), folders = [];
+// The app uses some programs it finds on PATH, so a launch expecting "none here" sees PATH with those shadowed out.
+export async function withoutPrograms(environment, programs) {
+  const folders = [];
   for (const [index, folder] of (environment.PATH ?? "").split(path.delimiter).filter(Boolean).entries()) {
     const names = await readdir(folder).catch(() => []);
-    if (!names.some(name => voices.has(name))) { folders.push(folder); continue; }
-    const shadow = path.join(environment.OMARKIE_DATA_DIR, "path", String(index));
+    if (!names.some(name => programs.includes(name))) { folders.push(folder); continue; }
+    const shadow = path.join(environment.OMARKIE_DATA_DIR, "path", `${programs[0]}-${index}`);
     await mkdir(shadow, { recursive: true });
-    await Promise.all(names.filter(name => !voices.has(name)).map(name => symlink(path.join(folder, name), path.join(shadow, name)).catch(error => { if (error.code !== "EEXIST") throw error; })));
+    await Promise.all(names.filter(name => !programs.includes(name)).map(name => symlink(path.join(folder, name), path.join(shadow, name)).catch(error => { if (error.code !== "EEXIST") throw error; })));
     folders.push(shadow);
   }
-  const isolated = { ...environment, PATH: folders.join(path.delimiter) };
+  return { ...environment, PATH: folders.join(path.delimiter) };
+}
+
+export async function withoutSystemVoice(environment) {
+  const isolated = await withoutPrograms(environment, ["spd-say", "espeak-ng", "espeak"]);
   const { offlineVoice } = await import("../electron/tts.mjs");
   assert.equal(await offlineVoice(isolated.PATH), "", "a system voice is still on PATH");
   return isolated;

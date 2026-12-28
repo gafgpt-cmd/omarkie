@@ -574,7 +574,6 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   };
   const nearestAt = (point: { x: number; y: number }) => nearestBlock(blocks.current, point, block => tileShift.current.get(block.line));
   const [voice, setVoice] = useState<Pick<VoiceInfo, "configured" | "valid" | "key" | "language" | "notes">>({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto", notes: [] });
-  const ocrSetup = t("Reading ink needs a text recognition program, and none is set up on this computer.");
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
   const voiceStarting = useRef(false);
@@ -639,7 +638,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   };
   const [lensOn, setLensOn] = useState(false);
   const [lens, setLens] = useState<{ x: number; y: number } | null>(null);
-  const [ocrReady, setOcrReady] = useState(false);
+  const [ocrSetup, setOcrSetup] = useState<string | undefined>(() => t("Reading ink needs a text recognition program, and none is set up on this computer."));
   const [scrub, setScrub] = useState<ScrubView | null>(null);
   // The slider's requested stop while a long history replays it in the service; the next step starts from here.
   const [scrubAim, setScrubAim] = useState<number | null>(null);
@@ -3209,10 +3208,10 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     let live = true;
     const check = async () => {
       try {
-        const reply = await window.desktop?.ocrAvailable?.<{ value?: { available: boolean }; available?: boolean } | null>();
+        const reply = await window.desktop?.ocrAvailable?.<{ value?: { available: boolean; reason?: string }; available?: boolean; reason?: string } | null>();
         if (!live || !reply) return;
         const value = "value" in reply ? reply.value : reply;
-        setOcrReady(!!value?.available);
+        if (value?.available) setOcrSetup(undefined); else if (value?.reason) setOcrSetup(value.reason);
       } catch { /* no hook means no button */ }
     };
     void check();
@@ -4186,7 +4185,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   // The arrow just drawn or picked, else the next one the Arrow tool will draw.
   const arrowRow = tool === "arrow" || (atRest(tool) && !!selectedArrow && arrows.some(item => item.id === selectedArrow));
   const pickInkMode = (mode: "read" | "board") => {
-    if (mode === "read" && !ocrReady) { setNotice(ocrSetup); return; }
+    if (mode === "read" && ocrSetup) { setNotice(ocrSetup); return; }
     setOpenTrash(false); setNotice(""); setChip(null);
     setTool({ change: state => pickMode(state, mode) });
   };
@@ -4256,7 +4255,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     onUpdate={updateArrow} onDelete={removeMark} onClose={() => setSelectedArrow(undefined)} onXray={openXray} /> : null;
   const onForPage = study.exam ? [...onInPage, t("Exam")] : onInPage;
   const inkPalette = rowOf(tools) ? <GlassInkRow tools={tools} change={changeInk} box={measurePopover} page={onForPage} ink={ink.length} board={!!(note && host.canvas)}
-    readSetup={ocrReady ? undefined : ocrSetup} onMode={pickInkMode} onMerge={() => void openMerge(ink[ink.length - 1].id)} /> : null;
+    readSetup={ocrSetup} onMode={pickInkMode} onMerge={() => void openMerge(ink[ink.length - 1].id)} /> : null;
   const cutoutPalette = tool === "cutout" ? <div className="glass-palette" ref={measurePopover} role="group" aria-label={t("Cut shape")} data-glass-palette="cutout">
     <p className="glass-palette-title">{t("Scissors")}</p>
     <div className="glass-palette-row">

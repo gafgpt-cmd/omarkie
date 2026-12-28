@@ -264,7 +264,7 @@ export interface Host {
   canvas?<Request extends CanvasRequest>(request: Request): Promise<CanvasReplies[Request["action"]]>;
   // Files dropped on a board: `paths` are file tree drags, `files` are OS files, located by the preload.
   canvasDrop?(request: { board: string; home?: boolean; paths: string[] }, files: File[]): Promise<{ files: { file: string; picture: boolean }[] }>;
-  ocrAvailable?(): Promise<{ ok?: boolean; value?: { available: boolean } } | { available: boolean } | null>;
+  ocrAvailable?(): Promise<{ ok?: boolean; value?: { available: boolean; reason?: string } } | { available: boolean; reason?: string } | null>;
   glassOcr?(request: { png: string }): Promise<{ ok?: boolean; value?: { text: string }; error?: string } | null>;
   exportGlass?(request: { note: string; mode: string; stop?: LevelId; target?: string; order?: string[] }): Promise<{ out: string; files: string[]; note: string } | null>;
   importGlass?(): Promise<{ note: string; file: string } | null>;

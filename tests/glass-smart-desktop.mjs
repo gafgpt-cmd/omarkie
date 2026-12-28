@@ -11,11 +11,13 @@ import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
-import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, assertSameRawSize, isolatedEnvironment, withoutPrograms } from "./desktop-window.mjs";
 import { closeView } from "./shell-views.mjs";
 import { useTool } from "./glass-tray.mjs";
+import { tesseractStandIn } from "./tesseract-stand-in.mjs";
 
-// G17 smart ink: geometric gestures, the undo chip, Alt ask, peek lens, time scrub, OCR hook.
+// G17 smart ink: geometric gestures, the undo chip, Alt ask, peek lens, time scrub, Read with a chosen program, with the
+// Tesseract on PATH, and with neither.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-smart-"));
 const vault = path.join(home, "vault"), doc = "smart.md", file = path.join(vault, doc);
 const heading = "Smart notes";
@@ -286,8 +288,25 @@ try {
   await expect(page.locator("[data-arrow]")).toHaveCount(1);
   await closeElectron(app);
 
-  // Without OMARKIE_OCR Read still shows and says how to set the hook up; nothing is bundled.
-  ({ app, page, errors } = await launchApp({ OMARKIE_OCR: "" }));
+  // With nothing set, the Tesseract on PATH reads the ink.
+  const bin = path.join(home, "bin");
+  await tesseractStandIn(bin, ["eng", "osd"], "echo read by tesseract");
+  ({ app, page, errors } = await launchApp({ OMARKIE_OCR: "", PATH: [bin, env.PATH].join(path.delimiter) }));
+  await resize(app, page, 1440);
+  await ready(page);
+  await glassMenu(page, true);
+  await trayOf(page).getByRole("button", { name: "Pen", exact: true }).click();
+  await expect(page.locator("[data-glass-ocr]")).not.toHaveAttribute("aria-disabled", "true");
+  await page.locator("[data-glass-ocr]").click();
+  const drawn = await page.locator('.glass-ink path[data-ink-tool="highlighter"]').first().boundingBox();
+  await page.mouse.click(drawn.x + drawn.width / 2, drawn.y + Math.min(4, drawn.height / 2));
+  await expect(page.locator(".glass-note textarea").last()).toHaveValue("read by tesseract");
+  await expect(trayOf(page).locator("[data-glass-saved]")).toHaveAttribute("data-glass-saved", "saved");
+  assert.deepEqual(errors, []);
+  await closeElectron(app);
+
+  // With neither, Read still shows and says a program is needed; nothing is bundled.
+  ({ app, page, errors } = await launchApp({ OMARKIE_OCR: "", PATH: (await withoutPrograms(env, ["tesseract"])).PATH }));
   await resize(app, page, 1440);
   await ready(page);
   await glassMenu(page, true);

@@ -5,6 +5,7 @@
   "That picture is locked. Unlock it to delete it.": "此图片已锁定。解锁后才能删除。",
   "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "语音功能需要语音识别程序。请在 Omarchy Setup > Defaults > Dictation 中选择 voxtype，或安装带模型的 whisper-cli。",
   "Reading ink needs a text recognition program, and none is set up on this computer.": "识别墨迹需要文字识别程序，此电脑尚未设置。",
+  "Tesseract is installed on this computer, but its language data for {{language}} ({{data}}) is missing. Install that data to read ink.": "此电脑已安装 Tesseract，但缺少{{language}}的语言数据（{{data}}）。安装该数据后才能识别墨迹。",
   "Restore": "恢复",
   "Hide": "隐藏",
   "{{count}} off screen_other": "{{count}} 个在屏幕外",

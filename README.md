@@ -127,6 +127,13 @@ Install [Pandoc](https://pandoc.org/installing.html) for DOCX, ODT, EPUB and oth
 
 PDFs (Linux and Windows): **Open** a `.pdf`, or pass one to `omarkie`, and Omarkie opens a Markdown copy with its pictures, made by an external PDF-to-Markdown converter and kept in the data folder (`PDF/`), so an unchanged PDF opens again without converting. The converter is called as `<converter> <file.pdf> --output <folder>` and must write a `.md` file there. Omarkie uses `OMARKIE_PDF_CONVERTER` (a path, or a JSON list such as `["python3", "/path/to/orchestrator.py"]`), else a `pdf-converter` file with the same content in the data folder, else `pdf-md` on `PATH`. Without a converter, or when it fails, Omarkie offers to open the PDF in your PDF viewer.
 
+### Read handwriting offline
+
+- The pen in **Memory fold** and **Read** in Draw turn ink into text with [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html). Install it separately, with the language data for your app language: `eng`, `spa`, `cat`, `ron` or `chi_sim`.
+- Nothing to set: Omarkie uses the `tesseract` it finds on `PATH`. A missing language or program = the buttons say so.
+- To use another program, set `OMARKIE_OCR` before launching the app: one program, or a JSON list of the program and its arguments, with `{image}` where the picture goes. It must print the text. It wins over Tesseract.
+- Tesseract is made for print: check what it read before you use it. No reader is bundled or downloaded.
+
 ### Read aloud offline
 
 - Desktop: **More actions → Read selection or paragraph**, **Read from cursor**, or **Stop reading**.
