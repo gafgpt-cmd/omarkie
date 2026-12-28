@@ -2,7 +2,7 @@
 // old SM-2 answers (0-5) become FSRS reviews there. Pure: electron/deck-queue.mjs reads and writes.
 // Idempotent: a twin or answer already in the journal is never written again.
 import { deckMagnet, deckSource } from "./deck-magnet.mjs";
-import { cardId, srsDefaults } from "./srs-core.mjs";
+import { cardId, srsDefaults, validSchedule } from "./srs-core.mjs";
 
 // SM-2 below 3 is a miss; 3 recalled with effort, 4 after hesitation, 5 perfect.
 function deckGrade(rating) {
@@ -52,15 +52,16 @@ export function deckQueueRecords(entries, study, noteIdOf, rev) {
     const target = twin?.id ?? id;
     kept.add(target);
     const note = entry.document.slice(0, srsDefaults.noteLimit);
+    const start = validSchedule(entry.schedule) ? { schedule: entry.schedule } : {};
     if (!twin) {
       const created = [entry.at, history[0]?.at].filter(Boolean).sort()[0];
-      records.push({ op: "card", id: target, noteId, note, magnet, front: entry.front, back: entry.back, source: deckSource, created });
+      records.push({ op: "card", id: target, noteId, note, magnet, front: entry.front, back: entry.back, source: deckSource, created, ...start });
     } else {
       // A rescued twin keeps the text the reader chose in review.
       const nextNoteId = noteId || twin.noteId;
       const front = twin.preRescue ? twin.front : entry.front, back = twin.preRescue ? twin.back : entry.back;
-      if (twin.noteId !== nextNoteId || twin.note !== note || twin.front !== front || twin.back !== back)
-        records.push({ op: "card", id: twin.id, noteId: nextNoteId, note, magnet: twin.magnet, front, back, source: deckSource, created: twin.created, rev: rev() });
+      if (twin.noteId !== nextNoteId || twin.note !== note || twin.front !== front || twin.back !== back || start.schedule && !twin.schedule)
+        records.push({ op: "card", id: twin.id, noteId: nextNoteId, note, magnet: twin.magnet, front, back, source: deckSource, created: twin.created, ...start, rev: rev() });
       if (twin.suspended && twin.suspendedBy === "deck") records.push({ op: "card-suspension", id: twin.id, suspended: false, rev: rev() });
     }
     for (const answer of history) {

@@ -13,12 +13,17 @@ const t = createTranslator("en");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-obsidian-ports-"));
 const vault = path.join(home, "vault");
+// Asked for: an imported card keeps the due day its note holds; one that cannot be read starts new and says so.
+const dueDay = new Date();
+dueDay.setHours(0, 0, 0, 0);
+dueDay.setDate(dueDay.getDate() + 9);
+const dueText = [dueDay.getFullYear(), String(dueDay.getMonth() + 1).padStart(2, "0"), String(dueDay.getDate()).padStart(2, "0")].join("-");
 const files = {
   "dashboard.md": "# Dashboard\n\n```dataview\nTABLE status, due FROM \"projects\" WHERE status = \"active\" SORT due ASC\n```\n\n```dataview\nLIST FROM #archive\n```\n",
   "projects/alpha.md": "---\nstatus: active\ndue: 2026-03-01\n---\n# Alpha\n\nSee [[beta]].\n",
   "projects/beta.md": "---\nstatus: done\ndue: 2026-02-01\ntags: [archive]\n---\n# Beta\n",
   "projects/gamma.md": "---\nstatus: active\ndue: 2026-01-15\n---\n# Gamma\n\nGamma body.\n",
-  "cards.md": "# Cells\n\nMitochondria::Powerhouse of the cell\n\nWhat is ATP?\n?\nEnergy currency\n\nThe ==nucleus== holds DNA.\n",
+  "cards.md": `# Cells\n\nMitochondria::Powerhouse of the cell <!--SR:!${dueText},12,270-->\n\nWhat is ATP?\n?\nEnergy currency\n<!--SR:!someday,4,270-->\n\nThe ==nucleus== holds DNA.\n`,
 };
 await mkdir(path.join(vault, "projects"), { recursive: true });
 for (const [name, content] of Object.entries(files)) await writeFile(path.join(vault, name), content);
@@ -101,7 +106,9 @@ try {
   await rich.locator("h1").click();
   await page.keyboard.press("Control+Alt+Shift+KeyC");
   const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
-  await expect(cards).toContainText("Spaced Repetition: 3 cards found, 3 new.");
+  await expect(cards).toContainText("Spaced Repetition: 3 cards found, 3 new. 1 keeps its review date. 1 has a review date that cannot be read and starts as new.");
+  await expect(cards.getByText(`Due ${new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(dueDay)} · every 12 d`, { exact: true })).toHaveCount(1);
+  await expect(cards.getByText("Review date not readable: starts as new", { exact: true })).toHaveCount(1);
   const answers = cards.getByRole("textbox", { name: "Answer", exact: true });
   await expect(answers).toHaveCount(3);
   await expect(answers.first()).toHaveValue("Powerhouse of the cell");
@@ -110,6 +117,7 @@ try {
   const journal = (await readFile(path.join(vault, ".omarkie", "store.jsonl"), "utf8")).trim().split("\n").map(row => JSON.parse(row).entry);
   assert.deepEqual(journal.map(entry => entry.front), ["Mitochondria", "What is ATP?", "The […] holds DNA."]);
   assert.ok(journal.every(entry => entry.document === "cards.md" && entry.anchor.hash));
+  assert.deepEqual(journal.map(entry => entry.schedule && [entry.schedule.due, entry.schedule.interval]), [[dueDay.toISOString(), 12], undefined, undefined]);
   await cards.getByRole("button", { name: "Test me", exact: true }).click();
   const study = page.getByRole("complementary", { name: "Test me", exact: true });
   await expect(study.getByRole("button", { name: "Show answer", exact: true })).toBeFocused();

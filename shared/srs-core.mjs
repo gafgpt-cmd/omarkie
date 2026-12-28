@@ -1,6 +1,6 @@
 // Study scheduling: FSRS-6 through ts-fsrs, one review queue per vault.
 // Pure functions over journal lines; electron/glass-service.mjs owns the disk.
-import { FSRS, Rating, createEmptyCard, generatorParameters } from "ts-fsrs";
+import { FSRS, Rating, State, createEmptyCard, generatorParameters } from "ts-fsrs";
 import cardLimits from "./srs-card-limits.json" with { type: "json" };
 import { validReadingProgress } from "./incremental-reading.mjs";
 import { leechThreshold } from "./leech-rescue.mjs";
@@ -37,6 +37,23 @@ export function emptySchedule(at) {
   return createEmptyCard(new Date(at));
 }
 
+/** A card's own starting schedule, as the reading store keeps it (CardSchedule in reading-store.ts). */
+export function validSchedule(value) {
+  const between = (number, min, max) => finite(number) && number >= min && number <= max;
+  return !!value && typeof value.due === "string" && Number.isFinite(Date.parse(value.due)) && Number.isInteger(value.interval)
+    && between(value.interval, 0, 36_525) && between(value.stability, 0.001, 36_500) && between(value.difficulty, 1, 10);
+}
+
+// Where replay starts: an imported card at its own due date and interval, any other card new.
+function startSchedule(card) {
+  if (!card.schedule) return emptySchedule(card.created);
+  const { due, interval, stability, difficulty } = card.schedule, at = new Date(due);
+  // The last review never falls after the import, or an early answer would count a negative wait.
+  const reviewed = Math.min(at.getTime() - interval * 86_400_000, Date.parse(card.created));
+  return { ...emptySchedule(card.created), due: at, scheduled_days: interval, stability, difficulty,
+    reps: Math.max(1, Math.round(Math.log2(interval + 1))), state: State.Review, last_review: new Date(reviewed) };
+}
+
 // One card is one label, menu card or marked bubble; the id is stable per source.
 export function cardId(noteId, magnet) {
   return `s-${noteId}-${magnet}`.slice(0, srsDefaults.idLimit);
@@ -56,6 +73,8 @@ export function validStudyCard(record) {
   return typeof record.created === "string" && Number.isFinite(Date.parse(record.created));
 }
 
+const startOf = card => card?.schedule ? { schedule: card.schedule } : {};
+
 export function parseStudyText(value) {
   const cards = new Map(), reviews = [], suspensions = [], exams = new Map(), labels = new Map(), reading = new Map(), unknown = [];
   let invalid = 0;
@@ -74,6 +93,8 @@ export function parseStudyText(value) {
         id: record.id, noteId: record.noteId, note: text(record.note, srsDefaults.noteLimit),
         magnet: record.magnet, front: record.front, back: record.back,
         source: text(record.source, srsDefaults.sourceLimit), created: record.created,
+        // A later line may come from a writer that does not know the start; the card keeps it.
+        ...startOf(validSchedule(record.schedule) ? record : cards.get(record.id)),
         ...(cards.get(record.id)?.suspended ? { suspended: true } : {}),
         ...(cards.get(record.id)?.suspendedBy ? { suspendedBy: cards.get(record.id).suspendedBy } : {}),
         ...(cards.get(record.id)?.rescueLapses !== undefined ? { rescueLapses: cards.get(record.id).rescueLapses } : {}),
@@ -91,7 +112,8 @@ export function parseStudyText(value) {
         || replacements[0]?.id !== original.id || new Set(replacements.map(card => card?.id)).size !== replacements.length
         || replacements.some((card, index) => !validStudyCard(card) || card.noteId !== original.noteId
           || card.source !== original.source || (index > 0 && cards.has(card.id)))) { invalid += 1; continue; }
-      for (const card of replacements) cards.set(card.id, { ...card, rescueLapses: card.id === original.id ? record.lapses : 0,
+      // Only the original keeps its start: a card split from it is new.
+      for (const { schedule: _start, ...card } of replacements) cards.set(card.id, { ...card, ...(card.id === original.id ? startOf(original) : {}), rescueLapses: card.id === original.id ? record.lapses : 0,
         ...(card.id === original.id && original.suspended ? { suspended: true } : {}),
         ...(card.id === original.id && original.suspendedBy ? { suspendedBy: original.suspendedBy } : {}),
         ...(card.id === original.id ? { preRescue: [...(original.preRescue ?? []), { front: original.front, back: original.back }] } : {}) });
@@ -147,7 +169,7 @@ function reviewsFor(reviews, id) {
 const replayed = new WeakMap();
 export function scheduleOf(card, reviews) {
   const ordered = reviewsFor(reviews, card.id);
-  if (!ordered.length) return emptySchedule(card.created);
+  if (!ordered.length) return startSchedule(card);
   const kept = replayed.get(ordered);
   if (kept?.created === card.created) return kept.schedule;
   const schedule = replaySchedule(card, ordered);
@@ -156,7 +178,7 @@ export function scheduleOf(card, reviews) {
 }
 
 function replaySchedule(card, ordered) {
-  let state = emptySchedule(card.created);
+  let state = startSchedule(card);
   if (!ordered.length) return state;
   const fsrs = scheduler();
   // The answered grade alone: `repeat` would schedule all four at every step.
@@ -169,7 +191,7 @@ function replaySchedule(card, ordered) {
 
 // When the card lapsed: each answer that took its FSRS lapse count up, oldest first.
 export function lapseTimes(card, reviews) {
-  let state = emptySchedule(card.created);
+  let state = startSchedule(card);
   const fsrs = scheduler(), times = [];
   for (const review of reviewsFor(reviews, card.id)) {
     const next = fsrs.repeat(state, new Date(review.at))[ratings[review.rating]]?.card;
@@ -182,7 +204,7 @@ export function lapseTimes(card, reviews) {
 
 // Each answer with the schedule before and after it, oldest first: what an exported review log needs.
 export function scheduleSteps(card, reviews) {
-  let schedule = emptySchedule(card.created);
+  let schedule = startSchedule(card);
   const fsrs = scheduler(), steps = [];
   for (const review of reviewsFor(reviews, card.id)) {
     const next = fsrs.repeat(schedule, new Date(review.at))[ratings[review.rating]]?.card;

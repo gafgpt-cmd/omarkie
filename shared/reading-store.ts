@@ -27,9 +27,12 @@ export type StudyItem<A = ReadingTarget> = { id: string } & (
   | { type: "confidence"; anchor: A; level: ConfidenceLevel }
 );
 
+/** Review state a card brings from another app: when it is due (ISO instant), its interval in days, and its FSRS memory. */
+export interface CardSchedule { due: string; interval: number; stability: number; difficulty: number }
+
 export type ReadingItem<A = ReadingTarget> = { id: string } & (
   | { type: "note"; body: string; anchor: A }
-  | { type: "card"; front: string; back: string; anchor?: A; deleted?: boolean }
+  | { type: "card"; front: string; back: string; anchor?: A; deleted?: boolean; schedule?: CardSchedule }
   | { type: "answer"; cardId: string; rating: number }
 ) | StudyItem<A>;
 

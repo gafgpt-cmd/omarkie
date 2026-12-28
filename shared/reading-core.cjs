@@ -108,12 +108,19 @@ module.exports = function readingCore(digest, translate = message => message) {
     if (!block.block.trim() || block.block.length > 262_144) throw invalid();
     return readingAnchor({ ...block, quote: text(value.quote) });
   }
+  // Same limits as validSchedule in srs-core.mjs, which this file cannot import.
+  function cardSchedule(value) {
+    const between = (number, min, max) => typeof number === "number" && number >= min && number <= max;
+    if (!value || typeof value.due !== "string" || !Number.isFinite(Date.parse(value.due)) || !Number.isInteger(value.interval)
+      || !between(value.interval, 0, 36_525) || !between(value.stability, 0.001, 36_500) || !between(value.difficulty, 1, 10)) throw invalid();
+    return { due: value.due, interval: value.interval, stability: value.stability, difficulty: value.difficulty };
+  }
   function itemAt(item) {
     if (!item || !kinds.has(item.type)) throw invalid();
     const base = { id: identifier(item.id), type: item.type };
     switch (item.type) {
       case "note": return { ...base, body: text(item.body), anchor: target(item.anchor) };
-      case "card": return { ...base, front: text(item.front), back: text(item.back), ...(item.anchor === undefined ? {} : { anchor: target(item.anchor) }), ...(item.deleted === undefined ? {} : { deleted: boolean(item.deleted) }) };
+      case "card": return { ...base, front: text(item.front), back: text(item.back), ...(item.anchor === undefined ? {} : { anchor: target(item.anchor) }), ...(item.deleted === undefined ? {} : { deleted: boolean(item.deleted) }), ...(item.schedule === undefined ? {} : { schedule: cardSchedule(item.schedule) }) };
       case "answer": return { ...base, cardId: identifier(item.cardId), rating: number(item.rating, 0, 5) };
       case "sheet": return { ...base, name: text(item.name, 80), colour: colour(item.colour), order: number(item.order, 0, 1_000_000), visible: boolean(item.visible) };
       case "scrap": {

@@ -64,7 +64,7 @@ test("Spaced Repetition cards parse every syntax with anchors into the source no
     "Mitochondria::Powerhouse of the cell", "Ribosome:::Protein factory",
     "What is ATP?", "?", "Energy currency", "costs $5 and $& to make", "",
     "The ==nucleus== holds ==DNA==.", "",
-    "Done::Yes <!--SR:!2026-03-01,3,250-->", "<!--", "Hidden::Card", "-->", "After::Comment",
+    "Done::Yes <!--SR:!2000-01-01,1,250-->", "<!--", "Hidden::Card", "-->", "After::Comment",
   ].join("\n");
   const drafts = cardDrafts(source, defaultSyntax);
   assert.deepEqual(drafts.map(({ front, back }) => [front, back]), [

@@ -1,9 +1,11 @@
-import type { ReadingEntry, ReadingItem, ReadingStore, ReadingTarget } from "../shared/reading-store.ts";
-import { scheduleReview, type RecallRating, type ReviewSchedule } from "./flashcard-schedule.ts";
+import type { CardSchedule, ReadingEntry, ReadingItem, ReadingStore, ReadingTarget } from "../shared/reading-store.ts";
+import { difficultyToEase, scheduleReview, type RecallRating, type ReviewSchedule } from "./flashcard-schedule.ts";
 import { t } from "./i18n.ts";
 
 export type StoredCard = Extract<ReadingEntry, { type: "card" }>;
 export type CardDraft = Extract<ReadingItem, { type: "card" }>;
+/** A card read from a note. `unreadable`: its schedule comment could not be read, so it starts as a new card. */
+export type ImportedDraft = Omit<CardDraft, "id" | "type"> & { unreadable?: boolean };
 type StoredNote = Extract<ReadingEntry, { type: "note" }>;
 export const cardsPerNote = 10;
 export type ReviewGrade = "again" | "hard" | "good" | "easy";
@@ -71,10 +73,10 @@ export function suggestCards(cards: readonly StoredCard[], highlights: readonly 
 }
 
 /** Imported drafts not saved yet, within the per-note limit. A card is the same when source, answer and question match. */
-export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit<CardDraft, "id" | "type">[], manual = cards.length) {
+export function freshImports(cards: readonly StoredCard[], drafts: readonly ImportedDraft[], manual = cards.length) {
   const key = (card: Pick<CardDraft, "front" | "anchor">) => card.anchor ? JSON.stringify([anchorKey(card.anchor), normalize(card.front)]) : "";
   const seen = new Set(cards.map(key));
-  const fresh: Omit<CardDraft, "id" | "type">[] = [];
+  const fresh: ImportedDraft[] = [];
   let saved = 0, skipped = 0;
   for (const draft of drafts) {
     const id = key(draft);
@@ -88,9 +90,14 @@ export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit
 
 export const cardKey = (document: string, id: string) => JSON.stringify([document, id]);
 
+// The SM-2 twin of an imported start: two repetitions, so the next pass grows the interval by its ease.
+const importedSchedule = ({ due, interval, difficulty }: CardSchedule): ReviewSchedule =>
+  ({ repetitions: 2, intervalDays: Math.max(1, interval), easeFactor: difficultyToEase(difficulty) / 100, dueAt: due });
+
 export function cardSchedules(entries: readonly ReadingEntry[]) {
   const answers = entries.filter(entry => entry.type === "answer").sort((a, b) => a.at.localeCompare(b.at));
-  const schedules = new Map<string, ReviewSchedule>();
+  const schedules = new Map(entries.flatMap(entry => entry.type === "card" && entry.schedule
+    ? [[cardKey(entry.document, entry.id), importedSchedule(entry.schedule)] as const] : []));
   for (const answer of answers) {
     const card = cardKey(answer.document, answer.cardId);
     schedules.set(card, scheduleReview(schedules.get(card), answer.rating as RecallRating, answer.at));

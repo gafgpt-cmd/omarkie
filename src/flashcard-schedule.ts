@@ -6,6 +6,10 @@ export interface ReviewSchedule {
   dueAt: string;
 }
 
+// SM-2 ease in percent and FSRS difficulty 1-10, as obsidian-spaced-repetition (MIT) maps them: ease 130 is hardest, 370 easiest.
+export const easeToDifficulty = (ease: number) => 10 - (Math.min(370, Math.max(130, ease)) - 130) / 240 * 9;
+export const difficultyToEase = (difficulty: number) => Math.round(130 + (10 - difficulty) / 9 * 240);
+
 const day = 86_400_000;
 
 export function scheduleReview(previous: ReviewSchedule | undefined, rating: RecallRating, reviewedAt: string): ReviewSchedule {

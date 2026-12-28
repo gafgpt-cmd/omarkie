@@ -1,10 +1,11 @@
 // Ported from obsidian-spaced-repetition (MIT, Stephen Mwangi) src/parser.ts, question-type.ts and question.ts splitText,
 // plus clozecraft 0.4.0 (MIT, MotaOcimar) cloze patterns and notes. Provenance: third-party/obsidian-ports/NOTICE.
-// Read-only: review state embedded in notes (<!--SR:...-->) is stripped from card text, never interpreted or rewritten.
+// Read-only: review state embedded in notes (<!--SR:...-->) is read as the card's start and never rewritten.
 import { createMarkdown } from "../../../shared/markdown.mjs";
 import { parserContext } from "../../../shared/parser-context.mjs";
 import { headingText } from "../../../shared/wiki-syntax.mjs";
-import type { ReadingTarget } from "../../../shared/reading-store.ts";
+import type { CardSchedule, ReadingTarget } from "../../../shared/reading-store.ts";
+import { easeToDifficulty } from "../../flashcard-schedule.ts";
 
 export interface CardSyntax {
   singleLine: string;
@@ -24,8 +25,9 @@ export const defaultSyntax: CardSyntax = { singleLine: "::", singleLineReversed:
 export type CardKind = "single" | "single-reversed" | "multi" | "multi-reversed" | "cloze";
 /** One question block in the source; lines are 0-based and inclusive. */
 export interface ParsedQuestion { kind: CardKind; text: string; firstLine: number; lastLine: number }
-export interface CardSide { front: string; back: string; quote: string }
-export type CardDraftSource = { front: string; back: string; anchor: ReadingTarget };
+/** `slot`: the card's place among its siblings, which is its place in the schedule comment. */
+export interface CardSide { front: string; back: string; quote: string; slot: number }
+export type CardDraftSource = { front: string; back: string; anchor: ReadingTarget; schedule?: CardSchedule; unreadable?: boolean };
 
 const SCHEDULE_COMMENT = "<!--SR:";
 const METADATA_CALLOUT = "> [!sr|card-metadata]";
@@ -109,10 +111,46 @@ export function questionText(text: string) {
     if (callout) { if (line.includes(SCHEDULE_COMMENT)) callout = false; continue; }
     lines.push(line);
   }
-  let question = lines.join("\n").replace(/<!--SR:.+-->/gm, "").trimEnd();
+  let question = lines.join("\n").replace(/<!--SR:(?:.*-->|.*$)/gm, "").trimEnd();
   const trimmed = question.trimStart();
   if (/^#[^\s#]+/.test(trimmed)) question = trimmed.replace(/^#[^\s#]+/, "").trimStart();
   return question.replace(/ (\^[a-zA-Z0-9-]+)$/, "").trimEnd();
+}
+
+/** The plugin's date for a sibling that was never reviewed. */
+const NEVER_REVIEWED = "2000-01-01";
+const DAY_ENTRY = /^(\d{4}-\d{2}-\d{2}),(\d+)(?:\.\d+)?,(\d+)$/;
+const INSTANT = String.raw`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z`;
+const FSRS_ENTRY = new RegExp(String.raw`^fsrs,(${INSTANT}),(\d+),([\d.]+),([\d.]+),([0-3]),\d+,\d+,\d+,(?:-|${INSTANT})$`);
+
+type CardStart = Pick<CardDraftSource, "schedule" | "unreadable">;
+const between = (value: number, min: number, max: number) => value >= min && value <= max;
+
+/** One entry of a schedule comment. A field that does not read exactly gives no date at all. */
+function cardStart(entry: string): CardStart {
+  const [, day, wholeDays, ease] = DAY_ENTRY.exec(entry) ?? [];
+  if (day === NEVER_REVIEWED) return {};
+  if (day) {
+    const [year, month, date] = day.split("-").map(Number), interval = Number(wholeDays);
+    // A due day starts at midnight where the reader is. Date rolls 31 February over, so compare it back.
+    const due = new Date(year, month - 1, date);
+    if (due.getFullYear() !== year || due.getMonth() !== month - 1 || due.getDate() !== date || interval > 36_525 || !Number(ease)) return { unreadable: true };
+    return { schedule: { due: due.toISOString(), interval, stability: Math.min(36_500, Math.max(0.1, interval)), difficulty: easeToDifficulty(Number(ease)) } };
+  }
+  const [, at, days, stable, hard, state] = FSRS_ENTRY.exec(entry) ?? [];
+  if (!at) return { unreadable: true };
+  if (state === "0") return {};
+  const due = new Date(at), interval = Number(days), stability = Number(stable), difficulty = Number(hard);
+  if (Number.isNaN(due.getTime()) || due.toISOString().slice(0, 19) !== at.slice(0, 19)
+    || interval > 36_525 || !between(stability, 0.001, 36_500) || !between(difficulty, 1, 10)) return { unreadable: true };
+  return { schedule: { due: due.toISOString(), interval, stability, difficulty } };
+}
+
+/** The start of every sibling card, by slot; a slot past the end was never reviewed. Null: the comment itself is broken. */
+function cardStarts(text: string): CardStart[] | null {
+  if (!text.includes(SCHEDULE_COMMENT)) return [];
+  const comment = /<!--SR:(.*?)-->/.exec(text)?.[1].trim();
+  return comment ? comment.replace(/^!/, "").split("!").map(entry => cardStart(entry.trim())) : null;
 }
 
 function lineIndex(lines: string[], marker: string) {
@@ -122,21 +160,21 @@ function lineIndex(lines: string[], marker: string) {
 /** Expands one question into its card sides; reversed questions yield two, clozes one per deletion group. */
 export function expandQuestion(question: ParsedQuestion, syntax: CardSyntax = defaultSyntax): CardSide[] {
   const text = questionText(question.text);
-  const pair = (front: string, back: string) => ({ front: front.trim(), back: back.trim(), quote: back.trim() });
+  const pair = (front: string, back: string, slot = 0) => ({ front: front.trim(), back: back.trim(), quote: back.trim(), slot });
   switch (question.kind) {
     case "single":
     case "single-reversed": {
       const separator = question.kind === "single" ? syntax.singleLine : syntax.singleLineReversed;
       const index = text.indexOf(separator);
       const [front, back] = [text.slice(0, index), text.slice(index + separator.length)];
-      return question.kind === "single" ? [pair(front, back)] : [pair(front, back), pair(back, front)];
+      return question.kind === "single" ? [pair(front, back)] : [pair(front, back), pair(back, front, 1)];
     }
     case "multi":
     case "multi-reversed": {
       const lines = text.split("\n");
       const index = lineIndex(lines, question.kind === "multi" ? syntax.multiline : syntax.multilineReversed);
       const [front, back] = [lines.slice(0, index).join("\n"), lines.slice(index + 1).join("\n")];
-      return question.kind === "multi" ? [pair(front, back)] : [pair(front, back), pair(back, front)];
+      return question.kind === "multi" ? [pair(front, back)] : [pair(front, back), pair(back, front, 1)];
     }
     case "cloze": return new ClozeCrafter(syntax.clozePatterns).cards(text);
   }
@@ -241,7 +279,7 @@ class ClozeCrafter {
         back = back.replace(deletion.raw, () => step === "h" ? "…" : deletion.answer);
       });
       // Upstream emits blank cards for unused classic numbers (only c2 present); skip them.
-      if (asked.length) sides.push({ front: front.trim(), back: back.trim(), quote: asked.join(" · ") });
+      if (asked.length) sides.push({ front: front.trim(), back: back.trim(), quote: asked.join(" · "), slot: numbers ? numbers[card] - 1 : card });
     }
     return sides;
   }
@@ -271,9 +309,11 @@ export function cardDrafts(source: string, syntax: CardSyntax = defaultSyntax): 
     // The rendered block holding the card, as the reading layer anchors highlights to it.
     const map = blocks.find(([start, end]) => start <= question.firstLine && question.firstLine < end);
     const block = (map ? lines.slice(map[0], map[1]) : lines.slice(question.firstLine, question.lastLine + 1)).join("\n").trimEnd();
+    const starts = cardStarts(question.text);
     for (const side of expandQuestion(question, syntax)) {
       if (!side.front || !side.back) continue;
-      drafts.push({ front: side.front, back: side.back, anchor: { block, headings: headings(question.firstLine), line: question.firstLine + 1, quote: side.quote } });
+      drafts.push({ front: side.front, back: side.back, anchor: { block, headings: headings(question.firstLine), line: question.firstLine + 1, quote: side.quote },
+        ...(starts ? starts[side.slot] : { unreadable: true }) });
     }
   }
   return drafts;

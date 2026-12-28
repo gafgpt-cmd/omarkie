@@ -29,10 +29,12 @@ License: MIT, reproduced in LICENSE-spaced-repetition in this directory.
 
 Inspected source -> adapted module in src/plugins/ports:
 - src/parser.ts + src/question-type.ts + src/question.ts (splitText) -> srs-cards.ts
+- <!--SR:...--> format and SM-2 to FSRS conversion -> srs-cards.ts, src/flashcard-schedule.ts, shared/srs-core.mjs
 - command wiring (no upstream UI code) -> spaced_repetition.ts
 
-Kept: single-line, reversed, multiline and cloze card syntax; configurable separators.
-Left out: decks, review queue, scheduling and <!--SR:...--> state; Study cards schedules with its own SM-2.
+Kept: single-line, reversed, multiline and cloze card syntax; configurable separators; due date, interval and ease or
+FSRS memory from <!--SR:...-->, read once at import.
+Left out: decks, review queue, scheduling and writing <!--SR:...-->; Study cards schedules from there.
 Notes are never rewritten. Fixed while porting: HTML-comment skip, `$` in replacements.
 
 clozecraft 0.4.0 (cloze logic used by Spaced Repetition)
