@@ -14,6 +14,8 @@ export const noteEmbed = target => {
 };
 export const baseEmbed = target => /\.base$/i.test(String(target ?? "").split("#")[0].trim());
 export const audioEmbed = target => /\.(?:mp3|wav|m4a|ogg)$/i.test(String(target ?? "").split("#")[0].trim());
+// Files that play or open beside the note and have no text to show in it.
+export const fileEmbed = target => audioEmbed(target) || /\.(?:mp4|webm|pdf|canvas)$/i.test(String(target ?? "").split("#")[0].trim());
 const folderOf = relative => relative.split("/").slice(0, -1).join("/");
 const scheme = /^[a-z][a-z\d+.-]*:|^[/\\]{2}/i;
 
