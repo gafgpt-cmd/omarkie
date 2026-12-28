@@ -3,13 +3,14 @@
 // text, while a square or tall one keeps a sensible size. Sizes the writer gave, floats, table cells, small pictures
 // and the Off setting stay as they were. The shape limits live in src/editor/pictureShape.ts. Two faults found on the
 // way are kept from coming back: a PDF stretched each photo wider than the page and left late photos blank.
+// A photo in an embedded note follows the same rule against the embed's own text, before and after it loads.
 import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -37,8 +38,18 @@ const content = ["# Coast", text,
   `![Floated harbour](harbour-small.jpg){float=right}\n\n${text} ${text} ${text}`,
   "## Last", text, "![Late still](still.jpg)", text, "![Late lighthouse](lighthouse.jpg)", text].join("\n\n") + "\n";
 await writeFile(file, content);
+// The embedded note sits in its own folder, and enough text comes first that its photos are still to load when it opens.
+await mkdir(path.join(root, "album"));
+for (const [name, picture] of Object.entries({ "wide.jpg": photos["still.jpg"], "large.jpg": photos["harbour.jpg"], "square.jpg": photos["village-small.jpg"], "tall.jpg": photos["lighthouse.jpg"], "icon.jpg": photos["icon.jpg"] })) await writeFile(path.join(root, "album", name), await photo(...picture));
+const visit = "# Visit\n\n![[Album]]\n", album = ["# Album", ...Array(80).fill(text),
+  "![Album wide](wide.jpg)", text, "![Album large](large.jpg)", text, '<img src="wide.jpg" alt="Album HTML wide">', text,
+  "![Album square](square.jpg)", text, "![Album tall](tall.jpg)", text, "![Album icon](icon.jpg)", text,
+  "![Album sized](large.jpg){width=200}", text, '<img src="large.jpg" alt="Album styled" style="width: 180px">', text].join("\n\n") + "\n";
+await writeFile(path.join(root, "visit.md"), visit);
+await writeFile(path.join(root, "album", "Album.md"), album);
 await writeFile(path.join(root, "preferences.json"), JSON.stringify({ editorColumns: 127, fontSize: 16 }));
-await writeFile(path.join(root, "session.json"), JSON.stringify({ version: 1, activeId: "coast", documents: [{ id: "coast", path: file, name: "coast.md", content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), bom: false, lineEnding: "\n" }] }));
+const documents = [["coast", content], ["visit", visit]].map(([id, content]) => ({ id, path: path.join(root, `${id}.md`), name: `${id}.md`, content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), bom: false, lineEnding: "\n" }));
+await writeFile(path.join(root, "session.json"), JSON.stringify({ version: 1, folder: root, activeId: "coast", documents }));
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: root, OMARKIE_LANGUAGE: "en" }, { filesClosed: true }); delete env.ELECTRON_RUN_AS_NODE; delete env.OMARKIE_DEV_URL;
 const app = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
 try {
@@ -52,7 +63,7 @@ try {
   const loaded = name => image(name).evaluate(image => image.complete && image.naturalWidth > 0);
   // The text's own box, so "fills the column" is measured against the words above and below the photo.
   const box = name => image(name).evaluate(image => {
-    const words = [...image.closest(".rich-document").querySelectorAll("p")].find(line => !line.querySelector("img") && line.textContent.startsWith("The harbour")).getBoundingClientRect();
+    const words = [...image.closest(".note-embed-body, .rich-document").querySelectorAll("p")].find(line => !line.querySelector("img") && line.textContent.startsWith("The harbour")).getBoundingClientRect();
     const { left, right, width, height } = image.getBoundingClientRect();
     return { size: [width, height], gaps: [left - words.left, words.right - right], column: words.width };
   });
@@ -106,6 +117,25 @@ try {
   // Off also lifts the height limit, as before: a large tall photo is as wide as the text.
   await fills("Late lighthouse", [3000, 4000], "when off");
   await limit(2, { "Late lighthouse": [450, 600] });
+
+  // The same photos inside an embedded note.
+  const open = id => app.evaluate(({ BrowserWindow }, document) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "opened", document }), documents.find(record => record.id === id));
+  await open("visit");
+  const embeddedSizes = async where => {
+    for (const [name, shape] of Object.entries({ "Album wide": [320, 180], "Album large": [2000, 1500], "Album HTML wide": [320, 180] })) await fills(name, shape, where);
+    for (const [name, size] of Object.entries({ "Album square": [500, 500], "Album tall": [450, 600], "Album icon": [128, 96], "Album sized": [200, 150], "Album styled": [180, 135] })) near((await box(name)).size, size, `${name} ${where}`);
+  };
+  const names = ["Album wide", "Album large", "Album HTML wide", "Album square", "Album tall", "Album icon", "Album sized", "Album styled"];
+  await image("Album styled").waitFor({ state: "attached" });
+  for (const name of names) assert.equal(await loaded(name), false, `${name} is still to load`);
+  await embeddedSizes("in an embedded note before it loads");
+  for (const name of names) {
+    await image(name).evaluate(image => image.scrollIntoView({ block: "center" }));
+    await expect.poll(() => loaded(name)).toBe(true);
+  }
+  await embeddedSizes("in an embedded note");
+  await open("coast");
+  await rich.getByRole("heading", { name: "Last", exact: true }).waitFor({ state: "attached" });
 
   // A slow disk at print time: each photo arrives late, and none may be missing from the page.
   await app.evaluate(({ session }) => session.defaultSession.webRequest.onBeforeRequest({ urls: ["omarkie-asset://*/*"] }, (_, respond) => setTimeout(() => respond({}), 3000)));

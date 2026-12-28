@@ -272,6 +272,7 @@ These rules cover a picture alone on its line with no size of its own:
 | Small wide picture, such as an icon or a badge | Enlarged up to 2× |
 
 - Nothing is ever wider than the text column.
+- Photos in an embedded note follow the same rules; there the column is the text inside the embed.
 - Preferences → Image → Standalone image scale limit: 1.5× lowers the 2× above; landscape photos still fill the column. **Off (natural size)** enlarges nothing.
 - Explicit dimensions take precedence: Markdown `{width=N}`, wiki `![[image|N]]`, or HTML dimensions. Floated pictures, pictures in tables and pictures within a line of text keep their size.
 - Display only. Markdown, HTML and Word exports, and the full-window Image viewer are unchanged. A PDF keeps the 600 px height for square and tall photos and enlarges nothing.

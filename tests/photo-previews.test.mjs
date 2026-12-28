@@ -59,6 +59,8 @@ test("renderer selects previews while HTML and portable export retain original b
   const model = new MarkdownDocument("![camera](camera.jpg)");
   const cold = renderNode(model.nodes[0], "photo", new Map()).querySelector("img");
   assert.equal(cold.hasAttribute("srcset"), false, "the original supplies dimensions when metadata is unavailable");
+  const embedded = JSDOM.fragment(renderMarkdown("![camera](camera.jpg)\n\n<img src=\"portrait.jpeg\">", "photo", { fragment: true, embedded: true }));
+  assert.deepEqual([...embedded.querySelectorAll("img")].map(image => image.hasAttribute("srcset")), [false, false], "the same inside an embedded note");
   rememberImageSizes("photo", { "camera.jpg": [3000, 2000], "portrait.jpeg": [1800, 2400] });
   const rendered = renderNode(model.nodes[0], "photo", new Map());
   assert.match(rendered.querySelector("img").srcset, /preview=800/);

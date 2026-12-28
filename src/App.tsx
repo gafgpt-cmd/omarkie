@@ -188,6 +188,7 @@ export default function App() {
       const current = embedSession.current, record = current.documents.find(item => item.id === id);
       return record && { relative: vaultRelative(current.folder, record.path) ?? "", content: record.content };
     },
+    sizes: (id, sources) => host.imageSizes(id, sources),
     open: async (relative, line) => {
       if (/\.base$/i.test(relative)) { setBaseOpen(relative); return; }
       const file =embedSession.current.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === relative);
