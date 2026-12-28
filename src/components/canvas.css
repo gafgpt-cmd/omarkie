@@ -47,6 +47,7 @@ input.canvas-editor{flex:0 0 auto;padding:2px 6px}
 .canvas-empty-card strong{font-size:14px;color:var(--ink)}
 .canvas-empty-card p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
 .canvas-empty-card button{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:6px 14px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:var(--on-accent,#fff);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.canvas-empty-card button.ai-plan-open{border-color:var(--border);background:var(--paper);color:var(--ink)}
 .canvas-toolbar button:disabled{color:var(--muted);opacity:.55;cursor:default}
 .canvas-conflict{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .canvas-conflict span{flex:1;min-width:200px}

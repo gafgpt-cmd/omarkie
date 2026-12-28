@@ -43,5 +43,3 @@
 .ai-plan-item[data-decided="rejected"] > :not(.ai-plan-choice) { opacity: .55; }
 .ai-plan-choice { display: flex; gap: 8px; }
 .ai-plan-choice b { display: inline-flex; align-items: center; gap: 5px; }
-/* On a blank board adding a card stays the filled button. */
-.canvas-empty-card button.ai-plan-open { border-color: var(--border); background: var(--paper); color: var(--ink); }
