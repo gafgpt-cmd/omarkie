@@ -1,5 +1,5 @@
 // Real app: while Study is still loading, the Scratchpad opens at its key and takes every letter; what it saves and a workspace
-// key do their work once Study is there. Study's own file is held back for longer than any fixed delay would wait.
+// key do their work once Study is there, and so do Board and Flatten. Study's own file is held back for longer than any fixed delay would wait.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
@@ -9,6 +9,7 @@ import { expect } from "playwright/test";
 import { appReady } from "./app-readiness.mjs";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
 import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { menuCommand } from "./menu-command.mjs";
 import { closeView, openView, viewWord } from "./shell-views.mjs";
 
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-study-slow-load-")));
@@ -20,14 +21,15 @@ let selected = 0;
 const source = `# Kidney\n\n${["Renal blood flow", "Water balance", "Potassium"].map(topic => `## ${topic}\n\n${[1, 2, 3].map(index => `${topic} point ${index}: the kidney adjusts this **quantity** minute by minute, so a single reading says little.`).join("\n\n")}`).join("\n\n")}\n`;
 
 // Each case has its own profile and note; `start` launches the app on them again, as a person who closed it would.
-async function check(label, run) {
+async function check(label, run, { open = "vault" } = {}) {
   if (only && !only.test(label)) return;
   selected += 1;
   const profile = path.join(home, `profile-${selected}`), vault = path.join(profile, "vault"), file = path.join(vault, "kidney.md");
   await mkdir(vault, { recursive: true });
+  await mkdir(path.join(profile, open), { recursive: true });
   await writeFile(file, source);
   const record = { id: "kidney", path: file, name: "kidney.md", content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\n" };
-  await writeFile(path.join(profile, "session.json"), JSON.stringify({ version: 1, activeId: record.id, folder: vault, documents: [record] }));
+  await writeFile(path.join(profile, "session.json"), JSON.stringify({ version: 1, activeId: record.id, folder: path.join(profile, open), documents: [record] }));
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: profile, OMARKIE_LANGUAGE: "en" });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
   let page;
@@ -55,6 +57,21 @@ const studyNotLoaded = page => expect(page.locator("html")).not.toHaveAttribute(
 const study = page => page.locator(".app-shell.learning-mode");
 const scratchpadKey = page => page.keyboard.press("Control+Shift+J");
 const workspaceKey = (page, digit) => page.keyboard.press(`Control+Alt+${digit}`);
+
+const read = page => page.locator('.explode-view[data-ready="true"]:not([data-unseen])');
+const flatten = page => page.locator("[data-glass-flatten]");
+const boardWord = page => viewWord(page, "board").click();
+const flattenCommand = page => menuCommand(page, "Flatten marks into the note…");
+
+// Every answer of one of the app's channels waits until the returned function runs.
+async function holdChannel(app, channel) {
+  await app.evaluate(({ ipcMain }, channel) => {
+    const original = ipcMain._invokeHandlers.get(channel);
+    const held = new Promise(resolve => { globalThis.omarkieTestRelease = () => { ipcMain._invokeHandlers.set(channel, original); resolve(); }; });
+    ipcMain._invokeHandlers.set(channel, async (...args) => { await held; return original(...args); });
+  }, channel);
+  return () => app.evaluate(() => globalThis.omarkieTestRelease());
+}
 
 // Chromium holds back only files a page asks for after a load that began with the route in place, so this loads it again.
 async function startOverHoldingStudy({ page, app }) {
@@ -238,6 +255,118 @@ await check("workspace keys set the note's own sheets once a slow Study has load
   await learn.whileLoading(() => workspaceKey(page, 2));
   learn.release();
   await shows("Study, left on", { drawing: false, folded: true, sheets: true });
+}));
+
+for (const [name, press] of [["X", page => page.keyboard.press("x")], ["Board", boardWord]]) await check(`${name} pressed while a Study left on is still loading opens Read once it is there`, start => start(async ({ page, app }) => {
+  await studyOn(page);
+  const held = await startOverHoldingStudy({ page, app });
+  await expect(study(page)).toHaveCount(1);
+  await held.whileLoading(() => press(page));
+  await expect(read(page)).toHaveCount(0);
+  held.release();
+  await expect(read(page)).toBeVisible();
+  await page.keyboard.press("x");
+  await expect(read(page), "X belongs to Study again, and one press closes Read").toHaveCount(0);
+  await expect(study(page), "Study stays on").toHaveCount(1);
+}));
+
+await check("Flatten pressed while a Study left on is still loading opens once the note's highlights are read", start => start(async ({ page, app }) => {
+  const block = "Water balance point 1: the kidney adjusts this **quantity** minute by minute, so a single reading says little.", quote = "Water balance";
+  const kept = await page.evaluate(async ({ block, quote, line }) => [
+    await window.desktop.readingStore("kidney", { action: "put", item: {
+      id: "mark-water", type: "mark", sheet: "highlights", anchor: { quote, block, headings: ["Kidney", "Water balance"], line }, start: 0, end: quote.length, colour: "amber" } }),
+    // Flatten refuses a note that never had anything on Glass.
+    await window.desktop.glass({ action: "add", note: "kidney.md", magnet: "sticky", fields: { kind: "sticky", text: "Remember this.", color: "yellow", w: 232, h: 168, folded: false, x: 0, y: 0,
+      anchor: { version: 2, landmarks: [{ kind: "block", block, headings: ["Kidney", "Water balance"] }] } } }),
+  ], { block, quote, line: source.split("\n").indexOf(block) + 1 });
+  assert.ok(kept.every(answer => answer?.ok), JSON.stringify(kept));
+  await studyOn(page);
+  const held = await startOverHoldingStudy({ page, app });
+  await held.whileLoading(() => flattenCommand(page));
+  const answer = await holdChannel(app, "document:readingStore");
+  held.release();
+  await studyLoaded(page);
+  await page.waitForTimeout(500);
+  await expect(flatten(page), "a preview now would leave the highlight out").toHaveCount(0);
+  await answer();
+  await expect(flatten(page).locator('[data-glass-flatten-hunk][data-kind="highlight"]')).toHaveCount(1);
+}));
+
+await check("a Flatten that waited for Study and cannot run says why, each time", start => start(async ({ page, app }) => {
+  const why = page.getByText("Save the note before flattening.", { exact: true }).filter({ visible: true });
+  const held = await startOverHoldingStudy({ page, app });
+  await held.whileLoading(() => flattenCommand(page));
+  await expect(why).toHaveCount(0);
+  held.release();
+  await expect(why).toHaveCount(1);
+  await expect(study(page), "Study was on for this press alone").toHaveCount(0);
+  await expect(why, "the message leaves by itself").toHaveCount(0, { timeout: 10_000 });
+  await flattenCommand(page);
+  await expect(why).toHaveCount(1);
+}), { open: "another-folder" });
+
+await check("a Board press that waits for Study goes when Layers, Focus mode or Reader hides Study first", start => start(async ({ page, app }) => {
+  await studyOn(page);
+  for (const [name, hide, back] of [["Layers", "Control+Shift+Y", "Control+Shift+Y"], ["Focus mode", "F8", "F8"], ["Reader", "F10", "F10"]]) {
+    const held = await startOverHoldingStudy({ page, app });
+    await held.whileLoading(() => boardWord(page));
+    await page.keyboard.press(hide);
+    if (name === "Reader") await expect(page.locator(".app-shell.page-only")).toHaveCount(1);
+    else await expect(study(page), name).toHaveCount(0);
+    held.release();
+    await page.keyboard.press(back);
+    await studyLoaded(page);
+    await page.waitForTimeout(500);
+    await expect(read(page), `${name}: Read does not open by itself later`).toHaveCount(0);
+    await page.unrouteAll();
+  }
+}));
+
+await check("a Flatten press that waits for Study stays with its own note", (start, file) => start(async ({ page, app }) => {
+  await writeFile(path.join(path.dirname(file), "liver.md"), "# Liver\n");
+  const held = await startOverHoldingStudy({ page, app });
+  await held.whileLoading(() => flattenCommand(page));
+  await page.keyboard.press("Control+P");
+  const quick = page.getByRole("dialog", { name: "Quick Open", exact: true });
+  await quick.getByRole("combobox").fill("liver.md");
+  await expect(quick.getByRole("option", { selected: true })).toContainText("liver.md");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toContainText("Liver");
+  held.release();
+  await studyOn(page);
+  await studyLoaded(page);
+  await page.waitForTimeout(500);
+  await expect(flatten(page)).toHaveCount(0);
+}));
+
+// The app's own menu greys Flatten out until then; a system menu can still send it.
+const systemFlatten = (_, app) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "glass-flatten" }));
+for (const [name, press, opened] of [["X", page => page.keyboard.press("x"), read], ["Board", boardWord, read], ["Flatten", systemFlatten, flatten]]) await check(`${name} pressed before the last session is back opens on its note`, start => start(async ({ page, app }) => {
+  const restored = await holdChannel(app, "document:restore");
+  await page.reload();
+  await expect(page.locator(".empty-document")).toBeVisible();
+  await press(page, app);
+  await expect(page.locator(".document-editor")).toHaveCount(0);
+  await restored();
+  await expect(opened(page)).toBeVisible();
+}));
+
+for (const [name, press, opened] of [["Board", boardWord, read], ["Flatten", flattenCommand, flatten]]) await check(`${name} pressed on a note that is not drawn yet opens once it is`, start => start(async ({ page, app }) => {
+  // The first drawing waits for a frame; Draw's state comes back meanwhile and closes a Study that nothing uses.
+  await page.addInitScript(() => {
+    const frame = window.requestAnimationFrame.bind(window), waiting = [];
+    window.requestAnimationFrame = run => waiting.push(run);
+    window.omarkieTestDraw = () => { window.requestAnimationFrame = frame; for (const run of waiting) frame(run); };
+  });
+  const drawState = await holdChannel(app, "document:glassState");
+  await page.reload();
+  await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toContainText("Kidney");
+  await press(page);
+  await drawState();
+  await page.waitForTimeout(500);
+  await expect(opened(page)).toHaveCount(0);
+  await page.evaluate(() => window.omarkieTestDraw());
+  await expect(opened(page)).toBeVisible();
 }));
 
 assert.ok(selected > 0, `REGRESSION_ONLY matched no cases: ${process.env.REGRESSION_ONLY ?? "(all)"}`);
