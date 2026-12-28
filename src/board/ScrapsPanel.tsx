@@ -77,7 +77,7 @@ export function ScrapsPanel({ scraps, pictures, target, readOnly, add, addPictur
       add(text);
       field.value = "";
     }}>
-      <input name="scrap" autoComplete="off" aria-label={t("Add a scrap")} placeholder={t("Drop or type, then Enter")} />
+      <input name="scrap" autoComplete="off" aria-label={t("Add a scrap")} placeholder={t("Type or drop")} />
       <button type="button" className="canvas-card-action" data-scrap-picture aria-label={t("Add a picture to Scraps")} title={t("Add a picture to Scraps")} onClick={addPicture}><ImageIcon size={14} /></button>
     </form>}
     {named && carried && <div className="board-scrap-ghost" style={{ left: carried.x, top: carried.y }} aria-hidden="true">{words(named) || t("Picture")}</div>}

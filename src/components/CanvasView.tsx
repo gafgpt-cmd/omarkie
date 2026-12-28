@@ -734,6 +734,11 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
   }, [schedule]);
   const undo = useCallback(() => travel(undoCanvas(historyRef.current)), [travel]);
   const redo = useCallback(() => travel(redoCanvas(historyRef.current)), [travel]);
+  // A change can remake or remove the card or scrap that held the keyboard: the board takes it, so the next Ctrl+Z still arrives.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => { if (document.activeElement === document.body) shell.current?.focus({ preventScroll: true }); });
+    return () => cancelAnimationFrame(frame);
+  }, [canvas]);
   useEffect(() => {
     if (readOnly) return;
     const changed = Object.entries(notes).flatMap(([file, note]): NoteText[] => note.text === undefined || texts.current.get(file) === note.text ? [] : [{ file, text: note.text }]);
@@ -751,7 +756,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
       const start = flow.screenToFlowPosition({ x: box.left + inset, y: box.top + inset }), end = flow.screenToFlowPosition({ x: box.right - inset, y: box.bottom - inset });
       return { x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y };
     };
-    const tools = [...shell.current!.querySelectorAll(".canvas-toolbar,.react-flow__controls,.react-flow__minimap")].map(element => rect(element.getBoundingClientRect()));
+    const tools = [...shell.current!.querySelectorAll(".canvas-toolbar,.react-flow__controls,.react-flow__minimap,.board-scraps")].map(element => rect(element.getBoundingClientRect()));
     const within = rect(pane, 12), middle = within.y + within.height / 2;
     // The band between the tools along the top edge and those along the bottom edge.
     const top = Math.max(within.y, ...tools.filter(tool => tool.y < middle).map(tool => tool.y + tool.height + canvasLimits.grid));
@@ -918,16 +923,27 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     return () => observer.disconnect();
   }, [outline]);
 
+  // The room between the tools, whose rows wrap with the window, so Fit leaves no card under them. Each side keeps at most a third of the board.
+  const fitRoom = useCallback(() => {
+    const pane = shell.current?.querySelector(".react-flow")?.getBoundingClientRect();
+    if (!pane?.height) return fitPadding;
+    const edge = (selector: string, size: (box: DOMRect) => number, least: number) => {
+      const box = shell.current!.querySelector(selector)?.getBoundingClientRect();
+      return box ? Math.max(least, Math.min(pane.height / 3, size(box) + 16)) : least;
+    };
+    return { ...fitPadding, top: edge(".canvas-toolbar", box => box.bottom - pane.top, fitPadding.top), bottom: edge(".canvas-powers", box => pane.bottom - box.top, fitPadding.bottom) };
+  }, []);
+  const fitBoard = useCallback((duration?: number) => void flow.fitView({ padding: fitRoom(), maxZoom: 1, duration }), [fitRoom, flow]);
+
   // The first look at a board fits it when its text stays readable, or starts at its top-left corner.
   const openView = () => {
     if (focusTarget) return;
     if (savedViewport) { if (savedViewport.zoom < readableZoom) void flow.zoomTo(readableZoom); return; }
     const pane = shell.current?.querySelector(".react-flow")?.getBoundingClientRect(), box = flow.getNodesBounds(nodes.filter(node => !node.hidden));
     if (!pane?.width || !box.width) return;
-    const { left, right, top, bottom } = fitPadding;
-    if (Math.min((pane.width - left - right) / box.width, (pane.height - top - bottom) / box.height) >= readableZoom) { void flow.fitView({ padding: fitPadding, maxZoom: 1 }); return; }
-    const tools = shell.current!.querySelector(".canvas-toolbar")?.getBoundingClientRect();
-    void flow.setViewport({ x: left - box.x * readableZoom, y: Math.max(top, tools ? tools.bottom - pane.top + 16 : 0) - box.y * readableZoom, zoom: readableZoom });
+    const { left, right, top, bottom } = fitRoom();
+    if (Math.min((pane.width - left - right) / box.width, (pane.height - top - bottom) / box.height) >= readableZoom) { fitBoard(); return; }
+    void flow.setViewport({ x: left - box.x * readableZoom, y: top - box.y * readableZoom, zoom: readableZoom });
   };
 
   const onNodesChange = useCallback((changeset: NodeChangeset<Card>) => {
@@ -1231,12 +1247,12 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
   }, [commit]);
 
   // Focus and show one card, as if the reader had clicked it.
-  const visit = useCallback((id: string, board = historyRef.current.canvas) => {
+  const visit = useCallback((id: string, board = historyRef.current.canvas, zoom = flow.getZoom()) => {
     selection.current = [id];
     setSelected([id]);
     setNodes(current => current.map(node => node.selected === (node.id === id) ? node : { ...node, selected: node.id === id }));
     const node = canvasNodes(board).find(item => item.id === id);
-    if (node) void flow.setCenter(node.x + node.width / 2, node.y + node.height / 2, { zoom: flow.getZoom(), duration: 200 });
+    if (node) void flow.setCenter(node.x + node.width / 2, node.y + node.height / 2, { zoom, duration: 200 });
     requestAnimationFrame(() => shell.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }));
   }, [flow]);
 
@@ -1299,7 +1315,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     const middle = at ? flow.screenToFlowPosition(at) : view ? { x: view.within.x + view.within.width / 2, y: view.within.y + view.within.height / 2 } : { x: 0, y: 0 };
     const want = { x: snapToGrid(middle.x - width / 2), y: snapToGrid(middle.y - height / 2), width, height };
     selection.current = [id];
-    commit(current => at ? settleInNote(fromScraps(current, id, want), [id]) : fromScraps(current, id, openSpot(withoutScraps(current), want, view)));
+    commit(current => at ? settleInNote(fromScraps(current, id, want), [id]) : fromScraps(current, id, openSpot(current, want, view)));
     setSelected([id]);
     const card = canvasNodes(historyRef.current.canvas).find(item => item.id === id);
     if (card && !at) reveal(card, view);
@@ -1314,8 +1330,8 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
   const tidy = useCallback((mode: "tree" | "radial") => {
     const root = selection.current[0];
     commit(current => tidyBoard(current, { root, mode }));
-    requestAnimationFrame(() => void flow.fitView({ padding: fitPadding, maxZoom: 1, duration: 200 }));
-  }, [commit, flow]);
+    requestAnimationFrame(() => fitBoard(200));
+  }, [commit, fitBoard]);
 
   const play = useCallback(() => {
     const order = chainOrder(historyRef.current.canvas, selection.current[0]);
@@ -1324,8 +1340,8 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     setLinking(null);
     setAdding(false);
     setPlaying({ order, index: 0 });
-    visit(order[0], staged(historyRef.current.canvas, order[0]));
-  }, [visit]);
+    visit(order[0], staged(historyRef.current.canvas, order[0]), Math.max(readableZoom, flow.getZoom()));
+  }, [flow, visit]);
   const step = useCallback((by: number) => setPlaying(current => {
     if (!current) return current;
     const index = Math.max(0, Math.min(current.order.length - 1, current.index + by));
@@ -1363,7 +1379,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
   const unsourced = useMemo<ReadonlySet<string>>(() => new Set(ledger.unsourced), [ledger]);
   const search = useRef<HTMLInputElement>(null);
   const flip = (key: string, on: boolean, set: (value: boolean) => void, value: string) => { set(on); localStorage.setItem(key, on ? value : "off"); };
-  const cardName = (id: string) => { const node = canvasNodes(whole).find(item => item.id === id); return node ? cardLabel(node).replace(/^[^:]+:\s*/, "") || id : id; };
+  const cardName = (id: string) => { const node = canvasNodes(whole).find(item => item.id === id); return node ? cardLabel(node).replace(/^[^:]+:\s*/, "").replace(/^#+\s+/, "") || id : id; };
 
   const cards = useMemo<CardContext>(() => ({
     readOnly: frozen, editing, notes, edit: setEditing, toggleNote,
@@ -1478,7 +1494,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     else if (mod && key === "enter" && !readOnly) { event.preventDefault(); addText(); }
     else if (!mod && !event.altKey && (event.key === "+" || event.key === "=")) { event.preventDefault(); void flow.zoomIn(); }
     else if (!mod && !event.altKey && event.key === "-") { event.preventDefault(); void flow.zoomOut(); }
-    else if (!mod && !event.altKey && event.key === "0") { event.preventDefault(); void flow.fitView({ padding: fitPadding, maxZoom: 1 }); }
+    else if (!mod && !event.altKey && event.key === "0") { event.preventDefault(); fitBoard(); }
     else if ((event.key === "Enter" || event.key === "F2") && !readOnly && selection.current.length === 1 && !(event.target as HTMLElement).closest("button")) {
       // Enter on another focused card selects that card; it must not edit the one selected before.
       const focused = (event.target as HTMLElement).closest?.(".react-flow__node")?.getAttribute("data-id");
@@ -1571,7 +1587,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
             onMoveEnd={(_, viewport) => localStorage.setItem(viewportKey(vault, meta.file), JSON.stringify(viewport))}
             forceColorMode={colorMode} ariaLabelConfig={aria} proOptions={{ hideAttribution: true }} aria-label={t("Board cards")}>
             <Background gap={canvasLimits.grid} />
-            <Controls showInteractive={false} fitViewOptions={{ padding: fitPadding, maxZoom: 1 }} />
+            <Controls showInteractive={false} onFitView={() => fitBoard()} />
             {nodes.length > 0 && <MiniMap pannable zoomable />}
             {!nodes.length && !readOnly && <p className="canvas-empty">{t("Double-click the board or press Ctrl+Enter to add a card.")}</p>}
             <Panel position="top-left" className="canvas-toolbar" aria-label={t("Board tools")}>
@@ -1623,6 +1639,16 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
                   onClick={() => relate(relation)} title={`${relationName(relation)} (${relation === "supports" ? "S" : "C"})`}>{relationName(relation)}</button>)}
                 <button type="button" onClick={weigh} title={`${t("Weight: how strongly")} (W)`}>{t("Weight {{weight}}", { weight: edgeWeight(canvasEdges(canvas).find(edge => edge.id === selectedEdges[0])) })}</button>
               </span>}
+              {linking && <div className="canvas-stage" role="status" data-board-linking>
+                <span>{t("Press the card it leads to.")}</span>
+                <button type="button" onClick={() => setLinking(null)}>{t("Cancel")}</button>
+              </div>}
+              {playing && <div className="canvas-stage" role="region" aria-label={t("Story play")}>
+                <span aria-live="polite">{t("Card {{index}} of {{total}}", { index: playing.index + 1, total: playing.order.length })}<strong>{cardName(playing.order[playing.index])}</strong></span>
+                <button type="button" onClick={() => step(-1)} disabled={!playing.index}>{t("Back")}</button>
+                {playing.index < playing.order.length - 1 && <button type="button" className="canvas-primary" onClick={() => step(1)}>{t("Next")}</button>}
+                <button type="button" className={playing.index < playing.order.length - 1 ? undefined : "canvas-primary"} onClick={stop}>{t("Stop")}</button>
+              </div>}
             </Panel>}
           </ReactFlow>
           {!playing && (!readOnly || scraps.length > 0) && <ScrapsPanel scraps={scraps} pictures={pictures} target={toCorner} readOnly={readOnly} add={text => keepScrap({ type: "text", text, width: 260, height: 140 })}
@@ -1654,16 +1680,6 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
           <button type="button" data-canvas-outline-close title={`${t("Close the outline and go back to the board")} (Esc)`} onClick={() => { setOutline(false); shell.current?.focus({ preventScroll: true }); }}>{t("Close")}</button>
         </div>
       </aside>}
-      {linking && <div className="canvas-stage" role="status" data-board-linking>
-        <span>{t("Press the card it leads to.")}</span>
-        <button type="button" onClick={() => setLinking(null)}>{t("Cancel")}</button>
-      </div>}
-      {playing && <div className="canvas-stage" role="region" aria-label={t("Story play")}>
-        <span aria-live="polite">{t("Card {{index}} of {{total}}", { index: playing.index + 1, total: playing.order.length })} · {cardName(playing.order[playing.index])}</span>
-        <button type="button" onClick={() => step(-1)} disabled={!playing.index}>{t("Back")}</button>
-        <button type="button" className="canvas-primary" onClick={() => step(1)} disabled={playing.index === playing.order.length - 1}>{t("Next")}</button>
-        <button type="button" onClick={stop}>{t("Stop")}</button>
-      </div>}
       {ledgerOpen && <aside id="canvas-ledger" className="canvas-ledger" aria-label={t("Claim ledger")}>
         <header><h3>{t("Claim ledger")}</h3><button type="button" aria-label={t("Close ledger")} onClick={() => setLedgerOpen(false)}><X size={14} /></button></header>
         <h4>{t("Contradictions")} <small>{ledger.contradictions.length}</small></h4>
