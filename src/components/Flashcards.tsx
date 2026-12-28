@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 import { X } from "lucide-react";
 import {
   asCard, cardsPerNote, fallbackQuestion, freshImports, sectionQuestion, plainHighlights, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
-  type CardDraft, type ReviewSession,
+  type CardDraft, type ImportedDraft, type ReviewSession,
 } from "../flashcards";
 import { stickyFromMagnet, type GlassMagnet } from "../glass/glass-model";
 import type { SrsGrade } from "../glass/srs-model";
@@ -12,7 +12,7 @@ import { parseInlineCards } from "../../shared/inline-cards.mjs";
 import { generateQuestions, mimicExam } from "../../shared/question-gen.mjs";
 import { readingClipId } from "../../shared/incremental-reading.mjs";
 import { host } from "../host";
-import { t } from "../i18n";
+import { language, t } from "../i18n";
 import { useOneStep } from "../app-history";
 import { submitKept, useKept } from "../kept-drafts";
 import { QuestionSpeech } from "./QuestionSpeech";
@@ -27,7 +27,7 @@ export interface FlashcardPanel {
   target?: ReadingTarget;
   answer?: { front: string; back: string };
   /** Drafts proposed by the Spaced Repetition port; `found` counts every card it parsed. */
-  imported?: { drafts: Omit<CardDraft, "id" | "type">[]; found: number };
+  imported?: { drafts: ImportedDraft[]; found: number };
   /** Study highlights still without a card (from Fold view's strip): their drafts wait for review, never saved by themselves. */
   highlights?: ReadingTarget[];
   /** OM-203 Study button: "auto" opens at the first step with work (cards made: Quiz; none: Make); "review" opens at Review. */
@@ -36,12 +36,13 @@ export interface FlashcardPanel {
   generate?: boolean;
 }
 
-type Draft = CardDraft & { selected: boolean; typed?: boolean };
+type Draft = CardDraft & { selected: boolean; typed?: boolean; unreadable?: boolean };
 // A panel request fills the drafts once: remounting on a tab switch must not offer them again.
 const seeded = new WeakSet<FlashcardPanel>();
 // New drafts never push out ones the reader has typed in.
 const offered = (next: Draft[]) => (current: Draft[] | null) => [...next, ...current?.filter(draft => draft.typed) ?? []];
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
+const dueDay = new Intl.DateTimeFormat(language, { dateStyle: "medium" });
 const spatialKey = "omarkie:spatial-recall";
 const noEdits: Record<string, undefined> = {};
 
@@ -108,17 +109,20 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
       if (seeded.has(panel)) return;
       seeded.add(panel);
       const existing = items.flatMap(item => asCard(item) ?? []), manual = items.filter(item => item.type === "card").length;
-      const seed = (next: Omit<CardDraft, "id" | "type">[]) => {
+      const seed = (next: ImportedDraft[]) => {
         setDrafts(offered(next.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true }))));
         setQuick(false);
       };
       if (panel.imported) {
         const { fresh, saved, skipped } = freshImports(existing, panel.imported.drafts, manual);
         seed(fresh);
+        const dated = fresh.filter(draft => draft.schedule).length, unreadable = fresh.filter(draft => draft.unreadable).length;
         setImportNote([
           t("Spaced Repetition: {{found}} cards found, {{fresh}} new.", { found: panel.imported.found, fresh: fresh.length }),
           saved ? t("{{saved}} already saved.", { saved }) : "",
           skipped ? t("{{skipped}} left out: a note holds at most {{limit}} cards.", { skipped, limit: cardsPerNote }) : "",
+          dated ? t("{{count}} keep their review date.", { count: dated }) : "",
+          unreadable ? t("{{count}} have a review date that cannot be read and start as new.", { count: unreadable }) : "",
         ].filter(Boolean).join(" "));
       } else if (panel.highlights) {
         const fresh = suggestCards(existing, panel.highlights, [], t("[…]"), fallbackQuestion, manual);
@@ -314,8 +318,8 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
     let saved = false;
     try {
       for (const draft of selected) {
-        const { id: cardId, type, anchor } = draft;
-        const entry = await store(id, { action: "put", item: { id: cardId, type, anchor, front: draft.front.trim(), back: draft.back.trim() } });
+        const { id: cardId, type, anchor, schedule } = draft;
+        const entry = await store(id, { action: "put", item: { id: cardId, type, anchor, front: draft.front.trim(), back: draft.back.trim(), ...(schedule ? { schedule } : {}) } });
         saved = true;
         setEntries(items => [...(items ?? []), entry]);
         setDrafts(items => items?.filter(item => item.id !== draft.id) ?? null);
@@ -508,6 +512,8 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
               const back = event.target.value;
               setDrafts(current => current!.map(item => item.id === draft.id ? { ...item, back, typed: true } : item));
             }} /></label>
+            {draft.schedule && <p className="dialog-note">{t("Due {{date}} · every {{days}} d", { date: dueDay.format(new Date(draft.schedule.due)), days: draft.schedule.interval })}</p>}
+            {draft.unreadable && <p className="dialog-note">{t("Review date not readable: starts as new")}</p>}
           </>}
         </fieldset>)}
         <div className="dialog-actions flashcard-draft-actions"><button type="button" disabled={busy} onClick={() => setDrafts(null)}>{t("取消")}</button>

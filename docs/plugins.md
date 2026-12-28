@@ -45,12 +45,12 @@ Two Obsidian plugins are rewritten as first-party Omarkie modules in `src/plugin
 | Port | Does | Access | Default shortcut |
 | --- | --- | --- | --- |
 | Dataview | Renders ` ```dataview ` `TABLE` / `LIST` fences as tables over frontmatter of notes in the open folder. Click a result to open that note; click the block to edit the query. Unsaved edits count. **Refresh Dataview queries** re-reads the folder | read folder, read current note, open notes | Mod+Alt+Shift+Q |
-| Spaced Repetition | **Import flashcards from this note** parses `Question::Answer`, `:::` reversed, multiline `?` / `??` and `==cloze==` cards, then opens **Study cards** with them as drafts. Review, edit, save; **Test me** schedules them | read current note, propose cards | Mod+Alt+Shift+C |
+| Spaced Repetition | **Import flashcards from this note** parses `Question::Answer`, `:::` reversed, multiline `?` / `??` and `==cloze==` cards, then opens **Study cards** with them as drafts. A card reviewed in Obsidian keeps its due date and interval. Review, edit, save; **Test me** schedules them | read current note, propose cards | Mod+Alt+Shift+C |
 
 - Ports see only `utils.ports`, gated by their catalog `capabilities`. Network, file writes, Node/shell, `App`/workspace internals, DOM/CSS/editor extensions: refused with a message naming the call. Turning a port off ends its access, removes its output and stops its events.
 - Notes are never written. Removing or disabling a port leaves them byte-identical.
 - Dataview not supported: `TASK`, `CALENDAR`, `csv()`, DataviewJS, inline `key:: value` fields, regex functions, `elink()`, `hash()`, `durationformat()`. `file.mtime` / `file.ctime` read as empty with a warning. Results cap at 500 rows.
-- Spaced Repetition: its `<!--SR:…-->` review state is ignored, not converted; imported cards start fresh in the FSRS queue. Already-saved cards are skipped on re-import; a note holds at most 10 cards. Bold and `{{curly}}` cloze patterns: enable in **Plugin settings** (`BOLD_CLOZE`, `CURLY_CLOZE`).
+- Spaced Repetition: an imported card starts from its `<!--SR:…-->` comment, in the plugin's SM-2 or FSRS form: due date and interval as written, ease converted to FSRS difficulty. No comment: the card starts new. A comment that cannot be read: the card starts new and its draft says so; no date is guessed. Past answers and lapses are not carried. Already-saved cards keep the schedule they have and are skipped on re-import; a note holds at most 10 cards. Bold and `{{curly}}` cloze patterns: enable in **Plugin settings** (`BOLD_CLOZE`, `CURLY_CLOZE`).
 
 ## Installing another plugin
 

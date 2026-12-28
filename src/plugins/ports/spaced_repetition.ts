@@ -1,6 +1,6 @@
 // Spaced Repetition port: imports cards written in the Spaced Repetition plugin's note syntax into Study cards.
 // Card syntax from st3v3nmw/obsidian-spaced-repetition and clozecraft (MIT); see third-party/obsidian-ports/NOTICE.
-// Notes are only read. Cards are proposed for review; saving and scheduling stay with Study cards.
+// Notes are only read. Cards are proposed for review with the due date the note holds; saving and later scheduling stay with Study cards.
 import { t } from "../../i18n.ts";
 import type { PortContext } from "./capabilities.ts";
 import { BOLD_CLOZE, cardDrafts, CURLY_CLOZE, defaultSyntax, HIGHLIGHT_CLOZE, type CardSyntax } from "./srs-cards.ts";
