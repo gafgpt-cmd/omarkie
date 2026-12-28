@@ -3,7 +3,8 @@ const TASK_RE = /^(\s*[-*+]\s+\[)([ xX])(\]\s+)(.*)$/;
 const HEADING_RE = /^#{1,6}\s+(.*)$/;
 const MD_LINK_RE = /\[([^\]]+)\]\(([^)\s]+(?:\s+"[^"]*")?)\)/g;
 const WIKI_LINK_RE = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g;
-const ID_COMMENT_RE = /<!--\s*id:([^\s]+)\s*-->/;
+const ID_COMMENT_RE = /\u003c!--\s*id:([^\s]+)\s*--\u003e/;
+const HTML_COMMENT_RE = /\u003c!--[\s\S]*?--\u003e/g;
 
 function normalizeVaultNote(raw) {
   let clean = raw.trim().replace(/^<|>$/g, "").split("#")[0].split("?")[0];
@@ -15,7 +16,7 @@ function normalizeVaultNote(raw) {
 }
 
 function cleanTitle(rest) {
-  let text = rest.replace(/<!--[\s\S]*?-->/g, "").trim();
+  let text = rest.replace(HTML_COMMENT_RE, "").trim();
   const sep = text.indexOf(" · [");
   if (sep > 0) text = text.slice(0, sep);
   text = text.replace(MD_LINK_RE, (_, label) => label).replace(WIKI_LINK_RE, (_, target, alias) => alias || target);
