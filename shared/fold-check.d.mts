@@ -118,7 +118,10 @@ export interface LineCheckResult {
   resolved: FoldLine;
   fallback: "brief" | null;
   warning: boolean;
+  /** Payload words the line dropped, to put back. */
   retryTokens: string[];
+  /** Payload words the line says and its quotes do not, to take out. */
+  addedTokens: string[];
   outOfFold: PinInput[];
   evidenceValid: boolean;
 }
@@ -173,7 +176,9 @@ export interface LadderChunkResult {
   /** Units the retry call named. */
   retried: string[];
 }
+/** What one retry entry names; an empty list is left out. */
+export interface RetryWords { lost?: string[]; added?: string[] }
 export declare function checkLadderChunk(
-  ask: (retry: Record<string, string[]> | null) => Promise<unknown>,
+  ask: (retry: Record<string, RetryWords> | null) => Promise<unknown>,
   context: LadderChunkContext,
 ): Promise<LadderChunkResult>;

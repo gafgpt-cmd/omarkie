@@ -17,7 +17,7 @@ const CHOICE_VERSION = 1;
 // A note without headings has no parts of its own: runs of this many units stand in for them.
 const PART_UNITS = 12;
 const BLOCKS = ["vs", "numeros", "flujo", "caso", "bloques", "buzzwords", "mnemonics", "cards"];
-const NO_LIMITS = Object.freeze({ ...ESTUDIO_LIMITS, ...Object.fromEntries(["vs", "vsRows", "bullets", "nunca", "gaps", ...BLOCKS].map(block => [block, Infinity])) });
+const NO_LIMITS = Object.freeze({ ...ESTUDIO_LIMITS, ...Object.fromEntries(["vs", "vsRows", "bullets", "gaps", ...BLOCKS].map(block => [block, Infinity])) });
 
 /**
  * The note's parts in reading order: the sections of its shallowest heading level used at least twice (a lone title

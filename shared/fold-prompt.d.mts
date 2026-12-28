@@ -2,6 +2,7 @@ import type { RawClass, Slot } from "./fold-format.mjs";
 import type { ChunkPin } from "./fold-cache.mjs";
 import type { AskLoss, FoldLineAnswer } from "./fold-ask.mjs";
 import type { EstudioRetry } from "./fold-estudio.mjs";
+import type { RetryWords } from "./fold-check.mjs";
 
 export interface FoldReply { written: unknown[]; sections: unknown[] }
 /** An Estudio reply as the model sent it: every block, missing ones empty. Quotes are not yet placed. */
@@ -21,7 +22,7 @@ export interface FoldChunkRequest {
   slot: Slot;
   outLang: string;
   chunk: { units: readonly FoldChunkUnit[]; pins: readonly ChunkPin[] };
-  retry?: Record<string, string[]> | readonly EstudioRetry[] | null;
+  retry?: Record<string, RetryWords> | readonly EstudioRetry[] | null;
 }
 export interface FoldAskRequest {
   outLang: string;
@@ -30,7 +31,7 @@ export interface FoldAskRequest {
 
 export declare const FOLD_PROMPT_VERSION: 2;
 export declare const FOLD_SCHEMA_VERSION: 1;
-export declare const ESTUDIO_PROMPT_VERSION: 1;
+export declare const ESTUDIO_PROMPT_VERSION: 3;
 export declare const ESTUDIO_SCHEMA_VERSION: 1;
 export declare const FOLD_REPLY_BYTES: number;
 /** Prompt and schema versions of a slot: both join its chunk keys. */
