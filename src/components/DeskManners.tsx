@@ -135,7 +135,7 @@ export function SideTile({ kind, documents, activeId, boardOpen, openBoard, clos
       {kind === "note" && others.length > 1 && <select aria-label={t("Second note")} value={doc?.id} onChange={event => setNoteId(event.target.value)}>
         {others.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>}
-      <span className="right-panel-actions">{side.toggle}
+      <span className="right-panel-actions">{side.wideToggle}{side.toggle}
         <button type="button" className="icon-button" aria-label={t("Close side tile")} title={t("Close side tile")} onClick={close}><X size={15} aria-hidden="true" /></button></span>
     </header>
     <div className="side-tile-body payload-body" tabIndex={0} data-side-tile-body>

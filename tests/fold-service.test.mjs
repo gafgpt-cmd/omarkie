@@ -371,9 +371,11 @@ test("an Estudio run caches its own chunks beside the ladder's, merges the sheet
   assert.equal((await fold.get({ noteId: NOTE, title: "Physiology", markdown })).stale, 0);
   assert.ok(events.filter(event => event.phase === "chunk").every(event => event.slot === "estudio" && event.estudio.format === "omarkie/fold-estudio"));
 
-  const sheet = (await study.get({ noteId: NOTE, title: "Physiology", markdown, slot: "estudio" })).fold.estudio;
+  const written = await study.get({ noteId: NOTE, title: "Physiology", markdown, slot: "estudio" }), sheet = written.fold.estudio;
   assert.equal(sheet.cards.length, 10, "the merged sheet keeps its card cap");
-  const first = sheet.cards[0].evidence[0].elementId;
+  // The cards are spread over the note, so the edited unit is one whose chunk shows another card as well.
+  const chunkOf = id => written.chunks.find(chunk => chunk.unitIds.includes(id)), idOf = card => card.evidence[0].elementId;
+  const first = idOf(sheet.cards.find(card => sheet.cards.some(other => idOf(other) !== idOf(card) && chunkOf(idOf(other)) === chunkOf(idOf(card)))));
   const target = extractUnits(markdown).find(unit => unit.elementId === first);
   const edited = markdown.slice(0, target.from) + target.markdown.replace(/\b(\p{L}{5,})\b/u, "$1s") + markdown.slice(target.to);
   const stale = await study.get({ noteId: NOTE, title: "Physiology", markdown: edited, slot: "estudio" });

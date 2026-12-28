@@ -35,7 +35,7 @@ import { t, useLanguage } from "./i18n.mjs";
 import { blocksRequest } from "./network.mjs";
 import { openShowcase, showcaseDocuments, showcaseFolderName, showcaseSource } from "./showcase.mjs";
 import { dictionaryDownloadURL, dictionarySource, seedDictionaries } from "./spellcheck.mjs";
-import { convertPdf, isPdf, pdfConverter } from "./pdf.mjs";
+import { convertPdf, isOfficeDocument, isPdf, pdfConverter, renderOfficeToPdf, resolveDocumentPdf, siblingMarkdown } from "./pdf.mjs";
 import { ttsTextLimit } from "../shared/tts.mjs";
 import { keepStoresAway, settleHome, storeHome, storeHomesIn } from "./store-home.mjs";
 // Feature modules load on first use, not before the window (launch budget, tests/perf-budgets.json).
@@ -200,6 +200,8 @@ const send = (command) =>
 const showError = (error) => window && rendererReady ? send({ action: "notice", message: error.message }) : console.error(error);
 // A PDF opens as its Markdown copy; without a converter, or when conversion fails, it can open in the PDF viewer.
 async function openPdf(file) {
+  const sibling = await siblingMarkdown(file);
+  if (sibling) return await store.open(sibling);
   let reason;
   try {
     const converter = await pdfConverter(store.dataDir);
@@ -280,17 +282,16 @@ async function fileOperationNow(operation) {
 let bibliography;
 
 // G17 agent parity: an ink magnet id is the region. The renderer rasterises the stroke it is
-// already painting, then the local OCR hook reads it. Read-only; no journal write.
+// already painting, then the local text reader reads it. Read-only; no journal write.
 async function glassOcrRegion(payload) {
-  const { dataUrlBytes, ocrAvailable, runOcr } = await import("./ocr.mjs");
-  if (!(await ocrAvailable())) throw new Error("Reading ink needs a text recognition program: set OMARKIE_OCR to its command.");
+  const { dataUrlBytes, runOcr } = await import("./ocr.mjs");
   const id = typeof payload?.magnet === "string" ? payload.magnet : "";
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error("--region must be an ink magnet id.");
   if (!window) throw new Error("Open Omarkie to read an ink region.");
   const dataUrl = await window.webContents.executeJavaScript(`window.__omarkieInkPng?.(${JSON.stringify(id)}) ?? null`, true);
   const bytes = dataUrlBytes(dataUrl);
   if (!bytes) throw new Error("That ink stroke is not on screen.");
-  return runOcr(bytes);
+  return runOcr(bytes, language);
 }
 
 let glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, priority: null, started: Promise.resolve() };
@@ -684,12 +685,12 @@ async function screenPdf(image) {
 
 const handlers = {
   payloadRequest: async (_, request) => (await import("./payload.mjs")).requestPayload(request),
-  ocrAvailable: async () => ({ available: await (await import("./ocr.mjs")).ocrAvailable() }),
+  ocrAvailable: async () => (await import("./ocr.mjs")).ocrAvailable(language),
   glassOcr: async (_, request) => {
     const { dataUrlBytes, runOcr } = await import("./ocr.mjs");
     const bytes = dataUrlBytes(request?.png);
     if (!bytes) throw new Error("The ink image is invalid.");
-    return runOcr(bytes);
+    return runOcr(bytes, language);
   },
   payloadKey: async (_, baseUrl, value) => (await import("./payload.mjs")).setPayloadKey(baseUrl, value),
   viewState: (_, _focus, _typewriter, _sidebar, checked, disabled, context) => {
@@ -1391,6 +1392,22 @@ const handlers = {
     if (!target) throw new Error(t("未找到目标"));
     if (!target.startsWith(base + path.sep)) throw new Error(t("链接位于当前文档目录之外，请用“打开文件”选择目标。"));
     send({ action: "opened", document: await store.open(target), anchor });
+  },
+  readPdf: async (_, id, address) => {
+    const record = store.require(id);
+    const target = await resolveDocumentPdf(record.path, store.folder, String(address ?? ""));
+    const sourcePdf = isOfficeDocument(target.logical)
+      ? await renderOfficeToPdf(target.resolved, store.dataDir, await (await interchange()).libreOfficePath(), 120 * 1000, target.logical)
+      : target.resolved;
+    const buffer = await readFile(sourcePdf);
+    if (!buffer.subarray(0, 1024).includes("%PDF-")) throw new Error(t("未找到目标"));
+    return { name: path.basename(target.logical), bytes: new Uint8Array(buffer) };
+  },
+  openPdfExternal: async (_, id, address) => {
+    const record = store.require(id);
+    const target = await resolveDocumentPdf(record.path, store.folder, String(address ?? ""));
+    const failure = await shell.openPath(target.resolved);
+    if (failure) throw new Error(failure);
   },
   discard: async (_, name) => {
     const result = await dialog.showMessageBox(window, {

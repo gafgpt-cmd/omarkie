@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BookOpen, LayoutDashboard, NotebookTabs, X } from "lucide-react";
+import { BookOpen, LayoutDashboard, ListChecks, NotebookTabs, X } from "lucide-react";
 import { MISS_STORE, READ_STORE, readKeys, readMisses, type PersonalQuote } from "../../shared/fold-personal.mjs";
 import { noteMasteryMap, selectMasteryNote, type MasteryCardSample, type RetentionSummary } from "../../shared/mastery-map.mjs";
 import { studyMemory, type StudySection } from "../../shared/study-sections.mjs";
+import type { StudyPlaylistItem } from "../../shared/study-playlist.mjs";
 import { layerCounts } from "../../shared/glass-layers.mjs";
 import type { GlassMagnet } from "../glass/glass-model";
 import { t } from "../i18n";
@@ -21,7 +22,8 @@ interface Due { id: string; note: string; front: string }
 interface Weak extends CockpitTarget { id: string; front: string; weight: number; kind: "card" | "exam" }
 interface Unread { note: string; section: StudySection }
 interface Inventory { notes: Set<string>; sectionsByNote: Map<string, StudySection[]>; unread: Unread[]; misses: Weak[] }
-interface Snapshot extends Inventory { due: Due[]; weak: Weak[]; mastery: MasteryCardSample[]; retention: RetentionSummary }
+interface Snapshot extends Inventory { due: Due[]; weak: Weak[]; mastery: MasteryCardSample[]; retention: RetentionSummary; playlist: PlaylistState }
+interface PlaylistState { file: string | null; items: StudyPlaylistItem[] }
 interface CardRows { due: Due[]; weak: Omit<Weak, "kind">[]; nextDue: number | null; mastery?: MasteryCardSample[]; retention?: RetentionSummary }
 interface NoteCounts { layers: number; drafts: number; media: number; board: number }
 interface SectionPage { notes: { note: string; sections: StudySection[] }[]; next: string | null }
@@ -29,7 +31,7 @@ interface SectionPage { notes: { note: string; sections: StudySection[] }[]; nex
 const pageSize = 10;
 const byText = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
-async function query<T>(action: string, options?: { after: string }) {
+async function query<T>(action: string, options?: Record<string, unknown>) {
   const reply = await window.desktop?.glass?.({ action, ...options });
   if (!reply?.ok) throw new Error(reply?.error ?? t("Could not load the study cockpit."));
   return reply.value as T;
@@ -109,7 +111,11 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
       const load = dirty || !cached ? inventory(vault, life.signal) : Promise.resolve(cached);
       dirty = false;
       try {
-        const [current, cards] = await Promise.all([load, query<CardRows>("study-cards")]);
+        const [current, cards, playlist] = await Promise.all([
+          load,
+          query<CardRows>("study-cards"),
+          query<PlaylistState>("study-playlist").catch(() => ({ file: null, items: [] })),
+        ]);
         if (life.signal.aborted) return;
         cached = current;
         const due = cards.due.filter(card => current.notes.has(card.note));
@@ -118,7 +124,7 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
         weak.sort((a, b) => b.weight - a.weight || byText(a.note, b.note) || byText(a.id, b.id));
         const mastery = (cards.mastery ?? []).filter(card => current.notes.has(card.note));
         const retention = cards.retention ?? { windows: [7, 30, 90].map(days => ({ days, total: 0, passed: 0, rate: null })), streakDays: 0 };
-        setSnapshot({ ...current, due, weak, mastery, retention });
+        setSnapshot({ ...current, due, weak, mastery, retention, playlist });
         setFailed(false);
         const delay = cards.nextDue === null ? 60_000 : Math.min(60_000, Math.max(50, cards.nextDue - Date.now()));
         dueTimer = window.setTimeout(() => { if (!document.hidden) enqueue(); }, delay);
@@ -185,6 +191,24 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
     catch (failure) { setJumpError((failure as Error).message); }
     finally { setJumping(false); }
   }
+  async function togglePlaylistItem(item: StudyPlaylistItem, done: boolean) {
+    setJumpError("");
+    try {
+      const playlist = await query<PlaylistState>("study-playlist-toggle", { line: item.line, done });
+      setSnapshot(prev => prev ? { ...prev, playlist } : prev);
+      return playlist;
+    } catch (failure) {
+      setJumpError((failure as Error).message);
+      return null;
+    }
+  }
+
+  async function openNextUnread(items: readonly StudyPlaylistItem[], afterLine = 0) {
+    const next = items.find(item => !item.done && item.note && item.line > afterLine)
+      ?? items.find(item => !item.done && item.note);
+    if (next?.note) await jump({ note: next.note }, `playlist:${next.id}`, next.title);
+  }
+
   const here = (key: string) => shown?.key === key ? "location" as const : undefined;
   function start(trigger: HTMLButtonElement, id?: string) {
     setReturnTo(trigger);
@@ -216,7 +240,36 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
         const noteCount = (key: keyof NoteCounts | "fold", count: number, label: string, tip: string, to: StudyPlace) =>
           <li key={key}><button type="button" data-cockpit-count={key} title={tip} aria-label={t("{{step}}: {{total}}", { step: label, total: count })}
             disabled={!go} onClick={() => place(to)}><strong>{count}</strong><small>{label}</small></button></li>;
+        const playlistItems = snapshot.playlist.items;
+        const playlistDone = playlistItems.filter(item => item.done).length;
+        const activePlaylistItem = current ? playlistItems.find(item => item.note === current) : undefined;
+        const hasUnreadNote = playlistItems.some(item => !item.done && item.note);
         return <>
+          {playlistItems.length > 0 && <section className="cockpit-lane cockpit-playlist" aria-labelledby="cockpit-playlist" data-lane="playlist">
+            <header>
+              <h3 id="cockpit-playlist"><ListChecks size={16} aria-hidden="true" />{t("Study playlist")}</h3>
+              <output>{playlistDone} / {playlistItems.length}</output>
+            </header>
+            <div className="cockpit-playlist-actions">
+              <button type="button" disabled={jumping || !hasUnreadNote} onClick={() => void openNextUnread(playlistItems)}>{t("Next unread")}</button>
+              {activePlaylistItem && !activePlaylistItem.done && <button type="button" className="primary-button" disabled={jumping} onClick={async () => {
+                const updated = await togglePlaylistItem(activePlaylistItem, true);
+                if (updated) await openNextUnread(updated.items, activePlaylistItem.line);
+              }}>{t("Mark done & next")}</button>}
+            </div>
+            <ul className="cockpit-playlist-list">
+              {playlistItems.map(item => <li key={item.id} className={item.done ? "is-done" : undefined}>
+                <input type="checkbox" checked={item.done} aria-label={t("Mark {{title}} as read", { title: item.title })}
+                  onChange={event => void togglePlaylistItem(item, event.target.checked)} />
+                <button type="button" disabled={jumping || !item.note} aria-current={item.note && item.note === current ? "location" : here(`playlist:${item.id}`)}
+                  onClick={() => item.note && void jump({ note: item.note }, `playlist:${item.id}`, item.title)}>
+                  <strong>{item.title}</strong>
+                  {item.section && <small>{item.section}</small>}
+                </button>
+              </li>)}
+            </ul>
+            {playlistDone === playlistItems.length && <p>{t("All playlist items done.")}</p>}
+          </section>}
           <section className="cockpit-flow" aria-label={t("Study flow")} data-cockpit-flow>
             <header>
               <h3>{t("One review queue")}</h3>

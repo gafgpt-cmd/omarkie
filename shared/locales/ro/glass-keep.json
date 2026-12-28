@@ -5,6 +5,7 @@
   "That picture is locked. Unlock it to delete it.": "Imaginea este blocată. Deblocheaz-o ca să o ștergi.",
   "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "Vocea are nevoie de un program de recunoaștere. Alege voxtype în Omarchy Setup > Defaults > Dictation sau instalează whisper-cli cu un model.",
   "Reading ink needs a text recognition program, and none is set up on this computer.": "Citirea cernelii necesită un program de recunoaștere a textului, iar pe acest calculator nu este configurat niciunul.",
+  "Tesseract is installed on this computer, but its language data for {{language}} ({{data}}) is missing. Install that data to read ink.": "Tesseract este instalat pe acest calculator, dar îi lipsesc datele de limbă pentru {{language}} ({{data}}). Instalează-le pentru a citi cerneala.",
   "Restore": "Restaurează",
   "Hide": "Ascunde",
   "{{count}} off screen_one": "{{count}} în afara ecranului",

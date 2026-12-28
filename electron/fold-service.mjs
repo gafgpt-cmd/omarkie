@@ -1,5 +1,6 @@
 // Fold service (design §4.1-4.3): the single writer of `<store>/folds/<note> ~<id>/`: the ladder slot's `fold.json` +
-// `chunks/<key>.json`, the Estudio slot's `estudio.json` + `estudio-chunks/<key>.json`. Chunks queue in document order
+// `chunks/<key>.json`, the Estudio slot's `estudio.json` + `estudio-chunks/<key>.json` + `estudio-choice.json` (what a
+// model picked for a long note, `shared/fold-choice.mjs`). Chunks queue in document order
 // (visible chunk first), run two at a time across notes, stream in queue order, and cancel without a partial cache
 // entry. Each slot runs on its own: a ladder run and an Estudio run of one note neither cancel nor prune each other.
 // Model calls go through the injected runner; no route lives here.
@@ -9,11 +10,13 @@ import { mkdir, readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { assembleEstudio, assembleFold, foldRecord, planChunks, queueOrder, sameWriter, slotChunks } from "../shared/fold-cache.mjs";
+import { choiceJob, choiceRecord, readChoice } from "../shared/fold-choice.mjs";
 import { checkLadderChunk } from "../shared/fold-check.mjs";
 import { checkEstudioChunk, mergeEstudio } from "../shared/fold-estudio.mjs";
 import { SLOTS, foldProblems } from "../shared/fold-format.mjs";
 import { extractUnits, foldDocumentLadder, isHiddenUnit } from "../shared/fold-units.mjs";
 import { glassFileName } from "../shared/glass-core.mjs";
+import { t } from "./i18n.mjs";
 import { atomicWrite } from "./store.mjs";
 
 // Where each slot keeps its note record and its chunk cache files.
@@ -21,6 +24,7 @@ const FILES = Object.freeze({
   ladder: { record: "fold.json", chunks: "chunks" },
   estudio: { record: "estudio.json", chunks: "estudio-chunks" },
 });
+const CHOICE_FILE = "estudio-choice.json";
 const noteIdPattern = /^[a-z0-9]{4,32}$/;
 const chunkFile = /^([0-9a-f]{64})\.json$/;
 const leftoverTemp = /^\..+\.tmp$/;
@@ -89,7 +93,8 @@ export class FoldService extends EventEmitter {
    *  lines as stale. `noteId` null: the store does not know the note yet, so nothing is cached. */
   async get({ noteId, markdown, pins = [], slot = "ladder" }) {
     const cached = await readCachedFold({ storeDir: this.storeDir(), noteId, slot, units: extractUnits(markdown), pins, versions: level => this.runner.versions(level) });
-    return { ...cached, running: this.active.has(runKey(slot, noteId)) };
+    const run = this.active.get(runKey(slot, noteId));
+    return { ...cached, running: Boolean(run), choosing: run?.choosing === true };
   }
 
   /**
@@ -158,20 +163,42 @@ export class FoldService extends EventEmitter {
       (!wantedChunks || wantedChunks.has(chunk.index)) && (!wanted || chunk.unitIds.some(id => wanted.has(units.get(id).sectionId)))), visible);
     const tally = { calls: 0, ms: 0, written: 0, errors: 0 };
     const emit = event => this.emit("progress", { runId, noteId, slot, ...event });
-    const assemble = slot === "estudio" ? assembleEstudio : assembleFold;
+    let choice = slot === "estudio" ? await readChoiceFile(dir) : null;
     const saveFold = () => this.#serial(dir, async () => {
-      const record = assemble(meta, allUnits, chunks, records, previous);
-      await this.write(path.join(dir, FILES[slot].record), json(record));
-      return record;
+      const saved = assemble(meta, allUnits, chunks, records, previous, { choice, pins });
+      await this.write(path.join(dir, FILES[slot].record), json(saved.fold));
+      return saved;
     });
-    if (signal.aborted) {
+    // A long note's sheet has more checked items than room: once every chunk is written, one call ranks them by number.
+    // Without its reply the sheet the app picked itself stays, and the next run asks again.
+    const choose = async pending => {
+      if (!pending || !chunks.every(chunk => records.has(chunk.key))) return;
+      const run = this.active.get(runKey(slot, noteId));
+      if (run?.runId === runId) run.choosing = true;
+      emit({ phase: "choose" });
+      try {
+        const reply = await this.#choose({ noteId, meta, pending, connection, signal, tally });
+        if (signal.aborted) throw abortError();
+        choice = choiceRecord(pending, reply);
+        await this.#serial(dir, () => this.write(path.join(dir, CHOICE_FILE), json(choice)));
+        await saveFold();
+      } catch (error) {
+        if (isAbort(error) || signal.aborted) return;
+        tally.errors++;
+        const message = error?.code === "FOLD_REPLY_INVALID" ? t("The model’s choice could not be used.") : error?.message ?? String(error);
+        emit({ phase: "choose", error: { message, code: error?.code ?? "FOLD_FAILED" } });
+      } finally { if (run) run.choosing = false; }
+    };
+    const cancelled = () => {
       emit({ phase: "cancelled", total: queue.length, ...tally });
       return { runId, state: "cancelled", ...tally };
-    }
+    };
+    if (signal.aborted) return cancelled();
 
     emit({ phase: "start", total: queue.length, cached: records.size, chunks: queue.map(chunk => summary(chunk, "queued")) });
     if (!queue.length) {
-      await saveFold();
+      await choose((await saveFold()).pending);
+      if (signal.aborted) return cancelled();
       await this.#prune(dir, chunks, slot);
       emit({ phase: "done", done: 0, total: 0, ...tally });
       return { runId, state: "done", ...tally };
@@ -179,6 +206,7 @@ export class FoldService extends EventEmitter {
 
     // Replies may land out of order; events leave in queue order so sections fill top-down without jumps.
     const outcomes = new Array(queue.length);
+    let pending = null;
     let released = 0;
     const release = () => {
       while (released < queue.length && outcomes[released]) {
@@ -202,10 +230,11 @@ export class FoldService extends EventEmitter {
         await this.#serial(dir, () => this.write(path.join(dir, FILES[slot].chunks, `${chunk.key}.json`), json(record)));
         records.set(chunk.key, record);
         const saved = await saveFold();
+        pending = saved.pending;
         tally.written++;
         outcome = slot === "estudio"
           // An Estudio chunk shows as the whole merged sheet: a chunk's items fold into the others'.
-          ? { state: "written", chunk: summary(chunk, "written"), estudio: saved.estudio, retried: reply.retried, outOfFold: reply.outOfFold }
+          ? { state: "written", chunk: summary(chunk, "written"), estudio: saved.fold.estudio, retried: reply.retried, outOfFold: reply.outOfFold }
           : { state: "written", chunk: summary(chunk, "written"), written: record.written, sections: record.sections, warnings: reply.warnings };
       } catch (error) {
         if (isAbort(error) || signal.aborted) outcome = { state: "cancelled" };
@@ -223,9 +252,10 @@ export class FoldService extends EventEmitter {
         const outcome = outcomes[index];
         if (outcome.state !== "cancelled") emit({ phase: "chunk", index, done: index + 1, total: queue.length, ...outcome, calls: tally.calls, ms: tally.ms });
       }
-      emit({ phase: "cancelled", total: queue.length, ...tally });
-      return { runId, state: "cancelled", ...tally };
+      return cancelled();
     }
+    await choose(pending);
+    if (signal.aborted) return cancelled();
     await this.#prune(dir, chunks, slot);
     emit({ phase: "done", done: queue.length, total: queue.length, ...tally });
     return { runId, state: "done", ...tally };
@@ -252,15 +282,7 @@ export class FoldService extends EventEmitter {
       .map(pin => ({ elementId: pin.elementId, quote: pin.quote }));
     const estudio = meta.slot === "estudio";
     const request = {
-      noteId,
-      slot: meta.slot,
-      route: meta.route,
-      ...(meta.agent ? { agent: meta.agent } : {}),
-      model: meta.model,
-      ...(connection ? { connection } : {}),
-      outLang: meta.outLang,
-      promptVersion: meta.promptVersion,
-      schemaVersion: meta.schemaVersion,
+      ...callHeader(noteId, meta, connection),
       chunk: {
         key: chunk.key,
         units: chunkUnits.map(unit => ({
@@ -279,6 +301,16 @@ export class FoldService extends EventEmitter {
     };
     if (estudio) return checkEstudioChunk(ask, { units: request.chunk.units, pins: chunkPins });
     return checkLadderChunk(ask, { units: chunkUnits, stops, pins: chunkPins, sectionIds: chunk.sectionIds });
+  }
+
+  // A reply that names no item gets one more try, told why; a route that failed does not.
+  async #choose({ noteId, meta, pending, connection, signal, tally }) {
+    const request = { ...callHeader(noteId, meta, connection), task: "choose", choice: choiceJob(pending), retry: null };
+    try { return await this.#call(request, signal, tally); }
+    catch (error) {
+      if (error?.code !== "FOLD_REPLY_INVALID") throw error;
+      return this.#call({ ...request, retry: error.message }, signal, tally);
+    }
   }
 
   // After a full run only the slot's current keys stay; leftovers of a killed write go too. The other slot's cache
@@ -306,6 +338,22 @@ export class FoldService extends EventEmitter {
   }
 }
 
+const callHeader = (noteId, meta, connection) => ({
+  noteId,
+  slot: meta.slot,
+  route: meta.route,
+  ...(meta.agent ? { agent: meta.agent } : {}),
+  model: meta.model,
+  ...(connection ? { connection } : {}),
+  outLang: meta.outLang,
+  promptVersion: meta.promptVersion,
+  schemaVersion: meta.schemaVersion,
+});
+
+const assemble = (meta, units, chunks, records, previous, options) => (meta.slot === "estudio"
+  ? assembleEstudio(meta, units, chunks, records, previous, options)
+  : { fold: assembleFold(meta, units, chunks, records, previous), pending: null });
+
 async function existingFoldFolder(store, noteId) {
   if (!noteIdPattern.test(String(noteId))) throw new TypeError("Invalid fold note id.");
   if (!store) throw Object.assign(new Error("Fold storage is not ready."), { code: "FOLD_NO_STORE" });
@@ -326,7 +374,7 @@ export async function readCachedFold({ storeDir, noteId, slot, units, versions, 
   const meta = { ...previous.meta, ...versions(slot) };
   const chunks = planChunks(units, meta, pins);
   const records = await readChunkRecords(dir, chunks, meta);
-  const fold = (slot === "estudio" ? assembleEstudio : assembleFold)(meta, units, chunks, records, previous);
+  const { fold, pending } = assemble(meta, units, chunks, records, previous, { choice: slot === "estudio" ? await readChoiceFile(dir) : null, pins });
   const acceptedIds = new Set([...previous.written, ...previous.sections].map(entry => entry.elementId));
   const writtenSections = new Set();
   let section = null;
@@ -341,7 +389,7 @@ export async function readCachedFold({ storeDir, noteId, slot, units, versions, 
     const wasWritten = chunk.unitIds.some(id => acceptedIds.has(id) || (changed && writtenSections.has(byId.get(id).sectionId)));
     return summary(chunk, records.has(chunk.key) ? "written" : slot === "estudio" || wasWritten ? "stale" : "local");
   });
-  return { noteId, slot, fold, chunks: states, stale: states.filter(chunk => chunk.state === "stale").length };
+  return { noteId, slot, fold, chunks: states, stale: states.filter(chunk => chunk.state === "stale").length, unchosen: Boolean(pending) };
 }
 
 async function readChunkRecords(dir, chunks, meta) {
@@ -361,6 +409,10 @@ function summary(chunk, state) {
 const json = value => `${JSON.stringify(value, null, 2)}\n`;
 
 // Rebuildable cache: an unreadable or invalid file is a miss, never an error.
+async function readChoiceFile(dir) {
+  try { return readChoice(JSON.parse(await readFile(path.join(dir, CHOICE_FILE), "utf8"))); } catch { return null; }
+}
+
 async function readFold(file) {
   try {
     const value = JSON.parse(await readFile(file, "utf8"));

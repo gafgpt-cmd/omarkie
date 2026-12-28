@@ -17,8 +17,12 @@ export declare function checkEstudioChunk(
   ask: (retry: EstudioRetry[] | null) => Promise<unknown>,
   options: { units: readonly EstudioUnit[]; pins?: readonly PinRef[] },
 ): Promise<{ estudio: EstudioSheet; retried: number; outOfFold: PinRef[] }>;
-/** Merges chunk sheets in reading order: duplicates fold together, caps keep the most starred. */
-export declare function mergeEstudio(sheets: readonly (EstudioPart | null | undefined)[], options?: { elements?: Map<string, EstudioElement> }): EstudioSheet;
+/** Every quote of an item, its rows, steps and letters included. */
+export declare function evidenceOf(value: unknown): Evidence[];
+/** The words of an item as one line, without ids and quotes. */
+export declare function textOf(value: unknown): string;
+/** Merges chunk sheets in reading order: duplicates fold together, `limits` keep the most starred. */
+export declare function mergeEstudio(sheets: readonly (EstudioPart | null | undefined)[], options?: { elements?: Map<string, EstudioElement>; limits?: Readonly<Record<string, number>> }): EstudioSheet;
 /** The sheet's items whose every quote `keep` accepts. */
 export declare function filterEstudio(sheet: EstudioSheet, keep: (entry: Evidence) => boolean): EstudioPart;
 /** Pins no sheet line holds. */

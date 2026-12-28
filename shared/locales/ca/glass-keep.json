@@ -5,6 +5,7 @@
   "That picture is locked. Unlock it to delete it.": "Aquesta imatge està bloquejada. Desbloqueja-la per eliminar-la.",
   "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "La veu necessita un programa de reconeixement. Tria voxtype a Omarchy Setup > Defaults > Dictation, o instal·la whisper-cli amb un model.",
   "Reading ink needs a text recognition program, and none is set up on this computer.": "Per llegir la tinta cal un programa de reconeixement de text, i en aquest ordinador no n'hi ha cap de configurat.",
+  "Tesseract is installed on this computer, but its language data for {{language}} ({{data}}) is missing. Install that data to read ink.": "Tesseract està instal·lat en aquest ordinador, però li falten les dades d'idioma de {{language}} ({{data}}). Instal·la-les per llegir la tinta.",
   "Restore": "Restaura",
   "Hide": "Amaga",
   "{{count}} off screen_one": "{{count}} fora de pantalla",

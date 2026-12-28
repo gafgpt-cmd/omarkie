@@ -62,10 +62,10 @@ const SHEET = mergeEstudio([{
 }]);
 
 const personalOf = spots => ({ spots, doubts: [], carded: new Set(), leeches: new Set(), weak: new Map(), unread: new Set(), read() {}, grade() {} });
-const studyOf = sheet => ({
+const studyOf = (sheet, state = {}) => ({
   state: { noteId: "n", running: false, stale: 0, sheetRevision: "r", chunks: [], route: { ready: true, egress: { destination: "PubMed" } },
-    verificationUnavailable: sheet && !sheet.checks.lines ? "Off" : undefined, fold: sheet && { estudio: sheet, meta: { agent: "a", model: "m" } } },
-  busy: false, error: null, supported: true, verification: null,
+    verificationUnavailable: sheet && !sheet.checks.lines ? "Off" : undefined, fold: sheet && { estudio: sheet, meta: { agent: "a", model: "m" } }, ...state },
+  busy: !!state.running, error: null, supported: true, verification: null,
   async run() {}, async cancel() {}, async verify() {}, cancelVerification() {},
 });
 
@@ -75,9 +75,9 @@ async function mount(t2, props) {
   document.body.append(container);
   const root = createRoot(container);
   const { personal = personalOf([]), units: shown = units, ...rest } = props;
-  const render = sheet => act(async () => root.render(createElement(FoldEstudio, {
+  const render = (sheet, state) => act(async () => root.render(createElement(FoldEstudio, {
     title: "Note", saved: true, note: "Note.md", vault: "vault", canWrite: true, reason: "", openFull() {}, reveal() {}, seekSource() {}, dragSource() {},
-    ...rest, personal, study: studyOf(sheet),
+    ...rest, units: shown, personal, study: studyOf(sheet, state),
     projection: projectEstudio(sheet, shown, [], personal.spots.flatMap(spot => spot.evidence)),
   })));
   t2.after(async () => { await act(async () => root.unmount()); container.remove(); });
@@ -204,6 +204,33 @@ test("T4: only the first evidence link advertises and matches the keyboard jump"
   await act(async () => cell.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true })));
   await act(async () => links[0].click());
   assert.deepEqual(jumps, [3, 3]);
+});
+
+test("What a sheet leaves out is one row per part of the note, and each quote is one press from its source", async t2 => {
+  const shown = extractUnits(`## Fluids\n\n${A}\n\n${B}\n\n## Doses\n\n${A}\n`), lines = shown.filter(unit => unit.kind !== "heading");
+  const dropped = lines.map(({ elementId, text }) => ({ block: "bloques", evidence: [{ elementId, quote: text, sentence: 0, start: 0, end: text.length }] }));
+  const { container, render } = await mount(t2, { units: shown });
+  await render({ ...SHEET, checks: { ...SHEET.checks, dropped } });
+  const rows = [...container.querySelectorAll("[data-fact^='left-']")];
+  assert.deepEqual(rows.map(row => row.textContent), ["Fluids (2)", "Doses (1)"]);
+  const row = rows[0].matches("button") ? rows[0] : rows[0].querySelector("button");
+  await act(async () => row.click());
+  assert.deepEqual([...container.querySelectorAll(".fold-estudio-evidence q")].map(quote => quote.textContent), [A, B]);
+});
+
+test("A long note's sheet says when a model is choosing, and offers to ask again when none has", async t2 => {
+  const { container, render } = await mount(t2, {});
+  const texts = () => container.querySelector(".fold-estudio-state").textContent;
+  const buttons = () => [...container.querySelectorAll(".fold-estudio-state button")].map(button => button.textContent);
+  await render(SHEET, { running: true, choosing: true });
+  assert.ok(texts().includes(t("Choosing what stays on the sheet…")));
+  assert.deepEqual(buttons(), [t("Cancel")]);
+  await render(SHEET, { unchosen: true });
+  assert.ok(texts().includes(t("Picked by stars. A model has not chosen yet.")));
+  assert.deepEqual(buttons(), [t("Update study sheet")]);
+  await render(SHEET, {});
+  assert.ok(!texts().includes(t("Picked by stars. A model has not chosen yet.")));
+  assert.deepEqual(buttons(), []);
 });
 
 test("D10: Enter on a card's Accept keeps focus on that card's Accepted, not the page body", async t2 => {

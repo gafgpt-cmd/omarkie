@@ -1215,7 +1215,7 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
         if (located.length) { focusAfter.current = located[0]; pick(glass.reach(located, index)); }
         if (located.length < topicOut.length) setTray(true);
       }} /></TopicModelLines.Provider>}
-    {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent}
+    {estudioShown && <FoldEstudio title={title} units={units} study={estudio} projection={estudioProjection} saved={content === savedContent}
       note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={(line, y, resume) => {
         const time = sourceTime(line);
         reveal(line, y, resume, lectureSrc && time !== undefined ? { src: lectureSrc, time } : undefined);

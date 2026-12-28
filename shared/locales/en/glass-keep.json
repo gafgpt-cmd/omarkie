@@ -5,6 +5,7 @@
   "That picture is locked. Unlock it to delete it.": "That picture is locked. Unlock it to delete it.",
   "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.": "Voice needs a speech program. Choose voxtype in Omarchy Setup > Defaults > Dictation, or install whisper-cli with a model.",
   "Reading ink needs a text recognition program, and none is set up on this computer.": "Reading ink needs a text recognition program, and none is set up on this computer.",
+  "Tesseract is installed on this computer, but its language data for {{language}} ({{data}}) is missing. Install that data to read ink.": "Tesseract is installed on this computer, but its language data for {{language}} ({{data}}) is missing. Install that data to read ink.",
   "Restore": "Restore",
   "Hide": "Hide",
   "{{count}} off screen_one": "{{count}} off screen",

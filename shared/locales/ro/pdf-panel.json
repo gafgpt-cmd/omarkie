@@ -1,0 +1,17 @@
+{
+  "PDF preview requires the desktop app.": "Previzualizarea PDF necesită aplicația desktop.",
+  "PDF viewer": "Vizualizator PDF",
+  "Open in system PDF viewer": "Deschide în vizualizatorul PDF al sistemului",
+  "Restore split width": "Restaurează lățimea divizată",
+  "Expand PDF viewer": "Extinde vizualizatorul PDF",
+  "Close PDF viewer": "Închide vizualizatorul PDF",
+  "Close PDF viewer (Esc)": "Închide vizualizatorul PDF (Esc)",
+  "Previous page": "Pagina anterioară",
+  "Page number": "Numărul paginii",
+  "Next page": "Pagina următoare",
+  "Reset zoom to 100%": "Resetează zoom-ul la 100%",
+  "Fit width": "Potrivește pe lățime",
+  "Loading PDF...": "Se încarcă PDF-ul...",
+  "Office document preview requires LibreOffice; open it externally instead.": "Previzualizarea documentelor Office necesită LibreOffice; deschide fișierul extern.",
+  "LibreOffice did not produce a PDF preview.": "LibreOffice nu a produs o previzualizare PDF."
+}

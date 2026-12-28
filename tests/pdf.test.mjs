@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { convertPdf, pdfConverter } from "../electron/pdf.mjs";
+import { convertPdf, pdfConverter, renderOfficeToPdf, resolveDocumentPdf, siblingMarkdown } from "../electron/pdf.mjs";
+import { clampPdfZoom, parsePdfLink, stepPdfZoom } from "../shared/pdf-link.mjs";
 import { t as translate } from "../electron/i18n.mjs";
 
 // A stand-in converter with the pdf-md calling convention: <file.pdf> --output <folder>; writes Markdown and a picture.
@@ -63,4 +64,98 @@ test("a failing converter or one that writes no Markdown leaves no copy behind",
   await assert.rejects(convertPdf(silent.pdf, silent.data, silent.converter), /Markdown/);
   const { readdir } = await import("node:fs/promises");
   assert.deepEqual(await readdir(path.join(silent.data, "PDF")), []);
+});
+
+test("siblingMarkdown reuses an existing sibling .md before conversion", async t => {
+  const { root, pdf } = await fixture(t);
+  assert.equal(await siblingMarkdown(pdf), null);
+  const sibling = path.join(root, "Book Name.md");
+  await writeFile(sibling, "# Preconverted\n");
+  assert.equal(path.basename(await siblingMarkdown(pdf)), "Book Name.md");
+  assert.equal(await siblingMarkdown(path.join(root, "note.md")), null);
+});
+
+test("parsePdfLink parses relative PDF and Office links and #page/#slide fragments while rejecting unsafe URLs", () => {
+  assert.deepEqual(parsePdfLink("slides/deck.pdf#page=8"), { path: "slides/deck.pdf", page: 8, kind: "pdf" });
+  assert.deepEqual(parsePdfLink("../PDF/Topic%201.pdf#page=12&zoom=150"), { path: "../PDF/Topic 1.pdf", page: 12, kind: "pdf" });
+  assert.deepEqual(parsePdfLink("atlas.PDF#3"), { path: "atlas.PDF", page: 3, kind: "pdf" });
+  assert.deepEqual(parsePdfLink("atlas.pdf"), { path: "atlas.pdf", page: 1, kind: "pdf" });
+  assert.deepEqual(parsePdfLink("decks/lecture.pptx#slide=5"), { path: "decks/lecture.pptx", page: 5, kind: "office" });
+  assert.deepEqual(parsePdfLink("docs/handout.docx#page=2"), { path: "docs/handout.docx", page: 2, kind: "office" });
+  assert.deepEqual(parsePdfLink("decks/talk.odp"), { path: "decks/talk.odp", page: 1, kind: "office" });
+  for (const bad of ["", "note.md", "https://example.com/a.pdf", "file:///etc/a.pdf", "/abs/a.pdf", "a\\b.pdf", "bad%ZZ.pdf"]) {
+    assert.equal(parsePdfLink(bad), null);
+  }
+  assert.equal(clampPdfZoom(10), 4);
+  assert.equal(clampPdfZoom(0.1), 0.5);
+  assert.equal(stepPdfZoom(1, "in"), 1.2);
+  assert.equal(stepPdfZoom(1.2, "reset"), 1);
+});
+
+test("renderOfficeToPdf reuses sibling PDF, caches headless LibreOffice output, and errors when missing", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-office-pdf-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const data = path.join(root, "data");
+  const deck = path.join(root, "Lecture.pptx");
+  const calls = path.join(root, "calls");
+  const shim = path.join(root, "soffice.cjs");
+  await mkdir(data, { recursive: true });
+  await writeFile(deck, "pptx-bytes");
+  await writeFile(calls, "");
+  await writeFile(shim, `
+    const fs = require("fs"), path = require("path");
+    const args = process.argv.slice(2);
+    const outDir = args[args.indexOf("--outdir") + 1];
+    const src = args.at(-1);
+    fs.appendFileSync(${JSON.stringify(calls)}, "x");
+    fs.writeFileSync(path.join(outDir, path.basename(src, path.extname(src)) + ".pdf"), "%PDF-1.7\\n");
+  `);
+
+  await assert.rejects(renderOfficeToPdf(deck, data, ""), /LibreOffice/);
+
+  const converted = await renderOfficeToPdf(deck, data, [process.execPath, shim]);
+  assert.match(await readFile(converted, "utf8"), /%PDF-1\.7/);
+  assert.equal((await readFile(calls, "utf8")).length, 1);
+
+  assert.equal(await renderOfficeToPdf(deck, data, [process.execPath, shim]), converted);
+  assert.equal((await readFile(calls, "utf8")).length, 1);
+
+  await utimes(deck, new Date(), new Date(Date.now() + 5000));
+  const reconverted = await renderOfficeToPdf(deck, data, [process.execPath, shim]);
+  assert.notEqual(reconverted, converted);
+  assert.equal((await readFile(calls, "utf8")).length, 2);
+
+  const sibling = path.join(root, "Lecture.pdf");
+  await writeFile(sibling, "%PDF-1.7\nsibling\n");
+  const reused = await renderOfficeToPdf(deck, data, "");
+  assert.equal(path.basename(reused), "Lecture.pdf");
+  assert.equal((await readFile(calls, "utf8")).length, 2);
+});
+
+test("resolveDocumentPdf resolves relative and vault-symlink PDFs and rejects traversal", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-pdf-resolve-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const vault = path.join(root, "vault");
+  const external = path.join(root, "external");
+  const notesDir = path.join(vault, "notes");
+  const pdfDir = path.join(vault, "pdf");
+  await mkdir(notesDir, { recursive: true });
+  await mkdir(pdfDir, { recursive: true });
+  await mkdir(external, { recursive: true });
+
+  const note = path.join(notesDir, "lesson.md");
+  const realPdf = path.join(external, "deck.pdf");
+  const linkedPdf = path.join(pdfDir, "deck.pdf");
+  const outsidePdf = path.join(root, "secret.pdf");
+  await writeFile(note, "# Lesson\n");
+  await writeFile(realPdf, "%PDF-1.7\n");
+  await writeFile(outsidePdf, "%PDF-1.7\n");
+  await symlink(realPdf, linkedPdf);
+
+  const found = await resolveDocumentPdf(note, vault, "../pdf/deck.pdf");
+  assert.equal(path.basename(found.logical), "deck.pdf");
+  const fromVault = await resolveDocumentPdf(note, vault, "pdf/deck.pdf");
+  assert.equal(fromVault.resolved, found.resolved);
+  await assert.rejects(resolveDocumentPdf(note, vault, "../../secret.pdf"));
+  await assert.rejects(resolveDocumentPdf(note, vault, "lesson.md"));
 });

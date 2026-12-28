@@ -23,6 +23,9 @@ import { refreshDiagrams, renderDiagrams } from "./editor/diagrams";
 import { speech } from "./speech";
 import { renderMath } from "./editor/math";
 import { blockFragment, findBlock } from "../shared/block-ids.mjs";
+import { resolveVaultRelative, type SourceTab } from "../shared/source-tabs.mjs";
+import { SourceTabs } from "./components/SourceTabs";
+import { parsePdfLink } from "../shared/pdf-link.mjs";
 import { parseMediaLink } from "../shared/media-link.mjs";
 import { blockNotice } from "./editor/blockNotice";
 import { configureEmbeds, embeddedMarkdown, freezeEmbeds, openVaultNote, renderEmbeds, unresolvedEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
@@ -39,6 +42,7 @@ import { InsertDialog } from "./components/InsertDialog";
 import type { InsertKind } from "./components/InsertDialog";
 import { QuickOpen } from "./components/QuickOpen";
 const HistoryPanel = lazy(() => import("./components/HistoryPanel").then(module => ({ default: module.HistoryPanel })));
+const PdfPanel = lazy(() => import("./components/PdfPanel"));
 const MediaPanel = lazy(() => import("./components/MediaPanel"));
 import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
 import { useSidebarGrip } from "./components/right-panel";
@@ -224,6 +228,7 @@ export default function App() {
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
+  const [pdfView, setPdfView] = useState<{ docId: string; url: string; name: string; page: number; seq: number } | null>(null);
   const [mediaView, setMediaView] = useState<{ docId: string; url: string; name: string; kind: "video" | "audio"; startSeconds: number; seq: number } | null>(null);
   // The line `^id` names in this text; with none or several, says so and gives 0.
   function blockLine(content: string, fragment: string, note: string) {
@@ -245,8 +250,21 @@ export default function App() {
       if (heading) editors.current.get(record.id)?.jump(heading.line);
       return;
     }
+    const pdf = parsePdfLink(url);
+    if (pdf && host.readPdf) {
+      setMediaView(null);
+      setPdfView(prev => ({
+        docId: record.id,
+        url: pdf.path,
+        name: pdf.path.split("/").pop() ?? pdf.path,
+        page: pdf.page,
+        seq: (prev?.seq ?? 0) + 1,
+      }));
+      return;
+    }
     const media = parseMediaLink(url);
     if (media && host.native) {
+      setPdfView(null);
       setMediaView(prev => ({
         docId: record.id,
         url: media.path,
@@ -259,6 +277,22 @@ export default function App() {
     }
     if (session.folder || /^omarkie-(wiki|tag):/.test(url)) setTools({ tab: "references", id: record.id, request: url });
     else await host.openDocumentLink(record.id, url);
+  }
+  async function openFrontmatterSource(record: DocumentRecord, tab: SourceTab) {
+    if (tab.kind === "markdown" && session.folder) {
+      const noteRelative = record.path && record.path.startsWith(session.folder)
+        ? record.path.slice(session.folder.length).replace(/^[\\/]+/, "").replaceAll("\\", "/")
+        : null;
+      const candidates = [resolveVaultRelative(noteRelative, tab.target), resolveVaultRelative(null, tab.target)].filter((item): item is string => Boolean(item));
+      for (const candidate of candidates) {
+        const match = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === candidate);
+        if (match) {
+          await session.openToken(match.token);
+          return;
+        }
+      }
+    }
+    await followReference(record, tab.target);
   }
   const [view, viewActor] = useMachineActor(() => readingViewMachine);
   const { clean: cleanId, fold: foldId } = view.context;
@@ -1050,13 +1084,13 @@ export default function App() {
     if (pageOnly) { leavePageOnly(); if (historyOpen) return; }
     if (historyOpen) { setHistoryOpen(false); editor()?.focus(); return; }
     if (sideTile === "board" && !await showCanvas(null)) return;
-    setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null); setMediaView(null);
+    setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null); setPdfView(null); setMediaView(null);
     setHistoryOpen(true);
   }
   async function openCockpit() {
     if (!session.folder) return;
     if (sideTile === "board" && !await showCanvas(null)) return;
-    setSideTile(null); setPayload(null); setTutor(null); setMediaView(null);
+    setSideTile(null); setPayload(null); setTutor(null); setPdfView(null); setMediaView(null);
     setCockpitVault(session.folder);
   }
   // Closing the plan hands focus to its opener in the commit that removes it. A frame-delayed hand-off could land
@@ -1943,6 +1977,12 @@ export default function App() {
                 hidden={record.id !== session.activeId || cleanVisible || foldVisible && !pageOnly}
                 key={record.id}
               >
+                {record.id === session.activeId && !focus && !pageOnly && (
+                  <SourceTabs
+                    content={record.content}
+                    onOpen={tab => void openFrontmatterSource(record, tab).catch(error => session.setMessage(error instanceof Error ? error.message : String(error)))}
+                  />
+                )}
                 <MarkdownEditor
                   key={`${record.id}-${record.lineEnding}`}
                   ref={(handle) => {
@@ -2061,6 +2101,10 @@ export default function App() {
         docId={mediaView.docId} url={mediaView.url} name={mediaView.name} kind={mediaView.kind}
         startSeconds={mediaView.startSeconds} requestSeq={mediaView.seq}
         close={() => { setMediaView(null); editor()?.focus(); }} /></Suspense>
+        : pdfView ? <Suspense fallback={null}><PdfPanel
+        key={`${pdfView.docId}:${pdfView.url}`}
+        docId={pdfView.docId} url={pdfView.url} name={pdfView.name} initialPage={pdfView.page} requestSeq={pdfView.seq}
+        close={() => { setPdfView(null); editor()?.focus(); }} /></Suspense>
         : historyOpen ? <Suspense fallback={null}><HistoryPanel close={toggleHistory} /></Suspense>
         : cockpitOpen && cockpitVault ? <Suspense fallback={null}><StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={closeCockpit} openSource={async target => { await openCockpitSource(target); }} openBoard={host.canvas ? openWeakSpot : undefined} go={cockpitGo} /></Suspense>
