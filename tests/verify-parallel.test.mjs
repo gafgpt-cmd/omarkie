@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -50,19 +50,27 @@ import { writeFileSync } from "node:fs";
 writeFileSync("${self}.start", JSON.stringify({ tmp: process.env.TMPDIR }));
 `;
 
-function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDisplay, frames = false, overrun = false, linked = false } = {}) {
+// A throwaway checkout holding the real runner.
+function checkout(t) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), "verify-parallel-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
+  for (const name of ["verify.mjs", "verify-steps.mjs", "verify-lock.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
+  // The host lock loads koffi; its own lock file keeps this run off the real host lock, which the outer verify run holds.
+  symlinkSync(path.join(scripts, "..", "node_modules"), path.join(root, "node_modules"), "junction");
+  return root;
+}
+
+const environment = (root, tmp) => ({ ...process.env, CI: "", GITHUB_ACTIONS: "", GITHUB_EVENT_NAME: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", OMARKIE_ELECTRON_LOCK: path.join(root, "electron.lock"), OMARKIE_VERIFY_SLOTS: "2", TMPDIR: tmp, TEMP: tmp, TMP: tmp });
+
+function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDisplay, frames = false, overrun = false, linked = false } = {}) {
+  const root = checkout(t);
   // The run keeps its log dir under TMPDIR: point it inside root so cleanup takes it too.
   const tmp = path.join(root, "tmp");
   mkdirSync(tmp);
   const link = path.join(root, "link");
   if (linked) symlinkSync(tmp, link, "junction");
   const given = linked ? link : tmp;
-  mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
-  for (const name of ["verify.mjs", "verify-steps.mjs", "verify-lock.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
-  // The host lock loads koffi; its own lock file keeps this run off the real host lock, which the outer verify run holds.
-  symlinkSync(path.join(scripts, "..", "node_modules"), path.join(root, "node_modules"), "junction");
   const commands = ["a", "b"].map(name => `"${process.execPath}" ${name}.mjs`);
   writeFileSync(path.join(root, "a.mjs"), step("a", "b"));
   writeFileSync(path.join(root, "b.mjs"), step("b", "a"));
@@ -92,7 +100,7 @@ function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDis
     writeFileSync(path.join(root, "scripts", "verify-durations", `${index}.json`), JSON.stringify({ command, seconds: overrun ? 0.001 : 10 }), "utf8");
   const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", path.join(root, "result.json"), ...args], {
     cwd: root, encoding: "utf8",
-    env: { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", OMARKIE_ELECTRON_LOCK: path.join(root, "electron.lock"), OMARKIE_VERIFY_SLOTS: "2", TMPDIR: given, TEMP: given, TMP: given, ...env },
+    env: { ...environment(root, given), ...env },
   });
   const started = name => existsSync(path.join(root, `${name}.start`)) ? JSON.parse(readFileSync(path.join(root, `${name}.start`), "utf8")) : undefined;
   const result = existsSync(path.join(root, "result.json")) ? JSON.parse(readFileSync(path.join(root, "result.json"), "utf8")) : undefined;
@@ -152,6 +160,72 @@ test("a parallel shard step over its wall budget passes, the same overrun fails 
   assert.equal(serial.run.status, 1, serial.run.stdout + serial.run.stderr);
   assert.deepEqual(serial.result.failed.map(entry => [entry.kind, entry.command]), [["performance", serial.commands[0]]]);
   assert.ok(serial.run.stderr.includes(`- ${serial.commands[0]} (performance budget)`), serial.run.stderr);
+});
+
+// The user's request: runs from different tasks share a computer instead of taking turns.
+// Each step adds its start and end to one log; a step waiting for another holds its place until that one has started.
+const tracedStep = (log, name, wait = "", pause = 0) => `
+import { appendFileSync, readFileSync } from "node:fs";
+const log = ${JSON.stringify(log)}, name = "${name} " + (process.env.RUN_NAME ?? "");
+appendFileSync(log, "start " + name + "\\n");
+const deadline = Date.now() + 30_000;
+while (!readFileSync(log, "utf8").includes("start ${wait}")) {
+  if (Date.now() > deadline) { console.error("FAIL: " + name + " never saw ${wait} start"); process.exit(1); }
+  await new Promise(resolve => setTimeout(resolve, 20));
+}
+await new Promise(resolve => setTimeout(resolve, ${pause}));
+appendFileSync(log, "end " + name + "\\n");
+`;
+
+// A checkout whose steps are the given scripts, and a run of it that starts now and ends on its own.
+function tracedCheckout(t, steps) {
+  const root = checkout(t), commands = Object.keys(steps).map(name => `"${process.execPath}" ${name}.mjs`);
+  for (const [name, source] of Object.entries(steps)) writeFileSync(path.join(root, `${name}.mjs`), source);
+  writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": commands.join(" && ") } }), "utf8");
+  return root;
+}
+function startRun(root, env, args = ["--parallel", "2"]) {
+  const child = spawn(process.execPath, [path.join(root, "scripts", "verify.mjs"), ...args], { cwd: root, env: { ...environment(root, tmpdir()), ...env } });
+  const run = { out: "" };
+  for (const stream of [child.stdout, child.stderr]) stream.setEncoding("utf8").on("data", chunk => { run.out += chunk; });
+  run.ended = new Promise(resolve => child.on("close", status => { run.over = true; resolve(status); }));
+  return run;
+}
+const sharedLog = t => {
+  const dir = mkdtempSync(path.join(tmpdir(), "verify-two-runs-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(path.join(dir, "log"), "");
+  return { log: path.join(dir, "log"), lock: path.join(dir, "electron.lock"), lines: () => readFileSync(path.join(dir, "log"), "utf8").trim().split("\n") };
+};
+
+test("a run that fills every slot lets a second run in between its steps", async t => {
+  const { log, lock } = sharedLog(t);
+  // The last step of each shard passes only once the second run has started; the steps before it are where it gets in.
+  const names = ["c", "d", "e", "f", "g", "h"];
+  const first = startRun(tracedCheckout(t, {
+    a: tracedStep(log, "a", "b", 500), b: tracedStep(log, "b", "a", 500), ...Object.fromEntries(names.map(name => [name, tracedStep(log, name)])),
+    y: tracedStep(log, "y", "second"), z: tracedStep(log, "z", "second"),
+  }), { OMARKIE_ELECTRON_LOCK: lock });
+  while (!first.over && !first.out.includes("=== verify 1/5: ")) await new Promise(resolve => setTimeout(resolve, 20));
+  const second = startRun(tracedCheckout(t, { a: tracedStep(log, "second"), b: tracedStep(log, "second") }), { OMARKIE_ELECTRON_LOCK: lock });
+  assert.deepEqual(await Promise.all([first.ended, second.ended]), [0, 0], first.out + second.out);
+});
+
+test("a run on a computer short of memory still shares it: one shard in a slot, not each step on the whole host", async t => {
+  const { log } = sharedLog(t), root = tracedCheckout(t, { a: tracedStep(log, "a"), b: tracedStep(log, "b") });
+  const NODE_OPTIONS = `--import=data:text/javascript,${encodeURIComponent('import os from "node:os"; os.freemem = () => 0;')}`;
+  const run = startRun(root, { NODE_OPTIONS }, []);
+  assert.equal(await run.ended, 0, run.out);
+  assert.match(run.out, /verify: 1 shards in parallel, then 0 timing-budget steps alone/);
+});
+
+test("two runs in one checkout take turns: a build would rewrite the dist/ the other run's suites load", async t => {
+  const { log, lines } = sharedLog(t), root = tracedCheckout(t, { a: tracedStep(log, "a", "", 200), b: tracedStep(log, "b", "", 200) });
+  const runs = ["one", "two"].map(RUN_NAME => startRun(root, { RUN_NAME, OMARKIE_VERIFY_SLOTS: "4" }));
+  assert.deepEqual(await Promise.all(runs.map(run => run.ended)), [0, 0], runs.map(run => run.out).join(""));
+  const order = lines().map(line => line.split(" ").at(-1));
+  assert.equal(order.length, 8);
+  assert.equal(order.filter((name, index) => name !== order[index - 1]).length, 2, lines().join("\n"));
 });
 
 test("OMARKIE_VERIFY_PARALLEL sets the shard count and a bad count is refused", t => {

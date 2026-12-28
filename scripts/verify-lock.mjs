@@ -1,12 +1,14 @@
 // Machine-wide Electron lock for local verify runs: every worktree and gate on a host shares its CPU and RAM.
-// `shard()` holds the main lock shared plus one of N slot locks, so at most N Electron shards run at once across runs;
-// `shared()` holds only the main lock (build steps: no Electron, but no timing step may measure beside them);
+// `shard()` holds the main lock shared plus one of N slot locks, so at most N build or Electron steps run at once across runs;
 // `exclusive()` holds it alone (timing-budget steps, serial runs), so nothing else loads the host while it measures.
-// An exclusive taker holds `<lock>.gate` while it waits and runs; shared takers pass the gate first, so they queue
+// `checkout(dir)` keeps a second run out of the same checkout, whose build would rewrite the dist/ the first run's suites load.
+// A run takes its checkout first, once, then one of the other two per step, so runs share the host step by step.
+// An exclusive taker holds `<lock>.gate` while it waits and runs; shards pass the gate first, so they queue
 // behind it instead of starving it. CI shards take the same two files with `flock(1)`, so both kinds exclude each other.
 // The kernel drops a lock when its holder dies, so a killed run never leaves a stale lock.
 import { closeSync, constants, fchmodSync, openSync, readFileSync, statSync } from "node:fs";
 import os from "node:os";
+import { setTimeout as sleep } from "node:timers/promises";
 
 const LOCK_SH = 1, LOCK_EX = 2, LOCK_NB = 4;
 const MEMORY_PER_SLOT = 1.5 * 2 ** 30;
@@ -36,8 +38,8 @@ function openLock(file) {
   }
 }
 
-// A caller that already holds the lock exclusive with flock(1) (the no-mistakes `test` command, a manual wrapper) runs verify
-// inside it: taking it again would wait on itself. /proc/locks names the holder's PID; any ancestor of this process counts.
+// A caller that already holds the lock exclusive with flock(1) (a wrapper around verify) runs it inside: taking it again
+// would wait on itself. /proc/locks names the holder's PID; any ancestor of this process counts.
 export function heldByAncestor(file, pid = process.pid) {
   let inode, locks;
   try { inode = statSync(file).ino; locks = readFileSync("/proc/locks", "utf8"); } catch { return false; }
@@ -52,24 +54,29 @@ export function heldByAncestor(file, pid = process.pid) {
   return false;
 }
 
-export function verifyLock({ file = process.env.OMARKIE_ELECTRON_LOCK || "/tmp/omarkie-electron.lock", slots = slotCount(), timeout = 1800_000, poll = 250, say = console.log } = {}) {
-  const free = async () => () => {};
-  if (process.platform === "win32") return { shared: free, shard: free, exclusive: free };
+const free = async () => async () => {};
+export const unlocked = { checkout: free, shard: free, exclusive: free };
+
+// No time limit by default: a wait is a queue behind other runs, not a failure. `OMARKIE_VERIFY_LOCK_SECONDS` sets one.
+export function verifyLock({ file = process.env.OMARKIE_ELECTRON_LOCK || "/tmp/omarkie-electron.lock", slots = slotCount(), timeout = Number(process.env.OMARKIE_VERIFY_LOCK_SECONDS) * 1000 || Infinity, poll = 100, say = console.log } = {}) {
+  if (process.platform === "win32") return unlocked;
   if (heldByAncestor(file)) {
     say(`verify: running under the caller's exclusive lock on ${file}`);
-    return { shared: free, shard: free, exclusive: free };
+    return unlocked;
   }
   const gate = `${file}.gate`, slotFiles = Array.from({ length: slots }, (_, index) => `${file}.slot-${index + 1}`);
   // Polls until `attempt` returns fds to keep; one waiting line, then a clear failure at the deadline.
-  const wait = async (what, attempt, until = Date.now() + timeout) => {
+  const wait = async (what, attempt, until = Date.now() + timeout, on = file) => {
     const call = await loadFlock();
     let waiting = false;
     for (;;) {
       const fds = attempt(call);
-      if (fds) return () => { for (const fd of fds) closeSync(fd); };
-      if (Date.now() >= until) throw new Error(`gave up waiting for ${what} on ${file} after ${Math.round(timeout / 1000)} s: another run holds it`);
-      if (!waiting) { waiting = true; say(`verify: waiting for ${what} on ${file} (another run holds it)`); }
-      await new Promise(resolve => setTimeout(resolve, poll));
+      // The pause lets a run that is already waiting in: it looks every `poll` ms, and a releaser going on to its next step
+      // would otherwise take the lock straight back.
+      if (fds) return async () => { for (const fd of fds) closeSync(fd); await sleep(2 * poll); };
+      if (Date.now() >= until) throw new Error(`gave up waiting for ${what} on ${on} after ${Math.round(timeout / 1000)} s: another run holds it`);
+      if (!waiting) { waiting = true; say(`verify: waiting for ${what} on ${on} (another run holds it)`); }
+      await sleep(poll);
     }
   };
   const take = (call, target, mode) => {
@@ -84,7 +91,7 @@ export function verifyLock({ file = process.env.OMARKIE_ELECTRON_LOCK || "/tmp/o
     try { return take(call, file, LOCK_SH); } finally { closeSync(pass); }
   };
   return {
-    shared: () => wait("the shared lock", call => { const main = shared(call); return main === undefined ? undefined : [main]; }),
+    checkout: dir => wait("this checkout", call => { const fd = take(call, dir, LOCK_EX); return fd === undefined ? undefined : [fd]; }, undefined, dir),
     // Shared main lock first, then any free slot; neither is held while the other is missing.
     shard: () => wait(`one of ${slots} Electron slots`, call => {
       const main = shared(call);
@@ -101,9 +108,9 @@ export function verifyLock({ file = process.env.OMARKIE_ELECTRON_LOCK || "/tmp/o
       const release = await wait("the gate", call => { const fd = take(call, gate, LOCK_EX); return fd === undefined ? undefined : [fd]; }, until);
       try {
         const main = await wait("the exclusive lock", call => { const fd = take(call, file, LOCK_EX); return fd === undefined ? undefined : [fd]; }, until);
-        return () => { main(); release(); };
+        return async () => { await Promise.all([main(), release()]); };
       } catch (error) {
-        release();
+        void release();
         throw error;
       }
     },

@@ -29,7 +29,7 @@ function verifyStep(t, source, seconds, extraEnv = {}) {
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": command } }), "utf8");
   if (seconds !== undefined) writeFileSync(path.join(root, "scripts", "verify-durations", "step.json"), JSON.stringify({ command, seconds }), "utf8");
   const result = path.join(root, "result.json");
-  const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_ELECTRON_LOCK: path.join(root, "electron.lock"), ...extraEnv };
+  const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", GITHUB_EVENT_NAME: "", OMARKIE_VERIFY_PERF: "", OMARKIE_ELECTRON_LOCK: path.join(root, "electron.lock"), ...extraEnv };
   const run = spawnSync(process.execPath, ["--import", "./clock.mjs", path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8", env });
   return { run, root, result: JSON.parse(readFileSync(result, "utf8")) };
 }
@@ -111,9 +111,38 @@ test("a local gate with OMARKIE_VERIFY_PERF=report reports a perf overrun withou
 });
 
 test("CI enforces the perf budget even when OMARKIE_VERIFY_PERF=report is set", t => {
-  const { run, result } = verifyStep(t, `(${advance})(2300); process.stdout.write('completed');`, 0.000001, { CI: "true", OMARKIE_VERIFY_PERF: "report" });
+  for (const GITHUB_EVENT_NAME of ["", "push", "schedule"]) {
+    const { run, result } = verifyStep(t, `(${advance})(2300); process.stdout.write('completed');`, 0.000001, { CI: "true", GITHUB_EVENT_NAME, OMARKIE_VERIFY_PERF: "report" });
+    assert.equal(run.status, 1, GITHUB_EVENT_NAME);
+    assert.equal(result.failed[0].kind, "performance");
+    assert.deepEqual(result.overruns, []);
+  }
+});
+
+// The user's request: on a pull request a step over its recorded time only warns when every test in it passed.
+const pullRequest = { CI: "true", GITHUB_EVENT_NAME: "pull_request", OMARKIE_VERIFY_PERF: "report" };
+
+test("a pull request's CI run warns about a perf overrun with every test passed, and runs the step once", t => {
+  const { run, root, result } = verifyStep(t, `
+    import { appendFileSync } from "node:fs";
+    appendFileSync("runs.log", "x");
+    (${advance})(2300);
+  `, 0.000001, pullRequest);
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(result.failed, []);
+  assert.deepEqual(result.overruns.map(({ kind, budgetSeconds }) => [kind, budgetSeconds]), [["performance", 0.000001 + 2]]);
+  assert.match(run.stderr, /verify PERF reported, not failing: .*step\.mjs: PERF: 2\.\d{3} s exceeds 2\.000 s; every test in it passed/);
+  assert.equal(readFileSync(path.join(root, "runs.log"), "utf8"), "x");
+});
+
+test("a pull request's CI run still fails on a failing test, over its time or not", t => {
+  const { run, result } = verifyStep(t, `
+    (${advance})(2300);
+    process.stderr.write("FAIL: real failure\\n");
+    process.exitCode = 1;
+  `, 0.000001, pullRequest);
   assert.equal(run.status, 1);
-  assert.equal(result.failed[0].kind, "performance");
+  assert.deepEqual(result.failed.map(({ kind, notes }) => [kind, notes]), [[undefined, ["FAIL: real failure"]]]);
   assert.deepEqual(result.overruns, []);
 });
 

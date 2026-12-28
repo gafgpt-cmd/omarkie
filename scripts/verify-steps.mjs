@@ -5,6 +5,11 @@ import path from "node:path";
 // Seconds a step without a measured duration counts for when shards are balanced.
 const UNMEASURED_SECONDS = 60;
 
+// Whether a step over its time limit warns instead of failing when all its tests passed (`OMARKIE_VERIFY_PERF=report`).
+// Under CI only on pull requests: recorded times grow with every suite that gains a test, so a pull request must not wait
+// on another one's drift, while main and the nightly run still fail until the new time is recorded.
+export const timeLimitsWarn = (env = process.env) => env.OMARKIE_VERIFY_PERF === "report" && (env.CI !== "true" || env.GITHUB_EVENT_NAME === "pull_request");
+
 // `npm run x` / `npm test` steps expand into their own chains; anything else is one step.
 export function verifySteps(scripts, name = "verify:steps", trail = []) {
   if (trail.includes(name)) throw new Error(`script cycle: ${[...trail, name].join(" -> ")}`);
@@ -103,11 +108,13 @@ export function summarizeShards(results, { softVisual = false, quarantine = new 
     const result = latest[0];
     const label = `shard ${index}/${count}${attempts.length > 1 ? ` (attempt ${newest})` : ""}`;
     if (!result) { shards.push({ index, label, state: "missing" }); continue; }
+    // Steps that passed over their time limit where that only warns (timeLimitsWarn).
+    const overruns = result.overruns ?? [];
     if (latest.length > 1) { shards.push({ index, label, state: "duplicate", copies: latest.length }); continue; }
-    if (!result.failed.length) { shards.push({ index, label, state: "pass", steps: result.steps }); continue; }
+    if (!result.failed.length) { shards.push({ index, label, state: "pass", steps: result.steps, overruns }); continue; }
     const held = result.failed.filter(failure => quarantine.has(failure.command));
     const soft = result.failed.every(failure => quarantine.has(failure.command) || (softVisual && visualOnly(failure)));
-    shards.push({ index, label, state: !soft ? "fail" : held.length ? "quarantined" : "visual", steps: result.steps, failed: result.failed, quarantined: held.map(failure => failure.command) });
+    shards.push({ index, label, state: !soft ? "fail" : held.length ? "quarantined" : "visual", steps: result.steps, failed: result.failed, overruns, quarantined: held.map(failure => failure.command) });
   }
   return { count, shards, ok: count > 0 && shards.every(shard => shard.state === "pass" || shard.state === "visual" || shard.state === "quarantined") };
 }

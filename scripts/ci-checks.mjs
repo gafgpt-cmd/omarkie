@@ -6,6 +6,7 @@
 // Env: EVENT (github.event_name), BASE_REF (github.base_ref), GITHUB_STEP_SUMMARY (optional).
 // Visual diffs (bench-visual, shards whose only failures are screenshot drifts) block PRs into main
 // and main runs; on a PR into any other base they print as warnings and leave their artifacts.
+// A step over its recorded time with every test passed prints as a warning on pull requests; elsewhere its shard fails.
 // A step in tests/flake-quarantine.json (scripts/flake-quarantine.mjs) prints as a warning naming its owner; an expired
 // or malformed entry blocks. A job that failed in its setup (checkout, setup-node, artifacts) is named as infrastructure.
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
@@ -73,6 +74,11 @@ export function verdict({ needs, jobs, verify = [], event, baseRef, quarantine =
     if (!lines.some(line => line.job === `checks-shard (${shard.index})`))
       lines.push({ job: `checks-shard (${shard.index})`, state: shard.state === "missing" ? "no verify result" : `${shard.copies} verify results`, blocking: true });
   }
+  // A pull request's step over its time limit with every test passed (timeLimitsWarn): said here, where people look.
+  for (const { index, overruns = [] } of summary.shards) if (overruns.length) {
+    const note = overruns.map(({ command, elapsedSeconds, budgetSeconds }) => `${command} took ${elapsedSeconds.toFixed(1)} s, limit ${budgetSeconds.toFixed(1)} s`).join(", ");
+    lines.push({ job: `checks-shard (${index})`, state: "over its time limit", blocking: false, note, why: "every test passed, not blocking; main fails on it until scripts/verify-durations records the new time" });
+  }
   if (!summary.count && needs["checks-shard"]?.result === "success")
     lines.push({ job: "checks-shard", state: "no verify results", blocking: true });
   return { lines, softVisual, summary, ok: !lines.some(line => line.blocking) };
@@ -81,7 +87,7 @@ export function verdict({ needs, jobs, verify = [], event, baseRef, quarantine =
 export function render({ lines, softVisual, ok }) {
   const out = [];
   for (const line of lines) {
-    const text = `${line.job}: ${line.state}${line.note ? ` (${line.note})` : ""}${line.blocking ? "" : " - visual diff or quarantined step, not blocking"}`;
+    const text = `${line.job}: ${line.state}${line.note ? ` (${line.note})` : ""}${line.blocking ? "" : ` - ${line.why ?? "visual diff or quarantined step, not blocking"}`}`;
     out.push(`${line.blocking ? "::error::" : "::warning::"}${text}`);
   }
   out.push(ok ? `checks: pass${lines.length ? ` (${lines.length} non-blocking)` : ""}${softVisual ? ", visual diffs report-only" : ""}` : `checks: fail, ${lines.filter(line => line.blocking).length} blocking job(s)`);
@@ -92,7 +98,7 @@ function stepSummary({ lines, softVisual, ok }) {
   const rows = lines.map(line => `| ${line.job} | ${line.state} | ${line.blocking ? "blocking" : "report-only"} | ${line.note ?? ""} |`);
   return [`### checks: ${ok ? "pass" : "fail"}`, "",
     softVisual ? "Visual diffs are report-only on this base (not main). Diff images: `bench-visual-*` and `fold-drift-shard-*` artifacts." : "Visual diffs block on this run.", "",
-    ...(rows.length ? ["| job | result | verdict | failing steps |", "| --- | --- | --- | --- |", ...rows, ""] : []),
+    ...(rows.length ? ["| job | result | verdict | steps |", "| --- | --- | --- | --- |", ...rows, ""] : []),
   ].join("\n") + "\n";
 }
 

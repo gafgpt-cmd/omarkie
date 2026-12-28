@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { measuredDurations, shardPlan, stepDurations, verifyPlan } from "../scripts/verify-steps.mjs";
+import { measuredDurations, shardPlan, stepDurations, timeLimitsWarn, verifyPlan } from "../scripts/verify-steps.mjs";
 
 const seconds = stepDurations(fileURLToPath(new URL("../scripts/verify-durations", import.meta.url)));
 const all = verifyPlan(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts, seconds);
@@ -32,10 +32,16 @@ test("suite manifests retain their measured weights and include build/unit steps
   assert.ok(seconds["node tests/menu-file-desktop.mjs"] > 60, "menu-file keeps its measured weight, not the unmeasured default");
 });
 
+// A growing recorded time must not fail a pull request by itself (the user's request): there the 210 s limit warns. The
+// 260 s stop stays everywhere: the slowest shard ran 1.82x its measured seconds, so 1800 s in the runner's lock queue +
+// 120 s of setup + 260 s x 1.82 is the most that ends inside the 2400 s job timeout.
 test("the CI shards (ci.yml matrix) each stay within 3.5 measured minutes", () => {
   const matrix = /^ +shard: \[([\d, ]+)\]$/m.exec(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   assert.ok(matrix, "ci.yml shard matrix");
-  for (const shard of shardPlan(all, matrix[1].split(",").length, seconds)) assert.ok(shard.seconds <= 210, `${shard.seconds} s: ${shard.steps.join(", ")}`);
+  for (const shard of shardPlan(all, matrix[1].split(",").length, seconds)) {
+    assert.ok(shard.seconds <= (timeLimitsWarn() ? 260 : 210), `${shard.seconds} s: ${shard.steps.join(", ")}`);
+    if (shard.seconds > 210) console.log(`::warning::a CI shard is planned at ${shard.seconds} s, over its 210 s limit; it fails on main: add a shard to the ci.yml matrix`);
+  }
 });
 
 test("a step missing from the measured durations still lands in exactly one shard", () => {

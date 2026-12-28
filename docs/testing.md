@@ -20,10 +20,13 @@
   - per shard: own `TMPDIR` (`$TMPDIR/omvXXXXXX`: Electron profiles, singleton lock, scratch; kept short for the Unix socket path limit), own Xvfb display + X cookie when `OMARKIE_TEST_DISPLAY` is set, own log under `$TMPDIR/omarkie-verify-*/shard-K/verify.log`.
   - console lines carry `[K/N]`; one merged PASS/FAIL, each failure tagged `[shard K/N]`.
   - a passing shard's scratch is removed; a failing shard's stays for inspection.
-  - host lock (`scripts/verify-lock.mjs`, `/tmp/omarkie-electron.lock`, override `OMARKIE_ELECTRON_LOCK`): every worktree and gate on the machine shares it.
-    - each shard takes one of N host slots: half the cores, capped by total memory (1.5 GiB per slot): 4 on 8 cores, 6 on 12. Override `OMARKIE_VERIFY_SLOTS=N`.
-    - build steps hold it shared; the solo lane and serial runs hold it alone. Waiting prints one line; no lock in 30 min fails as step `lock`.
-    - `--shard N/M` and `CI=true` skip it: CI takes the same files with `flock(1)`. A run already inside a `flock` on it (the no-mistakes `test` command) runs under that lock instead of waiting on itself.
+  - host lock (`scripts/verify-lock.mjs`, `/tmp/omarkie-electron.lock`, override `OMARKIE_ELECTRON_LOCK`): every worktree and gate on the machine shares it, so no wrapper is needed.
+    - taken per step, not per run: runs in several checkouts go side by side, and a new run gets in between two steps of a running one.
+    - a build step or a shard's step takes one of N host slots: half the cores, capped by total memory (1.5 GiB per slot): 4 on 8 cores, 6 on 12. Override `OMARKIE_VERIFY_SLOTS=N`.
+    - each step of the solo lane or of a serial run holds the host alone; steps that arrive meanwhile queue behind it.
+    - one checkout runs one verify at a time: a second build would rewrite the `dist/` the first run's suites load.
+    - waiting prints one line and has no time limit: it is a queue, never a failure. `OMARKIE_VERIFY_LOCK_SECONDS=N` sets a limit, which fails as step `lock`.
+    - `--shard N/M` and `CI=true` skip it: CI takes the same files with `flock(1)`, so a CI shard on the machine runs alone. A run already inside a `flock` on it runs under that lock instead of waiting on itself, and other runs wait for all of it.
   - shards contend for CPU, so steps in parallel shards skip the per-step PERF wall budget; the solo lane, `--parallel 1`, `--shard N/M` and CI enforce it. In-test timing asserts always run.
 - Hang watchdog (every run, CI too): a step that printed `PASS` and stays silent and alive 300 s fails as `hung after PASS`, lists its process tree, ends it. Override `OMARKIE_VERIFY_EXIT_GRACE_SECONDS=N`.
 - Run `npm run verify -- --changed origin/main` for the targeted set:
@@ -33,9 +36,13 @@
   - locale fragment (`shared/locales/<lang>/*.json`): app files using a changed key (plural suffix dropped) map as above; suites naming a changed key or value run.
   - `package.json` / lockfile: app files and suites importing a changed package; a lockfile entry counts for each direct dependency pulling it in. `scripts` outside the `build` chain feed only the core chain.
   - full plan: a still unreached runtime file (`src/App.tsx`, `electron/main.mjs`), a locale key no file names, a `build` chain script, any other `package.json` field, a package the root build entries (`vite*.config.ts`, `index.html`) import, and the files that change how every CI shard sets up or runs (`.github/workflows/ci.yml`, `scripts/verify*.mjs`, `scripts/install-*.sh`, `.nvmrc`, `.npmrc`).
-  - `--targeted-only` (the local no-mistakes `test` command): never widens to the full plan; unmapped paths run no desktop suite locally; the mapped parts of the same file still run.
-  - full plan and broad regression stay on CI (`npm run verify` shards); the no-mistakes CI step fixes failures there.
-- Local gate lock: `test` takes `<lock>.gate` then `/tmp/omarkie-electron.lock` (`flock -o`: children never inherit it) with no limit (a wait is a queue, never a failure); `lint` waits 10 min, then runs unlocked.
+- Before a push, run `npm run lint`, `ci-axi preflight` and the no-mistakes `test` command once each ([commands](../CONTRIBUTING.md#make-a-change)). That command adds `--targeted-only` to the line above:
+  - the build steps, without the other unit test files.
+  - unit test files: each touched one, and each that imports or names a touched file.
+  - suites: every touched one, plus for each other touched file the 3 nearest of those it reaches: most words shared with its name, then the shortest recorded time.
+  - never widens to the full plan. Docs, or tooling no test names, run nothing.
+  - its first line names how many it picked. CI runs every suite the diff reaches, so one left out here is found later, never missed; the no-mistakes CI step fixes failures there.
+- No-mistakes `lint` waits 10 min for the host lock, then runs unlocked.
 - Run `npm run test:bench` for verification, coverage, mutation, approved visuals, regression proof and five repeat runs.
 
 ## Isolation
@@ -109,7 +116,7 @@
 - Metrics and version checks are disabled. Parser errors and timeouts fail closed.
 - Scan covers tracked files only; untracked files are excluded.
 - PR CI (`OMARKIE_SECURITY_CHANGED=HEAD^1`) scans only the PR's changed files. Full scan instead when the PR deletes a file or touches a scan input (`scripts/security.mjs`, `scripts/semgrep.yml`, suppressions, `.semgrepignore`, `ci.yml` scanner pin, triage/reviewed sources, local rules). Push to main and nightly scan everything.
-- No-mistakes `lint` holds the same host lock as `test`: scan never shares the CPU with a verify run.
+- No-mistakes `lint` takes the same host lock as `test`, so the scan stays off a verify step's CPU while the lock is free within 10 min.
 - Security reports retain finding metadata, not matched secret text.
 - `npm run test:electron-checklist` (in `test:security`, so in lint): Electron checklist on `electron/` code and pages.
   - Every window: `sandbox`, `contextIsolation`, no `nodeIntegration`, `setWindowOpenHandler` + `will-navigate`.
@@ -148,17 +155,21 @@
 - New pushes cancel the in-progress run of the same PR; main runs are never cancelled.
 - `detect-visual` gates `bench-visual`: visual shards and the visual part of `test:bench` skip with a notice until `tests/visual-baselines/capture.json` exists and `approval.json` holds at least one approved reference. A skipped visual shard passes.
 - Visual diffs (`bench-visual`, and battery shards whose only failures are baseline drift) block PRs into main and main pushes; on PRs into any other base they report as warnings with their diff artifacts.
-- `checks` (`scripts/ci-checks.mjs`) prints one line per real failing job (`checks-shard (3): failure (node tests/x.mjs)`), then fails. Its step summary holds the same table.
+- `checks` (`scripts/ci-checks.mjs`) prints one line per real failing job (`checks-shard (3): failure (node tests/x.mjs)`), then fails. Its step summary holds the same table. A step that only ran over its recorded time prints as a warning there and does not fail it.
 - The `bench-deep.yml` jobs prefer the heavy runner route (`CI_ROUTE_H`), falling back to `CI_ROUTE_M`; mutation jobs use the fixed `mutation` label above, never a route variable; other jobs use `CI_ROUTE_M`.
 - Each battery shard resolves its own tools transitively across local imports (`verify.mjs --shard N/M --needs`): Pandoc, LibreOffice, poppler, Playwright `ffmpeg` (`recordVideo`), and Chromium install only on shards whose suites use them.
 - PRs run only affected suites (`verify.mjs --changed HEAD^1`, mapped by `scripts/verify-touched.mjs`): core steps always; docs-only changes run core only; `package*.json`, unmapped app paths and the files that change how every shard sets up or runs (`ci.yml`, `scripts/verify*.mjs`, `scripts/install-*.sh`, `.nvmrc`, `.npmrc`) run everything. Shards left with no step skip setup and pass. Main pushes, the nightly schedule and manual dispatch run the full suite.
-- With `CI=true`, a step that exits 0 but overruns its PERF budget retries once.
+- Recorded times (`scripts/verify-durations/`): a step may take 1.25 times its recorded seconds. A step that exits 0 but takes longer:
+  - on a pull request: warns, once, without a second run (`OMARKIE_VERIFY_PERF=report` in `ci.yml`). Record the new time before merging, or `main` fails on it.
+  - on a push to `main`, the nightly run and manual dispatch: retries once, then fails.
+  - failing tests, hung steps, step timeouts and the speed limits inside suites (`tests/perf-budgets.json`) block everywhere.
+- Shard plan: no shard may be planned over 210 s (`tests/verify-steps.test.mjs`). On a pull request a plan of up to 260 s warns, since recorded times grow with other changes too; over 260 s it fails everywhere, before a slow machine could reach the 40 min job timeout. Either way, add a shard to the `ci.yml` matrix.
 - Flake quarantine (`tests/flake-quarantine.json`, `scripts/flake-quarantine.mjs`): an intermittent verify step is listed with `command`, `owner`, `issue` and `since`. It keeps running in its shard with its own budget and timeout, and its failure prints with its owner, but no longer blocks `checks`. It is never skipped, given a functional retry or given more time. An entry with no owner or issue, for a step that no longer exists, or older than `maxAgeDays` (14) blocks `checks` until the step is fixed and the entry removed.
 - A job that fails in its own setup (`Set up job`, checkout, setup-node, artifact download) is reported by `checks` as infrastructure, naming the step and advising a rerun of the failed jobs: a GitHub 503 at checkout is not a code failure.
 - Merge queue is not enabled. GitHub offers it only to organization-owned repositories, and this repository belongs to a user account (no rulesets, no branch protection, auto-merge off). `ci.yml` has no `merge_group` trigger, so there is nothing to run for a queue. Pull requests are checked against their merge with the base, and `checks` runs again on every push to `main`. To enable it after moving the repository to an organization: add `merge_group:` to `ci.yml`'s triggers and require the `checks` check with a merge queue in a ruleset for `main`; the checks, `--changed` and visual rules above already treat a `merge_group` run like `main`.
 - Refresh approved visual references in the same pinned container CI compares them in: `npm run test:visual:refresh -- [Playwright filters]` (needs `OMARKIE_BENCH_DIR` outside the checkout). It rewrites at the recorded epoch and seed and lists the approvals it broke; review the new PNGs, then re-approve with `node scripts/visual-approve.mjs`.
 - From GitHub: comment `/refresh-baselines [filters]` on a same-repo PR, or run `visual-refresh` manually with a branch. It commits refreshed references to the PR branch. That push starts CI only when secret `VISUAL_REFRESH_TOKEN` is set.
-- Outside CI, `OMARKIE_VERIFY_PERF=report` prints PERF overruns without failing (the local no-mistakes `test` command sets it); `CI=true` ignores it and enforces every budget.
+- `OMARKIE_VERIFY_PERF=report` prints recorded-time overruns without failing on local runs (the no-mistakes `test` command sets it) and pull request CI; every other `CI=true` run ignores it.
 - `scripts/ci.Dockerfile` defines a pre-baked CI image, built by `ci-image.yml` (weekly, manual, or on change) to `ghcr.io/<owner>/omarkie-ci`.
 - Full mutation (`mutation-weekly.yml`) runs only by manual `workflow_dispatch` on the `mutation` runner (never scheduled); regular full scans run there too, by dispatch.
 - Artifacts preserve failures as well as successful evidence.

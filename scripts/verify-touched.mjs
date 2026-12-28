@@ -11,20 +11,26 @@
 // field, a package the root build entry points (vite*.config, index.html) import, or a dynamically looked-up locale key
 // is unmapped; what did map still runs. So are the files that change how every CI shard sets up or runs
 // (SHARD_PLUMBING: ci.yml, scripts/verify*.mjs, scripts/install-*.sh, .nvmrc, .npmrc).
-// A touched runtime file still unreached (App.tsx, electron/main.mjs) cannot be mapped: the whole plan runs,
-// or with `--targeted-only` (the local gate) only the reached steps: the CI shards run the whole plan.
+// A touched runtime file still unreached (App.tsx, electron/main.mjs) cannot be mapped: the whole plan runs.
+// `--targeted-only` (the local check before a push) never widens. It runs the build steps, the unit test files that are
+// touched, import or name a touched file, every touched suite, and for each other touched file the LOCAL_SUITES suites
+// nearest to it. CI runs everything the diff reaches, so a suite left out here is late, never missed.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, globSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifySteps } from "./verify-steps.mjs";
 
 // Tooling, docs and unit tests: the core steps (and lint) own them; they never force the full plan.
 const CORE_OWNED = [/^(docs|design|skills|\.github|scripts|tests)\//, /\.md$/i, /^\.[^/]+$/];
+const coreOwned = file => CORE_OWNED.some(pattern => pattern.test(file));
 // Files that change how every CI shard sets up or runs: with `fallback` (CI shards and plain `--changed`) they select the
-// whole plan, since no one suite owns them. `targetedOnly` (the local gate) keeps them with the core steps.
+// whole plan, since no one suite owns them. `targetedOnly` (the local check) runs the unit tests naming them.
 const SHARD_PLUMBING = /^(?:\.github\/workflows\/ci\.yml|scripts\/verify[^/]*\.mjs|scripts\/install-[^/]+\.sh|\.nvmrc|\.npmrc)$/;
+// One area holds up to 60 suites and a shared helper reaches all of them: a local run of those takes most of an hour.
+const LOCAL_SUITES = 3;
+const UNIT_GLOB = /\btests\/\S*\*\S*\.test\.mjs$/;
 const LOCALE_FRAGMENT = /^shared\/locales\/([^/]+)\/[^/]+\.json$/;
 // i18next plural keys (`{{count}} cards_one`) are looked up by their base key.
 const PLURAL = /_(?:zero|one|two|few|many|other)$/;
@@ -170,28 +176,31 @@ function derivations({ read, readBase, sources, build = () => [] }) {
 // `steps`: the full verify plan; `core`: steps that always run; `files`: touched repo-relative paths;
 // `read(file)`: file text or undefined; `closure(files)`: repo-relative import closure;
 // `importers(file)`: repo-relative app files importing `file`; `derive(file)`: see `derivations`;
-// `fallback`: an unmapped file runs the whole plan (false: only the reached steps).
-export function touchedPlan({ steps, core, files, read, closure, importers = () => [], derive = () => undefined, fallback = true }) {
+// `fallback`: an unmapped file runs the whole plan; false (the local check): only the nearest reached steps, by words shared
+// with the file, then by fewest `seconds`.
+export function touchedPlan({ steps, core, files, read, closure, importers = () => [], derive = () => undefined, fallback = true, seconds = {} }) {
   const selected = new Set(core), unmapped = [];
   const suites = steps.filter(step => !core.includes(step)).map(step => {
     const owned = stepFiles(step);
     const reached = closure(owned);
-    return { step, areas: new Set(owned.map(area)), reached: new Set(reached), texts: reached.map(file => read(file) ?? "") };
+    return { step, areas: new Set(owned.map(area)), words: new Set(owned.flatMap(file => tokens(path.basename(file)))), reached: new Set(reached), texts: reached.map(file => read(file) ?? "") };
   });
-  const coreOwned = file => CORE_OWNED.some(pattern => pattern.test(file));
+  const hit = (suite, fileTokens, own = false) => ({ step: suite.step, own, shared: [...suite.words].filter(word => fileTokens.has(word)).length });
   const direct = file => {
     const manifest = /^scripts\/verify-durations\/[^/]+\.json$/.test(file) ? read(file) : undefined;
     const manifestCommand = manifest === undefined ? undefined : JSON.parse(manifest).command;
     const fileTokens = new Set(tokens(file)), base = path.basename(file);
-    return suites.filter(({ step, areas, reached, texts }) => step === manifestCommand || step.split(/\s+/).includes(file) || reached.has(file)
-      || (file.startsWith("tests/") && texts.some(text => text.includes(base)))
-      || (!coreOwned(file) && [...areas].some(name => fileTokens.has(name))));
+    const own = ({ step }) => step === manifestCommand || step.split(/\s+/).includes(file);
+    return suites.filter(suite => own(suite) || suite.reached.has(file)
+      || (file.startsWith("tests/") && suite.texts.some(text => text.includes(base)))
+      || (!coreOwned(file) && [...suite.areas].some(name => fileTokens.has(name)))).map(suite => hit(suite, fileTokens, own(suite)));
   };
-  const map = (file, via) => {
+  const reach = (file, via) => {
     if (SHARD_PLUMBING.test(file)) unmapped.push(file);
+    if (coreOwned(file)) return direct(file);
     // Breadth-first up the importers; a mapped importer ends its branch.
     const hits = [], seen = new Set([file]);
-    for (let level = [file]; level.length && !coreOwned(file);) {
+    for (let level = [file]; level.length;) {
       const next = [];
       for (const current of level) {
         const found = direct(current);
@@ -200,18 +209,35 @@ export function touchedPlan({ steps, core, files, read, closure, importers = () 
       }
       level = next;
     }
-    if (coreOwned(file)) hits.push(...direct(file));
-    for (const { step } of hits) selected.add(step);
-    if (!hits.length && !coreOwned(file)) unmapped.push(via ? `${file} (via ${via})` : file);
+    if (!hits.length) unmapped.push(via ? `${file} (via ${via})` : file);
+    return hits;
+  };
+  const select = hits => {
+    const near = fallback ? hits : [...hits].sort((a, b) => b.shared - a.shared || (seconds[a.step] ?? Infinity) - (seconds[b.step] ?? Infinity));
+    const others = new Set(near.filter(({ own }) => !own).map(({ step }) => step));
+    for (const { step, own } of near) if (own) selected.add(step);
+    for (const step of fallback ? others : [...others].slice(0, LOCAL_SUITES)) selected.add(step);
   };
   for (const file of files) {
     const derived = derive(file);
-    if (!derived) { map(file); continue; }
+    if (!derived) { select(reach(file)); continue; }
     if (derived.unmapped) unmapped.push(`${file} (${derived.unmapped})`);
-    for (const { step, texts } of suites) if (texts.some(text => derived.needles.some(needle => text.includes(needle)))) selected.add(step);
-    for (const user of derived.files) map(user, file);
+    const fileTokens = new Set(tokens(file));
+    const named = suites.filter(({ texts }) => texts.some(text => derived.needles.some(needle => text.includes(needle)))).map(suite => hit(suite, fileTokens));
+    select([...named, ...derived.files.flatMap(user => reach(user, file))]);
   }
   return { steps: unmapped.length && fallback ? steps : steps.filter(step => selected.has(step)), unmapped };
+}
+
+// The unit test files covering `files`: each one touched, importing a touched file, or naming one
+// (tooling by its file name, since a test joins the folder itself; app files by path, since `index.ts` names many).
+export function touchedUnits({ units, files, read, closure }) {
+  const needles = files.map(file => coreOwned(file) || !file.includes("/") ? path.basename(file) : file);
+  return units.filter(unit => {
+    const reached = closure([unit]);
+    const texts = reached.filter(file => file.startsWith("tests/")).map(file => read(file) ?? "");
+    return files.some(file => reached.includes(file)) || texts.some(text => needles.some(needle => text.includes(needle)));
+  });
 }
 
 export function touchedFiles(root, ref) {
@@ -232,8 +258,9 @@ function sourceTexts(root) {
 }
 
 // Plan for `verify.mjs --changed <ref>`; an unknown ref or a git failure runs the full plan,
-// or with `targetedOnly` the core steps alone.
-export function changedPlan(root, scripts, steps, ref, { targetedOnly = false } = {}) {
+// or with `targetedOnly` the core steps alone. `seconds`: measured seconds per step; `alone(command)`: it measures time,
+// so its unit files get a command of their own and the others can run beside another run's.
+export function changedPlan(root, scripts, steps, ref, { targetedOnly = false, seconds = {}, alone = () => false } = {}) {
   const core = verifySteps(scripts);
   let touched;
   try { touched = touchedFiles(root, ref); } catch (error) {
@@ -248,14 +275,28 @@ export function changedPlan(root, scripts, steps, ref, { targetedOnly = false } 
   const build = () => readdirSync(root).filter(file => BUILD_ENTRY.test(file)).map(file => [file, read(file)]);
   const derive = derivations({ read, readBase, sources: () => texts ??= sourceTexts(root), build });
   const graph = sourceImporters(root);
-  const plan = touchedPlan({ steps, core, files: touched.files, read, closure: files => importClosure(files, root), importers: file => graph.get(file) ?? [], derive, fallback: !targetedOnly });
+  const closure = files => importClosure(files, root);
+  const reach = { files: touched.files, read, closure, importers: file => graph.get(file) ?? [], derive };
   const head = `verify --changed ${ref} (base ${touched.base.slice(0, 12)}): ${touched.files.length} touched files`;
-  const listed = `unmapped ${plan.unmapped.slice(0, 5).join(", ")}${plan.unmapped.length > 5 ? ", ..." : ""}`;
+  const unmapped = list => list.length ? `; unmapped ${list.slice(0, 5).join(", ")}${list.length > 5 ? ", ..." : ""}` : "";
+  if (!targetedOnly) {
+    const plan = touchedPlan({ ...reach, steps, core });
+    return { steps: plan.steps, note: `${head}${unmapped(plan.unmapped)}${plan.unmapped.length ? ": running the full plan" : `; ${plan.steps.length} of ${steps.length} steps`}` };
+  }
+  const bundle = verifySteps(scripts, "build");
+  const plan = touchedPlan({ ...reach, steps: steps.filter(step => bundle.includes(step) || !core.includes(step)), core: bundle, fallback: false, seconds });
+  const unitSteps = core.filter(step => UNIT_GLOB.test(step));
+  const unitCommand = files => unitSteps[0].replace(UNIT_GLOB, files.join(" "));
+  const units = touchedUnits({ units: unitSteps.flatMap(step => globSync(UNIT_GLOB.exec(step)[0], { cwd: root })).map(file => file.split(path.sep).join("/")).sort(), files: touched.files, read, closure });
+  const groups = [units.filter(file => !alone(unitCommand([file]))), units.filter(file => alone(unitCommand([file])))].filter(group => group.length);
+  const suites = plan.steps.length - bundle.length;
+  // Nothing to test and no app file to compile: docs and tooling belong to lint.
+  if (!suites && !units.length && touched.files.every(coreOwned)) return { steps: [], note: `${head}; no test covers them` };
   return {
-    steps: plan.steps,
-    note: !plan.unmapped.length ? `${head}; ${plan.steps.length} of ${steps.length} steps`
-      : targetedOnly ? `${head}; ${listed}: ${plan.steps.length} of ${steps.length} reached steps only (CI shards run the full plan)`
-        : `${head}; ${listed}: running the full plan`,
+    steps: [...bundle, ...groups.map(unitCommand), ...plan.steps.filter(step => !bundle.includes(step))],
+    // A unit test file takes about a second.
+    seconds: Object.fromEntries(groups.map(group => [unitCommand(group), group.length])),
+    note: `${head}; ${units.length} unit test files and ${suites} suites after the build; CI runs everything the change reaches${unmapped(plan.unmapped)}`,
   };
 }
 
@@ -283,6 +324,18 @@ function selfTest() {
   assert.deepEqual(touchedPlan({ steps, core, files: ["src/App.tsx", "src/glass/ink.ts"], read: file => sources[file], closure, fallback: false }),
     { steps: [...core, "node tests/glass-sticky-desktop.mjs"], unmapped: ["src/App.tsx"] }, "targeted-only keeps the reached steps when a file is unmapped");
   assert.deepEqual(stepFiles(steps[6]), ["tests/fold-perf.mjs"], "setup-language is not a suite file");
+
+  // The user's request: the check before a push is short. A touched file runs its nearest suites; an edited suite always runs.
+  const glass = ["ink", "cards", "merge", "undo-matrix", "sticky"].map(name => `node tests/glass-${name}-desktop.mjs`);
+  const local = files => touchedPlan({ steps: [...core, ...glass], core, files, read: () => undefined, closure: list => list, fallback: false,
+    seconds: { [glass[0]]: 40, [glass[1]]: 20, [glass[2]]: 30, [glass[3]]: 150, [glass[4]]: 90 } }).steps;
+  assert.deepEqual(local(["src/components/GlassSticky.tsx"]), [...core, glass[1], glass[2], glass[4]], "the suite sharing most words, then the shortest of the area");
+  assert.deepEqual(local(["src/components/GlassSticky.tsx", "tests/glass-undo-matrix-desktop.mjs", "tests/glass-ink-desktop.mjs"]), [...core, ...glass], "edited suites run beside the nearest ones");
+  const unitImports = { "tests/folder-sync.test.mjs": ["shared/folder-sync.mjs"] }, unitTexts = { "tests/ci-checks.test.mjs": 'new URL("../.github/workflows/ci.yml", import.meta.url)', "tests/tutor.test.mjs": 'read("src/tutor/index.ts")' };
+  const units = files => touchedUnits({ units: [...Object.keys(unitImports), ...Object.keys(unitTexts)], files, read: file => unitTexts[file], closure: list => list.flatMap(file => [file, ...(unitImports[file] ?? [])]) });
+  assert.deepEqual(units(["shared/folder-sync.mjs"]), ["tests/folder-sync.test.mjs"], "a unit test runs when it imports a touched file");
+  assert.deepEqual(units([".github/workflows/ci.yml", "src/glass/index.ts"]), ["tests/ci-checks.test.mjs"], "or names it: tooling by file name, an app file only by its path");
+  assert.deepEqual(units(["tests/tutor.test.mjs"]), ["tests/tutor.test.mjs"], "or is touched itself");
 
   // Locale fragments and dependency manifests, at HEAD and at the merge base.
   const json = value => JSON.stringify(value);
