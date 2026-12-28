@@ -18,7 +18,7 @@ before(async () => {
     { url: "https://fixture.invalid/", pretendToBeVisual: true });
   const { window } = dom;
   class Observer { observe() {} unobserve() {} disconnect() {} }
-  window.ResizeObserver = Observer;
+  window.ResizeObserver = window.IntersectionObserver = Observer;
   window.Element.prototype.scrollIntoView = () => {};
   window.Element.prototype.setPointerCapture = () => {};
   // jsdom has no layout: nothing lies under the drawing surface, and words have no boxes.
@@ -103,13 +103,15 @@ async function openNote({ vault, service }, paragraphs, before = () => undefined
   };
   const editor = () => ({ readingContext: () => context, topOfLine: () => 0, jump() {}, view: () => null, focus() {}, trackChanges: () => () => {} });
   const root = createRoot(window.document.getElementById("app"));
-  await act(async () => root.render(createElement(Fragment, null,
-    createElement(GlassLayer, { editor, root: page, nodes: context.nodes, groups: [], note, vault, saved: true }),
-    createElement(GlassLayers, { note, vault, glassOn: true, saved: true, studyCounts: {}, onNotice() {} }))));
+  const notices = [];
+  const show = name => act(async () => root.render(createElement(Fragment, null,
+    createElement(GlassLayer, { editor, root: page, nodes: context.nodes, groups: [], note: name, vault, saved: true }),
+    createElement(GlassLayers, { note: name, vault, glassOn: true, saved: true, studyCounts: {}, onNotice: text => notices.push(text) }))));
+  await show(note);
   await settle();
   const body = window.document.body;
   return {
-    body, settle,
+    body, settle, show, notices,
     find: selector => body.querySelector(selector),
     // Counts, never nodes, go into assertions: a failed assertion would print the whole React tree.
     count: selector => body.querySelectorAll(selector).length,
@@ -119,6 +121,13 @@ async function openNote({ vault, service }, paragraphs, before = () => undefined
       await act(async () => element.click());
       await settle();
     },
+    press: async (selector, key) => {
+      const element = body.querySelector(selector);
+      assert.ok(element, `${selector} is on screen`);
+      await act(async () => element.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+      await settle();
+    },
+    layer: id => Number(body.querySelector(`[data-glass-layer-row="${id}"] small`).textContent),
     drag: async (...points) => {
       for (const [at, [clientX, clientY]] of points.entries()) {
         const type = at === 0 ? "pointerdown" : at === points.length - 1 ? "pointerup" : "pointermove";
@@ -195,4 +204,183 @@ test("Layers counts a pen stroke as the page shows it: while its save waits, whe
   assert.deepEqual([view.ink(), await stored()], [{ page: 1, layers: 1 }, 2], "an erased stroke whose save waits");
   await release();
   assert.deepEqual([view.ink(), await stored()], [{ page: 1, layers: 1 }, 1], "an erased stroke");
+});
+
+const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const placed = { anchor: anchorTo(dose, 3), x: 0, y: 0, w: 320, h: 220 };
+const sticky = (text, more = {}) => ({ kind: "sticky", text, color: "yellow", ...placed, ...more });
+// Refuses what `refuse` names; with the reads refused too, nothing but the page itself can bring a mark back.
+function refusing() {
+  const refuse = new Set();
+  return { refuse, before: request => { if (refuse.has(request.action)) throw new Error("The disk is full."); } };
+}
+const onPage = id => `:is([data-magnet="${id}"], [data-voice-memo="${id}"], [data-card="${id}"], [data-tile-id="${id}"])`;
+
+// The bug: the page took the mark off and never looked at the answer, so a mark that was still stored was missing until the note was opened again.
+test("a mark whose delete the store refuses comes back on the page, says why, and Layers counts it", async t => {
+  const store = await vaultOf("refused", [heading, dose, last]);
+  t.after(() => store.service.close());
+  const add = (magnet, fields, more = {}) => store.request({ action: "add", magnet, fields, ...more });
+  await add("m-under", sticky("Under"));
+  await add("m-sticky", sticky("Weigh daily"));
+  await add("m-over", sticky("Over"));
+  await add("m-card", { kind: "card", card: "ai", question: "Dose?", answer: "5 mg", answerAt: "2026-11-25T10:00:00Z", folded: false, anchor: anchorTo(last, 5), x: 0, y: 0 });
+  await add("m-image", { kind: "image", name: "chart.png", wrap: "right", ...placed }, { image: { name: "chart.png", base64: pixel } });
+  await add("m-clip", { kind: "clip", title: "Dose", text: dose, folded: false, ...placed });
+  await add("m-sheet", { kind: "extra-page", title: "Scratch", text: "", paper: "lined", ...placed });
+  await add("m-lecture", { kind: "timeline", src: "https://media.invalid/lecture.mp3", title: "Lecture", media: "audio", duration: 60, ...placed });
+  await add("m-pin", { kind: "timestamp", timeline: "m-lecture", t: 12, label: "Loading dose", anchor: anchorTo(dose, 3) });
+  await store.request({ action: "voice-memo", magnet: "m-voice", text: "spoken words", durationMs: 1200, lang: "auto",
+    audio: { mime: "audio/webm", base64: Buffer.from("synthetic audio").toString("base64") }, ...placed });
+  const stored = async () => (await store.request({ action: "list" })).magnets.map(magnet => magnet.id).sort();
+  const before = await stored();
+
+  const { refuse, before: gate } = refusing();
+  const view = await openNote(store, [heading, dose, last], gate);
+  t.after(() => view.close());
+  const stack = () => [...view.body.querySelectorAll(".glass-note[data-magnet]")].map(element => element.dataset.magnet);
+  assert.deepEqual(stack(), ["m-under", "m-sticky", "m-over"]);
+
+  const marks = [
+    ["m-sticky", "notes"], ["m-card", "cards"], ["m-image", "media"], ["m-clip", "notes"], ["m-sheet", "notes"], ["m-lecture", "media"], ["m-voice", "media"],
+  ];
+  const remove = async id => {
+    if (id === "m-voice") return view.click(`${onPage(id)} [data-voice-delete]`);
+    if (id === "m-lecture") return view.click(".glass-timeline-close");
+    return view.press(onPage(id), "Delete");
+  };
+  const shown = id => view.count(id === "m-lecture" ? ".glass-timeline-close" : onPage(id));
+  for (const [id, layer] of marks) {
+    const count = view.layer(layer);
+    for (const action of ["delete", "list", "layers"]) refuse.add(action);
+    await remove(id);
+    assert.deepEqual([shown(id), view.layer(layer)], [1, count], `${id} is back, and Layers counts it`);
+    assert.equal(view.find(".glass-notice")?.textContent, "The disk is full.", `${id} says why`);
+    refuse.clear();
+  }
+  assert.deepEqual(await stored(), before, "the store kept every mark");
+  assert.deepEqual(stack(), ["m-under", "m-sticky", "m-over"], "each sticky is back between the ones it lay between");
+  assert.equal(view.count('[data-glass-passage-pin="m-pin"]'), 1, "a lecture comes back with its time stamps");
+
+  for (const [id, layer] of marks) {
+    const count = view.layer(layer);
+    await remove(id);
+    assert.equal(shown(id), 0, `${id} leaves the page once the store takes the delete`);
+    assert.ok(view.layer(layer) < count, `and Layers no longer counts ${id}`);
+  }
+});
+
+test("rejected drafts the store refuses to delete come back to the page and to the Drafts row", async t => {
+  const store = await vaultOf("drafts", [heading, dose, last]);
+  t.after(() => store.service.close());
+  for (const id of ["m-one", "m-two"]) await store.request({ action: "add", magnet: id, fields: sticky(id, { by: "ai", proposed: true }) });
+  const { refuse, before } = refusing();
+  const view = await openNote(store, [heading, dose, last], before);
+  t.after(() => view.close());
+  const seen = () => [view.count(".glass-note[data-magnet]"), Number(view.find("[data-glass-drafts]")?.dataset.glassDrafts ?? 0), view.layer("notes")];
+  assert.deepEqual(seen(), [2, 2, 2]);
+
+  for (const action of ["delete", "list", "layers"]) refuse.add(action);
+  await view.click("[data-draft-tray-toggle]");
+  await view.click('[data-draft-reject-group="layer:notes"]');
+  assert.deepEqual(seen(), [2, 2, 2], "both drafts are back, still waiting for an answer");
+  assert.equal(view.find(".glass-notice")?.textContent, "The disk is full.");
+  refuse.clear();
+  await view.click('[data-draft-reject-group="layer:notes"]');
+  assert.deepEqual(seen(), [0, 0, 0], "and leave once the store takes the delete");
+});
+
+test("Clear layer says why when the store refuses, and the layer keeps its marks", async t => {
+  const store = await vaultOf("clear", [heading, dose, last]);
+  t.after(() => store.service.close());
+  await store.request({ action: "add", magnet: "m-sticky", fields: sticky("Weigh daily") });
+  const { refuse, before } = refusing();
+  const view = await openNote(store, [heading, dose, last], before);
+  t.after(() => view.close());
+  refuse.add("delete");
+  await view.click('[data-glass-layer-clear="notes"]');
+  await view.click('[data-glass-layer-clear="notes"]');
+  assert.deepEqual([view.count(onPage("m-sticky")), view.layer("notes"), view.notices], [1, 1, ["The disk is full."]]);
+});
+
+test("a block put back in its place stays moved when the store refuses", async t => {
+  const store = await vaultOf("tiles", [heading, dose, last]);
+  t.after(() => store.service.close());
+  const shape = { kind: "tile", dw: 0, dh: 0, rotate: 0, fuse: false };
+  await store.request({ action: "add", magnet: "t-one", fields: { ...shape, anchor: anchorTo(dose, 3), dx: 24, dy: 0 } });
+  await store.request({ action: "add", magnet: "t-two", fields: { ...shape, anchor: anchorTo(last, 5), dx: 0, dy: 30 } });
+  dom.window.localStorage.setItem("omarkie-glass-tiles", "on");
+  const { refuse, before } = refusing();
+  const view = await openNote(store, [heading, dose, last], before);
+  t.after(() => view.close());
+  const moved = () => view.count(".glass-tile[data-tile-id]");
+  assert.equal(moved(), 2);
+  for (const action of ["delete", "list", "layers"]) refuse.add(action);
+  const gather = async () => { await view.click("[data-glass-page]"); await view.click("[data-glass-gather]"); };
+  await gather();
+  assert.equal(moved(), 2, "Gather leaves both blocks where the store still has them");
+  refuse.clear();
+  await gather();
+  assert.equal(moved(), 0);
+});
+
+// From the first paragraph to the last, with a head: the pen turns the stroke into an arrow mark.
+const drawnArrow = [...Array.from({ length: 12 }, (_, at) => [300, 125 + at * 5]), [290, 168], [300, 180], [310, 168], [300, 180], [290, 168], [300, 180]];
+
+test("a stroke turned into an arrow comes back when the store refuses to delete it", async t => {
+  const store = await vaultOf("smart", [heading, dose, last]);
+  t.after(() => store.service.close());
+  const { refuse, before } = refusing();
+  const view = await openNote(store, [heading, dose, last], before);
+  t.after(() => view.close());
+  await view.click('[data-glass-tool="ink"]');
+  await view.drag(...drawnArrow);
+  // A stroke across several blocks is drawn in several parts.
+  const strokes = () => new Set([...view.body.querySelectorAll("[data-ink]")].map(element => element.dataset.ink)).size;
+  assert.deepEqual([strokes(), view.layer("ink")], [1, 1]);
+  for (const action of ["delete", "list", "layers"]) refuse.add(action);
+  await view.click("[data-gesture-use]");
+  const kinds = (await store.request({ action: "list" })).magnets.map(magnet => magnet.kind).sort();
+  assert.deepEqual([kinds, strokes(), view.layer("ink")], [["arrow", "ink"], 1, 1]);
+  assert.equal(view.find(".glass-notice")?.textContent, "The disk is full.");
+});
+
+test("a mark the store never took stays off the page when its delete is refused too", async t => {
+  const store = await vaultOf("never-saved", [heading, dose, last]);
+  t.after(() => store.service.close());
+  const { refuse, before } = refusing();
+  const view = await openNote(store, [heading, dose, last], before);
+  t.after(() => view.close());
+  for (const action of ["add", "delete", "list", "layers"]) refuse.add(action);
+  await view.click('[data-glass-tool="sticky"]');
+  for (const type of ["pointerdown", "pointerup"]) await act(async () => view.find("[data-glass-surface]").dispatchEvent(
+    new dom.window.PointerEvent(type, { bubbles: true, cancelable: true, clientX: 200, clientY: 120, button: 0, pointerId: 1 })));
+  await view.settle();
+  assert.equal(view.count(".glass-note[data-magnet]"), 1, "the page still shows what was just written");
+  await view.press(".glass-note[data-magnet]", "Delete");
+  assert.deepEqual([view.count(".glass-note[data-magnet]"), view.layer("notes")], [0, 0]);
+});
+
+test("a refused delete never lands on the note opened while it waited", async t => {
+  const store = await vaultOf("switch", [heading, dose, last]);
+  t.after(() => store.service.close());
+  await writeFile(path.join(store.vault, "other.md"), pageOf([heading, dose, last]).text);
+  await store.request({ action: "add", magnet: "m-sticky", fields: sticky("Weigh daily") });
+  const held = Promise.withResolvers();
+  const view = await openNote(store, [heading, dose, last], async request => {
+    if (request.action !== "delete") return;
+    await held.promise;
+    throw new Error("The disk is full.");
+  });
+  t.after(() => view.close());
+  await view.press(onPage("m-sticky"), "Delete");
+  assert.equal(view.count(onPage("m-sticky")), 0, "off the page while the store has not answered");
+  await view.show("other.md");
+  await view.settle();
+  held.resolve();
+  await view.settle();
+  assert.deepEqual([view.count(onPage("m-sticky")), view.layer("notes")], [0, 0], "the other note stays as it was");
+  await view.show(note);
+  await view.settle();
+  assert.deepEqual([view.count(onPage("m-sticky")), view.layer("notes")], [1, 1], "and its own note still has it");
 });

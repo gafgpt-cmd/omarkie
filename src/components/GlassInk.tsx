@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { liveBlocks } from "../glass/anchor-map";
 import type { GlassMagnet } from "../glass/glass-model";
+import { takeOut } from "../glass/take-out";
 import { dragWords, type WordDrag } from "../glass/word-drag";
 import { paintHighlights } from "../highlight-style";
 import type { HighlightPresetId } from "../../shared/highlight-colours.mjs";
@@ -147,7 +148,7 @@ const InkPaths = memo(function InkPaths({ placed, pathOf }: { placed: InkPlaceme
 
 export type GlassInkProps = Parameters<typeof GlassInk>[0];
 
-export default function GlassInk({ editor, root, note, tool, color, size, eraser, straight, words, onWords, api, onNotice, onStroke, onSheetStroke, onSheetErase, ocr, ocrMiss = "Click an ink stroke to read it.", onOcrPick, magnets, send, reloadInk, saved, locked = false, onStart }: {
+export default function GlassInk({ editor, root, note, tool, color, size, eraser, straight, words, onWords, api, onNotice, onStroke, onSheetStroke, onSheetErase, ocr, ocrMiss = "Click an ink stroke to read it.", onOcrPick, magnets, send, deleteMark, reloadInk, saved, locked = false, onStart }: {
   editor(): EditorHandle | undefined;
   root: HTMLElement;
   note?: string;
@@ -171,6 +172,8 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   onOcrPick?(pick: InkPick): void;
   magnets: readonly GlassMagnet[];
   send(request: Record<string, unknown>): Promise<unknown>;
+  // Sends the delete, and puts the mark back when the store refuses it.
+  deleteMark(id: string, putBack: () => void): void;
   reloadInk(): Promise<unknown> | undefined;
   saved: string;
   locked?: boolean;
@@ -348,9 +351,8 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   // magnet id so the chip can restore exactly what the hand drew.
   const removeStroke = useCallback((id: string) => {
     pendingAdds.current.delete(id);
-    setStrokes(current => current.filter(stroke => stroke.id !== id));
-    void send({ action: "delete", magnet: id });
-  }, [send]);
+    deleteMark(id, takeOut(setStrokes, stroke => stroke.id === id));
+  }, [deleteMark]);
 
   const restoreStroke = useCallback((stroke: InkStroke) => {
     setStrokes(current => current.some(item => item.id === stroke.id) ? current : [...current, stroke]);

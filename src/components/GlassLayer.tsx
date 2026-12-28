@@ -78,6 +78,7 @@ import { glassLayerNames, glassLayerOf, layerCounts, layerMembers, manualLayerId
 import { magnetsAt } from "../../shared/glass-scrub.mjs";
 import { glassStepName } from "../history-names";
 import { activeGlassLayer, glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers, type GlassMarkStep } from "../glass/layers";
+import { takeOut } from "../glass/take-out";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { wordAt, wordRect } from "../glass/arrow-words";
@@ -598,7 +599,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const [keptFor, setKeptFor] = useState<Map<string, string>>(() => new Map());
   // The layer each mark added here went to: it can leave the page again before the journal has been read back.
   const addedTo = useRef(new Map<string, string>());
-  useLayoutEffect(() => { journalMagnets.current = []; addedTo.current.clear(); }, [scope]);
+  // Marks the store never took: a delete of one is refused too, and must bring back neither the mark nor its count.
+  const neverSaved = useRef(new Set<string>());
+  useLayoutEffect(() => { journalMagnets.current = []; addedTo.current.clear(); neverSaved.current.clear(); }, [scope]);
   const kept = useMemo(() => {
     const result = new Set<string>();
     for (const [id, revision] of keptFor)
@@ -1108,7 +1111,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       addedTo.current.set(mark, added);
       return { mark, layer: added, act: "add" };
     }
-    if (action !== "delete" && action !== "restore") return undefined;
+    if ((action !== "delete" && action !== "restore") || neverSaved.current.has(mark)) return undefined;
     const known = journalMagnets.current.find(magnet => magnet.id === mark);
     const layer = readGlassLayers().members[mark] ?? addedTo.current.get(mark) ?? glassLayerOf(String(known?.kind ?? known?.fields.kind ?? ""));
     return layer ? { mark, layer, act: action } : undefined;
@@ -1146,17 +1149,43 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       if (Array.isArray(value.trash)) setTrash(value.trash);
       pendingWrites.current = Math.max(0, pendingWrites.current - 1);
       if (pendingWrites.current === 0) setSaved("saved");
+      if (mark) neverSaved.current.delete(mark);
       if (["add", "delete", "restore", "voice-memo"].includes(String(request.action)) || (request.action === "set" && fields && "layer" in fields)) recount();
       return value;
     }, step).catch(error => {
       pendingWrites.current = Math.max(0, pendingWrites.current - 1);
       setSaved("error");
       setNotice(message(error));
+      if (mark && (added || target)) neverSaved.current.add(mark);
       return undefined;
     });
     // An online search counts when its finds land: Undo must not wait on the network for something not on the page yet.
     return replay || request.action === "study-find" ? write : stepComing("glass", write, place);
   }, [acceptHistory, counts, glassCall, markStep, readDepths, recount, revealLayer, scope, setNotice]);
+
+  // Off the page at once; back where it was when the store refuses, unless another note is open by then.
+  const deleteMark = useCallback((id: string, putBack: () => void, historyGroup?: string) => {
+    const path = latest.current.note;
+    void send({ action: "delete", magnet: id, ...(historyGroup ? { historyGroup } : {}) }).then(value => {
+      if (!value && scope && owner.current === scope && latest.current.note === path && !neverSaved.current.has(id)) putBack();
+    });
+  }, [scope, send]);
+  const takeOff = useCallback((id: string, historyGroup?: string) => {
+    const own = (item: { id: string }) => item.id === id;
+    // What lies on a picture, compares it or marks a moment of a recording leaves and returns with it.
+    const onPicture = (item: { id: string; image: string }) => item.id === id || item.image === id;
+    const taken = [
+      takeOut(setMagnets, own), takeOut(setImages, own), takeOut(setStickers, own), takeOut(setArrows, own), takeOut(setCards, own),
+      takeOut(setLabels, own), takeOut(setClips, own), takeOut(setExtraPages, own), takeOut(setComments, own), takeOut(setCutouts, own),
+      takeOut(setVoices, own), takeOut(setQuotes, own), takeOut(setTiles, own), takeOut(setTimelines, own), takeOut(setDrafts, own),
+      takeOut(setTraces, onPicture), takeOut(setSheetLabels, onPicture), takeOut(setMeasures, onPicture),
+      takeOut(setCompares, item => item.id === id || item.left === id || item.right === id),
+      takeOut(setTimestamps, item => item.id === id || item.timeline === id),
+    ];
+    setSelected(current => current === id ? undefined : current);
+    setSelectedArrow(current => current === id ? undefined : current);
+    deleteMark(id, () => { for (const putBack of taken) putBack(); }, historyGroup);
+  }, [deleteMark, setSelected, setSelectedArrow]);
 
   const loadSeq = useRef(0);
   // One mapping from stored magnets to the live layers; the scrub replays the same shapes
@@ -1404,7 +1433,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [scroller, root, measure]);
 
   const showingArrows = arrows.length > 0 || tool === "arrow" || labels.length > 0 || tool === "label";
-  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, quotes, tilesOn, tool, showingArrows, drafts, measure]);
+  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, voices, timelines, timestamps, tiles, quotes, tilesOn, tool, showingArrows, drafts, measure]);
 
   // The visible band in content coordinates: it changes with scroll, not with layout, and both the
   // arrow jump chip and the mount window read it.
@@ -1496,8 +1525,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (!current && !block) return;
     const next: TileMark = { ...(current ?? { id: newTileId(), anchor: anchorOf(block!), dx: 0, dy: 0, dw: 0, dh: 0, rotate: 0, fuse: false }), ...shape };
     if (current && plainTile(next)) {
-      setTiles(list => list.filter(tile => tile.id !== current.id));
-      void send({ action: "delete", magnet: current.id });
+      takeOff(current.id);
       return;
     }
     if (!current && plainTile(next)) return;
@@ -1505,22 +1533,17 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     // Storage refuses a set that names the kind: a magnet keeps the kind it was born with.
     const shapeFields = Object.fromEntries(Object.entries(tileFields(next)).filter(([key]) => key !== "kind"));
     void send(current ? { action: "set", magnet: current.id, fields: shapeFields } : { action: "add", magnet: next.id, fields: tileFields(next) });
-  }, [send]);
+  }, [send, takeOff]);
 
   const resetTile = useCallback((box: TileBox) => {
-    if (!box.id) return;
-    setTiles(list => list.filter(tile => tile.id !== box.id));
-    void send({ action: "delete", magnet: box.id });
-  }, [send]);
+    if (box.id) takeOff(box.id);
+  }, [takeOff]);
 
   // Gather: every floating block flies home in one history step.
-  const gather = useCallback(async () => {
-    const moved = latest.current.tiles.filter(tile => tile.dx || tile.dy);
-    if (!moved.length) return;
-    const historyGroup = `gather-${Date.now().toString(36)}`, ids = new Set(moved.map(tile => tile.id));
-    setTiles(list => list.filter(tile => !ids.has(tile.id)));
-    for (const tile of moved) await send({ action: "delete", magnet: tile.id, historyGroup });
-  }, [send]);
+  const gather = useCallback(() => {
+    const historyGroup = `gather-${Date.now().toString(36)}`;
+    for (const tile of latest.current.tiles) if (tile.dx || tile.dy) takeOff(tile.id, historyGroup);
+  }, [takeOff]);
 
   const patchCompare = useCallback((id: string, patch: Partial<CompareMark>, persist = true) => {
     setCompares(current => current.map(item => item.id === id ? { ...item, ...patch } : item));
@@ -2527,10 +2550,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   const removeTimeline = useCallback((id: string) => {
     if (lockedLayer("timeline")) { setNotice("Media layer is locked."); return; }
-    setTimelines(current => current.filter(item => item.id !== id));
-    setTimestamps(current => current.filter(item => item.timeline !== id));
-    void send({ action: "delete", magnet: id });
-  }, [send]);
+    takeOff(id);
+  }, [takeOff]);
 
   const chooseInk = useCallback((next: DrawTool) => {
     setOpenTrash(false);
@@ -2792,27 +2813,6 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     return { ...hit, end: { ...hit.end, at: spot.at }, point: spot.point, snap: spot.snap };
   }, []);
 
-  const forget = useCallback((id: string) => {
-    setMagnets(current => current.filter(item => item.id !== id));
-    setImages(current => current.filter(item => item.id !== id));
-    setStickers(current => current.filter(item => item.id !== id));
-    setArrows(current => current.filter(item => item.id !== id));
-    setCards(current => current.filter(item => item.id !== id));
-    setLabels(current => current.filter(item => item.id !== id));
-    setClips(current => current.filter(item => item.id !== id));
-    setExtraPages(current => current.filter(item => item.id !== id));
-    setComments(current => current.filter(item => item.id !== id));
-    setCutouts(current => current.filter(item => item.id !== id));
-    setVoices(current => current.filter(item => item.id !== id));
-    setTraces(current => current.filter(item => item.id !== id && item.image !== id));
-    setSheetLabels(current => current.filter(item => item.id !== id && item.image !== id));
-    setMeasures(current => current.filter(item => item.id !== id && item.image !== id));
-    setCompares(current => current.filter(item => item.id !== id && item.left !== id && item.right !== id));
-    setQuotes(current => current.filter(item => item.id !== id));
-    setSelected(current => current === id ? undefined : current);
-    setSelectedArrow(current => current === id ? undefined : current);
-  }, [setSelected, setSelectedArrow]);
-
   // A removed mark that held focus hands it to the pencil case, not to the page body.
   const removeMark = useCallback((id: string) => {
     const kind = magnets.some(item => item.id === id) ? "sticky" : stickers.some(item => item.id === id) ? "sticker"
@@ -2832,10 +2832,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (images.find(item => item.id === id)?.locked) { setNotice("That picture is locked. Unlock it to delete it."); return; }
     const key = CSS.escape(id);
     const held = document.activeElement?.closest(`[data-magnet="${key}"], [data-arrow="${key}"], [data-bubble="${key}"], [data-bubble-panel="${key}"], [data-glass-orphan="${key}"], [data-glass-orphan-arrow="${key}"]`);
-    forget(id);
+    takeOff(id);
     if (held) focusTray();
-    void send({ action: "delete", magnet: id });
-  }, [arrows, cards, clips, comments, compares, cutouts, extraPages, forget, images, labels, magnets, quotes, send, stickers, voices]);
+  }, [arrows, cards, clips, comments, compares, cutouts, extraPages, images, labels, magnets, quotes, stickers, takeOff, voices]);
   const toggleCover = useCallback((id: string, revealed: boolean) => {
     if (lockedLayer("cover")) { setNotice("That layer is locked."); return; }
     setQuotes(current => current.map(item => item.id === id ? { ...item, revealed } : item));
@@ -2851,11 +2850,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     for (const id of ids) void send({ action: "set", magnet: id, fields: { proposed: false }, historyGroup });
   }, [send]);
   const rejectDrafts = useCallback((ids: string[]) => {
-    if (!ids.length) return;
-    const chosen = new Set(ids), historyGroup = crypto.randomUUID();
-    setDrafts(current => current.filter(row => !chosen.has(row.id)));
-    for (const id of ids) { forget(id); void send({ action: "delete", magnet: id, historyGroup }); }
-  }, [forget, send]);
+    const historyGroup = crypto.randomUUID();
+    for (const id of ids) takeOff(id, historyGroup);
+  }, [takeOff]);
   const [trayAt, setTrayAt] = useState<number>();
   useEffect(() => registerLayerRow("drafts", () => <DraftTray rows={drafts} onAccept={acceptDrafts} onReject={rejectDrafts} openAt={trayAt} />),
   [acceptDrafts, drafts, rejectDrafts, trayAt]);
@@ -4183,7 +4180,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     tilesOn && { id: "tile", label: t("Move tiles"), title: t("Move tiles: drag, size, turn and fuse the ice"), icon: <Move size={15} />, hook: { "data-glass-tool": "tile" }, picked: tool === "tile", divider: true,
       run: () => { setSelectedTile(undefined); pickTool("tile"); } },
     floatingCount > 0 && { id: "gather", label: t("Gather floating blocks"), title: t("Gather: every floating block flies home (one undo)"), icon: <Magnet size={15} />, hook: { "data-glass-gather": true },
-      count: floatingCount, divider: !tilesOn, run: () => void gather() },
+      count: floatingCount, divider: !tilesOn, run: gather },
     { id: "scrub", label: t("Time scrub"), title: t("Time scrub: replay how the glass grew"), icon: <History size={15} />, hook: { "data-glass-scrub-open": true }, divider: !tilesOn && floatingCount === 0, run: () => void openScrub() },
   ];
   // The arrow just drawn or picked, else the next one the Arrow tool will draw.
@@ -4528,7 +4525,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       </div>
       {(ink.length > 0 || tool === "ink" || (!!note && inkNote === note)) && <GlassInk
         editor={editor} root={root} note={note} tool={scrub ? null : next.tool} color={next.color} size={next.size} straight={next.straight} words={next.words} onWords={onWords}
-        magnets={ink} send={send} reloadInk={load} saved={saved} eraser={next.eraser} api={inkApi} onNotice={setNotice}
+        magnets={ink} send={send} deleteMark={deleteMark} reloadInk={load} saved={saved} eraser={next.eraser} api={inkApi} onNotice={setNotice}
         onStroke={onInkStroke} ocr={(tool === "read" || tool === "board") && !scrub} ocrMiss={tool === "board" ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={tool === "board" ? sendInk : ocrPick}
         onSheetStroke={drawOnSheet} onSheetErase={eraseOnSheet} locked={layers.ink.locked}
         onStart={group => revealLayer("ink", group)} />}
