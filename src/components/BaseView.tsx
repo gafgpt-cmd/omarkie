@@ -83,12 +83,15 @@ export function BaseView({ relative, files, fresh = false, notify, close, open, 
   const editable = !!files;
   useEffect(() => {
     if (!state || !surface.current) return;
+    // A field can open between a view being loaded and this draw, which would take it away with what is typed in it.
+    if (work.current.typing) { work.current.waiting = state; return; }
     renderBase(surface.current, state, path => { latest.current.close(); latest.current.open(path); }, false, editable ? {
       commit: (path, property, before, value) => { const { history } = latest.current; if (history) void write(() => history.edit(path, text => setCell(text, property, before, value))); },
       editing: typing => {
         const at = work.current;
         at.typing = typing;
-        if (!typing && at.waiting) { setState(at.waiting); at.waiting = undefined; }
+        // A copy: the view that waited may be the state already, and the same one again would not be drawn.
+        if (!typing && at.waiting) { setState({ ...at.waiting }); at.waiting = undefined; }
       },
     } : undefined);
   }, [state, source, editable, write]);

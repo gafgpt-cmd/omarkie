@@ -197,6 +197,28 @@ try {
   await expect(total).toHaveText("Sum 4950");
   assert.equal(await onDisk("Library/Ulysses.md"), longer);
 
+  // Regression: a view loaded just before a field opened was drawn over it, and what was typed went nowhere. Escape and
+  // F2 in one task put the opening between the two; the note behind the dialog tells when the changed file was read.
+  await cell("Ulysses", "pages").click();
+  await writeFile(path.join(vault, "Library/Old.md"), notes["Library/Old.md"].replace("author: Anon", "author: Anonymous").replace("pages: 900", "pages: 950"));
+  const kept = await page.evaluate(async () => {
+    const press = (target, key) => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    for (let after = 0; after < 10;) {
+      const field = document.querySelector(".base-dialog .base-field"), cell = field.closest("[data-column]");
+      press(field, "Escape"); press(cell, "F2");
+      const opened = document.querySelector(".base-dialog .base-field");
+      await new Promise(resolve => setTimeout(resolve, 50));
+      if (!opened?.isConnected) return false;
+      if ([...document.querySelectorAll(".rich-document .note-embed")].some(embed => embed.textContent.includes("Anonymous"))) after += 1;
+    }
+    return true;
+  });
+  assert.ok(kept, "an open field stays while the table behind it changes");
+  await page.keyboard.press("Escape");
+  await expect(total).toHaveText("Sum 5000");
+  await writeFile(path.join(vault, "Library/Old.md"), notes["Library/Old.md"]);
+  await expect(total).toHaveText("Sum 4950", { timeout: 15_000 });
+
   // Escape keeps the value; by keyboard alone, a new status moves the note to its group and a new property is added.
   await page.keyboard.press("Enter"); await page.keyboard.type("1"); await page.keyboard.press("Escape");
   await expect(books).toBeVisible();
