@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "0d6f9e8744857d7b0fb67a63b92b3aaf65c506298811324f8d15af2df48846c6"
+      "sha256": "0cbc77baa9ffa6786d7d31abceb2a63167a514838526980311d583c46f1c6213"
     },
     {
       "id": "glass-anchors",
@@ -17082,7 +17082,7 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-1e8b2dbabaeb0b7e",
+      "id": "fold-eval-863693f170ee8918",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 09–14 and new notes",
       "lines": [
@@ -17090,8 +17090,8 @@
         110
       ],
       "kind": "prose",
-      "text": "- Invented facts, 21–26: no invented dose, drug or number, and no term the note does not have. The readers did quote claims the note does not make: 23 lists magnesium 1.5 among the risks for demyelination; 25 a card adds MRSA to the pneumonia case; 26 \"No prophylactic antibiotics\" without its perioperative exception, \"Main loss now\" without \"after 24 hours\", and a pulse oximeter ban wider than the note's; 24 a card has the Attendant miss the checks the Attendant makes. So zero is not met either, and these remain: each one quotes true words of the note, so the check passes it. Asking that every abbreviation stand in the item's own passage was tried on the recorded sheets of 09–26: it would refuse 8 of 659 items, 7 of them right.",
-      "sourceText": "- Invented facts, 21–26: no invented dose, drug or number, and no term the note does not have. The readers did quote claims the note does not make: 23 lists magnesium 1.5 among the risks for demyelination; 25 a card adds MRSA to the pneumonia case; 26 \"No prophylactic antibiotics\" without its perioperative exception, \"Main loss now\" without \"after 24 hours\", and a pulse oximeter ban wider than the note's; 24 a card has the Attendant miss the checks the Attendant makes. So zero is not met either, and these remain: each one quotes true words of the note, so the check passes it. Asking that every abbreviation stand in the item's own passage was tried on the recorded sheets of 09–26: it would refuse 8 of 659 items, 7 of them right.",
+      "text": "- Invented facts, 21–26: no invented dose, drug or number, and no term the note does not have. The readers did quote claims the note does not make: 23 lists magnesium 1.5 among the risks for demyelination; 25 a card adds MRSA to the pneumonia case; 26 \"No prophylactic antibiotics\" without its perioperative exception, \"Main loss now\" without \"after 24 hours\", and a pulse oximeter ban wider than the note's; 24 a card has the Attendant miss the checks the Attendant makes. The sheets of the version before, read on 21–25, had none of these. So zero is not met either, and these remain: each one quotes true words of the note, so the check passes it. Asking that every abbreviation stand in the item's own passage was tried on the recorded sheets of 09–26: it would refuse 8 of 659 items, 7 of them right.",
+      "sourceText": "- Invented facts, 21–26: no invented dose, drug or number, and no term the note does not have. The readers did quote claims the note does not make: 23 lists magnesium 1.5 among the risks for demyelination; 25 a card adds MRSA to the pneumonia case; 26 \"No prophylactic antibiotics\" without its perioperative exception, \"Main loss now\" without \"after 24 hours\", and a pulse oximeter ban wider than the note's; 24 a card has the Attendant miss the checks the Attendant makes. The sheets of the version before, read on 21–25, had none of these. So zero is not met either, and these remain: each one quotes true words of the note, so the check passes it. Asking that every abbreviation stand in the item's own passage was tried on the recorded sheets of 09–26: it would refuse 8 of 659 items, 7 of them right.",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
