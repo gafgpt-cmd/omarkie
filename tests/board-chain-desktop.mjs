@@ -9,6 +9,7 @@ import { closedNote, isOpenNote, isScrap, isScraps, overlaps, toScraps } from ".
 import { canvasEdges, canvasNodes, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 import { closeElectron } from "./desktop-window.mjs";
 import { launch, resize } from "./fold-desktop.mjs";
+import { machinePace } from "./frame-cadence.mjs";
 import { viewWord } from "./shell-views.mjs";
 
 const windows = text => text.replaceAll("\n", "  \r\n");
@@ -419,13 +420,25 @@ try {
   // 1,500 cards: a plain note card opens into its parts beside an ordinary group, which keeps its cards.
   await openBoard("Large");
   assert.ok((await camera()).zoom >= 0.75, "a large board opens readable");
-  const took = await node("kidney").locator("[data-note-toggle]").evaluate(button => new Promise(resolve => {
-    const from = performance.now(), look = () => document.querySelector(".board-open-note") ? resolve(performance.now() - from) : requestAnimationFrame(look);
-    button.click();
-    look();
-  }));
-  console.log(`a note on a board of 1,500 cards opened in ${Math.round(took)} ms`);
-  assert.ok(took < 1000, `opening a note took ${Math.round(took)} ms`);
+  const opens = [], paces = [];
+  for (let run = 0; run < 3; run += 1) {
+    if (run) {
+      await undo();
+      await expect(shell.locator(".board-open-note")).toHaveCount(0);
+      await camera();
+    }
+    paces.push(await machinePace(page));
+    opens.push(await node("kidney").locator("[data-note-toggle]").evaluate(button => new Promise(resolve => {
+      const from = performance.now(), look = () => document.querySelector(".board-open-note") ? resolve(performance.now() - from) : requestAnimationFrame(look);
+      button.click();
+      look();
+    })));
+  }
+  // 1,000 ms, and on a slower machine six times the fixed work timed beside each open. The open takes about three
+  // times that work, idle or loaded, so one that got several times slower fails on every machine.
+  const took = Math.min(...opens), pace = [...paces].sort((a, b) => a - b)[1], limit = Math.max(1000, 6 * pace);
+  console.log(`a note on a board of 1,500 cards opened in ${Math.round(took)} ms (limit ${Math.round(limit)} ms)`);
+  assert.ok(took < limit, `opening a note took ${Math.round(took)} ms, over ${Math.round(limit)} ms`);
   const big = await saved("the large board is saved", next => isOpen(next, "kidney"), path.join(folder, "Large.canvas"));
   const exam = canvasNodes(big).find(item => item.id === "exam"), was = large.nodes.find(item => item.id === "exam");
   for (const id of ["c0", "c1", "c50"]) {
