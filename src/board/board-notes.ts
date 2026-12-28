@@ -1,7 +1,7 @@
 // Notes put on a board from their Markdown text. The text is only read: nothing here can write to a note.
 import { addSideBySide, closedFrom, closedNote, noteOf } from "../../shared/board-notes.mjs";
 import { bringBack, partIdKey, takenOff, takenOffKey } from "../../shared/board-off.mjs";
-import { canvasNodes, emptyCanvas, type CanvasNode, type JsonCanvas } from "../../shared/json-canvas.mjs";
+import { CanvasError, canvasNodes, emptyCanvas, type CanvasNode, type JsonCanvas } from "../../shared/json-canvas.mjs";
 import { clipKey } from "../../shared/papercut.mjs";
 import { explodeToCanvas, fillBoard, noteTitle } from "../components/explode/explode-canvas.ts";
 import { layoutExplode, partKind } from "../components/explode/explode-model.ts";
@@ -36,16 +36,27 @@ export function addNotes(canvas: JsonCanvas, notes: readonly NoteText[]): JsonCa
   return bringBack({ ...added, [takenOffKey]: list }, entry => back.has(entry.node.id));
 }
 
-/** Makes the plain card of a note one that opens into its parts, where it stands. */
+/** The other card a note already has on the board as an open or closed note. */
+export const noteElsewhere = (canvas: JsonCanvas, id: string): CanvasNode | undefined => {
+  const card = canvasNodes(canvas).find(node => node.id === id);
+  return card?.type === "file" && noteOf(card) === undefined ? canvasNodes(canvas).find(node => node !== card && noteOf(node) === card.file) : undefined;
+};
+/** Makes the plain card of a note one that opens into its parts, where it stands. A note opens in one place only: with
+    two, its next edit would reach one of them and leave the other behind. */
 export function readyToOpen(canvas: JsonCanvas, id: string, text: string): JsonCanvas {
   const nodes = canvasNodes(canvas), card = nodes.find(node => node.id === id);
-  if (card?.type !== "file" || card.subpath !== undefined || noteOf(card) !== undefined || typeof card.file !== "string") return canvas;
+  if (card?.type !== "file" || card.subpath !== undefined || noteOf(card) !== undefined || typeof card.file !== "string" || noteElsewhere(canvas, id)) return canvas;
   const { x, y, width, height } = card, whole = cardFor({ file: card.file, text });
   return { ...canvas, nodes: nodes.map(node => node === card ? { ...whole, ...card, x, y, width, height } : node) };
 }
 
-/** Brings the parts of notes already on the board up to date with their text. */
+/** Brings the parts of notes already on the board up to date with their text. A note whose new parts do not fit on the
+    board keeps the ones it has: this runs by itself, so there is nobody to refuse. */
 export const refreshNotes = (canvas: JsonCanvas, notes: readonly NoteText[]): JsonCanvas => {
   const held = new Set([...canvasNodes(canvas), ...takenOff(canvas).map(entry => entry.node)].map(noteOf));
-  return notes.reduce((next, { file, text }) => held.has(file) ? fillBoard(pagesOf(text), file, next).canvas : next, canvas);
+  return notes.reduce((next, { file, text }) => {
+    if (!held.has(file)) return next;
+    try { return fillBoard(pagesOf(text), file, next).canvas; }
+    catch (failure) { if (failure instanceof CanvasError && failure.code === "CANVAS_TOO_LARGE") return next; throw failure; }
+  }, canvas);
 };

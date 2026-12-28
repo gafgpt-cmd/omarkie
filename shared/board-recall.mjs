@@ -19,7 +19,7 @@ export function recallScene(board, review, neighbours = 8) {
   const found = recallCard(board, review);
   if (!found) return null;
   // Inside a closed note, the card's place is the one it has once that note opens.
-  const canvas = openNote(board, shownCard(board, found.id).id), target = recallCard(canvas, review);
+  const canvas = openNote(board, shownCard(board, found.id).id, { reading: true }), target = recallCard(canvas, review);
   const at = center(target);
   const near = canvasNodes(canvas).filter(node => node.id !== target.id && node.type !== "group" && !isScrap(node))
     .map(node => ({ node, distance: Math.hypot(center(node).x - at.x, center(node).y - at.y) }))

@@ -1,11 +1,12 @@
 import { ChevronDown, ChevronRight, ExternalLink, FileText } from "lucide-react";
+import { shortPlaces } from "../../shared/board-notes.mjs";
 import { t } from "../i18n";
 
 export const noteTitle = (file: string) => file.split("/").pop()!.replace(/\.(md|markdown|mdown)$/i, "");
 
 /** A card's place in the order Play follows; a closed note carries the places of the parts inside it. */
 export function ChainPlace({ place }: { place?: string }) {
-  return place ? <span className="board-chain-place" data-chain-place={place} title={t("Place in the chain")}>{place}</span> : null;
+  return place ? <span className="board-chain-place" data-chain-place={place} title={`${t("Place in the chain")}: ${place}`}>{shortPlaces(place)}</span> : null;
 }
 
 /** Opens the note into its parts here, or closes it back to a card. */

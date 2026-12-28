@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent } from "react";
-import { ChevronDown, ChevronUp, FileText, Image as ImageIcon, Inbox, Link2, Plus, X } from "lucide-react";
+import { ArrowDownToLine, ChevronDown, ChevronUp, FileText, Image as ImageIcon, Inbox, Link2, Plus, X } from "lucide-react";
 import type { CanvasNode } from "../../shared/json-canvas.mjs";
 import { t } from "../i18n";
 import { noteTitle } from "./NoteHead";
@@ -16,6 +16,8 @@ interface Props {
   // A card dragged from the board is over the corner.
   target: boolean;
   readOnly: boolean;
+  // Puts the selected cards in Scraps; none while no card is selected.
+  take?(): void;
   add(text: string): void;
   addPicture(): void;
   // at: where on screen it was let go; none puts it in view.
@@ -24,7 +26,7 @@ interface Props {
   dropFiles?(event: DragEvent): void;
 }
 
-export function ScrapsPanel({ scraps, pictures, target, readOnly, add, addPicture, put, remove, dropFiles }: Props) {
+export function ScrapsPanel({ scraps, pictures, target, readOnly, take, add, addPicture, put, remove, dropFiles }: Props) {
   const [open, setOpen] = useState(() => localStorage.getItem(shownKey) !== "closed");
   const [carried, setCarried] = useState<{ id: string; x: number; y: number } | null>(null);
   const [filesOver, setFilesOver] = useState(false);
@@ -43,6 +45,7 @@ export function ScrapsPanel({ scraps, pictures, target, readOnly, add, addPictur
       onClick={() => { setOpen(!open); localStorage.setItem(shownKey, open ? "closed" : "open"); }}>
       <Inbox size={15} aria-hidden="true" />{t("Scraps")}{scraps.length > 0 && <small>{scraps.length}</small>}{open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronUp size={14} aria-hidden="true" />}
     </button>
+    {take && <button type="button" className="board-scraps-take" data-scraps-take onClick={take}><ArrowDownToLine size={14} aria-hidden="true" />{t("Put the selected cards in Scraps")}</button>}
     {open && scraps.length > 0 && <ul>{scraps.map(node => {
       const picture = node.type === "file" ? pictures[String(node.file)]?.url : undefined, text = words(node);
       return <li key={node.id} data-scrap={node.id} className={carried?.id === node.id ? "board-scrap-carried" : undefined}

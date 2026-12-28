@@ -12,11 +12,11 @@ import { pinInNote, playInNote } from "../board/note-requests";
 import { answered, boardsChanged, guardBoard } from "../board/leave";
 import { BoardModes } from "../board/BoardModes";
 import { AddNotes } from "../board/AddNotes";
-import { addNotes, notesOnBoard, readyToOpen, refreshNotes, type NoteText } from "../board/board-notes";
+import { addNotes, noteElsewhere, notesOnBoard, readyToOpen, refreshNotes, type NoteText } from "../board/board-notes";
 import { ChainPlace, NoteHead, noteTitle, NoteToggle } from "../board/NoteHead";
 import { overScraps, ScrapsPanel } from "../board/ScrapsPanel";
 import {
-  addScrap, allOpen, boardLedger, boardMatches, chainOrder, closedNote, closeNote, fromScraps, isOpenNote, isScrap, linkParts, moveCards, nearestSides, noteOf, openNote as openHere, readScraps,
+  addScrap, allOpen, boardLedger, boardMatches, canScrap, chainOrder, closedNote, closedSize, closeNote, fromScraps, isOpenNote, isScrap, linkParts, moveCards, nearestSides, noteOf, openNote as openHere, readScraps, resizeCard,
   scrapCards, settleBoard, settleInNote, shownCard, tidyBoard, toScraps, travellers, withoutScraps,
 } from "../../shared/board-notes.mjs";
 import { bringBack, partKeys, takenOff, takeOff } from "../../shared/board-off.mjs";
@@ -25,7 +25,7 @@ import type { SketchHandle } from "./SketchCard";
 import { formatTime } from "../glass/timeline-model";
 import {
   addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupNodes,
-  locateSubpath, newCanvasId, parseCanvas, redoCanvas, serializeCanvas, setGeometry, snapToGrid, undoCanvas, updateEdge, updateNode,
+  locateSubpath, newCanvasId, parseCanvas, redoCanvas, serializeCanvas, snapToGrid, undoCanvas, updateEdge, updateNode,
   type CanvasInspection, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
 } from "../../shared/json-canvas.mjs";
 import { clipSource, quoteLine, type ClipSource } from "../../shared/papercut.mjs";
@@ -344,7 +344,8 @@ const FileCard = memo(function FileCard({ id, data, selected }: NodeProps<Card>)
   if (closed) return <div className="canvas-card canvas-file" style={{ "--card": tint(node.color) } as React.CSSProperties}>
     <PinHead node={node} /><ChainPlace place={data.place} />
     <NoteHead file={node.file} open={false} toggle={cards.readOnly ? undefined : () => cards.toggleNote(id)} page={() => cards.openFile(node.file)} />
-    <p className="board-note-parts">{t("{{count}} parts", { count: closed.nodes.length })}</p>
+    {note?.text !== undefined && Number(node.height) > closedSize.height ? <Markdown text={note.text} note={node.file} />
+      : <p className="board-note-parts">{t("{{count}} parts", { count: closed.nodes.length })}</p>}
     <Handles />
   </div>;
   const section = note?.text !== undefined ? canvasSubpath(note.text, node.subpath) : undefined;
@@ -470,10 +471,16 @@ function useTabTrap(root: RefObject<HTMLElement | null>) {
   }, [root]);
 }
 
+// Taken off, these are kept for Bring back; an open note leaves as the closed one it would be.
+const staysOff = (node: CanvasNode) => isOpenNote(node) || partKeys(node).length > 0;
+
+// While a link waits for its second card, a card's own buttons still work: a note opens to reach the part inside it.
+const onControl = (target: EventTarget | null) => target instanceof Element && !!target.closest("button,input,textarea");
+
 // The board as Play shows it: a closed note opens for the step on one of its parts. The board itself is unchanged.
 function staged(canvas: JsonCanvas, id: string | undefined) {
   const holder = id === undefined ? undefined : shownCard(canvas, id);
-  return holder && holder.id !== id ? openHere(canvas, holder.id) : canvas;
+  return holder && holder.id !== id ? openHere(canvas, holder.id, { reading: true }) : canvas;
 }
 
 // Each linked card's number; a closed note carries the numbers of the parts inside it.
@@ -951,14 +958,6 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     if (Math.min((pane.width - left - right) / box.width, (pane.height - top - bottom) / box.height) >= readableZoom) { fitBoard(); return; }
     void flow.setViewport({ x: left - box.x * readableZoom, y: top - box.y * readableZoom, zoom: readableZoom });
   };
-  // The outline stands open while the board is worked on, so it starts below the tools, however many rows they take.
-  useEffect(() => {
-    const board = shell.current, tools = board?.querySelector(".canvas-toolbar");
-    if (!outline || !board || !tools) return;
-    const observer = new ResizeObserver(() => board.style.setProperty("--board-tools", `${tools.getBoundingClientRect().bottom - board.getBoundingClientRect().top}px`));
-    observer.observe(tools);
-    return () => observer.disconnect();
-  }, [outline]);
 
   const onNodesChange = useCallback((changeset: NodeChangeset<Card>) => {
     const changes = changeset.toArray();
@@ -1004,22 +1003,23 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     const point = (event as TouchEvent).changedTouches?.[0] ?? event as MouseEvent;
     return overScraps({ x: point.clientX, y: point.clientY });
   };
+  const intoScraps = useCallback((ids: string[]) => {
+    const before = historyRef.current;
+    commit(current => toScraps(current, ids));
+    setNotice(historyRef.current === before ? t("Notes and groups stay on the board.") : t("Kept in Scraps. Play skips it."));
+    return historyRef.current !== before;
+  }, [commit]);
   const onNodeDragStop = useCallback((event: unknown, lead: Card, dragged: Card[]) => {
     const moving = drag.current;
     drag.current = null;
     setToCorner(false);
     if (!moving) return;
     const ids = dragged.map(node => node.id);
-    if (atCorner(event)) {
-      const before = historyRef.current;
-      commit(current => toScraps(current, ids));
-      setNotice(historyRef.current === before ? t("Notes and groups stay on the board.") : t("Kept in Scraps. Play skips it."));
-      return;
-    }
+    if (atCorner(event)) { intoScraps(ids); return; }
     const origin = moving.start.get(lead.id) ?? lead.position;
     const dx = lead.position.x - origin.x, dy = lead.position.y - origin.y;
     commit(current => dx || dy ? settleInNote(moveCards(current, ids, dx, dy), ids) : current);
-  }, [commit]);
+  }, [commit, intoScraps]);
 
   const onSelectionChange = useCallback(({ nodes: chosen, edges: lines }: OnSelectionChangeParams) => {
     const ids = new Set(chosen.map(node => node.id));
@@ -1042,7 +1042,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     commit(current => takeOff(current, nodeIds, edgeIds));
     // The focused card or Delete button is gone: the board keeps the keyboard, so Undo still works.
     shell.current?.focus({ preventScroll: true });
-    if (cards.some(node => partKeys(node).length)) setNotice(t("Off the board, and it stays off. The note is unchanged."));
+    if (cards.some(staysOff)) setNotice(t("Off the board, and it stays off. The note is unchanged."));
     else if (cards.some(node => cardLink(node)?.id)) setNotice(t("Removed from the board only. The note keeps it."));
   }, [commit]);
 
@@ -1274,13 +1274,15 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
   const toggleNote = useCallback((id: string) => {
     const card = canvasNodes(historyRef.current.canvas).find(node => node.id === id);
     if (!card) return;
+    const already = noteElsewhere(historyRef.current.canvas, id);
+    if (already) { visit(already.id); return; }
     const view = inView();
     if (isOpenNote(card)) commit(current => closeNote(current, id));
     else commit(current => { const text = texts.current.get(String(card.file)); return openHere(text === undefined ? current : readyToOpen(current, id, text), id); });
     const now = canvasNodes(historyRef.current.canvas).find(node => node.id === id);
     if (now) reveal(now, view);
     requestAnimationFrame(() => shell.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"] [data-note-toggle]`)?.focus({ preventScroll: true }));
-  }, [commit, inView, reveal]);
+  }, [commit, inView, reveal, visit]);
 
   // A part inside a closed note is reached by opening the note.
   const reach = (id: string) => {
@@ -1415,7 +1417,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     resizeStart: () => { resizing.current = true; },
     resized: (id, rect) => {
       resizing.current = false;
-      commit(current => setGeometry(current, { [id]: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.max(canvasLimits.minSize, snapToGrid(rect.width)), height: Math.max(canvasLimits.minSize, snapToGrid(rect.height)) } }));
+      commit(current => resizeCard(current, id, { x: Math.round(rect.x), y: Math.round(rect.y), width: snapToGrid(rect.width), height: snapToGrid(rect.height) }));
     },
     relink: id => void relink(id),
     openOutside: file => void host.canvas!({ action: "open", file }).catch(failure => setNotice(errorText(failure))),
@@ -1474,7 +1476,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     if (linking) {
       const card = (event.target as HTMLElement).closest(".react-flow__node")?.getAttribute("data-id");
       if (event.key === "Escape") { take(); setLinking(null); return; }
-      if (card && (event.key === "Enter" || event.key === " ")) { take(); finishLink(card); return; }
+      if (card && !onControl(event.target) && (event.key === "Enter" || event.key === " ")) { take(); finishLink(card); return; }
     }
     if (drawing && event.key === "Escape") { take(); setDrawing(null); return; }
     const direction = arrowKeys[event.key];
@@ -1531,9 +1533,9 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
     }
   };
 
-  const partPicked = canvasNodes(canvas).some(node => selected.includes(node.id) && partKeys(node).length > 0);
+  const partPicked = canvasNodes(canvas).some(node => selected.includes(node.id) && staysOff(node));
   const dangling = issues.some(issue => issue.kind === "dangling-edge");
-  const outlineHtml = useMemo(() => outline ? cardHtml(boardOutline(whole, meta.name.replace(/\.canvas$/i, ""), { connections: t("Connections"), group: t("Group"), empty: t("(empty card)") })) : "", [outline, whole, meta.name]);
+  const outlineHtml = useMemo(() => outline ? cardHtml(boardOutline(withoutScraps(whole), meta.name.replace(/\.canvas$/i, ""), { connections: t("Connections"), group: t("Group"), empty: t("(empty card)") })) : "", [outline, whole, meta.name]);
   const colorMode = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   const aria = useMemo(() => ({
     "node.a11yDescription.default": t("Press Enter or Space to select a card. Arrow keys move it, Delete removes it, Enter edits text."),
@@ -1586,7 +1588,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
             if (!readOnly && host.canvasDrop) dropCards([...event.dataTransfer.files], treeFile(event), flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
           }}>
           <ReactFlow<Card> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
-            onNodeDrag={event => setToCorner(atCorner(event))} onNodeClick={(_, node) => finishLink(node.id)}
+            onNodeDrag={event => setToCorner(atCorner(event))} onNodeClick={(event, node) => { if (!onControl(event.target)) finishLink(node.id); }}
             onInit={openView} onNodeDragStart={onNodeDragStart} onNodeDragStop={onNodeDragStop} onSelectionDragStart={(event, dragged) => onNodeDragStart(event, dragged[0], dragged)}
             onSelectionDragStop={(event, dragged) => dragged[0] && onNodeDragStop(event, dragged[0], dragged)}
             onDoubleClick={event => { if (!frozen && (event.target as HTMLElement).classList.contains("react-flow__pane")) addText(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })); }}
@@ -1664,7 +1666,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
               </div>}
             </Panel>}
           </ReactFlow>
-          {!playing && (!readOnly || scraps.length > 0) && <ScrapsPanel scraps={scraps} pictures={pictures} target={toCorner} readOnly={readOnly} add={text => keepScrap({ type: "text", text, width: 260, height: 140 })}
+          {!playing && (!readOnly || scraps.length > 0) && <ScrapsPanel scraps={scraps} pictures={pictures} target={toCorner} readOnly={readOnly} take={!readOnly && canvasNodes(canvas).some(node => selected.includes(node.id) && canScrap(node)) ? () => { if (intoScraps(selected)) shell.current?.focus({ preventScroll: true }); } : undefined} add={text => keepScrap({ type: "text", text, width: 260, height: 140 })}
             addPicture={() => void scrapPicture()} put={putScrap} remove={id => remove([id], [])} dropFiles={host.canvasDrop && (event => dropCards([...event.dataTransfer.files], treeFile(event), { x: 0, y: 0 }, true))} />}
           {adding && <AddNotes notes={offBoard} add={putNotes} close={() => { setAdding(false); shell.current?.focus({ preventScroll: true }); }} />}
           {drawing && <InkOverlay arrow={drawing === "arrow"} toFlow={point => flow.screenToFlowPosition(point)} done={saveInk} />}

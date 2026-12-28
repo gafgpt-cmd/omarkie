@@ -201,6 +201,29 @@ try {
   board = await turn(kidney);
   assert.deepEqual(view(board).links, view(openedAll).links, "every link is back on its part");
 
+  // A link can wait while a closed note is opened to reach the part inside it. Bug: pressing the note's arrow took the note as the link's end.
+  for (const [way, press] of [["mouse", async id => { const at = await grip(id); await page.mouse.click(at.x, at.y); }], ["Enter", async id => { await node(id).focus(); await page.keyboard.press("Enter"); }]]) {
+    await turn(drugs);
+    await fit();
+    await press(furosemide);
+    await shell.locator("[data-board-link]").click();
+    await toggles[way](node(drugs).locator("[data-note-toggle]"));
+    await saved(`${way} opens a note while a link waits`, next => isOpen(next, drugs));
+    await expect(shell.locator("[data-board-linking]")).toBeVisible();
+    await camera();
+    await press(dose);
+    await saved(`the link then ends on the part pressed by ${way}`, next => ends(next, furosemide, dose));
+    await expect(shell.locator("[data-board-linking]")).toHaveCount(0);
+    await undo();
+    await saved("one Undo takes the link off", next => !ends(next, furosemide, dose) && isOpen(next, drugs));
+  }
+
+  // An open note is taken off, never deleted. Bug: its button said Delete.
+  await fit();
+  const head = await grip(drugs);
+  await page.mouse.click(head.x, head.y);
+  await expect(shell.locator("[data-board-take-off]")).toBeVisible();
+
   // Ten rounds of open and close. The closed note's neighbour stands where it opens; halfway the note moves while closed.
   board = await turn(drugs);
   let open = view(board), shut = view(await turn(kidney));
@@ -300,6 +323,26 @@ try {
   await drag(await centre(node(typed.id)), over);
   board = await saved("a card is dropped there", next => near(card(next, "Ask about sodium"), target, 0.1));
   keepsScraps(board, 2);
+
+  // "Works by mouse, pen and keyboard": a selected card goes to Scraps with no drag, and one Undo brings it back.
+  const loose = place(card(board, "Ask about sodium"));
+  await node(typed.id).focus();
+  await page.keyboard.press("Enter");
+  await corner.locator("[data-scraps-take]").focus();
+  await page.keyboard.press("Enter");
+  await expect(scraps).toHaveCount(3);
+  await expect(corner.locator("[data-scraps-take]")).toHaveCount(0);
+  keepsScraps(await saved("the selected card is in Scraps", next => isScrap(card(next, "Ask about sodium"))), 3);
+  await page.keyboard.press("Control+z");
+  board = await saved("one Undo brings it back", next => !isScrap(card(next, "Ask about sodium")));
+  assert.equal(place(card(board, "Ask about sodium")), loose);
+
+  // The outline is the board without its scraps.
+  await shell.locator("[data-canvas-fold]").click();
+  const outline = shell.locator("[data-canvas-outline]");
+  await expect(outline).toContainText("Ask about sodium");
+  await expect(outline).not.toContainText("Assess perfusion");
+  await outline.locator("[data-canvas-outline-close]").click();
 
   // Play: the chain over three notes, two of them closed, forward and back. The linked scrap is no step, and nothing is written.
   await fit();

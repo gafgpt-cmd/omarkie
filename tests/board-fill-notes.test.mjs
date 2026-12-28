@@ -2,7 +2,7 @@
 // once over nothing, an unchanged part follows its note, links join parts of closed notes, and one Undo takes a step back.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addNotes, notesOnBoard, readyToOpen, refreshNotes } from "../src/board/board-notes.ts";
+import { addNotes, noteElsewhere, notesOnBoard, readyToOpen, refreshNotes } from "../src/board/board-notes.ts";
 import { allOpen, chainOrder, closedNote, closeNote, heldKey, isOpenNote, linkParts, moveCards, noteMembers, noteOf, openNote, overlaps, settleInNote } from "../shared/board-notes.mjs";
 import { bringBack, takeOff, takenOff } from "../shared/board-off.mjs";
 import { canvasEdges, canvasHistory, canvasNodes, commitCanvas, emptyCanvas, moveNodes, parseCanvas, serializeCanvas, undoCanvas } from "../shared/json-canvas.mjs";
@@ -113,4 +113,25 @@ test("a plain note card opens where it stands", () => {
   const ready = readyToOpen({ ...emptyCanvas(), nodes: [plain] }, "plain", heart.text), open = openNote(ready, "plain");
   assert.equal(closedNote(canvasNodes(ready)[0]).nodes.length, 3);
   assert.deepEqual([card(open, heart.file).x, card(open, heart.file).y, wordsIn(open, heart.file).length], [500, 300, 3]);
+  // Bug: it closed to the size of an added note, smaller than the reader's card.
+  const shut = canvasNodes(closeNote(open, "plain"))[0];
+  assert.deepEqual([shut.x, shut.y, shut.width, shut.height], [500, 300, 320, 240]);
+  assert.deepEqual(openNote(closeNote(open, "plain"), "plain"), open);
+});
+
+// Bug: a plain card of a note already on the board opened a second copy, and the note's next edit reached only one.
+test("a plain card of a note that is already on the board does not open a second copy", () => {
+  const board = three(), plain = { id: "plain", type: "file", file: heart.file, x: 0, y: 900, width: 320, height: 240 };
+  const both = { ...board, nodes: [...canvasNodes(board), plain] };
+  assert.equal(readyToOpen(both, "plain", heart.text), both);
+  assert.equal(noteElsewhere(both, "plain").id, card(board, heart.file).id);
+  assert.equal(noteElsewhere(both, card(board, heart.file).id), undefined);
+});
+
+// Bug: a note that grew past the board's limit threw while the board was drawn, and the window stopped.
+test("a note that grows past what the board can hold keeps the parts it has", () => {
+  const board = three(), loose = Array.from({ length: 3980 }, (_, index) => ({ id: `q${index}`, type: "text", text: "Question", x: (index % 60) * 300, y: 900 + Math.floor(index / 60) * 140, width: 240, height: 100 }));
+  const full = { ...board, nodes: [...canvasNodes(board), ...loose] };
+  const grown = { ...kidney, text: `${kidney.text}${Array.from({ length: 40 }, (_, index) => `\nMeasure urine output at hour ${index + 1}.\n`).join("")}` };
+  assert.equal(refreshNotes(full, [grown]), full);
 });

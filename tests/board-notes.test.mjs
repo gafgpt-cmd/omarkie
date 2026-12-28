@@ -2,9 +2,10 @@
 // cards, places and links; no link ever points at a missing card; Play visits each linked part once and no scrap.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addScrap, addSideBySide, chainOrder, closedFrom, closedKey, closedNote, closeNote, fromScraps, heldKey, isOpenNote, isScrap, isScraps, madeRoomKey, noteMembers, noteOf, openNote, overlaps, readScraps, settleBoard, settleInNote, toScraps, wrapNote } from "../shared/board-notes.mjs";
+import { addScrap, addSideBySide, allOpen, boardLedger, chainOrder, closedFrom, closedKey, closedNote, closeNote, fromScraps, heldKey, isOpenNote, isScrap, isScraps, madeRoomKey, noteMembers, noteOf, openNote, overlaps, readScraps, resizeCard, settleBoard, settleInNote, shortPlaces, toScraps, withoutScraps, wrapNote } from "../shared/board-notes.mjs";
 import { bringBack, takeOff } from "../shared/board-off.mjs";
-import { canvasEdges, canvasNodes, inspectCanvas, moveNodes, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
+import { boardOutline } from "../shared/board-outline.mjs";
+import { canvasEdges, canvasLimits, canvasNodes, inspectCanvas, moveNodes, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 
 const text = (id, words, x, y, width = 280, height = 80) => ({ id, type: "text", text: words, x, y, width, height });
 const link = (id, fromNode, toNode) => ({ id, fromNode, fromSide: "right", toNode, toSide: "left" });
@@ -172,4 +173,53 @@ test("cards another app put in Scraps or took out of it are read as they were le
   const board = studyBoard(), corner = canvasNodes(board).find(isScraps);
   const edited = { ...board, nodes: canvasNodes(board).map(node => node.id === "clue" ? { ...node, x: 3000, y: 3000 } : node.id === "sticky" ? { ...node, x: corner.x + 10, y: corner.y + 10, height: 40, width: 60 } : node) };
   assert.deepEqual(canvasNodes(readScraps(edited)).filter(node => isScrap(node) && !isScraps(node)).map(node => node.id), ["sticky"]);
+});
+
+// Bug: the limit was held while reading, so a board whose closed notes keep more than it can show stopped the window.
+test("a board whose closed notes keep more than it can show is still read, and refuses to open or add another", () => {
+  const long = file => {
+    const parts = Array.from({ length: 1500 }, (_, index) => text(`${file}-${index}`, `Paragraph ${index + 1}`, 0, index * 120));
+    return { ...closedFrom({ nodes: parts, edges: [link(`${file}-link`, `${file}-0`, `${file}-1`)] }, { file, label: file }), id: file };
+  };
+  const loose = Array.from({ length: 2000 }, (_, index) => text(`q${index}`, "Question", (index % 50) * 300, 400 + Math.floor(index / 50) * 140));
+  const one = addSideBySide({ nodes: loose, edges: [] }, [long("heart.md")]);
+  assert.throws(() => addSideBySide(one, [long("kidney.md")]), { code: "CANVAS_TOO_LARGE" });
+  const both = { ...one, nodes: [...canvasNodes(one), { ...long("kidney.md"), x: -400, y: 0 }] };
+  assert.equal(canvasNodes(allOpen(both)).length, 2000 + 2 * 1501);
+  assert.deepEqual(chainOrder(both), ["kidney.md-0", "kidney.md-1", "heart.md-0", "heart.md-1"]);
+  assert.deepEqual(boardLedger(both).contradictions, []);
+  const opened = openNote(both, "heart.md");
+  assert.throws(() => openNote(opened, "kidney.md"), { code: "CANVAS_TOO_LARGE" });
+  assert.equal(canvasNodes(openNote(opened, "kidney.md", { reading: true })).length, 2000 + 2 * 1501);
+  assert.ok(canvasLimits.nodes < 2000 + 2 * 1501, "the board is past the limit");
+});
+
+// Bug: a link held by a closed note made every settling a change, so a click that changed nothing became a step to undo.
+test("a board with a link held by a closed note is not changed by settling it", () => {
+  const board = settleBoard(closeNote(studyBoard(), "kidney"));
+  assert.ok(canvasEdges(board).some(edge => edge[heldKey]));
+  assert.equal(settleBoard(board), board);
+});
+
+// Bug: sizing a note taller than 20,000 cut it to that, and the parts below fell out of the note.
+test("a long note keeps every part when it is made wider", () => {
+  const parts = Array.from({ length: 200 }, (_, index) => text(`p${index}`, `Paragraph ${index + 1}`, 0, index * 120));
+  const board = wrapNote({ nodes: parts, edges: [] }, parts.map(part => part.id), { file: "long.md", label: "long", id: "long" }), was = canvasNodes(board).find(isOpenNote);
+  const next = resizeCard(board, "long", { x: was.x, y: was.y, width: was.width + 200, height: was.height });
+  assert.equal(noteMembers(next, "long").length, 200);
+  assert.equal(canvasNodes(next).find(isOpenNote).width, was.width + 200);
+});
+
+// Bug: the outline listed Scraps, which the feature leaves out of it.
+test("the outline leaves out scraps and their links", () => {
+  const outline = boardOutline(withoutScraps(allOpen(studyBoard())), "Study");
+  assert.match(outline, /Ask the pharmacist/);
+  assert.doesNotMatch(outline, /From the lecture|Scraps/);
+});
+
+// Bug: a closed note's number listed every part inside it, and covered the note's title.
+test("a closed note's places in the chain are short", () => {
+  assert.equal(shortPlaces("4"), "4");
+  assert.equal(shortPlaces("2, 3"), "2, 3");
+  assert.equal(shortPlaces("1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15"), "1–12, 15");
 });

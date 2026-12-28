@@ -1,6 +1,6 @@
 // Several notes on one board. An open note is a group holding its parts; a closed one is a plain note card with the
 // same id that keeps the parts under one extra key, so other apps show a card and every link has a card to hold to.
-import { addEdge, CanvasError, canvasEdges, canvasIds, canvasLimits, canvasNodes, groupMembers, inspectCanvas, newCanvasId, nodeBounds } from "./json-canvas.mjs";
+import { addEdge, CanvasError, canvasEdges, canvasIds, canvasLimits, canvasNodes, groupMembers, inspectCanvas, newCanvasId, nodeBounds, setGeometry } from "./json-canvas.mjs";
 import { claimLedger, searchMatches, stringOrder, tidyLayout } from "./board-powers.mjs";
 
 export const noteKey = "x-omarkie-note";
@@ -9,9 +9,11 @@ export const closedKey = "x-omarkie-closed";
 export const heldKey = "x-omarkie-held";
 // On an open note: the cards that made room for it, with their places before and after.
 export const madeRoomKey = "x-omarkie-made-room";
+// On an open note whose card was not the usual size: the size it closes back to.
+const cardKey = "x-omarkie-card";
 const scrapsKey = "x-omarkie-scraps";
 const scrapKey = "x-omarkie-scrap";
-const closedSize = { width: 240, height: 100 };
+export const closedSize = { width: 240, height: 100 };
 const notePadding = { side: 40, top: 60, bottom: 40 };
 const gap = canvasLimits.grid * 2;
 
@@ -51,6 +53,12 @@ function place(canvas, changes) {
     return { ...next, x: Math.round(next.x), y: Math.round(next.y) };
   });
   return changed ? { ...canvas, nodes } : canvas;
+}
+
+/** Sizes a card the reader dragged by its edge. An open note keeps the length its parts need. */
+export function resizeCard(canvas, id, box) {
+  const size = value => Math.max(canvasLimits.minSize, value), wanted = { ...box, width: size(box.width), height: size(box.height) };
+  return isOpenNote(canvasNodes(canvas).find(node => node.id === id)) ? place(canvas, { [id]: wanted }) : setGeometry(canvas, { [id]: wanted });
 }
 
 const owned = new WeakMap();
@@ -97,10 +105,11 @@ function surroundings(canvas, id, parts = new Set()) {
 /** Links whose remembered part is on the board again end on that part. */
 export function release(canvas) {
   if (!canvasEdges(canvas).some(edge => record(edge[heldKey]))) return canvas;
-  const ids = new Set(canvasNodes(canvas).map(node => node.id));
+  const ids = new Set(canvasNodes(canvas).map(node => node.id)), back = held => record(held) && (ids.has(held.from) || ids.has(held.to));
+  if (!canvasEdges(canvas).some(edge => back(edge[heldKey]))) return canvas;
   return { ...canvas, edges: canvasEdges(canvas).map(edge => {
     const held = edge[heldKey];
-    if (!record(held)) return edge;
+    if (!back(held)) return edge;
     const next = { ...edge }, left = { ...held };
     if (ids.has(held.from)) { next.fromNode = held.from; delete left.from; }
     if (ids.has(held.to)) { next.toNode = held.to; delete left.to; }
@@ -112,7 +121,7 @@ export function release(canvas) {
 // Folds `members` into the note's card. `kept` carries what the last closing recorded about the cards around it.
 function fold(canvas, id, members, size, kept = {}) {
   const hidden = new Set(members), group = canvasNodes(canvas).find(node => node.id === id), nodes = [], edges = [], stored = [];
-  const { type: _type, label, width, height, x, y, [noteKey]: file, [madeRoomKey]: _room, ...extras } = group;
+  const { type: _type, label, width, height, x, y, [noteKey]: file, [madeRoomKey]: _room, [cardKey]: _card, ...extras } = group;
   const parts = canvasNodes(canvas).filter(node => hidden.has(node.id));
   for (const edge of canvasEdges(canvas)) {
     const from = hidden.has(edge.fromNode), to = hidden.has(edge.toNode);
@@ -126,18 +135,17 @@ function fold(canvas, id, members, size, kept = {}) {
   return { ...canvas, nodes, edges };
 }
 
-// Puts a closed note's parts back where its card is now, moving no other card.
+// Puts a closed note's parts back where its card is now, moving no other card. A board can keep more in its closed notes
+// than it may show at once, and reading it must still work, so the limit is held where a note opens or is added.
 function unfold(canvas, id) {
   const card = canvasNodes(canvas).find(node => node.id === id), kept = closedNote(card);
   if (!kept) return canvas;
-  if (canvasNodes(canvas).length + kept.nodes.length > canvasLimits.nodes || canvasEdges(canvas).length + kept.edges.length > canvasLimits.edges)
-    throw new CanvasError("The board has too many cards or connections.", "CANVAS_TOO_LARGE");
   const dx = card.x - kept.x, dy = card.y - kept.y, taken = canvasIds(canvas), renamed = new Map();
   // Another app can have used a stored id for a new card.
   for (const item of [...kept.nodes, ...kept.edges]) if (taken.has(item.id)) { const fresh = newCanvasId(taken); taken.add(fresh); renamed.set(item.id, fresh); }
   const now = value => renamed.get(value) ?? value;
   const { type: _type, file, [closedKey]: _closed, ...extras } = card;
-  const group = { ...extras, type: "group", ...(kept.label === undefined ? {} : { label: kept.label }), width: kept.width, height: kept.height, [noteKey]: file };
+  const group = { ...extras, type: "group", ...(kept.label === undefined ? {} : { label: kept.label }), width: kept.width, height: kept.height, [noteKey]: file, ...(card.width === closedSize.width && card.height === closedSize.height ? {} : { [cardKey]: { width: card.width, height: card.height } }) };
   const parts = kept.nodes.map(node => ({ ...node, id: now(node.id), x: node.x + dx, y: node.y + dy }));
   const present = new Set([...canvasNodes(canvas), ...parts].map(node => node.id));
   const back = kept.edges.map(edge => ({ ...edge, id: now(edge.id), fromNode: now(edge.fromNode), toNode: now(edge.toNode) }))
@@ -237,10 +245,13 @@ function makeRoom(canvas, id, was, parts) {
 }
 const placesOf = canvas => new Map(canvasNodes(canvas).map(node => [node.id, rect(node)]));
 
-/** Opens a closed note where its card is. Cards in the way make room, and go back when it closes. */
-export function openNote(canvas, id) {
+const tooLarge = () => new CanvasError("The board has too many cards or connections.", "CANVAS_TOO_LARGE");
+/** Opens a closed note where its card is. Cards in the way make room, and go back when it closes. `reading` opens it only
+    to look at, never to save, so a board at its limit can still be played and recalled. */
+export function openNote(canvas, id, { reading = false } = {}) {
   const card = canvasNodes(canvas).find(node => node.id === id), kept = closedNote(card);
   if (!kept) return canvas;
+  if (!reading && (canvasNodes(canvas).length + kept.nodes.length > canvasLimits.nodes || canvasEdges(canvas).length + kept.edges.length > canvasLimits.edges)) throw tooLarge();
   const there = new Set(canvasNodes(canvas).map(node => node.id)), opened = unfold(canvas, id), before = placesOf(opened);
   const parts = new Set(canvasNodes(opened).filter(node => !there.has(node.id)).map(node => node.id));
   const again = kept.seen !== undefined && card.x === kept.x && card.y === kept.y && kept.seen === surroundings(canvas, id);
@@ -274,7 +285,9 @@ function giveBack(canvas, id, room) {
 export function closeNote(canvas, id) {
   const group = canvasNodes(canvas).find(node => node.id === id);
   if (!isOpenNote(group)) return canvas;
-  const folded = fold(canvas, id, noteMembers(canvas, id), closedSize), { canvas: next, around } = giveBack(folded, id, Array.isArray(group[madeRoomKey]) ? group[madeRoomKey] : []);
+  const card = group[cardKey], sized = value => Number.isFinite(value) && value >= canvasLimits.minSize && value <= canvasLimits.maxSize;
+  const size = record(card) && sized(card.width) && sized(card.height) ? { width: card.width, height: card.height } : closedSize;
+  const folded = fold(canvas, id, noteMembers(canvas, id), size), { canvas: next, around } = giveBack(folded, id, Array.isArray(group[madeRoomKey]) ? group[madeRoomKey] : []);
   const seen = surroundings(next, id);
   return { ...next, nodes: canvasNodes(next).map(node => node.id === id ? { ...node, [closedKey]: { ...node[closedKey], ...(around.length ? { around } : {}), seen } } : node) };
 }
@@ -329,9 +342,11 @@ export function closedFrom(parts, { file, label }) {
   const whole = wrapNote(parts, canvasNodes(parts).map(node => node.id), { file, label }), id = canvasNodes(whole).find(isOpenNote).id;
   return canvasNodes(fold(whole, id, canvasNodes(parts).map(node => node.id), closedSize))[0];
 }
-/** Puts cards on the board side by side, in rows when there are many, right of everything already there. */
+/** Puts cards on the board side by side, in rows when there are many, right of everything already there. What closed notes
+    keep counts too, so that all of them can be open at once. */
 export function addSideBySide(canvas, cards) {
-  if (canvasNodes(canvas).length + cards.length > canvasLimits.nodes) throw new CanvasError("The board has too many cards or connections.", "CANVAS_TOO_LARGE");
+  const nodes = [...canvasNodes(canvas), ...cards], count = (own, list) => nodes.reduce((sum, node) => sum + (closedNote(node)?.[list].length ?? 0), own);
+  if (count(nodes.length, "nodes") > canvasLimits.nodes || count(canvasEdges(canvas).length, "edges") > canvasLimits.edges) throw tooLarge();
   const bounds = nodeBounds(canvasNodes(canvas).filter(node => !isScrap(node))), columns = cards.length > 3 ? Math.ceil(Math.sqrt(cards.length)) : cards.length;
   const left = bounds ? upToGrid(bounds.x + bounds.width + gap * 2) : 0, top = bounds ? upToGrid(bounds.y) : 0;
   const wide = Math.max(...cards.map(card => card.width)) + gap * 1.5, high = Math.max(...cards.map(card => card.height)) + gap * 1.5;
@@ -366,6 +381,12 @@ export function chainOrder(canvas, startId) {
   const start = order.includes(startId) ? startId : order.find(id => own.has(id));
   return start ? stringOrder(whole, start) : order;
 }
+/** Places in the chain as a card has room for them: three or more in a row become one range, such as "1–12, 15". */
+export function shortPlaces(places) {
+  const runs = [];
+  for (const place of places.split(", ").map(Number)) if (place === runs.at(-1)?.at(-1) + 1) runs.at(-1).push(place); else runs.push([place]);
+  return runs.map(run => run.length > 2 ? `${run[0]}–${run.at(-1)}` : run.join(", ")).join(", ");
+}
 /** Search over the board: a closed note matches when a part in it does. Scraps are left out. */
 export function boardMatches(canvas, query) {
   const found = searchMatches(withoutScraps(canvas), query);
@@ -389,7 +410,7 @@ export function tidyBoard(canvas, { root, mode } = {}) {
 
 /** Every scrap, in the order they were put there. */
 export const scrapCards = canvas => canvasNodes(canvas).filter(node => isScrap(node) && !isScraps(node));
-const canScrap = node => node.type !== "group" && noteOf(node) === undefined && !isScrap(node);
+export const canScrap = node => node.type !== "group" && noteOf(node) === undefined && !isScrap(node);
 // Scraps stand left of the board, since notes open to the right and down. They move only when a card is in their way.
 function layScraps(canvas) {
   const nodes = canvasNodes(canvas), held = scrapCards(canvas), old = nodes.find(isScraps);
@@ -436,7 +457,7 @@ export function toScraps(canvas, ids) {
   return settleBoard({ ...canvas, nodes: [...canvasNodes(canvas).filter(node => !moved.includes(node)), ...moved.map(node => ({ ...node, ...(box ? { y } : {}), [scrapKey]: true }))] });
 }
 export function addScrap(canvas, node) {
-  if (canvasNodes(canvas).length + 2 > canvasLimits.nodes) throw new CanvasError("The board has too many cards or connections.", "CANVAS_TOO_LARGE");
+  if (canvasNodes(canvas).length + 2 > canvasLimits.nodes) throw tooLarge();
   return toScraps({ ...canvas, nodes: [...canvasNodes(canvas), node] }, [node.id]);
 }
 /** Puts a scrap on the board at `spot`. */
