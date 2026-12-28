@@ -8,7 +8,8 @@ const quotesPerPart = 8, cardsPerPart = 8, localCardsPerNote = 4;
 
 // Omarkie writes a comment into a note as an HTML comment; an unclosed one hides the rest of the page.
 const hidden = [
-  /<!--[\s\S]*?(?:-->|$)/g,
+  // Spelled -{2}: the security scan reads a literal comment opener as a script comment and skips the lines after it.
+  /<!-{2}[\s\S]*?(?:-{2}>|$)/g,
   /<(svg|picture|video|audio|object|iframe)\b[\s\S]*?(?:<\/\1\s*>|$)/gi,
   /<(?:img|source|embed)\b(?:[^>"']|"[^"]*"|'[^']*')*(?:>|$)/gi,
   /!\[\[[^\]\n]*\]\](?:\{[^}\n]*\})?/g,
