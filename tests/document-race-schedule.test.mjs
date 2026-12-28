@@ -1,16 +1,20 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import test, { after, before } from "node:test";
 import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import react from "@vitejs/plugin-react";
 import { createServer } from "vite";
 import fc from "fast-check";
+import { DocumentStore } from "../electron/store.mjs";
 import { ordered, propertyOptions, scheduleSteps, scheduledCall } from "./race-harness.mjs";
 
 // The window's save, autosave, disk check and Tutor replies all wait on the main process.
 // The scheduler picks when each request lands and each reply comes back, against typing, outside edits and note switches.
 const previous = new Map();
-let server, dom, useDocuments, useLiveTutor, createRoot;
+let server, dom, useDocuments, useLiveTutor, PreferencesDialog, defaultPreferences, host, createRoot;
 const desktop = { answers: {}, listeners: new Set() };
 
 function expose(key, value) {
@@ -41,6 +45,9 @@ before(async () => {
   });
   ({ useDocuments } = await server.ssrLoadModule("/src/useDocuments.ts"));
   ({ useLiveTutor } = await server.ssrLoadModule("/src/components/tutor-live.ts"));
+  ({ PreferencesDialog } = await server.ssrLoadModule("/src/components/PreferencesDialog.tsx"));
+  ({ host } = await server.ssrLoadModule("/src/host.ts"));
+  ({ defaultPreferences } = await server.ssrLoadModule("/src/preferences.ts"));
   ({ createRoot } = await import("react-dom/client"));
 });
 after(async () => {
@@ -148,6 +155,53 @@ test("Ctrl+S pressed again and again while a write is out never reports a confli
     assert.notEqual(record.conflict, true, "no outside edit, no conflict");
     assert.equal(disk, hash("start typed"));
     assert.equal(record.savedContent, "start typed");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+// Bug this guards: the session save waits for a pause in typing, and a language switch reloads the window before it is sent.
+test("a language switch right after typing in a new note brings that note back with its text", async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-test-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const store = new DocumentStore(path.join(directory, "recovery")), file = path.join(directory, "note.md");
+  await writeFile(file, "# Already open\n");
+  const opened = await store.open(file);
+  await store.persist({ documents: [opened], activeId: opened.id });
+  // Nothing ticks this clock: the save waiting for a pause never fires, as when the page is gone first.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const reloaded = Promise.withResolvers();
+  desktop.answers = {
+    restore: () => store.restore(),
+    persist: session => store.persist(session),
+    registerDraft: record => store.registerDraft(record),
+    recent: async () => [],
+    conversionSettings: async () => ({ pandoc: "", word: false }),
+    spellcheckLanguages: async () => [],
+    // The app reloads the window here, and the new page's first request is the session.
+    setLanguage: () => { reloaded.resolve(store.restore()); },
+  };
+  let session;
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root.render(createElement(function Window() {
+    session = useDocuments(() => true);
+    return createElement(PreferencesDialog, {
+      value: defaultPreferences, themes: [], background: null, close() {},
+      saveSession: () => host.persist({ documents: session.documents, activeId: session.activeId }),
+    });
+  })));
+  try {
+    while (!session.ready) await act(async () => { await new Promise(resolve => setImmediate(resolve)); });
+    await act(() => session.create({ name: "new.md", body: "" }));
+    await act(async () => session.update(session.activeId, { content: "typed just now" }));
+    const picker = [...document.querySelectorAll("select")].find(select => [...select.options].some(option => option.value === "es"));
+    await act(async () => {
+      picker.value = "es";
+      picker.dispatchEvent(new window.Event("change", { bubbles: true }));
+      await reloaded.promise;
+    });
+    const { documents, activeId } = await reloaded.promise;
+    assert.equal(documents.find(record => record.id === activeId)?.content, "typed just now");
   } finally {
     await act(async () => root.unmount());
   }

@@ -316,6 +316,8 @@ try {
   await shot("flat-preview-1440-light");
 
   // Baselines: export dialog and shared layer, light/dark at both widths.
+  // The app saves its session a moment after the copy opens; written before that save lands, the session below is lost to it.
+  await expect.poll(async () => JSON.parse(await readFile(path.join(home, "session.json"), "utf8")).activeId).not.toBe(record.id);
   await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: record.id, folder: vault, documents: [record] }), "utf8");
   await page.reload();
   await expect(rich.getByRole("heading", { name: heading, exact: true })).toBeVisible();
