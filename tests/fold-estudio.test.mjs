@@ -555,6 +555,23 @@ test("Estudio vs tables: a row copied from a source row that says \"without\" or
   assert.deepEqual(wrong.asked[1].map(entry => [entry.block, entry.lost]), [["vs", ["without"]]]);
 });
 
+test("Estudio vs tables: a source table turned on its side owes each \"does not\" once, in the row that quotes its cell", async () => {
+  const { chunks: [units] } = chunked("# Platelets\n\n| Disorder | Complex | Ristocetin |\n| --- | --- | --- |\n| Bernard-Soulier | GPIb | Absent; does not correct with plasma |\n| Glanzmann | GPIIb | Normal |\n");
+  const turned = correction => ({ vs: [{ title: "Platelets", columns: ["Bernard-Soulier", "Glanzmann"], rows: [
+    vsRow("Complex", ["GPIb"], ["GPIIb"]),
+    vsRow("Ristocetin", [correction, "Absent; does not correct with plasma"], ["Normal"]),
+  ] }] });
+  const kept = await answered(units, turned("Absent; does not correct with plasma"));
+  assert.deepEqual(kept.asked, [null], "the row that quotes the other cells owes nothing");
+  assert.equal(kept.estudio.vs[0].rows.length, 2);
+  const lost = await answered(units, turned("Absent with plasma"));
+  assert.deepEqual(lost.asked[1].map(entry => [entry.text.includes("GPIb"), entry.lost]), [[false, ["does not"]]]);
+  const omitted = await answered(units, { vs: [{ title: "Platelets", columns: ["Bernard-Soulier", "Glanzmann"], rows: [
+    vsRow("Complex", ["GPIb"], ["GPIIb"]), vsRow("Disorder", ["Bernard-Soulier"], ["Glanzmann"]),
+  ] }] });
+  assert.ok(omitted.asked[1].every(entry => entry.lost.includes("does not")), "a \"does not\" no row quotes is still owed");
+});
+
 test("Estudio merge: every prohibition of a note stays on the sheet, however many there are", async () => {
   const { chunks: [units] } = noteOf("10-sepsis-negation-torture");
   const bans = [

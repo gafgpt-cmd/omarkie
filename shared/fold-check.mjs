@@ -778,7 +778,7 @@ function parseNumberValue(raw) {
 const NUM_PART = "(?:\\d+(?:[.,]\\d+)*|\\.\\d+)";
 const SIGNED_NUM_PART = `[-−]?${NUM_PART}`;
 const NUMBER_RE = new RegExp(
-  `(?:(>=|<=|(?<![-=])>|[<≥≤↑↓])\\s*|(?<![\\p{L}\\p{N}_.]))([€$£])?(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)(?:(\\s*(?:–|—|-)\\s*|\\s+(?:to|a)\\s+)(${SIGNED_NUM_PART})(?!\\d|[.,]\\d|-[-−]?(?:\\d|\\.\\d)))?(?:(?:\\s*|-(?=[\\p{L}µμ]))(${UNIT_ALT}))?`,
+  `(?:(>=|<=|(?<![-=])>|[<≥≤↑↓])\\s*|(?<![\\p{L}\\p{N}_.]))([€$£])?(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)(?:(\\s*(?:–|—|-)\\s*|[–-]?\\s+(?:to|a)\\s+)(${SIGNED_NUM_PART})(?!\\d|[.,]\\d|-[-−]?(?:\\d|\\.\\d)))?(?:(?:\\s*|-(?=[\\p{L}µμ]))(${UNIT_ALT}))?`,
   "giu",
 );
 const ES_RANGE_A_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:de|desde|durante|cada)\s+$/iu;
@@ -805,7 +805,7 @@ const SPELLED_UNIT_RE = new RegExp(
 const SPELLED_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|ciento|cientos|mil)(?:\s+(?:and|y))?|point|punto|coma)\s+$/iu;
 
 // "over" before a time span is a duration ("infuse over 30 min", "taper over 1 to 2 weeks"), not a comparator:
-// always for a range, for a single number only after a giving verb or a dose. Thresholds ("QRS over 120 ms",
+// always for a range, for a single number only after a giving verb, a dose or a pace ("slowly"). Thresholds ("QRS over 120 ms",
 // "fever over 5 days") and single ages ("over 65 years") keep it.
 const DURATION_UNITS = new Set(["min", "h", "d", "wk", "mo"]);
 const SPAN_LEAD_RE = /(?<![\p{L}\p{N}])(?:(?:infus|inject|administ|give|given|giv|taper|titrat|deliver|push|run|wean|reduc)\p{L}*(?:\s+(?!(?:if|when|unless|while)(?![\p{L}]))\S+){0,4}|\d+(?:[.,]\d+)*\s*\p{L}+(?:\s+(?:IV|IM|SC|IO))?|(?:IV|IM|SC|IO|bolus|infusion))\s+$/iu;
@@ -1546,7 +1546,20 @@ function compareRestriction(lineTokens, evTokens, action) {
   return findings;
 }
 
-function compareCondition(lineTokens, evTokens, lineNeg, evNegation, action) {
+// "K < 3.5 → 40 mmol" says "40 mmol if K < 3.5": an arrow keeps a condition when half of the condition's words and all
+// its numbers stand before it. A colon does not: "There is fever: withdraw" states the fever. Returns the tokens of `evidenceText` the line keeps in no such way.
+function conditionsOwed(line, evidenceText) {
+  const words = text => (foldAscii(text).match(/\d+(?:\.\d+)?|[a-z]{2,}/g) ?? []).filter(word => !STOPWORDS.has(word));
+  const heads = line.split("→").slice(0, -1).map(part => new Set(words(part.split(/[;.](?!\d)|\n/u).at(-1))));
+  return extractConditionWithSpans(evidenceText).filter(token => {
+    if (token.kind !== "conditional") return true;
+    const clause = words(evidenceText.slice(token.end).split(/[,;:.)](?!\d)|\n/u)[0]);
+    return !clause.length || !heads.some(head => clause.filter(word => head.has(word)).length * 2 >= clause.length
+      && clause.every(word => !/\d/.test(word) || head.has(word)));
+  });
+}
+
+function compareCondition(lineTokens, evTokens, lineNeg, evNegation, action, owed = evTokens) {
   const findings = [];
   const evNeg = evTokens.filter(t => t.kind === "negative_conditional");
   const lineNegCond = lineTokens.filter(t => t.kind === "negative_conditional");
@@ -1565,8 +1578,9 @@ function compareCondition(lineTokens, evTokens, lineNeg, evNegation, action) {
 
   const evPos = evTokens.filter(t => t.kind === "conditional");
   const linePos = lineTokens.filter(t => t.kind === "conditional");
-  if (evPos.length > 0 && linePos.length === 0) {
-    const missing = [...new Set(evPos.map(t => t.raw))];
+  const owedPos = owed.filter(t => t.kind === "conditional");
+  if (owedPos.length > 0 && linePos.length === 0) {
+    const missing = [...new Set(owedPos.map(t => t.raw))];
     findings.push({
       class: "condition",
       code: "dropped_condition",
@@ -1746,11 +1760,26 @@ function numberMatches(lineNum, evNums, peerLineNums = []) {
   return { ok: false, code: "invented_number" };
 }
 
-function compareNumbers(text, lineNums, evNums) {
+// "raises levels 20 %" comes back as "↑ 20 %". "Raise to 20 mg" does not: there the number is the target, not the change.
+const CHANGE_WORDS = {
+  "↑": /(?<!\p{L})(?:rais|ris(?:e|es|ing)(?!\p{L})|increas|elevat|aument|increment|elev|sube|subi|augment|puj)\p{L}*(?:\s+\S+){0,5}\s+$/iu,
+  "↓": /(?<!\p{L})(?:lower|decreas|reduc|fall|drop|declin|dismin|desc[ei]|baja|redue|baix)\p{L}*(?:\s+\S+){0,5}\s+$/iu,
+};
+const CHANGE_TARGET_RE = /(?<!\p{L})(?:to|a|hasta|fins a)\s+$/iu;
+function changeInWords(num, evNums, evText) {
+  const words = CHANGE_WORDS[num.direction];
+  return Boolean(words) && evNums.some(ev => {
+    if (ev.direction !== null || !numberMatches({ ...num, direction: null }, [ev]).ok) return false;
+    const before = evText.slice(Math.max(0, ev.start - 64), ev.start).split(/[,;:.](?!\d)|\n/u).at(-1);
+    return words.test(before) && !CHANGE_TARGET_RE.test(before);
+  });
+}
+
+function compareNumbers(text, lineNums, evNums, evText) {
   const badSpans = [];
   const findings = [];
   for (const num of lineNums) {
-    const verdict = numberMatches(num, evNums, lineNums);
+    const verdict = changeInWords(num, evNums, evText) ? { ok: true } : numberMatches(num, evNums, lineNums);
     if (verdict.ok) continue;
     badSpans.push(num);
     findings.push({
@@ -2150,7 +2179,7 @@ export function checkLine(line, evidence, options = {}) {
   const classFindings = {
     negation: compareNegation(linePayload.negation, evPayload.negation, linePayload.condition, evPayload.condition, semanticAction),
     restriction: compareRestriction(linePayload.restriction, evPayload.restriction, semanticAction),
-    condition: compareCondition(linePayload.condition, evPayload.condition, linePayload.negation, evPayload.negation, semanticAction),
+    condition: compareCondition(linePayload.condition, evPayload.condition, linePayload.negation, evPayload.negation, semanticAction, conditionsOwed(workingText, evidenceText)),
     uncertainty: compareUncertainty(linePayload.uncertainty, evPayload.uncertainty, semanticAction),
     scope: compareScope(linePayload.scope, evPayload.scope, semanticAction),
     attribution: compareAttribution(linePayload.attribution, evPayload.attribution, semanticAction, workingText),
@@ -2171,7 +2200,7 @@ export function checkLine(line, evidence, options = {}) {
     }
   }
 
-  const numRes = compareNumbers(workingText, linePayload.number, evPayload.number);
+  const numRes = compareNumbers(workingText, linePayload.number, evPayload.number, evidenceText);
   workingText = numRes.sanitized;
   classFindings.number = numRes.findings;
   if (noteTerms) {

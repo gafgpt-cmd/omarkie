@@ -37,6 +37,13 @@ function quoted(sheet, phrase) {
   return itemsOf(sheet).some(item => evidenceOf(item).some(entry => entry.elementId === elementId && entry.start < end && start < entry.end));
 }
 
+// Every passage a sheet accounts for, shown or left out, a table and a flow by the row and the step. A set: a bullet that repeats
+// another one's quotes is one passage, whichever of the two is shown.
+const accounted = sheet => [...new Set([
+  ...BLOCKS.flatMap(block => (block === "bloques" ? sheet.bloques.flatMap(bloque => bloque.bullets) : sheet[block]).flatMap(item => item.rows ?? item.nodes ?? [item]).map(line => [block, evidenceOf(line)])),
+  ...sheet.checks.dropped.map(entry => [entry.block, entry.evidence]),
+].map(([block, evidence]) => `${block} ${evidence.map(entry => `${entry.elementId}:${entry.start}-${entry.end}`).sort().join(" ")}`))].sort();
+
 const { pending } = chooseEstudio(sheets, { units, elements });
 const checked = new Set([...pending.always, ...pending.items.map(({ item }) => item)].map(textOf));
 
@@ -55,8 +62,7 @@ for (const [who, choice] of [["the app's own ranking", null], ["a model's record
     const left = leftOutByPart(estudio.checks.dropped, units, elements);
     assert.ok(estudio.checks.dropped.length > 100 && left.length <= parts.length, `${left.length} rows for ${estudio.checks.dropped.length} left-out lines`);
     assert.equal(left.reduce((sum, part) => sum + part.count, 0), estudio.checks.dropped.length, "every left-out line is counted in one part");
-    const whole = chooseEstudio(sheets, { units, elements, budget: Infinity }).estudio.checks;
-    assert.equal(estudio.checks.lines + estudio.checks.dropped.length, whole.lines + whole.dropped.length, "a left-out table counts its rows, as a shown one does");
+    assert.deepEqual(accounted(estudio), accounted(chooseEstudio(sheets, { units, elements, budget: Infinity }).estudio), "a left-out table lists its rows, as a shown one does");
     // Picking cannot write: each item of the sheet is, word for word, one the checks passed.
     assert.deepEqual(itemsOf(estudio).map(textOf).filter(item => !checked.has(item)), []);
   });

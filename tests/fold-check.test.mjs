@@ -1055,3 +1055,25 @@ test("a verb or noun that sets a limit reads as one: supere 250 € is > 250 €
     ["< 6.5 mEq/L", "potassium at or above 6.5 mEq/L"],
   ]) assert.equal(number(line, quote), "fail", `${line} from "${quote}"`);
 });
+
+test("condition: an arrow keeps an \"if\" only when the condition's own words and numbers stand before it", () => {
+  const cell = "72 hours if CrCl ≥ 80 mL/min; avoid block if CrCl < 30 mL/min";
+  const lost = (line, evidence) => checkLine(line, evidence).retryTokens;
+  assert.deepEqual(lost("CrCl ≥ 80 mL/min → 72 h; < 30 mL/min → avoid block", cell), []);
+  assert.deepEqual(lost("CrCl ≥ 80 mL/min → 72 h; avoid block", cell), ["if"], "one condition does not stand for the other");
+  assert.deepEqual(lost("Vómitos → parar la infusión", "Parar la infusión si hay vómitos"), []);
+  assert.deepEqual(lost("Hay vómitos: parar la infusión", "Parar la infusión si hay vómitos"), ["si"], "a colon states the vomiting");
+  assert.deepEqual(lost("Potassium → full recovery", "Give potassium if the ECG changes, for full recovery"), ["if"]);
+  assert.deepEqual(lost("Bleeding → stop heparin", "Stop heparin unless bleeding is minor"), ["unless"], "an arrow turns no exception into a rule");
+});
+
+test("number: a pace before a time span is a duration, \"2- to 5-fold\" is one range, and ↑ reads as the note's own verb", () => {
+  const number = (line, evidence) => checkLine(line, evidence).checks.number;
+  assert.equal(number("1 g IV over 10 min", "1 g IV slowly over 10 minutes"), "pass");
+  assert.equal(number("fever 5 d", "fever over 5 days"), "fail");
+  assert.equal(number("vWF ↑ 2-5-fold", "raising plasma levels 2- to 5-fold"), "pass");
+  assert.equal(number("Riesgo ↑ 20 %", "aumenta el riesgo un 20 %"), "pass");
+  assert.equal(number("Risk ↓ 20 %", "increases risk by 20 %"), "fail");
+  assert.equal(number("Dose ↓ 20 mg", "reduce the dose to 20 mg"), "fail", "a target is not a change");
+  assert.equal(number("Risk ↑ 20 %", "a risk of 20 %"), "fail");
+});

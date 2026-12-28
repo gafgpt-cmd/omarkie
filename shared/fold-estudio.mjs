@@ -115,9 +115,9 @@ function lossOf(parts) {
 }
 
 // A passage two quotes share needs its "not" said once, yet two cells quoting one "when" may each say it: words are
-// lost against every passage once, added against every quote.
-const semanticLoss = (text, evidence, noteTerms = null, lostText = text) => lossOf([{
-  lost: checkLine(lostText, passagesOnce(evidence)).retryTokens,
+// lost against every passage once, added against every quote. `owed` narrows the passages a line must keep.
+const semanticLoss = (text, evidence, noteTerms = null, lostText = text, owed = evidence) => lossOf([{
+  lost: checkLine(lostText, passagesOnce(owed)).retryTokens,
   added: checkLine(text, evidence, { sourceTerms: noteTerms }).addedTokens,
 }]);
 
@@ -317,13 +317,17 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
         if (verdict.drop || markup(row.label)) { drop("vs", row); continue; }
         const quoted = evidenceOf(row), own = sourceRows(quoted);
         const rowEvidence = [...quoted, ...sourceCells(element => own.has(`${element.unitId}\u0001${element.row}`))];
+        // A sheet may turn a source table on its side: a "does not" in a cell another row quotes is that row's to keep.
+        const mine = new Set(quoted.map(entry => entry.elementId));
+        const others = new Set(table.rows.filter(other => other !== row).flatMap(evidenceOf).map(entry => entry.elementId));
+        const owed = rowEvidence.filter(entry => mine.has(entry.elementId) || !others.has(entry.elementId));
         // A whole table holds the other rows' numbers too, so it grounds no label.
         const label = grounded(row.label, [...rowEvidence, ...passages(quoted.filter(entry => !elements.get(entry.elementId).table))], elements);
         const fixed = { ...row, label, cells: cells.map(cell => cell.item) };
         const refused = [...(label === row.label ? [] : refusedNumbers(row.label, rowEvidence, elements)), ...verdict.refused];
         const rowText = [row.label, ...row.cells.map(cell => cell.text)].filter(Boolean).join("; ");
         const rowWithColumns = [row.label, ...row.cells.map((cell, at) => [table.columns[at], cell.text].filter(Boolean).join(": "))].filter(Boolean).join("; ");
-        const loss = semanticLoss(rowText, rowEvidence, noteTerms, rowWithColumns);
+        const loss = semanticLoss(rowText, rowEvidence, noteTerms, rowWithColumns, owed);
         const wrongLang = outLang && countWords(rowText) >= 5 && isWrongLanguage(rowText, outLang);
         if (loss || wrongLang || refused.length) hold("vs", { vs: [{ ...table, rows: [fixed] }] }, { loss: loss || wrongLang ? { ...loss, ...(wrongLang ? { lang: outLang } : {}) } : null, refused });
         else rows.push(fixed);
