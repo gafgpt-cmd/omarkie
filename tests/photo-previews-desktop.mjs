@@ -68,8 +68,9 @@ try {
     const { width, height } = img.getBoundingClientRect();
     return [Math.round(width), Math.round(height)];
   });
-  const column = await image.evaluate(img => img.closest(".md-inline").getBoundingClientRect().width);
-  await expect.poll(() => display(image)).toEqual([Math.round(column), Math.round(column * 4 / 3)]);
+  // A tall photo is at most 600 px high (a reader's request). The camera stores this one sideways, and stored it is
+  // landscape: its shape must come from the photo as seen, or it would fill the column.
+  await expect.poll(() => display(image)).toEqual([450, 600]);
   for (const [locator, width] of [
     [figure("Standalone"), 192],
     [figure("small.jpg").first(), 192],

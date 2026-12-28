@@ -1,0 +1,4 @@
+{
+  "command": "node tests/photo-width-desktop.mjs",
+  "seconds": 27
+}

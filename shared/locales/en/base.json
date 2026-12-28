@@ -389,6 +389,7 @@
   "LIMIT needs a number, not {{type}}.": "LIMIT needs a number, not {{type}}.",
   "Label": "Label",
   "Ladder: Key, Takeaway, Topic": "Ladder: Key, Takeaway, Topic",
+  "Landscape photos on their own line fill the text column unless this is off. Square and tall photos grow up to this limit, at most 600 px high.": "Landscape photos on their own line fill the text column unless this is off. Square and tall photos grow up to this limit, at most 600 px high.",
   "Restored from source": "Restored from source",
   "Model route unavailable. Showing local fold.": "Model route unavailable. Showing local fold.",
   "Fold failed. Try again.": "Fold failed. Try again.",

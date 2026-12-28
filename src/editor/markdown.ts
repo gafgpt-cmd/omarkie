@@ -11,6 +11,7 @@ export function loadHighlighting() { return highlighting ??= import("highlight.j
 import { configureDocumentRendering } from "./markdownExtensions.ts";
 import type { Token } from "markdown-it";
 import { t } from "../i18n.ts";
+import { shapePicture } from "./pictureShape.ts";
 import { bundledImageUrls, normalizedURL, remoteURL, sanitizeDocumentMedia } from "./htmlResources.ts";
 import type { Config } from "dompurify";
 let allowRemoteImages = false;
@@ -73,6 +74,8 @@ if (typeof document !== "undefined")
     imageSizes.set(image.currentSrc, size);
     const source = image.getAttribute("src");
     if (source && image.src === image.currentSrc) imageSizes.set(source, size);
+    // Remote and embedded pictures announce no size before they load.
+    if (image.classList.contains("md-fit-image")) shapePicture(image, size);
   }, true);
 // Sizes announced by the host before a document's first render, keyed like the image rule keys
 // them: by the raw source and by its Markdown-normalized form.
@@ -161,6 +164,18 @@ const editableConfig: Config = {
 };
 // An asset URL written by hand may carry escapes that do not decode; it is then not a JPEG preview candidate.
 const assetPath = (url: string) => { try { return decodeURIComponent(new URL(url).pathname); } catch { return ""; } };
+// A whole page (print, embeds) is rendered at once, so nobody says which HTML pictures fill their line: the page's own shape does.
+const pageBlock = /^(?:P|H[1-6]|UL|OL|DL|TABLE|PRE|BLOCKQUOTE|HR|DIV|ASIDE|SECTION|FIGURE|DETAILS)$/;
+function aloneInPage(image: HTMLImageElement) {
+  if (image.classList.contains("md-standalone") || image.hasAttribute("width") || image.hasAttribute("height")) return false;
+  const parent = image.parentElement;
+  if (parent) return parent.tagName === "P" && parent.children.length === 1 && !parent.textContent?.trim();
+  return (["previousSibling", "nextSibling"] as const).every(side => {
+    let beside = image[side];
+    while (beside?.nodeType === 3 && !beside.textContent?.trim()) beside = beside[side];
+    return !beside || pageBlock.test(beside.nodeName);
+  });
+}
 function cleanHtml(html: string, documentId?: string, standalone?: boolean) {
   const safe = sanitizeDocumentMedia(html, allowRemoteImages ? cleanRemote : cleanLocal);
   const template = document.createElement("template");
@@ -207,6 +222,7 @@ function cleanHtml(html: string, documentId?: string, standalone?: boolean) {
       image.setAttribute("sizes", "auto");
       image.setAttribute("srcset", [800, 1200, 1600, 2400].map(width => `${image.src}?preview=${width} ${width}w`).join(", "));
     }
+    if (size && (image.classList.contains("md-fit-image") || standalone === undefined && aloneInPage(image))) shapePicture(image, size);
     if (size && !image.hasAttribute("height")) {
       const width = image.getAttribute("width");
       if (width === null) {

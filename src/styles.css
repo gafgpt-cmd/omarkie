@@ -1034,6 +1034,14 @@ body:has(.glass-banner) .toast {
   .print-document img {
     max-width: 100%;
   }
+  /* A photo carries its own size as attributes. When the page narrows it, the height attribute alone would stretch it. */
+  .print-document img[width][height]:not([width$="%"]) {
+    height: auto;
+    aspect-ratio: attr(width type(<number>)) / attr(height type(<number>));
+  }
+  @container not style(--standalone-image-scale: 1) {
+    .printing .print-document img.md-upright-image:not(table img) { max-width: min(100%, 600px * var(--picture-ratio)); }
+  }
   .print-document .task-list-item {
     list-style: none;
   }
@@ -1271,6 +1279,13 @@ html.plugin-dark[data-appearance="dark"] {
 .rich-document img.md-fit-image:not(table img) {
   zoom: var(--standalone-image-scale, 2);
   max-height: none;
+}
+/* Off (scale 1) means natural size, so the shape rules stand aside. zoom multiplies px but not %, hence the division. */
+@container not style(--standalone-image-scale: 1) {
+  .rich-document img.md-fit-image.md-wide-image:not(table img) { width: 100%; }
+  .rich-document img.md-fit-image.md-upright-image:not(table img) {
+    max-width: min(100%, 600px * var(--picture-ratio) / var(--standalone-image-scale, 2));
+  }
 }
 .rich-document .md-inline[data-mark="image"]:has(> .md-view > img:is(.md-standalone, .md-fit-image)),
 .print-document p:has(> img.md-standalone:only-child) {

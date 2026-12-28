@@ -30,6 +30,20 @@ export function exportHtml(content: HTMLElement, fixed?: ExportTheme) {
   .print-document img{max-width:100%;height:auto}.print-document .mathjax-node[data-display="true"]{display:block;text-align:center;margin:14px 0}.print-document svg{max-width:100%}
   </style></head><body>${content.outerHTML}</body></html>`;
 }
+// The PDF is a print of this window, and print layout picks other preview sizes than the screen did. A photo still on its
+// way then is missing from the page (Chromium waits a second or two at most), so each keeps only its original and is waited for.
+export async function settleImages(content: HTMLElement) {
+  // A remote server that never answers must not hold the export.
+  const deadline = AbortSignal.timeout(10000);
+  await Promise.all([...content.querySelectorAll("img")].map(image => new Promise<void>(resolve => {
+    if (image.srcset.includes("?preview=")) { image.removeAttribute("srcset"); image.removeAttribute("sizes"); }
+    // A lazy image off screen would not start loading before the print.
+    image.loading = "eager";
+    if (image.complete) return resolve();
+    for (const settled of ["load", "error"]) image.addEventListener(settled, () => resolve(), { once: true });
+    deadline.addEventListener("abort", () => resolve());
+  })));
+}
 // PNG page: the paper margin is part of the picture; the host fixes the width.
 export function imagePage(html: string) {
   return html.replace("</head>", "<style>body{box-sizing:border-box;padding:40px 48px!important}</style></head>");

@@ -373,6 +373,7 @@
   "LIMIT needs a number, not {{type}}.": "LIMIT 需要数字，而不是 {{type}}。",
   "Label": "标签",
   "Ladder: Key, Takeaway, Topic": "层级：要点、结论、主题",
+  "Landscape photos on their own line fill the text column unless this is off. Square and tall photos grow up to this limit, at most 600 px high.": "独占一行的横向照片会填满正文宽度，关闭后除外。方形和竖向照片最多放大到此上限，高度不超过 600 像素。",
   "Restored from source": "已从原文恢复",
   "Model route unavailable. Showing local fold.": "模型路由不可用。正在显示本地折叠结果。",
   "Fold failed. Try again.": "折叠失败。请重试。",
