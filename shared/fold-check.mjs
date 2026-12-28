@@ -783,10 +783,16 @@ const NUMBER_RE = new RegExp(
 );
 const ES_RANGE_A_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:de|desde|durante|cada)\s+$/iu;
 const VERSION_PREFIX_RE = new RegExp(`${BOUND_L}(?:version|versión|versió|edition|edición|edició)\\s+$`, "iu");
-const BETWEEN_RANGE_RE = new RegExp(
-  `${BOUND_L}(?:entre|between)\\s+(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)\\s+(?:y|and)\\s+(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)(?:\\s*(${UNIT_ALT}))?`,
+const RANGE_ARTICLE = "(?:las|los|les|els)\\s+";
+const wordedRange = (lead, join) => new RegExp(
+  `${BOUND_L}(?:${lead})(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)\\s+(?:${join})\\s+(?:${RANGE_ARTICLE})?(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)(?:\\s*(${UNIT_ALT}))?`,
   "giu",
 );
+// "de las 4 y las 24 h" names two hours, so only "a" or "hasta" closes a range that opens with "de".
+const WORDED_RANGES = [
+  wordedRange(`(?:entre|between|între)\\s+(?:${RANGE_ARTICLE})?`, "y|and|i|[șş]i"),
+  wordedRange(`(?:de|desde|des\\s+de)\\s+${RANGE_ARTICLE}`, "a|hasta|fins\\s+a"),
+];
 
 const SPELLED_NUMBERS = new Map([
   ["un", 1], ["una", 1], ["uno", 1], ["primer", 1], ["primero", 1], ["primera", 1],
@@ -837,11 +843,11 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
   const tokens = [];
   const usedSpans = [];
 
-  // First extract explicit "entre X y Y" / "between X and Y" ranges so their endpoints aren't split.
-  for (const m of collectMatches(text, BETWEEN_RANGE_RE)) {
+  // First extract the ranges written in words ("entre X y Y", "de los X a los Y") so their endpoints aren't split.
+  for (const m of WORDED_RANGES.flatMap(range => collectMatches(text, range))) {
     const low = parseNumberValue(m.groups[1]);
     const high = parseNumberValue(m.groups[2]);
-    if (!Number.isFinite(low) || !Number.isFinite(high)) continue;
+    if (!Number.isFinite(low) || !Number.isFinite(high) || high < low) continue;
     const rawUnit = m.groups[3] ?? null;
     tokens.push({
       raw: m.raw.trim(),

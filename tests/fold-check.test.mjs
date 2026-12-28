@@ -1046,6 +1046,25 @@ test("a short line of words two languages share is not read as the other languag
   ]) assert.equal(isWrongLanguage(line, lang), true, `${lang}: ${line}`);
 });
 
+// Intent: a right range never turns into a gap because the note writes it with articles.
+test("a range the note writes with articles, or in Catalan or Romanian, reads as the range", () => {
+  for (const [line, quote] of [
+    ["Vale solo 4-24 h", "vale solo entre las 4 y las 24 h"],
+    ["Vale solo entre 4 y 24 h", "vale solo entre las 4 y las 24 h"],
+    ["Vacuna: 2-12 años", "la vacuna se da de los 2 a los 12 años"],
+    ["Visitas 8-20 h", "visitas desde las 8 hasta las 20 h"],
+    ["Val 4-24 h", "val entre les 4 i les 24 h"],
+    ["Val 4-24 h", "val entre 4 i 24 h"],
+    ["Valabil 4-24 h", "valabil între 4 și 24 h"],
+  ]) assert.equal(checkLine(line, [{ quote }]).text, line, quote);
+
+  for (const [line, quote] of [
+    ["Vale solo 4-12 h", "vale solo entre las 4 y las 24 h"],
+    ["Vacuna: 2-12 meses", "la vacuna se da de los 2 a los 12 años"],
+    ["Presión 125-140 mmHg", "la presión pasó de los 140 a los 125 mmHg"],
+  ]) assert.match(checkLine(line, [{ quote }]).text, /—\?/u, quote);
+});
+
 test("a digit glued to a capital names a thing (4F-PCC, 4Ts, type 2B, 5-HT3): no number, so no gap", () => {
   const quote = "Do not administer 4F-PCC for asymptomatic supratherapeutic warfarin elevation unless active major bleeding is present.";
   const line = "Why is oral vitamin K preferred over 4F-PCC unless active major bleeding is present?";
