@@ -12,7 +12,7 @@
       "id": "glass-fold-magic",
       "path": "docs/specs/glass-fold-magic.md",
       "origin": "planning/fold/glass-fold-magic.md",
-      "sha256": "1adc4efa826f302236995ca0f9751897ccf62fa1970fa8ca8407ebdde06e99e5"
+      "sha256": "ce134928c29b9fd42bd0e266394747adc7ea0cff52e1b82d8211632af9d9f353"
     },
     {
       "id": "ideas",
@@ -54,7 +54,7 @@
       "id": "glass-study",
       "path": "docs/glass-study.md",
       "origin": "repository/docs/glass-study.md",
-      "sha256": "25a0216dba3466614a75adb2a6d62db1200af9dd0b23f69e285fa80761faf356"
+      "sha256": "905682f3e30b561288b69ff74f3b54e6b544aba59b74bc4e2673878224d5360f"
     },
     {
       "id": "glass-swap",
@@ -9887,7 +9887,7 @@
       "gaps": []
     },
     {
-      "id": "glass-fold-magic-5b730a27bfe03790",
+      "id": "glass-fold-magic-25a1a2197fcce98c",
       "source": "glass-fold-magic",
       "section": "Glass × Fold: the magic layer / The three signature moments (v1) / 3. Pliegue de memoria — the fold tests you on itself",
       "lines": [
@@ -9895,13 +9895,20 @@
         75
       ],
       "kind": "prose",
-      "text": "- Answer by keyboard or voice (`GlassVoice`, offline STT). Handwriting answers wait for G17 handwriting → text.",
-      "sourceText": "- Answer by keyboard or voice (`GlassVoice`, offline STT). Handwriting answers wait for G17 handwriting → text.",
+      "text": "- Answer by keyboard or voice (`GlassVoice`, offline STT). Or by hand: pen strokes become correctable text through the G17 reader (`OMARKIE_OCR`), then the same check.",
+      "sourceText": "- Answer by keyboard or voice (`GlassVoice`, offline STT). Or by hand: pen strokes become correctable text through the G17 reader (`OMARKIE_OCR`), then the same check.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
-      "tests": [],
+      "tests": [
+        {
+          "file": "tests/fold-ink-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-b35c64045bc71b3c",
+          "scope": "Pen strokes become corrected text and pass the same local check; keyboard entry is used for the correction. Not dictation."
+        }
+      ],
       "gaps": [
-        "GAP-glass-fold-magic-5b730a27bfe03790"
+        "GAP-glass-fold-magic-25a1a2197fcce98c"
       ]
     },
     {
@@ -21390,12 +21397,58 @@
       ]
     },
     {
-      "id": "glass-study-00c4c13eca96c6bb",
+      "id": "glass-study-1f6b20dddfdc68db",
       "source": "glass-study",
       "section": "Glass study / Memory fold",
       "lines": [
         80,
         80
+      ],
+      "kind": "prose",
+      "text": "- Or press the pen button and write by hand. **Turn into text** puts your words in the answer box, where you correct them before the same check. Unread writing stays with its question until you clear it.",
+      "sourceText": "- Or press the pen button and write by hand. **Turn into text** puts your words in the answer box, where you correct them before the same check. Unread writing stays with its question until you clear it.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/fold-ink-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-b35c64045bc71b3c",
+          "scope": "Pen writing to editable text to the local check; unread writing blocks a check and survives closing."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-study-7219d156daa93a29",
+      "source": "glass-study",
+      "section": "Glass study / Memory fold",
+      "lines": [
+        81,
+        81
+      ],
+      "kind": "prose",
+      "text": "- Handwriting needs a text recognition program on the computer. Name it in `OMARKIE_OCR` before Omarkie starts: one program, or a JSON list such as `[\"tesseract\",\"{image}\",\"stdout\"]`. It must print the text. Without one, the pen button says so.",
+      "sourceText": "- Handwriting needs a text recognition program on the computer. Name it in `OMARKIE_OCR` before Omarkie starts: one program, or a JSON list such as `[\"tesseract\",\"{image}\",\"stdout\"]`. It must print the text. Without one, the pen button says so.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/fold-ink-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-8fd372cc3bda0919",
+          "scope": "One program set in OMARKIE_OCR enables the pen; an empty setting gives the setup sentence and no pad. The JSON list form is parsed in tests/ocr.test.mjs."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-study-00c4c13eca96c6bb",
+      "source": "glass-study",
+      "section": "Glass study / Memory fold",
+      "lines": [
+        82,
+        82
       ],
       "kind": "prose",
       "text": "- **I don’t know** reveals the source as a miss. Local grading names missing qualifiers and values.",
@@ -21449,8 +21502,8 @@
       "source": "glass-study",
       "section": "Glass study / Memory fold",
       "lines": [
-        81,
-        81
+        83,
+        83
       ],
       "kind": "prose",
       "text": "- **Ask AI to grade** sends the cue, source and response to the Tutor only when requested. It never changes the local result.",
@@ -21467,8 +21520,8 @@
       "source": "glass-study",
       "section": "Glass study / Memory fold",
       "lines": [
-        82,
-        82
+        84,
+        84
       ],
       "kind": "prose",
       "text": "- **Make card → Accept** adds a source-linked FSRS card due now. Practice does not change any schedule.",
@@ -21516,8 +21569,8 @@
       "source": "glass-study",
       "section": "Glass study / Memory fold",
       "lines": [
-        83,
-        83
+        85,
+        85
       ],
       "kind": "prose",
       "text": "- **Teach-back** (switch inside Memory fold): explain the hidden Key in your own words, typed or dictated. A local word and detail check answers at once: each Key phrase matched, not matched or needing review, with missing details; paraphrases may not match.",
@@ -21545,8 +21598,8 @@
       "source": "glass-study",
       "section": "Glass study / Memory fold",
       "lines": [
-        84,
-        84
+        86,
+        86
       ],
       "kind": "prose",
       "text": "- **Ask AI what I missed** (after the local check) sends the explanation and the topic's Key lines to the Tutor only when requested. Its answer is labelled AI and names each line you missed or got wrong; the local result stays. **Make card → Accept** on a point adds the Key line as an FSRS card. The note is never changed.",
@@ -21574,8 +21627,8 @@
       "source": "glass-study",
       "section": "Glass study / Memory fold",
       "lines": [
-        85,
-        85
+        87,
+        87
       ],
       "kind": "prose",
       "text": "- **Quick review** (switch in Memory fold, the exam bar, Repaso and the card list): fast-read list of every question with its answer shown. ↑↓ / j k / Home End move. Never grades, never changes FSRS or SM-2 schedules. Normal recall keeps its no-peek backdrop.",
@@ -21597,8 +21650,8 @@
       "source": "glass-study",
       "section": "Glass study / Commands",
       "lines": [
-        87,
-        87
+        89,
+        89
       ],
       "kind": "heading",
       "text": "## Commands",
@@ -21613,8 +21666,8 @@
       "source": "glass-study",
       "section": "Glass study / Commands",
       "lines": [
-        89,
-        97
+        91,
+        99
       ],
       "kind": "fence",
       "text": "```sh\nomarkie-axi glass label add --note review.md --image <magnet> --text \"Median nerve\" --x 0.55 --y 0.45\nomarkie-axi glass label hide --note review.md --magnet <label>\nomarkie-axi glass label reveal --note review.md\nomarkie-axi srs due --vault .\nomarkie-axi srs review --card <id> --grade good\nomarkie-axi exam on --note review.md\nomarkie-axi exam off --note review.md\n```",
@@ -21631,8 +21684,8 @@
       "source": "glass-study",
       "section": "Glass study / Commands",
       "lines": [
-        99,
-        99
+        101,
+        101
       ],
       "kind": "prose",
       "text": "`--preview` on `srs review` returns the next interval without writing a review.",
@@ -21674,8 +21727,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        101,
-        101
+        103,
+        103
       ],
       "kind": "heading",
       "text": "## Code",
@@ -21690,8 +21743,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        103,
-        103
+        105,
+        105
       ],
       "kind": "prose",
       "text": "- `shared/glass-labels.mjs`: target and pin validation, normalized point, text box. Pure.",
@@ -21706,8 +21759,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        104,
-        104
+        106,
+        106
       ],
       "kind": "prose",
       "text": "- `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, cockpit stats, exam filter. Pure.",
@@ -21722,8 +21775,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        105,
-        105
+        107,
+        107
       ],
       "kind": "prose",
       "text": "- `shared/deck-magnet.mjs`, `shared/deck-queue.mjs`: study-card twins and one-time SM-2 migration into `study.jsonl`. Pure.",
@@ -21738,8 +21791,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        106,
-        106
+        108,
+        108
       ],
       "kind": "prose",
       "text": "- `shared/inline-cards.mjs`: inline `Q:/A:`, `::` and `:::` Markdown card parser. Pure.",
@@ -21754,8 +21807,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        107,
-        107
+        109,
+        109
       ],
       "kind": "prose",
       "text": "- `shared/question-gen.mjs`: offline table MCQ, cloze, short-answer and past-exam mimic generator. Pure.",
@@ -21770,8 +21823,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        108,
-        108
+        110,
+        110
       ],
       "kind": "prose",
       "text": "- `shared/mastery-map.mjs`: 7/30/90-day retention stats, review streak and per-section mastery map. Pure.",
@@ -21786,8 +21839,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        109,
-        109
+        111,
+        111
       ],
       "kind": "prose",
       "text": "- `shared/leech-rescue.mjs`: leech threshold, offline split/rewrite/mnemonic proposals. Pure.",
@@ -21802,8 +21855,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        110,
-        110
+        112,
+        112
       ],
       "kind": "prose",
       "text": "- `src/components/GlassLabel.tsx`: pin, leader, hidden quiz, edit and drag.",
@@ -21818,8 +21871,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        111,
-        111
+        113,
+        113
       ],
       "kind": "prose",
       "text": "- `src/components/SrsPanel.tsx`, `StudyQueue.tsx`: due count and keyboard review.",
@@ -21834,8 +21887,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        112,
-        112
+        114,
+        114
       ],
       "kind": "prose",
       "text": "- `src/components/LeechRescue.tsx`: rescue preview, confirm, cancel.",
@@ -21850,8 +21903,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        113,
-        113
+        115,
+        115
       ],
       "kind": "prose",
       "text": "- `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.",
@@ -21866,8 +21919,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        114,
-        114
+        116,
+        116
       ],
       "kind": "prose",
       "text": "- `src/components/ExamPanel.tsx`: cue walk and preview grades.",
@@ -21882,8 +21935,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        117,
-        117
+        119,
+        119
       ],
       "kind": "prose",
       "text": "- `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.",
@@ -21898,8 +21951,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        118,
-        118
+        120,
+        120
       ],
       "kind": "prose",
       "text": "- `electron/deck-queue.mjs`: syncs `.omarkie/store.jsonl` study cards into `study.jsonl`.",
@@ -21914,8 +21967,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        119,
-        119
+        121,
+        121
       ],
       "kind": "prose",
       "text": "- `electron/anki-format.mjs`: Anki templates, cloze, HTML to card text and back, answer log to grades. Pure.",
@@ -21930,8 +21983,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        120,
-        120
+        122,
+        122
       ],
       "kind": "prose",
       "text": "- `electron/anki-package.mjs`: read `.apkg`/`.colpkg` (zip, zstd, SQLite), write `.apkg`.",
@@ -21946,8 +21999,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        121,
-        121
+        123,
+        123
       ],
       "kind": "prose",
       "text": "- `electron/anki.mjs`: import into notes, media and `study.jsonl`; export from them.",
@@ -21962,8 +22015,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        123,
-        123
+        125,
+        125
       ],
       "kind": "heading",
       "text": "## Proof",
@@ -21978,8 +22031,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        125,
-        133
+        127,
+        135
       ],
       "kind": "fence",
       "text": "```sh\nnode --test tests/glass-labels.test.mjs tests/exam-blanks.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/glass-exam-blanks-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnode tests/generate-b3-desktop.mjs\nnpm run test:review\n```",
@@ -21994,8 +22047,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        135,
-        138
+        137,
+        140
       ],
       "kind": "prose",
       "text": "Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,\nreviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,\nchecks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.\nExam blanks (chips, choice persistence, FSRS) are proved in `tests/glass-exam-blanks-desktop.mjs`.",
@@ -22012,8 +22065,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        140,
-        140
+        142,
+        142
       ],
       "kind": "prose",
       "text": "Anki fixtures in `tests/fixtures/anki/` are written by Anki's own library; `make-fixtures.py` rebuilds them.",
@@ -28666,8 +28719,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        115,
-        115
+        117,
+        117
       ],
       "kind": "prose",
       "text": "- `src/glass/exam-blanks.ts`: which key facts become blanks, caps and stable ids. Pure.",
@@ -28682,8 +28735,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        116,
-        116
+        118,
+        118
       ],
       "kind": "prose",
       "text": "- `src/components/GlassExamBlanks.tsx`: chips on the page for connected blocks.",
@@ -31084,11 +31137,11 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-glass-fold-magic-5b730a27bfe03790",
-      "requirement": "glass-fold-magic-5b730a27bfe03790",
+      "id": "GAP-glass-fold-magic-25a1a2197fcce98c",
+      "requirement": "glass-fold-magic-25a1a2197fcce98c",
       "kind": "assertion-trace",
-      "reason": "No inspected named test/assertion establishes this exact behavior/operation combination. The complete quoted source row remains mandatory: this is missing coverage evidence, not an approved omission or a demonstrated app failure.",
-      "resolution": "Inspect the production consumers of the quoted requirement, then link the named test case and exact assertions covering every clause. If the original requirement is intentionally superseded, record its authoritative decision instead of deleting the source text.",
+      "reason": "Handwriting and keyboard answers are linked; answering a Memory fold question by offline dictation has no linked assertion.",
+      "resolution": "Link a named desktop assertion that a dictated Memory fold answer lands in the answer box and is graded; preserve the existing partial targets.",
       "releaseBlocking": true
     },
     {
@@ -41217,6 +41270,27 @@
       "assertions": [
         "assert.deepEqual(seen, [expected], action)",
         "assert.equal(final, expected, action)"
+      ]
+    },
+    {
+      "id": "ASSERT-b35c64045bc71b3c",
+      "file": "tests/fold-ink-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(box()).toHaveValue(\"Wait 50 min before opening the downstream gate.\")",
+        "expect(box()).toBeFocused()",
+        "expect(dialog.locator(\".fold-recall-grade\")).toHaveAttribute(\"data-grade\", \"pass\")",
+        "expect(dialog.getByRole(\"alert\")).toHaveText(t(\"Turn your writing into text or clear it before checking.\"))",
+        "expect(strokes()).toHaveCount(2)"
+      ]
+    },
+    {
+      "id": "ASSERT-8fd372cc3bda0919",
+      "file": "tests/fold-ink-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(penButton).not.toHaveAttribute(\"aria-disabled\", \"true\")",
+        "expect(dialog.getByRole(\"alert\")).toHaveText(\"Para leer la tinta hace falta un programa de reconocimiento de texto y en este ordenador no hay ninguno configurado.\")"
       ]
     }
   ]

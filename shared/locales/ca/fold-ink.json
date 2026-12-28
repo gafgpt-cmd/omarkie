@@ -1,0 +1,10 @@
+{
+  "Write your answer by hand": "Escriure la resposta a mà",
+  "Writing area": "Zona d'escriptura",
+  "Turn into text": "Convertir en text",
+  "Clear writing": "Esborrar l'escrit",
+  "Reading your writing…": "S'està llegint la teva lletra…",
+  "Your writing could not be read: {{reason}}": "No s'ha pogut llegir la teva lletra: {{reason}}",
+  "No words were found in your writing. Write larger, or type your answer.": "No s'han trobat paraules a l'escrit. Escriu més gran o tecleja la resposta.",
+  "Turn your writing into text or clear it before checking.": "Converteix l'escrit en text o esborra'l abans de comprovar."
+}

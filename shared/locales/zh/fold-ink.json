@@ -1,0 +1,10 @@
+{
+  "Write your answer by hand": "手写回答",
+  "Writing area": "书写区域",
+  "Turn into text": "转换为文字",
+  "Clear writing": "清除笔迹",
+  "Reading your writing…": "正在识别笔迹…",
+  "Your writing could not be read: {{reason}}": "无法识别你的笔迹：{{reason}}",
+  "No words were found in your writing. Write larger, or type your answer.": "未在笔迹中找到文字。请写大一些，或直接输入回答。",
+  "Turn your writing into text or clear it before checking.": "请先将笔迹转换为文字或清除，再检查。"
+}
