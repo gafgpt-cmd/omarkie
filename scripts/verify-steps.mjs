@@ -5,9 +5,9 @@ import path from "node:path";
 // Seconds a step without a measured duration counts for when shards are balanced.
 const UNMEASURED_SECONDS = 60;
 
-// Whether a step over its time limit warns instead of failing when all its tests passed (`OMARKIE_VERIFY_PERF=report`).
-// Under CI only on pull requests: recorded times grow with every suite that gains a test, so a pull request must not wait
-// on another one's drift, while main and the nightly run still fail until the new time is recorded.
+// Whether a time limit only ever warns: local runs with `OMARKIE_VERIFY_PERF=report` and pull requests. Recorded times
+// grow with every suite that gains a test, so a pull request must not wait on another one's drift. On main and in the
+// nightly run a lasting overrun still blocks (scripts/ci-checks.mjs).
 export const timeLimitsWarn = (env = process.env) => env.OMARKIE_VERIFY_PERF === "report" && (env.CI !== "true" || env.GITHUB_EVENT_NAME === "pull_request");
 
 // `npm run x` / `npm test` steps expand into their own chains; anything else is one step.
@@ -108,7 +108,7 @@ export function summarizeShards(results, { softVisual = false, quarantine = new 
     const result = latest[0];
     const label = `shard ${index}/${count}${attempts.length > 1 ? ` (attempt ${newest})` : ""}`;
     if (!result) { shards.push({ index, label, state: "missing" }); continue; }
-    // Steps that passed over their time limit where that only warns (timeLimitsWarn).
+    // Steps whose tests all passed over their time limit, reported by the shard (`OMARKIE_VERIFY_PERF=report`).
     const overruns = result.overruns ?? [];
     if (latest.length > 1) { shards.push({ index, label, state: "duplicate", copies: latest.length }); continue; }
     if (!result.failed.length) { shards.push({ index, label, state: "pass", steps: result.steps, overruns }); continue; }

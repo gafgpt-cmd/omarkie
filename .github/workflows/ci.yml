@@ -118,8 +118,8 @@ jobs:
           flock -w 1800 /tmp/omarkie-electron.lock.gate flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify -- "$@"' sh "${args[@]}"
         env:
           OMARKIE_REQUIRE_CONVERTERS: "1"
-          # A step over its recorded time with every test passed warns on pull requests; pushes to main and the nightly run
-          # still fail on it (timeLimitsWarn in scripts/verify-steps.mjs).
+          # A step over its time limit with every test passed is reported, not failed: one shard cannot tell a slow machine from
+          # a slowdown. The `checks` job can, and blocks main and the nightly run on the second overrun in a row.
           OMARKIE_VERIFY_PERF: report
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           RUN: ${{ steps.needs.outputs.run }}
@@ -313,6 +313,8 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          # Reads the earlier main runs' shard results when a step is over its time limit.
+          GH_TOKEN: ${{ github.token }}
       # A dependency update branch gets its CI by dispatch (scripts/renovate-ci.mjs), and GitHub never counts a
       # dispatched run's checks toward a pull request's required checks, so main's ruleset would wait for `checks`
       # forever. A commit status counts, so the verdict is also posted as the status `checks` on the tested commit.

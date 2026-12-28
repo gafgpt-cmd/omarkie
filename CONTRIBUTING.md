@@ -60,7 +60,7 @@ npm run verify
 Includes the production build, unit tests, browser startup, Electron compatibility suites and strict timing (`test:perf`).
 Desktop checks cover shared undo, photo previews, reading tools, document workflows, packaged citations and collision-safe file operations.
 Timing fails any exceeded budget; see [performance targets](README.md#performance-targets).
-A whole step over its recorded time only warns on pull requests when every test in it passed; it fails on `main` and in the nightly run.
+A whole step over its recorded time only warns when every test in it passed. On `main` and in the nightly run it fails when the `main` run before was over it too.
 Every step runs even after a failure; the run ends with `VERIFY PASS` or `VERIFY FAIL` and lists each failing step with its first error.
 Steps: build/unit in `verify:steps` (package.json); each standalone suite is one `scripts/verify-durations/<suite>.json`. A suite without a manifest never runs.
 
