@@ -77,6 +77,8 @@ Glass tiles hide while the exam is open.
 
 - Open **Memory fold** in the Fold bar. Recall hidden author text from Topic, then Takeaway, then Key.
 - Type and press Enter, or dictate with the configured local GlassVoice hook. Edit the transcript before grading.
+- Or press the pen button and write by hand. **Turn into text** puts your words in the answer box, where you correct them before the same check. Unread writing stays with its question until you clear it.
+- Handwriting needs a text recognition program on the computer. Name it in `OMARKIE_OCR` before Omarkie starts: one program, or a JSON list such as `["tesseract","{image}","stdout"]`. It must print the text. Without one, the pen button says so.
 - **I don’t know** reveals the source as a miss. Local grading names missing qualifiers and values.
 - **Ask AI to grade** sends the cue, source and response to the Tutor only when requested. It never changes the local result.
 - **Make card → Accept** adds a source-linked FSRS card due now. Practice does not change any schedule.

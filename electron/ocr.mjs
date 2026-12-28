@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { hookArguments } from "./cli-hook.mjs";
 
-// G17 optional OCR hook: OMARKIE_OCR names a local command; nothing is bundled. The reference
-// intake is pdf-md-pipeline's RapidOCR pass plus its cleanup, whose path comes from config:
-//   "<pdf-md-pipeline>/tools/image_intake.py" "{image}" -o "{outdir}" --engine rapidocr
-// The command gets a temporary PNG, either where `{image}` stands or as its last argument, writes
-// text or Markdown to {outdir} or prints it, and never touches the network.
+// G17 optional OCR hook: OMARKIE_OCR names a local command; nothing is bundled. It is one program,
+// or a JSON list of the program and its arguments:
+//   ["tesseract", "{image}", "stdout"]
+// The command gets a temporary PNG, either where `{image}` stands or as its last argument, and
+// prints the text or Markdown it read: only its standard output is taken. It never touches the network.
 export const ocrLimits = { png: 8 * 1024 * 1024, text: 20_000, stdout: 1024 * 1024, stderr: 16 * 1024, timeout: 30_000 };
 
 export const ocrPlaceholder = "{image}";
@@ -80,7 +80,7 @@ function run(command, args, timeout) {
         return finish(new Error(`The OCR command failed: ${detail.slice(0, 200)}`));
       }
       const text = stdout.replace(/\r\n?/g, "\n").trim();
-      if (!text) return finish(new Error("The OCR command found no text."));
+      if (!text) return finish(Object.assign(new Error("The OCR command found no text."), { code: "no-text" }));
       finish(undefined, { text: text.slice(0, ocrLimits.text) });
     });
   });

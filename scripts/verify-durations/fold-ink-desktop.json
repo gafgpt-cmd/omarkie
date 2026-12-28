@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-ink-desktop.mjs",
+  "seconds": 15
+}

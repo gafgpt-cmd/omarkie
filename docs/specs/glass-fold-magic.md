@@ -72,7 +72,7 @@ Key        ✓ IV furosemide 40 mg if diuretic-naive.                       (gre
 
 - Grading deterministic first: the answer is matched against each unit's must-keep tokens (the payload checker's own lexicon: numbers + units, negations, conditions). Model judge only on request, labelled AI.
 - Missed units become Tarjetas through Accept; FSRS schedules them; next time they come back as ⚡ (moment 2).
-- Answer by keyboard or voice (`GlassVoice`, offline STT). Handwriting answers wait for G17 handwriting → text.
+- Answer by keyboard or voice (`GlassVoice`, offline STT). Or by hand: pen strokes become correctable text through the G17 reader (`OMARKIE_OCR`), then the same check.
 - Covers reuse the hide-labels quiz look (`glass-labels`).
 - New slice OM-122 "recall fold", after OM-109 (checker) and OM-116 (cards).
 

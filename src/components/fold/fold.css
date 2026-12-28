@@ -808,6 +808,12 @@
 .exam-panel.fold-recall { inset-block: clamp(12px, 12dvh, 120px) auto; width: min(560px, calc(100vw - 24px)); max-height: 82dvh; }
 .fold-recall-cue { margin-block: 12px 8px; white-space: pre-wrap; }
 .fold-recall textarea { box-sizing: border-box; width: 100%; display: block; resize: vertical; padding: 6px; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--border); border-radius: 4px; }
+.recall-ink { margin-block-end: 8px; }
+.recall-ink svg[role="img"] { display: block; width: 100%; height: auto; fill: var(--ink); background: var(--paper); border: 1px dashed var(--border); border-radius: 4px; cursor: crosshair; touch-action: none; }
+.recall-ink svg[aria-busy="true"] { opacity: 0.55; cursor: progress; }
+.recall-ink button { display: inline-flex; align-items: center; gap: 5px; }
+.recall-ink button:disabled { opacity: 0.5; cursor: default; }
+.fold-recall-input-actions button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
 .fold-recall .exam-actions button[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 .fold-recall-input-actions[aria-hidden="true"] { visibility: hidden; }
 .fold-recall-cover { display: grid; margin-block: 8px; }
