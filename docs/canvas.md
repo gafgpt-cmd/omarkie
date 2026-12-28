@@ -31,6 +31,7 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 | Board eye on: drag a margin card onto another passage, or focus it + `Alt+↑/↓` | re-anchor: the card now links to that line; pill **Undo** puts it back |
 
 - Every Glass send shows **Undo** for 8 s: takes the card (and a note card it added) back off the board.
+- Sending a block or mark the board already holds in the same words adds no card: **Already on this note's board.** Ink and quotes always get their own.
 - Opening a board: spinner; Esc or click outside cancels. No answer in 10 s: picker back with **Opening the board took too long. Try again.**
 
 - Storage: `<note>.canvas` beside the note. Loose notes (Downloads, home): app data `boards/`, never the folder.
@@ -49,6 +50,7 @@ Opening a note's board fills it: one card for each part, highlight, Glass item a
 | Rule | How |
 |---|---|
 | Only what is missing is added | a card is matched to its part by its words, then by its place in the note |
+| A block or mark already sent | its card is the part's card; a block edited between sending and the first fill gets a second one |
 | No card moves | a new card goes beside its neighbour, or in a free column on the right |
 | A part edited in the note | its card follows, unless the card was rewritten on the board |
 | A part deleted from the note | its card stays |

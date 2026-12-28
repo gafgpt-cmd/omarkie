@@ -14,6 +14,7 @@
   "Tile": "图块",
   "Timestamp": "时间标记",
   "Took the card off the board.": "已把卡片从画板上撤回。",
+  "Already on this note's board.": "已在本笔记的画板上。",
   "Fold board": "折叠画板",
   "Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows": "把画板折叠成只读大纲：分组变成标题，卡片变成列表项，连线变成箭头",
   "Board outline": "画板大纲",

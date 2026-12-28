@@ -1,7 +1,8 @@
 // Note parts and marks the reader took off a note's board. The list lives in the board file, so filling the board
 // again skips them, and each entry keeps its card and connections, so Bring back returns the card itself.
-import { cardLink } from "./board-links.mjs";
+import { cardLink, sentWords } from "./board-links.mjs";
 import { addEdge, addNode, canvasEdges, canvasIds, canvasNodes, inspectCanvas, newCanvasId, removeItems } from "./json-canvas.mjs";
+import { clipKey } from "./papercut.mjs";
 
 export const takenOffKey = "x-omarkie-taken-off";
 // The part or mark of the note a card stands for.
@@ -17,6 +18,14 @@ export const goneKey = "x-omarkie-gone";
 export function partKeys(node) {
   const own = node?.[partIdKey], strokes = node?.[partStrokesKey], link = cardLink(node);
   return [...(typeof own === "string" && own ? [own] : []), ...(Array.isArray(strokes) ? strokes.filter(key => typeof key === "string") : []), ...(link?.id && link.kind !== "ink" ? [`a:${link.id}`] : [])];
+}
+
+/** The card already on the board for the block or mark being sent, in the same words. A quote and sent ink are always cards of their own. */
+export function heldCard(canvas, node) {
+  const link = cardLink(node), keys = partKeys(node), words = sentWords(node).trim();
+  const block = item => cardLink(item)?.kind === "tile" ? cardLink(item).file === link.file : String(item[partIdKey]).startsWith("t:") && item[clipKey]?.file === link.file;
+  const stands = link?.kind === "tile" ? block : item => partKeys(item).some(key => keys.includes(key));
+  return canvasNodes(canvas).find(item => item.type === "text" && stands(item) && sentWords(item).trim() === words);
 }
 
 /** The cards taken off this board, oldest first. Another app may have changed the list: what is not an entry is skipped. */

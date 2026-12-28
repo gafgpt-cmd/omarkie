@@ -5,6 +5,7 @@ import {
   type CanvasNode, type CanvasRect, type JsonCanvas,
 } from "../../../shared/json-canvas.mjs";
 import { goneKey, partIdKey, partKeys, partStrokesKey, takenOff, takenOffKey, type TakenOff } from "../../../shared/board-off.mjs";
+import { cardLink, linkKey, sentWords } from "../../../shared/board-links.mjs";
 import { kindKey } from "../../../shared/board-powers.mjs";
 import { clipKey } from "../../../shared/papercut.mjs";
 import type { ExplodeLayout } from "./explode-model";
@@ -46,6 +47,11 @@ const clipOf = (node: CanvasNode, note: string) => {
   const clip = node[clipKey] as { file?: unknown; line?: unknown } | undefined;
   return clip?.file === note && typeof clip.line === "number" ? clip.line : undefined;
 };
+/** What a part's card says: its source, up to what a card holds. */
+const partText = (source: string) => source.trim().slice(0, 4000);
+/** A block sent from the page: its part's words, then a line naming the note. */
+const isSent = (node: CanvasNode) => node.type === "text" && cardLink(node)?.kind === "tile";
+const cardText = (node: CanvasNode) => isSent(node) ? sentWords(node) : String(node.text);
 const wordsOf = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu));
 const shared = (left: string, right: string) => { const words = wordsOf(right); return [...wordsOf(left)].filter(word => words.has(word)).length; };
 
@@ -147,14 +153,35 @@ export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: 
     if (spare) swap(key, spare);
   }
   const anchors = moved(keyed), used = new Set<unknown>(keyed.flatMap(({ key }) => byKey.get(key) ?? offByKey.get(key) ?? []));
+  // A block sent since the last fill is the card of the part with its words, of equal ones the part on its line. It comes
+  // after the anchors: its line is today's, and theirs are the last fill's.
+  for (const node of [...cards.values()]) {
+    const link = cardLink(node);
+    if (!isSent(node) || link!.file !== note || node[partIdKey] !== undefined) continue;
+    const words = textKey(sentWords(node)), free = keyed.filter(({ part, key }) => !byKey.has(key) && textKey(partText(part.source)) === words);
+    const own = free.find(({ part }) => part.line === link!.line) ?? free[0];
+    if (!own) continue;
+    rekey(own.key, node.id);
+    change(node.id, { [clipKey]: { file: note, line: own.part.line } });
+    used.add(node.id);
+  }
   const isPart = (node: CanvasNode) => String(node[partIdKey]).startsWith("t:");
-  const isOwn = (node: CanvasNode) => node.type !== "text" || !String(node[partIdKey]).startsWith(`${textKey(String(node.text))}:`);
+  const isOwn = (node: CanvasNode) => node.type !== "text" || !String(node[partIdKey]).startsWith(`${textKey(cardText(node))}:`);
   const loose: { line: number; text: string; id?: string; entry?: TakenOff }[] = [];
   const look = (node: CanvasNode, holder: { id?: string; entry?: TakenOff }) => {
     const line = isPart(node) && !used.has(holder.id ?? holder.entry) ? clipOf(node, note) : undefined;
     // Only a card still holding its paragraph follows the note: one rewritten on the board is the writer's own and stays.
     if (line === undefined || node[goneKey] || holder.id && isOwn(node)) return;
-    loose.push({ line, text: String(isOwn(node) ? (node[clipKey] as { quote?: unknown }).quote ?? "" : node.text), ...holder });
+    loose.push({ line, text: String(isOwn(node) ? (node[clipKey] as { quote?: unknown }).quote ?? "" : cardText(node)), ...holder });
+  };
+  // What a part writes on its card. A sent block keeps the line naming the note and holds no quote, which would make it a
+  // snapshot; its link follows the part until the reader re-anchors it.
+  const written = (node: CanvasNode, clip: { file: string; quote: string; line: number }, text?: string) => {
+    if (!isSent(node)) return { ...(text === undefined ? {} : { text }), [clipKey]: clip };
+    return {
+      ...(text === undefined ? {} : { text: text + String(node.text).slice(sentWords(node).length) }), [clipKey]: { file: note, line: clip.line },
+      ...(cardLink(node)!.line === clipOf(node, note) ? { [linkKey]: { ...node[linkKey] as object, line: clip.line } } : {}),
+    };
   };
   for (const node of cards.values()) look(node, { id: node.id });
   for (const entry of off) look(entry.node, { entry });
@@ -163,18 +190,18 @@ export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: 
   const partCards = new Map<string, string>(), found = new Set<unknown>();
   let above: { was: { x: number; y: number }; card: CanvasRect } | undefined;
   for (const { part, key } of keyed) {
-    const text = part.source.trim().slice(0, 4000), clip = { file: note, quote: text.slice(0, 240), line: part.line };
+    const text = partText(part.source), clip = { file: note, quote: text.slice(0, 240), line: part.line };
     const match = edited.get(part.line);
     let id: string | undefined = byKey.get(key);
     const entry = id ? undefined : offByKey.get(key) ?? match?.entry;
     if (entry) {
       // Off the board it still follows the note, so Bring back returns today's words, unless the card had its own.
-      entry.node = { ...entry.node, ...(isOwn(entry.node) ? {} : { text }), [partIdKey]: key, [clipKey]: clip, [goneKey]: undefined } as CanvasNode;
+      entry.node = { ...entry.node, ...written(entry.node, clip, isOwn(entry.node) ? undefined : text), [partIdKey]: key, [goneKey]: undefined } as CanvasNode;
       found.add(entry);
       continue;
     }
-    if (id) change(id, { [clipKey]: clip, [goneKey]: undefined });
-    else if (match?.id) change(id = match.id, { text, [partIdKey]: key, [clipKey]: clip });
+    if (id) change(id, { ...written(cards.get(id)!, clip), [goneKey]: undefined });
+    else if (match?.id) change(id = match.id, { ...written(cards.get(match.id)!, clip, text), [partIdKey]: key });
     else {
       const box = place({ x: part.x, y: part.y, width: Math.max(canvasLimits.minSize, snapToGrid(part.w)), height: Math.max(canvasLimits.minSize, snapToGrid(part.h)) }, above);
       id = newCanvasId(taken);

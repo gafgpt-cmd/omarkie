@@ -3132,7 +3132,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const sendElement = useCallback((element: { id: string; kind: string; text?: string; line?: number; layer?: BoardLayerId; time?: number; timeline?: string }, label: string) => {
     if (!note || !host.canvas) return;
     void sendToBoard(vault, note, elementCard({ ...element, file: note, line: element.line ?? 1 }, t(label)))
-      .then(ids => { setNotice(""); setBoardSent(ids); }, (failure: Error) => setNotice(failure.message));
+      .then(ids => { setNotice(ids.length ? "" : "Already on this note's board."); setBoardSent(ids.length ? ids : undefined); }, (failure: Error) => setNotice(failure.message));
   }, [note, setNotice, vault]);
   const undoSend = useCallback(() => {
     if (!note || !boardSent) return;

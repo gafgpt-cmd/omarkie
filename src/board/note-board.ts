@@ -1,7 +1,7 @@
 // The note board as a layer: its eye and opacity per note, and sending cards to the paired board.
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { partKeys } from "../../shared/board-off.mjs";
-import { cardLink, relinkCard, sendCard, type CardLink } from "../../shared/board-links.mjs";
+import { heldCard, partKeys } from "../../shared/board-off.mjs";
+import { cardLink, relinkCard, sendCard, sentWords, type CardLink } from "../../shared/board-links.mjs";
 import { canvasNodes, parseCanvas, removeItems, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { host } from "../host";
 
@@ -84,10 +84,11 @@ export function useLinkedCards(note: string | undefined): LinkedCard[] {
 }
 const none: LinkedCard[] = [];
 
-// Puts a card on the note's board beside the note card and shows the Board layer. Returns every node it added (the card, and the note card when it was missing), for Undo.
+// Puts a card on the note's board beside the note card and shows the Board layer. Returns every node it added (the card, and the note card when it was missing), for Undo; none when the board already holds that card.
 export async function sendToBoard(vault: string | null, note: string, node: CanvasNode): Promise<string[]> {
   const board = await host.canvas!({ action: "pair", note });
   const canvas = parseCanvas(board.text).canvas;
+  if (heldCard(canvas, node)) { setBoardLayer(vault, note, { visible: true }); return []; }
   const before = new Set(canvasNodes(canvas).map(item => item.id));
   const next = sendCard(canvas, node);
   await host.canvas!({ action: "save", file: board.file, text: serializeCanvas(next.canvas), base: board.hash, ...(board.home ? { home: true } : {}) });
@@ -119,4 +120,4 @@ export async function reanchorCard(note: string, id: string, line: number): Prom
 }
 
 // A sent card's words without the "Label · [[note]]" line its body ends with.
-export const cardWords = (card: LinkedCard) => String(card.node.text ?? card.link.file).replace(/\n\n[^\n]*\[\[[^\]]*\]\]\s*$/, "").replace(/^>\s?/gm, "").trim();
+export const cardWords = (card: LinkedCard) => (card.node.text === undefined ? card.link.file : sentWords(card.node)).replace(/^>\s?/gm, "").trim();

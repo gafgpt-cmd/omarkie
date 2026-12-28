@@ -5,6 +5,7 @@ export const partStrokesKey: string;
 export const goneKey: string;
 export interface TakenOff { node: CanvasNode; edges?: CanvasEdge[] }
 export function partKeys(node: CanvasNode | undefined): string[];
+export function heldCard(canvas: JsonCanvas, node: CanvasNode): CanvasNode | undefined;
 export function takenOff(canvas: JsonCanvas): TakenOff[];
 export function takeOff(canvas: JsonCanvas, nodeIds?: string[], edgeIds?: string[]): JsonCanvas;
 export function bringBack(canvas: JsonCanvas): JsonCanvas;

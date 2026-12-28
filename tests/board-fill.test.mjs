@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { layoutExplode } from "../src/components/explode/explode-model.ts";
 import { explodeToCanvas } from "../src/components/explode/explode-canvas.ts";
-import { elementCard, sendCard } from "../shared/board-links.mjs";
-import { bringBack, takeOff } from "../shared/board-off.mjs";
+import { cardLink, elementCard, relinkCard, selectionCard, sendCard, sentWords } from "../shared/board-links.mjs";
+import { bringBack, heldCard, takeOff } from "../shared/board-off.mjs";
 import { canvasEdges, canvasLimits, canvasNodes, emptyCanvas, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 
 const NOTE = "ward.md", PARTS = 3, STEPS = 2;
@@ -20,6 +20,7 @@ const cross = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y 
 const change = (board, id, patch) => ({ ...board, nodes: canvasNodes(board).map(node => node.id === id ? { ...node, ...patch } : node) });
 
 const sentMark = line => elementCard({ file: NOTE, id: "sticky-1", kind: "sticky", text: MARK, line }, "Sticky");
+const sentBlock = (text, line) => elementCard({ file: NOTE, id: "", kind: "tile", text, line, layer: "text" }, "Tile");
 
 function notes() {
   const all = [];
@@ -60,13 +61,13 @@ function actions({ parts, board, cards, off, gone }) {
   return list;
 }
 
-function fill(state, trail, first = false) {
+function fill(state, trail) {
   const { parts, off } = state, held = canvasNodes(state.board), layout = layoutOf(parts);
   const { canvas, focusMap } = explodeToCanvas(layout, NOTE, state.board), now = new Map(canvasNodes(canvas).map(node => [node.id, node]));
-  const say = rule => `${rule}: ${JSON.stringify(parts.map(part => part.source))} after ${trail.join(", ") || "opening"}`;
+  const where = `${JSON.stringify(parts.map(part => part.source))} after ${trail.join(", ") || "opening"}`, say = rule => `${rule}: ${where}`;
   // Saving and reading the file in between is part of filling it again.
-  const saved = parseCanvas(serializeCanvas(canvas)).canvas;
-  assert.equal(serializeCanvas(explodeToCanvas(layout, NOTE, saved).canvas), serializeCanvas(canvas), say("filling twice equals filling once"));
+  const text = serializeCanvas(canvas), saved = parseCanvas(text).canvas;
+  assert.equal(serializeCanvas(explodeToCanvas(layout, NOTE, saved).canvas), text, say("filling twice equals filling once"));
   for (const node of held) {
     assert.ok(now.has(node.id), say("no card is lost"));
     assert.deepEqual(box(now.get(node.id)), box(node), say("no card moves"));
@@ -74,13 +75,14 @@ function fill(state, trail, first = false) {
   }
   for (const edge of canvasEdges(state.board)) assert.ok(canvasEdges(canvas).some(other => other.id === edge.id), say("no connection is lost"));
   const fresh = canvasNodes(canvas).filter(node => !held.some(old => old.id === node.id));
-  if (!first) assert.equal(fresh.length, state.added, say("a part taken off stays off, and only what is missing is added"));
+  assert.equal(fresh.length, state.added, say("a part taken off stays off, and only what is missing is added"));
   if (held.length) for (const node of fresh) assert.ok(!held.some(old => cross(node, old)), say("a new card covers no card"));
   const cards = new Map(), places = byPlace(parts);
   for (const [line, part] of places) {
     const card = focusMap[`p:${line}`];
     assert.equal(card !== undefined && now.has(card), !off.has(part), say(`part ${line} has a card unless it is off`));
     if (card) cards.set(part, card);
+    if (card) assert.ok(["My own words.", part.source].includes(sentWords(now.get(card))), say(`the card of part ${line} says its words, or the writer's own`));
   }
   const mark = focusMap["a:sticky-1"];
   assert.equal(mark !== undefined, !off.has("mark"), say("the mark has a card unless it is off"));
@@ -95,12 +97,14 @@ test("every fill of a note's board: filling twice equals once, no card moves or 
     if (trail.length === STEPS) return;
     for (const [name, act] of actions(state)) { cases += 1; const next = [...trail, name]; walk(fill({ gone: state.gone, ...act() }, next), next); }
   };
-  for (const parts of notes()) for (const start of ["empty", "a card made by hand", "the mark already sent"]) {
+  for (const parts of notes()) for (const start of ["empty", "a card made by hand", "the mark already sent", "a block already sent"]) {
     // A card made by hand sits exactly where the first new card would go.
     const spot = canvasNodes(explodeToCanvas(layoutOf(parts), NOTE).canvas)[0];
     const board = start === "a card made by hand" ? { ...emptyCanvas(), nodes: [{ id: "mine", type: "text", text: "Mine", ...box(spot) }] }
-      : start === "the mark already sent" ? sendCard(emptyCanvas(), sentMark(2 * parts.length - 1)).canvas : emptyCanvas();
-    walk(fill({ parts, board, off: new Set(), gone: [] }, [], true), []);
+      : start === "the mark already sent" ? sendCard(emptyCanvas(), sentMark(2 * parts.length - 1)).canvas
+      : start === "a block already sent" ? sendCard(emptyCanvas(), sentBlock(parts.at(-1).source, 2 * parts.length - 1)).canvas : emptyCanvas();
+    // The parts and the mark, less the one the board already holds.
+    walk(fill({ parts, board, off: new Set(), added: parts.length + (start.endsWith("already sent") ? 0 : 1), gone: [] }, []), []);
   }
   assert.ok(cases > 30_000, `only ${cases} cases ran`);
 });
@@ -126,4 +130,36 @@ test("a board with no room left refuses the fill and keeps every card it had", (
   const board = { ...emptyCanvas(), nodes }, before = serializeCanvas(board);
   assert.throws(() => explodeToCanvas(layoutOf([{ source: texts[1], mark: false }]), NOTE, board), { code: "CANVAS_TOO_LARGE" });
   assert.equal(serializeCanvas(board), before);
+});
+
+test("a sent block's card follows its block, and keeps its note line and where the reader put its link", () => {
+  const [heading, dose] = texts, open = (parts, board) => explodeToCanvas(layoutOf(parts.map(source => ({ source }))), NOTE, board).canvas;
+  const { canvas, id } = sendCard(emptyCanvas(), sentBlock(dose, 3)), card = board => canvasNodes(board).find(node => node.id === id);
+  const filled = open([heading, dose], canvas), later = open([heading, inserted, `${dose} Twice.`], open([heading, inserted, dose], filled));
+  assert.equal(card(later).text, card(canvas).text.replace(dose, `${dose} Twice.`));
+  assert.equal(cardLink(card(later)).line, 5, "the link goes where the block went");
+  const aside = open([heading, inserted, texts[2], dose], relinkCard(filled, id, 1));
+  assert.equal(cardLink(card(aside)).line, 1, "a link the reader moved stays");
+  // Two blocks in one tile are no single part of the note.
+  const both = sendCard(emptyCanvas(), sentBlock(`${heading}\n\n${dose}`, 1)).canvas;
+  assert.equal(canvasNodes(open([heading, dose], both)).length, canvasNodes(both).length + 2);
+});
+
+test("sending what the board already holds in the same words finds its card", () => {
+  const [, dose] = texts, filled = explodeToCanvas(layoutOf([{ source: dose, mark: true }]), NOTE).canvas;
+  assert.equal(heldCard(filled, sentBlock(dose, 1))?.text, dose);
+  assert.equal(heldCard(filled, sentMark(1))?.text, MARK);
+  assert.equal(heldCard(filled, sentBlock(inserted, 1)), undefined);
+  assert.equal(heldCard(filled, elementCard({ file: NOTE, id: "sticky-1", kind: "sticky", text: "Check sodium", line: 1 }, "Sticky")), undefined, "a mark with new words is sent");
+  assert.equal(heldCard(filled, elementCard({ file: "other.md", kind: "tile", text: dose, line: 1, layer: "text" }, "Tile")), undefined, "another note's block is its own");
+  assert.equal(heldCard(filled, selectionCard({ file: NOTE, quote: dose, line: 1 })), undefined, "a quote is a card of its own");
+  const sent = sendCard(emptyCanvas(), sentBlock(dose, 1));
+  assert.equal(heldCard(sent.canvas, sentBlock(dose, 1))?.id, sent.id, "before the board is filled too");
+});
+
+test("a block taken off the board and sent again stays one card, after Bring back too", () => {
+  const layout = layoutOf([{ source: texts[1] }]), first = explodeToCanvas(layout, NOTE).canvas;
+  const again = sendCard(takeOff(first, canvasNodes(first).map(node => node.id)), sentBlock(texts[1], 1)).canvas;
+  const back = bringBack(explodeToCanvas(layout, NOTE, again).canvas);
+  assert.equal(canvasNodes(explodeToCanvas(layout, NOTE, back).canvas).filter(node => sentWords(node) === texts[1]).length, 1);
 });
