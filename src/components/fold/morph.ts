@@ -299,11 +299,20 @@ export class FoldEngine {
     this.wordMorph = this.units.length <= WORD_MORPH_LIMIT;
     this.units.forEach((unit, at) => { this.byRoot.set(unit.root, unit); this.unitIndex.set(unit, at); });
     this.leaving = new IntersectionObserver(entries => this.steady(() => {
-      for (const entry of entries) {
+      const box = scroller.getBoundingClientRect(), reach = box.height * RENDER_SCREENS;
+      // A record can be older than the page: taken while a stop hid the unit, delivered after the next stop put it on screen.
+      // Let go then, the unit drops to its placeholder height, the page gets too short and the reader's line moves.
+      const back = (unit: FoldUnitView) => {
+        if (!unit.root.classList.contains("fold-near")) return false;
+        const rect = unit.root.getBoundingClientRect();
+        return rect.height > 0 && rect.bottom >= box.top - reach && rect.top <= box.bottom + reach;
+      };
+      // Read every place first, then write: each removal dirties the layout the next read would force.
+      const gone = entries.flatMap(entry => {
         const unit = entry.isIntersecting ? undefined : this.byRoot.get(entry.target);
-        if (!unit) continue;
-        unit.root.classList.remove("fold-near"); this.nearUnits.delete(unit);
-      }
+        return unit && !back(unit) ? [unit] : [];
+      });
+      for (const unit of gone) { unit.root.classList.remove("fold-near"); this.nearUnits.delete(unit); }
     }), { root: scroller, rootMargin: `${RENDER_SCREENS * 100}% 0px` });
     this.observer = new IntersectionObserver(entries => this.steady(() => {
       for (const entry of entries) {
