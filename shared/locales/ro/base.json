@@ -394,6 +394,7 @@
   "LIMIT needs a number, not {{type}}.": "LIMIT are nevoie de un număr, nu de {{type}}.",
   "Label": "Etichetă",
   "Ladder: Key, Takeaway, Topic": "Scară: Cheie, Concluzie, Temă",
+  "Landscape photos on their own line fill the text column unless this is off. Square and tall photos grow up to this limit, at most 600 px high.": "Fotografiile pe lat, singure pe rândul lor, ocupă toată lățimea textului, dacă opțiunea nu este dezactivată. Cele pătrate și pe înalt cresc până la această limită, cel mult 600 px înălțime.",
   "Restored from source": "Restabilit din sursă",
   "Model route unavailable. Showing local fold.": "Ruta modelului nu este disponibilă. Se afișează plierea locală.",
   "Fold failed. Try again.": "Plierea a eșuat. Încearcă din nou.",

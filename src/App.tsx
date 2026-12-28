@@ -23,7 +23,7 @@ import { refreshDiagrams, renderDiagrams } from "./editor/diagrams";
 import { speech } from "./speech";
 import { renderMath } from "./editor/math";
 import { configureEmbeds, freezeEmbeds, openVaultNote, renderEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
-import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines } from "./editor/print";
+import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines, settleImages } from "./editor/print";
 import { commandForKey, commandKey, commandsByAction } from "./commands";
 import { focusScopes, loadPreferences, readPreferences } from "./preferences";
 import { getSetting, setSetting } from "./settings";
@@ -1432,6 +1432,7 @@ export default function App() {
       }
       // Image export never fetches: remote pictures become their alt text.
       if (kind === "png") for (const remote of printDocument.current.querySelectorAll<HTMLImageElement>('img[src^="http:" i],img[src^="https:" i]')) remote.replaceWith(remote.alt);
+      if (kind === "pdf" && !options) await settleImages(printDocument.current);
       const result = kind === "png" ? await (host.exportImage ? host.exportImage(active.name, imagePage(await portableHtml(printDocument.current, active.name, image?.light ? light : undefined)), { scale: image?.scale ?? 1 }) : Promise.reject(new Error(t("Image export needs the desktop app.")))) : options ? await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current), await portableHtml(printDocument.current, active.name, onPaper ? light : undefined), options) : kind === "pdf" ? await host.exportPdf(exportHtml(printDocument.current, onPaper ? light : undefined), { paper: preferences.pdfPaper, margin: preferences.pdfMargin, header: preferences.pdfHeader, footer: preferences.pdfFooter, title: active.name }) : kind === "html" ? await host.exportHtml(active.name, await portableHtml(printDocument.current, active.name)) : await host.exportConverted(active.id, kind, await conversionMarkdown(active.content, printDocument.current, undefined, kind === "latex"), await portableHtml(printDocument.current, active.name, onPaper ? light : undefined));
       if (result) session.setMessage(t("{{format}} 已导出。", { format: kind.toUpperCase() }));
     } catch (error) { session.setMessage(fileError(error, t("This file could not be written."))); }

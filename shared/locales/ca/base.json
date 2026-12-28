@@ -394,6 +394,7 @@
   "LIMIT needs a number, not {{type}}.": "LIMIT necessita un número, no {{type}}.",
   "Label": "Etiqueta",
   "Ladder: Key, Takeaway, Topic": "Escala: Clau, Idea final, Tema",
+  "Landscape photos on their own line fill the text column unless this is off. Square and tall photos grow up to this limit, at most 600 px high.": "Les fotos horitzontals soles a la seva línia ocupen tota l’amplada del text, tret que es desactivi. Les quadrades i verticals creixen fins a aquest límit, amb un màxim de 600 px d’alçada.",
   "Restored from source": "Restaurat des de la font",
   "Model route unavailable. Showing local fold.": "Ruta del model no disponible. Es mostra el plegat local.",
   "Fold failed. Try again.": "No s’ha pogut plegar. Torna-ho a provar.",

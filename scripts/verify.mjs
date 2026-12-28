@@ -122,7 +122,7 @@ function shardNeeds(steps) {
     if (/\bexecFileSync\("ffmpeg"/.test(source)) media = true;
     if (/\b(libreOfficePath|libreoffice|soffice)\b/i.test(source)) libreoffice = true;
     if (/\bpandoc\w*\b/i.test(source)) pandoc = true;
-    if (/\b(pdftotext|pdftoppm|pdfinfo)\b/.test(source)) poppler = true;
+    if (/\b(pdftotext|pdftoppm|pdfinfo|pdfimages)\b/.test(source)) poppler = true;
     if (/\brclone\b/.test(source)) rclone = true;
   }
   return { chromium, ffmpeg, libreoffice, media, pandoc, poppler, rclone };

@@ -106,6 +106,7 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
         <label className="workspace-field">{t("Standalone image scale limit")}<select value={value.standaloneImageScale} onChange={e => { const scale = standaloneImageScales[e.currentTarget.selectedIndex]; if (scale !== undefined) change({ ...value, standaloneImageScale: scale }); }}>
           {standaloneImageScales.map(scale => <option key={scale} value={scale}>{scale === 1 ? t("Off (natural size)") : `${scale.toLocaleString(language)}×`}</option>)}
         </select></label>
+        <p className="dialog-note">{t("Landscape photos on their own line fill the text column unless this is off. Square and tall photos grow up to this limit, at most 600 px high.")}</p>
         <label className="workspace-field">{t("复制图片到")}<input aria-label={t("复制图片到")} maxLength={500} value={value.imageFolder} onChange={e => change({ ...value, imageFolder: e.target.value })} /></label><p className="dialog-note">{t("相对于文档的路径，支持 {{variable}}。文档 YAML 中的 typora-copy-images-to 优先。", { variable: "${filename}" })}</p><label className="workspace-field">{t("PicGo Server 地址")}<input aria-label={t("PicGo Server 地址")} maxLength={500} value={value.imageUploader} onChange={e => change({ ...value, imageUploader: e.target.value })} /></label>
         {value.imageUploader && !/^https?:$/.test(URL.parse(value.imageUploader)?.protocol ?? "") && <p className="form-error">{t("Use an address that starts with http:// or https://.")}</p>}
       </fieldset>

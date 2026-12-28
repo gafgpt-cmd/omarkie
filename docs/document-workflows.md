@@ -262,10 +262,19 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 
 ## Reading images
 
-- Unsized standalone images fill the reading column, up to 2× their natural width by default.
-- Preferences → Image → Standalone image scale limit: choose 1.5× or **Off (natural size)** instead. Large images still fit the column.
-- Explicit dimensions take precedence: Markdown `{width=N}`, wiki `![[image|N]]`, or HTML dimensions. Inline images do not upscale.
-- Display only. Markdown, exports, and the full-window Image viewer are unchanged.
+These rules cover a picture alone on its line with no size of its own:
+
+| Picture | Shown as |
+| --- | --- |
+| Landscape photo: 4:3 or wider, at least 320 × 100 px | Fills the text column |
+| Square or tall photo | Enlarged up to 2×, at most 600 px high |
+| Long strip: over 2.5 times as tall as wide, such as a full-page screenshot | Enlarged up to 2×, any height |
+| Small wide picture, such as an icon or a badge | Enlarged up to 2× |
+
+- Nothing is ever wider than the text column.
+- Preferences → Image → Standalone image scale limit: 1.5× lowers the 2× above; landscape photos still fill the column. **Off (natural size)** enlarges nothing.
+- Explicit dimensions take precedence: Markdown `{width=N}`, wiki `![[image|N]]`, or HTML dimensions. Floated pictures, pictures in tables and pictures within a line of text keep their size.
+- Display only. Markdown, HTML and Word exports, and the full-window Image viewer are unchanged. A PDF keeps the 600 px height for square and tall photos and enlarges nothing.
 
 ## Bounds
 
