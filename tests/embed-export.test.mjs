@@ -91,16 +91,17 @@ test("an embedded base is carried as a table of its rows, and a view it does not
 // Rule: wherever an embed stands, the export carries its text or names it, and never keeps the raw line.
 test("every place an embed can stand either carries its text or names it with its note and line", async () => {
   const deep = Object.fromEntries([1, 2, 3, 4, 5, 6].map(level => [`L${level}.md`, `Level ${level}\n\n![[L${level + 1}]]\n`]));
-  vault({ ...notes, ...deep, "a/Twin.md": "a", "b/Twin.md": "b", "Same.md": "# S\n\n# S\n", "Loop.md": "---\nx: 1\n---\n\nLoop\n\n![[Loop]]\n", "Long.md": "x".repeat(512 * 1024 + 1) });
+  vault({ ...notes, ...deep, "a/Twin.md": "a", "b/Twin.md": "b", "Same.md": "# S\n\n# S\n", "Ids.md": "Skipped.\n\nIn the cubital tunnel. ^cubital\n\nTwo ^twice\n\nTwo ^twice\n\n- Item ^nested\n  - ![[Absent]]\n", "Loop.md": "---\nx: 1\n---\n\nLoop\n\n![[Loop]]\n", "Long.md": "x".repeat(512 * 1024 + 1) });
   const places = { alone: "@", inline: "before @ after", bold: "**@**", quote: "> @", list: "- one\n- @", nested: "> 1. a\n>    - @", task: "- [ ] @", heading: "## @", setext: "@\n---", cell: "| a |\n| - |\n| @ |", footnote: "x[^n]\n\n[^n]: @", lazy: "> text\n@", callout: "> [!note] @\n> more" };
-  const targets = { "Plain": null, "Nerves#Ulnar": null, "Absent": "home", "Twin": "home", "Nerves#Absent": "home", "Same#S": "home", "Nerves#^id": "home", "Long": "home", "absent.base": "home", "Loop": "Loop.md:7", "L1": `L${embedLimits.depth}.md:3` };
+  const targets = { "Plain": null, "Nerves#Ulnar": null, "Ids#^cubital": null, "Absent": "home", "Twin": "home", "Nerves#Absent": "home", "Same#S": "home", "Nerves#^id": "home", "Ids#^twice": "home", "Ids#^nested": "Ids.md:10", "Long": "home", "absent.base": "home", "Loop": "Loop.md:7", "L1": `L${embedLimits.depth}.md:3` };
   for (const [place, shape] of Object.entries(places)) for (const [target, where] of Object.entries(targets)) {
     const content = `Top\n\n${shape.replace("@", `![[${target}]]`)}\n`, line = content.split("\n").findIndex(text => text.includes("![[")) + 1;
     const { markdown, unresolved } = await expanded(content), name = `${place}, ${target}`;
     if (where === null) {
       assert.deepEqual(unresolved, [], name); assert.ok(!markdown.includes("![["), name);
+      assert.doesNotMatch(markdown, /\^cubital|Skipped/, name);
       const shown = JSDOM.fragment(renderMarkdown(markdown, "home")); shown.querySelectorAll("pre, code").forEach(code => code.remove());
-      assert.ok(shown.textContent.includes(target === "Plain" ? "One plain line." : "Behind the elbow."), name);
+      assert.ok(shown.textContent.includes({ Plain: "One plain line.", "Ids#^cubital": "In the cubital tunnel." }[target] ?? "Behind the elbow."), name);
       for (const word of ["before", "after", "one", "more"]) if (new RegExp(`\\b${word}\\b`).test(shape)) assert.ok(shown.textContent.includes(word), `${name} keeps ${word}`);
     } else {
       assert.equal(unresolved.length, 1, name);
