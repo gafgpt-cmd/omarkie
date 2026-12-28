@@ -276,6 +276,8 @@ export const ESTUDIO_REPLY_EVIDENCE = record({
 export const ESTUDIO_REPLY_SCHEMA = estudioSchema(ESTUDIO_REPLY_EVIDENCE, { stored: false });
 
 const sentenceEnd = /[.!?…。！？](?=\s|$)/gu;
+// Not the end of an arrow or of a tag ("H<sub>2").
+const CUT_SIGN_RE = /(?:>=|<=|(?<![-=]|<\/?\p{L}[^<>]{0,40})>|[<≥≤])[^\S\n]?$/u;
 const sentenceIndex = (text, start) => (text.slice(0, start).match(sentenceEnd) ?? []).length;
 
 /**
@@ -284,15 +286,18 @@ const sentenceIndex = (text, start) => (text.slice(0, start).match(sentenceEnd) 
  */
 export function anchorQuote(entry, text) {
   if (typeof text !== "string" || !isObject(entry) || typeof entry.quote !== "string" || !entry.quote) return entry;
-  const end = entry.start + entry.quote.length;
-  if (Number.isSafeInteger(entry.start) && text.slice(entry.start, end) === entry.quote) {
-    return { elementId: entry.elementId, quote: entry.quote, sentence: sentenceIndex(text, entry.start), start: entry.start, end };
-  }
+  // A quote that starts at the number of "> 50,000" would hide the limit the note gives, so the sign joins it.
+  const placed = (source, quote, at) => {
+    const sign = /^\d/u.test(quote) ? source.slice(Math.max(0, at - 48), at).match(CUT_SIGN_RE)?.[0].length ?? 0 : 0;
+    const start = at - sign, end = at + quote.length;
+    return { elementId: entry.elementId, quote: source.slice(start, end), sentence: sentenceIndex(source, start), start, end };
+  };
+  if (Number.isSafeInteger(entry.start) && text.slice(entry.start, entry.start + entry.quote.length) === entry.quote) return placed(text, entry.quote, entry.start);
   // The checker accepts a quote at the same offsets in the exact, NFC or NFD text.
   for (const form of [null, "NFC", "NFD"]) {
     const source = form ? text.normalize(form) : text, quote = form ? entry.quote.normalize(form) : entry.quote;
     const start = source.indexOf(quote);
-    if (start >= 0) return { elementId: entry.elementId, quote, sentence: sentenceIndex(source, start), start, end: start + quote.length };
+    if (start >= 0) return placed(source, quote, start);
   }
   return entry;
 }

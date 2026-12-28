@@ -811,7 +811,7 @@ const SPELLED_UNIT_RE = new RegExp(
 const SPELLED_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|ciento|cientos|mil)(?:\s+(?:and|y))?|point|punto|coma)\s+$/iu;
 
 // "over" before a time span is a duration ("infuse over 30 min", "taper over 1 to 2 weeks"), not a comparator:
-// always for a range, for a single number only after a giving verb, a dose or a pace ("slowly"). Thresholds ("QRS over 120 ms",
+// always for a range, for a single number only after a giving verb, a dose, a route ("intravenously") or a pace ("slowly"). Thresholds ("QRS over 120 ms",
 // "fever over 5 days") and single ages ("over 65 years") keep it.
 const DURATION_UNITS = new Set(["min", "h", "d", "wk", "mo"]);
 const SPAN_LEAD_RE = /(?<![\p{L}\p{N}])(?:(?:infus|inject|administ|give|given|giv|taper|titrat|deliver|push|run|wean|reduc)\p{L}*(?:\s+(?!(?:if|when|unless|while)(?![\p{L}]))\S+){0,4}|\d+(?:[.,]\d+)*\s*\p{L}+(?:\s+(?:IV|IM|SC|IO))?|(?:IV|IM|SC|IO|bolus|infusion))\s+$/iu;

@@ -187,6 +187,21 @@ test("anchorQuote derives end from the quote: an end past the text is never kept
   }
 });
 
+test("anchorQuote: a quote that starts at the number takes the limit sign the note writes before it, and no arrow or tag", () => {
+  const anchored = (text, quote) => anchorQuote({ elementId: "u1", quote }, text);
+  for (const [text, quote, whole] of [
+    ["White cells \\> 50,000 with > 90% neutrophils", "50,000 with > 90% neutrophils", "> 50,000 with > 90% neutrophils"],
+    ["Potassium ≥5.5 mmol/L", "5.5 mmol/L", "≥5.5 mmol/L"], ["Lactate <= 2 mmol/L", "2 mmol/L", "<= 2 mmol/L"],
+    ["Dose -> 5 mg daily", "5 mg daily", "5 mg daily"], ["H<sub>2</sub>O", "2</sub>O", "2</sub>O"], ["Give 5 mg daily", "5 mg daily", "5 mg daily"],
+    ["Potassium > normal", "normal", "normal"],
+  ]) {
+    const entry = anchored(text, quote);
+    assert.equal(entry.quote, whole, text);
+    assert.equal(text.slice(entry.start, entry.end), whole);
+    assert.deepEqual(anchorQuote(entry, text), entry, "anchoring again changes nothing");
+  }
+});
+
 test("the schema guard rejects prototype-named keys as unknown fields", async () => {
   const reply = parseFoldReply(JSON.stringify({ nunca: [{ text: "No administrar potasio IV en bolo.", why: "", stars: 2,
     evidence: [{ elementId: "paragraph-ab12cd34", quote: "No administrar potasio IV en bolo." }],
