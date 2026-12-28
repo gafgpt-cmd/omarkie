@@ -1,6 +1,6 @@
-// Pandoc has no `![[Note#Heading]]`: an export copy carries the section's own Markdown in its place. Pure apart from
+// Pandoc has no `![[Note#Heading]]`: an export copy carries the section's own Markdown in its place, or a file's name. Pure apart from
 // the embed source it is given, so the unit tests run it as the app does.
-import { baseEmbed, noteEmbed } from "./embeds.mjs";
+import { baseEmbed, fileEmbed, noteEmbed } from "./embeds.mjs";
 import { createMarkdown } from "./markdown.mjs";
 import { parserContext } from "./parser-context.mjs";
 import { references } from "./references.mjs";
@@ -61,6 +61,10 @@ function inlineText(text, separator, table) {
   return table ? parts.replace(/(?<!\\)\|/g, "\\|") : parts;
 }
 
+// A name and no link: the exported file is often saved away from the vault, where a relative link leads nowhere and a full
+// path would show the reader private folders. Every mark is escaped, since a file name is not Markdown.
+const fileName = ref => ((!ref.dimensionAlias && ref.alias) || ref.target.replace(/^[^#]*[/\\]/, "")).replace(/[!-/:-@[-`{-~]/g, "\\$&");
+
 // A fence its note leaves open ends with that note, not with the next fence of the exporting one.
 function closed(text) {
   const last = md.parse(text, {}).at(-1);
@@ -98,7 +102,8 @@ function places(text) {
   return found;
 }
 
-// Returns `note.content` with every note and base embed replaced by its text, and every embed that has none in `problems`
+// Returns `note.content` with every note and base embed replaced by its text, every audio, video,
+// PDF and canvas embed by its name, and every embed that has none in `problems`
 // as `{ relative, line, target, result }`. `base(note, target)` answers `{ markdown }` or a result of its own.
 // `note.line` is the line of the note its content starts on.
 export async function expandEmbeds(note, { section, base }) {
@@ -106,11 +111,12 @@ export async function expandEmbeds(note, { section, base }) {
   let count = 0;
   async function expand(text, from, chain, budget, firstLine) {
     text = plainLines(text);
-    const all = references(text).references.filter(ref => ref.wiki && ref.image), wanted = all.filter(ref => noteEmbed(ref.target) || baseEmbed(ref.target));
+    const all = references(text).references.filter(ref => ref.wiki && ref.image), wanted = all.filter(ref => noteEmbed(ref.target) || baseEmbed(ref.target) || fileEmbed(ref.target));
     const edits = [];
     if (wanted.length) {
       const lines = text.split("\n"), { offsets } = sourceLines(text), found = places(text);
       for (const ref of wanted) {
+        if (fileEmbed(ref.target)) { edits.push({ from: ref.from, to: ref.to, text: fileName(ref) }); continue; }
         const spent = budget ?? { bytes: 0 };
         let result, markdown;
         if (baseEmbed(ref.target)) { result = await base(from, ref.target); markdown = result.markdown; }
