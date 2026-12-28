@@ -11,12 +11,13 @@ import { boardChangedEvent, cardWords } from "../board/note-board";
 import { pinInNote, playInNote } from "../board/note-requests";
 import { answered, boardsChanged, guardBoard } from "../board/leave";
 import { BoardModes } from "../board/BoardModes";
+import { linkParts, nearestSides, settleBoard } from "../../shared/board-notes.mjs";
 import { bringBack, partKeys, takenOff, takeOff } from "../../shared/board-off.mjs";
 import { boardFileForNote } from "./explode/explode-canvas";
 import type { SketchHandle } from "./SketchCard";
 import { formatTime } from "../glass/timeline-model";
 import {
-  addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
+  addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
   locateSubpath, moveNodes, newCanvasId, parseCanvas, redoCanvas, serializeCanvas, setGeometry, snapToGrid, undoCanvas, updateEdge, updateNode,
   type CanvasInspection, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
 } from "../../shared/json-canvas.mjs";
@@ -106,12 +107,6 @@ function cardHtml(markdown: string, pictures = noPictures, wanted?: Set<string>)
   }
   for (const element of body.querySelectorAll("iframe,video,audio,source,object,embed,link,style,script")) element.remove();
   return body.innerHTML;
-}
-
-function nearestSides(from: CanvasNode, to: CanvasNode): [CanvasSide, CanvasSide] {
-  const dx = to.x + to.width / 2 - (from.x + from.width / 2), dy = to.y + to.height / 2 - (from.y + from.height / 2);
-  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? ["right", "left"] : ["left", "right"];
-  return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
 }
 
 // hidden: the layers filtered off the board; their cards and connections stay in the file.
@@ -665,7 +660,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, problem = 
     if (readOnly) return;
     const current = historyRef.current.canvas;
     let value: JsonCanvas;
-    try { value = typeof next === "function" ? next(current) : next; }
+    try { value = settleBoard(typeof next === "function" ? next(current) : next); }
     catch (failure) { setNotice(t((failure as Error).message)); return; }
     if (value === current) { setNodes(flowNodes(current, new Set(selection.current), readOnly, hiddenRef.current, lookRef.current)); return; }
     const updated = commitCanvas(historyRef.current, value);
@@ -909,9 +904,8 @@ function Board({board: initial, parsed, vault, clips, study, focusId, problem = 
   }, []);
 
   const onConnect = useCallback((connection: Connection) => {
-    if (connection.source === connection.target) return;
-    commit(current => addEdge(current, {
-      id: newCanvasId(canvasIds(current)), fromNode: connection.source, toNode: connection.target,
+    commit(current => linkParts(current, {
+      from: connection.source, to: connection.target,
       ...(connection.sourceHandle ? { fromSide: connection.sourceHandle as CanvasSide } : {}), ...(connection.targetHandle ? { toSide: connection.targetHandle as CanvasSide } : {}),
     }));
   }, [commit]);
@@ -954,15 +948,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, problem = 
     setEditing(id);
   }, [commit, inView, reveal]);
 
-  const linkCards = useCallback((from: string, to: string) => {
-    commit(current => {
-      const byId = new Map(canvasNodes(current).map(node => [node.id, node]));
-      const a = byId.get(from), b = byId.get(to);
-      if (!a || !b) return current;
-      const [fromSide, toSide] = nearestSides(a, b);
-      return addEdge(current, { id: newCanvasId(canvasIds(current)), fromNode: from, fromSide, toNode: to, toSide });
-    });
-  }, [commit]);
+  const linkCards = useCallback((from: string, to: string) => commit(current => linkParts(current, { from, to })), [commit]);
 
   // A link dropped anywhere on a card connects to it, not only on its small connection points.
   const onConnectEnd = useCallback((event: MouseEvent | TouchEvent, state: FinalConnectionState) => {

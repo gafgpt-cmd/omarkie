@@ -4,15 +4,16 @@ import {
   addEdge, addNode, updateNode, canvasIds, canvasLimits, canvasNodes, emptyCanvas, newCanvasId, nodeBounds, snapToGrid,
   type CanvasNode, type CanvasRect, type JsonCanvas,
 } from "../../../shared/json-canvas.mjs";
+import { closedNote, isOpenNote, isScrap, noteBox, noteOf, noteOwners, overlaps, settleBoard, tuckIn, withNotesOpen, wrapNote } from "../../../shared/board-notes.mjs";
 import { goneKey, partIdKey, partKeys, partStrokesKey, takenOff, takenOffKey, type TakenOff } from "../../../shared/board-off.mjs";
 import { cardLink, linkKey, sentWords } from "../../../shared/board-links.mjs";
 import { kindKey } from "../../../shared/board-powers.mjs";
 import { clipKey } from "../../../shared/papercut.mjs";
 import type { ExplodeLayout } from "./explode-model";
 
-/** Every part and mark a board holds a card for or had taken off it, each stroke of a drawing included. */
+/** Every part and mark a board holds a card for, in a closed note too, or had taken off it, each stroke of a drawing included. */
 export const boardMarks = (canvas: JsonCanvas): ReadonlySet<unknown> =>
-  new Set([...canvasNodes(canvas), ...takenOff(canvas).map(entry => entry.node)].flatMap(partKeys));
+  new Set([...canvasNodes(canvas), ...takenOff(canvas).map(entry => entry.node)].flatMap(node => [node, ...closedNote(node)?.nodes ?? []]).flatMap(partKeys));
 /** A mark whose strokes are partly on the board brings only the ones that are not. */
 export function withNewInk(layout: ExplodeLayout, held: ReadonlySet<unknown>): ExplodeLayout {
   return { ...layout, artefacts: layout.artefacts.flatMap(item => {
@@ -77,7 +78,6 @@ function editedParts<T extends { line: number; text: string }>(cards: T[], ancho
   return pairs;
 }
 
-const overlaps = (a: CanvasRect, b: CanvasRect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const aside = 80, between = 40;
 /** Where new cards go: where the layout puts them beside their neighbour's card, else in a free column right of the board. */
 function placer(held: CanvasRect[]) {
@@ -105,10 +105,14 @@ export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: 
   const taken = canvasIds(canvas), off = takenOff(canvas).map(entry => ({ ...entry }));
   const byKey = new Map<string, string>(), offByKey = new Map<string, TakenOff>();
   const cards = new Map(canvasNodes(canvas).map(node => [node.id, node]));
+  // A part is named by its words, and two notes on the board can hold the same ones: another note's parts are its own.
+  const notes = new Set([...cards.values(), ...off.map(entry => entry.node)].map(noteOf));
+  const foreign = (node: CanvasNode) => { const file = (node[clipKey] as { file?: string } | undefined)?.file; return file !== undefined && file !== note && notes.has(file); };
+  const near = [...cards.values()].filter(node => !foreign(node));
   // A card's own mark counts before a stroke inside another drawing.
-  for (const node of cards.values()) { const own = node[partIdKey]; if (typeof own === "string" && own) byKey.set(own, node.id); }
-  for (const node of cards.values()) for (const key of partKeys(node)) if (!byKey.has(key)) byKey.set(key, node.id);
-  for (const entry of off) for (const key of partKeys(entry.node)) if (!byKey.has(key)) offByKey.set(key, entry);
+  for (const node of near) { const own = node[partIdKey]; if (typeof own === "string" && own) byKey.set(own, node.id); }
+  for (const node of near) for (const key of partKeys(node)) if (!byKey.has(key)) byKey.set(key, node.id);
+  for (const entry of off) if (!foreign(entry.node)) for (const key of partKeys(entry.node)) if (!byKey.has(key)) offByKey.set(key, entry);
   const focusMap: Record<string, string> = {};
   // A taken-off card keeps its place free, for Bring back.
   const place = placer([...cards.values(), ...off.map(entry => entry.node)]);
@@ -246,4 +250,44 @@ export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: 
   for (const entry of off) if (left(entry.node, entry)) entry.node = { ...entry.node, [goneKey]: true };
   if (off.length && JSON.stringify(off) !== JSON.stringify(takenOff(canvas))) canvas = { ...canvas, [takenOffKey]: off };
   return { canvas, focusMap };
+}
+
+const isNote = (note: string) => (node: CanvasNode) => noteOf(node) === note;
+export const noteTitle = (note: string) => note.split("/").pop()!.replace(noteExtension, "");
+
+/** Fills a note where it stands among the others on a board: its new parts go inside it, open or closed, and a note
+    whose parts all lie loose is put together when nothing else is in the way. */
+export function fillBoard(layout: ExplodeLayout, note: string, existing: JsonCanvas, drawings?: ReadonlyMap<string, { file: string; width: number; height: number }>): {
+  canvas: JsonCanvas;
+  focusMap: Record<string, string>;
+} {
+  const entries = takenOff(existing), gone = entries.find(entry => isNote(note)(entry.node));
+  if (gone && !canvasNodes(existing).some(isNote(note))) {
+    // The whole note was taken off. It still follows its text, so Bring back returns today's words: it is filled far from
+    // every card and put back in the list.
+    const bounds = nodeBounds(canvasNodes(existing)), { x, y } = gone.node;
+    const away = { ...gone.node, x: snapToGrid(bounds ? bounds.x + bounds.width + 4000 : 0) } as CanvasNode;
+    const { canvas, focusMap } = fillBoard(layout, note, { ...addNode(existing, away), [takenOffKey]: entries.filter(entry => entry !== gone) }, drawings);
+    const card = canvasNodes(canvas).find(node => node.id === gone.node.id)!, shown = new Set(canvasNodes(canvas).map(node => node.id));
+    shown.delete(card.id);
+    const next = { ...canvas, nodes: canvasNodes(canvas).filter(node => node !== card), [takenOffKey]: entries.map(entry => entry === gone ? { ...gone, node: { ...card, x, y } } : takenOff(canvas).find(other => other.node.id === entry.node.id) ?? entry) };
+    return { canvas: JSON.stringify(next) === JSON.stringify(existing) ? existing : next, focusMap: Object.fromEntries(Object.entries(focusMap).filter(([, id]) => shown.has(id))) };
+  }
+  let focusMap: Record<string, string> = {};
+  const shut = canvasNodes(existing).some(node => closedNote(node) && node.file === note);
+  const filled = withNotesOpen(existing, canvas => {
+    const was = canvasIds(canvas), result = explodeToCanvas(layout, note, canvas, drawings), nodes = canvasNodes(result.canvas);
+    focusMap = result.focusMap;
+    const holder = nodes.find(node => isOpenNote(node) && noteOf(node) === note);
+    if (holder) {
+      // A mark whose part was moved out of the note stays beside that part.
+      const owners = noteOwners(result.canvas), outside = new Set((result.canvas.edges ?? []).flatMap(edge => was.has(edge.fromNode) && owners.get(edge.fromNode) !== holder.id ? [edge.toNode] : []));
+      return tuckIn(result.canvas, holder.id, nodes.filter(node => !was.has(node.id) && !outside.has(node.id)).map(node => node.id), !shut);
+    }
+    const mine = new Set(Object.values(focusMap)), parts = nodes.filter(node => !isScrap(node) && (mine.has(node.id) || typeof node[partIdKey] === "string" && (node[clipKey] as { file?: unknown } | undefined)?.file === note));
+    const ids = new Set(parts.map(node => node.id));
+    if (!parts.length || nodes.some(node => !ids.has(node.id) && overlaps(node, noteBox(parts)))) return result.canvas;
+    return wrapNote(result.canvas, ids, { file: note, label: noteTitle(note) });
+  }, isNote(note));
+  return { canvas: filled === existing ? existing : settleBoard(filled), focusMap };
 }

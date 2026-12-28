@@ -7,6 +7,7 @@ import { atomicWrite, digest } from "./store.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
 import { findInVault, vaultRoot } from "./vault.mjs";
 import { linkKey } from "../shared/board-links.mjs";
+import { closedKey, noteKey } from "../shared/board-notes.mjs";
 import { takenOffKey } from "../shared/board-off.mjs";
 import { clipKey } from "../shared/papercut.mjs";
 import { canvasLimits, emptyCanvas, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
@@ -327,8 +328,15 @@ async function repoint(file, target) {
   };
   // A card taken off the board follows too, so Bring back returns it pointing at the note as it is named now.
   const off = Array.isArray(board?.[takenOffKey]) ? board[takenOffKey].map(entry => entry?.node) : [];
-  for (const node of [...(Array.isArray(board?.nodes) ? board.nodes : []), ...off]) {
-    if (node?.type === "file") follow(node, "file");
+  const cards = [...(Array.isArray(board?.nodes) ? board.nodes : []), ...off];
+  // The parts a closed note keeps follow as well, and so does the name the note shows when it opens.
+  const title = file => file.split("/").pop().replace(noteFile, "");
+  for (const node of cards) {
+    const kept = node?.[closedKey], key = node?.type === "group" ? noteKey : "file", was = node?.[key];
+    if (Array.isArray(kept?.nodes)) cards.push(...kept.nodes);
+    if (node?.type === "file" || node?.type === "group") follow(node, key);
+    const named = node?.type === "group" ? node : kept;
+    if (named && typeof was === "string" && was !== node[key] && named.label === title(was)) named.label = title(node[key]);
     follow(node?.[linkKey], "file");
     follow(node?.[clipKey], "file");
   }

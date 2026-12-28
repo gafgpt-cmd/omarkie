@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { canvasRequest, dropFiles, followRename } from "../electron/canvas-store.mjs";
+import { closeNote, noteOf, openNote, wrapNote } from "../shared/board-notes.mjs";
 
 const hash = text => createHash("sha256").update(text).digest("hex");
 async function vault() {
-  const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-canvas-"));
+  // The app resolves the notes folder before a board sees it, and the temp folder itself may be a link.
+  const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-canvas-")));
   const root = path.join(home, "vault");
   await mkdir(path.join(root, "Boards"), { recursive: true });
   await mkdir(path.join(root, ".obsidian"));
@@ -157,6 +159,21 @@ test("a part taken off a board follows its note's new name, so Bring back return
   await followRename(root, path.join(root, "Plexus.md"), path.join(root, "Boards", "Nerves.md"));
   const [entry] = JSON.parse(await readFile(path.join(root, "Boards", "Nerves.canvas"), "utf8"))[key];
   assert.equal(entry.node["x-omarkie-clip"].file, "Boards/Nerves.md");
+});
+
+test("a note open or closed on a board follows its new name, with the parts it keeps", async () => {
+  // Bug: the parts inside a closed note kept the old name, so opening it after a rename lost the way back to the note.
+  const { root } = await vault(), clip = { file: "Plexus.md", quote: "Synthetic.", line: 3 };
+  const part = { id: "part", type: "text", text: "Synthetic.", x: 40, y: 60, width: 240, height: 100, "x-omarkie-clip": clip };
+  const open = wrapNote({ nodes: [part], edges: [] }, ["part"], { file: "Plexus.md", label: "Plexus", id: "note" });
+  for (const [name, board] of [["Open", open], ["Closed", closeNote(open, "note")]]) await writeFile(path.join(root, `${name}.canvas`), JSON.stringify(board));
+  await rename(path.join(root, "Plexus.md"), path.join(root, "Boards", "Nerves.md"));
+  await followRename(root, path.join(root, "Plexus.md"), path.join(root, "Boards", "Nerves.md"));
+  for (const name of ["Open", "Closed"]) {
+    const { nodes } = openNote(JSON.parse(await readFile(path.join(root, `${name}.canvas`), "utf8")), "note");
+    assert.deepEqual(nodes.map(node => [node.id, node.label, noteOf(node), node["x-omarkie-clip"]?.file]).sort(),
+      [["note", "Nerves", "Boards/Nerves.md", undefined], ["part", undefined, undefined, "Boards/Nerves.md"]], name);
+  }
 });
 
 test("renaming a note without a board leaves a folder of the same name alone", async () => {
