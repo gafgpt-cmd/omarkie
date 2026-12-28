@@ -143,7 +143,7 @@
 - Required PR jobs (`checks`): existing battery shards and strict static checks + mutation harness self-test (`bench-static`).
 - `mutation-core.yml` (its own workflow, job `bench-core`: sharded Stryker mutation, `OM_MUTATION_SHARD=N/total`, outside `checks`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels), so a dispatch cannot hold `ci.yml` runs in its concurrency group, with each module's unexempted survivors capped by `docs/mutation-baseline.json`.
   - Dispatch inputs: `total` (shard count, default 8) and `parts` (shards to run, comma-separated, such as `1,2,5`; empty runs all). A module's shard is a stable hash of its path, so shard k of 8 splits into k and k+8 of 16: rerun one slow shard in halves with `total` 16 and `parts` `k,k+8`.
-  - A split never divides one module: the shard with `shared/fold-check.mjs` (about 5,000 mutants) takes about 11 h at any `total`. `bench-core` allows 48 h, so shard 7 of 8, which holds it, also finishes whole.
+  - A split never divides one module: the shard with `shared/fold-check.mjs` (about 5,000 mutants) takes about 7 h at any `total` with the machine to itself, and over 8 h beside a second shard. `bench-core` allows 48 h, so shard 7 of 8, which holds it (about 17 h), also finishes whole.
   - Each shard uploads `bench-mutation-<part>-of-<total>`; dispatches of different selections on one branch run side by side.
 - Mutation runner: `mutation-core.yml` and `mutation-weekly.yml` run only on `runs-on: [self-hosted, mutation]`, the project's dedicated self-hosted CI machine.
   - No GitHub-hosted or paid fallback: while that runner is offline, a dispatched mutation job waits in the queue, and GitHub fails it after 24 h.

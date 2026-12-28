@@ -66,8 +66,8 @@ jobs:
     # them as a non-root user, so the read-only-file tests (skipped as root) still run.
     runs-on: [self-hosted, mutation]
     # A finer split cannot shorten the slowest shard: a module is never divided, and shared/fold-check.mjs alone holds about 5,000
-    # mutants, about 11 h with a second shard on the same machine (480 min cut it off). Shard 7 of 8, which holds it, needs about
-    # 1,300 min. 2880 min, as in mutation-weekly.yml, leaves that shard about twice its time.
+    # mutants, 420 min with the machine to itself; beside a second shard 480 min cut it off. Shard 7 of 8, which holds it, needs
+    # about 1,030 min. 2880 min, as in mutation-weekly.yml, leaves that shard more than twice its time.
     timeout-minutes: 2880
     strategy:
       fail-fast: false
