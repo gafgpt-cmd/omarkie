@@ -2,9 +2,11 @@ import { expect } from "playwright/test";
 import { desktopElectron as electron } from "./desktop-launch.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile, realpath } from "node:fs/promises";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "embeds-desktop-"))), vault = path.join(root, "vault"), profile = path.join(root, "profile");
@@ -12,6 +14,9 @@ for (const folder of [vault, path.join(vault, "b"), profile]) await mkdir(folder
 const record = (relative, content) => ({ id: relative, path: path.join(vault, relative), name: path.basename(relative), content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), bom: false, encoding: "utf-8", lineEnding: "\n" });
 const topic = "# Señales\n\nVisible text\n\n# Other\n\nhidden\n";
 const notes = { "home.md": "# Home\n\n![[Topic#Señales]]\n\nAfter\n", "other.md": "# Second consumer\n\n![[b/Topic#Señales]]\n", "b/Topic.md": topic };
+const pages = Array.from({ length: 30 }, (_, index) => `Sleep diary, night ${index + 1}.`).join("\n\n");
+notes["Plan.md"] = `# Study plan\n\n![[Sleep#^cycles]]\n\n![[Sleep#^naps]]\n\n![[Sleep#^stages]]\n\n[[Sleep#^cycles|cycle length]] and [[Sleep#^naps|naps]] and [[Sleep#^stages|stages]]\n\n[last step](#%5Elast) and [lost step](#%5Elost)\n\n${pages}\n\nThe last step. ^last\n`;
+notes["Sleep.md"] = `# Sleep\n\nLight sleep. ^stages\n\nDeep sleep. ^stages\n\n${pages}\n\nOne cycle lasts **ninety minutes**. ^cycles\n\n${pages}\n`;
 for (const [relative, content] of Object.entries(notes)) await writeFile(path.join(vault, relative), content);
 const documents = Object.entries(notes).map(([relative, content]) => record(relative, content));
 await writeFile(path.join(profile, "session.json"), JSON.stringify({ version: 1, folder: vault, activeId: "home.md", documents }));
@@ -25,7 +30,7 @@ try {
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const open = async relative => {
     await application.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "opened", document: id }), documents.find(item => item.id === relative));
-    await expect(rich.getByRole("heading", { level: 1 }).first()).toHaveText(relative === "b/Topic.md" ? "Señales" : relative === "home.md" ? "Home" : "Second consumer");
+    await expect(rich.getByRole("heading", { level: 1 }).first()).toHaveText(relative === "b/Topic.md" ? "Señales" : { "home.md": "Home", "Plan.md": "Study plan" }[relative] ?? "Second consumer");
   };
   const embed = rich.locator(".note-embed");
   await expect(embed.locator(".note-embed-body")).toContainText("Visible text");
@@ -70,6 +75,48 @@ try {
   assert.match(html, /<div class="note-embed"[^>]*><span class="note-embed-head"><a [^>]*href="b\/Topic\.md"[^>]*>Señales<\/a>/);
   assert.match(html, /<div class="note-embed-body"><h1[^>]*>Señales<\/h1>\s*<p>Visible text plus draft<\/p>/);
   assert.ok(!html.includes(">hidden<")); assert.ok(!html.includes("data-embed-stamp"));
+
+  // Asked for: `![[Note#^id]]` shows that one paragraph live, in HTML and in PDF; `[[Note#^id]]` opens the note at it; a
+  // missing or repeated id shows a notice, never a guess.
+  await open("Plan.md");
+  // The caret lands in the paragraph and shows its `**`, so only the words before them stay as read.
+  const bodies = rich.locator(".note-embed-body"), cycle = rich.locator("p", { hasText: "One cycle lasts" });
+  await expect(bodies).toHaveText(["One cycle lasts ninety minutes.", "Paragraph ^naps not found in Sleep.md.", "2 paragraphs in Sleep.md share ^stages. Give each its own id."]);
+  const atCycle = async () => {
+    await expect(rich.getByRole("heading", { level: 1 }).first()).toHaveText("Sleep");
+    await expect(cycle).toBeInViewport();
+  };
+  await rich.locator("a.note-embed-open").first().click();
+  await atCycle();
+  await open("Plan.md");
+  await rich.locator("a.vault-link", { hasText: "cycle length" }).click({ modifiers: ["ControlOrMeta"] });
+  await atCycle();
+  for (const [link, state] of [["naps", "Paragraph not found"], ["stages", "Several paragraphs share this id"]]) {
+    await open("Plan.md");
+    await rich.locator("a.vault-link", { hasText: link }).last().click({ modifiers: ["ControlOrMeta"] });
+    await expect(page.getByRole("dialog")).toContainText(`Link status: ${state}`);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(rich.getByRole("heading", { level: 1 }).first()).toHaveText("Study plan");
+  }
+  await rich.locator("a", { hasText: "lost step" }).click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.getByText("Paragraph ^lost not found in Plan.md.")).toBeVisible();
+  await rich.locator("a", { hasText: "last step" }).click({ modifiers: ["ControlOrMeta"] });
+  await expect(rich.getByText("The last step.")).toBeInViewport();
+  for (const format of ["html", "pdf"]) {
+    const file = path.join(root, `plan.${format}`);
+    await application.evaluate(({ dialog, BrowserWindow }, { file, format }) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
+      BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: format });
+    }, { file, format });
+    await expect.poll(async () => {
+      try { return (format === "pdf" ? (await promisify(execFile)("pdftotext", ["-layout", file, "-"])).stdout : (await readFile(file, "utf8")).replace(/<[^>]+>/g, "")).includes("One cycle lasts ninety minutes."); } catch { return false; }
+    }, { timeout: 30000 }).toBe(true);
+    const text = format === "pdf" ? (await promisify(execFile)("pdftotext", ["-layout", file, "-"])).stdout : await readFile(file, "utf8");
+    assert.match(text, /Paragraph \^naps not found in Sleep\.md\./, format);
+    assert.match(text, /2 paragraphs in Sleep\.md share \^stages\./, format);
+    assert.doesNotMatch(text, /Light sleep|Deep sleep|\^cycles\s*</, format);
+  }
   assert.deepEqual(errors, []);
-  console.log("PASS: section embeds update from drafts in two notes, open their source by click and Ctrl/Cmd+Enter, and freeze into HTML export");
+  console.log("PASS: section embeds update from drafts in two notes, open their source by click and Ctrl/Cmd+Enter, and freeze into HTML export; paragraph ids embed, open and export one paragraph, or say why not");
 } finally { await closeElectron(application); }

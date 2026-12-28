@@ -3,6 +3,7 @@ import { imageAttributes } from "./document-syntax.mjs";
 import { parserContext, rangeCursor } from "./parser-context.mjs";
 import { frontmatter, properties, makeReady } from "./frontmatter.mjs";
 import { headingSlug as slug } from "./wiki-syntax.mjs";
+import { blockFragment, blockIds, pickBlock } from "./block-ids.mjs";
 export { headingSlug as slug } from "./wiki-syntax.mjs";
 const md = createMarkdown();
 const key = value => value.normalize("NFC").toLowerCase();
@@ -86,11 +87,18 @@ export function referenceIndex(snapshot, options = {}) {
       byName.get(nameKey).push(file);
     }
   }
+  const blocks = new Map();
+  function resolveBlock(file, fragment) {
+    if (!blocks.has(file)) blocks.set(file, blockIds(file.content ?? ""));
+    const block = pickBlock(blocks.get(file), fragment);
+    return { state: block.matches === 1 ? "resolved" : block.matches ? "ambiguous-block" : "missing-block", candidates: [file], fragment: fragment.trim(), line: block.line };
+  }
   function resolve(from, raw, wiki = true) {
     if (/^(?:https?:|mailto:|data:)/i.test(raw)) return { state: "external", candidates: [] };
     const parts = referenceParts(raw, wiki);
     if (!parts) return { state: "invalid", candidates: [] };
     if (!parts.target) {
+      if (blockFragment(parts.fragment)) return resolveBlock(from, parts.fragment);
       const heading = parts.fragment ? from.headings?.find(heading => heading.id === parts.fragment || key(heading.title) === key(parts.fragment) || heading.id === slug(parts.fragment)) : undefined;
       return { state: parts.fragment && !heading ? "missing-heading" : "resolved", candidates: [from], fragment: heading?.id || parts.fragment, line: heading?.line };
     }
@@ -104,6 +112,7 @@ export function referenceIndex(snapshot, options = {}) {
     if (!candidates.length && wiki && !parts.target.includes("/") && !parts.target.includes("\\")) candidates = byName.get(key(parts.target)) || [];
     candidates = [...new Set(candidates)];
     const state = candidates.length > 1 ? "ambiguous" : candidates.length ? "resolved" : "missing";
+    if (candidates.length === 1 && blockFragment(parts.fragment)) return resolveBlock(candidates[0], parts.fragment);
     const heading = candidates.length === 1 && parts.fragment ? candidates[0].headings?.find(heading => heading.id === parts.fragment || key(heading.title) === key(parts.fragment) || heading.id === slug(parts.fragment)) : undefined;
     return { state: state === "resolved" && parts.fragment && !heading ? "missing-heading" : state, candidates, fragment: heading?.id || parts.fragment, line: heading?.line };
   }

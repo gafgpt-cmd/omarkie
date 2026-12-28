@@ -30,6 +30,7 @@ import type { BlockArguments } from "./blockCommands.ts";
 import { highlightCode, loadHighlighting, markdownOptionsVersion, renderMarkdown } from "./markdown.ts";
 import { imeKey } from "./composition.ts";
 import { smartPunctuateElement, type SmartStyle } from "./smartPunctuation.ts";
+import { blockFragment } from "../../shared/block-ids.mjs";
 import { t } from "../i18n.ts";
 import { foldBlock, readFoldTransfer } from "../components/fold/drag.ts";
 export interface RichCallbacks {
@@ -1295,6 +1296,7 @@ export class RichEditor {
           try { id = decodeURIComponent(id); } catch { /* keep raw fragment */ }
           const heading = (this.model.environment.headings as { id: string; line: number }[])?.find(item => item.id === id);
           if (heading) this.jump(heading.line);
+          else if (blockFragment(id)) this.callbacks.link(address);
         } else this.callbacks.link(address);
       }
     }

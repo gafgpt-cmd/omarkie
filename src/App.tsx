@@ -22,6 +22,8 @@ import { host } from "./host";
 import { refreshDiagrams, renderDiagrams } from "./editor/diagrams";
 import { speech } from "./speech";
 import { renderMath } from "./editor/math";
+import { blockFragment, findBlock } from "../shared/block-ids.mjs";
+import { blockNotice } from "./editor/blockNotice";
 import { configureEmbeds, freezeEmbeds, openVaultNote, renderEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines, settleImages } from "./editor/print";
 import { commandForKey, commandKey, commandsByAction } from "./commands";
@@ -220,11 +222,22 @@ export default function App() {
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
+  // The line `^id` names in this text; with none or several, says so and gives 0.
+  function blockLine(content: string, fragment: string, note: string) {
+    const block = findBlock(content, fragment);
+    if (block.matches !== 1) notify(blockNotice(fragment.trim().slice(1), note, block.matches));
+    return block.line ?? 0;
+  }
   // Where a link written in a note leads, from the page or from Explode.
   async function followReference(record: { id: string; content: string }, url: string) {
     if (url.startsWith("#")) {
       let id = url.slice(1);
       try { id = decodeURIComponent(id); } catch { /* keep raw fragment */ }
+      if (blockFragment(id)) {
+        const line = blockLine(record.content, id, session.documents.find(item => item.id === record.id)?.name ?? "");
+        if (line) editors.current.get(record.id)?.jump(line);
+        return;
+      }
       const heading = extractHeadings(record.content).find(heading => heading.id === id);
       if (heading) editors.current.get(record.id)?.jump(heading.line);
       return;
@@ -1482,7 +1495,7 @@ export default function App() {
     else if (action === "omarchy-theme") void refreshOmarchy();
     else if (action === "open-note") { if (boardNote) setNoteLink({ note: boardNote, line: line || 1, stop: stop === "estudio" ? stop : STOPS.find(item => item === stop) }); }
     else if (action === "opened") {
-      if (opened) void session.add(opened).then(record => { if (record && (anchor || line)) { const heading = anchor ? extractHeadings(record.content).find(heading => heading.id === anchor || heading.text === anchor) : undefined; jumpTo(record.id, line || heading?.line || 1); } });
+      if (opened) void session.add(opened).then(record => { if (record && (anchor || line)) { const block = anchor && blockFragment(anchor) ? blockLine(record.content, anchor, record.name) : 0; const heading = anchor ? extractHeadings(record.content).find(heading => heading.id === anchor || heading.text === anchor) : undefined; jumpTo(record.id, line || block || heading?.line || 1); } });
     } else if (["new", "newWindow", "newTab"].includes(action)) createNote();
     else if (action === "open") void session.open();
     else if (action === "folder") void openFolder();
