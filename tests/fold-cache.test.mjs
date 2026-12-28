@@ -54,13 +54,16 @@ test("a section over the limit becomes full slices that share no chunk with its 
 });
 
 // "Each fact has one home, look-alikes share one table" (the study-sheet bar in docs/fold-eval.md): one call must see both.
-test("Estudio takes a note of up to 24 units in one chunk and splits a longer one as the ladder does", () => {
-  const note = count => extractUnits(["# Doses", ...Array.from({ length: count - 1 }, (_, index) => (index % 4 ? `Line ${index} of the note.` : `## Section ${index}`))].join("\n\n"));
+test("Estudio takes a note of up to 24 units or 1,000 words in one chunk and splits a longer one as the ladder does", () => {
+  const note = (count, line) => extractUnits(["# Doses", ...Array.from({ length: count - 1 }, (_, index) => (index % 4 ? `Line ${index} ${line}.` : `## Section ${index}`))].join("\n\n"));
   const sizes = (units, slot) => planChunks(units, { ...SETTINGS, slot }).map(chunk => chunk.unitIds);
-  const whole = note(24), longer = note(25);
-  assert.equal(whole.length, 24);
-  assert.deepEqual(sizes(whole, "estudio"), [whole.map(unit => unit.elementId)]);
-  assert.ok(sizes(whole, "ladder").length > 1);
+  const long = "of the note".concat(" and more".repeat(50));
+  // Few units of any length, or many one-line units: a two-page note of short paragraphs is still a short note.
+  for (const whole of [note(24, long), note(60, "of the note")]) {
+    assert.deepEqual(sizes(whole, "estudio"), [whole.map(unit => unit.elementId)]);
+    assert.ok(sizes(whole, "ladder").length > 1);
+  }
+  const longer = note(25, long);
   assert.deepEqual(sizes(longer, "estudio"), sizes(longer, "ladder"));
   assert.deepEqual(planChunks([], { ...SETTINGS, slot: "estudio" }), []);
 });
@@ -147,7 +150,8 @@ test("assembly maps cached lines onto shifted duplicate ids and carries only lin
 });
 
 test("an earlier table that shifts a repeated cell's ordinal re-keys the chunk quoting that cell", () => {
-  const paras = Array.from({ length: 23 }, (_, i) => `Párrafo número ${i + 1} sin datos.`).join("\n\n");
+  // Over the units and the words Estudio takes whole, so the table has a chunk of its own.
+  const paras = Array.from({ length: 23 }, (_, i) => `Párrafo número ${i + 1} sin datos${", ni otros".repeat(25)}.`).join("\n\n");
   const later = "## Betabloqueantes\n\n| Fármaco | Dosis |\n|---|---|\n| Propranolol | 40 mg |\n| Bisoprolol | 5 mg |\n";
   const earlier = "| Fármaco | Dosis inicial |\n|---|---|\n| Enalapril | 5 mg |\n| Ramipril | 2,5 mg |\n\n";
   const before = extractUnits(`# A\n\n${paras}\n\n${later}`), after = extractUnits(`# A\n\n${earlier}${paras}\n\n${later}`);

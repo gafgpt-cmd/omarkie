@@ -1,7 +1,8 @@
 // Fold chunking and content-hash cache keys (design §4.3). Pure ESM (Node + browser): no disk, network, or clock.
 // A chunk is the unit of one model call and one cache file: ≤ CHUNK_LIMIT units, a section below the limit is never split;
-// Estudio takes a note of up to ESTUDIO_NOTE_LIMIT units whole.
+// Estudio takes a note of up to ESTUDIO_NOTE_LIMIT units or ESTUDIO_NOTE_WORDS words whole.
 
+import { countWords } from "./fold-check.mjs";
 import { chooseEstudio } from "./fold-choice.mjs";
 import { estudioElements, filterEstudio, mergeEstudio } from "./fold-estudio.mjs";
 import { FOLD_FORMAT, FOLD_VERSION } from "./fold-format.mjs";
@@ -9,8 +10,10 @@ import { sha256, toFoldUnit } from "./fold-units.mjs";
 
 export const CHUNK_LIMIT = 12;
 // A study sheet gives each fact one home and sets look-alikes side by side: a call that sees half a short note can do
-// neither, so a note of up to two ladder chunks is one Estudio chunk.
+// neither, so a note of up to two ladder chunks is one Estudio chunk. Units alone cut a two-page note of many one-line
+// paragraphs into calls of 50 words; ESTUDIO_NOTE_WORDS stays under what one full chunk of long paragraphs already holds.
 export const ESTUDIO_NOTE_LIMIT = 2 * CHUNK_LIMIT;
+export const ESTUDIO_NOTE_WORDS = 1000;
 export const CHUNK_KEY_VERSION = 1;
 const KEY_TAG = "omarkie/fold-chunk";
 const KEY_FIELDS = ["schemaVersion", "promptVersion", "slot", "route", "agent", "model", "outLang"];
@@ -61,7 +64,8 @@ const chunkOf = (group, index) => ({
 
 /** The chunks one slot's calls get: `chunkUnits`, except that Estudio takes a short note whole. */
 export function slotChunks(units, slot, limit = CHUNK_LIMIT) {
-  return slot === "estudio" && units.length && units.length <= ESTUDIO_NOTE_LIMIT ? [chunkOf(units, 0)] : chunkUnits(units, limit);
+  const short = () => units.length <= ESTUDIO_NOTE_LIMIT || units.reduce((sum, unit) => sum + countWords(unit.text), 0) <= ESTUDIO_NOTE_WORDS;
+  return slot === "estudio" && units.length && short() ? [chunkOf(units, 0)] : chunkUnits(units, limit);
 }
 
 /** Must-keep pins of one chunk as `[position in chunk, NFC quote]`, sorted: positional, so duplicate-text units cannot swap pins. */
