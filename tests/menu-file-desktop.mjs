@@ -588,7 +588,7 @@ await runMenuAudit(async () => {
     await rich().focus(); await command('glass-flatten', route);
     const preview = page.locator('[data-glass-flatten]');
     await expect(preview).toBeVisible();
-    await preview.locator('[data-glass-flatten-close]').click();
+    await preview.getByRole('button', { name: t('Close flatten'), exact: true }).click();
     await expect(preview).toBeHidden();
     await expect(rich()).toHaveAttribute('contenteditable', 'true');
     pass(`glass-flatten: ${route}`, 'The preview opens with every view closed, and closing it gives the editor back');
