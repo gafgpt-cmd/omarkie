@@ -5,7 +5,8 @@ import { FoldBridge } from "../electron/fold-bridge.mjs";
 import { createFoldRunner } from "../electron/fold-runner.mjs";
 import { slotChunks } from "../shared/fold-cache.mjs";
 import { NUMBER_GAP, countWords, extractPayload } from "../shared/fold-check.mjs";
-import { checkEstudioChunk, estudioElements, estudioOutOfFold, filterEstudio, mergeEstudio } from "../shared/fold-estudio.mjs";
+import { checkEstudioChunk, estudioElements, estudioOutOfFold, filterEstudio, isRuleExceptionTable, mergeEstudio } from "../shared/fold-estudio.mjs";
+import { estudioMarkdown } from "../shared/fold-export.mjs";
 import { ESTUDIO_BLOCKS, ESTUDIO_LIMITS, estudioProblems, evidenceFits } from "../shared/fold-format.mjs";
 import { ESTUDIO_PROMPT_VERSION, ESTUDIO_SCHEMA_VERSION, FOLD_ESTUDIO_SCHEMA, estudioReplyProblems, foldMessages, parseFoldReply } from "../shared/fold-prompt.mjs";
 import { extractUnits, isHiddenUnit } from "../shared/fold-units.mjs";
@@ -587,10 +588,10 @@ test("Estudio retry: the request names the words to put back apart from the word
   const { chunks: [units] } = noteOf("13-contrato-arrendamiento");
   const notice = (label, consequence) => ({ numeros: [{ label, value: "≥30", unit: "days", consequence, decisive: false, stars: 2,
     evidence: [{ quote: "salvo que el Arrendatario comunique su voluntad de no renovar con al menos 30 días de antelación al vencimiento" }] }] });
-  const { asked, estudio } = await answered(units, notice("Tenant's non-renewal notice before expiry", "Exception to the mandatory extension"),
-    notice("Tenant's advance notice of non-renewal", "The extension is mandatory unless it is given"));
-  assert.deepEqual(asked, [null, [{ block: "numeros", text: "Tenant's non-renewal notice before expiry; ≥30; days; Exception to the mandatory extension", lost: ["salvo que"], added: ["before"] }]]);
-  assert.deepEqual(estudio.numeros.map(({ label, value, unit }) => [label, value, unit]), [["Tenant's advance notice of non-renewal", "≥30", "days"]]);
+  const { asked, estudio } = await answered(units, notice("Tenant's non-renewal notice after expiry", "Exception to the mandatory extension"),
+    notice("Tenant's non-renewal notice before expiry", "The extension is mandatory unless it is given"));
+  assert.deepEqual(asked, [null, [{ block: "numeros", text: "Tenant's non-renewal notice after expiry; ≥30; days; Exception to the mandatory extension", lost: ["salvo que", "de antelación"], added: ["after"] }]]);
+  assert.deepEqual(estudio.numeros.map(({ label, value, unit }) => [label, value, unit]), [["Tenant's non-renewal notice before expiry", "≥30", "days"]]);
   assert.deepEqual(estudio.checks.dropped, []);
 });
 
@@ -621,4 +622,89 @@ test("Estudio check: an escaped \">\" before a quote that starts at its number i
   assert.deepEqual(await valuesOf("White cells \\< 50,000 with neutrophils.\n", rows), [NUMBER_GAP]);
   assert.deepEqual(await valuesOf("> 50,000 with neutrophils.\n", rows), [NUMBER_GAP]);
   assert.deepEqual(await valuesOf("White cells -\\> 50,000 with neutrophils.\n", rows), [NUMBER_GAP]);
+});
+
+test("Estudio technical terms: 'prevents tetany' is refused when the note says 'prevents tetanic contraction', and repaired on retry", async () => {
+  const { chunks: [units] } = noteOf("12-physiology-chapter-10k");
+  const table = term => ({ vs: [{ title: "Excitation-contraction coupling", columns: ["Trigger", "Behaviour"], rows: [
+    vsRow("Cardiac", ["Calcium-induced calcium release", "through calcium-induced calcium release"],
+      [`Plateau prevents ${term}`, "this plateau establishes a long effective refractory period that prevents tetanic contraction in cardiac muscle"]),
+    vsRow("Skeletal", ["Mechanical DHP-RyR1 coupling", "mechanical coupling between dihydropyridine receptors and RyR1"],
+      ["Permits fused tetanus", "permitting temporal summation and fused tetanus"]),
+  ] }] });
+  const { asked, estudio } = await answered(units, table("tetany"), table("tetanic contraction"));
+  assert.equal(asked.length, 2);
+  assert.deepEqual(asked[1].map(entry => [entry.block, entry.added]), [["vs", ["tetany"]]]);
+  assert.match(estudio.vs[0].rows[0].cells[1].text, /prevents tetanic contraction/);
+  assert.doesNotMatch(JSON.stringify(estudio), /\btetany\b/i);
+});
+
+test("Estudio language check: a reply in English when Spanish was asked is noticed and asked for again", async () => {
+  const { chunks: [units] } = noteOf("13-contrato-arrendamiento");
+  const quote = "La renta mensual pactada es de 1.100 €, pagadera dentro de los 7 primeros días de cada mes";
+  const english = ground({ ...empty(), oneLiner: { text: "The agreed monthly rent is 1,100 € payable within the first 7 days of each month.", stars: 2, evidence: [{ quote }] } }, units);
+  const spanish = ground({ ...empty(), oneLiner: { text: "La renta mensual pactada es de 1.100 € pagadera en los 7 primeros días de cada mes.", stars: 2, evidence: [{ quote }] } }, units);
+  const asked = [];
+  const { estudio, retried } = await checkEstudioChunk(async retry => { asked.push(retry); return retry ? spanish : english; }, { units, outLang: "es" });
+  assert.equal(asked.length, 2);
+  assert.equal(asked[1][0].lang, "es");
+  assert.equal(retried, 1);
+  assert.match(estudio.oneLiner.text, /La renta mensual/);
+});
+
+test("Estudio structure: conditional bans form an Action | Rule | Exception table without row truncation, one-line sections merge, and non-medical notes reject medical section names", () => {
+  const rows = Array.from({ length: 9 }, (_, index) => ({
+    label: `Action ${index + 1}`,
+    stars: 2,
+    cells: [
+      { text: `Do not perform action ${index + 1}`, evidence: [{ elementId: "u1", quote: `q${index}`, start: 0, end: 2 }] },
+      { text: `Unless condition ${index + 1} holds`, evidence: [{ elementId: "u1", quote: `q${index}`, start: 0, end: 2 }] },
+    ],
+  }));
+  const bansTable = { title: "Conditional bans", columns: ["Rule", "Exception"], rows };
+  assert.equal(isRuleExceptionTable(bansTable), true);
+  assert.equal(isRuleExceptionTable({ columns: ["Regla", "Excepción"] }), true);
+
+  const single = (kind, text) => ({ kind, bullets: [{ text, stars: 1, evidence: [{ elementId: "u1", quote: text, start: 0, end: text.length }] }] });
+  const merged = mergeEstudio([{ vs: [bansTable], bloques: [single("scope", "Applies to urban housing."), single("criteria", "Requires written delivery.")] }]);
+  assert.equal(merged.vs[0].rows.length, 9, "conditional bans table never truncates past 7 rows");
+  assert.deepEqual(merged.bloques.map(b => [b.kind, b.bullets.map(x => x.text)]), [["points", ["Applies to urban housing.", "Requires written delivery."]]]);
+
+  const md = estudioMarkdown("Lease", { estudio: merged, meta: { model: "m" } });
+  assert.match(md, /\| Action \| Rule \| Exception \|/);
+  assert.match(md, /## Key points/);
+
+  const { chunks: [legalUnits] } = noteOf("13-contrato-arrendamiento");
+  const [sys] = foldMessages({ slot: "estudio", outLang: "es", chunk: { key: "k", units: legalUnits, pins: [] } });
+  assert.doesNotMatch(sys.content, /"dx"|"tx"|"prognosis"/);
+  const badLegalReply = ground({ ...empty(), bloques: [{ kind: "tx", bullets: [{ text: "Renta mensual.", stars: 1, evidence: [{ quote: "La renta mensual pactada es de 1.100 €" }] }] }] }, legalUnits);
+  assert.ok(estudioReplyProblems(badLegalReply, legalUnits).some(problem => problem.includes("non-medical")));
+});
+
+test("Estudio merge: bans with their own exception from several chunks stand in one Action | Rule | Exception table", () => {
+  const row = (label, rule, exception, at) => ({ label, stars: 2, cells: [{ text: rule, evidence: [{ elementId: `u${at}`, quote: rule, start: 0, end: rule.length }] },
+    { text: exception, evidence: [{ elementId: `u${at}`, quote: exception, start: rule.length, end: rule.length + exception.length }] }] });
+  const table = (title, columns, rows) => ({ ...empty(), vs: [{ title, columns, rows }] });
+  const sheet = mergeEstudio([
+    table("Conditional prohibitions in trauma", ["Rule", "Exception"], [row("Tranexamic acid", "Do not start after 3 hours", "unless hyperfibrinolysis", 1), row("Platelets", "Do not transfuse", "unless bleeding", 2)]),
+    table("Conditional bans in HIT", ["Rule", "Exception"], [row("Warfarin", "Never start in acute HIT", "unless platelets recover", 3), row("Heparin flush", "Never flush with heparin", "unless no alternative", 4)]),
+    table("Doses", ["Adult", "Child"], [row("Drug A", "5 mg", "2 mg", 5), row("Drug B", "10 mg", "4 mg", 6)]),
+  ]);
+  const rules = sheet.vs.filter(isRuleExceptionTable);
+  assert.equal(rules.length, 1);
+  assert.equal(rules[0].title, "Conditional prohibitions in trauma");
+  assert.deepEqual(rules[0].rows.map(item => item.label), ["Tranexamic acid", "Platelets", "Warfarin", "Heparin flush"]);
+  assert.equal(sheet.vs.length, 2, "a comparison table with other columns stays apart");
+});
+
+test("Estudio vs tables: a cell under a maximum column keeps the bare number its quote caps", async () => {
+  const units = extractUnits("Nifedipino oral: 10 mg VO, repetir 20 mg cada 20 minutos hasta un máximo de 50 mg en una hora.\n\nHidralazina IV: bolo de 5 mg, máximo acumulado 20 mg.\n");
+  const table = cap => ({ vs: [{ title: "Antihipertensivos", columns: ["Dosis inicial", cap], rows: [
+    vsRow("Nifedipino", ["10 mg VO", "10 mg VO"], ["50 mg en una hora", "hasta un máximo de 50 mg en una hora"]),
+    vsRow("Hidralazina", ["Bolo de 5 mg", "bolo de 5 mg"], ["20 mg", "máximo acumulado 20 mg"]),
+  ] }] });
+  const capped = await answered(units, table("Dosis máxima"));
+  assert.deepEqual(capped.estudio.vs[0].rows.map(item => item.cells[1].text), ["50 mg en una hora", "20 mg"]);
+  const plain = await answered(units, table("Repetición"));
+  assert.equal(plain.estudio.vs[0].rows[0].cells[1].text, `${NUMBER_GAP} en una hora`, "without the heading's maximum the direction is still missing");
 });

@@ -1,6 +1,6 @@
 import type { Evidence, EstudioSheet } from "./fold-format.mjs";
 import type { PinRef } from "./fold-cache.mjs";
-import type { RetryWords } from "./fold-check.mjs";
+import type { RetryWords, SourceTerms } from "./fold-check.mjs";
 
 interface EstudioUnit { elementId: string; text: string; headings?: readonly string[]; cells?: readonly { elementId: string; row: number; column: number; text: string }[] }
 /** A unit or table cell an Estudio quote may sit in, with its reading order. `headings` holds the texts that may name its unit, nearest first. */
@@ -9,6 +9,7 @@ export interface EstudioRetry extends RetryWords { block: string; text: string; 
 /** A chunk's sheet before it is stored: no format or version yet. */
 export type EstudioPart = Partial<Omit<EstudioSheet, "checks">> & { checks?: Partial<EstudioSheet["checks"]> };
 
+export declare function isRuleExceptionTable(table: { columns?: readonly string[] } | null | undefined): boolean;
 export declare function estudioElements(units: readonly EstudioUnit[]): Map<string, EstudioElement>;
 /** Dice coefficient of character 3-grams, accents and case folded: 1 is the same words. */
 export declare function dice(a: string, b: string): number;
@@ -16,7 +17,7 @@ export declare function dice(a: string, b: string): number;
 export declare function sameItem(a: unknown, b: unknown): boolean;
 export declare function checkEstudioChunk(
   ask: (retry: EstudioRetry[] | null) => Promise<unknown>,
-  options: { units: readonly EstudioUnit[]; pins?: readonly PinRef[] },
+  options: { units: readonly EstudioUnit[]; pins?: readonly PinRef[]; outLang?: string | null; noteTerms?: SourceTerms | null },
 ): Promise<{ estudio: EstudioSheet; retried: number; outOfFold: PinRef[] }>;
 /** Every quote of an item, its rows, steps and letters included. */
 export declare function evidenceOf(value: unknown): Evidence[];

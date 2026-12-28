@@ -24,9 +24,24 @@ const examples = {
     wide: "Ancho", write: "Crear ficha de estudio", numbers: "Números", cards: "Tarjetas" },
 };
 Object.assign(examples, {
-  ca: { ...examples.en, wide: "Ample", write: "Crea una fitxa d’estudi", numbers: "Nombres", cards: "Targetes" },
-  ro: { ...examples.en, wide: "Lat", write: "Creează fișa de studiu", numbers: "Valori numerice", cards: "Fișe" },
-  zh: { ...examples.en, wide: "宽版", write: "生成学习提要", numbers: "数值", cards: "学习卡片" },
+  ca: { title: "Resclosa del canal", lead: "Tanca la comporta superior abans d'obrir la inferior.", typical: "Una barca espera a la cambra.",
+    first: "Tanca la comporta superior.", next: "Obre la comporta inferior.", never: "Mai moguis totes dues comportes alhora.", why: "Els nivells d'aigua han de restar separats.",
+    measure: "Espera 5 min perquè s'assenti l'aigua.", result: "perquè s'assenti l'aigua", unit: "Espera", table: "Sentits de gir", column: "Acció",
+    left: "Superior", right: "Inferior", leftAction: "Gira a la dreta.", rightAction: "Gira a l'esquerra.",
+    background: "El guardià anota el nivell de l'aigua a l'inici del torn. El gràfic prop de la porta mostra l'interval habitual durant l'any. Després d'una tempesta, la marca de la marea pot quedar per sobre d'aquest interval. Les branques caigudes poden encallar una comporta a la nit. Revisa la passarel·la i demana a la tripulació que retiri la fusta solta abans que entri cap barca. Anota l'hora i el sentit de cada pas. El següent guardià llegeix les notes abans d'ocupar el lloc.",
+    wide: "Ample", write: "Crea una fitxa d’estudi", numbers: "Nombres", cards: "Targetes" },
+  ro: { title: "Ecluza canalului", lead: "Închide poarta din amonte înainte de a deschide poarta din aval.", typical: "O ambarcațiune așteaptă în sas.",
+    first: "Închide poarta din amonte.", next: "Deschide poarta din aval.", never: "Nu mișca niciodată ambele porți în același timp.", why: "Nivelurile apei trebuie să rămână separate.",
+    measure: "Așteaptă 5 min pentru ca apa să se liniștească.", result: "pentru ca apa să se liniștească", unit: "Așteptare", table: "Sensuri de rotire", column: "Acțiune",
+    left: "Amonte", right: "Aval", leftAction: "Rotește spre dreapta.", rightAction: "Rotește spre stânga.",
+    background: "Ecluzierul notează nivelul apei la începutul turei. Graficul de lângă ușă arată intervalul obișnuit pe parcursul anului. După o furtună, urma vizibilă a mareei stă adesea peste acel interval. Crengile căzute pot bloca o poartă în timpul nopții. Verifică pasarela pentru lemne desprinse și cere echipajului să le elibereze înainte să intre vreo barcă. Înregistrează ora și direcția fiecărei treceri în jurnal. Următorul ecluzier citește notele înainte de a prelua postul.",
+    wide: "Lat", write: "Creează fișa de studiu", numbers: "Valori numerice", cards: "Fișe" },
+  zh: { title: "运河船闸", lead: "先关闭上游闸门，再打开下游闸门。", typical: "一艘船在闸室内等待。",
+    first: "关闭上游闸门。", next: "打开下游闸门。", never: "切勿同时移动两扇闸门。", why: "水位必须保持分隔。",
+    measure: "等待 5 min 让水面平稳。", result: "让水面平稳", unit: "等待", table: "旋转方向", column: "操作",
+    left: "上游", right: "下游", leftAction: "顺时针转动。", rightAction: "逆时针转动。",
+    background: "看守员在值班开始时记录水位。门旁的图表显示全年的正常范围。暴风雨过后，可见的潮汐标记常常高于该范围。夜间掉落的树枝可能会卡住闸门。检查步道是否有松动的木板，并在船只进入前请船员清理干净。在值班日志中记录每次通行的时刻与方向。下一位看守员在接班前阅读这些记录。",
+    wide: "宽版", write: "生成学习提要", numbers: "数值", cards: "学习卡片" },
 });
 
 const requests = [], errors = [];

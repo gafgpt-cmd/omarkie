@@ -1,6 +1,6 @@
 import { Component, createContext, Fragment, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
 import { leftOutByPart } from "../../../shared/fold-choice.mjs";
-import { estudioElements } from "../../../shared/fold-estudio.mjs";
+import { estudioElements, isRuleExceptionTable } from "../../../shared/fold-estudio.mjs";
 import { estudioMarkdown } from "../../../shared/fold-export.mjs";
 import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
 import { sheetNumberClaims, type SheetVerificationCell } from "../../../shared/fold-verify.mjs";
@@ -350,7 +350,11 @@ const quantities = (value: string) => value.split(quantity).map((part, at) => at
 
 const factOf = (card: Element) => card.querySelector<HTMLElement>("[data-fact]")?.dataset.fact;
 
-const blockTitle = { presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
+const blockTitle = {
+  presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment",
+  monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis",
+  rules: "Rules", exceptions: "Exceptions", scope: "Scope", criteria: "Criteria", points: "Key points",
+} as const;
 
 export function FoldEstudio({ title, units, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, source, openPalace, seekSource, dragSource, sendSource }: {
   title: string; units: readonly DocumentUnit[]; study: EstudioState; projection: Projection; saved: boolean; note: string; vault: string | null; canWrite: boolean;
@@ -504,16 +508,19 @@ export function FoldEstudio({ title, units, study, projection, saved, note, vaul
     rows(sheet.caso, entries => <Block heading={t("Typical case")}><ul>{entries.map(({ item, at }) => <li key={at} data-estudio-row>
       <Fact id={`case-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.entity}:</strong> {item.text}</Fact>
     </li>)}</ul></Block>);
-    sheet.vs.forEach((table, index) => rows(table.rows, entries => <Block heading={t("{{title}} (vs)", { title: table.title })}>
-      <div className="fold-estudio-table"><table aria-label={table.title}>
-        <thead><tr><th scope="col">{t("Name")}</th>
-          {table.columns.map((column, at) => <th key={at} scope="col">{column}</th>)}</tr></thead>
-        <tbody>{entries.map(({ item: row, at }) => <tr key={at} data-estudio-row>
-          <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
-          {row.cells.map((cell, col) => <td key={col}><Fact id={`vs-${index}-${at}-${col}`} evidence={cell.evidence} quote={cell.text}>{cell.text}</Fact></td>)}
-        </tr>)}</tbody>
-      </table></div>
-    </Block>));
+    sheet.vs.forEach((table, index) => {
+      const ruleTable = isRuleExceptionTable(table);
+      rows(table.rows, entries => <Block heading={ruleTable ? table.title : t("{{title}} (vs)", { title: table.title })}>
+        <div className="fold-estudio-table"><table aria-label={table.title}>
+          <thead><tr><th scope="col">{t(ruleTable ? "Action" : "Name")}</th>
+            {table.columns.map((column, at) => <th key={at} scope="col">{column}</th>)}</tr></thead>
+          <tbody>{entries.map(({ item: row, at }) => <tr key={at} data-estudio-row>
+            <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
+            {row.cells.map((cell, col) => <td key={col}><Fact id={`vs-${index}-${at}-${col}`} evidence={cell.evidence} quote={cell.text}>{cell.text}</Fact></td>)}
+          </tr>)}</tbody>
+        </table></div>
+      </Block>);
+    });
     rows(sheet.nunca, entries => <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>
       {entries.map(({ item, at }) => <li key={at} data-estudio-row>
         <Fact id={`never-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong>{item.why && <> · {item.why}</>}</Fact>

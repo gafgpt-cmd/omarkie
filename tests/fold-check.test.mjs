@@ -16,10 +16,15 @@ import {
   checkLine,
   checkMonotonic,
   checkPins,
+  checkTerms,
   checkWrittenUnit,
   countWords,
+  detectLanguage,
   extractPayload,
+  isMedicalText,
   isRedFlag,
+  isWrongLanguage,
+  sourceTerms,
   validateEvidence,
 } from "../shared/fold-check.mjs";
 
@@ -185,9 +190,10 @@ test("number (EN + ES): verifies values, canonical units, directions, ranges, ES
   const metEv = "En enfermedad renal crónica, reducir dosis por debajo de 45 y contraindicada por debajo de 30.";
   assert.equal(checkLine("En ERC: <45 reducir dosis; <30 contraindicada.", metEv).ok, true);
 
-  // Spelled-out number + unit in evidence authorizes digits in line (ES + EN).
+  // Spelled-out number + unit in evidence authorizes digits in line (ES + EN), while "de antelación" keeps its advance-notice timing.
   assert.equal(checkLine("Monitorizar función renal cada 3 meses.", "Monitorizar la función renal cada tres meses.").ok, true);
-  assert.equal(checkLine("Aviso escrito ≥30 días tras 6 meses.", "Tras seis meses, con al menos 30 días de antelación.").ok, true);
+  assert.equal(checkLine("Preaviso escrito ≥30 días tras 6 meses.", "Tras seis meses, con al menos 30 días de antelación.").ok, true);
+  assert.equal(checkLine("Aviso escrito ≥30 días tras 6 meses.", "Tras seis meses, con al menos 30 días de antelación.").checks.condition, "fail");
   assert.equal(checkLine("Assess perfusion within 1 h.", "Assess perfusion within the first hour.").ok, true);
 
   // Directional arrows (↑ / ↓) on numbers and multiple bad numbers replaced without offset drift.
@@ -978,4 +984,54 @@ test("negation (ES + EN): \"no hace falta ninguna\" and \"no es técnicamente po
     ["Si TIPS, las dos", shunt], ["Escleroterapia si ligadura técnicamente posible", ligation], ["Sclerotherapy if banding technically possible", banding],
     ["No metformina; sulfonilurea", "No dar metformina y ninguna sulfonilurea."], ["Metformina; ninguna sulfonilurea", "No dar metformina y ninguna sulfonilurea."],
   ]) assert.equal(checks(line, quote), false, `${line} from "${quote}"`);
+});
+
+test("technical terms and acronyms: flags near-word swaps and ungrounded terms while accepting note vocabulary", () => {
+  const cardiacNote = "The prolonged Phase 2 plateau establishes a long effective refractory period that prevents tetanic contraction in cardiac muscle, whereas skeletal fibres allow temporal summation and fused tetanus. Cerebrospinal fluid H+ and diabetic ketoacidosis alter PaCO2.";
+  const terms = sourceTerms(cardiacNote);
+  assert.equal(checkTerms("Plateau prevents tetanic contraction; skeletal fibres permit fused tetanus.", terms).ok, true);
+  assert.equal(checkTerms("CSF H+ and DKA alter CO2.", terms).ok, true);
+
+  const tetanySwap = checkTerms("Plateau gives long effective refractory period: prevents tetany.", terms);
+  assert.equal(tetanySwap.ok, false);
+  assert.deepEqual(tetanySwap.extra, ["tetany"]);
+  const lineSwap = checkLine("Plateau prevents tetany.", cardiacNote, { sourceTerms: terms });
+  assert.equal(lineSwap.ok, false);
+  assert.deepEqual(lineSwap.addedTokens, ["tetany"]);
+
+  const acronymSwap = checkTerms("Target SpO2 in COPD patients.", terms);
+  assert.equal(acronymSwap.ok, false);
+  assert.ok(acronymSwap.extra.includes("COPD"));
+
+  const legalNote = "El contrato de arrendamiento tendrá una duración de un año y se prorrogará obligatoriamente hasta cinco años.";
+  assert.equal(isMedicalText(legalNote), false);
+  assert.equal(isMedicalText(cardiacNote), true);
+  const legalInvented = checkTerms("Prórroga tácita anual tras cinco años.", legalNote);
+  assert.equal(legalInvented.ok, false);
+  assert.deepEqual(legalInvented.extra, ["tácita"]);
+});
+
+test("language detection notices wrong-language replies across supported UI languages", () => {
+  assert.equal(detectLanguage("Do not delay antimicrobial administration while waiting for blood cultures."), "en");
+  assert.equal(detectLanguage("No retrasar la administración de antimicrobianos mientras se esperan los hemocultivos."), "es");
+  assert.equal(detectLanguage("No endarrerir l'administració d'antimicrobians mentre s'esperen els hemocultius."), "ca");
+  assert.equal(detectLanguage("Nu întârziați administrarea antibioticelor în timp ce așteptați hemoculturile."), "ro");
+  assert.equal(detectLanguage("等待血培养结果时切勿延迟抗菌药物给药。"), "zh");
+
+  assert.equal(isWrongLanguage("The lease runs for one year with mandatory annual extension up to five years.", "es"), true);
+  assert.equal(isWrongLanguage("El contrato dura un año con prórroga anual obligatoria hasta cinco años.", "es"), false);
+  assert.equal(isWrongLanguage("The lease runs for one year with mandatory annual extension.", "zh"), true);
+  assert.equal(isWrongLanguage("租期一年，最长强制续期五年。", "zh"), false);
+});
+
+test("a digit glued to a capital names a thing (4F-PCC, 4Ts, type 2B, 5-HT3): no number, so no gap", () => {
+  const quote = "Do not administer 4F-PCC for asymptomatic supratherapeutic warfarin elevation unless active major bleeding is present.";
+  const line = "Why is oral vitamin K preferred over 4F-PCC unless active major bleeding is present?";
+  const result = checkLine(line, [quote]);
+  assert.equal(result.checks.number, "pass");
+  assert.equal(result.text, line);
+  for (const name of ["4Ts score", "type 2B von Willebrand disease", "5-HT3 antagonist"]) assert.deepEqual(extractPayload(name).number, [], name);
+  // A real measurement glued to its unit still counts.
+  assert.deepEqual(extractPayload("give 50mg IV").number.map(token => [token.value, token.unit]), [[50, "mg"]]);
+  assert.equal(checkLine("give 60mg IV", ["give 50mg IV"]).checks.number, "fail");
 });

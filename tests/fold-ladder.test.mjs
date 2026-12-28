@@ -384,3 +384,15 @@ test("Ladder keeps failed sections local and rewrites just stale chunks", async 
   assert.ok(final.fold.written.some(entry => entry.key.by === "model" && entry.key.text.includes("Alpha revised")));
   await service.close();
 });
+
+test("Ladder wrong-language reply is noticed and asked for again", async () => {
+  const { chunks: [chunk], stops } = chunked("La renta mensual pactada es de mil euros pagaderos durante los primeros siete días de cada mes.\n");
+  const [unit] = chunk.units;
+  const english = faithful(chunk.units, () => model(unit, "The agreed monthly rent is paid during the first days of each month.", unit.text));
+  const spanish = faithful(chunk.units, () => model(unit, "La renta mensual pactada se paga durante los primeros días de cada mes.", unit.text));
+  const asked = [];
+  const res = await checkLadderChunk(async retry => { asked.push(retry); return retry ? spanish : english; }, { units: chunk.units, stops, outLang: "es" });
+  assert.equal(asked.length, 2);
+  assert.deepEqual(asked[1], { [unit.elementId]: { lang: "es" } });
+  assert.match(res.written[0].key.text, /La renta mensual pactada/);
+});

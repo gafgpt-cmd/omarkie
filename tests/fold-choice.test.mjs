@@ -48,6 +48,8 @@ for (const [who, choice] of [["the app's own ranking", null], ["a model's record
     assert.equal(parts.length, 14);
     assert.deepEqual(parts.filter(part => !partsShown(estudio).has(part.line)).map(part => part.heading), [], "parts with nothing on the sheet");
     assert.deepEqual(mustKeep.negations.filter(entry => !quoted(estudio, entry.phrase)).map(entry => entry.phrase), [], "prohibitions lost");
+    assert.deepEqual(mustKeep.conditions.filter(entry => !quoted(estudio, entry.phrase)).map(entry => entry.phrase), [], "rules with exceptions lost");
+    assert.doesNotMatch(itemsOf(estudio).map(textOf).join(" "), /\btetany\b/i, "wrong term tetany never appears");
     assert.ok(wordsOf(estudio) <= CHOICE_WORDS * 1.05, `${wordsOf(estudio)} words`);
     assert.ok(estudio.cards.length >= 5 && estudio.cards.length <= ESTUDIO_LIMITS.cards, `${estudio.cards.length} cards`);
     const left = leftOutByPart(estudio.checks.dropped, units, elements);
@@ -85,6 +87,7 @@ test("whatever a model picks, prohibitions, pinned lines and one item of each pa
     assert.equal(open, null, "a choice that knows every item asks nothing more");
     assert.equal(partsShown(estudio).size, 14, `${picked.length} picked`);
     assert.equal(estudio.nunca.length, pending.always.filter(item => item.why !== undefined).length);
+    assert.deepEqual(mustKeep.conditions.filter(entry => !quoted(estudio, entry.phrase)).map(entry => entry.phrase), [], "rules with exceptions stay whatever the model picks");
     assert.ok(itemsOf(estudio).some(item => textOf(item) === textOf(pin.item)), "the pinned line stays");
     assert.ok(wordsOf(estudio) <= CHOICE_WORDS * 1.1, `${picked.length} picked: ${wordsOf(estudio)} words`);
     assert.ok(itemsOf(estudio).every(item => checked.has(textOf(item))));
@@ -228,4 +231,45 @@ test("a long note's run asks for the choice once; a failure, a cancel or a usele
   assert.equal((await get(edited)).stale, 1);
   assert.deepEqual([(await run(edited)).errors, calls.includes("choose")], [0, false]);
   assert.deepEqual((await shownNow(edited)).filter(item => !model.includes(item)), []);
+});
+
+test("rules carrying an exception stay on a long note's sheet with their exception while keeping the word budget", () => {
+  const filler = Array.from({ length: 14 }, (_, section) =>
+    `## Section ${section + 1}\n\n` + Array.from({ length: 4 }, (_, p) =>
+      `Paragraph ${section + 1}.${p + 1} explains baseline steady-state transport across specialized epithelial membranes during normal resting homeostasis with routine background detail that consumes twenty-four words.`
+    ).join("\n\n")
+  ).join("\n\n");
+  const source = `${filler}\n\nHold systemic anticoagulation before neuraxial puncture unless emergent reversal is documented.\n\nDo not infuse hypotonic maintenance fluid except when free-water deficit exceeds two litres.\n`;
+  const noteUnits = extractUnits(source), noteElements = estudioElements(noteUnits);
+  const paraUnits = noteUnits.filter(unit => unit.kind === "paragraph");
+  const exc1 = paraUnits.at(-2), exc2 = paraUnits.at(-1);
+  const bullets = paraUnits.slice(0, -2).map(unit => ({ text: unit.text, stars: 2, evidence: quote(unit) }));
+  const ruleLine = { text: exc1.text, stars: 1, evidence: quote(exc1) };
+  const ruleTable = {
+    title: "Fluid bans",
+    columns: ["Rule", "Exception"],
+    rows: [
+      { label: "Hypotonic fluid", stars: 1, cells: [{ text: "Do not infuse hypotonic maintenance fluid", evidence: quote(exc2) }, { text: "Except when free-water deficit exceeds two litres", evidence: quote(exc2) }] },
+      { label: "Neuraxial puncture", stars: 1, cells: [{ text: "Hold systemic anticoagulation", evidence: quote(exc1) }, { text: "Unless emergent reversal is documented", evidence: quote(exc1) }] },
+    ],
+  };
+  const chunkSheet = { ...plain, vs: [ruleTable], bloques: [{ kind: "rules", bullets: [...bullets, ruleLine] }] };
+  const { pending: open } = chooseEstudio([chunkSheet], { units: noteUnits, elements: noteElements, budget: 400 });
+  assert.ok(open, "exceeds budget so choice applies");
+  // Model picks only the first 3 filler lines and omits both the exception line and the Rule|Exception table.
+  const hostile = choiceRecord(open, { keep: [2, 3, 4] });
+  const { estudio } = chooseEstudio([chunkSheet], { units: noteUnits, elements: noteElements, choice: hostile, budget: 400 });
+  const allText = itemsOf(estudio).map(textOf).join(" ");
+  assert.ok(allText.includes("unless emergent reversal is documented"), "exception line stays on sheet");
+  assert.equal(estudio.vs.length, 1, "Action | Rule | Exception table stays on sheet");
+  assert.ok(wordsOf(estudio) <= 400, `stays within budget: ${wordsOf(estudio)} words`);
+});
+
+test("a model that picks too little leaves no half-empty sheet: the app's own ranking fills the room", () => {
+  const picked = choiceRecord(pending, { keep: [1, 2] });
+  const { estudio } = chooseEstudio(sheets, { units, elements, choice: picked });
+  assert.ok(wordsOf(estudio) >= CHOICE_WORDS * 0.85, `${wordsOf(estudio)} words`);
+  assert.ok(wordsOf(estudio) <= CHOICE_WORDS * 1.05, `${wordsOf(estudio)} words`);
+  const first = pending.items.slice(0, 2).map(({ item }) => textOf(item));
+  assert.deepEqual(first.filter(text => !itemsOf(estudio).some(item => textOf(item) === text)), [], "the model's picks stay");
 });

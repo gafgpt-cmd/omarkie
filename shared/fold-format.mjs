@@ -158,7 +158,9 @@ export const ESTUDIO_FORMAT = "omarkie/fold-estudio";
 export const ESTUDIO_VERSION = 1;
 // Blocks in reading order; each holds a list. `oneLiner` is the one item that may be null.
 export const ESTUDIO_BLOCKS = Object.freeze(["caso", "vs", "numeros", "flujo", "bloques", "nunca", "buzzwords", "mnemonics", "cards", "gaps"]);
-export const BLOQUE_KINDS = Object.freeze(["presentation", "causes", "mechanism", "uses", "dx", "tx", "monitoring", "complications", "pitfall", "prognosis"]);
+export const MEDICAL_BLOQUE_KINDS = Object.freeze(["presentation", "uses", "dx", "tx", "monitoring", "complications", "prognosis"]);
+export const GENERAL_BLOQUE_KINDS = Object.freeze(["rules", "exceptions", "scope", "criteria", "causes", "mechanism", "pitfall", "points"]);
+export const BLOQUE_KINDS = Object.freeze(["presentation", "causes", "mechanism", "uses", "dx", "tx", "monitoring", "complications", "pitfall", "prognosis", "rules", "exceptions", "scope", "criteria", "points"]);
 export const ESTUDIO_LIMITS = Object.freeze({
   oneLinerWords: 25, lineWords: 30, vs: 6, vsRows: 7, vsColumns: 5, numeros: 20, flujo: 4, flujoNodes: 10,
   bloques: 10, bullets: 8, buzzwords: 6, mnemonics: 2, cards: 10, caso: 6, gaps: 10,

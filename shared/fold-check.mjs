@@ -167,8 +167,21 @@ const CONDITION_POSITIVE = [
 ];
 const CONDITION_NEG_RE = wordRegex(CONDITION_NEGATIVE);
 const CONDITION_POS_RE = wordRegex(CONDITION_POSITIVE);
-const TEMPORAL_BEFORE_RE = wordRegex(["before", "prior to", "antes", "antes de", "antes del", "previo a", "previo al", "previa a", "previa al", "previos a", "previos al", "previas a", "previas al", "abans", "previ a", "previ al", "prèvia a", "prèvia al", "previs a", "previs al", "prèvies a", "prèvies al"]);
-const TEMPORAL_AFTER_RE = wordRegex(["after", "después", "despues", "después de", "después del", "despues de", "despues del", "posterior a", "posterior al", "posteriores a", "posteriores al", "luego de", "luego del", "tras", "després", "posteriors a", "posteriors al"]);
+const TEMPORAL_BEFORE_RE = wordRegex([
+  "before", "prior to", "in advance", "advance notice", "prior notice",
+  "antes", "antes de", "antes del", "de antelación", "con antelación", "antelación", "preaviso",
+  "previo a", "previo al", "previa a", "previa al", "previos a", "previos al", "previas a", "previas al",
+  "abans", "d'antelació", "d’antelació", "amb antelació", "antelació", "preavís",
+  "previ a", "previ al", "prèvia a", "prèvia al", "previs a", "previs al", "prèvies a", "prèvies al",
+]);
+const TEMPORAL_AFTER_RE = wordRegex([
+  "after", "upon completion of", "at the end of",
+  "después", "despues", "después de", "después del", "despues de", "despues del",
+  "posterior a", "posterior al", "posteriores a", "posteriores al", "luego de", "luego del", "tras",
+  "al finalizar", "al terminar", "al concluir",
+  "una vez transcurridos", "una vez transcurrido", "una vez transcurridas", "una vez transcurrida",
+  "després", "posteriors a", "posteriors al", "en finalitzar", "un cop transcorreguts", "un cop transcorregut",
+]);
 
 // Questions ask for a condition rather than asserting one. Existing condition leads must open their clause.
 const CLAUSE_OPEN_RE = /(?:^|[.;:!?¿(\n])\s*$/u;
@@ -435,6 +448,11 @@ const RATE_PHRASE_RE = new RegExp(
   "giu",
 );
 const PERCENT_PHRASE_RE = new RegExp(`(?<=\\d)\\s*(?:por\\s+ciento|per\\s*cent|percent)${BOUND_R}`, "giu");
+// Spanish/Catalan "dentro de los 7 primeros días" puts an ordinal adjective between the number and its time unit.
+const INTERPOSED_ORDINAL_RE = new RegExp(
+  `(?<=\\d)\\s+(?:primeros|primeras|últimos|últimas|ultimos|ultimas|siguientes|próximos|próximas|proximos|proximas|primers|primeres|últims|últimes|següents)(?=\\s+(?:${TIME_WORD_ALT})${BOUND_R})`,
+  "giu",
+);
 
 function applyEdits(src, edits) {
   if (!edits.length) return src;
@@ -502,6 +520,7 @@ function numberSource(text) {
     src = editPass(src, RATE_PHRASE_RE, m => [{ start: m.index, end: m.end, insert: "/" }]);
   }
   src = editPass(src, PERCENT_PHRASE_RE, m => [{ start: m.index, end: m.end, insert: "%" }]);
+  src = editPass(src, INTERPOSED_ORDINAL_RE, m => [{ start: m.index, end: m.end, insert: "" }]);
   if (!src.starts) return { text, start: i => i, end: i => i };
   const { starts, ends } = src;
   return {
@@ -559,8 +578,13 @@ const VERBAL_DIRECTIONS = [
   ["igual o mayor que", "≥"],
   ["mayor o igual a", "≥"],
   ["igual o mayor a", "≥"],
+  ["hasta un mínimo de", "≥"],
+  ["un mínimo de", "≥"],
+  ["mínimo de", "≥"],
   ["como mínimo", "≥"],
   ["al menos", "≥"],
+  ["a minimum of", "≥"],
+  ["minimum of", "≥"],
   ["at least", "≥"],
   // <=
   ["less than or equal to", "≤"],
@@ -568,7 +592,18 @@ const VERBAL_DIRECTIONS = [
   ["igual o menor que", "≤"],
   ["menor o igual a", "≤"],
   ["igual o menor a", "≤"],
+  ["no podrá exceder de", "≤"],
+  ["no exceder de", "≤"],
+  ["sin exceder de", "≤"],
+  ["sin superar", "≤"],
+  ["hasta un máximo de", "≤"],
+  ["un máximo de", "≤"],
+  ["máximo de", "≤"],
   ["como máximo", "≤"],
+  ["not exceeding", "≤"],
+  ["not to exceed", "≤"],
+  ["a maximum of", "≤"],
+  ["maximum of", "≤"],
   ["at most", "≤"],
   ["up to", "≤"],
   ["hasta", "≤"],
@@ -602,10 +637,16 @@ const VERBAL_DIRECTIONS = [
   ["no més gran de", "≤"],
   ["més gran o igual que", "≥"],
   ["major o igual que", "≥"],
+  ["fins a un mínim de", "≥"],
+  ["un mínim de", "≥"],
+  ["mínim de", "≥"],
   ["com a mínim", "≥"],
   ["almenys", "≥"],
   ["si més no", "≥"],
   ["més petit o igual que", "≤"],
+  ["fins a un màxim de", "≤"],
+  ["un màxim de", "≤"],
+  ["màxim de", "≤"],
   ["com a màxim", "≤"],
   ["fins a", "≤"],
   ["per sobre de", ">"],
@@ -698,7 +739,7 @@ function parseNumberValue(raw) {
 const NUM_PART = "(?:\\d+(?:[.,]\\d+)*|\\.\\d+)";
 const SIGNED_NUM_PART = `[-−]?${NUM_PART}`;
 const NUMBER_RE = new RegExp(
-  `(?:(>=|<=|(?<![-=])>|[<≥≤↑↓])\\s*|(?<![\\p{L}\\p{N}_.]))([€$£])?(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)(?:(\\s*(?:–|—|-)\\s*|\\s+(?:to|a)\\s+)(${SIGNED_NUM_PART})(?!\\d|[.,]\\d|-[-−]?(?:\\d|\\.\\d)))?(?:\\s*(${UNIT_ALT}))?`,
+  `(?:(>=|<=|(?<![-=])>|[<≥≤↑↓])\\s*|(?<![\\p{L}\\p{N}_.]))([€$£])?(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)(?:(\\s*(?:–|—|-)\\s*|\\s+(?:to|a)\\s+)(${SIGNED_NUM_PART})(?!\\d|[.,]\\d|-[-−]?(?:\\d|\\.\\d)))?(?:(?:\\s*|-(?=[\\p{L}µμ]))(${UNIT_ALT}))?`,
   "giu",
 );
 const ES_RANGE_A_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:de|desde|durante|cada)\s+$/iu;
@@ -805,6 +846,11 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
 
     if (!match[1] && !fromUnitHyphen && /[\p{L}_]-$/u.test(text.slice(Math.max(0, matchStart - 2), matchStart))) {
       rewindToHigh();
+      continue;
+    }
+
+    // A digit glued to a capital with no unit is part of a name (4F-PCC, 4Ts, type 2B, 5-HT3), not a measurement.
+    if (!match[6] && highRaw === null && /^(?:\p{Lu}|-\p{Lu}{2})/u.test(text.slice(firstEnd))) {
       continue;
     }
 
@@ -1131,6 +1177,185 @@ const RED_FLAG_LIMITS = /(?:^|[^\p{L}])(?:do\s+not\s+use|don['’]t\s+use|not\s+
 // words may sit between: "no cardioselectivos contraindicados" is a contraindication.
 const NEGATED_BEFORE = /(?:^|[^\p{L}])(?:no|not|without|sin|sense|cap|ningun[ao]?|ningún|never|nunca|mai)(?:\s+(?:hi\s+ha|cap|és|són|està|estan|té|tenen|hay|existe|existen|es|son|está|están|estar|tiene|tienen|is|are|be|been|any|known|una|un|la|las|el|los|absolute|absoluta|absoluto|absolutas|absolutos))*\s*$/iu;
 
+const RULE_EXCEPTION_RE = wordRegex([
+  "salvo que", "salvo si", "salvo cuando", "salvo", "excepto si", "excepto cuando", "excepto", "exceptuando", "a menos que",
+  "solo si", "sólo si", "solo cuando", "sólo cuando", "únicamente si", "únicamente cuando",
+  "except if", "except when", "except", "unless", "only when", "only if",
+  "a menys que", "llevat de", "llevat del", "llevat dels", "llevat que", "llevat si",
+  "tret de", "tret del", "tret dels", "tret que", "tret si", "excepte si", "excepte quan", "excepte", "exceptuant",
+  "només si", "només quan",
+]);
+
+/** Whether text states a rule carrying an explicit exception (except, unless, salvo, excepto, a menos que, llevat, tret). */
+export function hasRuleException(text) {
+  return RULE_EXCEPTION_RE.test(typeof text === "string" ? text.normalize("NFC") : "");
+}
+
+// --- Language detection (EN / ES / CA / RO / ZH) & technical-term grounding ---
+const LANG_WORDS = Object.freeze({
+  en: new Set(["the", "and", "with", "without", "from", "before", "after", "when", "unless", "only", "never", "should", "must", "within", "between", "during", "while", "into", "upon", "under", "above", "below", "first", "each", "both", "other", "than", "that", "this", "these", "those", "which", "where", "what", "does", "not", "for", "are", "was", "were", "have", "has", "had", "may", "can", "give", "avoid", "until", "once"]),
+  es: new Set(["los", "las", "del", "una", "unos", "unas", "para", "con", "sin", "por", "como", "pero", "más", "menos", "según", "desde", "hasta", "hacia", "tras", "ante", "bajo", "sobre", "durante", "mediante", "mientras", "cuando", "donde", "quien", "cual", "salvo", "excepto", "siempre", "nunca", "jamás", "solo", "sólo", "únicamente", "también", "tampoco", "está", "están", "este", "esta", "estos", "estas", "puede", "pueden", "debe", "deben", "cada", "todo", "toda", "todos", "todas", "antes", "después", "frente", "sino", "su", "sus"]),
+  ca: new Set(["els", "dels", "als", "pel", "pels", "amb", "sense", "però", "més", "menys", "segons", "fins", "sota", "durant", "mitjançant", "quan", "llevat", "tret", "excepte", "sempre", "mai", "només", "únicament", "també", "tampoc", "està", "estan", "aquest", "aquesta", "aquests", "aquestes", "poden", "cal", "abans", "després", "davant", "dins", "fora", "perquè"]),
+  ro: new Set(["și", "sau", "dar", "pentru", "fără", "prin", "până", "după", "înainte", "când", "unde", "dacă", "decât", "doar", "numai", "niciodată", "întotdeauna", "este", "sunt", "poate", "trebuie", "acest", "această", "acești", "aceeste", "fiecare", "toate", "toți", "între", "asupra", "peste", "către", "împotriva", "după"]),
+});
+
+/** Detects the dominant supported language ("en" | "es" | "ca" | "ro" | "zh") of `text`, or null when too short/ambiguous. */
+export function detectLanguage(text) {
+  const source = typeof text === "string" ? text.normalize("NFC") : "";
+  const han = (source.match(/\p{Script=Han}/gu) ?? []).length;
+  const tokens = source.toLowerCase().match(/[\p{L}][\p{L}'’·-]*/gu) ?? [];
+  if (han >= 4 && han >= tokens.length * 0.4) return "zh";
+  const scores = { en: 0, es: 0, ca: 0, ro: 0 };
+  for (const raw of tokens) {
+    const clean = raw.replace(/^['’]+|['’]+$/gu, "");
+    for (const [lang, lex] of Object.entries(LANG_WORDS)) if (lex.has(clean)) scores[lang] += 2;
+    if (/^(?:l|d|n|s|m|t)['’][\p{L}]+$/u.test(clean) || clean.includes("·") || /[àèïòç]/u.test(clean) || /(?:ci[oó]|cions)$/u.test(clean)) scores.ca += 2;
+    if (/[ăâîșț]/u.test(clean)) scores.ro += 3;
+    if (/[ñ¿¡]/u.test(clean)) scores.es += 3;
+    if (/ci[oó]n(?:es)?$/u.test(clean)) scores.es += 2;
+    if (/tion(?:s)?$/u.test(clean)) scores.en += 2;
+  }
+  if (/[¿¡]/u.test(source)) scores.es += 2;
+  const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const [bestLang, bestScore] = ranked[0], runnerUp = ranked[1][1];
+  if (bestScore >= 4 && bestScore >= runnerUp * 1.6) return bestLang;
+  return null;
+}
+
+/** True when `text` has enough prose to show it is written in a different language than `outLang`. */
+export function isWrongLanguage(text, outLang) {
+  if (!outLang || typeof text !== "string") return false;
+  const source = text.normalize("NFC");
+  if (outLang === "zh") {
+    const han = (source.match(/\p{Script=Han}/gu) ?? []).length;
+    const latin = (source.match(/[A-Za-zÀ-ɏ]{3,}/gu) ?? []).length;
+    return han < 2 && latin >= 6;
+  }
+  const detected = detectLanguage(source);
+  return detected !== null && detected !== outLang;
+}
+
+const TUMOR_OMA = "(?:carcin|sarc|melan|linf|lymph|aden|hemat|haemat|gli|miel|myel|lip|fibr|terat|hepat|nefr|nephr|blast|granul|papil|papill|angi|mi|my|feocromocit|phaeochromocyt|pheochromocyt|meningi|schwann|tim|thym|mesoteli|mesotheli)oma";
+const TECH_PREFIXES = ["cardio", "neuro", "nefro", "nephro", "hepato", "pulmo", "neumo", "pneumo", "gastro", "entero", "cerebro", "encefalo", "encephalo", "mio", "myo", "vaso", "angio", "arterio", "veno", "hemo", "haemo", "leuco", "leuko", "eritro", "erythro", "trombo", "thrombo", "inmuno", "immuno", "hiper", "hyper", "hipo", "hypo", "taqui", "tachy", "bradi", "brady", "pseudo", "seudo", "baro", "quimio", "chemo", "termo", "thermo", "osmo", "bronco", "broncho", "alveolo", "glomerulo", "tubulo", "atrio", "ventriculo", "muscarin", "nicotin", "adrenerg", "colinerg", "cholinerg"];
+const TECH_RE = new RegExp(
+  `^(?:tetany|tetania|tetanic|tetanic[oa]|tetanus|tetanos|sepsis|acidosis|alcalosis|alkalosis|tacit[oa]|usucapion|novacion|subrogacion|caducidad|(?:${TECH_PREFIXES.join("|")})[a-z]{3,}|[a-z]{2,}(?:a?emia|uria|patia|pathy|itis|(?<!d|pr|diagn)osis|${TUMOR_OMA}|lisis|lysis|penia|citosis|cytosis|cardia|pno?ea|plejia|plegia|fasia|phasia|trofia|trophy|plasia|ectomia|ectomy|otomia|otomy|ostomia|ostomy|scopia|scopy|grafia|graphy|algia|dinia|dynia|rrea|rrhoea|rrhea|rragia|rrhagia|rrhage|espasmo|spasm|megalia|megaly|malacia|necrosis|esclerosis|sclerosis|estenosis|stenosis|isquemia|ischa?emia|infarto|infarction|embolia|embolism|trombosis|thrombosis|o?edema|capnia|oxia|olol|pril|sartan|dipin[oa]|estatina|statin|caina|caine|micina|mycin|ciclina|cycline|floxacino|floxacin|cilina|cillin|zolam|prazol|prazole|tidina|tidine|setron|conazol|conazole|parina|parin|xaban|gatran|semida|semide|tiazida|thiazide|presina|pressin|efrina|ephrine|cortisona|cortisone))$`,
+);
+// Sheet-level grouping labels the prompt itself names ("a blood count" / "hemograma", "diagnóstico", "pronóstico").
+const TERM_META_WORDS = new Set(["hemograma", "diagnostico", "diagnosis", "pronostico", "prognosis", "dosis", "dose"]);
+const ACRONYM_RE = /\b[A-Z][A-Z0-9]{2,7}\b/g;
+const ACRONYM_SKIP = new Set(["AND", "NOT", "FOR", "THE", "SIN", "CON", "POR", "LAS", "LOS", "DEL", "UNA", "QUE", "SON", "MAS", "MIN", "MAX", "EUR", "USD", "III", "VII", "VIII", "XII"]);
+const FUNC_INITIAL = new Set(["of", "the", "and", "in", "to", "for", "with", "on", "by", "de", "del", "la", "el", "los", "las", "en", "con", "por", "para", "y", "e", "o", "a"]);
+
+const MEDICAL_NOTE_RE = new RegExp(
+  `${BOUND_L}(?:patients?|pacientes?|pacients?|doses?|dosis|mg|mcg|µg|mmol|mEq|mmHg|cmH2O|mL\\/min|clinical|cl[ií]nic[oa]s?|diagnos\\p{L}*|diagn[oó]stic\\p{L}*|treatments?|tratamient\\p{L}*|tractament\\p{L}*|therap\\p{L}*|terapi\\p{L}*|symptoms?|s[ií]ntomas?|s[ií]mptomes?|syndromes?|s[ií]ndromes?|diseases?|enfermedad\\p{L}*|malalti\\p{L}*|drugs?|f[aàá]rmac\\p{L}*|medicament\\p{L}*|anaesthes\\p{L}*|anestesi\\p{L}*|surger\\p{L}*|cirug[ií]a|blood|sangre|sang|serum|s[eé]ric[oa]|arterial|venous|venos[oa]|renal|cardiac\\p{L}*|card[ií]ac\\p{L}*|hepatic|hep[aá]tic[oa]|pulmonar\\p{L}*|myocard\\p{L}*|mioc[aá]rd\\p{L}*|ventricul\\p{L}*|insulin\\p{L}*|glucos\\p{L}*)${BOUND_R}`,
+  "iu",
+);
+
+/** True when `text` (or a list of units) comes from a medical, physiological or clinical note rather than law, engineering or general prose. */
+export function isMedicalText(value) {
+  const text = Array.isArray(value) ? value.map(unit => unit?.text ?? "").join("\n") : String(value ?? "");
+  if (MEDICAL_NOTE_RE.test(text)) return true;
+  const words = (foldAscii(text).match(/[a-z]{5,}/g) ?? []).filter(word => !TERM_META_WORDS.has(word) && !/^(?:tacit[oa]|usucapion|novacion|subrogacion|caducidad)$/.test(word));
+  return words.some(word => TECH_RE.test(word));
+}
+
+function singularForms(word) {
+  const out = [word];
+  if (word.endsWith("ies") && word.length > 5) out.push(`${word.slice(0, -3)}y`);
+  if (word.endsWith("es") && word.length > 5) out.push(word.slice(0, -2));
+  if (word.endsWith("s") && word.length > 4) out.push(word.slice(0, -1));
+  return out;
+}
+
+const ACRONYM_PREFIXES = ["keto", "electro", "echo", "intra", "extra", "inter", "sub", "anti", "non", ...TECH_PREFIXES].sort((a, b) => b.length - a.length);
+
+function splitInitialsParts(word) {
+  for (const prefix of ACRONYM_PREFIXES) {
+    if (word.startsWith(prefix) && word.length >= prefix.length + 4) return [prefix, word.slice(prefix.length)];
+  }
+  return [word];
+}
+
+/** Precomputed technical vocabulary and acronyms of a source note or chunk. */
+export function sourceTerms(text) {
+  const rawText = typeof text === "string" ? text.normalize("NFC") : "";
+  const clean = rawText.replace(/\\[a-zA-Z]+/g, " ");
+  const rawWords = clean.match(/[\p{L}][\p{L}\p{N}]*/gu) ?? [];
+  const vocab = new Set(), prefixes = new Set();
+  const add = word => {
+    for (const base of singularForms(word)) {
+      vocab.add(base); vocab.add(`${base}s`); vocab.add(`${base}es`);
+      for (const prefix of TECH_PREFIXES) if (base.startsWith(prefix) && base.length > prefix.length + 2) prefixes.add(prefix);
+      if (base.endsWith("y") && base.length > 4) vocab.add(`${base.slice(0, -1)}ies`);
+      if (/[oa]$/.test(base) && base.length > 4) {
+        const stem = base.slice(0, -1);
+        vocab.add(`${stem}a`); vocab.add(`${stem}o`); vocab.add(`${stem}os`); vocab.add(`${stem}as`);
+      }
+      if (base.endsWith("able") || base.endsWith("ible")) vocab.add(`${base.slice(0, -2)}ility`);
+      if (base.endsWith("selective")) vocab.add(`${base.slice(0, -1)}ity`);
+      if (base.endsWith("al")) vocab.add(`${base}ly`);
+      if (base.endsWith("ic")) vocab.add(`${base}ally`);
+      if (base.endsWith("ile")) vocab.add(`${base.slice(0, -1)}ity`);
+      if (base.endsWith("ility")) vocab.add(`${base.slice(0, -5)}le`);
+    }
+  };
+  const foldedWords = rawWords.map(foldAscii);
+  foldedWords.forEach(add);
+  for (let index = 0; index + 1 < foldedWords.length; index++) add(foldedWords[index] + foldedWords[index + 1]);
+  const rawContent = (clean.match(/[\p{L}\p{N}]+/gu) ?? []).map(foldAscii).filter(word => !FUNC_INITIAL.has(word));
+  const acronyms = new Set(clean.match(ACRONYM_RE) ?? []);
+  for (const sub of clean.match(/(?:CO2|HCO3|H2O|N2O|PaO2|PaCO2|FiO2|SpO2|SaO2|SvO2|EtCO2)/g) ?? []) {
+    acronyms.add(sub);
+    if (sub.endsWith("CO2")) acronyms.add("CO2");
+    if (sub.endsWith("O2")) acronyms.add("O2");
+  }
+  for (const tokenSequence of [rawContent, rawContent.flatMap(splitInitialsParts)]) {
+    for (let index = 0; index < tokenSequence.length; index++) {
+      let initials = "";
+      for (let span = 0; span < 6 && index + span < tokenSequence.length; span++) {
+        initials += tokenSequence[index + span][0].toUpperCase();
+        if (initials.length >= 3) acronyms.add(initials);
+      }
+    }
+  }
+  return { vocab, prefixes, acronyms, lang: detectLanguage(rawText) };
+}
+
+/**
+ * Reports technical words or domain acronyms in `text` that `source` (the note text or its `sourceTerms`) does not have.
+ * Distinct clinical suffixes (`tetany` vs `tetanic`, `nephritic` vs `nephrotic`, `acidosis` vs `acidaemia`) never match each other.
+ */
+export function checkTerms(text, source) {
+  const line = typeof text === "string" ? text.normalize("NFC") : "";
+  const src = source && typeof source === "object" && source.vocab instanceof Set ? source : sourceTerms(String(source ?? ""));
+  const lineLang = detectLanguage(line);
+  // Cross-language translation changes word roots legitimately; same-language items must keep the note's own technical words.
+  if (src.lang && lineLang && src.lang !== lineLang) return { ok: true, status: "pass", extra: [], findings: [] };
+  const extra = [];
+  const compoundGrounded = form => TECH_PREFIXES.some(prefix => form.startsWith(prefix) && src.prefixes.has(prefix) && src.vocab.has(form.slice(prefix.length)));
+  for (const raw of line.match(/[\p{L}][\p{L}\p{N}]*/gu) ?? []) {
+    const forms = singularForms(foldAscii(raw));
+    if (forms.some(form => TERM_META_WORDS.has(form))) continue;
+    if (forms.some(form => form.length >= 5 && TECH_RE.test(form)) && !forms.some(form => src.vocab.has(form) || compoundGrounded(form))) extra.push(raw);
+  }
+  for (const acronym of line.match(ACRONYM_RE) ?? []) {
+    if (!ACRONYM_SKIP.has(acronym) && !src.acronyms.has(acronym) && !src.vocab.has(foldAscii(acronym))) extra.push(acronym);
+  }
+  const unique = [...new Set(extra)];
+  if (!unique.length) return { ok: true, status: "pass", extra: [], findings: [] };
+  return {
+    ok: false,
+    status: "fail",
+    extra: unique,
+    findings: [{
+      class: "scope",
+      code: "ungrounded_term",
+      message: `Technical term not in source note: ${unique.join(", ")}`,
+      extra: unique,
+      action: "retry",
+    }],
+  };
+}
 /** Whether a sentence carries a red flag: a contraindication, dose limit, warning, never, avoid, must not, or a command not to act. */
 export function isRedFlag(text) {
   const value = typeof text === "string" ? text.normalize("NFC") : "";
@@ -1429,6 +1654,18 @@ function compareUncertainty(lineTokens, evTokens, action) {
 
 const limitReadings = token => ("also" in token ? [token.direction, token.also] : [token.direction]);
 const sameLimit = (a, b) => limitReadings(a).some(reading => limitReadings(b).includes(reading));
+const EURO_THOUSANDS_DOT_RE = /^[-−]?[1-9]\d{0,2}\.\d{3}$/;
+function rawDotThousands(token) {
+  const digits = String(token.raw ?? "").replace(/^[>=<≥≤↑↓€$£\s]+|[€$£%\s\p{L}\/²³µμ.-]+$/gu, "");
+  if (!EURO_THOUSANDS_DOT_RE.test(digits)) return null;
+  const sign = digits.startsWith("-") || digits.startsWith("−") ? -1 : 1;
+  return sign * Number(digits.replace(/^[-−]/, "").replace(/\./g, ""));
+}
+function sameNumericValue(a, b) {
+  if (a.value === b.value) return true;
+  const aDot = rawDotThousands(a), bDot = rawDotThousands(b);
+  return (aDot !== null && aDot === b.value) || (bDot !== null && bDot === a.value);
+}
 
 function numberMatches(lineNum, evNums, peerLineNums = []) {
   if (lineNum.high !== undefined) {
@@ -1436,12 +1673,10 @@ function numberMatches(lineNum, evNums, peerLineNums = []) {
       e => e.high !== undefined && e.value === lineNum.value && e.high === lineNum.high && e.unit === lineNum.unit && e.direction === lineNum.direction,
     );
     if (exactRange) return { ok: true };
-    // Allow range composed from two evidence numbers sharing the same unit (when un-directed).
-    if (lineNum.direction === null) {
-      const hasLow = evNums.some(e => e.high === undefined && e.value === lineNum.value && e.unit === lineNum.unit);
-      const hasHigh = evNums.some(e => e.high === undefined && e.value === lineNum.high && e.unit === lineNum.unit);
-      if (hasLow && hasHigh) return { ok: true };
-    }
+    // Allow range composed from two evidence numbers sharing the same unit ("20% to 30%", "up to 20% to 30%").
+    const hasLow = evNums.some(e => e.high === undefined && sameNumericValue(e, lineNum) && e.unit === lineNum.unit && e.direction === lineNum.direction);
+    const hasHigh = evNums.some(e => e.high === undefined && e.value === lineNum.high && e.unit === lineNum.unit && (e.direction === null || e.direction === lineNum.direction));
+    if (hasLow && hasHigh) return { ok: true };
     const sameRangeVals = evNums.filter(e => e.high !== undefined && e.value === lineNum.value && e.high === lineNum.high);
     if (sameRangeVals.some(e => e.unit === lineNum.unit)) return { ok: false, code: "direction_mismatch" };
     if (sameRangeVals.length > 0) return { ok: false, code: "unit_mismatch" };
@@ -1449,7 +1684,7 @@ function numberMatches(lineNum, evNums, peerLineNums = []) {
   }
 
   const exact = evNums.some(
-    e => e.high === undefined && e.value === lineNum.value && e.unit === lineNum.unit && sameLimit(e, lineNum),
+    e => e.high === undefined && sameNumericValue(e, lineNum) && e.unit === lineNum.unit && sameLimit(e, lineNum),
   );
   if (exact) return { ok: true };
 
@@ -1464,7 +1699,7 @@ function numberMatches(lineNum, evNums, peerLineNums = []) {
     if (matchesRangePair) return { ok: true };
   }
 
-  const sameVal = evNums.filter(e => e.high === undefined && e.value === lineNum.value);
+  const sameVal = evNums.filter(e => e.high === undefined && sameNumericValue(e, lineNum));
   if (sameVal.some(e => e.unit === lineNum.unit)) return { ok: false, code: "direction_mismatch" };
   if (sameVal.length > 0) return { ok: false, code: "unit_mismatch" };
   return { ok: false, code: "invented_number" };
@@ -1818,7 +2053,7 @@ function toAuthorLine(brief, fallbackText) {
 }
 
 export function checkLine(line, evidence, options = {}) {
-  const { unitText, brief, pins, retryAvailable = true } = options;
+  const { unitText, brief, pins, retryAvailable = true, sourceTerms: noteTerms = null } = options;
 
   // Author lines pass payload checks directly; still check pins if supplied.
   if (isAuthorText(line)) {
@@ -1898,6 +2133,10 @@ export function checkLine(line, evidence, options = {}) {
   const numRes = compareNumbers(workingText, linePayload.number, evPayload.number);
   workingText = numRes.sanitized;
   classFindings.number = numRes.findings;
+  if (noteTerms) {
+    const termRes = checkTerms(workingText, noteTerms);
+    if (!termRes.ok) classFindings.scope.push(...termRes.findings.map(finding => ({ ...finding, action: semanticAction })));
+  }
 
   for (const cls of PAYLOAD_CLASSES) {
     findings.push(...classFindings[cls]);
@@ -2058,7 +2297,7 @@ const hasWords = text => /[\p{L}\p{N}]/u.test(String(text ?? ""));
  * Section lines are model lines quoting units of their own section, else the heading's local stop.
  * A chunk with nothing to fold makes no call; a reply that leaves no usable line throws `FOLD_INVALID`.
  */
-export async function checkLadderChunk(ask, { units, stops, pins = [], sectionIds = [] }) {
+export async function checkLadderChunk(ask, { units, stops, pins = [], sectionIds = [], outLang = null }) {
   const unitOf = new Map(units.map(unit => [unit.elementId, unit]));
   const textOf = new Map(units.map(unit => [unit.elementId, unit.text]));
   if (!units.some(unit => unit.kind === "heading" || (!unit.raw && hasWords(unit.text)))) return { written: [], sections: [], warnings: 0, retried: [] };
@@ -2105,8 +2344,18 @@ export async function checkLadderChunk(ask, { units, stops, pins = [], sectionId
     return line.fallback === null && line.resolved.by === "model" && RETRY_CLASSES.some(name => line.checks[name] === "fail");
   });
 
-  const first = await ask(null);
-  const accepted = accept(first);
+  let first = await ask(null);
+  let accepted = accept(first);
+  if (outLang) {
+    const sourceLang = detectLanguage(units.map(unit => unit.text).join(" "));
+    const modelWords = [...accepted.values()].flatMap(entry => LADDER_STOPS.map(stop => entry[stop])).filter(line => line?.by === "model").map(line => line.text).join(" ");
+    const replyLang = detectLanguage(modelWords);
+    if (isWrongLanguage(modelWords, outLang) && (!sourceLang || replyLang !== sourceLang)) {
+      const reasked = await ask(Object.fromEntries([...accepted.keys()].map(id => [id, { lang: outLang }])));
+      const next = accept(reasked);
+      if (next.size) { first = reasked; accepted = next; }
+    }
+  }
   const results = new Map([...accepted].map(([id, entry]) => [id, check(entry, true)]));
   const retry = Object.fromEntries([...results].filter(([, result]) => lost(result))
     .map(([id, result]) => [id, retryWords(LADDER_STOPS.map(stop => ({ lost: result.stops[stop].retryTokens, added: result.stops[stop].addedTokens })))]));

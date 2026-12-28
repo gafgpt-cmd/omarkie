@@ -1,12 +1,16 @@
 import { leftOutByPart } from "./fold-choice.mjs";
-import { estudioElements } from "./fold-estudio.mjs";
+import { estudioElements, isRuleExceptionTable } from "./fold-estudio.mjs";
 import { foldTopic } from "./fold-topic.mjs";
 import { clockLabel } from "./voice.mjs";
 
 const inline = value => value.trim().replace(/\s+/gu, " ").replace(/&/g, "&amp;").replace(/[\\`*_[\]<>!#|~]/g, "\\$&")
   .replace(/^(?:[+-]|\d{1,9}[.)](?= |$))/, marker => `${marker.slice(0, -1)}\\${marker.at(-1)}`);
 const mermaidLabel = value => value.trim().replace(/\s+/gu, " ").replace(/["#&%|`<>\\]/g, char => `#${char.charCodeAt(0)};`);
-const blockNames = { presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis" };
+const blockNames = {
+  presentation: "Presentation", causes: "Causes", mechanism: "Mechanism", uses: "Uses", dx: "Diagnosis", tx: "Treatment",
+  monitoring: "Monitoring", complications: "Complications", pitfall: "Pitfalls", prognosis: "Prognosis",
+  rules: "Rules", exceptions: "Exceptions", scope: "Scope", criteria: "Criteria", points: "Key points",
+};
 
 export function topicMarkdown(title, ladder) {
   const topic = foldTopic(ladder);
@@ -50,8 +54,9 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
   list(label("Typical case"), sheet.caso, item => fact(`**${inline(item.entity)}:** ${inline(item.text)}`, item));
   for (const comparison of sheet.vs) {
     const title = inline(comparison.title);
-    blocks.push(`## ${label("{{title}} (vs)").replace("{{title}}", () => title)}`);
-    table([label("Name"), ...comparison.columns.map(inline)], comparison.rows.map(row => [
+    const ruleTable = isRuleExceptionTable(comparison);
+    blocks.push(`## ${ruleTable ? title : label("{{title}} (vs)").replace("{{title}}", () => title)}`);
+    table([label(ruleTable ? "Action" : "Name"), ...comparison.columns.map(inline)], comparison.rows.map(row => [
       `${inline(row.label)}${row.stars ? ` ${"★".repeat(row.stars)}` : ""}`,
       ...row.cells.map(cell => fact(inline(cell.text), cell)),
     ]));
