@@ -14,11 +14,15 @@ Inspected source -> adapted module in src/plugins/ports:
 - src/expression/parse.ts + src/query/parse.ts + src/query/query.ts -> dataview-query.ts
 - src/expression/context.ts + binaryop.ts + functions.ts + src/query/engine.ts + src/data-index/resolver.ts -> dataview-engine.ts
 - frontmatter typing from src/data-import/markdown-file.ts -> dataview-engine.ts
+- src/data-import/inline-field.ts + list and field import from src/data-import/markdown-file.ts + src/data-model/markdown.ts -> dataview-notes.ts
 - fence rendering (no upstream UI code) -> dataview.ts
 
-Left out, rejected with a message: TASK and CALENDAR views, csv() sources, DataviewJS and inline JS,
+Left out, rejected with a message: CALENDAR views, csv() sources, DataviewJS and inline JS,
 regex functions, elink(), hash(), durationformat(). Read as empty with a warning: file.mtime/ctime/mday/cday.
-Not read: inline fields (key:: value); only frontmatter. file.size counts note bytes.
+Inline fields are read from paragraphs, headings, tables and list items, never from code, formulas or HTML blocks.
+Fixed while porting: two bracketed fields side by side are both kept.
+List items leave out subtasks (use children), position, real and header (use line and section).
+Task marks in results are read-only; upstream ticks the task in its note. file.size counts note bytes.
 No background index, file watcher, remote fetch or CSV file read included.
 
 Spaced Repetition

@@ -12,13 +12,14 @@ export interface ActiveNote { relative: string | null; content: string }
 export interface PortProvider {
   snapshot(): Promise<PortSnapshot>;
   activeNote(): ActiveNote;
-  open(relative: string): Promise<boolean>;
+  /** Opens the note, at `line` (from 1) when given. */
+  open(relative: string, line?: number): Promise<boolean>;
   draftCards(drafts: CardDraftSource[], found: number): void;
 }
 /** What a port calls. */
 export interface PortAPI {
   vault: { snapshot(): Promise<PortSnapshot> };
-  note: { active(): ActiveNote; open(relative: string): Promise<boolean> };
+  note: { active(): ActiveNote; open(relative: string, line?: number): Promise<boolean> };
   cards: { draft(drafts: CardDraftSource[], found: number): void };
 }
 /** The slice of the plugin runtime context the ports use. */
@@ -90,7 +91,10 @@ export function portHost(plugin: { name: string; capabilities?: readonly Capabil
     vault: { snapshot: async () => after(need("vault:read").snapshot()) },
     note: {
       active: () => need("note:read").activeNote(),
-      open: async relative => { const host = need("note:open"); return after(host.open(folderPath(relative))); },
+      open: async (relative, line) => {
+        const host = need("note:open"), path = folderPath(relative);
+        return after(Number.isSafeInteger(line) && line! > 0 ? host.open(path, line) : host.open(path));
+      },
     },
     cards: {
       draft: (drafts, found) => {

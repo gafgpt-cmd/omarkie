@@ -1,7 +1,7 @@
 // Dataview Query Language parser, ported from blacksmithgu/obsidian-dataview (MIT)
 // src/expression/parse.ts and src/query/parse.ts. Provenance: third-party/obsidian-ports/NOTICE.
 // Parsimmon combinators become a hand-written recursive descent parser with the same grammar;
-// TASK and CALENDAR views and csv() sources are out of scope and rejected with a clear message.
+// CALENDAR views and csv() sources are out of scope and rejected with a clear message.
 import { t } from "../../i18n.ts";
 import { Duration, DvDate, Link, type Literal } from "./dataview-values.ts";
 
@@ -31,7 +31,7 @@ export type Operation =
   | { type: "limit"; amount: Field }
   | { type: "group"; field: NamedField }
   | { type: "flatten"; field: NamedField };
-export type Header = { type: "table"; fields: NamedField[]; showId: boolean } | { type: "list"; format?: Field; showId: boolean };
+export type Header = { type: "table"; fields: NamedField[]; showId: boolean } | { type: "list"; format?: Field; showId: boolean } | { type: "task" };
 export interface Query { header: Header; source: Source; operations: Operation[] }
 
 /** A query the parser or engine rejected; line and column point at the furthest parse failure. */
@@ -301,8 +301,9 @@ class Parser {
 
   // Queries.
   header(): Header {
-    const kind = this.need(/(TABLE|LIST|TASK|CALENDAR)/iy, "TABLE, LIST")[1].toUpperCase();
-    if (kind === "TASK" || kind === "CALENDAR") throw new QueryError(t("{{kind}} queries are not supported. Use TABLE or LIST.", { kind }), 1, 1);
+    const kind = this.need(/(TABLE|LIST|TASK|CALENDAR)/iy, "TABLE, LIST, TASK")[1].toUpperCase();
+    if (kind === "CALENDAR") throw new QueryError(t("{{kind}} queries are not supported. Use TABLE, LIST or TASK.", { kind }), 1, 1);
+    if (kind === "TASK") return { type: "task" };
     if (this.eof()) return kind === "TABLE" ? { type: "table", fields: [], showId: true } : { type: "list", showId: true };
     this.ws1();
     const withoutId = !!this.attempt(() => { this.need(/WITHOUT\s+ID/iy, "WITHOUT ID"); this.ws(); return true; });
@@ -369,4 +370,15 @@ export const parseDate = (text: string) => whole(text, parser => parser.date());
 export const parseDatePlus = (text: string) => whole(text, parser => parser.datePlus());
 export const parseDuration = (text: string) => whole(text, parser => parser.duration());
 export const parseEmbedLink = (text: string) => whole(text, parser => parser.embedLink());
+/** An inline field's value: one literal, a comma-separated list of them, or the text as written. */
+export function parseInlineValue(text: string): Literal {
+  const raw = text.trim();
+  if (!raw || raw === "null") return null;
+  // Most values are prose, which no literal starts like; the check saves a failed parse for each of them.
+  if (!/^(?:[-+\d"#![]|true|false)/i.test(raw)) return raw;
+  return whole(raw, parser => {
+    const values = parser.list(() => parser.first<Literal>(() => parser.date(), () => parser.duration(), () => parser.string(), () => parser.tag(), () => parser.embedLink(), () => parser.bool(), () => parser.number()) ?? parser.fail(t("expression")));
+    return values.length > 1 ? values : values[0] ?? null;
+  }) ?? raw;
+}
 export const parseField = (text: string) => { const parser = new Parser(text); parser.ws(); const field = parser.attempt(() => parser.field()); parser.ws(); if (!field || !parser.eof()) throw parser.error(); return field; };
