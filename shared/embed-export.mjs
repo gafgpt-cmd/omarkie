@@ -49,7 +49,7 @@ function standalone(section, content, suffix) {
 function inlineText(text, separator, table) {
   const parts = md.parse(text, {}).flatMap(token => {
     // Pandoc drops a block element written inside a cell together with its text.
-    if (token.type === "html_block") return [token.content.replace(/<!--[\s\S]*?-->|<(?!img\b)\/?[a-z][^>]*>/gi, " ").replace(/\s+/g, " ")];
+    if (token.type === "html_block") return [token.content.replace(/<!-{2}[\s\S]*?-{2}>|<(?!img\b)\/?[a-z][^>]*>/gi, " ").replace(/\s+/g, " ")];
     if (token.type === "inline") return [token.content.replace(/\s*\n\s*/g, " ")];
     if (token.type === "math_block") return [`$${token.content.trim().replace(/\s*\n\s*/g, " ")}$`];
     if (token.type !== "fence" && token.type !== "code_block") return [];
