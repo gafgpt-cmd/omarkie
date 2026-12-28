@@ -1,5 +1,6 @@
 import { wikiSyntax, headingText, headingSlug } from "./wiki-syntax.mjs";
 import { inlineDestination } from "./link-destination.mjs";
+import { parsePandocClasses, parsePandocDivClose, parsePandocDivOpen } from "./pandoc-divs.mjs";
 import { extractSourceMap, parseCitationTag, resolveSourceCitation } from "./source-citations.mjs";
 // Reading the inline text of a paragraph can take time in the square of its length. Up to this length both parsers stay
 // under a tenth of a second whatever it holds; headings, which the outline reads even in a hostile note, get less.
@@ -136,6 +137,49 @@ export function configureDocumentSyntax(md) {
       token.meta = { definition: definitions[match[1]], number: state.env.footnoteNumbers?.[match[1]] || match[1] };
     }
     state.pos += match[0].length; return true;
+  });
+  md.block.ruler.before("fence", "pandoc_div", (state, startLine, endLine, silent) => {
+    if (state.sCount[startLine] >= 4) return false;
+    const start = state.bMarks[startLine] + state.tShift[startLine];
+    const open = parsePandocDivOpen(state.src.slice(start, state.eMarks[startLine]));
+    if (!open) return false;
+    let depth = 1;
+    let end = startLine + 1;
+    for (; end < endLine; end++) {
+      const lineStart = state.bMarks[end] + state.tShift[end];
+      const text = state.src.slice(lineStart, state.eMarks[end]);
+      if (state.sCount[end] < 4 && parsePandocDivOpen(text)) { depth++; continue; }
+      if (state.sCount[end] < 4 && parsePandocDivClose(text, 3)) {
+        depth--;
+        if (depth === 0) break;
+      }
+    }
+    if (depth !== 0 || end >= endLine) return false;
+    if (silent) return true;
+    const bodyStart = state.bMarks[startLine + 1];
+    const bodyEnd = state.bMarks[end];
+    const token = state.push("pandoc_div", "div", 0);
+    token.block = true;
+    token.map = [startLine, end + 1];
+    token.content = bodyStart < bodyEnd ? state.src.slice(bodyStart, bodyEnd).replace(/\n$/, "") : "";
+    token.meta = { classes: open.classes };
+    state.line = end + 1;
+    return true;
+  }, { alt: ["paragraph", "reference", "blockquote", "list"] });
+  md.inline.ruler.before("link", "pandoc_span", (state, silent) => {
+    if (state.src.charCodeAt(state.pos) !== 0x5b /* [ */) return false;
+    const match = /^\[([^[\]\n]+)\]\{([^{}\n]+)\}/.exec(state.src.slice(state.pos, state.posMax));
+    if (!match) return false;
+    const classes = parsePandocClasses(match[2]);
+    if (!classes.length) return false;
+    if (!silent) {
+      const token = state.push("pandoc_span", "span", 0);
+      token.markup = match[0];
+      token.content = match[1];
+      token.meta = { classes };
+    }
+    state.pos += match[0].length;
+    return true;
   });
   md.block.ruler.before("paragraph", "toc", (state, startLine, _endLine, silent) => {
     const raw = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine]);

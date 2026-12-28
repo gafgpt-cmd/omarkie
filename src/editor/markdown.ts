@@ -359,7 +359,7 @@ export function editableHtml(
 let blockCounts = new Map<string, { fences: number; images: number }>();
 function countBlock(kind: string, source: string) {
   if (["empty", "frontmatter", "toc"].includes(kind) || ((kind === "fence" || /^\$\$\s*$/.test(source)) && !source.includes("\n"))) return { fences: 0, images: 0 };
-  if (["html_preview", "html_block"].includes(kind) || /^\$\$/.test(source)) return { fences: 1, images: 0 };
+  if (["html_preview", "html_block", "pandoc_div"].includes(kind) || /^\$\$/.test(source)) return { fences: 1, images: 0 };
   if (!/!\[|<|```|~~~/.test(source)) return { fences: 0, images: 0 };
   let fences = 0, images = 0;
   for (const token of md.parse(source, { fragment: true })) {

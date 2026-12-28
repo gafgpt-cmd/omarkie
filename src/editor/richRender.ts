@@ -218,9 +218,10 @@ export function renderNode(
     // Drawn like a comment inside a paragraph, so the words stay on the page and the caret can reach them.
     const id = leaf(node.source);
     html = `<p><span data-leaf="${id}"><span class="md-inline" data-mark="comment" data-inline-from="0" data-inline-to="${node.source.length}"><span class="md-object-source">${escapeHtml(node.source)}</span><span class="md-view" contenteditable="false"><span class="md-comment-view">${escapeHtml(node.source.trim().slice(4, -3).trim()) || t("注释")}</span></span></span></span></p>`;
-  } else if (["html_preview", "html_block"].includes(node.kind)) {
+  } else if (["html_preview", "html_block", "pandoc_div"].includes(node.kind)) {
     const { id, raw } = fenceLeaf();
-    html = `<div class="md-fence md-html" contenteditable="false" data-fence="${id}"><div class="fence-preview">${renderMarkdown(node.source, documentId, { standalone: true })}</div><pre class="fence-body"><code>${escapeHtml(raw)}</code></pre><span class="fence-language">html</span></div>`;
+    const label = node.kind === "pandoc_div" ? "div" : "html";
+    html = `<div class="md-fence md-html" contenteditable="false" data-fence="${id}"><div class="fence-preview">${renderMarkdown(node.source, documentId, { standalone: true })}</div><pre class="fence-body"><code>${escapeHtml(raw)}</code></pre><span class="fence-language">${label}</span></div>`;
   } else if (node.kind === "frontmatter") {
     const id = leaf(node.source, null, "code");
     html = `<div class="md-frontmatter-block">${propertyChips(node.source)}<pre class="md-frontmatter"><code data-leaf="${id}">${escapeHtml(node.source)}</code></pre></div>`;
@@ -439,6 +440,10 @@ function tokenInlineHtml(
     }
     if (token.type === "comment") {
       const source = spelling(token.markup, cursor); append(object(source, `<span class="md-comment-view">${escapeHtml(token.content.trim()) || t("注释")}</span>`, "comment", cursor)); cursor += source.length; continue;
+    }
+    if (token.type === "pandoc_span") {
+      const view = renderMarkdown(token.markup, documentId, { ...environment, fragment: true }).replace(/^<p>|<\/p>\n?$/g, "");
+      const source = spelling(token.markup, cursor); append(object(source, view, "pandoc-span", cursor)); cursor += source.length; continue;
     }
     if (["sup", "sub", "emoji", "footnote_ref"].includes(token.type)) {
       const from = cursor;
