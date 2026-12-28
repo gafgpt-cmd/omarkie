@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
+import { pandocPath } from "../electron/interchange.mjs";
 import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "embeds-desktop-"))), vault = path.join(root, "vault"), profile = path.join(root, "profile");
@@ -87,7 +87,7 @@ try {
   };
   const docx = await word("export.docx");
   await expect(page.getByText("DOCX exported.", { exact: true }).first()).toBeVisible({ timeout: 30000 });
-  assert.equal((await promisify(execFile)("pandoc", [docx, "--to=plain"])).stdout.trim().replace(/\n{2,}/g, "\n"), "Home\nSeñales\nVisible text plus draft\nAfter");
+  assert.equal((await promisify(execFile)(await pandocPath(), [docx, "--to=plain"])).stdout.trim().replace(/\n{2,}/g, "\n"), "Home\nSeñales\nVisible text plus draft\nAfter");
   await open("loose.md");
   const refused = await word("refused.docx");
   await expect(page.getByText("Not exported. Embeds without text: loose.md:3 ![[Nowhere]] Embedded note not found.", { exact: true }).first()).toBeVisible();
