@@ -101,6 +101,36 @@ test("one diff, accept two of four, undo restores bytes and marks; stale note re
   assert.match(await readFile(path.join(folder, "Note.md"), "utf8"), /> \[!TIP\]\n> Shorten this\./);
 });
 
+// Bug: Flatten refused a note with highlights that never had anything on Glass ("Glass note not found.").
+test("a note with highlights and no Glass: the preview leaves no trace, Accept writes, Undo and Glass undo take it back", async () => {
+  const { folder, service } = await vault();
+  const file = path.join(folder, "Note.md"), read = () => readFile(file, "utf8");
+  const marked = "# Title\n\nFirst paragraph with ==salt water==.\n\nLast paragraph.\n";
+  const highlights = [{ id: "mark-1", quote: "salt water", line: 3 }];
+  const before = (await readdir(folder)).sort();
+  const { flatten } = await service.request({ action: "flatten-preview", note: "Note.md", highlights });
+  assert.deepEqual(flatten.hunks.map(hunk => hunk.id), ["hl-mark-1"]);
+  assert.deepEqual(flatten.stays, []);
+  const unapproved = await service.request({ action: "flatten-accept", note: "Note.md", highlights, accept: ["hl-mark-1"] });
+  assert.equal(unapproved.needsUser, true, "a call without approval only previews");
+  assert.deepEqual((await readdir(folder)).sort(), before, "a preview makes no Glass store");
+
+  await writeFile(file, `${text}\nAdded on disk.\n`);
+  const accept = { action: "flatten-accept", note: "Note.md", highlights, accept: ["hl-mark-1"], approved: true, expectedHash: flatten.baseHash };
+  const stale = await service.request(accept);
+  assert.equal(stale.stale, true, "a note changed since the preview is previewed again");
+  assert.deepEqual(stale.preview.hunks.map(hunk => hunk.id), ["hl-mark-1"]);
+  await writeFile(file, text);
+
+  const done = await service.request(accept);
+  assert.deepEqual(done.merge.highlights, ["mark-1"]);
+  assert.equal(await read(), marked);
+  await service.request({ action: "merge-undo", note: "Note.md", merge: done.merge.id });
+  assert.equal(await read(), text);
+  assert.deepEqual((await service.request({ action: "undo", note: "Note.md" })).highlights, { restore: [], drop: ["mark-1"] });
+  assert.equal(await read(), marked, "the first flatten of a note is a Glass step like any other");
+});
+
 test("a highlight whose words sit on another line stays on Glass", async () => {
   const { folder, service, add } = await vault();
   await add("m-kept", { kind: "comment", text: "Mine.", anchor: anchor("Last paragraph.") });
