@@ -102,7 +102,17 @@ mark,.rich-document mark,.print-document mark{background:var(--selected);color:v
 .note-embed-paragraph{margin:1em 0}
 @media print{.note-embed{background:none}}
 .utility-dialog:has(.base-dialog){width:min(960px,calc(100vw - 40px))}
-.base-path{margin:0 0 12px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.base-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:30px;margin:0 0 12px;font-size:12px;color:var(--muted)}
+.base-path{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.base-travel{display:inline-flex;gap:2px}
+.base-button{font:inherit;font-size:12px;color:var(--ink);border:1px solid var(--border);border-radius:4px;padding:5px 10px;background:transparent}
+.base-button:hover:not(:disabled),.base-button[aria-expanded=true]{background:var(--selected)}.base-button:disabled{color:var(--muted);cursor:default}
+.base-options{display:flex;flex-wrap:wrap;gap:16px 40px;margin:0 0 20px;font-size:13px}
+.base-options-columns{flex:1 1 300px;max-width:460px;display:grid;gap:4px}
+.base-options-head,.base-option{display:grid;grid-template-columns:minmax(0,1fr) 170px 28px;gap:8px;align-items:center}
+.base-options-head{font-size:12px;color:var(--muted)}.base-option-name{overflow-wrap:anywhere}
+.base-options :is(select,input){box-sizing:border-box;width:100%;min-width:0;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--border);border-radius:4px;padding:4px 6px}
+.base-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:6px;padding-right:36px}
+.base-options-group{flex:0 1 220px;display:grid;gap:10px;align-content:start}.base-options-group label{display:grid;gap:4px}.base-options-group label span{font-size:12px;color:var(--muted)}
 .base-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--border)}
 .base-tabs [role=tab]{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:13px;padding:6px 10px;margin-bottom:-1px;cursor:pointer}
 .base-tabs [role=tab][aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
@@ -115,6 +125,16 @@ mark,.rich-document mark,.print-document mark{background:var(--selected);color:v
 .base-table .base-number{text-align:right}.base-table td.base-name{font-weight:600;color:var(--accent)}
 .base-row{cursor:pointer}.base-row:hover{background:color-mix(in srgb,var(--paper) 92%,var(--accent))}
 .base-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;background:color-mix(in srgb,var(--paper) 88%,var(--accent))}
+.base-group :is(.base-group-name,.base-group-count){margin-right:12px}.base-group-name{font-weight:600;color:var(--ink)}.base-group-count{font-size:12px;font-weight:400;color:var(--muted)}
+.base-table .base-group th{position:static;padding-top:16px}div.base-group{margin:18px 0 8px;font-size:13px}div.base-group:first-child{margin-top:0}
+.base-table .base-total td{color:var(--ink);font-weight:600}.base-total-name{font-size:12px;font-weight:400;color:var(--muted)}
+.base-table tfoot td{border-top:2px solid var(--border);border-bottom:0}
+.base-card-totals{display:flex;flex-wrap:wrap;gap:4px 24px;margin:8px 2px 0;font-size:13px}.base-card-totals div{display:flex;gap:6px}.base-card-totals dt{color:var(--muted)}.base-card-totals dd{margin:0;font-weight:600}
+[data-column]{cursor:text}[data-column]:hover{box-shadow:inset 0 0 0 1px var(--border)}[data-column]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+[data-column] input[type=checkbox]{cursor:pointer}
+.base-field{display:block;box-sizing:border-box;width:max(9em,100%);min-height:0;margin:-3px 0;padding:2px 4px;font:inherit;text-align:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--accent);border-radius:3px}
+.base-held{height:0;overflow:hidden;visibility:hidden}.base-frame{contain:inline-size}
+input.base-field{height:calc(1lh + 6px)}textarea.base-field{resize:vertical}
 .base-count{margin:10px 0 0;font-size:12px;color:var(--muted)}
 :is(.base-surface,.base-embed) .base-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;list-style:none;margin:0;padding:2px}
 .base-cards .base-card{border:1px solid var(--border);border-radius:6px;padding:10px 12px;background:var(--paper);font-size:13px;margin:0}

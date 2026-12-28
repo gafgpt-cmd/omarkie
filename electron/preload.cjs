@@ -110,6 +110,7 @@ contextBridge.exposeInMainWorld("desktop", {
   },
   vaultSnapshot: chaptersOnly => call("vaultSnapshot", chaptersOnly),
   readNotes: (relatives, expectedFolder) => call("readNotes", relatives, expectedFolder),
+  writeNote: (relative, before, after, expectedFolder) => call("writeNote", relative, before, after, expectedFolder),
   courseRecall: (vault, notes) => call("courseRecall", vault, notes),
   bibliography: (folder, action, value) => call("bibliography", folder, action, value),
   exportBundle: payload => call("exportBundle", payload),

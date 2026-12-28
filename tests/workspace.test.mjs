@@ -92,3 +92,15 @@ test("vault search includes large notes and more than 30 MiB without blocking ti
     const expired = await workspace.search(files, "absent", { timeout: 0 }); assert.equal(expired.timedOut, true);
   } finally { clearInterval(timer); }
 });
+test("a new Base lists the folder it is made in and never replaces a file", async () => {
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-new-base-"))), folder = path.join(directory, "Unit 1", "Drugs");
+  await mkdir(folder, { recursive: true });
+  const store = new DocumentStore(path.join(directory, "data")), workspace = new Workspace(store.dataDir); await store.scan(directory);
+  const { newPath } = await workspace.execute({ action: "new-base", path: folder, name: "Half-lives" }, store);
+  assert.equal(newPath, path.join(folder, "Half-lives.base"));
+  assert.match(await readFile(newPath, "utf8"), /^filters:\n {2}and:\n {4}- file\.inFolder\("Unit 1\/Drugs"\)\nviews:\n/);
+  await writeFile(newPath, "views: []\n");
+  await assert.rejects(workspace.execute({ action: "new-base", path: folder, name: "Half-lives.base" }, store), /已存在/);
+  assert.equal(await readFile(newPath, "utf8"), "views: []\n");
+  await assert.rejects(workspace.execute({ action: "new-base", path: directory, name: "../escape" }, store), /无效/);
+});

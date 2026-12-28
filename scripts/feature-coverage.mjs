@@ -77,6 +77,7 @@ export const ipc = {
   onFoldProgress: { command: "fold" },
   vaultSnapshot: { command: "document-tools" },
   readNotes: { ui: "Sidebar > folder right-click > Fold a whole course", anchor: 't("Fold a whole course")' },
+  writeNote: { ui: "Base > click a value", anchor: 't("Edit {{property}}", { property: label })' },
   courseRecall: { ui: "Sidebar > folder right-click > Fold a whole course", anchor: 't("Fold a whole course")' },
   bibliography: { command: "document-tools" },
   exportBundle: { command: "document-tools" },

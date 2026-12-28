@@ -4,13 +4,14 @@ import { host } from "../host";
 import type { FileEntry, FileOperation, RecentEntry, SearchMatch, SearchResult } from "../types";
 import { t } from "../i18n";
 
-export function FileOperationDialog({ operation, files, folder, run, close }: { operation: FileOperation; files: FileEntry[]; folder: string | null; run(operation: FileOperation): Promise<void>; close(): void }) {
+export function FileOperationDialog({ operation, files, folder, run, close }: { operation: FileOperation; files: FileEntry[]; folder: string | null; run(operation: FileOperation): Promise<(() => void) | void>; close(): void }) {
   const [name, setName] = useState(operation.name || ""), [target, setTarget] = useState(folder || "");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const titles = { "new-file": t("新建文件"), "new-folder": t("新建文件夹"), duplicate: t("创建副本"), rename: t("重命名"), move: t("移动到文件夹"), trash: t("移到废纸篓"), undo: t("撤销文件操作") };
-  async function submit() { setBusy(true); setError(""); try { await run({ ...operation, name: name.trim(), target }); close(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }
+  const titles = { "new-file": t("新建文件"), "new-folder": t("新建文件夹"), "new-base": t("New Base"), duplicate: t("创建副本"), rename: t("重命名"), move: t("移动到文件夹"), trash: t("移到废纸篓"), undo: t("撤销文件操作") };
+  async function submit() { setBusy(true); setError(""); try { const then = await run({ ...operation, name: name.trim(), target }); close(); then?.(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }
   return <Dialog title={titles[operation.action]} close={() => { if (!busy) close(); }}><form onSubmit={event => { event.preventDefault(); void submit(); }}>
     <p className="dialog-note workspace-path file-operation-path">{operation.path}</p>
+    {operation.action === "new-base" && <p className="dialog-note file-operation-path">{t("It lists the notes in this folder and in the folders inside it.")}</p>}
     {operation.action === "move" ? <label className="workspace-field">{t("目标文件夹")}<select aria-label={t("目标文件夹")} value={target} onChange={e => setTarget(e.target.value)}><option value={folder || ""}>{folder?.slice(folder.lastIndexOf(folder.startsWith("/") ? "/" : "\\") + 1) || t("当前文件夹")}</option>{files.filter(file => file.isDirectory === "true").map(file => <option key={file.path} value={file.path}>{file.relative}</option>)}</select></label> : <label className="workspace-field">{t("名称")}<input aria-label={t("文件名称")} value={name} required maxLength={200} onChange={e => setName(e.target.value)} onFocus={event => { const end = event.target.value.lastIndexOf("."); event.target.setSelectionRange(0, end > 0 ? end : event.target.value.length); }} /></label>}
     {error && <p role="alert" className="form-error">{error}</p>}<div className="dialog-actions"><button type="button" disabled={busy} onClick={close}>{t("取消")}</button><button className="primary-button" disabled={busy || (!name.trim() && operation.action !== "move")}>{busy ? t("正在处理…") : t("确定")}</button></div>
   </form></Dialog>;

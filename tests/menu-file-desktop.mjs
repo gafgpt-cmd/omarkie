@@ -285,10 +285,12 @@ await runMenuAudit(async () => {
     visible: (await readGlassSettings(workspace, { appData })).visible,
     appData: (await glassStateFile(workspace, { appData })).startsWith(path.join(appData, "glass-vaults") + path.sep),
   })).toEqual({ visible: false, appData: true });
-  for (const [action, name] of [["new-file", "menu-created.md"], ["new-folder", "menu-created-folder"]]) {
+  for (const [action, name] of [["new-file", "menu-created.md"], ["new-folder", "menu-created-folder"], ["new-base", "menu-created.base"]]) {
     await command(action);
     await page.getByRole("dialog").getByLabel(t("文件名称"), { exact: true }).fill(name);
     await page.getByRole("dialog").getByRole("button", { name: t("确定"), exact: true }).click({ force: true });
+    // A new Base opens on its columns.
+    if (action === "new-base") { await expect(page.getByRole("dialog", { name: "menu-created", exact: true }).getByLabel(t("Add a column"), { exact: true })).toBeFocused(); await page.keyboard.press("Escape"); }
     await expect(page.getByRole("dialog")).toHaveCount(0);
     if (action === "new-folder") assert.ok((await stat(path.join(workspace, name))).isDirectory());
     else await expect(page.getByRole("button", { name, exact: true })).toBeVisible();

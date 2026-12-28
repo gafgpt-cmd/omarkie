@@ -10,6 +10,7 @@
     {"label":"最近文件与文件夹…","action":"recent"},
     {"label":"在文件夹中新建文件…","action":"new-file","divider":true},
     {"label":"新建文件夹…","action":"new-folder"},
+    {"label":"New Base…","action":"new-base"},
     {"label":"撤销文件操作","action":"undo-file"},
     {"label":"保存","action":"save","key":"Mod-S","context":"document","divider":true},
     {"label":"另存为…","action":"saveAs","key":"Mod-Shift-S","context":"document"},

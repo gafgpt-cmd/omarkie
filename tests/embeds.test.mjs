@@ -108,6 +108,25 @@ test("drafts win over disk, edits and deletes invalidate only the changed note",
   assert.equal((await embeds.section(from, "Source#Part")).state, "missing");
 });
 
+// Intent: a value typed or a grouping chosen in a Base shows at once. The folder list may be seconds behind on a busy
+// computer, and a read may have begun before the write.
+test("a file the app wrote reads back new before the folder is listed again, also past a read already under way", async () => {
+  const notes = { "Books.base": "views:\n  - type: table\n" }, held = [];
+  const embeds = createEmbedSource({ read: relatives => {
+    const found = relatives.map(relative => ({ relative, content: notes[relative] }));
+    return new Promise(resolve => held.push(() => resolve(found)));
+  } });
+  embeds.setFiles([{ relative: "Books.base", modified: "1", created: "1" }]);
+  const early = embeds.notes(["Books.base"]);
+  notes["Books.base"] = "views:\n  - type: table\n    groupBy: status\n";
+  assert.deepEqual(embeds.written("Books.base"), { changed: ["Books.base"], paths: false });
+  held.shift()(); await early;
+  const next = embeds.notes(["Books.base"]);
+  held.shift()?.();
+  assert.deepEqual(await next, [{ relative: "Books.base", content: "views:\n  - type: table\n    groupBy: status\n" }]);
+  assert.equal(embeds.files()[0].created, "1");
+});
+
 test("rebasing keeps external, anchor, rooted and basename links and encodes rewritten paths", () => {
   const markdown = "[web](https://example.test/x) [here](#part) [root](/abs.md) ![[pic.png]] ![[img/a b.png|200]] [note](sub/My Note.md#h) [[sub/Other]] [[gone/Note]]";
   const rebased = rebaseLinks(markdown, "b/Topic.md", "a/home.md", path => path === "b/sub/Other");

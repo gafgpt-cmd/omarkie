@@ -32,6 +32,7 @@ function changed(result: { changed: string[]; paths: boolean }) {
   timer = window.setTimeout(() => { for (const listener of listeners) listener(); }, 150);
 }
 export function updateEmbedFiles(files: { relative: string; modified?: string; isDirectory?: string }[]) { if (source) changed(source.setFiles(files)); }
+export function embedFileWritten(relative: string) { if (source) changed(source.written(relative)); }
 export function updateEmbedDrafts(drafts: Note[]) { if (source) changed(source.setDrafts(drafts)); }
 export function onEmbedsChanged(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
 export const vaultFiles = () => source?.files() ?? [];

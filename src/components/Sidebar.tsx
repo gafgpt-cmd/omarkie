@@ -27,6 +27,8 @@ interface Props {
   select(id: string): void;
   openToken(token: string): void;
   openFolder(): void;
+  // The host can write a Base and the notes it lists.
+  newBase?: boolean;
   foldCourse?(folder: string): void;
   create(): void;
   refresh(): void;
@@ -72,14 +74,14 @@ export function Sidebar(props: Props) {
     opener.current = document.activeElement as HTMLElement | null;
     const bounds = keyboard ? event.currentTarget.getBoundingClientRect() : null;
     setMenu({ x: Math.min(bounds?.left ?? ("clientX" in event ? event.clientX : 0), window.innerWidth - 210),
-      y: Math.min(bounds?.bottom ?? ("clientY" in event ? event.clientY : 0), window.innerHeight - 380), file });
+      y: Math.min(bounds?.bottom ?? ("clientY" in event ? event.clientY : 0), window.innerHeight - 410), file });
   };
   function operate(action: FileOperation["action"]) {
     const file = menu?.file, directory = file?.isDirectory === "true";
     const parent = directory ? file!.path : file?.path.slice(0, -file.name.length - 1) || props.folder || undefined;
     // The dialog that may follow gives focus back to where it was, so put it back on the row first.
     if (opener.current?.isConnected) opener.current.focus();
-    props.operation({ action, path: ["new-file", "new-folder"].includes(action) ? parent : file?.path, name: action === "new-file" ? t("未命名.md") : action === "new-folder" ? t("新文件夹") : action === "duplicate" ? file?.name.replace(/(\.[^.]+)$/, ` ${t("副本")}$1`) : file?.name }); setMenu(null);
+    props.operation({ action, path: ["new-file", "new-folder", "new-base"].includes(action) ? parent : file?.path, name: action === "new-file" ? t("未命名.md") : action === "new-folder" ? t("新文件夹") : action === "new-base" ? t("Table") : action === "duplicate" ? file?.name.replace(/(\.[^.]+)$/, ` ${t("副本")}$1`) : file?.name }); setMenu(null);
   }
   const [switcher, setSwitcher] = useState(false);
   const heading = useRef<HTMLDivElement>(null), switcherButton = useRef<HTMLButtonElement>(null), footer = useRef<HTMLDivElement>(null);
@@ -269,7 +271,7 @@ export function Sidebar(props: Props) {
             setMenu(null);
           }}>{t("Fold a whole course")}</button><hr />
         </>}
-        <button role="menuitem" onClick={() => operate("new-file")}>{t("新建文件…")}</button><button role="menuitem" onClick={() => operate("new-folder")}>{t("新建文件夹…")}</button>
+        <button role="menuitem" onClick={() => operate("new-file")}>{t("新建文件…")}</button><button role="menuitem" onClick={() => operate("new-folder")}>{t("新建文件夹…")}</button>{props.newBase && <button role="menuitem" onClick={() => operate("new-base")}>{t("New Base…")}</button>}
         {menu.file && <><hr />{menu.file.isDirectory !== "true" && <button role="menuitem" onClick={() => operate("duplicate")}>{t("创建副本…")}</button>}<button role="menuitem" onClick={() => operate("rename")}>{t("重命名…")}</button><button role="menuitem" onClick={() => operate("move")}>{t("移动到…")}</button><button role="menuitem" onClick={() => operate("trash")}>{t("移到废纸篓")}</button><button role="menuitem" onClick={() => { void host.writeClipboard(menu.file!.path); setMenu(null); }}>{t("复制路径")}</button><button role="menuitem" onClick={() => { void host.reveal(menu.file!.path).catch(e => props.notify(e.message)); setMenu(null); }}>{/Mac/.test(navigator.platform) ? t("在 Finder 中显示") : t("在文件夹中显示")}</button></>}
         <hr /><button role="menuitem" onClick={() => operate("undo")}>{t("撤销上次文件操作")}</button></div>
         {/* The sort controls are form fields, which a role=menu may not own, so they sit beside the menu. */}
