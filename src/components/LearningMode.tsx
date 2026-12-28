@@ -1547,7 +1547,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
     {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} links={explodeLinks} documentId={id} page={root} note={note} magnets={magnets}
       start={exploded ?? undefined} onPullExcerpt={saved && note && window.desktop?.glass ? pullDroppedExcerpt : undefined}
-      unseen={exploded === undefined} arrange={!!filling} loaded={(!saved || readRevision === revision) && (!!magnets || !window.desktop?.glass)}
+      unseen={exploded === undefined} arrange={filling?.at} loaded={(!saved || readRevision === revision) && (!!magnets || !window.desktop?.glass)}
       onArrange={note && host.canvas && onFilled ? (layout, focusId) => void arrange(layout, focusId) : undefined}
       onAllBoards={openBoard && (() => openBoard())}
       onAskPiece={tutor ? (text, line) => {

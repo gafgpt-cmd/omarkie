@@ -289,10 +289,10 @@ function edgesOf(layout: ExplodeLayout, links: readonly InkLinkInput[], viewport
   return [...leaders, ...inkEdges];
 }
 
-function Exploded({ parts, artefacts: marks, links = [], documentId, page, note, magnets, start, unseen = false, arrange = false, loaded = true, onPullExcerpt, onArrange, onAllBoards, onAskPiece, onFollow, onClose }: {
+function Exploded({ parts, artefacts: marks, links = [], documentId, page, note, magnets, start, unseen = false, arrange, loaded = true, onPullExcerpt, onArrange, onAllBoards, onAskPiece, onFollow, onClose }: {
   parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; page?: HTMLElement | null; note?: string; magnets?: readonly GlassMagnet[]; start?: number;
-  // unseen: laid out only to fill the board. arrange: the board was asked for from outside. loaded: every mark has been read.
-  unseen?: boolean; arrange?: boolean; loaded?: boolean;
+  // unseen: laid out only to fill the board. arrange: when the board was asked for from outside; a later ask is answered anew. loaded: every mark has been read.
+  unseen?: boolean; arrange?: number; loaded?: boolean;
   onPullExcerpt?(quote: string, line?: number): void; onArrange?(layout: ExplodeLayout, focusId?: string): void; onAllBoards?(): void; onAskPiece?(text: string, line: number): void; onFollow?(url: string): number | undefined; onClose(line?: number): void;
 }) {
   const flow = useReactFlow<ExplodeNode>();
@@ -348,13 +348,13 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
   }, [release]);
   const measured = layout.parts.every(part => sizes.has(part.id)) && layout.artefacts.every(artefact => sizes.has(artefact.id));
   // The board takes every mark, those of a layer hidden here too, once all are read and measured.
-  const [asked, setAsked] = useState(false), sent = useRef(false), wanted = (asked || arrange) && loaded && measured && !!view;
+  const [asked, setAsked] = useState(false), request = arrange ?? (asked ? 0 : undefined), sent = useRef<number>(undefined), wanted = request !== undefined && loaded && measured && !!view;
   const sendPages = useEffectEvent(() => onArrange?.(hiddenLayers.size ? placeMoved(layoutExplode(parts, artefacts, side, sizes, overrides), moved) : layout, focus.id));
   useEffect(() => {
-    if (!wanted || sent.current) return;
-    sent.current = true;
+    if (!wanted || sent.current === request) return;
+    sent.current = request;
     sendPages();
-  }, [wanted]);
+  }, [wanted, request]);
   const cameraFocus: Focus = useMemo(() => peeking ? { level: "element", id: peeking.to } : focus, [peeking, focus]);
   const rest = useMemo(() => view ? frameFocus(layout, cameraFocus, view).viewport : undefined, [layout, cameraFocus, view]);
   // Zooming out ends at the whole note.

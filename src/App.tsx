@@ -1952,7 +1952,7 @@ export default function App() {
                 else void followReference(active, url).catch(error => session.setMessage(error.message));
               }}
               boardRequest={boardRequest} remoteMedia={preferences.remoteImages === true}
-              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, false, options) : undefined}
+              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !!clips && !options?.file && !options?.note, options) : undefined}
               fill={canvasRequest?.filling && canvasRequest.note ? { ...canvasRequest, note: canvasRequest.note } : undefined}
               onFilled={host.canvas && session.folder && readNote ? (at, focusId, problem, silent) => boardFilled(at, readNote, focusId, problem, silent) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
