@@ -2,7 +2,7 @@ import type { Evidence, EstudioSheet } from "./fold-format.mjs";
 import type { PinRef } from "./fold-cache.mjs";
 import type { RetryWords, SourceTerms } from "./fold-check.mjs";
 
-interface EstudioUnit { elementId: string; text: string; headings?: readonly string[]; cells?: readonly { elementId: string; row: number; column: number; text: string }[] }
+interface EstudioUnit { elementId: string; text: string; sectionId?: string | null; headings?: readonly string[]; cells?: readonly { elementId: string; row: number; column: number; text: string }[] }
 /** A unit or table cell an Estudio quote may sit in, with its reading order. `headings` holds the texts that may name its unit, nearest first. */
 export interface EstudioElement { text: string; unitId: string; order: number; headings: readonly (readonly (string | undefined)[])[]; row?: number; header?: boolean; table?: boolean }
 export interface EstudioRetry extends RetryWords { block: string; text: string; words?: number; numbers?: string[] }

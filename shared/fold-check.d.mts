@@ -169,6 +169,8 @@ export declare function extractPolarity(text: string): Pick<PayloadTokens, "nega
 export declare function isRedFlag(text: string): boolean;
 /** Whether text states a rule carrying an explicit exception (except, unless, salvo, excepto, a menos que). */
 export declare function hasRuleException(text: string): boolean;
+/** The moment a "now" in text stands on, given just before the quote, that text leaves out; null when it owes none. */
+export declare function undatedNow(text: string, before: string): string | null;
 export declare function detectLanguage(text: string): "en" | "es" | "ca" | "ro" | "zh" | null;
 export declare function isWrongLanguage(text: string, outLang: string | null | undefined): boolean;
 export declare function isMedicalText(value: string | readonly { text?: string }[]): boolean;

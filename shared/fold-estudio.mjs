@@ -2,7 +2,7 @@
 // checked chunk sheets into one sheet. No model call merges: dedupe, caps and order are code, so the same chunk
 // sheets give the same sheet whatever order they arrive in.
 
-import { NUMBER_GAP, checkFormat, checkLine, checkPins, checkTerms, countWords, extractNumbers, isRedFlag, isWrongLanguage, retryWords, sourceTerms } from "./fold-check.mjs";
+import { NUMBER_GAP, checkFormat, checkLine, checkPins, checkTerms, countWords, extractNumbers, hasRuleException, isRedFlag, isWrongLanguage, retryWords, sourceTerms, undatedNow } from "./fold-check.mjs";
 import {
   ESTUDIO_BLOCKS, ESTUDIO_FORMAT, ESTUDIO_LIMITS, ESTUDIO_REPLY_SCHEMA, ESTUDIO_VERSION,
   anchorQuote, estudioEvidence, estudioShapeProblems, evidenceFits, jsonSchemaProblems,
@@ -116,10 +116,31 @@ function lossOf(parts) {
 
 // A passage two quotes share needs its "not" said once, yet two cells quoting one "when" may each say it: words are
 // lost against every passage once, added against every quote. `owed` narrows the passages a line must keep.
-const semanticLoss = (text, evidence, noteTerms = null, lostText = text, owed = evidence) => lossOf([{
+const semanticLoss = (text, evidence, termsOf = null, lostText = text, owed = evidence) => lossOf([{
   lost: checkLine(lostText, passagesOnce(owed)).retryTokens,
-  added: checkLine(text, evidence, { sourceTerms: noteTerms }).addedTokens,
+  added: checkLine(text, evidence, { sourceTerms: termsOf?.(evidence) ?? null }).addedTokens,
 }]);
+
+const unitWords = unit => [unit.text, ...(unit.cells ?? []).map(cell => cell.text)].join("\n");
+
+/**
+ * The technical words an item may use, by its quotes: those of the sections it quotes and of the headings above them. A
+ * germ or a diagnosis from another section of the note is a true word of the note and still one this passage never says.
+ * A sheet in another language than the note is held to the whole note: a translated word matches no section's spelling.
+ */
+function termsBySection(units, noteTerms, outLang) {
+  if (outLang && noteTerms.lang && outLang !== noteTerms.lang) return () => noteTerms;
+  const sectionOf = new Map(units.flatMap(unit => [unit, ...(unit.cells ?? [])].map(element => [element.elementId, unit.sectionId])));
+  const known = new Map();
+  return evidence => {
+    const quoted = new Set(evidence.map(entry => sectionOf.get(entry.elementId))), key = [...quoted].sort().join("\u0001");
+    if (!known.has(key)) known.set(key, { ...sourceTerms(units.filter(unit => quoted.has(unit.sectionId)).map(unit => [...(unit.headings ?? []), unitWords(unit)].join("\n")).join("\n")), lang: noteTerms.lang });
+    return known.get(key);
+  };
+}
+
+// What the note says just before a quote: the start of its sentence and the sentence ahead of it.
+const leadIn = (text, start) => text.slice(0, start).split(/(?<=[.!?…。！？])\s+/u).slice(-2).join(" ");
 
 const rowWithColumnsText = (row, columns = []) =>
   [row.label, ...(row.cells ?? []).map((cell, at) => [columns[at], cell.text].filter(Boolean).join(": "))].filter(Boolean).join("; ");
@@ -212,7 +233,7 @@ function withHeading(text, heading) {
  * Checks one line item: `{ item }` passes, with `refused` when numbers no quote holds became gaps, `{ loss, item }` lost
  * or added payload words, `{ long, item }` runs over its word cap, `{ drop }` cannot stand (bad shape, quote, markup).
  */
-function checkItem(kind, item, fits, elements, schema = ITEM_SCHEMA[kind], { noteTerms = null, outLang = null, heading = "" } = {}) {
+function checkItem(kind, item, fits, elements, schema = ITEM_SCHEMA[kind], { termsOf = null, outLang = null, heading = "" } = {}) {
   if (schema && jsonSchemaProblems(schema, item, kind).length) return { drop: "schema" };
   if (!item.evidence.every(fits)) return { drop: "evidence" };
   const spec = FLAT[kind];
@@ -239,7 +260,8 @@ function checkItem(kind, item, fits, elements, schema = ITEM_SCHEMA[kind], { not
   const numbers = refused.length ? { refused } : {};
   const joined = spec.fields.map(field => item[field]).filter(Boolean).join("; ");
   if (!spec.plain) {
-    const loss = semanticLoss(joined, item.evidence, noteTerms);
+    const undated = elements ? item.evidence.map(entry => undatedNow(joined, leadIn(elements.get(entry.elementId).text, entry.start))).filter(Boolean) : [];
+    const loss = lossOf([semanticLoss(joined, item.evidence, termsOf), { lost: undated }]);
     const wrongLang = outLang && countWords(joined) >= 5 && isWrongLanguage(joined, outLang);
     if (loss || wrongLang) return { loss: { ...loss, ...(wrongLang ? { lang: outLang } : {}) }, item: fixed, ...numbers };
   }
@@ -260,7 +282,7 @@ const nested = parts => ({
  * row `onSheet` knows is skipped.
  */
 function checkReply(reply, elements, onSheet = () => false, options = {}) {
-  const { noteTerms = null, outLang = null } = options;
+  const { noteTerms = null, termsOf = null, outLang = null } = options;
   const anchor = value => (Array.isArray(value) ? value.map(anchor)
     : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key,
       key === "evidence" && Array.isArray(item) ? item.map(entry => anchorQuote(entry, elements.get(entry?.elementId)?.text)) : anchor(item)]))
@@ -336,7 +358,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
         const refused = [...(label === row.label ? [] : refusedNumbers(row.label, rowEvidence, elements)), ...verdict.refused];
         const rowText = [row.label, ...row.cells.map(cell => cell.text)].filter(Boolean).join("; ");
         const rowWithColumns = [row.label, ...row.cells.map((cell, at) => [table.columns[at], cell.text].filter(Boolean).join(": "))].filter(Boolean).join("; ");
-        const loss = semanticLoss(rowText, rowEvidence, noteTerms, rowWithColumns, owed);
+        const loss = semanticLoss(rowText, rowEvidence, termsOf, rowWithColumns, owed);
         const wrongLang = outLang && countWords(rowText) >= 5 && isWrongLanguage(rowText, outLang);
         if (loss || wrongLang || refused.length) hold("vs", { vs: [{ ...table, rows: [fixed] }] }, { loss: loss || wrongLang ? { ...loss, ...(wrongLang ? { lang: outLang } : {}) } : null, refused });
         else rows.push(fixed);
@@ -386,7 +408,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
  */
 export async function checkEstudioChunk(ask, { units, pins = [], outLang = null, noteTerms: fullTerms = null }) {
   const elements = estudioElements(units);
-  const noteTerms = fullTerms ?? sourceTerms(units.map(unit => [unit.text, ...(unit.cells ?? []).map(cell => cell.text)].join("\n")).join("\n"));
+  const noteTerms = fullTerms ?? sourceTerms(units.map(unitWords).join("\n"));
   const hasItems = value => Boolean(value && typeof value === "object" && (value.oneLiner || ESTUDIO_BLOCKS.some(block => Array.isArray(value[block]) && value[block].length > 0)));
   let rawFirst = await ask(null);
   let langRetries = 0;
@@ -398,7 +420,7 @@ export async function checkEstudioChunk(ask, { units, pins = [], outLang = null,
   // If the only remaining model reply is still in another language (e.g. a stub incapable of translating), check its
   // payload without dropping every item on a second language check.
   const itemOutLang = outLang && hasItems(rawFirst) && isWrongLanguage(textOf(rawFirst), outLang) ? null : outLang;
-  const checkOptions = { noteTerms, outLang: itemOutLang };
+  const checkOptions = { noteTerms, termsOf: termsBySection(units, noteTerms, outLang), outLang: itemOutLang, elements };
   const first = checkReply(rawFirst, elements, () => false, checkOptions);
   const parts = [first.sheet], dropped = [...first.dropped];
   if (first.pending.length) {
@@ -464,6 +486,64 @@ function besideSame(rows) {
   return [...groups.values()].flat();
 }
 
+// Words that say an item forbids or excepts, not what it is about.
+const BAN_WORDS = new Set(["never", "avoid", "avoided", "should", "must", "cannot", "contraindicated", "given", "used", "except", "exception", "exceptions", "accepted", "unless", "only", "when", "with", "without", "before", "after", "nunca", "jamas", "evitar", "debe", "deben", "contraindicado", "contraindicada", "administrar", "utilizar", "usar", "salvo", "excepto", "excepcion", "excepciones", "menos", "solo", "cuando", "antes", "despues", "para", "sense", "llevat", "tret", "excepte", "excepcio", "nomes", "quan", "abans", "despres", "niciodata", "evitati", "exceptia", "decat", "daca"]);
+// What an item is about: word stems, and pairs of characters in Chinese, which writes no spaces.
+const topicOf = text => {
+  const words = folded(text).split(" ");
+  return new Set(words.flatMap(word => (/\p{Script=Han}/u.test(word)
+    ? [...word].slice(1).map((char, at) => [...word][at] + char)
+    : [...word].length >= 4 && !/^\d/u.test(word) && !BAN_WORDS.has(word) ? [[...word].slice(0, 6).join("")] : [])));
+};
+const SETTING = "in|on|at|to|for|with|during|while|when|if|unless|after|before|en|para|con|durante|cuando|si|salvo|excepto|tras|antes|amb|per|quan|pentru|cu|în|când|dacă|după";
+const SETTING_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${SETTING})(?![\\p{L}\\p{N}])`, "iu");
+const LEADING_SETTING_RE = new RegExp(`^(?:${SETTING})(?![\\p{L}\\p{N}])[^:]*:`, "iu");
+// What a ban bans, without where or in whom: two drugs banned in pregnancy share the pregnancy and are two bans.
+const bannedOf = text => topicOf(text.replace(LEADING_SETTING_RE, "").split(SETTING_RE)[0]);
+const shareOf = (topic, other) => (topic.size ? [...topic].filter(word => other.has(word)).length / topic.size : 0);
+const SAME_BAN = 0.5;
+
+/**
+ * Puts a ban and the exception another part of the note gives it on one line: a reader who meets "No prophylactic
+ * antibiotics" alone obeys it before surgery too. The exception may stand in another ban, in a bullet or in a rule table;
+ * a ban or a bullet moves onto the line, a table row stays and lends its words. Every word of both is kept, so a pair that
+ * only looks alike still says nothing the note does not.
+ */
+function joinExceptions(bans, bullets, ruleRows) {
+  const said = item => [item.text, item.why].filter(Boolean).join("; ");
+  const carries = item => hasRuleException(textOf(item));
+  const sources = [
+    ...bans.filter(carries).map(item => ({ item, text: said(item), moves: true })),
+    ...bullets.filter(item => carries(item) && isRedFlag(item.text)).map(item => ({ item, text: item.text, moves: true })),
+    ...ruleRows.filter(row => /[\p{L}\p{N}]/u.test(row.cells[1]?.text ?? "")).map(row => ({ item: row, text: `${row.label}: ${row.cells[1].text}`, topic: textOf(row), bans: row.label, moves: false })),
+  ].map(({ topic, bans: banned, ...source }) => ({ ...source, topic: topicOf(topic ?? source.text), banned: bannedOf(banned ?? source.text), joined: [] }));
+  for (const ban of bans.filter(item => !carries(item))) {
+    const topic = topicOf(ban.text), banned = bannedOf(ban.text);
+    const best = sources.filter(source => shareOf(banned, source.banned) > 0).reduce((top, source) => {
+      const share = shareOf(topic, source.topic);
+      return share >= SAME_BAN && share > (top?.share ?? 0) ? { source, share } : top;
+    }, null);
+    best?.source.joined.push(ban);
+  }
+  const gone = new Set(), lines = new Map();
+  for (const { item, text, moves, joined } of sources) {
+    if (!joined.length) continue;
+    // A ban whose every word the exception's line repeats is said there already.
+    const shown = new Set(labelWords(text)), own = joined.filter(ban => !labelWords(said(ban)).every(word => shown.has(word)));
+    const [first] = joined;
+    joined.slice(own.length || moves ? 1 : 0).forEach(ban => gone.add(ban));
+    if (moves) gone.add(item);
+    lines.set(first, {
+      ...first,
+      text: own.length ? own.map(ban => ban.text).join("; ") : item.text,
+      why: own.length ? [...own.map(ban => ban.why), text].filter(Boolean).join("; ") : item.why ?? "",
+      stars: Math.max(starsOf(item), ...joined.map(starsOf)),
+      evidence: unionEvidence(...joined.map(ban => ban.evidence), evidenceOf(item)),
+    });
+  }
+  return { nunca: bans.filter(ban => !gone.has(ban)).map(ban => lines.get(ban) ?? ban), moved: gone };
+}
+
 // One line per checked fact: what the badge counts and the length cap reads.
 function sheetLines(sheet) {
   const lines = [];
@@ -524,9 +604,18 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
   const kinds = new Map();
   for (const bloque of all("bloques")) kinds.set(bloque.kind, [...(kinds.get(bloque.kind) ?? []), ...bloque.bullets]);
 
-  const oneLiner = ordered(parts.map(part => part.oneLiner).filter(Boolean)).reduce((best, item) => (!best || item.stars > best.stars ? item : best), null);
+  const oneLiners = ordered(parts.map(part => part.oneLiner).filter(Boolean));
+  const oneLiner = oneLiners.reduce((best, item) => (!best || item.stars > best.stars ? item : best), null);
   // A bullet with the one-liner's very words is already on the sheet, so it is left out and not listed as dropped.
   const saysMore = bullet => !oneLiner || !sameWords(bullet.text, oneLiner.text);
+  // Each chunk writes its own one-liner and one heads the sheet. A ban or an exception in another is often said nowhere
+  // else, so it moves to its block.
+  const others = oneLiners.filter(item => item !== oneLiner && saysMore(item));
+  const otherBans = others.filter(item => isRedFlag(item.text)).map(item => ({ text: item.text, why: "", stars: item.stars, evidence: item.evidence }));
+  const otherExceptions = others.filter(item => !isRedFlag(item.text) && hasRuleException(item.text));
+  if (otherExceptions.length) kinds.set("points", [...(kinds.get("points") ?? []), ...otherExceptions]);
+  const { nunca, moved } = joinExceptions(dedupe(ordered([...all("nunca"), ...otherBans]), sameItem, merged("nunca")), [...kinds.values()].flat(), vs.filter(isRuleExceptionTable).flatMap(table => table.rows));
+  for (const [kind, bullets] of kinds) kinds.set(kind, bullets.filter(bullet => !moved.has(bullet)));
   const rawBloques = [...kinds].map(([kind, bullets]) => ({
     kind,
     bullets: capped(dedupe(ordered(bullets.filter(saysMore)), sameItem, merged("bloques")), L.bullets, merged("bloques")),
@@ -547,7 +636,7 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
     numeros: besideSame(capped(dedupe(all("numeros"), sameItem, merged("numeros")), L.numeros, merged("numeros"))),
     flujo: capped(dedupe(all("flujo"), sameItem, merged("flujo")), L.flujo, merged("flujo")),
     bloques,
-    nunca: dedupe(all("nunca"), sameItem, merged("nunca")),
+    nunca,
     buzzwords: capped(dedupe(all("buzzwords"), (a, b) => sameWords(a.term, b.term) || sameItem(a, b), merged("buzzwords")), L.buzzwords, merged("buzzwords")),
     mnemonics: capped(dedupe(all("mnemonics"), (a, b) => sameWords(a.word, b.word), merged("mnemonics")), L.mnemonics, merged("mnemonics")),
     cards: capped(dedupe(all("cards"), sameItem, merged("cards")), L.cards, merged("cards")),

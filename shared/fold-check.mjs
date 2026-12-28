@@ -1222,17 +1222,42 @@ const RED_FLAG_LIMITS = /(?:^|[^\p{L}])(?:do\s+not\s+use|don['’]t\s+use|not\s+
 const NEGATED_BEFORE = /(?:^|[^\p{L}])(?:no|not|without|sin|sense|cap|ningun[ao]?|ningún|never|nunca|mai)(?:\s+(?:hi\s+ha|cap|és|són|està|estan|té|tenen|hay|existe|existen|es|son|está|están|estar|tiene|tienen|is|are|be|been|any|known|una|un|la|las|el|los|absolute|absoluta|absoluto|absolutas|absolutos))*\s*$/iu;
 
 const RULE_EXCEPTION_RE = wordRegex([
+  "excepción", "excepciones", "exception", "exceptions", "excepció", "excepcions",
+  "excepție", "excepția", "excepții", "excepțiile", "exceptând", "decât dacă", "doar dacă", "numai dacă", "cu excepția",
   "salvo que", "salvo si", "salvo cuando", "salvo", "excepto si", "excepto cuando", "excepto", "exceptuando", "a menos que",
   "solo si", "sólo si", "solo cuando", "sólo cuando", "únicamente si", "únicamente cuando",
   "except if", "except when", "except", "unless", "only when", "only if",
   "a menys que", "llevat de", "llevat del", "llevat dels", "llevat que", "llevat si",
   "tret de", "tret del", "tret dels", "tret que", "tret si", "excepte si", "excepte quan", "excepte", "exceptuant",
   "només si", "només quan",
-]);
+], "iu");
+// Chinese writes no space between words, so no word boundary holds there.
+const ZH_EXCEPTION_RE = /除非|例外|除外/u;
 
 /** Whether text states a rule carrying an explicit exception (except, unless, salvo, excepto, a menos que, llevat, tret). */
 export function hasRuleException(text) {
-  return RULE_EXCEPTION_RE.test(typeof text === "string" ? text.normalize("NFC") : "");
+  const value = typeof text === "string" ? text.normalize("NFC") : "";
+  return RULE_EXCEPTION_RE.test(value) || ZH_EXCEPTION_RE.test(value);
+}
+
+const NOW_RE = wordRegex(["now", "ahora", "ara", "acum"], "iu");
+const NOW_NOT_YET_RE = wordRegex(["for now", "right now", "por ahora", "de momento", "per ara", "deocamdată"], "iu");
+const SINCE_WHEN_RE = new RegExp(
+  `${BOUND_L}(?:after|from|past|beyond|by|tras|desde|pasad[ao]s|transcurrid[ao]s|a\\s+partir\\s+de|después\\s+de|passad[ae]s|després\\s+de|des\\s+de|după)\\s+(?:(?:l[ao]s|les|els|the|first|primer[ao]s|primer[es]s?|about|around|approximately|un[ao]s|aproximadamente|uns|unes|aproximadament|aproximativ|circa)\\s+){0,3}${NUM_PART}\\s*(?:[-–]\\s*${NUM_PART}\\s*)?(${UNIT_ALT})`,
+  "iu",
+);
+const TIME_UNITS = new Set(["s", "min", "h", "d", "wk", "mo", "yr"]);
+
+/**
+ * The moment a "now" stands on and `text` leaves out: "After 24 hours the leak slows. The main loss is now by
+ * evaporation." says nothing of today, so the line owes "After 24 hours". `before` is what the note says up to the quote,
+ * from the start of the sentence ahead of it.
+ */
+export function undatedNow(text, before) {
+  if (!NOW_RE.test(text) || NOW_NOT_YET_RE.test(text)) return null;
+  const since = String(before ?? "").normalize("NFC").match(SINCE_WHEN_RE);
+  if (!since || !TIME_UNITS.has(canonicalizeUnit(since[1]))) return null;
+  return extractNumbers(text).some(token => TIME_UNITS.has(token.unit)) ? null : since[0];
 }
 
 // --- Language detection (EN / ES / CA / RO / ZH) & technical-term grounding ---
@@ -1330,7 +1355,8 @@ function splitInitialsParts(word) {
 /** Precomputed technical vocabulary and acronyms of a source note or chunk. */
 export function sourceTerms(text) {
   const rawText = typeof text === "string" ? text.normalize("NFC") : "";
-  const clean = rawText.replace(/\\[a-zA-Z]+/g, " ");
+  // A formula writes HCO3 as \text{HCO}_3.
+  const clean = rawText.replace(/\\[a-zA-Z]+/g, " ").replace(/(\p{L})\}?_\{?(?=\d)/gu, "$1");
   const rawWords = clean.match(/[\p{L}][\p{L}\p{N}]*/gu) ?? [];
   const vocab = new Set(), prefixes = new Set();
   const add = word => {

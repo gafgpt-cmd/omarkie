@@ -776,3 +776,53 @@ test("Estudio vs tables: a cell under a maximum column keeps the bare number its
   const plain = await answered(units, table("Repetición"));
   assert.equal(plain.estudio.vs[0].rows[0].cells[1].text, `${NUMBER_GAP} en una hora`, "without the heading's maximum the direction is still missing");
 });
+
+test("Estudio technical terms: a germ another section names is refused in an item that quotes this one, and stands where it is quoted", async () => {
+  const units = extractUnits("# Antibiotics\n\n## Vancomycin\n\nVancomycin is the usual choice for MRSA bacteraemia.\n\n## Daptomycin\n\nInactivated by surfactant: never use it for pneumonia, however sensitive the laboratory says it is.\n");
+  const quote = "never use it for pneumonia, however sensitive the laboratory says it is";
+  const card = subject => ({ cards: [{ q: `${subject}, laboratory says daptomycin sensitive: use it?`, a: "Never for pneumonia, however sensitive", evidence: [{ quote }] }] });
+  const { asked, estudio } = await answered(units, card("MRSA pneumonia"), card("Pneumonia"));
+  assert.deepEqual(asked[1].map(entry => [entry.block, entry.added]), [["cards", ["MRSA"]]]);
+  assert.match(estudio.cards[0].q, /^Pneumonia, .*daptomycin/, "the heading's own drug is a word of the section");
+  const both = await answered(units, { cards: [{ ...card("MRSA pneumonia").cards[0], evidence: [{ quote }, { quote: "usual choice for MRSA bacteraemia" }] }] });
+  assert.equal(both.asked.length, 1, "a card that quotes both sections may name both");
+});
+
+test("Estudio check: a line that says \"now\" is asked for the time the sentence before its quote gives", async () => {
+  const units = extractUnits("## Fluids\n\nIn the first day the leak dominates. After 24 hours the leak has slowed. The main loss is now evaporation from the wound.\n");
+  const bullet = text => ({ bloques: [{ kind: "points", bullets: [{ text, stars: 1, evidence: [{ quote: "The main loss is now evaporation from the wound" }] }] }] });
+  const { asked, estudio } = await answered(units, bullet("Main loss now = wound evaporation"),
+    { bloques: [{ kind: "points", bullets: [{ text: "After 24 h: main loss = wound evaporation", stars: 1, evidence: [{ quote: "After 24 hours the leak has slowed" }, { quote: "The main loss is now evaporation from the wound" }] }] }] });
+  assert.deepEqual(asked[1].map(entry => entry.lost), [["After 24 hours"]]);
+  assert.deepEqual(estudio.bloques[0].bullets.map(item => item.text), ["After 24 h: main loss = wound evaporation"]);
+});
+
+test("Estudio merge: a ban and the exception another part gives it stand on one line, in any order and merged twice", () => {
+  const at = (text, id) => [{ elementId: id, quote: text, sentence: 0, start: 0, end: text.length }];
+  const sheet = parts => ({ ...empty(), ...parts, checks: { dropped: [] } });
+  const ban = (text, id, why = "") => ({ text, why, stars: 1, evidence: at(text, id) });
+  const plain = ban("No prophylactic antibiotics", "u1"), other = ban("Never burst the blisters", "u2");
+  const line = "Prophylactic antibiotics should not be given; accepted exception: one dose at excision";
+  const joined = sheets => mergeEstudio(sheets).nunca.map(item => [item.text, item.why]);
+
+  const heads = sheet({ oneLiner: { text: "Cool the burn for 20 minutes", stars: 2, evidence: at("Cool the burn for 20 minutes", "u3") }, nunca: [plain, other] });
+  const loses = sheet({ oneLiner: { text: line, stars: 1, evidence: at(line, "u4") } });
+  const expected = [["No prophylactic antibiotics", line], ["Never burst the blisters", ""]];
+  assert.deepEqual(joined([heads, loses]), expected, "a part's own one-liner that did not head the sheet keeps its exception");
+  assert.deepEqual(joined([loses, heads]).sort(), [...expected].sort());
+  const once = mergeEstudio([heads, loses]);
+  assert.deepEqual(joined([once]), expected, "a joined line joins no further");
+  assert.deepEqual(once.nunca[0].evidence.map(entry => entry.elementId).sort(), ["u1", "u4"]);
+
+  assert.deepEqual(joined([sheet({ nunca: [plain, other] }), sheet({ nunca: [ban(line, "u4")] })]), expected);
+  const bullet = mergeEstudio([sheet({ nunca: [plain] }), sheet({ bloques: [{ kind: "points", bullets: [{ text: line, stars: 2, evidence: at(line, "u4") }, { text: "Wash daily", stars: 0, evidence: at("Wash daily", "u5") }] }] })]);
+  assert.deepEqual([bullet.nunca.map(item => item.why), bullet.bloques.flatMap(block => block.bullets.map(item => item.text))], [[line], ["Wash daily"]], "the bullet moves onto the ban");
+
+  const pregnancy = [ban("Valproate: never in pregnancy", "u8"), ban("NSAIDs: never in pregnancy, unless low-dose aspirin", "u9")];
+  assert.deepEqual(joined([sheet({ nunca: pregnancy })]).map(([text]) => text).sort(), pregnancy.map(item => item.text).sort(), "one setting, two bans");
+
+  const row = { label: "Prophylactic antibiotics", stars: 1, cells: ["Do not give", "One dose at excision"].map((text, cell) => ({ text, evidence: at(text, `u${6 + cell}`) })) };
+  const table = mergeEstudio([sheet({ nunca: [plain, other] }), sheet({ vs: [{ title: "Bans", columns: ["Rule", "Exception"], rows: [row, { ...row, label: "Opening the fridge", cells: [...row.cells].reverse() }] }] })]);
+  assert.deepEqual(table.nunca.map(item => [item.text, item.why]), [["No prophylactic antibiotics", "Prophylactic antibiotics: One dose at excision"], ["Never burst the blisters", ""]]);
+  assert.equal(table.vs[0].rows.length, 2, "the rule table keeps its row");
+});

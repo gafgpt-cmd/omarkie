@@ -21,10 +21,12 @@ import {
   countWords,
   detectLanguage,
   extractPayload,
+  hasRuleException,
   isMedicalText,
   isRedFlag,
   isWrongLanguage,
   sourceTerms,
+  undatedNow,
   validateEvidence,
 } from "../shared/fold-check.mjs";
 
@@ -1110,4 +1112,33 @@ test("number: a pace before a time span is a duration, \"2- to 5-fold\" is one r
   assert.equal(number("Risk ↓ 20 %", "increases risk by 20 %"), "fail");
   assert.equal(number("Dose ↓ 20 mg", "reduce the dose to 20 mg"), "fail", "a target is not a change");
   assert.equal(number("Risk ↑ 20 %", "a risk of 20 %"), "fail");
+});
+
+test("number: a route before a time span is a duration, and a limit after an unlisted unit still counts", () => {
+  const number = (line, quote) => checkLine(line, [quote]).checks.number;
+  for (const [line, quote] of [
+    ["5 g IV over 15 min", "5 g given intravenously over 15 minutes"], ["5 g SC over 15 min", "5 g subcutaneously over 15 minutes"],
+    ["High voltage (≥ 1,000 volts)", "injuries of 1,000 volts or more"], ["≤ 40 casillas", "un tablero de 40 casillas o menos"],
+  ]) assert.equal(number(line, quote), "pass", `${line} from "${quote}"`);
+  for (const [line, quote] of [
+    ["fever 15 min", "fever over 15 minutes"], ["≤ 1,000 volts", "injuries of 1,000 volts or more"], ["≥ 1,000 volts", "injuries of 1,000 volts"],
+    ["≥ 1,000 volts", "1,000 volts burn deep or more"],
+  ]) assert.equal(number(line, quote), "fail", `${line} from "${quote}"`);
+});
+
+test("an exception is read the same however often it is asked, in every language, and a plain ban has none", () => {
+  for (const text of ["Do not give antibiotics; the accepted exception is surgery", "No abrir, salvo orden escrita", "La única excepción es la cirugía", "No s'ha d'obrir, amb una excepció", "Nu se administrează, cu excepția sarcinii", "不得开启，除非有书面许可"])
+    assert.deepEqual([1, 2, 3].map(() => hasRuleException(text)), [true, true, true], text);
+  for (const text of ["Do not give antibiotics", "No abrir la válvula", "不得开启阀门"]) assert.equal(hasRuleException(text), false, text);
+});
+
+test("a \"now\" owes the moment the note counts from, and a line that gives a time or means \"for now\" owes none", () => {
+  const before = "After 24 hours the leak has slowed. ";
+  assert.equal(undatedNow("Main loss now = evaporation", before), "After 24 hours");
+  assert.equal(undatedNow("La pérdida principal es ahora la evaporación", "A partir de las 24 horas la fuga cede. "), "A partir de las 24 horas");
+  assert.equal(undatedNow("After 24 h: main loss now = evaporation", before), null);
+  assert.equal(undatedNow("No antibiotics for now", before), null);
+  assert.equal(undatedNow("Main loss = evaporation", before), null);
+  assert.equal(undatedNow("Main loss now = evaporation", "The skin is gone. "), null, "the note gives no moment");
+  assert.equal(undatedNow("Main loss now = evaporation", "After 20 patients the unit changed. "), null, "a count is no moment");
 });
