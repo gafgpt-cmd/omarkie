@@ -1586,6 +1586,6 @@ export default function CanvasView({ vault, request, close, openNote, askTutor, 
     onClick={event => { if (event.target === event.currentTarget) close(); }}><Loader2 size={22} className="board-spin" /></div>;
   return <ReactFlowProvider>
     <Board key={`${opened.board.file}:${opened.board.hash}:${request.study ? request.at : ""}:${request.focusId ?? ""}`} board={opened.board} parsed={opened.parsed} vault={vault} clips={request.clips}
-      study={request.study} focusId={request.focusId} problem={request.problem} read={request.note && request.note === note && opened.key === requested ? read : undefined} close={close} showAll={showAll} openNote={openNote} askTutor={askTutor} />
+      study={request.study} focusId={request.focusId} problem={opened.key === requested ? request.problem : undefined} read={request.note && request.note === note && opened.key === requested ? read : undefined} close={close} showAll={showAll} openNote={openNote} askTutor={askTutor} />
   </ReactFlowProvider>;
 }

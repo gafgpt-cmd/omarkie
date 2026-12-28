@@ -43,7 +43,7 @@ export default function BoardRow({ note, vault, shortcut, onSpread }: { note: st
     <span className="glass-layer-name">{name}</span>
     <small aria-hidden="true" data-board-count={cards} title={t("Cards from this note: {{number}}", { number: cards })}>{cards}</small>
     {onSpread && <button type="button" className="glass-layer-spread" data-board-spread onClick={onSpread}
-      aria-label={t("Open the filled board")} title={`${t("Open the filled board")} (Ctrl+wheel)`}>
+      aria-label={t("Open the filled board")} title={t("Open the filled board (Ctrl+wheel out)")}>
       <LayoutDashboard size={13} aria-hidden="true" />
     </button>}
     <button type="button" className="glass-layer-more" data-layer-more="board" aria-expanded={open} aria-label={t("More for {{layer}}", { layer: name })} title={t("Opacity")}

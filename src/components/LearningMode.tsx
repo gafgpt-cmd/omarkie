@@ -160,7 +160,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   boardRequest?: { note: string; magnet: string; at: number }; remoteMedia?: boolean;
   openBoard?(clips?: CanvasNode[], options?: { file?: string; note?: string; focusId?: string }): void;
   // A note board waiting to be filled from this page before it shows; line and focusId name the part or card to show.
-  fill?: { note: string; line?: number; focusId?: string; at: number }; onFilled?(at: number | undefined, focusId?: string, problem?: string, silent?: boolean): void; tutorRequest?: { text: string; at: number };
+  fill?: { note: string; line?: number; focusId?: string; at: number }; onFilled?(at: number, focusId?: string, problem?: string, silent?: boolean): void; tutorRequest?: { text: string; at: number };
   recallTutor: RefObject<LiveTutor["send"] | null>;
   tutor?: { open: boolean; root: HTMLElement | null; preferences: Preferences; configure(): void; show(): void; close(): void };
 }) {
@@ -502,6 +502,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   });
   const openDialog = () => document.querySelector('.utility-dialog, [role="dialog"]:not(dialog), dialog[open]');
   const handleExplodeKey = useEffectEvent((event: KeyboardEvent) => {
+    // The board being opened answers Esc.
+    if (filling) return;
     if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.target instanceof Element && event.target.closest('input:not([type="range"],[type="checkbox"],[type="radio"]),textarea,select,[contenteditable="true"],[role="dialog"],dialog')) return;
     // The view answers its own Esc; this one is for focus left on the page or a sidebar behind it.
@@ -696,6 +698,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const [exploded, setExploded] = useState<number | null>();
   // A board asked for from elsewhere is filled from the same pages, laid out unseen.
   const filling = fill && fill.note === note ? fill : undefined, gathering = exploded !== undefined || !!filling;
+  // Read stays up until its board shows, is refused or is called off.
+  const [filledAt, setFilledAt] = useState(filling?.at);
+  if (filledAt !== filling?.at) { setFilledAt(filling?.at); if (!filling) setExploded(undefined); }
   // Fold carries the same layers the page shows: with Draw on, or with only the Layers list open.
   const foldOpen = fold.open, foldGlass = foldOpen && (glass || layersOpen) && !!note, glassWanted = (foldGlass || gathering) && !!note;
   const magnetNote = glassWanted ? note : undefined;
@@ -844,7 +849,6 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const reportFlatten = useEffectEvent((open: boolean) => onFlatten(open));
   useEffect(() => { if (flattenOpen) { reportFlatten(true); return () => reportFlatten(false); } }, [flattenOpen]);
   function closeExplode(line?: number) {
-    arranging.current = undefined;
     setExploded(undefined);
     if (line != null) editor()?.jump(line);
   }
@@ -894,19 +898,13 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (block) void pullExcerpt({ ...block, quote: quote.trim().slice(0, 240) }, true);
   }
   // Arrange: the pages fill the note's own board, which opens on the part or card in view.
-  const arranging = useRef<object>(undefined);
-  useEffect(() => () => { arranging.current = undefined; }, [id]);
   async function arrange(pages: ExplodeLayout, focused?: string) {
-    if (!note) return;
-    const line = filling?.line, part = line === undefined ? focused : pages.parts.findLast(item => item.line <= line)?.id;
-    const run = arranging.current = {};
+    if (!note || !filling) return;
+    const line = filling.line, part = line === undefined ? focused : pages.parts.findLast(item => item.line <= line)?.id;
     let cards: Record<string, string> = {}, problem: string | undefined, silent = false;
     try { cards = await fillNoteBoard(note, pages); }
     catch (failure) { problem = t((failure as Error).message); silent = failure instanceof BoardSilent; }
-    // Read was closed, or the note left, while its board filled: no board opens over what the reader went on to.
-    if (arranging.current !== run) return;
-    setExploded(undefined);
-    onFilled?.(filling?.at, filling?.focusId ?? (part ? cards[part] : undefined), problem, silent);
+    onFilled?.(filling.at, filling.focusId ?? (part ? cards[part] : undefined), problem, silent);
   }
   async function foldHighlight(line: number, endLine: number, quote: string, colour: SheetColour) {
     const current = editor()?.readingContext(), needle = squash(quote);
@@ -1547,8 +1545,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
     {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} links={explodeLinks} documentId={id} page={root} note={note} magnets={magnets}
       start={exploded ?? undefined} onPullExcerpt={saved && note && window.desktop?.glass ? pullDroppedExcerpt : undefined}
-      unseen={exploded === undefined} arrange={filling?.at} loaded={(!saved || readRevision === revision) && (!!magnets || !window.desktop?.glass)}
+      unseen={exploded === undefined} arrange={filling?.at} loaded={!!root && (!saved || readRevision === revision) && (!!magnets || !window.desktop?.glass)}
       onArrange={note && host.canvas && onFilled ? (layout, focusId) => void arrange(layout, focusId) : undefined}
+      onAsk={note && openBoard && onFilled ? spreadBoard : undefined}
       onAllBoards={openBoard && (() => openBoard())}
       onAskPiece={tutor ? (text, line) => {
         const current = editor()?.readingContext();

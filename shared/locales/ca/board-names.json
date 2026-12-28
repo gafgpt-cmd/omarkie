@@ -1,8 +1,6 @@
 {
   "Board layer: cards you send from this note show here, beside their words.": "Capa Tauler de la nota: les targetes que envies des d'aquesta nota apareixen aquí, al costat de les seves paraules.",
   "Canvas": "Canvas",
-  "Canvas: lay out cards and marks on a free board.": "Canvas: col·loca targetes i marques en un tauler lliure.",
-  "Canvas: lay out freely": "Canvas: col·loca lliurement",
   "Canvas…": "Canvas…",
   "Cards on the board: {{number}}": "Targetes al tauler: {{number}}",
   "Cards from this note: {{number}}": "Targetes d'aquesta nota: {{number}}",
@@ -13,7 +11,7 @@
   "No cards yet. Select text, then Send to, Note board.": "Encara no hi ha targetes. Selecciona text i fes Envia a, Tauler de la nota.",
   "No cards yet: shows how to send one.": "Encara no hi ha targetes: mostra com enviar-ne una.",
   "Note board layer, {{number}} cards": "Capa Tauler de la nota, {{number}} targetes",
-  "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Obre el tauler: el tauler sencer d'aquesta nota, amb la nota al mig (Ctrl+roda enfora)",
+  "Open board: this note's own board, filled with its parts and marks (Ctrl+wheel out)": "Obre el tauler: el tauler propi d'aquesta nota, ple amb les seves parts i marques (Ctrl+roda enfora)",
   "Sketch: Excalidraw drawings kept with this note": "Esbós: dibuixos d'Excalidraw desats amb aquesta nota",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "El tauler propi d'aquesta nota com a capa: les targetes que envies suren al costat de les seves paraules. Encara sense targetes: l'ull mostra com enviar-ne una i Obre el tauler.",
   "Was: {{names}}": "Abans: {{names}}",

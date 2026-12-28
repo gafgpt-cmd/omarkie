@@ -1,5 +1,6 @@
 // Note parts and marks the reader took off a note's board. The list lives in the board file, so filling the board
 // again skips them, and each entry keeps its card and connections, so Bring back returns the card itself.
+import { cardLink } from "./board-links.mjs";
 import { addEdge, addNode, canvasEdges, canvasIds, canvasNodes, inspectCanvas, newCanvasId, removeItems } from "./json-canvas.mjs";
 
 export const takenOffKey = "x-omarkie-taken-off";
@@ -11,10 +12,11 @@ export const partStrokesKey = "x-omarkie-explode-strokes";
 // Set while the paragraph a card stands for is not in the note.
 export const goneKey = "x-omarkie-gone";
 
-/** Every key a card stands for: its own, and each stroke of a drawing. Empty for a card made on the board. */
+/** Every key a card stands for: its own, each stroke of a drawing, and the mark it was sent from. Empty for a card made on the board.
+    Sent ink is only the words beside it, so its drawing still belongs on the board. */
 export function partKeys(node) {
-  const own = node?.[partIdKey], strokes = node?.[partStrokesKey];
-  return [...(typeof own === "string" && own ? [own] : []), ...(Array.isArray(strokes) ? strokes.filter(key => typeof key === "string") : [])];
+  const own = node?.[partIdKey], strokes = node?.[partStrokesKey], link = cardLink(node);
+  return [...(typeof own === "string" && own ? [own] : []), ...(Array.isArray(strokes) ? strokes.filter(key => typeof key === "string") : []), ...(link?.id && link.kind !== "ink" ? [`a:${link.id}`] : [])];
 }
 
 /** The cards taken off this board, oldest first. Another app may have changed the list: what is not an entry is skipped. */

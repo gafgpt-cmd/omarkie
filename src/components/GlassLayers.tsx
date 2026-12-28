@@ -373,8 +373,8 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, st
     </div>
     <div className="glass-layer-board" data-layer-row="board">
       {board ?? <button type="button" className="glass-layer-board-open" disabled={!openBoard}
-        title={openBoard ? t("Canvas: lay out cards and marks on a free board.") : t("The board needs a note saved in a folder.")}
-        onClick={() => openBoard?.()}><LayoutDashboard size={14} aria-hidden="true" /><span>{t("Canvas: lay out freely")}</span></button>}
+        title={openBoard ? t("Open the filled board") : t("The board needs a note saved in a folder.")}
+        onClick={() => openBoard?.()}><LayoutDashboard size={14} aria-hidden="true" /><span>{t("Note board")}</span></button>}
     </div>
     {rows.drafts?.({ note, vault, saved })}
     {rows.gaps?.({ note, vault, saved })}

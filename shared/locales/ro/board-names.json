@@ -1,8 +1,6 @@
 {
   "Board layer: cards you send from this note show here, beside their words.": "Stratul Planșa notei: fișele trimise din această notă apar aici, lângă cuvintele lor.",
   "Canvas": "Canvas",
-  "Canvas: lay out cards and marks on a free board.": "Canvas: așază fișe și marcaje pe o planșă liberă.",
-  "Canvas: lay out freely": "Canvas: așază liber",
   "Canvas…": "Canvas…",
   "Cards on the board: {{number}}": "Fișe pe planșă: {{number}}",
   "Cards from this note: {{number}}": "Fișe din această notă: {{number}}",
@@ -13,7 +11,7 @@
   "No cards yet. Select text, then Send to, Note board.": "Încă nu sunt fișe. Selectează text, apoi Trimite la, Tabla notei.",
   "No cards yet: shows how to send one.": "Încă nu sunt fișe: arată cum trimiți una.",
   "Note board layer, {{number}} cards": "Stratul Planșa notei, {{number}} fișe",
-  "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Deschide planșa: toată planșa acestei note, cu nota în mijloc (Ctrl+rotiță în afară)",
+  "Open board: this note's own board, filled with its parts and marks (Ctrl+wheel out)": "Deschide tabla: tabla acestei note, completată cu părțile și marcajele ei (Ctrl+rotiță în afară)",
   "Sketch: Excalidraw drawings kept with this note": "Schiță: desene Excalidraw păstrate cu această notă",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "Planșa proprie a acestei note, ca strat: fișele trimise plutesc lângă cuvintele lor. Fără fișe încă: ochiul arată cum trimiți una și Deschide planșa.",
   "Was: {{names}}": "Înainte: {{names}}",

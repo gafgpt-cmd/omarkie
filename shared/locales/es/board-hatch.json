@@ -9,6 +9,7 @@
   "New empty board": "Tablero vacío nuevo",
   "Off the board, and it stays off. The note is unchanged.": "Fuera del tablero, y no volverá solo. La nota no cambia.",
   "Open the filled board": "Abrir el tablero lleno",
+  "Open the filled board (Ctrl+wheel out)": "Abrir el tablero lleno (Ctrl+rueda hacia fuera)",
   "Open this on the note's board": "Abrir esto en el tablero de la nota",
   "Return every part taken off this board to its place": "Devuelve a su sitio cada parte quitada de este tablero",
   "Take off": "Quitar",

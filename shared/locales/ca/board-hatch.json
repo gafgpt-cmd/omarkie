@@ -9,6 +9,7 @@
   "New empty board": "Tauler buit nou",
   "Off the board, and it stays off. The note is unchanged.": "Fora del tauler, i no hi tornarà sol. La nota no canvia.",
   "Open the filled board": "Obre el tauler ple",
+  "Open the filled board (Ctrl+wheel out)": "Obre el tauler ple (Ctrl+roda enfora)",
   "Open this on the note's board": "Obre això al tauler de la nota",
   "Return every part taken off this board to its place": "Torna al seu lloc cada part treta d'aquest tauler",
   "Take off": "Treu",

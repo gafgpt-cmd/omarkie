@@ -289,11 +289,11 @@ function edgesOf(layout: ExplodeLayout, links: readonly InkLinkInput[], viewport
   return [...leaders, ...inkEdges];
 }
 
-function Exploded({ parts, artefacts: marks, links = [], documentId, page, note, magnets, start, unseen = false, arrange, loaded = true, onPullExcerpt, onArrange, onAllBoards, onAskPiece, onFollow, onClose }: {
+function Exploded({ parts, artefacts: marks, links = [], documentId, page, note, magnets, start, unseen = false, arrange, loaded = true, onPullExcerpt, onArrange, onAsk, onAllBoards, onAskPiece, onFollow, onClose }: {
   parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; page?: HTMLElement | null; note?: string; magnets?: readonly GlassMagnet[]; start?: number;
-  // unseen: laid out only to fill the board. arrange: when the board was asked for from outside; a later ask is answered anew. loaded: every mark has been read.
+  // unseen: laid out only to fill the board. arrange: when the board was asked for; a later ask is answered anew. onAsk asks for it, onArrange takes the pages. loaded: every mark has been read.
   unseen?: boolean; arrange?: number; loaded?: boolean;
-  onPullExcerpt?(quote: string, line?: number): void; onArrange?(layout: ExplodeLayout, focusId?: string): void; onAllBoards?(): void; onAskPiece?(text: string, line: number): void; onFollow?(url: string): number | undefined; onClose(line?: number): void;
+  onPullExcerpt?(quote: string, line?: number): void; onArrange?(layout: ExplodeLayout, focusId?: string): void; onAsk?(): void; onAllBoards?(): void; onAskPiece?(text: string, line: number): void; onFollow?(url: string): number | undefined; onClose(line?: number): void;
 }) {
   const flow = useReactFlow<ExplodeNode>();
   const shell = useRef<HTMLDivElement>(null);
@@ -348,13 +348,13 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
   }, [release]);
   const measured = layout.parts.every(part => sizes.has(part.id)) && layout.artefacts.every(artefact => sizes.has(artefact.id));
   // The board takes every mark, those of a layer hidden here too, once all are read and measured.
-  const [asked, setAsked] = useState(false), request = arrange ?? (asked ? 0 : undefined), sent = useRef<number>(undefined), wanted = request !== undefined && loaded && measured && !!view;
+  const sent = useRef<number>(undefined), wanted = arrange !== undefined && loaded && measured && !!view;
   const sendPages = useEffectEvent(() => onArrange?.(hiddenLayers.size ? placeMoved(layoutExplode(parts, artefacts, side, sizes, overrides), moved) : layout, focus.id));
   useEffect(() => {
-    if (!wanted || sent.current === request) return;
-    sent.current = request;
+    if (!wanted || sent.current === arrange) return;
+    sent.current = arrange;
     sendPages();
-  }, [wanted, request]);
+  }, [wanted, arrange]);
   const cameraFocus: Focus = useMemo(() => peeking ? { level: "element", id: peeking.to } : focus, [peeking, focus]);
   const rest = useMemo(() => view ? frameFocus(layout, cameraFocus, view).viewport : undefined, [layout, cameraFocus, view]);
   // Zooming out ends at the whole note.
@@ -513,7 +513,7 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
       const zooms = event.ctrlKey || event.metaKey;
       if (!gesture.current) fromFloor.current = zooms && now.zoom <= floor * 1.001;
       // Zooming out of the whole note goes on to its board. A gesture that only just reached the whole note stops there.
-      if (zooms && dy > 0 && fromFloor.current && onArrange) { setAsked(true); return; }
+      if (zooms && dy > 0 && fromFloor.current && onAsk) { fromFloor.current = false; onAsk(); }
       const next = zooms
         ? zoomAt(now, { x: event.clientX - pane.x, y: event.clientY - pane.y }, Math.exp(-Math.max(-30, Math.min(30, dy)) * 0.01), floor)
         : { ...now, x: now.x - (sideways ? dy : dx), y: now.y - (sideways ? 0 : dy) };
@@ -524,7 +524,7 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
     };
     element.addEventListener("wheel", wheel, { passive: false, capture: true });
     return () => element.removeEventListener("wheel", wheel, { capture: true });
-  }, [flow, floor, layout, onArrange, peeking, view]);
+  }, [flow, floor, layout, onAsk, peeking, view]);
 
   const keys = (event: ReactKeyboardEvent) => {
     if (event.ctrlKey || event.metaKey) return;
@@ -595,7 +595,7 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
     }
   };
 
-  return <PictureContext.Provider value={pictures}><FlyContext.Provider value={flyTo}><PolishContext.Provider value={polishApi}><div ref={shell} className="explode-view" data-unseen={unseen || undefined} inert={unseen} role="region" aria-label={t("Exploded note")} tabIndex={-1}
+  return <PictureContext.Provider value={pictures}><FlyContext.Provider value={flyTo}><PolishContext.Provider value={polishApi}><div ref={shell} className="explode-view" data-unseen={unseen || undefined} inert={unseen || arrange !== undefined} role="region" aria-label={t("Exploded note")} tabIndex={-1}
     onPointerDownCapture={press}
     onMouseDownCapture={event => {
       if (event.detail > 1) return;
@@ -624,7 +624,7 @@ function Exploded({ parts, artefacts: marks, links = [], documentId, page, note,
     data-zoom={camera ? camera.zoom.toFixed(4) : undefined} data-camera={camera ? `${camera.x.toFixed(2)} ${camera.y.toFixed(2)} ${camera.zoom.toFixed(4)}` : undefined} data-side-mode={side} data-ready={measured && !!view || undefined}>
     <header className="explode-bar">
       {note && <strong className="explode-note">{note.split("/").pop()!.replace(/\.(md|markdown|mdown)$/i, "")}</strong>}
-      {onArrange && <BoardModes mode="read" press={() => setAsked(true)} />}
+      {onAsk && <BoardModes mode="read" press={onAsk} />}
       <button type="button" onClick={() => move(old => ({ ...old, level: "note" }))} aria-pressed={focus.level === "note"} title={t("Whole note")}><MapIcon size={14} />{t("Whole note")}</button>
       <button ref={dial} type="button" data-explode-side onClick={turnDial} aria-keyshortcuts="D"
         title={t(sideLabel[side])}><Columns2 size={14} />{t(sideLabel[side])}</button>

@@ -1,8 +1,6 @@
 {
   "Board layer: cards you send from this note show here, beside their words.": "Board layer: cards you send from this note show here, beside their words.",
   "Canvas": "Canvas",
-  "Canvas: lay out cards and marks on a free board.": "Canvas: lay out cards and marks on a free board.",
-  "Canvas: lay out freely": "Canvas: lay out freely",
   "Canvas…": "Canvas…",
   "Cards on the board: {{number}}": "Cards on the board: {{number}}",
   "Cards from this note: {{number}}": "Cards from this note: {{number}}",
@@ -13,7 +11,7 @@
   "No cards yet. Select text, then Send to, Note board.": "No cards yet. Select text, then Send to, Note board.",
   "No cards yet: shows how to send one.": "No cards yet: shows how to send one.",
   "Note board layer, {{number}} cards": "Note board layer, {{number}} cards",
-  "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)",
+  "Open board: this note's own board, filled with its parts and marks (Ctrl+wheel out)": "Open board: this note's own board, filled with its parts and marks (Ctrl+wheel out)",
   "Sketch: Excalidraw drawings kept with this note": "Sketch: Excalidraw drawings kept with this note",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.",
   "Was: {{names}}": "Was: {{names}}",

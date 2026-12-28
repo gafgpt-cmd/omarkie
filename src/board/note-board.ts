@@ -53,7 +53,7 @@ async function boardCards(note: string, peek: boolean): Promise<{ cards: LinkedC
     if (link?.file === note) cards.push({ node, link });
     else if (node.type !== "group" && !("file" in node && node.file === note)) {
       free++;
-      if (partKeys(node).length) parts++;
+      if (!link && partKeys(node).length) parts++;
     }
   }
   return { cards, free, parts };

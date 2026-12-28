@@ -7,6 +7,7 @@
   "New empty board": "新建空白画板",
   "Off the board, and it stays off. The note is unchanged.": "已从画板移除，不会自动返回。笔记未改动。",
   "Open the filled board": "打开已填好的画板",
+  "Open the filled board (Ctrl+wheel out)": "打开已填好的画板（Ctrl+滚轮向外）",
   "Open this on the note's board": "在笔记的画板上打开",
   "Return every part taken off this board to its place": "将从此画板移除的每个部分放回原位",
   "Take off": "移除",

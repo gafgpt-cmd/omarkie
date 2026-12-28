@@ -1029,13 +1029,12 @@ export default function App() {
     const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
     // A note's own board waits until the page has filled it, which needs the formatted page.
     const fill = options?.note && !clips && readingSupported ? { filling: true as const, line: options.line } : {};
-    void showCanvas({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), ...fill, at: Date.now() })
-      .then(shown => { if (shown && fill.filling && (!readingVisible || pageOnly)) borrowReading(); });
+    void showCanvas({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), ...fill, at: Date.now() });
   }
-  function boardFilled(at: number | undefined, note: string, focusId?: string, problem?: string, silent?: boolean) {
+  function boardFilled(at: number, note: string, focusId?: string, problem?: string, silent?: boolean) {
     // A board whose file never answered cannot open: All boards says so.
     const filled = { note: silent ? undefined : note, focusId, problem };
-    setCanvasRequest(now => at === undefined ? { ...filled, at: Date.now() } : now?.at === at && now.filling ? { ...now, filling: undefined, ...filled } : now);
+    setCanvasRequest(now => now?.at === at && now.filling ? { ...now, filling: undefined, ...filled } : now);
   }
   // A page that cannot fill the board in time never keeps the board away: it opens as saved.
   const fillingAt = canvasRequest?.filling ? canvasRequest.at : undefined;
@@ -1102,6 +1101,10 @@ export default function App() {
   };
   const renderedFor = (record: DocumentRecord) => learningEnabled ? learningViews[record.id] ?? storedPreview(record.path) ?? rendered : rendered;
   const renderedView = active ? renderedFor(active) : rendered;
+  // A board is filled from its own note's formatted page, which holds the ink. The note open before it keeps its view.
+  const fillsHere = canvasRequest?.filling && canvasRequest.note === readNote ? canvasRequest.at : undefined;
+  const showFilledPage = useEffectEvent(() => { if (!readingVisible || !renderedView || pageOnly) borrowReading(); });
+  useEffect(() => { if (fillsHere !== undefined) showFilledPage(); }, [fillsHere]);
   const suppressRemoteImages = readingVisible || cleanVisible;
   const remoteImages = preferences.remoteImages && !suppressRemoteImages;
   useInsertionEffect(() => {
