@@ -100,6 +100,8 @@ export const ipc = {
   exportPdf: { command: "pdf" },
   openLink: { command: "link" },
   openDocumentLink: { command: "link" },
+  readPdf: { ui: "Note > PDF/Office link > PDF viewer", anchor: 'aria-label={t("PDF viewer")}' },
+  openPdfExternal: { ui: "PDF viewer > Open in system PDF viewer", anchor: 'aria-label={t("Open in system PDF viewer")}' },
   confirmDiscard: { command: "close-window" },
   setDirty: { internal: "marks the window edited for the OS" },
   closeWindow: { command: "close-window" },

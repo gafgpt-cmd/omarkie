@@ -1,0 +1,17 @@
+{
+  "PDF preview requires the desktop app.": "La vista previa de PDF requiere la aplicación de escritorio.",
+  "PDF viewer": "Visor PDF",
+  "Open in system PDF viewer": "Abrir en el visor PDF del sistema",
+  "Restore split width": "Restaurar ancho dividido",
+  "Expand PDF viewer": "Expandir visor PDF",
+  "Close PDF viewer": "Cerrar visor PDF",
+  "Close PDF viewer (Esc)": "Cerrar visor PDF (Esc)",
+  "Previous page": "Página anterior",
+  "Page number": "Número de página",
+  "Next page": "Página siguiente",
+  "Reset zoom to 100%": "Restablecer zoom al 100 %",
+  "Fit width": "Ajustar al ancho",
+  "Loading PDF...": "Cargando PDF...",
+  "Office document preview requires LibreOffice; open it externally instead.": "La vista previa de documentos de Office requiere LibreOffice; ábrelo externamente.",
+  "LibreOffice did not produce a PDF preview.": "LibreOffice no generó una vista previa en PDF."
+}

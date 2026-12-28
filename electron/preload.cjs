@@ -134,6 +134,8 @@ contextBridge.exposeInMainWorld("desktop", {
   exportPdf: (_html, options) => call("pdf", options),
   openLink: (url) => call("link", url),
   openDocumentLink: (id, url) => call("documentLink", id, url),
+  readPdf: (id, url) => call("readPdf", id, url),
+  openPdfExternal: (id, url) => call("openPdfExternal", id, url),
   confirmDiscard: (name) => call("discard", name),
   setDirty: (dirty) => call("dirty", dirty),
   closeWindow: () => ipcRenderer.invoke("app:close"),
