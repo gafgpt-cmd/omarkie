@@ -209,8 +209,8 @@ test("Topic accounts for every mark and opens the re-anchor tray for orphan mark
 
 test("late virtual layouts preserve the committed reading line across fractional batches", () => {
   const Original = globalThis.IntersectionObserver;
-  let notify;
-  globalThis.IntersectionObserver = class { constructor(callback) { notify = callback; } observe() {} disconnect() {} };
+  const observers = [], notify = entries => { for (const observer of observers) observer(entries); };
+  globalThis.IntersectionObserver = class { constructor(callback) { observers.push(callback); } observe() {} disconnect() {} };
   const content = note(3), ladder = foldDocumentLadder(content, { pins: [], units: extractUnits(content) });
   const scroller = document.createElement("div"), container = document.createElement("article");
   scroller.append(container); document.body.append(scroller);
@@ -237,6 +237,7 @@ test("late virtual layouts preserve the committed reading line across fractional
       const remove = unit.root.classList.remove.bind(unit.root.classList);
       unit.root.classList.remove = (...names) => { remove(...names); layout += 0.3; };
       notify([{ target: unit.root, isIntersecting: false }]);
+      assert.equal(unit.root.classList.contains("fold-near"), false, "the unit left, so its late height reached the page");
       assert.ok(Math.abs(anchor.getBoundingClientRect().top - expected) <= 0.5, "the committed reading line stays within scroll quantization after every arrival batch");
     }
     scroller.dispatchEvent(new window.Event("wheel"));

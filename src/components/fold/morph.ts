@@ -12,7 +12,8 @@ const NEAR_SCREENS = 1;
 const ARRIVE_WORDS = WORD_MORPH_LIMIT;
 // A window that never renders (hidden) runs no frames: deferred work then waits this long at most.
 const FRAME_FALLBACK_MS = 50;
-// After a stop change the browser still lays out skipped units it scrolled near; the reading line is held this long.
+// After a stop change the browser still lays out skipped units it scrolled near; the reading line is held until the page
+// has kept its height for this long. A busy computer takes longer than any fixed time to get there.
 const SETTLE_MS = 500;
 // One catch-up task flips off-screen words for at most this long.
 const CATCH_UP_MS = 8;
@@ -255,6 +256,9 @@ export class FoldEngine {
   private stepping: (() => void) | null = null;
   private landing: (() => void) | null = null;
   private observer: IntersectionObserver;
+  // A near unit is let go where the browser stops laying it out, well past where it came in. Let go at the same edge, its
+  // margins (inside the box of a far unit, outside that of a near one) put it back in the band, and it flips every frame.
+  private leaving: IntersectionObserver;
   private byRoot = new Map<Element, FoldUnitView>();
   private unitIndex = new Map<FoldUnitView, number>();
   private nearUnits = new Set<FoldUnitView>();
@@ -270,14 +274,19 @@ export class FoldEngine {
   private catchUp: ReturnType<typeof setTimeout> | null = null;
   private steadyAnchor?: FoldUnitView;
   private steadyTop?: number;
-  private resetSteady = () => { this.steadyAnchor = undefined; this.steadyTop = undefined; };
+  private steadyScroll = 0;
   private settleUntil = 0;
+  // Late heights extend a hold only until the reader scrolls: units laid out along the way would hold every later scroll back.
+  private settling = false;
+  private resetSteady = () => { this.steadyAnchor = undefined; this.steadyTop = undefined; this.settling = false; };
   // Runs after layout, before paint: a far unit resizing late moves the page, never the line under the eye.
   private settle = new ResizeObserver(() => {
     const anchor = this.steadyAnchor;
     if (!anchor || this.steadyTop === undefined || performance.now() > this.settleUntil || !anchor.root.isConnected) return;
     const moved = anchor.root.getBoundingClientRect().top - this.steadyTop;
     if (Math.abs(moved) > 0.5) this.scroller.scrollTop += moved;
+    this.steadyScroll = this.scroller.scrollTop;
+    if (this.settling) this.settleUntil = performance.now() + SETTLE_MS;
   });
   private sources = new Map<FoldUnitView, string>();
   private cutX = 0;
@@ -289,11 +298,18 @@ export class FoldEngine {
     else this.units = buildUnits(container, ladder, documentId, this.rendered, reuse);
     this.wordMorph = this.units.length <= WORD_MORPH_LIMIT;
     this.units.forEach((unit, at) => { this.byRoot.set(unit.root, unit); this.unitIndex.set(unit, at); });
+    this.leaving = new IntersectionObserver(entries => this.steady(() => {
+      for (const entry of entries) {
+        const unit = entry.isIntersecting ? undefined : this.byRoot.get(entry.target);
+        if (!unit) continue;
+        unit.root.classList.remove("fold-near"); this.nearUnits.delete(unit);
+      }
+    }), { root: scroller, rootMargin: `${RENDER_SCREENS * 100}% 0px` });
     this.observer = new IntersectionObserver(entries => this.steady(() => {
       for (const entry of entries) {
         const unit = this.byRoot.get(entry.target);
         if (!unit) continue;
-        if (!entry.isIntersecting) { this.arriving.delete(unit); unit.root.classList.remove("fold-near"); this.nearUnits.delete(unit); continue; }
+        if (!entry.isIntersecting) { this.arriving.delete(unit); continue; }
         // A commit that shrinks the page pulls many units in at once: on screen they lay out now, farther ones a few per frame.
         const band = entry.rootBounds!, screen = band.height / (1 + 2 * NEAR_SCREENS), top = band.top + NEAR_SCREENS * screen, rect = entry.boundingClientRect;
         const gap = Math.max(top - rect.bottom, rect.top - top - screen, 0);
@@ -305,7 +321,7 @@ export class FoldEngine {
       this.nearClean = true;
       if (this.arriving.size && !this.arrivals) this.arrivals = nextFrame(this.layArrivals);
     }), { root: scroller, rootMargin: `${NEAR_SCREENS * 100}% 0px` });
-    for (const unit of this.units) this.observer.observe(unit.root);
+    for (const unit of this.units) { this.leaving.observe(unit.root); this.observer.observe(unit.root); }
     for (const event of ["wheel", "pointerdown", "keydown"]) scroller.addEventListener(event, this.resetSteady, { passive: true });
     this.settle.observe(container);
   }
@@ -336,8 +352,10 @@ export class FoldEngine {
   // Keep the committed y, not a sum of batch deltas: native anchoring can settle between observer callbacks.
   private steady(change: () => void) {
     const held = this.steadyAnchor, box = held?.root.getBoundingClientRect(), frame = this.scroller.getBoundingClientRect();
-    // An arriving heading can become the first visible unit without replacing the line being read.
-    const anchor = held && box && box.height > 0 && box.bottom > frame.top && box.top < frame.bottom
+    // An arriving heading can become the first visible unit without replacing the line being read. Off screen with the page
+    // not scrolled, that line was pushed there by a late height above it: it goes back.
+    const pushed = performance.now() <= this.settleUntil && this.scroller.scrollTop === this.steadyScroll;
+    const anchor = held && box && box.height > 0 && (pushed || (box.bottom > frame.top && box.top < frame.bottom))
       ? held : this.anchor(this.near(), unit => this.stopOf(unit), unit => this.stopOf(unit));
     if (anchor !== this.steadyAnchor || performance.now() > this.settleUntil) {
       this.steadyAnchor = anchor;
@@ -346,6 +364,7 @@ export class FoldEngine {
     change();
     if (anchor && this.steadyTop !== undefined)
       this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - this.steadyTop;
+    this.steadyScroll = this.scroller.scrollTop;
   }
 
   private effectiveStop(unit: FoldUnitView, stop: number) {
@@ -571,17 +590,19 @@ export class FoldEngine {
   // Put the anchor back at its top after a commit. Units the new scroll brings near lay out now, not a frame later, when
   // their placeholder height turning real would move the anchor under the reader's eyes; then the anchor is set again.
   private hold(anchor: FoldUnitView | undefined, top: number | undefined) {
-    this.steadyAnchor = anchor; this.steadyTop = top; this.settleUntil = performance.now() + SETTLE_MS;
+    this.steadyAnchor = anchor; this.steadyTop = top; this.settling = true; this.settleUntil = performance.now() + SETTLE_MS;
     if (!anchor || top === undefined) return;
     this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - top;
     for (const unit of this.near()) { showWords(unit); this.behind.delete(unit); unit.root.classList.add("fold-near"); }
     const moved = anchor.root.getBoundingClientRect().top - top;
     const target = Math.max(0, Math.min(this.scroller.scrollTop + moved, this.scroller.scrollHeight - this.scroller.clientHeight));
     this.scroller.scrollTop = target;
+    this.steadyScroll = this.scroller.scrollTop;
   }
   // Keep a line where it is now while units around it finish laying out (a card that just opened under it).
   keep(unit: FoldUnitView) {
-    this.steadyAnchor = unit; this.steadyTop = unit.root.getBoundingClientRect().top; this.settleUntil = performance.now() + SETTLE_MS;
+    this.steadyAnchor = unit; this.steadyTop = unit.root.getBoundingClientRect().top; this.steadyScroll = this.scroller.scrollTop;
+    this.settling = true; this.settleUntil = performance.now() + SETTLE_MS;
   }
 
   // Land on a stop with one unit's top at a viewport y: a Topic card opens its section where the card was.
@@ -778,7 +799,7 @@ export class FoldEngine {
   }
 
   dispose() {
-    this.endSegment(); this.observer.disconnect(); this.settle.disconnect(); this.arrivals?.(); if (this.catchUp !== null) clearTimeout(this.catchUp);
+    this.endSegment(); this.observer.disconnect(); this.leaving.disconnect(); this.settle.disconnect(); this.arrivals?.(); if (this.catchUp !== null) clearTimeout(this.catchUp);
     for (const event of ["wheel", "pointerdown", "keydown"]) this.scroller.removeEventListener(event, this.resetSteady);
   }
 }
