@@ -84,5 +84,11 @@
   "{{count}} links or cards left out: they did not hold up against the notes.": "{{count}} enlaces o tarjetas descartados: no se sostienen con el texto de las notas.",
   "{{count}} links or cards left out: they did not hold up against the notes._one": "{{count}} enlace o tarjeta descartado: no se sostiene con el texto de las notas.",
   "{{count}} links or cards left out: they did not hold up against the notes._many": "{{count}} enlaces o tarjetas descartados: no se sostienen con el texto de las notas.",
-  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} enlaces o tarjetas descartados: no se sostienen con el texto de las notas."
+  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} enlaces o tarjetas descartados: no se sostienen con el texto de las notas.",
+  "The card is in Study plan, due now.": "La tarjeta está en el plan de estudio, para hoy.",
+  "Notes now stand in reading order.": "Las notas ya están en orden de lectura.",
+  "Linked on the board.": "Enlazadas en el tablero.",
+  "All accepted. One Undo takes it back.": "Todo aceptado. Deshacer una vez lo retira.",
+  "The rest is rejected and leaves nothing behind.": "El resto se ha rechazado y no deja nada.",
+  "{{note}}, new from the AI study plan": "{{note}}, nueva del plan de estudio con IA"
 }

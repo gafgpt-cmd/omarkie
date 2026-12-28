@@ -84,5 +84,11 @@
   "{{count}} links or cards left out: they did not hold up against the notes.": "{{count}} enllaços o targetes descartats: no se sostenen amb el text de les notes.",
   "{{count}} links or cards left out: they did not hold up against the notes._one": "{{count}} enllaç o targeta descartat: no se sosté amb el text de les notes.",
   "{{count}} links or cards left out: they did not hold up against the notes._many": "{{count}} enllaços o targetes descartats: no se sostenen amb el text de les notes.",
-  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} enllaços o targetes descartats: no se sostenen amb el text de les notes."
+  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} enllaços o targetes descartats: no se sostenen amb el text de les notes.",
+  "The card is in Study plan, due now.": "La targeta és al pla d'estudi, per a avui.",
+  "Notes now stand in reading order.": "Les notes ja estan en ordre de lectura.",
+  "Linked on the board.": "Enllaçades al tauler.",
+  "All accepted. One Undo takes it back.": "Tot acceptat. Desfer una vegada ho retira.",
+  "The rest is rejected and leaves nothing behind.": "La resta s'ha rebutjat i no deixa res.",
+  "{{note}}, new from the AI study plan": "{{note}}, nova del pla d’estudi amb IA"
 }

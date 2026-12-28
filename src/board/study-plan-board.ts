@@ -37,6 +37,12 @@ function cardOf(canvas: JsonCanvas, note: string, quote?: { text: string; line: 
   return ((above.findLast(part => String(part.node.text ?? "").includes(quote.text)) ?? above.at(-1))?.node ?? whole ?? parts[0]?.node)?.id;
 }
 
+/** The cards on the board that hold the notes an accept chained or linked. */
+export function noteCards(canvas: JsonCanvas, items: readonly PlanItem[]) {
+  const notes = notesOf(items.filter(item => !isCard(item)));
+  return canvasNodes(canvas).filter(node => !isScrap(node) && notes.some(note => wholeNote(node, note) || clipSource(node)?.file === note));
+}
+
 /** One accept on the board: the notes it names, the reading order as a chain and each link between the parts it quotes. */
 export function putOnBoard(canvas: JsonCanvas, id: string, items: readonly PlanItem[], notes: readonly NoteText[]): JsonCanvas {
   const texts = new Map(notes.map(({ file, text }) => [file, text])), textOf = (note: string) => texts.get(note) ?? "";

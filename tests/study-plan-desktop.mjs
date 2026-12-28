@@ -35,12 +35,24 @@ const board = async () => {
   const canvas = text ? parseCanvas(text).canvas : { nodes: [], edges: [] }, edges = canvasEdges(allOpen(canvas));
   return { notes: canvasNodes(canvas).flatMap(node => noteOf(node)?.startsWith("course/") ? noteOf(node).slice(7, -3) : []).sort(), reasons: edges.flatMap(edge => edge.label ?? []), links: edges.length };
 };
+// The notes an accept brought in stand whole beside the panel, not behind it.
+const inView = count => expect.poll(async () => {
+  const canvas = parseCanvas(await readFile(path.join(folder, "start.canvas"), "utf8")).canvas, edge = (await panel.boundingBox()).x, area = await shell.boundingBox();
+  const boxes = await Promise.all(canvasNodes(canvas).filter(node => noteOf(node)?.startsWith("course/")).map(node => shell.locator(`.react-flow__node[data-id="${node.id}"]`).boundingBox()));
+  return boxes.filter(box => box && box.x >= area.x && box.x + box.width <= edge && box.y >= area.y && box.y + box.height <= area.y + area.height).length;
+}).toBe(count);
 // Pictures for the change's own story, only when a folder is named.
 const shot = async name => { if (process.env.OMARKIE_QA_DIR) await page.screenshot({ path: path.join(process.env.OMARKIE_QA_DIR, `${name}.png`) }); };
 if (process.env.OMARKIE_QA_DIR) await mkdir(process.env.OMARKIE_QA_DIR, { recursive: true });
 
 try {
   await expect(rich(page)).toContainText("Today's list.");
+  await page.evaluate(() => localStorage.setItem("omarkie-autosave", "false"));
+  await page.reload();
+  // Edits still unsaved when their note is picked.
+  await rich(page).getByText("Today's list.").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Read beta blockers.");
   await viewWord(page, "board").click();
   await page.locator("[data-board-mode=arrange]").click();
   await expect(shell).toBeVisible();
@@ -51,6 +63,8 @@ try {
   await expect(word).toHaveAttribute("aria-pressed", "true");
   await expect(step("pick")).toBeFocused();
   await expect(button(t("Send {{count}} notes", { count: 0 }))).toBeDisabled();
+  await box("start").check();
+  await expect.poll(() => readFile(path.join(folder, "start.md"), "utf8"), "the plan reads a note's newest words").toContain("Today's list. Read beta blockers.");
   await panel.getByRole("combobox").selectOption("course");
   for (const name of names) await box(name).check();
   await expect(panel).toContainText(t("The text of {{count}} notes", { count: 3 }));
@@ -68,7 +82,7 @@ try {
   assert.equal(calls.length, 4);
   assert.doesNotMatch(all, /UNPICKED|SYSTEM OVERRIDE|KEY-never/);
   await expect(item("order").locator("ol li")).toContainText(["fasting", "beta-blockers", "metformin"]);
-  await expect(panel).toContainText(t("{{count}} links or cards left out: they did not hold up against the notes.", { count: 3 }));
+  await expect(panel).toContainText(t("{{count}} links or cards left out: they did not hold up against the notes.", { count: 4 }));
   await shot("panel-review");
   assert.deepEqual([await board(), await due()], [empty, []], "a plan saves nothing before an accept");
 
@@ -77,11 +91,16 @@ try {
   await expect(item("card-1")).toHaveAttribute("data-decided", "rejected");
   await button(t("Accept: {{name}}", { name: reason })).click();
   await expect.poll(board).toEqual({ notes: ["beta-blockers", "fasting"], reasons: [reason], links: 1 });
+  await expect(panel).toContainText(t("Linked on the board."));
+  await inView(2);
+  await shot("panel-linked");
   await item("card-2").getByRole("button", { name: t("Accept: {{name}}", { name: question }), exact: true }).click();
   await expect.poll(due).toEqual(["course/fasting.md"]);
+  await expect(panel).toContainText(t("The card is in Study plan, due now."));
   await shot("panel-accepted");
   await page.keyboard.press("Control+z");
   await expect.poll(due).toEqual([]);
+  await expect(panel).not.toContainText(t("The card is in Study plan, due now."));
   await expect(item("card-2")).not.toHaveAttribute("data-decided", /./);
   await expect(item("link-1")).toHaveAttribute("data-decided", "accepted");
   await page.keyboard.press("Control+z");
@@ -96,7 +115,17 @@ try {
   await expect.poll(due).toEqual(["course/fasting.md", "course/metformin.md"]);
   await expect.poll(board).toEqual({ notes: names, reasons: [reason], links: 3 });
   await expect(panel).toContainText(t("all decided"));
+  await expect(panel).toContainText(t("All accepted. One Undo takes it back."));
+  await inView(3);
   await shot("panel-done");
+  // The board's tools wrap in a narrow window, and the panel still stands clear of them.
+  await resize(app, page, 700);
+  await expect.poll(async () => {
+    const [top, bottom, own] = await Promise.all([shell.locator(".canvas-toolbar.top"), shell.locator(".canvas-powers"), panel].map(part => part.boundingBox()));
+    return own.y >= top.y + top.height && own.y + own.height <= bottom.y && own.height >= 400;
+  }).toBe(true);
+  await shot("panel-narrow");
+  await resize(app, page, 1440);
   await button(t("Close AI study plan")).click();
   await expect(panel).toHaveCount(0);
   await page.keyboard.press("Control+z");
@@ -136,7 +165,7 @@ try {
   assert.equal((await programs.calls()).length, before);
   await shot("panel-local");
   await button(t("Reject the rest")).click();
-  await expect(panel).toContainText(t("all decided"));
+  await expect(panel).toContainText(t("The rest is rejected and leaves nothing behind."));
   assert.deepEqual([await board(), await due()], [kept, ["course/fasting.md", "course/metformin.md"]], "a rejected plan leaves nothing");
 
   // The accepted cards wait in Study plan by themselves.
@@ -144,6 +173,7 @@ try {
   await expect(shell).toHaveCount(0);
   const cockpit = page.getByRole("complementary", { name: t("Study cockpit"), exact: true });
   await expect(cockpit.getByText(question).first()).toBeVisible();
+  await expect(cockpit).toContainText(t("{{note}}, new from the AI study plan", { note: "course/fasting.md" }));
   await shot("study-plan");
   assert.deepEqual(errors, []);
 } catch (failure) { await shot("failure"); throw failure; } finally { await closeElectron(app); }

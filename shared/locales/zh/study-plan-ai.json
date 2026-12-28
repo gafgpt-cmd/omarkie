@@ -74,5 +74,11 @@
   "The board could not be changed. Nothing was accepted.": "无法更改画板。没有接受任何内容。",
   "{{note}} has edits that could not be saved. Save it, then plan again.": "{{note}} 有无法保存的修改。请先保存，再重新计划。",
   "{{count}} links or cards left out: they did not hold up against the notes.": "已略去 {{count}} 个链接或卡片：与笔记原文不符。",
-  "{{count}} links or cards left out: they did not hold up against the notes._other": "已略去 {{count}} 个链接或卡片：与笔记原文不符。"
+  "{{count}} links or cards left out: they did not hold up against the notes._other": "已略去 {{count}} 个链接或卡片：与笔记原文不符。",
+  "The card is in Study plan, due now.": "卡片已进入学习计划，现在到期。",
+  "Notes now stand in reading order.": "笔记已按阅读顺序排列。",
+  "Linked on the board.": "已在画板上连接。",
+  "All accepted. One Undo takes it back.": "已全部接受。撤销一次即可收回。",
+  "The rest is rejected and leaves nothing behind.": "其余已拒绝，不留下任何内容。",
+  "{{note}}, new from the AI study plan": "{{note}}，来自 AI 学习计划的新卡片"
 }

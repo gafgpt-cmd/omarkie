@@ -540,7 +540,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
   const focusTarget = explicitFocus ?? opening.id;
   const [history, setHistory] = useState(opening.history);
   const historyRef = useRef(history), metaRef = useRef(meta);
-  const [planning, setPlanning] = useState(false), boardNow = useCallback(() => historyRef.current.canvas, []);
+  const [planning, setPlanning] = useState(false);
   const [lastSaved, setLastSaved] = useState(parsed.canvas);
   const saved = useRef<JsonCanvas>(parsed.canvas);
   const selection = useRef<string[]>(explicitFocus ? [explicitFocus] : []);
@@ -1682,7 +1682,7 @@ function Board({board: initial, parsed, vault, folderNotes, clips, study, focusI
           </ReactFlow>
           {!playing && (!readOnly || scraps.length > 0) && <ScrapsPanel scraps={scraps} pictures={pictures} target={toCorner} readOnly={readOnly} take={!readOnly && canvasNodes(canvas).some(node => selected.includes(node.id) && canScrap(node)) ? () => { if (intoScraps(selected)) shell.current?.focus({ preventScroll: true }); } : undefined} add={text => keepScrap({ type: "text", text, width: 260, height: 140 })}
             addPicture={() => void scrapPicture()} put={putScrap} remove={id => remove([id], [])} dropFiles={host.canvasDrop && (event => dropCards([...event.dataTransfer.files], treeFile(event), { x: 0, y: 0 }, true))} />}
-          {studyPlan && !readOnly && <BoardStudyPlan vault={vault} folder={(initial.note ?? meta.file).split("/").slice(0, -1).join("/")} tools={studyPlan} history={history} board={boardNow} commit={commit} say={setNotice}
+          {studyPlan && !readOnly && <BoardStudyPlan vault={vault} folder={(initial.note ?? meta.file).split("/").slice(0, -1).join("/")} tools={studyPlan} history={history} board={historyRef} commit={commit} say={setNotice}
             open={planning} hidden={!!playing} close={() => { setPlanning(false); shell.current?.focus({ preventScroll: true }); }} leaveFor={leaveFor} />}
           {drawing && <InkOverlay arrow={drawing === "arrow"} toFlow={point => flow.screenToFlowPosition(point)} done={saveInk} />}
           {nodes.length === 0 && !readOnly && <div className="canvas-empty" data-canvas-empty>

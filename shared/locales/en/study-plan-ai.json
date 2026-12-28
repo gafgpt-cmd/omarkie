@@ -79,5 +79,11 @@
   "{{note}} has edits that could not be saved. Save it, then plan again.": "{{note}} has edits that could not be saved. Save it, then plan again.",
   "{{count}} links or cards left out: they did not hold up against the notes.": "{{count}} links or cards left out: they did not hold up against the notes.",
   "{{count}} links or cards left out: they did not hold up against the notes._one": "{{count}} link or card left out: it did not hold up against the notes.",
-  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} links or cards left out: they did not hold up against the notes."
+  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} links or cards left out: they did not hold up against the notes.",
+  "The card is in Study plan, due now.": "The card is in Study plan, due now.",
+  "Notes now stand in reading order.": "Notes now stand in reading order.",
+  "Linked on the board.": "Linked on the board.",
+  "All accepted. One Undo takes it back.": "All accepted. One Undo takes it back.",
+  "The rest is rejected and leaves nothing behind.": "The rest is rejected and leaves nothing behind.",
+  "{{note}}, new from the AI study plan": "{{note}}, new from the AI study plan"
 }

@@ -25,7 +25,7 @@ if (args[1] === "status") {
   else if (mode === "limit") stop(1, "You've hit your usage limit");
   else if (mode === "hang" || (mode === "hang-second" && sent === 2)) setInterval(() => {}, 1000);
   else if (mode === "chat") stop(0, "I would rather talk about the weather.");
-  else if (/^Note 1: /.test(text)) stop(0, JSON.stringify({ order: [{ note: 2, quote: "2.1" }, { note: 1, quote: "1.1" }], links: [{ from: "2.1", to: "1.1", why: "Both open a guide" }] }));
+  else if (/^Note 1: /.test(text)) stop(0, JSON.stringify({ order: [{ note: 2, quote: "2.1" }, { note: 1, quote: "1.1" }], links: [{ from: "2.1", to: "1.1", why: "Both open a guide" }, { from: "2.1", to: "9.9", why: "Names a quote nobody gave" }] }));
   else {
     const near = text.split("\\n").find(line => /^[A-Z].*\\w \\w+ \\w/.test(line)).split(" ").slice(0, 5).join(" ");
     stop(0, "\`\`\`json\\n" + JSON.stringify({ quotes: [near, "words the note never says"], cards: [{ near, question: "What comes first?", answer: "The opening line." }, { near: "words the note never says", question: "Q?", answer: "A" }] }) + "\\n\`\`\`");

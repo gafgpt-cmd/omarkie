@@ -31,6 +31,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
   const [counted, setCounted] = useState<{ picked: string[]; value: StudyPlanPicks }>(), [programId, setProgramId] = useState("");
   const [step, setStep] = useState<Step>({ at: "pick" }), [states, setStates] = useState<Record<string, NoteState>>({}), [linking, setLinking] = useState(false);
   const [rejected, setRejected] = useState<ReadonlySet<PlanItem>>(new Set()), [saving, setSaving] = useState(false), [error, setError] = useState("");
+  const [said, setSaid] = useState<{ words: string; items: readonly PlanItem[] }>();
   const run = useRef<string | null>(null), root = useRef<HTMLDivElement>(null);
 
   const directories = useMemo(() => files.filter(file => file.isDirectory === "true").map(relativeOf), [files]);
@@ -78,7 +79,7 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
 
   function pick(next: Iterable<string>) { setError(""); setPicks(new Set(next)); }
   function back(failure: unknown) { setError((failure as Error).message); setStep({ at: "pick" }); setRecount(value => value + 1); }
-  function show({ plan, unread, dropped }: StudyPlanResult, ai: boolean) { setRejected(new Set()); setStep({ at: "review", plan, ai, unread, dropped }); }
+  function show({ plan, unread, dropped }: StudyPlanResult, ai: boolean) { setRejected(new Set()); setSaid(undefined); setStep({ at: "review", plan, ai, unread, dropped }); }
 
   async function send() {
     if (!sendable || run.current) return;
@@ -101,9 +102,19 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
     if (saving) return;
     const before = decisions(plan), next = decide(plan, before, action);
     setError("");
-    if (!next.save.length) { setRejected(new Set([...rejected, ...piecesOf(plan).filter(item => next.decided[item.id] === "rejected")])); return; }
+    if (!next.save.length) {
+      const out = piecesOf(plan).filter(item => next.decided[item.id] === "rejected");
+      setRejected(new Set([...rejected, ...out]));
+      setSaid(action.type === "reject-rest" ? { words: t("The rest is rejected and leaves nothing behind."), items: out } : undefined);
+      return;
+    }
     setSaving(true);
-    try { await accept(next.save); }
+    try {
+      await accept(next.save);
+      const [piece] = next.save;
+      setSaid({ items: next.save, words: action.type === "accept-all" ? t("All accepted. One Undo takes it back.") : "notes" in piece ? t("Notes now stand in reading order.")
+        : "why" in piece ? t("Linked on the board.") : t("The card is in Study plan, due now.") });
+    }
     catch (failure) { setError((failure as Error).message); }
     finally { setSaving(false); }
   }
@@ -162,7 +173,10 @@ export default function StudyPlanPanel({ vault, initialFolder, files, saveNotes,
           <p className="ai-plan-source">{nameOf(card.note)}: <q dir="auto">{card.quote}</q></p>
         </>))}</ul> : <p className="ai-plan-mute">{t("No card in these notes held up against their text.")}</p>}
       </div>
-      <footer>{left ? <>
+      <footer>
+        {/* An Undo takes the piece out again, and what was said of it with it. */}
+        <p role="status">{said?.items.every(item => decided[item.id]) && said.words}</p>
+        {left ? <>
         <button type="button" className="primary-button" disabled={saving} onClick={() => void press(plan, { type: "accept-all" })}>{t("Accept all")}</button>
         <button type="button" disabled={saving} onClick={() => void press(plan, { type: "reject-rest" })}>{t("Reject the rest")}</button>
       </> : <>

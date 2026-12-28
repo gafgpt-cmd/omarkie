@@ -84,5 +84,11 @@
   "{{count}} links or cards left out: they did not hold up against the notes.": "{{count}} legături sau cartonașe omise: nu se susțin din textul notelor.",
   "{{count}} links or cards left out: they did not hold up against the notes._one": "{{count}} legătură sau cartonaș omis: nu se susține din textul notelor.",
   "{{count}} links or cards left out: they did not hold up against the notes._few": "{{count}} legături sau cartonașe omise: nu se susțin din textul notelor.",
-  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} de legături sau cartonașe omise: nu se susțin din textul notelor."
+  "{{count}} links or cards left out: they did not hold up against the notes._other": "{{count}} de legături sau cartonașe omise: nu se susțin din textul notelor.",
+  "The card is in Study plan, due now.": "Cardul este în planul de studiu, de repetat acum.",
+  "Notes now stand in reading order.": "Notele stau acum în ordinea de citire.",
+  "Linked on the board.": "Legate pe tablă.",
+  "All accepted. One Undo takes it back.": "Totul este acceptat. O singură anulare îl retrage.",
+  "The rest is rejected and leaves nothing behind.": "Restul este respins și nu lasă nimic în urmă.",
+  "{{note}}, new from the AI study plan": "{{note}}, nou din planul de studiu cu IA"
 }
