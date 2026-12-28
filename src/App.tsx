@@ -674,6 +674,12 @@ export default function App() {
     if (sidebarRequired) setSidebar(true);
   }
   if (tutor && tutor !== tutorKey) setTutor(null);
+  // A press waits for its own note only, so the next note does not open pulled apart unasked.
+  const [openingNote, setOpeningNote] = useState(active?.id);
+  if (openingNote !== active?.id) {
+    setOpeningNote(active?.id);
+    if (opening === "explode") setOpening(null);
+  }
   if (opening === "tutor" && tutorKey) {
     setOpening(null);
     setTutor(tutorKey);
@@ -874,8 +880,10 @@ export default function App() {
     if (glassActor.getSnapshot().context.value) toggleGlass();
   }
   function pressExplode() {
-    if (readingVisible && !pageOnly) { window.dispatchEvent(new CustomEvent("omarkie:explode")); return; }
-    borrowReading();
+    const shown = readingVisible && !pageOnly;
+    if (shown && exploded) { window.dispatchEvent(new CustomEvent("omarkie:explode")); return; }
+    if (!shown) borrowReading();
+    // Kept until the note can be read: just after a start or a note switch nothing listens for the event yet.
     setOpening("explode");
   }
   // One word for a note's board: it opens pulled apart to read; with no note open, the board used last opens.

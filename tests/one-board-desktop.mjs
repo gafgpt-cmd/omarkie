@@ -127,7 +127,8 @@ try {
   };
   const partCard = (cards, part) => cards.filter(card => card["x-omarkie-explode-id"]?.startsWith("t:") && card["x-omarkie-clip"].quote === part);
   const filled = async way => {
-    await expect(shell, `${way} opens the board`).toBeVisible();
+    // The first board loads its own code and pictures: on a starved computer that alone passed five seconds.
+    await expect(shell, `${way} opens the board`).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("[data-board-unfilled]"), `${way} fills it`).toHaveCount(0);
     const cards = canvasNodes(await board());
     for (const part of parts) assert.equal(partCard(cards, part).length, 1, `${way}: one card for "${part}"`);
@@ -290,6 +291,23 @@ try {
   assert.equal(await shown(), 0);
   await shut();
   assert.equal(await readFile(noteFile, "utf8"), edited, "the note's bytes after Bring back");
+
+  // Board pressed right after a start, before Layers has loaded: Read still opens (a CI run lost the press).
+  const layers = viewWord(page, "layers");
+  if (await layers.getAttribute("aria-pressed") !== "true") await layers.click();
+  await expect(layers).toHaveAttribute("aria-pressed", "true");
+  const pressed = Promise.withResolvers(), chunk = /\/LearningMode-[^/]*\.js$/;
+  await page.route(chunk, async route => { await pressed.promise; await route.continue(); });
+  const asked = page.waitForRequest(chunk);
+  await page.reload();
+  await asked;
+  await board$.click();
+  await expect(read).toHaveCount(0);
+  pressed.resolve();
+  await expect(read, "a press made before Layers has loaded opens Read").toBeVisible({ timeout: 30_000 });
+  await page.unroute(chunk);
+  await board$.click();
+  await expect(read).toHaveCount(0);
 
   // With no note open, Board opens the last board, and an empty one is a choice in All boards.
   // A close pressed while another is under way is ignored, so each note goes before the next press.
