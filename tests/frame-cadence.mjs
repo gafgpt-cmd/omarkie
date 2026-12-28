@@ -5,10 +5,35 @@ import assert from "node:assert/strict";
 // with OMARKIE_REAL_COMPOSITOR=1 (documented in tests/perf-desktop.mjs).
 export const realCompositor = () => process.env.OMARKIE_REAL_COMPOSITOR === "1";
 
-// Budgets relax only against a same-run baseline, and never on a stable runner: GitHub Actions
-// sets GITHUB_ACTIONS, so the unscaled numbers are what CI asserts. OMARKIE_STRICT_BUDGETS=1
-// reproduces that run anywhere.
+// A budget scaled by the app's own timing relaxes only off a stable runner: GitHub Actions sets
+// GITHUB_ACTIONS, so CI asserts the unscaled number. OMARKIE_STRICT_BUDGETS=1 reproduces that run anywhere.
 export const stableHost = () => process.env.GITHUB_ACTIONS === "true" || process.env.OMARKIE_STRICT_BUDGETS === "1";
+
+// The machine's speed right now, in ms: a fixed amount of building and laying out boxes. A hosted runner can be
+// five times slower than the next one, so a wall-time budget is scaled by this, on CI too. It runs in an empty
+// frame, outside the app's page and styles: an app that got slower cannot stretch its own budget.
+export const machinePace = page => page.evaluate(() => {
+  const frame = document.createElement("iframe");
+  frame.style.cssText = "position:fixed;inset:0;width:800px;height:600px;visibility:hidden";
+  document.body.append(frame);
+  const blank = frame.contentDocument, started = performance.now();
+  for (let round = 0; round < 8; round += 1) {
+    const list = blank.createElement("div");
+    for (let index = 0; index < 400; index += 1) {
+      const box = blank.createElement("div"), text = blank.createElement("textarea");
+      box.style.width = `${200 + index % 40}px`;
+      text.value = `box ${index}`;
+      box.append(text, `line ${index}`);
+      list.append(box);
+    }
+    blank.body.replaceChildren(list);
+    // Reading a height makes the browser lay the boxes out now, inside the measured time.
+    void list.offsetHeight;
+  }
+  const spent = performance.now() - started;
+  frame.remove();
+  return spent;
+});
 
 export function assertFrameCadence(gaps, gesture) {
   const sorted = [...gaps].sort((a, b) => a - b);

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { expect } from "playwright/test";
 import { desktopElectron as launch } from "./desktop-launch.mjs";
-import { assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
+import { assertWorkBudget, machinePace, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { createTranslator } from "../shared/i18n.mjs";
@@ -145,15 +145,17 @@ try {
 
   // Plain baseline for the open budget: the glass with no magnets on screen.
   // "g" is the hand's own toggle; the Display menu costs seconds under headless ozone and would hide the mount.
+  const glassOff = async () => {
+    if ((await glassOf(page).count()) === 0) return;
+    await richOf(page).click({ position: { x: 4, y: 4 } });
+    await page.keyboard.press("g");
+    await expect(glassOf(page)).toHaveCount(0);
+  };
   const toggleBudget = async () => {
     // A late write from the previous off-toggle can flip the state under the next press, so a
     // cycle whose toggle mark never landed is retried instead of measured.
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      if ((await glassOf(page).count()) > 0) {
-        await richOf(page).click({ position: { x: 4, y: 4 } });
-        await page.keyboard.press("g");
-        await expect(glassOf(page)).toHaveCount(0);
-      }
+      await glassOff();
       await richOf(page).click({ position: { x: 4, y: 4 } });
       await page.evaluate(() => {
         performance.clearMarks("omarkie:glass-toggle");
@@ -537,15 +539,18 @@ try {
     return { index: 200 };
   }, [first, heading]);
   assert.equal(bulk.index, 200, `bulk magnets written: ${JSON.stringify(bulk).slice(0, 400)}`);
-  const many = [];
-  for (let run = 0; run < 3; run++) many.push(await toggleBudget());
-  const manyBest = Math.min(...many);
-  // Absolute budget on a quiet machine; under host contention both numbers inflate, so the check
-  // compares the 203-magnet open against the plain one (a real regression still lands past 4x).
-  // The budget scales only against this run's plain open on this host; a stable CI host keeps the
-  // absolute number, so a real regression there still fails.
-  const budget = stableHost() ? 500 : Math.max(500, plainBest * 4);
-  assert.ok(manyBest < budget, `203 magnets opened in ${manyBest.toFixed(1)}ms vs ${plainBest.toFixed(1)}ms plain; budget is ${budget.toFixed(0)}ms`);
+  const many = [], paces = [];
+  for (let run = 0; run < 3; run++) {
+    await glassOff();
+    paces.push(await machinePace(page));
+    many.push(await toggleBudget());
+  }
+  const manyBest = Math.min(...many), pace = [...paces].sort((a, b) => a - b)[1];
+  // 500 ms, and on a slower machine five times the fixed work timed beside each open. The open takes 1 to 1.5 times
+  // that work at any speed, so an open that got several times slower fails on every machine. The plain open is
+  // printed but sets no limit: it would rise with a slowdown both opens share.
+  const budget = Math.max(500, pace * 5);
+  assert.ok(manyBest < budget, `203 magnets opened in ${manyBest.toFixed(1)}ms vs ${plainBest.toFixed(1)}ms plain; budget is ${budget.toFixed(0)}ms at a machine pace of ${pace.toFixed(1)}ms`);
   await expect(page.locator(".glass-note")).toHaveCount(203, { timeout: 30_000 });
   await expect(page.locator('.glass-note[data-magnet="m-bulk-199"]')).toHaveCount(1);
 
@@ -592,7 +597,7 @@ try {
   const sorted = frames.sort((a, b) => a - b);
   const p50 = sorted[Math.floor(sorted.length / 2)];
   const p95 = sorted[Math.floor(sorted.length * 0.95)];
-  console.log(`budget: plain ${plain.map(value => value.toFixed(1)).join("/")}ms; 203 magnets ${many.map(value => value.toFixed(1)).join("/")}ms; drag ${frames.length} moving frames in 1.2s, p50 ${p50?.toFixed(1)}ms, p95 ${p95?.toFixed(1)}ms`);
+  console.log(`budget: plain ${plain.map(value => value.toFixed(1)).join("/")}ms; 203 magnets ${many.map(value => value.toFixed(1)).join("/")}ms; machine pace ${paces.map(value => value.toFixed(1)).join("/")}ms; drag ${frames.length} moving frames in 1.2s, p50 ${p50?.toFixed(1)}ms, p95 ${p95?.toFixed(1)}ms`);
   if (fullEvidence) assert.ok(frames.length > 0, "Trusted drag must move the paper across multiple renderer frames.");
   assertWorkBudget({ work: dragSamples.filter(Number.isFinite), longTasks: stickyWork.longTasks, gesture: "Dragging a sticky over 203 magnets", longest: stableHost() ? 250 : 500 });
 
