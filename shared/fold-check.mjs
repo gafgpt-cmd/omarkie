@@ -105,9 +105,9 @@ const CONTRAINDICATION_RE = new RegExp(
   "giu",
 );
 
-function extractNegation(text, suppressedSpans = []) {
+function extractNegation(text, suppressedSpans = [], saidAt = []) {
   const normalized = text.replace(/’/g, "'");
-  const isSuppressed = m => suppressedSpans.some(([s, e]) => m.index >= s && m.end <= e);
+  const isSuppressed = m => suppressedSpans.some(([s, e]) => m.index >= s && m.end <= e) || saidAt.some(at => m.index <= at && at < m.end);
   const out = [];
   for (const m of collectMatches(normalized, CONTRAINDICATION_RE)) {
     out.push({ raw: m.raw, kind: "contraindication", index: m.index });
@@ -583,6 +583,10 @@ const VERBAL_DIRECTIONS = [
   ["not go over", "≤"],
   ["never go above", "≤"],
   ["never go over", "≤"],
+  ["not go below", "≥"],
+  ["never go below", "≥"],
+  ["not be more than", "≤"],
+  ["not be less than", "≥"],
   ["nunca más de", "≤"],
   ["nunca por encima de", "≤"],
   // >=
@@ -716,7 +720,14 @@ const CROSSED_RE = new RegExp(
 const CAPPED_RE = new RegExp(`${BOUND_L}(?:tope|cap|ceiling|sostre|topall)\\s+(?:de|of)\\s+$|${BOUND_L}capped\\s+at\\s+$`, "iu");
 // "must never exceed" turns the limit round; "do not treat unless pain exceeds 4" does not.
 const NOT_CROSSED_RE = new RegExp(
-  `${BOUND_L}(?:no|not|never|nunca|jam[aá]s|sin|without|ni|nor|mai|sense|nu)(?:\\s+(?!(?:if|unless|until|when|while|which|that|and|or|but|si|salvo|excepto|cuando|mientras|hasta|que|y|o|pero|quan|fins|i|dacă|când|care|și|sau)${BOUND_R})\\p{L}+){0,3}\\s+$`,
+  `${BOUND_L}(?:no|not|never|cannot|(?:do|does|must|should|can)n?['’]t|nunca|jam[aá]s|sin|without|ni|nor|mai|sense|nu)(?:\\s+(?!(?:if|unless|until|when|while|which|that|and|or|but|si|salvo|excepto|cuando|mientras|hasta|que|y|o|pero|quan|fins|i|dacă|când|care|și|sau)${BOUND_R})\\p{L}+){0,3}\\s+$`,
+  "iu",
+);
+
+// "No dar más de 40 mg" caps the dose as "no más de 40 mg" does. Only a verb of giving may stand in between: "no response
+// above 90" sets no limit.
+const GIVE_NOT_RE = new RegExp(
+  `${BOUND_L}(?:no|not|never|nunca|jam[aá]s|mai)\\s+(?:(?:se|be|es|cal)\\s+)?(?:dar|d[eé]|den|administr(?:ar|e|en|i|in)|us(?:ar|e|en)|tom(?:ar|e|en)|pon(?:er|ga|gan)|infundir|inyectar|donar|prendre|giv(?:e|en)|tak(?:e|en)|use|used|infuse|infused|inject|injected|administer|administered)\\s+(?:(?:dosis|doses?|dosi)\\s+(?:de\\s+)?)?$`,
   "iu",
 );
 
@@ -864,7 +875,10 @@ function verbalDirection(text, start, unit, high) {
   const direction = VERBAL_DIR_MAP.get(key) ?? null;
   const at = beforeStart + verbal.index;
   if (!direction || isOverDuration(key, unit, high, text.slice(Math.max(0, at - 64), at))) return null;
-  return { direction, start: at };
+  const from = Math.max(0, at - 48), forbidden = /[<>]/u.test(direction) && text.slice(from, at).match(GIVE_NOT_RE);
+  if (forbidden) return { direction: direction === ">" ? "≤" : "≥", start: from + forbidden.index + forbidden[0].search(/\p{L}/u) };
+  const verb = key.startsWith("not ") && text.slice(from, at).match(/(?<!\p{L})(?:do|does|must|should|may|can|shall)\s+$/iu);
+  return { direction, start: verb ? from + verb.index : at };
 }
 
 // The second way a number's limit may be read, undefined when there is none.
@@ -1226,9 +1240,31 @@ function extractAttribution(text) {
   return out.map(({ raw, canonical, kind }) => ({ raw, canonical, kind }));
 }
 
+// Where the "no" of a limit stands ("no pasar de 40 mg", "si no llega al 70 %"), or null when the number has none.
+function limitNegationAt(text, { start, direction, also }) {
+  if (direction !== null || !also || also === ">") return null;
+  const from = Math.max(0, start - 64), before = text.slice(from, start);
+  const crossed = before.match(CROSSED_RE) ?? before.match(PASSING_RE);
+  const said = crossed && before.slice(0, crossed.index).match(NOT_CROSSED_RE);
+  if (said) return from + said.index + said[0].search(/\p{L}/u);
+  const reached = also === "<" ? before.match(REACHED_RE) : null;
+  return reached?.[1] ? from + reached.index + reached[0].search(/(?<!\p{L})no\s+(?:\p{L}+\s+){1,3}$/iu) : null;
+}
+
+// "≤ 40 mg" says all of "no pasar de 40 mg", its "no" too; a bare "40 mg" does not. Returns where in `text` stand the
+// negations of limits that `other` states without one.
+function negationsSaidByLimit(text, numbers, other, otherNumbers) {
+  const plain = otherNumbers.filter(token => (token.direction ?? token.also) && limitNegationAt(other, token) === null);
+  return numbers.flatMap(token => {
+    const at = limitNegationAt(text, token);
+    return at !== null && plain.some(match => numberMatches({ ...match, direction: match.direction ?? match.also }, [{ ...token, direction: token.also }]).ok) ? [at] : [];
+  });
+}
+
 export function extractPayload(text, options = {}) {
   const value = typeof text === "string" ? text.normalize("NFC") : "";
-  const condition = extractConditionWithSpans(value);
+  const said = options.saidNegations ?? [];
+  const condition = extractConditionWithSpans(value).map(c => (c.kind === "negative_conditional" && said.some(at => c.index <= at && at < c.end) ? { ...c, kind: "conditional" } : c));
   const number = extractNumbers(value, { includeSpelled: Boolean(options.includeSpelled) });
   const numbersForSuppression = options.includeSpelled ? number : extractNumbers(value, { includeSpelled: true });
   const suppressedNegSpans = [
@@ -1236,7 +1272,7 @@ export function extractPayload(text, options = {}) {
     ...numbersForSuppression.filter(n => n.direction !== null).map(n => [n.start, n.end]),
   ];
   return {
-    negation: extractNegation(value, suppressedNegSpans),
+    negation: extractNegation(value, suppressedNegSpans, said),
     restriction: extractRestriction(value),
     condition: condition.map(({ raw, kind, question }) => (question ? { raw, kind, question } : { raw, kind })),
     uncertainty: extractUncertainty(value),
@@ -2292,6 +2328,10 @@ export function checkLine(line, evidence, options = {}) {
   const evidenceText = quotes.join("\n");
   const linePayload = extractPayload(workingText, { includeSpelled: false });
   const evPayload = extractPayload(evidenceText, { includeSpelled: true });
+  const lineSaid = negationsSaidByLimit(workingText, linePayload.number, evidenceText, evPayload.number);
+  const evSaid = negationsSaidByLimit(evidenceText, evPayload.number, workingText, linePayload.number);
+  if (lineSaid.length) Object.assign(linePayload, extractPayload(workingText, { includeSpelled: false, saidNegations: lineSaid }));
+  if (evSaid.length) Object.assign(evPayload, extractPayload(evidenceText, { includeSpelled: true, saidNegations: evSaid }));
 
   const findings = [...formatRes.findings];
   const classFindings = {

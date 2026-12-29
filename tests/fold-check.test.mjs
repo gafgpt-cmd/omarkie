@@ -1180,3 +1180,15 @@ test("a \"now\" owes the moment the note counts from, and a line that gives a ti
   assert.equal(undatedNow("Main loss now = evaporation", "The skin is gone. "), null, "the note gives no moment");
   assert.equal(undatedNow("Main loss now = evaporation", "After 20 patients the unit changed. "), null, "a count is no moment");
 });
+
+// Dose limits written with "no": a line that gives the limit was still told it had lost the "no" (docs/fold-eval.md, "no pasar de N").
+test("a line that states a limit owes no \"no\" for \"no pasar de N\", and one that gives the bare number still does (ES + EN)", () => {
+  const owed = (line, note) => checkLine(line, [{ elementId: "a", quote: note }]);
+  for (const [line, note] of [["≤ 40 mg", "no pasar de 40 mg"], ["máximo 40 mg", "no superar 40 mg"], ["≤ 40 mg", "must not exceed 40 mg"], ["≥ 90 mmHg", "no bajar de 90 mmHg"],
+    ["≤ 40 mg", "no dar más de 40 mg"], ["≤ 40 mg", "never give more than 40 mg"], ["no pasar de 40 mg", "máximo 40 mg"]]) {
+    const read = owed(line, note);
+    assert.deepEqual([read.text, read.retryTokens], [line, []], `${line} | ${note}`);
+  }
+  for (const [line, note] of [["40 mg", "no pasar de 40 mg"], ["≤ 40 mg", "no pasar de 40 mg; no dar en el embarazo"]])
+    assert.ok(owed(line, note).retryTokens.includes("no"), `${line} | ${note}`);
+});
