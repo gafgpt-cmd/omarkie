@@ -924,6 +924,15 @@ test("Estudio flow: a way out with no condition beside one that has one is asked
   assert.equal((await answered(units, { flujo: [{ ...flow(), nodes: flow().nodes.map(step => (step.id === "b" ? { ...step, text: "Rescue drug today", evidence: [{ quote: "rescue drug today" }] } : step)) }] })).asked.length, 1, "two ways that both say none may be two tasks at once");
 });
 
+test("Estudio flow: a way's label may say the condition the note gives in the sentence its step quotes, and no other", async () => {
+  const units = extractUnits("Give the rescue drug on day 3. No response 5-7 days after the rescue drug, or worse at any point: colectomy. Follow up at 14 days.\n");
+  const node = (id, text) => ({ id, text, evidence: [{ quote: text }] });
+  const flow = label => ({ title: "Rescue", nodes: [node("a", "Give the rescue drug on day 3"), node("b", "colectomy")], edges: [{ from: "a", to: "b", label }] });
+  const label = async text => (await answered(units, { flujo: [flow(text)] }, { flujo: [flow(text)] })).estudio.flujo[0].edges[0].label;
+  assert.equal(await label("No response 5-7 days after the rescue drug"), "No response 5-7 days after the rescue drug");
+  assert.doesNotMatch(await label("No response at 14 days"), /14/u);
+});
+
 test("Estudio check: a ban the note makes by where it stands stays under Never, with no word that forbids in the line", async () => {
   const line = "Beta blockers if the patient is in shock", ban = text => ({ text, why: "", stars: 1, evidence: [{ quote: text }] });
   const placed = [

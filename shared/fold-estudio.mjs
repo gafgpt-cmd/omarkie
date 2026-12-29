@@ -219,6 +219,15 @@ function numbersBeside(evidence, elements) {
   return beside.map(quote => ({ quote }));
 }
 
+// The sentence or list item each quote stands in. The note often gives a way's condition in the same breath as the step
+// it leads to ("No response 5-7 days after rescue → colectomy") while the step quotes only its own half.
+const sentencesOf = (evidence, elements) => evidence.flatMap(entry => {
+  const element = elements.get(entry.elementId);
+  if (!element || !Number.isSafeInteger(entry.start)) return [];
+  const end = entry.start + entry.quote.length, stop = /(?<=[.!?…])\s+|\s[-*+]\s/u;
+  return [{ elementId: entry.elementId, quote: `${element.text.slice(0, entry.start).split(stop).at(-1)}${entry.quote}${element.text.slice(end).split(stop)[0]}` }];
+});
+
 // Numbers no quote holds become the visible gap "—?"; the field keeps every other word.
 const numberCheck = (text, evidence, elements) => checkLine(text, [...evidence, ...numbersBeside(evidence, elements)]);
 const grounded = (text, evidence, elements) => (text ? numberCheck(text, evidence, elements).text : text);
@@ -422,7 +431,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
       const byId = new Map(flow.nodes.map(node => [node.id, node]));
       const edges = flow.edges.map(edge => {
         if (!edge.label) return { edge };
-        const evidence = [...byId.get(edge.from).evidence, ...byId.get(edge.to).evidence];
+        const quoted = [...byId.get(edge.from).evidence, ...byId.get(edge.to).evidence].filter(fits), evidence = [...quoted, ...sentencesOf(quoted, elements)];
         return { edge: { ...edge, label: grounded(edge.label, evidence, elements) }, loss: addedPayload(edge.label, evidence) };
       });
       const flowTitleTerms = noteTerms ? checkTerms(flow.title, noteTerms) : { ok: true, extra: [] };

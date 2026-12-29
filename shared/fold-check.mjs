@@ -747,7 +747,7 @@ const TRAILING_LIMIT_RE = new RegExp(
   `^(?:[^\\S\\n]+\\p{L}+)?[^\\S\\n]+(?:or|o)[^\\S\\n]+(?:(less|fewer|younger|lower|below|under|earlier|menos|menor(?:es)?|inferior(?:es|s)?|menys|menors?)|(more|older|greater|higher|above|over|later|más|mayor(?:es)?|superior(?:es|s)?|més|majors?))${BOUND_R}(?![^\\S\\n]+(?:often|frequent\\p{L}*|a|al|than|que|de|del|frecuen\\p{L}*|freqüen\\p{L}*|sovint|\\p{L}+(?:ly|mente|ment))${BOUND_R})`,
   "iu",
 );
-const TRAILING_BOUND_RE = new RegExp(`^[^\\S\\n]+(?:(como\\s+(?:máximo|mucho)|a\\s+lo\\s+sumo|com\\s+a\\s+(?:màxim|molt)|at\\s+(?:the\\s+)?most)|como\\s+mínimo|al\\s+menos|com\\s+a\\s+mínim|almenys|at\\s+least)${BOUND_R}(?!\\s+[€$£]?\\d)`, "iu");
+const TRAILING_BOUND_RE = new RegExp(`^(?:[^\\S\\n]+\\p{L}+)?[^\\S\\n]+(?:(como\\s+(?:máximo|mucho)|a\\s+lo\\s+sumo|com\\s+a\\s+(?:màxim|molt)|at\\s+(?:the\\s+)?most)|como\\s+mínimo|al\\s+menos|com\\s+a\\s+mínim|almenys|at\\s+least)${BOUND_R}(?!\\s+[€$£]?\\d)`, "iu");
 
 function wordLimit(text, start, end, unit) {
   const before = text.slice(Math.max(0, start - 64), start);
@@ -840,6 +840,9 @@ const SPELLED_UNIT_RE = new RegExp(
   `(?<![-−])${BOUND_L}(?:(minus|negative|menos)\\s+)?(${phraseAlt([...SPELLED_NUMBERS.keys()])})\\s+(${UNIT_ALT})`,
   "giu",
 );
+// A count says its number in words and no unit: "six or more stools", "at least one of". Only a limit makes it a number
+// here, since "one" and "una" are articles far more often.
+const SPELLED_COUNT_RE = new RegExp(`(?<![-−])${BOUND_L}(${phraseAlt([...SPELLED_NUMBERS.keys()].filter(word => !/^(?:first|primer[oa]?|once)$/u.test(word)))})${BOUND_R}(?!-)`, "giu");
 // Never grade the tail of an unsupported spoken number as the whole value.
 const SPELLED_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|ciento|cientos|mil)(?:\s+(?:and|y))?|point|punto|coma)\s+$/iu;
 
@@ -1028,6 +1031,16 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
         start,
         end: m.end,
         spelled: true,
+      });
+    }
+    for (const m of collectMatches(text, SPELLED_COUNT_RE)) {
+      if (tokens.some(token => m.index < token.end && m.end > token.start) || SPELLED_PREFIX_RE.test(text.slice(Math.max(0, m.index - 32), m.index))) continue;
+      const verbal = verbalDirection(text, m.index, null, undefined), start = verbal?.start ?? m.index;
+      const also = verbal ? undefined : otherReading(text, { start, end: m.end, unit: null, direction: null, numberStart: m.index });
+      if (!verbal && !also) continue;
+      tokens.push({
+        raw: text.slice(start, m.end).trim(), value: SPELLED_NUMBERS.get(m.groups[1].toLowerCase()), unit: null, rawUnit: null,
+        direction: verbal?.direction ?? null, ...(also === undefined ? {} : { also }), start, end: m.end, spelled: true,
       });
     }
   }

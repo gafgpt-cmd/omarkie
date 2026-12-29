@@ -958,6 +958,14 @@ test("number: \"pasa de 1.500 €\" is above, and neither its negation nor a cha
   ]);
 });
 
+test("number: a count written in words keeps the side of its limit, and an article is no number (EN + ES + CA)", () => {
+  numberVerdicts("pass", [
+    ["≥ 6 stools", "Six or more bloody stools a day"], ["≥ 1 of these signs", "plus at least one of:"], ["< 6 stools", "Fewer than six stools does not meet it"], ["> 1 dose", "more than one dose"],
+    ["≥ 2 criterios", "al menos dos de los siguientes"], ["≤ 3 dosis", "tres dosis como máximo"], ["≤ 3 dosis", "3 dosis como máximo"], ["≥ 2 criteris", "almenys dos criteris"],
+  ]);
+  numberVerdicts("fail", [["≤ 6 stools", "Six or more bloody stools a day"], ["≥ 1 drug", "one drug, not both"], ["≥ 6 h", "six or more bloody stools"], ["≥ 3 dosis", "tres dosis como máximo"]]);
+});
+
 test("number: a limit the note words with another verb, or after its number, keeps its side (ES + CA + EN)", () => {
   numberVerdicts("pass", [
     ["≤ 40 mg", "no rebasar 40 mg"], ["≤ 40 mg", "do not go over 40 mg"], ["≤ 40 mg", "never above 40 mg"], ["≤ 40 mg", "como mucho 40 mg"], ["≤ 2 h", "en 2 horas como máximo"], ["≤ 2 h", "at 2 hours at most"],
