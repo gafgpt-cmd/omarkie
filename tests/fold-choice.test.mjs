@@ -291,10 +291,11 @@ test("a formula on a long note's sheet brings the weight limit its passage sets"
 });
 
 test("a model that picks too little leaves no half-empty sheet: the app's own ranking fills the room", () => {
-  const picked = choiceRecord(pending, { keep: [1, 2] });
-  const { estudio } = chooseEstudio(sheets, { units, elements, choice: picked });
-  assert.ok(wordsOf(estudio) >= CHOICE_WORDS * 0.85, `${wordsOf(estudio)} words`);
-  assert.ok(wordsOf(estudio) <= CHOICE_WORDS * 1.05, `${wordsOf(estudio)} words`);
+  // One item for each of the 14 parts nearly fills the usual sheet by itself, so only a longer one shows the fill.
+  const picked = choiceRecord(pending, { keep: [1, 2] }), room = 2 * CHOICE_WORDS;
+  const { estudio } = chooseEstudio(sheets, { units, elements, choice: picked, budget: room });
+  assert.ok(wordsOf(estudio) >= room * 0.85, `${wordsOf(estudio)} words`);
+  assert.ok(wordsOf(estudio) <= room * 1.05, `${wordsOf(estudio)} words`);
   const first = pending.items.slice(0, 2).map(({ item }) => textOf(item));
   assert.deepEqual(first.filter(text => !itemsOf(estudio).some(item => textOf(item) === text)), [], "the model's picks stay");
 });
