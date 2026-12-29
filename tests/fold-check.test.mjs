@@ -21,15 +21,18 @@ import {
   checkWrittenUnit,
   countWords,
   detectLanguage,
+  extractNumbers,
   extractPayload,
   extractPolarity,
   hasRuleException,
+  isBanLabel,
   isConditionalOrder,
   isLeaveOrTarget,
   isMildAdvice,
   isMedicalText,
   isRedFlag,
   isWrongLanguage,
+  retryWords,
   sourceTerms,
   undatedNow,
   validateEvidence,
@@ -1043,7 +1046,6 @@ test("negation (ES + EN): \"no hace falta ninguna\" and \"no es técnicamente po
   ]) assert.equal(checks(line, quote), false, `${line} from "${quote}"`);
 });
 
-<<<<<<< HEAD
 test("technical terms and acronyms: flags near-word swaps and ungrounded terms while accepting note vocabulary", () => {
   const cardiacNote = "The prolonged Phase 2 plateau establishes a long effective refractory period that prevents tetanic contraction in cardiac muscle, whereas skeletal fibres allow temporal summation and fused tetanus. Cerebrospinal fluid H+ and diabetic ketoacidosis alter PaCO2.";
   const terms = sourceTerms(cardiacNote);
@@ -1463,4 +1465,660 @@ test("checkLadderChunk: empty chunks, pin forwarding, section grounding/fallback
     checkLadderChunk(async () => ({ written: [], sections: [] }), { units: [u1], stops }),
     error => error.code === "FOLD_INVALID",
   );
+});
+
+// Intent (study-sheets language guard): detectLanguage and isWrongLanguage identify EN/ES/CA/RO/ZH function words,
+// diacritics, elisions and Han thresholds while leaving short, ambiguous or shared-word lines unflagged.
+test("detectLanguage and isWrongLanguage: EN/ES/CA/RO/ZH lexicons, morphology, thresholds and shared-word guards", () => {
+  assert.equal(detectLanguage(null), null);
+  assert.equal(detectLanguage("the"), null);
+
+  const checkPairs = (lang, words) => {
+    for (let i = 0; i < words.length; i += 2) {
+      const pair = i + 1 < words.length ? `${words[i]} ${words[i + 1]}` : `${words[i]} ${words[0]}`;
+      assert.equal(detectLanguage(pair), lang, `${lang} pair: ${pair}`);
+    }
+  };
+  checkPairs("en", [
+    "the", "and", "with", "without", "from", "before", "after", "when", "unless", "only",
+    "never", "should", "must", "within", "between", "during", "while", "into", "upon", "under",
+    "above", "below", "first", "each", "both", "other", "than", "that", "this", "these",
+    "those", "which", "where", "what", "does", "not", "for", "are", "was", "were",
+    "have", "has", "had", "may", "can", "give", "avoid", "until", "once",
+  ]);
+  checkPairs("es", [
+    "los", "las", "del", "una", "unos", "unas", "para", "con", "sin", "por",
+    "como", "pero", "más", "menos", "según", "desde", "hasta", "hacia", "tras", "ante",
+    "bajo", "sobre", "durante", "mediante", "mientras", "cuando", "donde", "quien", "cual", "salvo",
+    "excepto", "siempre", "nunca", "jamás", "solo", "sólo", "únicamente", "también", "tampoco", "está",
+    "están", "este", "esta", "estos", "estas", "puede", "pueden", "debe", "deben", "cada",
+    "todo", "toda", "todos", "todas", "antes", "después", "frente", "sino", "su", "sus",
+  ]);
+  checkPairs("ca", [
+    "els", "dels", "als", "pel", "pels", "amb", "sense", "més", "menys", "segons",
+    "fins", "sota", "durant", "quan", "llevat", "tret", "excepte", "sempre", "mai", "només",
+    "únicament", "també", "tampoc", "estan", "aquest", "aquesta", "aquests", "aquestes", "poden", "cal",
+    "abans", "després", "davant", "dins", "fora",
+  ]);
+  for (const caMorph of ["però", "mitjançant", "està", "perquè"]) {
+    assert.equal(detectLanguage(`${caMorph} the`), "ca", `ca morph+lex: ${caMorph}`);
+  }
+  checkPairs("ro", [
+    "sau", "dar", "pentru", "prin", "unde", "doar", "numai", "este", "sunt", "poate",
+    "trebuie", "acest", "fiecare", "toate", "asupra", "peste",
+  ]);
+  for (const roMorph of [
+    "și", "fără", "până", "după", "înainte", "când", "dacă", "decât",
+    "niciodată", "întotdeauna", "această", "acești", "toți", "între", "către", "împotriva",
+  ]) {
+    assert.equal(detectLanguage(`${roMorph} the`), "ro", `ro morph+lex: ${roMorph}`);
+  }
+
+  assert.equal(detectLanguage("'the' 'and'"), "en");
+  assert.equal(detectLanguage("infusion action"), null);
+  assert.equal(detectLanguage("action reactions"), "en");
+  assert.equal(detectLanguage("acción reacciones"), "es");
+  assert.equal(detectLanguage("niño dosis"), null);
+  assert.equal(detectLanguage("¿niño?"), "es");
+  assert.equal(detectLanguage("¡señal!"), "es");
+  assert.equal(detectLanguage("l'aigua d'or"), "ca");
+  assert.equal(detectLanguage("n'hi s'obre"), "ca");
+  assert.equal(detectLanguage("m'agrada t'espera"), "ca");
+  assert.equal(detectLanguage("col·legi acció"), "ca");
+  assert.equal(detectLanguage("accions pàgina"), "ca");
+  assert.equal(detectLanguage("febră tusă"), "ro");
+  assert.equal(detectLanguage("înaintea ședinței"), "ro");
+  assert.equal(detectLanguage("剂量调整"), "zh");
+  assert.equal(detectLanguage("剂量调"), null);
+  assert.equal(detectLanguage("剂量调整 alpha beta gamma delta epsilon zeta eta theta iota"), "zh");
+  assert.equal(detectLanguage("剂量调整 alpha beta gamma delta epsilon zeta eta theta iota kappa"), null);
+  assert.equal(detectLanguage("the and with without niño", new Set()), "en");
+  assert.equal(detectLanguage("the and with without los las para", new Set()), null);
+  assert.equal(detectLanguage("the and", new Set(["the"])), null);
+
+  assert.equal(isWrongLanguage("the patient should not stop", ""), false);
+  assert.equal(isWrongLanguage(null, "es"), false);
+  assert.equal(isWrongLanguage("剂 alpha beta gamma delta epsilon zeta", "zh"), true);
+  assert.equal(isWrongLanguage("剂量 alpha beta gamma delta epsilon zeta", "zh"), false);
+  assert.equal(isWrongLanguage("剂 alpha beta gamma delta epsilon", "zh"), false);
+  assert.equal(isWrongLanguage("no in of to at by on an is as", "zh"), false);
+});
+
+// Intent (fold-design.md §4.4): extractNumbers canonicalizes all supported units, LaTeX math, rates, ordinals and spelled numerals.
+test("extractNumbers: unit aliases, LaTeX commands/wrappers, rates, price spans, ordinals, decimal formats and spelled numbers", () => {
+  const unitCases = [
+    ["mmhg", "mmHg"], ["cmh2o", "cmH2O"], ["kpa", "kPa"], ["bpm", "bpm"], ["lpm", "lpm"],
+    ["mcg", "mcg"], ["µg", "mcg"], ["μg", "mcg"], ["ug", "mcg"],
+    ["mg", "mg"], ["milligram", "mg"], ["milligrams", "mg"], ["miligramo", "mg"], ["miligramos", "mg"],
+    ["kg", "kg"], ["ng", "ng"], ["pg", "pg"], ["g", "g"],
+    ["ml", "mL"], ["milliliter", "mL"], ["milliliters", "mL"], ["millilitre", "mL"], ["millilitres", "mL"], ["mililitro", "mL"], ["mililitros", "mL"],
+    ["dl", "dL"], ["µl", "mcL"], ["μl", "mcL"], ["ul", "mcL"], ["l", "L"],
+    ["mmol", "mmol"], ["µmol", "mcmol"], ["μmol", "mcmol"], ["umol", "mcmol"], ["mol", "mol"],
+    ["meq", "mEq"], ["mosm", "mOsm"], ["ui", "UI"], ["iu", "UI"], ["u", "U"],
+    ["m²", "m2"], ["m2", "m2"], ["%", "%"], ["‰", "‰"],
+    ["ms", "ms"], ["minutos", "min"], ["minuto", "min"], ["minutes", "min"], ["minute", "min"], ["minuts", "min"], ["minut", "min"], ["mins", "min"], ["min", "min"],
+    ["segundos", "s"], ["segundo", "s"], ["seconds", "s"], ["second", "s"], ["secs", "s"], ["sec", "s"], ["seg", "s"], ["s", "s"],
+    ["horas", "h"], ["hora", "h"], ["hores", "h"], ["hours", "h"], ["hour", "h"], ["hrs", "h"], ["hr", "h"], ["h", "h"],
+    ["días", "d"], ["día", "d"], ["dias", "d"], ["dia", "d"], ["dies", "d"], ["days", "d"], ["day", "d"], ["d", "d"],
+    ["semanas", "wk"], ["semana", "wk"], ["weeks", "wk"], ["week", "wk"], ["wks", "wk"], ["wk", "wk"], ["sem", "wk"], ["setmanes", "wk"], ["setmana", "wk"],
+    ["meses", "mo"], ["mes", "mo"], ["mesos", "mo"], ["months", "mo"], ["month", "mo"], ["mo", "mo"],
+    ["años", "yr"], ["año", "yr"], ["anys", "yr"], ["years", "yr"], ["year", "yr"], ["yrs", "yr"], ["yr", "yr"],
+    ["€", "€"], ["eur", "€"], ["$", "$"], ["usd", "$"], ["£", "£"], ["°c", "°C"], ["°f", "°F"],
+    ["cm", "cm"], ["mm", "mm"], ["km", "km"], ["m", "m"],
+    ["kcal", "kcal"], ["kj", "kJ"], ["j", "J"],
+    ["ghz", "GHz"], ["mhz", "MHz"], ["khz", "kHz"], ["hz", "Hz"],
+    ["gb", "GB"], ["mb", "MB"], ["kb", "KB"],
+  ];
+  for (const [raw, canonical] of unitCases) {
+    const [tok] = extractNumbers(`5 ${raw}`);
+    assert.equal(tok?.unit, canonical, `unit ${raw}`);
+  }
+  assert.equal(extractNumbers("60 mL/min/1.73m²")[0].unit, "mL/min/1.73m2");
+  assert.equal(extractNumbers("60 mL/min/1.73m2")[0].unit, "mL/min/1.73m2");
+  assert.equal(extractNumbers("2 units/h")[0].unit, "U/h");
+  assert.equal(extractNumbers("2 unidades/h")[0].unit, "U/h");
+  assert.equal(extractNumbers("2 unitats/h")[0].unit, "U/h");
+  assert.equal(extractNumbers("5 mg/2.5mL")[0].unit, "mg/2.5mL");
+  assert.equal(extractNumbers("2 tablets/day")[0].unit, "tablet/d");
+
+  assert.equal(extractNumbers("$$\\le 10\\,\\text{mg}$$")[0].direction, "≤");
+  assert.equal(extractNumbers("$\\leq 10\\;\\textrm{mg}$")[0].direction, "≤");
+  assert.equal(extractNumbers("$\\leqslant 10\\:\\textup{mg}$")[0].direction, "≤");
+  assert.equal(extractNumbers("$\\ge 10\\ \\textnormal{mg}$")[0].direction, "≥");
+  assert.equal(extractNumbers("$\\geq 10\\!\\mathrm{mg}$")[0].direction, "≥");
+  assert.equal(extractNumbers("$\\geqslant 10\\quad\\mathup{mg}$")[0].direction, "≥");
+  assert.equal(extractNumbers("$\\lt 10\\qquad\\mathit{mg}$")[0].direction, "<");
+  assert.equal(extractNumbers("$\\gt 10\\mathsf{mg}$")[0].direction, ">");
+  assert.equal(extractNumbers("$5\\,\\mu\\mbox{g}$")[0].unit, "mcg");
+  assert.equal(extractNumbers("$5\\upmu\\operatorname{g}$")[0].unit, "mcg");
+  assert.equal(extractNumbers("$5\\micro g$")[0].unit, "mcg");
+  assert.equal(extractNumbers("$38^\\circ\\text{C}$")[0].unit, "°C");
+  assert.equal(extractNumbers("$38^{\\circ}\\text{C}$")[0].unit, "°C");
+  assert.equal(extractNumbers("$38\\degree C$")[0].unit, "°C");
+  assert.equal(extractNumbers("$60\\text{ mL/min/1.73m}^2$")[0].unit, "mL/min/1.73m2");
+  assert.equal(extractNumbers("$60\\text{ mL/min/1.73m}^{2}$")[0].unit, "mL/min/1.73m2");
+  assert.deepEqual(extractNumbers("$10\\pm 2\\%$").map(t => [t.value, t.unit]), [[10, null], [2, "%"]]);
+  assert.equal(extractNumbers("$10\\mp 2\\times 3\\cdot 4$").map(t => t.value).join(","), "10,2,3,4");
+  assert.equal(extractNumbers("$\\left(5\\text{ mg}\\right)$")[0].value, 5);
+  assert.equal(extractNumbers("==40 mg== and **20 mg** and 2**3").map(t => t.value).join(","), "40,20,2,3");
+
+  assert.equal(extractNumbers("Infuse 5 mcg por kg por minuto.")[0].unit, "mcg/kg/min");
+  assert.equal(extractNumbers("2 doses a day; 1 dose an hour before incision.")[0].unit, "dose/d");
+  assert.equal(extractNumbers("10 mg al día siguiente")[0].unit, "mg");
+  assert.equal(extractNumbers("45 € a 70 €/mes")[0].high, 70);
+  assert.equal(extractNumbers("45 € a 70 €/mes")[0].unit, "€/mo");
+  assert.deepEqual(extractNumbers("5 por ciento, 6 per cent, 7 percent").map(t => t.unit), ["%", "%", "%"]);
+  for (const ord of ["primeros días", "primeras horas", "últimos días", "últimas semanas", "siguientes días", "próximos meses", "primers dies", "últimes hores", "següents dies"]) {
+    assert.ok(extractNumbers(`7 ${ord}`)[0].unit !== null, ord);
+  }
+
+  assert.equal(extractNumbers("−1.234,56 mg")[0].value, -1234.56);
+  assert.equal(extractNumbers("1,234.56 mg")[0].value, 1234.56);
+  assert.equal(extractNumbers("1,234 mg")[0].value, 1234);
+  assert.equal(extractNumbers("1,5 mg")[0].value, 1.5);
+  assert.equal(extractNumbers("1.234.567 mg")[0].value, 1234567);
+  assert.equal(extractNumbers("500-1.000 mg")[0].high, 1000);
+  assert.equal(extractNumbers("1.500 mg")[0].dotted, 1500);
+
+  const spelledPairs = [
+    ["un", 1], ["una", 1], ["uno", 1], ["primer", 1], ["primero", 1], ["primera", 1],
+    ["dos", 2], ["tres", 3], ["cuatro", 4], ["cinco", 5], ["seis", 6], ["siete", 7], ["ocho", 8], ["nueve", 9], ["diez", 10],
+    ["once", 11], ["doce", 12], ["quince", 15], ["veinte", 20], ["treinta", 30], ["cuarenta", 40],
+    ["one", 1], ["first", 1], ["two", 2], ["three", 3], ["four", 4], ["five", 5], ["six", 6], ["seven", 7], ["eight", 8], ["nine", 9], ["ten", 10],
+    ["eleven", 11], ["twelve", 12], ["fifteen", 15], ["twenty", 20], ["thirty", 30], ["forty", 40],
+  ];
+  for (const [word, val] of spelledPairs) {
+    assert.equal(extractNumbers(`Give ${word} mg`, { includeSpelled: true })[0]?.value, val, word);
+  }
+  assert.equal(extractNumbers("minus five °C", { includeSpelled: true })[0].value, -5);
+  assert.equal(extractNumbers("negative three °C", { includeSpelled: true })[0].value, -3);
+  assert.equal(extractNumbers("menos dos °C", { includeSpelled: true })[0].value, -2);
+  assert.deepEqual(extractNumbers("twenty five mg and treinta y dos mg and point five mg", { includeSpelled: true }), []);
+  assert.equal(extractNumbers("at least one dose", { includeSpelled: true })[0].value, 1);
+  assert.equal(extractNumbers("six or more stools", { includeSpelled: true })[0].also, "≥");
+  assert.deepEqual(extractNumbers("at least first dose", { includeSpelled: true }), []);
+});
+
+// Intent (fold-design.md §4.4): every EN/ES/CA verbal limit phrase maps to its exact comparator direction.
+test("extractNumbers: all EN/ES/CA verbal limit phrases and wordLimit contextual bounds", () => {
+  const verbalCases = [
+    ["not greater than or equal to", "<"], ["no mayor o igual que", "<"], ["no igual o mayor que", "<"],
+    ["no mayor o igual a", "<"], ["no igual o mayor a", "<"], ["no como mínimo", "<"], ["no al menos", "<"], ["not at least", "<"],
+    ["not less than or equal to", ">"], ["no menor o igual que", ">"], ["no igual o menor que", ">"],
+    ["no menor o igual a", ">"], ["no igual o menor a", ">"], ["no como máximo", ">"], ["not at most", ">"],
+    ["no por debajo de", "≥"], ["not fewer than", "≥"], ["no fewer than", "≥"], ["not less than", "≥"],
+    ["no less than", "≥"], ["no inferior a", "≥"], ["no menor que", "≥"], ["no menor de", "≥"], ["no menos de", "≥"],
+    ["not below", "≥"], ["never below", "≥"], ["never less than", "≥"], ["nunca menos de", "≥"], ["nunca por debajo de", "≥"], ["not under", "≥"],
+    ["no por encima de", "≤"], ["not greater than", "≤"], ["no greater than", "≤"], ["not more than", "≤"], ["no more than", "≤"],
+    ["no superior a", "≤"], ["no mayor que", "≤"], ["no mayor de", "≤"], ["no más de", "≤"],
+    ["not above", "≤"], ["not over", "≤"], ["never more than", "≤"], ["never above", "≤"], ["never over", "≤"],
+    ["not go above", "≤"], ["not go over", "≤"], ["never go above", "≤"], ["never go over", "≤"],
+    ["not go below", "≥"], ["never go below", "≥"], ["not be more than", "≤"], ["not be less than", "≥"],
+    ["nunca más de", "≤"], ["nunca por encima de", "≤"],
+    ["greater than or equal to", "≥"], ["equal to or greater than", "≥"], ["equal to or above", "≥"], ["at or above", "≥"],
+    ["igual o superior a", "≥"], ["superior o igual a", "≥"], ["mayor o igual que", "≥"], ["igual o mayor que", "≥"],
+    ["mayor o igual a", "≥"], ["igual o mayor a", "≥"], ["hasta un mínimo de", "≥"], ["un mínimo de", "≥"], ["mínimo de", "≥"],
+    ["como mínimo", "≥"], ["al menos", "≥"], ["a minimum of", "≥"], ["minimum of", "≥"], ["at least", "≥"],
+    ["less than or equal to", "≤"], ["equal to or less than", "≤"], ["equal to or below", "≤"], ["at or below", "≤"],
+    ["igual o inferior a", "≤"], ["inferior o igual a", "≤"], ["menor o igual que", "≤"], ["igual o menor que", "≤"],
+    ["menor o igual a", "≤"], ["igual o menor a", "≤"], ["no podrá exceder de", "≤"], ["no exceder de", "≤"],
+    ["sin exceder de", "≤"], ["sin superar", "≤"], ["hasta un máximo de", "≤"], ["un máximo de", "≤"], ["máximo de", "≤"],
+    ["como máximo", "≤"], ["como mucho", "≤"], ["a lo sumo", "≤"], ["not exceeding", "≤"], ["not to exceed", "≤"],
+    ["a maximum of", "≤"], ["maximum of", "≤"], ["at most", "≤"], ["up to", "≤"], ["hasta", "≤"],
+    ["por encima de", ">"], ["greater than", ">"], ["higher than", ">"], ["more than", ">"],
+    ["superior a", ">"], ["mayor que", ">"], ["mayor de", ">"], ["más de", ">"], ["above", ">"], ["over", ">"],
+    ["por debajo de", "<"], ["inferior a", "<"], ["fewer than", "<"], ["less than", "<"],
+    ["lower than", "<"], ["menor que", "<"], ["menor de", "<"], ["menos de", "<"], ["below", "<"], ["under", "<"],
+    ["fins a un mínim de", "≥"], ["un mínim de", "≥"], ["mínim de", "≥"],
+    ["fins a un màxim de", "≤"], ["un màxim de", "≤"], ["màxim de", "≤"],
+  ];
+  for (const [phrase, dir] of verbalCases) {
+    assert.equal(extractNumbers(`${phrase} 10 mg`)[0]?.direction, dir, phrase);
+  }
+  assert.equal(extractNumbers("a las 8 h")[0].also, undefined);
+  assert.equal(extractNumbers("por encima de las 3 horas")[0].also, ">");
+  assert.equal(extractNumbers("un tope de 40 mg")[0].also, "≤");
+  assert.equal(extractNumbers("capped at 40 mg")[0].also, "≤");
+  assert.equal(extractNumbers("si baja de 65 mmHg")[0].also, "<");
+  assert.equal(extractNumbers("no baja de 65 mmHg")[0].also, "≥");
+  assert.equal(extractNumbers("antes de las 24 h")[0].also, undefined);
+  assert.equal(extractNumbers("antes de 48 h")[0].also, "<");
+  assert.equal(extractNumbers("antes de los 7 días")[0].also, "<");
+  assert.equal(extractNumbers("40 mg a lo sumo")[0].also, "≤");
+  assert.equal(extractNumbers("40 mg at least")[0].also, "≥");
+  assert.equal(extractNumbers("40 mg (min)")[0].also, "≥");
+  assert.equal(extractNumbers("40 mg at most 50 mg")[0].also, undefined);
+});
+
+// Intent (fold-design.md §4.4): every scope lexicon synonym and case-sensitive acronym resolves to its canonical group and kind.
+test("extractPayload scope lexicons: EN/ES/CA populations, legal parties, jurisdictions, platforms and acronyms", () => {
+  const groups = [
+    ["population", "pregnancy", ["embarazo", "embarazada", "embarazadas", "gestación", "gestante", "gestantes", "pregnancy", "pregnant", "gestation", "gestational"]],
+    ["population", "lactation", ["lactancia", "lactation", "breastfeeding"]],
+    ["population", "pediatric", ["pediatría", "pediátrico", "pediátrica", "pediátricos", "pediátricas", "niños", "niño", "niña", "niñas", "infantil", "infantiles", "pediatrics", "pediatric", "paediatrics", "paediatric", "children", "child"]],
+    ["population", "neonatal", ["neonatos", "neonato", "neonatal", "lactantes", "lactante", "neonates", "neonate", "infants", "infant"]],
+    ["population", "elderly", ["adultos mayores", "adulto mayor", "geriátrico", "geriátrica", "ancianos", "anciano", "ancianas", "anciana", "older adults", "elderly", "geriatric"]],
+    ["population", "renal", ["insuficiencia renal", "enfermedad renal crónica", "enfermedad renal", "hemodiálisis", "diálisis", "nefrópatas", "nefrópata", "renal", "hemodialysis", "dialysis", "kidney", "CKD", "ERC", "ESRD", "AKI", "IRA"]],
+    ["population", "hepatic", ["insuficiencia hepática", "hepáticos", "hepáticas", "hepático", "hepática", "cirrosis", "liver failure", "cirrhosis", "hepatic", "liver"]],
+    ["population", "immunocompromised", ["inmunocomprometidos", "inmunocomprometido", "inmunodeprimidos", "inmunodeprimido", "immunocompromised", "immunosuppressed"]],
+    ["population", "obesity", ["obesidad", "obesos", "obeso", "obesa", "obesity", "obese"]],
+    ["population", "diabetic", ["diabéticos", "diabético", "diabética", "diabetes", "diabetic"]],
+    ["population", "adult", ["adultos", "adulto", "adults", "adult"]],
+    ["party", "tenant", ["arrendatario", "arrendataria", "inquilino", "inquilina", "tenant", "lessee"]],
+    ["party", "landlord", ["arrendador", "arrendadora", "propietario", "propietaria", "landlord", "lessor"]],
+    ["party", "buyer", ["comprador", "compradora", "buyer", "purchaser"]],
+    ["party", "seller", ["vendedor", "vendedora", "seller", "vendor"]],
+    ["party", "employer", ["empleador", "empleadora", "employer"]],
+    ["party", "employee", ["trabajador", "trabajadora", "empleado", "empleada", "employee"]],
+    ["party", "borrower", ["deudor", "deudora", "prestatario", "borrower"]],
+    ["party", "lender", ["acreedor", "acreedora", "prestamista", "lender"]],
+    ["jurisdiction", "spain", ["españa", "spain"]],
+    ["jurisdiction", "eu", ["unión europea", "european union", "europeo", "europea", "european", "EU", "UE"]],
+    ["jurisdiction", "us", ["estados unidos", "united states", "ee.uu.", "eeuu", "u.s.a.", "u.s.", "usa", "US"]],
+    ["jurisdiction", "uk", ["reino unido", "united kingdom", "UK"]],
+    ["jurisdiction", "linux", ["linux"]], ["jurisdiction", "macos", ["macos"]], ["jurisdiction", "windows", ["windows"]],
+    ["jurisdiction", "ios", ["ios"]], ["jurisdiction", "android", ["android"]],
+  ];
+  for (const [kind, canonical, terms] of groups) {
+    for (const term of terms) {
+      const scopes = extractPayload(`Rule for ${term} protocol.`).scope;
+      assert.ok(scopes.some(s => s.canonical === canonical && s.kind === kind), `${term} -> ${kind}:${canonical}`);
+    }
+  }
+  assert.deepEqual(extractPayload("Give us the protocol.").scope, []);
+});
+
+// Intent (study-sheets ban guards): exceptions, conditional orders, mild advice, permissions, targets, ban headings and undated "now" are classified cleanly.
+test("hasRuleException, isConditionalOrder, isMildAdvice, isLeaveOrTarget, isBanLabel and undatedNow", () => {
+  assert.equal(hasRuleException(null), false);
+  for (const phrase of [
+    "excepción", "excepciones", "exception", "exceptions", "excepció", "excepcions",
+    "excepție", "excepția", "excepții", "excepțiile", "exceptând", "decât dacă", "doar dacă", "numai dacă", "cu excepția",
+    "salvo que", "salvo si", "salvo cuando", "salvo", "excepto si", "excepto cuando", "excepto", "exceptuando", "a menos que",
+    "solo si", "sólo si", "solo cuando", "sólo cuando", "únicamente si", "únicamente cuando",
+    "except if", "except when", "except", "unless", "only when", "only if",
+    "a menys que", "llevat de", "llevat del", "llevat dels", "llevat que", "llevat si",
+    "tret de", "tret del", "tret dels", "tret que", "tret si", "excepte si", "excepte quan", "excepte", "exceptuant",
+    "només si", "només quan", "除非休克", "例外情况", "休克除外",
+  ]) {
+    assert.equal(hasRuleException(`Stop beta-blocker ${phrase} shock.`), true, phrase);
+  }
+  assert.equal(hasRuleException("Avoid NSAIDs in renal failure."), false);
+
+  assert.equal(isConditionalOrder(null), false);
+  assert.equal(isConditionalOrder("Give 1.5 mg if pain worsens; otherwise hold."), true);
+  assert.equal(isConditionalOrder("Nada de aspirina si fiebre."), false);
+  assert.equal(isConditionalOrder("Res de gel si febre."), false);
+  assert.equal(isConditionalOrder("Nothing by mouth if sedated."), false);
+  assert.equal(isConditionalOrder("Only start oxygen if hypoxic."), false);
+  assert.equal(isConditionalOrder("Do not start if stable."), false);
+
+  assert.equal(isMildAdvice(null), false);
+  for (const mild of [
+    "No se recomienda en pacientes estables.", "No están aconsejados de rutina.",
+    "No es recomana en casos lleus.", "No aconsellat de rutina.",
+    "Not routinely recommended in mild disease.", "Not advised routinely.",
+    "Is generally avoided in stable adults.", "Are usually withheld before elective surgery.",
+    "Usually stopped on the morning of surgery.", "Se suelen suspender antes de cirugía.",
+    "S'eviten en pacients estables.", "Suelen retirarse antes de la prueba.",
+    "No suele usarse en urgencias.", "Not usually given orally.", "Usually not needed.",
+  ]) {
+    assert.equal(isMildAdvice(mild), true, mild);
+  }
+  for (const ban of [
+    "Usually avoided; never give in shock.", "Not recommended; must stop immediately.",
+    "Se suele evitar; prohibido en gestación.", "No se recomienda; contraindicado en niños.",
+    "Usually stopped; avoid in liver failure.", "No suele darse; no se debe usar.",
+  ]) {
+    assert.equal(isMildAdvice(ban), false, ban);
+  }
+
+  assert.equal(isLeaveOrTarget(null), false);
+  for (const ok of [
+    "  Can resume diet after 6 h.", "May repeat once.", "Se puede dar con comida.",
+    "Se pueden combinar.", "Es pot repetir als 30 min.", "Se poate administra oral.",
+    "MAP target (mmHg): 65-75.", "Goal: SpO2 94%.", "Objetivo: PAS > 90.", "Objectiu: glucèmia 6-10.",
+  ]) {
+    assert.equal(isLeaveOrTarget(ok), true, ok);
+  }
+  for (const notLeave of [
+    "Can not resume.", "Can only give IV.", "Se puede no dar.",
+    "Can cause arrest.", "May lead to shock.", "Can trigger spasm.", "May precipitate coma.",
+    "Can provoke bleeding.", "May mask fever.", "Can kill rapidly.", "May be fatal.", "Can be lethal.",
+    "Se puede causar paro.", "Es pot provocar hipotensió.", "Se puede desencadenar arritmia.",
+    "Se puede precipitar crisis.", "Se puede enmascarar sepsis.", "Se puede matar al paciente.",
+    "This long description exceeding forty characters target: 65.",
+  ]) {
+    assert.equal(isLeaveOrTarget(notLeave), false, notLeave);
+  }
+
+  assert.equal(isBanLabel(null), false);
+  for (const label of [
+    "Nunca", "Jamás", "Never", "Mai", "Prohibido", "Forbidden", "Evitar", "Avoid",
+    "Restricciones", "Errores", "Mistakes", "Pitfalls", "Traps", "Trampas", "Paranys",
+    "Precaución", "Caution", "Cuidado", "Compte", "Peligro", "Perill", "Dangers",
+    "Qué no hacer", "Cuándo no", "Quan no", "What not to give", "When not", "Who not",
+    "No hacer", "No fer", "Do not", "Don'ts", "Contraindications",
+  ]) {
+    assert.equal(isBanLabel(label), true, label);
+  }
+  assert.equal(isBanLabel("Dosing schedule"), false);
+
+  assert.equal(undatedNow("The main loss is now by evaporation.", "After 24 hours the leak slows."), "After 24 hours");
+  assert.equal(undatedNow("La pérdida es ahora por evaporación.", "Tras los primeros 3 días cambia."), "Tras los primeros 3 días");
+  assert.equal(undatedNow("La pèrdua és ara per evaporació.", "Passades 48 hores canvia."), "Passades 48 hores");
+  assert.equal(undatedNow("Pierderea este acum prin evaporare.", "După 12 h scade."), "După 12 h");
+  assert.equal(undatedNow("The main loss is now at 48 h.", "After 24 hours the leak slows."), null);
+  assert.equal(undatedNow("Keep stable for now.", "After 24 hours the leak slows."), null);
+  assert.equal(undatedNow("Mantener por ahora.", "Tras 24 horas baja."), null);
+  assert.equal(undatedNow("Mantenir per ara.", "Després de 24 hores baixa."), null);
+  assert.equal(undatedNow("Păstrați deocamdată.", "După 24 ore scade."), null);
+  assert.equal(undatedNow("The loss is now lower.", "After 5 mg it drops."), null);
+});
+
+// Intent (fold-design.md §4.4): isRedFlag detects forbidden actions, dose caps and boxed warnings across EN/ES/CA without false positives.
+test("isRedFlag and extractPolarity: command, forbidden-action, dose-limit and negated-contraindication boundaries", () => {
+  assert.equal(isRedFlag(null), false);
+  for (const flag of [
+    "- Do not stop abruptly.", "1. Don't give intravenously.", "Don’t mix solutions.",
+    "No se debe administrar en shock.", "No combinar con nitratos.", "No suspender bruscamente.",
+    "No prescribir en embarazo.", "No recomendar de rutina.", "No dar en ayunas.",
+    "No s'ha d'administrar en xoc.", "No han de barrejar-se.", "No suspendre sobtadament.",
+    "No prescriure en gestació.", "No recomanar en infants.", "No donar per via IV.",
+    "Must not be given orally.", "Should not be combined.", "Not administered with heparin.",
+    "Do not use in asthma.", "Not for use in infants.", "Maximum daily dose 4 g.",
+    "Dosis máxima 4 g.", "Dosi màxima 4 g.", "Máx. 40 mg.", "Never exceed 40 mg.",
+    "Sin sobrepasar 40 mg.", "Black-box warning.", "Recuadro negro.", "Requadre negre.",
+    "Advertencia renal.", "Advertència hepàtica.", "Warning: check potassium.",
+    "No cardioselectivos contraindicados en asma.", "Prohibido en gestación.", "Evítese en lactancia.",
+    "Eviteu en gestació.", "Prohibits en menors.",
+  ]) {
+    assert.equal(isRedFlag(flag), true, flag);
+  }
+  for (const benign of [
+    "Do not worry about mild flushing.", "Don't panic if transient.", "Do not hesitate to call.",
+    "No se debe a infección.", "Early warning score ≥ 5.",
+    "No contraindications known.", "Sin contraindicaciones absolutas.", "Sense cap contraindicació.",
+    "No hay contraindicaciones.", "Monitor heart rate every 4 h.",
+  ]) {
+    assert.equal(isRedFlag(benign), false, benign);
+  }
+  assert.deepEqual(extractPolarity(null), { negation: [], restriction: [], condition: [] });
+  const pol = extractPolarity("Unless shock, only monitor.");
+  assert.deepEqual(pol.negation, []);
+  assert.equal(pol.restriction.length, 1);
+  assert.equal(pol.condition[0].kind, "negative_conditional");
+});
+
+// Intent (study-sheets technical terms): sourceTerms, checkTerms and isMedicalText handle unit arrays, morphology, formulas, compounds and acronyms.
+test("sourceTerms, checkTerms and isMedicalText: morphology, formulas, compounds, acronyms and cross-language rules", () => {
+  assert.equal(isMedicalText([{ text: "No drug words here." }, { text: "Give 10 mg IV." }]), true);
+  assert.equal(isMedicalText("Severe sepsis with cardiomegaly."), true);
+  assert.equal(isMedicalText("Hemograma general sin otros hallazgos."), false);
+  assert.equal(isMedicalText("Prórroga tácita, usucapión, novación, subrogación y caducidad."), false);
+  assert.equal(isMedicalText(null), false);
+
+  const note = [
+    "Cardioselective beta-blockers have reversible contractile motility and metabolic effects.",
+    "Severe bradicardico response with hyperglycemia and serum kalemia; monitor \\text{HCO}_3, PaO2, FiO2, SpO2, EtCO2 and NSAIDs.",
+    "Electrocardiogram and echocardiography during intravenous infusion; diabetic ketoacidosis and severe sepsis.",
+    "Cardio pathy from toxic exposure; arterial tetanies, bacterièmies and hyperreflexes occur.",
+  ].join(" ");
+  const terms = sourceTerms(note);
+
+  assert.equal(terms.acronyms.has("HCO3"), true);
+  assert.equal(terms.acronyms.has("O2"), true);
+  assert.equal(terms.acronyms.has("CO2"), true);
+  assert.equal(terms.acronyms.has("NSAID"), true);
+  assert.equal(terms.acronyms.has("EC"), true);
+  assert.equal(terms.acronyms.has("IV"), true);
+  assert.equal(terms.acronyms.has("DKA"), true);
+
+  const morph = sourceTerms("Cardioselective reversible contractile stability metabolic renal body auto cardiomyopathy bradicardico.");
+  for (const word of [
+    "cardioselectivity", "reversibility", "contractility", "stable", "metabolically", "renally",
+    "cardiomyopathies", "bradicardica", "bradicardicos", "bradicardicas", "bradicardico",
+  ]) {
+    assert.equal(morph.vocab.has(word), true, `expected vocab ${word}`);
+  }
+  assert.equal(morph.vocab.has("bodies"), false);
+  assert.equal(morph.vocab.has("auta"), false);
+
+  for (const okLine of [
+    "Cardioselectivity, reversibility, contractility, motile gut, metabolically active, renally cleared.",
+    "Bradicardica and bradicardicos responses; hyperkalemia grounded by hyper- + kalemia.",
+    "Cardiopathy grounded by adjacent words; tetany, bacteriemia and hyperreflex grounded by plural stems.",
+    "Monitor HCO3, O2, CO2, NSAID, EC, IV and DKA.",
+    "Check hemograma, diagnosis, prognosis, dose.",
+  ]) {
+    const res = checkTerms(okLine, terms);
+    assert.equal(res.ok, true, `${okLine} -> ${JSON.stringify(res.extra)}`);
+  }
+
+  // Minimal 3-word source avoids vocabulary/initials collisions with ACRONYM_SKIP entries.
+  const minimalTerms = sourceTerms("Monitor serum creatinine.");
+  const skipOk = checkTerms(
+    "AND NOT FOR THE SIN CON POR LAS LOS DEL UNA QUE SON MAS MIN MAX EUR USD II III IV VI VII VIII IX XI XII.",
+    minimalTerms,
+  );
+  assert.equal(skipOk.ok, true, JSON.stringify(skipOk.extra));
+  assert.equal(checkTerms("Monitor COPD.", minimalTerms).ok, false);
+
+  const bad = checkTerms("Avoid amiodarone and amiodarone causing bradycardia and COPD.", terms);
+  assert.equal(bad.ok, false);
+  assert.deepEqual(bad.extra, ["bradycardia", "COPD"]);
+  assert.equal(bad.findings[0].code, "ungrounded_term");
+
+  assert.equal(checkTerms("Evitar la taquicardia severa para los pacientes sin pulso.", terms).ok, true);
+  assert.equal(checkTerms("Taquicardia", { ...terms, translated: true }).ok, true);
+  assert.equal(checkTerms("Taquicardia", { ...terms, translated: false }).ok, false);
+  assert.equal(checkTerms(null, note).ok, true);
+});
+
+// Intent (fold-design.md §4.4 + study-sheets): checkLadderChunk re-asks wrong-language replies, retries lost payload and enforces markdown/format rules.
+test("checkLadderChunk and retryWords: outLang re-ask, payload retry and fallback, markdown author lines and markup fail", async () => {
+  assert.deepEqual(retryWords([{ lost: ["never", "never"], added: ["after"] }, { lost: ["only"], added: [] }]), {
+    lost: ["never", "only"],
+    added: ["after"],
+  });
+  assert.deepEqual(retryWords([{ lost: [], added: [] }]), {});
+
+  const uEs = {
+    elementId: "paragraph-es1",
+    kind: "paragraph",
+    sectionId: "heading-s1",
+    raw: false,
+    text: "Nunca suspender los betabloqueantes de forma brusca en los pacientes con cardiopatía.",
+    markdown: "Nunca suspender los **betabloqueantes** de forma brusca en los pacientes con cardiopatía.",
+  };
+  const hEs = { elementId: "heading-s1", kind: "heading", sectionId: "heading-s1", raw: false, text: "Betabloqueantes" };
+  const stopsEs = new Map([
+    [uEs.elementId, { full: uEs.text, brief: "Nunca suspender los betabloqueantes bruscamente." }],
+    [hEs.elementId, { brief: "Betabloqueantes" }],
+  ]);
+  const evEs = quote => ({ elementId: uEs.elementId, quote, sentence: 0, start: uEs.text.indexOf(quote), end: uEs.text.indexOf(quote) + quote.length });
+
+  const langAsks = [];
+  const langRes = await checkLadderChunk(async retry => {
+    langAsks.push(retry);
+    if (!retry) {
+      return {
+        written: [{
+          elementId: uEs.elementId,
+          role: "red_flag",
+          key: { by: "model", text: "Never stop the beta-blockers abruptly before discharge.", evidence: [evEs(uEs.text)] },
+          takeaway: { by: "model", text: "Never stop the beta-blockers.", evidence: [evEs(uEs.text)] },
+          topic: { by: "model", text: "Never stop", evidence: [evEs(uEs.text)] },
+        }],
+      };
+    }
+    return {
+      written: [{
+        elementId: uEs.elementId,
+        role: "red_flag",
+        key: { by: "model", text: "Nunca suspender los betabloqueantes bruscamente.", evidence: [evEs(uEs.text)] },
+        takeaway: { by: "model", text: "Nunca suspender betabloqueantes.", evidence: [evEs(uEs.text)] },
+        topic: { by: "model", text: "Nunca suspender", evidence: [evEs(uEs.text)] },
+      }],
+    };
+  }, { units: [hEs, uEs], stops: stopsEs, sectionIds: [hEs.elementId], outLang: "es" });
+  assert.deepEqual(langAsks, [null, { [uEs.elementId]: { lang: "es" } }]);
+  assert.equal(langRes.written[0].key.text, "Nunca suspender los betabloqueantes bruscamente.");
+
+  const enUnit = { elementId: "paragraph-en1", kind: "paragraph", sectionId: "heading-s1", raw: false, text: "Never stop the beta-blockers abruptly during routine care." };
+  const enStops = new Map([[enUnit.elementId, { full: enUnit.text, brief: enUnit.text }]]);
+  const sameAsks = [];
+  await checkLadderChunk(async retry => {
+    sameAsks.push(retry);
+    return {
+      written: [{
+        elementId: enUnit.elementId,
+        role: "red_flag",
+        key: { by: "model", text: "Never stop the beta-blockers during care.", evidence: [{ elementId: enUnit.elementId, quote: enUnit.text, sentence: 0, start: 0, end: enUnit.text.length }] },
+        takeaway: { by: "model", text: "Never stop beta-blockers.", evidence: [{ elementId: enUnit.elementId, quote: enUnit.text, sentence: 0, start: 0, end: enUnit.text.length }] },
+        topic: { by: "model", text: "Never stop", evidence: [{ elementId: enUnit.elementId, quote: enUnit.text, sentence: 0, start: 0, end: enUnit.text.length }] },
+      }],
+    };
+  }, { units: [enUnit], stops: enStops, outLang: "es" });
+  assert.deepEqual(sameAsks, [null]);
+
+  const retryAsks = [];
+  const retryRes = await checkLadderChunk(async retry => {
+    retryAsks.push(retry);
+    if (!retry) {
+      return {
+        written: [
+          { elementId: hEs.elementId, role: "claim", key: { by: "author", text: "Betabloqueantes" }, takeaway: { by: "author", text: "Betabloqueantes" }, topic: { by: "author", text: "Betabloqueantes" } },
+          { elementId: uEs.elementId, role: "invalid_role", key: { by: "author", text: "Nunca" }, takeaway: { by: "author", text: "Nunca" }, topic: { by: "author", text: "Nunca" } },
+          {
+            elementId: uEs.elementId,
+            role: "red_flag",
+            key: { by: "model", text: "Suspender los betabloqueantes bruscamente.", evidence: [evEs(uEs.text)] },
+            takeaway: { by: "model", text: "<b>Nunca</b> suspender betabloqueantes.", evidence: [evEs(uEs.text)] },
+            topic: { by: "author", text: "**betabloqueantes**" },
+          },
+          { elementId: uEs.elementId, role: "red_flag", key: { by: "author", text: "Nunca" }, takeaway: { by: "author", text: "Nunca" }, topic: { by: "author", text: "Nunca" } },
+        ],
+        sections: [
+          { elementId: hEs.elementId, takeaway: { by: "author", text: "Bad" }, topic: { by: "author", text: "Bad" } },
+          { elementId: hEs.elementId, takeaway: { by: "author", text: "Dup" }, topic: { by: "author", text: "Dup" } },
+        ],
+      };
+    }
+    return null;
+  }, { units: [hEs, uEs], stops: stopsEs, sectionIds: [hEs.elementId] });
+  assert.equal(retryAsks.length, 2);
+  assert.deepEqual(retryRes.retried, [uEs.elementId]);
+  assert.equal(retryRes.written[0].checks.format, "fail");
+  assert.equal(retryRes.written[0].key.by, "author");
+  assert.deepEqual(retryRes.sections, [{
+    elementId: hEs.elementId,
+    takeaway: { by: "author", text: "Betabloqueantes" },
+    topic: { by: "author", text: "Betabloqueantes" },
+  }]);
+});
+
+// Intent (fold-design.md §4.4): checkMonotonic demotes topic, checkPins guards exception subclauses and fuzzy overlap, and checkFormat strips all injection forms.
+test("checkMonotonic, checkPins and checkFormat edge contracts", () => {
+  const monoNoBrief = checkMonotonic({
+    full: "Monitor potassium closely during rounds today.",
+    key: "Monitor serum potassium closely during morning rounds every day.",
+    takeaway: "Monitor potassium closely during rounds today.",
+    topic: "Monitor potassium closely during rounds today and tomorrow.",
+  });
+  assert.equal(monoNoBrief.ok, false);
+  assert.deepEqual(monoNoBrief.demoted, ["key", "topic"]);
+  assert.equal(monoNoBrief.stops.key, "Monitor potassium closely during rounds today.");
+  assert.equal(monoNoBrief.stops.topic, "Monitor potassium closely during rounds today.");
+  assert.equal(monoNoBrief.findings[1].code, "over_lower_stop");
+  assert.equal(monoNoBrief.findings[1].action, "demote");
+  assert.equal(checkMonotonic(null).ok, true);
+
+  assert.equal(checkPins("Monitor potassium.", null).ok, true);
+  assert.equal(checkPins("Monitor potassium.", ["", "   "]).ok, true);
+  assert.equal(checkPins("Do not give aspirin unless no bleeding.", ["bleeding"]).ok, false);
+  assert.equal(checkPins("No dar aspirina salvo si shock.", ["shock"]).ok, true);
+  assert.equal(checkPins("No dar aspirina salvo si no shock.", ["shock"]).ok, false);
+  assert.equal(checkPins("Reduce metformin dose in severe renal impairment.", ["Reduce metformin dose with severe impairment"]).ok, true);
+  assert.equal(checkPins("Reduce metformin dose in mild hepatic impairment.", ["Reduce metformin dose with severe renal failure"]).ok, false);
+  assert.equal(checkPins("Reduce oral metformin in clinic.", ["Reduce metformin"]).ok, false);
+  assert.equal(checkPins("Give más de 8 mmol/L.", ["8 mmol/L"]).ok, true);
+  assert.equal(checkPins("Give menos de 8 mmol/L.", ["más de 8 mmol/L"]).ok, false);
+  assert.equal(checkPins("Give -40 mg and 40/min and x40.", ["40"]).ok, false);
+
+  // Insert "oral" so the pin is not a direct substring and fuzzy matching depends on stopwords staying excluded from the 3-token floor.
+  for (const stopword of [
+    "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "al", "en", "por", "para", "con", "que",
+    "es", "son", "se", "su", "sus", "como", "lo", "le", "les",
+    "els", "dels", "als", "amb", "com",
+    "the", "an", "of", "to", "in", "for", "on", "at", "by", "with", "that", "this", "is", "are", "was", "were",
+    "be", "been", "being", "as", "and", "or", "it", "its", "from",
+  ]) {
+    assert.equal(
+      checkPins(`Reduce oral ${stopword} metformin daily.`, [`Reduce ${stopword} metformin`]).ok,
+      false,
+      `stopword should not count toward 3-token fuzzy pin floor: ${stopword}`,
+    );
+  }
+
+  const upCert = checkLine("Always causes fever.", "May cause fever.");
+  assert.equal(upCert.findings[0].class, "uncertainty");
+  assert.equal(upCert.findings[0].code, "upgraded_to_certainty");
+  assert.equal(upCert.findings[0].action, "retry");
+  assert.match(upCert.findings[0].message, /May/i);
+  const dropUnc = checkLine("Causes fever.", "May cause fever.");
+  assert.equal(dropUnc.findings[0].code, "dropped_uncertainty");
+  assert.match(dropUnc.findings[0].message, /May/i);
+  const lowToHigh = checkLine("Usually causes fever.", "Rarely causes fever.");
+  assert.equal(lowToHigh.findings[0].code, "upgraded_frequency");
+  assert.deepEqual(lowToHigh.findings[0].missing, ["Rarely"]);
+  assert.deepEqual(lowToHigh.findings[0].extra, ["Usually"]);
+  const midToHigh = checkLine("Frequently causes fever.", "May cause fever.");
+  assert.equal(midToHigh.findings[0].code, "upgraded_frequency");
+  const highToLow = checkLine("Rarely causes fever.", "Frequently causes fever.");
+  assert.equal(highToLow.findings[0].code, "inverted_frequency");
+  assert.equal(checkLine("Frequently causes fever.", "Rarely or frequently causes fever.").checks.uncertainty, "pass");
+  assert.equal(checkLine("Rarely causes fever.", "Rarely or frequently causes fever.").checks.uncertainty, "pass");
+
+  const partialNeg = checkLine("Do not give aspirin; give heparin.", "Do not give aspirin; never give heparin.");
+  assert.equal(partialNeg.findings[0].code, "dropped_negation");
+  assert.match(partialNeg.findings[0].message, /2 negated clauses/);
+  const invNeg = checkLine("Never give aspirin.", "Give aspirin.");
+  assert.equal(invNeg.findings[0].code, "invented_negation");
+  const invExc = checkLine("Give aspirin except shock.", "Give aspirin.");
+  assert.equal(invExc.findings[0].code, "invented_exception");
+  assert.equal(checkLine("Give aspirin except shock.", "Give aspirin only in pain.").checks.negation, "pass");
+
+  const briefObj = { by: "author", text: "Do not give aspirin." };
+  const malformedRes = checkLine({ by: "model", text: 42 }, undefined, { brief: briefObj, retryAvailable: false });
+  assert.equal(malformedRes.ok, false);
+  assert.equal(malformedRes.fallback, "brief");
+  assert.deepEqual(malformedRes.resolved, briefObj);
+  const selfEv = checkLine({
+    by: "model",
+    text: "Never give aspirin.",
+    evidence: [{ elementId: "p-1", quote: "Do not give aspirin.", sentence: 0, start: 0, end: 20 }],
+  }, undefined, { unitText: "Do not give aspirin." });
+  assert.equal(selfEv.ok, true);
+
+  assert.equal(checkFormat(null).ok, true);
+  for (const [bad, expectedText] of [
+    ["![alt](https://example.test/a.png)", "alt"],
+    ["[label](https://example.test)", "label"],
+    ["stray ]( link", "stray link"],
+    ["ok <script>alert(1)</script> end", "ok end"],
+    ["ok <style>body{}</style> end", "ok end"],
+    ["ok <div>block</div> <span>inline</span> end", "ok block inline end"],
+    ["ok <img src=x onerror=1", "ok"],
+    ["visit https://example.test and ftp://host/a and file:///etc/hosts", "visit and and"],
+    ["click javascript:alert(1) and vbscript:msgbox(1) and data:text/html,hi", "click and and"],
+    ["line\n```js\ncode\n```", "line code"],
+    ["inline ~~~ fence", "inline fence"],
+  ]) {
+    const res = checkFormat(bad);
+    assert.equal(res.ok, false, bad);
+    assert.equal(res.findings[0].code, "unsafe_format", bad);
+    assert.equal(res.sanitized, expectedText, bad);
+    assert.equal(checkFormat(res.sanitized).ok, true, `sanitized ${bad}`);
+  }
 });
