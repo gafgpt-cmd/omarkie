@@ -50,15 +50,28 @@ const node = id => shell.locator(`.react-flow__node[data-id="${id}"]`);
 const fit = async () => { await shell.locator(".react-flow__controls-fitview").click(); await camera(); };
 
 // The board as saved. Every read checks what Obsidian needs of the file: valid cards, and links between cards that exist.
-async function disk(file = boardFile) {
-  const { canvas, issues } = parseCanvas(await readFile(file, "utf8")), ids = new Set(canvasNodes(canvas).map(item => item.id));
+function parseBoard(text) {
+  const { canvas, issues } = parseCanvas(text), ids = new Set(canvasNodes(canvas).map(item => item.id));
   assert.deepEqual(issues, []);
   for (const edge of canvasEdges(canvas)) assert.ok(ids.has(edge.fromNode) && ids.has(edge.toNode), `link ${edge.id} ends on a card that is not in the file`);
   return canvas;
 }
-async function saved(said, check, file) {
-  await expect.poll(async () => { try { return !!check(await disk(file)); } catch { return false; } }, { message: said, timeout: 15_000 }).toBe(true);
-  return disk(file);
+const disk = async (file = boardFile) => parseBoard(await readFile(file, "utf8"));
+// expect.poll's default [100, 250, 500, 1000] ms backoff overshoots the 600 ms autosave debounce by 250-1,000 ms per save.
+async function saved(said, check, file = boardFile) {
+  let lastText, found;
+  await expect.poll(async () => {
+    try {
+      const text = await readFile(file, "utf8");
+      if (text === lastText) return false;
+      lastText = text;
+      const board = parseBoard(text);
+      if (!check(board)) return false;
+      found = board;
+      return true;
+    } catch { return false; }
+  }, { message: said, timeout: 15_000, intervals: [25] }).toBe(true);
+  return found;
 }
 const everyCard = board => canvasNodes(board).flatMap(item => [item, ...(closedNote(item)?.nodes ?? [])]);
 const card = (board, words) => {
@@ -91,7 +104,7 @@ async function drag(from, to) {
 // Zoom and Fit glide: a point read before the view is still would be the wrong one by the time it is pressed.
 const camera = () => shell.locator(".react-flow").evaluate(async pane => {
   const moved = () => getComputedStyle(pane.querySelector(".react-flow__viewport")).transform;
-  for (let last = moved(), still = 0; still < 10;) {
+  for (let last = moved(), still = 0; still < 3;) {
     await new Promise(requestAnimationFrame);
     const next = moved();
     still = next === last ? still + 1 : 0;
@@ -157,15 +170,20 @@ async function openBoard(name) {
   await expect(shell.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
 }
 const allInView = async said => {
-  const pane = await shell.locator(".react-flow").boundingBox();
-  const out = await shell.locator(".react-flow__node").evaluateAll((items, pane) => items.filter(item => {
-    const box = item.getBoundingClientRect();
-    return box.left < pane.x - 1 || box.top < pane.y - 1 || box.right > pane.x + pane.width + 1 || box.bottom > pane.y + pane.height + 1;
-  }).length, pane);
+  const { out, covered } = await shell.evaluate(root => {
+    const rect = element => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom }; };
+    const pane = rect(root.querySelector(".react-flow"));
+    const tools = [...root.querySelectorAll(".canvas-toolbar,.react-flow__controls,.board-scraps")].map(rect);
+    let out = 0, covered = 0;
+    for (const item of root.querySelectorAll(".react-flow__node")) {
+      const box = rect(item);
+      if (box.left < pane.left - 1 || box.top < pane.top - 1 || box.right > pane.right + 1 || box.bottom > pane.bottom + 1) out++;
+      if (tools.some(tool => tool.left < box.right && box.left < tool.right && tool.top < box.bottom && box.top < tool.bottom)) covered++;
+    }
+    return { out, covered };
+  });
   assert.equal(out, 0, `${said}: cards left out of view`);
-  const boxes = selector => shell.locator(selector).evaluateAll(items => items.map(item => { const { x, y, width, height } = item.getBoundingClientRect(); return { x, y, width, height }; }));
-  const tools = await boxes(".canvas-toolbar,.react-flow__controls,.board-scraps"), cards = await boxes(".react-flow__node");
-  assert.equal(cards.filter(card => tools.some(tool => overlaps(tool, card))).length, 0, `${said}: cards under the tools or Scraps`);
+  assert.equal(covered, 0, `${said}: cards under the tools or Scraps`);
 };
 
 try {
