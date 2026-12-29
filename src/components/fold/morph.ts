@@ -12,8 +12,8 @@ const NEAR_SCREENS = 1;
 const ARRIVE_WORDS = WORD_MORPH_LIMIT;
 // A window that never renders (hidden) runs no frames: deferred work then waits this long at most.
 const FRAME_FALLBACK_MS = 50;
-// After a stop change the browser still lays out skipped units it scrolled near; the reading line is held until the page
-// has kept its height for this long. A busy computer takes longer than any fixed time to get there.
+// An explicit hold (stop change or peek) lasts across slow or 1 Hz hidden-window frames until an external scroll; after a
+// scroll, an observer-picked anchor holds late heights for this window.
 const SETTLE_MS = 500;
 // One catch-up task flips off-screen words for at most this long.
 const CATCH_UP_MS = 8;
@@ -275,17 +275,37 @@ export class FoldEngine {
   private steadyAnchor?: FoldUnitView;
   private steadyTop?: number;
   private steadyScroll = 0;
+  private steadyOffset = 0;
   private settleUntil = 0;
   // Late heights extend a hold only until the reader scrolls: units laid out along the way would hold every later scroll back.
   private settling = false;
   private resetSteady = () => { this.steadyAnchor = undefined; this.steadyTop = undefined; this.settling = false; };
+  private recordSteady() {
+    this.steadyScroll = this.scroller.scrollTop;
+    const anchor = this.steadyAnchor;
+    this.steadyOffset = anchor ? anchor.root.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.steadyScroll : 0;
+  }
+  // Native scroll anchoring shifts scrollTop with layout changes above the held line; any other scroll is the reader's.
+  private checkScroll() {
+    const anchor = this.steadyAnchor;
+    if (!anchor || this.scroller.scrollTop === this.steadyScroll) return;
+    const dScroll = this.scroller.scrollTop - this.steadyScroll;
+    const dAbove = anchor.root.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop - this.steadyOffset;
+    const anchored = Math.abs(dAbove) > 0.5 && (
+      Math.abs(dScroll - dAbove) <= 4 ||
+      (Math.sign(dScroll) === Math.sign(dAbove) && Math.abs(dScroll) <= Math.abs(dAbove) + 2)
+    );
+    if (!anchored) this.resetSteady();
+  }
+  private holding() { return this.settling || performance.now() <= this.settleUntil; }
   // Runs after layout, before paint: a far unit resizing late moves the page, never the line under the eye.
   private settle = new ResizeObserver(() => {
+    this.checkScroll();
     const anchor = this.steadyAnchor;
-    if (!anchor || this.steadyTop === undefined || performance.now() > this.settleUntil || !anchor.root.isConnected) return;
+    if (!anchor || this.steadyTop === undefined || !this.holding() || !anchor.root.isConnected) return;
     const moved = anchor.root.getBoundingClientRect().top - this.steadyTop;
     if (Math.abs(moved) > 0.5) this.scroller.scrollTop += moved;
-    this.steadyScroll = this.scroller.scrollTop;
+    this.recordSteady();
     if (this.settling) this.settleUntil = performance.now() + SETTLE_MS;
   });
   private sources = new Map<FoldUnitView, string>();
@@ -360,20 +380,22 @@ export class FoldEngine {
 
   // Keep the committed y, not a sum of batch deltas: native anchoring can settle between observer callbacks.
   private steady(change: () => void) {
+    this.checkScroll();
+    const holding = this.holding();
     const held = this.steadyAnchor, box = held?.root.getBoundingClientRect(), frame = this.scroller.getBoundingClientRect();
     // An arriving heading can become the first visible unit without replacing the line being read. Off screen with the page
     // not scrolled, that line was pushed there by a late height above it: it goes back.
-    const pushed = performance.now() <= this.settleUntil && this.scroller.scrollTop === this.steadyScroll;
-    const anchor = held && box && box.height > 0 && (pushed || (box.bottom > frame.top && box.top < frame.bottom))
+    const anchor = held && box && box.height > 0 && (holding || (box.bottom > frame.top && box.top < frame.bottom))
       ? held : this.anchor(this.near(), unit => this.stopOf(unit), unit => this.stopOf(unit));
-    if (anchor !== this.steadyAnchor || performance.now() > this.settleUntil) {
+    if (anchor !== this.steadyAnchor || !holding) {
       this.steadyAnchor = anchor;
       this.steadyTop = anchor?.root.getBoundingClientRect().top;
     }
     change();
     if (anchor && this.steadyTop !== undefined)
       this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - this.steadyTop;
-    this.steadyScroll = this.scroller.scrollTop;
+    this.recordSteady();
+    if (this.settling) this.settleUntil = performance.now() + SETTLE_MS;
   }
 
   private effectiveStop(unit: FoldUnitView, stop: number) {
@@ -537,8 +559,10 @@ export class FoldEngine {
     const cancel = nextFrame(() => this.land()), held = anchor !== only ? anchor?.root : undefined;
     this.landing = () => {
       cancel();
+      this.checkScroll();
       if (held && this.steadyAnchor === anchor && this.steadyTop !== undefined) {
         this.scroller.scrollTop += held.getBoundingClientRect().top - this.steadyTop;
+        this.recordSteady();
       }
       this.glide(before, this.pieces(near), origins, held);
     };
@@ -600,18 +624,27 @@ export class FoldEngine {
   // their placeholder height turning real would move the anchor under the reader's eyes; then the anchor is set again.
   private hold(anchor: FoldUnitView | undefined, top: number | undefined) {
     this.steadyAnchor = anchor; this.steadyTop = top; this.settling = true; this.settleUntil = performance.now() + SETTLE_MS;
-    if (!anchor || top === undefined) return;
+    if (!anchor || top === undefined) { this.recordSteady(); return; }
+    const before = this.scroller.scrollTop;
     this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - top;
-    for (const unit of this.near()) { showWords(unit); this.behind.delete(unit); unit.root.classList.add("fold-near"); }
-    const moved = anchor.root.getBoundingClientRect().top - top;
-    const target = Math.max(0, Math.min(this.scroller.scrollTop + moved, this.scroller.scrollHeight - this.scroller.clientHeight));
-    this.scroller.scrollTop = target;
-    this.steadyScroll = this.scroller.scrollTop;
+    this.layScreen();
+    const clamp = (delta: number) => Math.max(0, Math.min(this.scroller.scrollTop + delta, this.scroller.scrollHeight - this.scroller.clientHeight));
+    this.scroller.scrollTop = clamp(anchor.root.getBoundingClientRect().top - top);
+    if (this.behind.size && this.scroller.scrollTop !== before) {
+      const box = this.scroller.getBoundingClientRect(), screen = box.height * RENDER_SCREENS;
+      const close = [...this.behind].filter(unit => { const rect = unit.root.getBoundingClientRect(); return rect.bottom >= box.top - screen && rect.top <= box.bottom + screen; });
+      if (close.length) {
+        for (const unit of close) { showWords(unit); this.behind.delete(unit); }
+        this.scroller.scrollTop = clamp(anchor.root.getBoundingClientRect().top - top);
+      }
+    }
+    this.recordSteady();
   }
   // Keep a line where it is now while units around it finish laying out (a card that just opened under it).
   keep(unit: FoldUnitView) {
-    this.steadyAnchor = unit; this.steadyTop = unit.root.getBoundingClientRect().top; this.steadyScroll = this.scroller.scrollTop;
+    this.steadyAnchor = unit; this.steadyTop = unit.root.getBoundingClientRect().top;
     this.settling = true; this.settleUntil = performance.now() + SETTLE_MS;
+    this.recordSteady();
   }
 
   // Land on a stop with one unit's top at a viewport y: a Topic card opens its section where the card was.
@@ -622,7 +655,7 @@ export class FoldEngine {
     const target = from < 0 ? undefined : this.units.slice(from).find(showing);
     if (!target) return null;
     // As scrollToLine: units above at placeholder height would resize after the scroll and move the target.
-    for (const unit of this.units) { showWords(unit); unit.root.classList.add("fold-near"); if (unit === target) break; }
+    for (const unit of this.units) { this.arrive(unit); if (unit === target) break; }
     // A card taller than the page has its top above it; the line still lands in sight.
     this.scroller.scrollTop += target.root.getBoundingClientRect().top - Math.max(top, this.scroller.getBoundingClientRect().top);
     this.layScreen();
@@ -673,7 +706,7 @@ export class FoldEngine {
     this.resetSteady();
     const target = this.unitAtLine(line);
     if (!target) return target;
-    for (const unit of this.units) { showWords(unit); unit.root.classList.add("fold-near"); if (unit === target) break; }
+    for (const unit of this.units) { this.arrive(unit); if (unit === target) break; }
     this.nearClean = false;
     const put = () => { this.scroller.scrollTop += target.root.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top - offset; };
     put();
@@ -689,7 +722,7 @@ export class FoldEngine {
     this.nearClean = false;
     for (let more = true; more;) {
       more = false;
-      for (const unit of this.near()) if (!unit.root.classList.contains("fold-near")) { this.arrive(unit); more = true; }
+      for (const unit of this.near()) if (!this.nearUnits.has(unit) || lagging(unit)) { this.arrive(unit); more = true; }
     }
   }
 

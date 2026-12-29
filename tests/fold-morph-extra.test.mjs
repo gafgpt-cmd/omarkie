@@ -648,3 +648,51 @@ test("a long note builds in slices across tasks to the same units, a short one a
     delete globalThis.scheduler;
   }
 });
+
+test("slow hidden-window frames past SETTLE_MS do not ratchet the held reading line across native scroll-anchoring waves", t => {
+  const pass = clock(t), { engine, scroller, observer, settle } = engineOf(page(150));
+  let scroll = 800, aboveDelta = 0;
+  Object.defineProperty(scroller, "scrollTop", {
+    get: () => scroll,
+    set: value => { scroll = Math.round(value); },
+    configurable: true,
+  });
+  const anchor = engine.units[20];
+  engine.units.forEach((unit, at) => {
+    const base = at * 40 + 60;
+    unit.root.getBoundingClientRect = () => box(0, base + (at >= 19 ? aboveDelta : 0) - scroll, 400, 36);
+  });
+  engine.switchTo(1, undefined, false);
+  const committedTop = anchor.root.getBoundingClientRect().top;
+  // Three 1 Hz hidden-window frames (> 500 ms SETTLE_MS each): native scroll anchoring on a crossing unit
+  // leaves a -0.53125 px subpixel residual per wave that must not accumulate across waves.
+  for (let wave = 0; wave < 3; wave++) {
+    pass(1_015);
+    aboveDelta -= 220.53125;
+    scroll -= 220;
+    observer.run([]);
+    settle.run();
+    assert.ok(Math.abs(anchor.root.getBoundingClientRect().top - committedTop) <= 0.5,
+      `wave ${wave + 1}: anchor top ${anchor.root.getBoundingClientRect().top} stayed within 0.5 px of ${committedTop}`);
+  }
+  // A crossing unit shrinking on screen moves scrollTop less than the layout shift above the anchor; the hold still survives.
+  pass(1_015);
+  aboveDelta -= 60;
+  scroll -= 40;
+  settle.run();
+  assert.ok(Math.abs(anchor.root.getBoundingClientRect().top - committedTop) <= 0.5);
+  // Without a layout shift above the anchor, even a programmatic scroll with no input event releases the hold.
+  scroll += 120;
+  const jumped = scroller.scrollTop;
+  observer.run([]);
+  assert.equal(scroller.scrollTop, jumped);
+});
+
+test("units laid out by scrollToLine stay in nearUnits so the next stop switch updates their words synchronously", () => {
+  const { engine } = engineOf(page(30));
+  engine.scrollToLine(21, 40);
+  const above = engine.units[4];
+  assert.equal(has(above.root, "fold-near"), true);
+  engine.switchTo(2, undefined, false);
+  assert.equal(has(token(above, "p4w1"), "fold-off"), true, "laid-out unit above target updates its words at commit");
+});
