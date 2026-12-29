@@ -36,6 +36,9 @@ env:
   OMARKIE_LANGUAGE: zh
   # Every job builds the triggering commit, not a later branch tip; tags stay refs.
   CHECKOUT_REF: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref) || github.sha }}
+  # Only main has version numbers (scripts/build-version.mjs): a pull request or branch builds 0.0.<run> for its tests.
+  # Empty on main, where a commit that cannot be numbered must fail.
+  OMARKIE_TEST_BUILD: ${{ github.ref_name != 'main' && github.run_number || '' }}
 
 jobs:
   arch:
@@ -56,7 +59,7 @@ jobs:
         run: |
           useradd --create-home builder
           chown -R builder: "$GITHUB_WORKSPACE"
-          su builder -c "cd '$GITHUB_WORKSPACE' && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && node --test tests/arch-launcher.test.mjs tests/arch-electron.test.mjs && npm run package:arch"
+          su builder -c "cd '$GITHUB_WORKSPACE' && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && node --test tests/arch-launcher.test.mjs tests/build-version.test.mjs && npm run package:arch"
       - name: Verify the Arch package pulls in the official Electron dependency
         run: |
           namcap release/arch/*.pkg.tar.zst
@@ -285,6 +288,8 @@ jobs:
         with:
           ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
+          # The version is counted from main's history.
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc

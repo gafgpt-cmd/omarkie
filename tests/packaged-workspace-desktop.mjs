@@ -12,7 +12,7 @@ const exec = promisify(execFile);
 const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-packaged-workspace-")), staged = path.join(root, "application");
 await exec(process.execPath, ["scripts/icon.mjs"]);
 // Own application copy per run: shards share build/ and one shard's prepare would delete another's app.
-const prepared = await prepareElectronApplication(process.platform === "win32" ? "windows" : process.platform, path.join(root, "prepared"));
+const prepared = await prepareElectronApplication(process.platform === "win32" ? "windows" : process.platform, { version: "0.4.1", commit: "1c6fa8ee04d1" }, path.join(root, "prepared"));
 await cp(prepared, staged, { recursive: true });
 const manifest = JSON.parse(await readFile(path.join(staged, "package.json"), "utf8"));
 await writeFile(path.join(staged, "package.json"), JSON.stringify({ ...manifest, main: "probe.mjs" }), "utf8");

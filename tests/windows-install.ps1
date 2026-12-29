@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
-$version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+$version = (node scripts/build-version.mjs).Split(' ')[0]
+$env:OMARKIE_EXPECTED_VERSION = $version
 $installer = Join-Path $PWD "release/windows/Omarkie-$version-windows-x64-Setup.exe"
 $destination = Join-Path $env:RUNNER_TEMP 'OmarkieInstalled'
 $env:OMARKIE_QA_DIR = Join-Path $env:RUNNER_TEMP 'omarkie-windows-qa'

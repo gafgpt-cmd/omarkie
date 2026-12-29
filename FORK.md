@@ -145,7 +145,7 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 | `scripts/dev.mjs` | `OMARKIE_DEV_URL` env var | Fork branding |
 | `scripts/install.mjs` | `Omarkie.app` staging/rollback paths | Fork macOS local install |
 | `scripts/package-dmg.mjs` | Omarkie DMG naming and checksums | Fork macOS release packaging |
-| `scripts/package-linux.mjs` | Omarkie DEB/RPM/AppImage, Git build identity stamping, truncated-package verification | Fork Linux release packaging |
+| `scripts/package-linux.mjs` | Omarkie DEB/RPM/AppImage, plain version and commit stamping, truncated-package verification | Fork Linux release packaging |
 | `scripts/package-native.mjs` | Omarkie app bundle metadata, bundled resources, build identity | Fork macOS packaging |
 | `scripts/package-windows.mjs` | Omarkie NSIS/ZIP packaging and checksums | Fork Windows packaging |
 | `scripts/prepare-electron.mjs` | Select fork runtime deps, bundled dictionaries, showcase and CSL assets | Fork Electron packaging payload |

@@ -418,7 +418,14 @@ try {
   await resize(app, page, 1440);
 
   // 1,500 cards: a plain note card opens into its parts beside an ordinary group, which keeps its cards.
+  // Bug: opening it laid out the page once per card, 1,502 times, which took many seconds.
+  await cdp.send("Performance.enable");
+  const layouts = async () => (await cdp.send("Performance.getMetrics")).metrics.find(item => item.name === "LayoutCount").value;
+  const settled = await layouts();
   await openBoard("Large");
+  const laidOut = await layouts() - settled;
+  console.log(`a board of 1,500 cards opened with ${laidOut} page layouts`);
+  assert.ok(laidOut < 150, `opening 1,500 cards laid out the page ${laidOut} times`);
   assert.ok((await camera()).zoom >= 0.75, "a large board opens readable");
   const opens = [], paces = [];
   for (let run = 0; run < 3; run += 1) {

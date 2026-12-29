@@ -4,9 +4,12 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import { prepareElectronApplication } from "./prepare-electron.mjs";
+import { describeBuild } from "./build-version.mjs";
 
 if (process.platform !== "win32" || process.arch !== "x64") throw new Error("Build Windows x64 releases on a Windows x64 machine.");
-const application = await prepareElectronApplication("windows");
+const identity = describeBuild(), { version } = identity;
+console.log(`Windows packages ${version}, commit ${identity.commit}`);
+const application = await prepareElectronApplication("windows", identity);
 await build({
   targets: Platform.WINDOWS.createTarget(["nsis", "zip"], Arch.x64),
   publish: "never",
@@ -16,16 +19,16 @@ await build({
     files: ["**/*"], asar: true, asarUnpack: ["**/*.node"], npmRebuild: false,
     electronVersion: pkg.devDependencies.electron,
     fileAssociations: pkg.build.fileAssociations, protocols: pkg.build.protocols,
-    win: { icon: "build/icon.ico", artifactName: "Omarkie-${version}-windows-${arch}.${ext}" },
+    win: { icon: "build/icon.ico", artifactName: `Omarkie-${version}-windows-\${arch}.\${ext}` },
     nsis: {
-      artifactName: "Omarkie-${version}-windows-${arch}-Setup.${ext}",
+      artifactName: `Omarkie-${version}-windows-\${arch}-Setup.\${ext}`,
       oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true,
       createDesktopShortcut: true, runAfterFinish: false,
       deleteAppDataOnUninstall: false, installerLanguages: ["en_US"],
     },
   },
 });
-const names = [`Omarkie-${pkg.version}-windows-x64-Setup.exe`, `Omarkie-${pkg.version}-windows-x64.zip`];
+const names = [`Omarkie-${version}-windows-x64-Setup.exe`, `Omarkie-${version}-windows-x64.zip`];
 const sums = [];
 for (const name of names) {
   const bytes = await readFile(path.join("release/windows", name));
@@ -34,6 +37,6 @@ for (const name of names) {
 }
 await writeFile("release/windows/SHA256SUMS-windows-x64.txt", sums.join("\n") + "\n");
 for (const name of await readdir("release/windows")) {
-  if (/^Omarkie-\d[\w.-]*\.(exe|zip|blockmap)$/.test(name) && !names.includes(name) && !name.startsWith(`Omarkie-${pkg.version}-`)) await rm(path.join("release/windows", name));
+  if (/^Omarkie-\d[\w.-]*\.(exe|zip|blockmap)$/.test(name) && !names.includes(name) && !name.startsWith(`Omarkie-${version}-`)) await rm(path.join("release/windows", name));
 }
 console.log(sums.join("\n"));

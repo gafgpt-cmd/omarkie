@@ -279,9 +279,9 @@ function Markdown({ text, note, study }: { text: string; note?: string; study?: 
   useLayoutEffect(() => {
     const element = body.current;
     if (!element) return;
-    const measure = () => setScrolls(element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
+    // Measured only by the observer, which first runs once every card is in place: measured here, each card of an
+    // opening board made the browser lay out the whole page again.
+    const observer = new ResizeObserver(() => setScrolls(element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1));
     observer.observe(element);
     return () => observer.disconnect();
   }, [html]);
