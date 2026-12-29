@@ -148,6 +148,14 @@ const asCard = (loss, { q, a }, evidence) => {
     : lossOf([{ lost: kept.lost.filter(word => !/^(?:if|when|si|cuando|quan|dacă|când)$/iu.test(word)), added: kept.added ?? [] }]);
 };
 
+// The heading over a filled "Exception" cell says the cell's own "except"; one that only the rule quotes is still owed.
+const EXCEPT_WORD_RE = /^(?:except|excepto|exceptuando|salvo|excepte|llevat)$/iu;
+const underException = (loss, table, { cells: [, exception] }) => {
+  if (!loss?.lost || !isRuleExceptionTable(table) || !/\p{L}/u.test(exception.text)) return loss;
+  const said = word => exception.evidence.some(entry => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, "iu").test(entry.quote));
+  return lossOf([{ lost: loss.lost.filter(word => !EXCEPT_WORD_RE.test(word) || !said(word)), added: loss.added ?? [] }]);
+};
+
 const unitWords = unit => [unit.text, ...(unit.cells ?? []).map(cell => cell.text)].join("\n");
 
 /**
@@ -454,7 +462,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
         // one the row quotes from a paragraph, and it is owed once.
         const beside = owed.filter(entry => !mine.has(entry.elementId));
         const words = lossOf([semanticLoss(rowText, rowEvidence, termsOf, rowWithColumns, quoted), { lost: beside.length ? checkLine(rowWithColumns, beside).retryTokens : [] }]);
-        const loss = withoutEcho(words, [row.label, cellsText], rowEvidence);
+        const loss = underException(withoutEcho(words, [row.label, cellsText], rowEvidence), table, row);
         const wrongLang = outLang && countWords(rowText) >= 5 && isWrongLanguage(rowText, outLang);
         if (loss || wrongLang || refused.length) hold("vs", { vs: [{ ...table, rows: [fixed] }] }, { loss: loss || wrongLang ? { ...loss, ...(wrongLang ? { lang: outLang } : {}) } : null, refused });
         else rows.push(fixed);

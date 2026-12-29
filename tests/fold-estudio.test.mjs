@@ -608,6 +608,20 @@ test("Estudio vs tables: a ban the source row and a paragraph both give is owed 
   assert.deepEqual((await answered(units, table("Bolo rápido de 10 UI IV: hipotensión severa"))).asked[1].map(entry => entry.lost), [["Nunca"]]);
 });
 
+// Blind-rated note 50: the ibuprofen and caffeine rows were lost for an "except" their column's heading already says.
+test("Estudio vs tables: the Exception heading says its cell's \"except\"; a rule that lost its own is refused", async () => {
+  const units = extractUnits("- Ibuprofen 400 mg every 8 h: works well postpartum, except avoid in severe pre-eclampsia. Give it, but not while bleeding.\n- Never rush a patch inside the first 24 h unless truly exceptional.\n");
+  const table = (rule, exception) => ({ vs: [{ title: "Rules with an exception", columns: ["Rule", "Exception"], rows: [
+    vsRow("Ibuprofen 400 mg every 8 h", rule, exception),
+    vsRow("Patch inside the first 24 h", ["Never rush", "Never rush a patch inside the first 24 h"], ["Unless truly exceptional", "unless truly exceptional"]),
+  ] }] });
+  const avoid = "except avoid in severe pre-eclampsia", works = ["Works well postpartum", "Ibuprofen 400 mg every 8 h: works well postpartum"];
+  const kept = await answered(units, table(works, ["Avoid in severe pre-eclampsia", avoid]));
+  assert.deepEqual(kept.asked, [null]);
+  assert.equal(kept.estudio.vs[0].rows.length, 2);
+  assert.deepEqual((await answered(units, table(["Works well postpartum; avoid in severe pre-eclampsia", `works well postpartum, ${avoid}`], ["Not while bleeding", "not while bleeding"]))).asked[1].map(entry => entry.lost), [["except"]]);
+});
+
 // Blind-rated notes 43 and 50: true cards were refused for the "si" or "if" their question had turned into the case it asks about.
 test("Estudio cards: a question that sets the case owes no \"if\" and may ask when; an answer that adds or loses a word is still refused", async () => {
   const units = extractUnits("Si el paciente toma un iSGLT2 y está mal, se pide cetonas aunque la glucemia sea normal. Nunca suspender la insulina.\n");
