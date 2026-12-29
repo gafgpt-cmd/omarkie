@@ -1,5 +1,5 @@
 import { NUMBER_GAP } from "./fold-check.mjs";
-import { leftOutByPart } from "./fold-choice.mjs";
+import { leftOutByPart, leftOutOf } from "./fold-choice.mjs";
 import { estudioElements, isRuleExceptionTable } from "./fold-estudio.mjs";
 import { foldTopic } from "./fold-topic.mjs";
 import { clockLabel } from "./voice.mjs";
@@ -135,7 +135,7 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
   list(label("Source gaps"), sheet.gaps, item => fact(inline(item.text), item));
   // One source per part, its quotes together: a long note leaves out hundreds. On a page the parts share one line, so
   // what the sheet does not show takes no more room than one thing it does; a slide breaks between bullets only.
-  const left = leftOutByPart(sheet.checks.dropped, units, estudioElements(units)).map(({ heading, line, count, evidence }) =>
+  const left = leftOutByPart(leftOutOf(sheet), units, estudioElements(units)).map(({ heading, line, count, evidence }) =>
     `${inline(heading ?? label("From line {{line}}").replace("{{line}}", () => line))} (${count})${cite(`left:${line}`, evidence.map(entry => entry.quote))}`);
   list(label("Left out of this sheet"), slides || !left.length ? left : [left.join(" · ")], line => line);
   list(label("Study cards"), sheet.cards, item => fact(`**${inline(item.q)}** → ${inline(item.a)}`, item));

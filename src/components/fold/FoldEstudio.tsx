@@ -1,5 +1,5 @@
 import { Component, createContext, Fragment, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
-import { leftOutByPart } from "../../../shared/fold-choice.mjs";
+import { leftOutByPart, leftOutOf } from "../../../shared/fold-choice.mjs";
 import { estudioElements, isRuleExceptionTable } from "../../../shared/fold-estudio.mjs";
 import { estudioMarkdown } from "../../../shared/fold-export.mjs";
 import { NUMBER_GAP, estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
@@ -385,7 +385,8 @@ export function FoldEstudio({ title, units, study, projection, saved, note, vaul
   useLayoutEffect(() => { pane.current?.focus({ preventScroll: true }); }, []);
   const { state, busy, error } = study, record = state?.fold, sheet = record?.estudio;
   const screens = useEstudioDensity(pane, sheet ?? undefined, wide);
-  const checked = sheet?.checks.lines ?? 0, total = checked + (sheet?.checks.dropped.length ?? 0);
+  const missing = useMemo(() => sheet?.checks.dropped.length ? leftOutOf(sheet) : [], [sheet]);
+  const checked = sheet?.checks.lines ?? 0, total = checked + missing.length;
   // Back from the editor: the pane at the same y and the cell that jumped focused (a playing case focuses its own step).
   const resume = useRef(resumeCase);
   useLayoutEffect(() => {
@@ -413,7 +414,7 @@ export function FoldEstudio({ title, units, study, projection, saved, note, vaul
   const checks = useMemo(() => cells && new Map(cells.map(cell => [cell.id, cell])), [cells]);
   const supported = check?.cells?.reduce((count, cell) => count + Number(cell.supported), 0) ?? 0;
   const claims = useMemo(() => sheet ? sheetNumberClaims(sheet) : new Map(), [sheet]);
-  const leftOut = useMemo(() => sheet?.checks.dropped.length ? leftOutByPart(sheet.checks.dropped, units, estudioElements(units)) : [], [sheet, units]);
+  const leftOut = useMemo(() => missing.length ? leftOutByPart(missing, units, estudioElements(units)) : [], [missing, units]);
   const done = state?.chunks.filter(chunk => chunk.state === "written").length ?? 0;
   const stale = !!state?.stale || !saved;
   const ready = saved && state?.route.ready;
@@ -577,7 +578,7 @@ export function FoldEstudio({ title, units, study, projection, saved, note, vaul
     <article className="fold-estudio-page">
       <Controls.Provider value={{ projection, opened, setOpened, reveal: back, weak, checks, seekSource, dragSource, sendSource }}>
         {record && <div className="fold-estudio-badge">{sheet && total
-          ? t("AI · {{status}} {{checked}}/{{total}}", { status: sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓", checked, total })
+          ? t("AI · {{status}} {{checked}}/{{total}}", { status: sheet.checks.gapped || sheet.checks.long || missing.length ? "⚠" : "✓", checked, total })
           : t("AI")} · {record.meta.agent ?? t("Payload")} · {record.meta.model}</div>}
         <header className="fold-estudio-head">
           <h1>{title}</h1>

@@ -28,7 +28,7 @@ const fold = { meta: { model: "fixture" }, estudio: {
   mnemonics: [{ label: "Signos", word: "CALOR", items: [{ letter: "C", text: "CO2 alto", evidence: ev("CO2") }] }],
   buzzwords: [{ term: "Masetero", concept: "HM", evidence: ev("masetero") }],
   gaps: [{ text: "Sin dosis pediátrica", evidence: [] }],
-  checks: { lines: 9, dropped: [{ evidence: ev("descartado") }] },
+  checks: { lines: 9, dropped: [{ evidence: [{ elementId: "u2", start: 0, end: 10, quote: "descartado" }] }] },
   cards: [{ q: "¿Antídoto?", a: "Dantroleno", evidence: ev("antídoto") }],
 } };
 const title = "Hipertermia maligna";

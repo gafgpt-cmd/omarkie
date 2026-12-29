@@ -951,6 +951,13 @@ test("number: a small word between the limit and its number keeps the limit (ES 
   ]);
 });
 
+test("number: thousands set apart by a space are one number, and two numbers side by side stay two", () => {
+  numberVerdicts("pass", [
+    ["<10 000/µl", "plaquetas <10 000/µl sin sangrado"], ["< 10.000/µl", "plaquetas <10 000/µl sin sangrado"], ["1\u202f000 ml", "1 000 ml de cristaloide"], ["500 mg", "el día 1 500 mg y luego 250 mg"],
+  ]);
+  numberVerdicts("fail", [["< 10/µl", "plaquetas <10 000/µl sin sangrado"], ["10 500 mg", "el día 10: 500 mg y luego 250 mg"]]);
+});
+
 test("number: \"pasa de 1.500 €\" is above, and neither its negation nor a change from one dose to another is", () => {
   numberVerdicts("pass", [["> 1.500 €", "Si el presupuesto total pasa de 1.500 €, firma además la dirección"], ["> 38 °C", "cuando pase de los 38 °C"], ["> 200 €", "si l'import passa de 200 €"]]);
   numberVerdicts("pass", [["≤ 1.500 €", "Si el presupuesto no pasa de 1.500 €"], ["≤ 38 °C", "No pasar de 38 °C."], ["≤ 40 mg/día", "Dosis: no pasar de los 40 mg al día"], ["≤ 40 mg", "sin pasar de 40 mg"]]);

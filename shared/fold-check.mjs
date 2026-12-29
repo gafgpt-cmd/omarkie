@@ -454,6 +454,10 @@ const INTERPOSED_ORDINAL_RE = new RegExp(
   "giu",
 );
 
+// "10 000/µl" is one number: Spanish and the SI part thousands with a space. An ordinary space may also part two numbers
+// ("día 1 500 mg"), so a lone digit before it counts only when the group after it is 000.
+const SPACED_THOUSANDS_RE = /(?<![\p{L}\d.,]|\d\s)(?:[1-9]\d{0,2}(?:[\u00a0\u2009\u202f]\d{3})+|[1-9]\d{1,2}(?: \d{3})+|[1-9] 000|[1-9](?: \d{3}){2,})(?!\d|[.,]\d| \d{3}(?!\d))/gu;
+
 function applyEdits(src, edits) {
   if (!edits.length) return src;
   const starts = src.starts ?? Array.from(src.text, (_, i) => i);
@@ -521,6 +525,7 @@ function numberSource(text) {
   }
   src = editPass(src, PERCENT_PHRASE_RE, m => [{ start: m.index, end: m.end, insert: "%" }]);
   src = editPass(src, INTERPOSED_ORDINAL_RE, m => [{ start: m.index, end: m.end, insert: "" }]);
+  src = editPass(src, SPACED_THOUSANDS_RE, m => [...m.raw.matchAll(/\s/gu)].map(({ index }) => ({ start: m.index + index, end: m.index + index + 1, insert: "" })));
   if (!src.starts) return { text, start: i => i, end: i => i };
   const { starts, ends } = src;
   return {
@@ -1493,6 +1498,7 @@ export function sourceTerms(text) {
   for (let index = 0; index + 1 < foldedWords.length; index++) add(foldedWords[index] + foldedWords[index + 1]);
   const rawContent = (clean.match(/[\p{L}\p{N}]+/gu) ?? []).map(foldAscii).filter(word => !FUNC_INITIAL.has(word));
   const acronyms = new Set(clean.match(ACRONYM_RE) ?? []);
+  for (const [, singular] of clean.matchAll(/\b([A-Z][A-Z0-9]{1,7})s\b/g)) acronyms.add(singular);
   for (const sub of clean.match(/(?:CO2|HCO3|H2O|N2O|PaO2|PaCO2|FiO2|SpO2|SaO2|SvO2|EtCO2)/g) ?? []) {
     acronyms.add(sub);
     if (sub.endsWith("CO2")) acronyms.add("CO2");

@@ -500,6 +500,27 @@ test("Estudio merge: a bullet with the one-liner's very words is shown once, and
   assert.deepEqual(merged.bloques.map(({ kind, bullets }) => [kind, bullets.map(item => item.text)]), [["treatment", [`${point} over 48 hours`]]]);
   assert.deepEqual(merged.checks.dropped, []);
 });
+// Seen on blind-rated chapters: a later chunk's opening line held the only mention of a dose or a ban and went without a trace.
+test("Estudio merge: a later part's opening line keeps its number or ban on the sheet, and a plain one is listed as left out", () => {
+  const line = text => unmerged({ oneLiner: { text, stars: 1, evidence: from(text) } });
+  const merged = mergeEstudio([line("Sepsis is infection with organ failure"), line("Treat for 7-10 days"), line("Suspicion alone does not require intubation"), line("The gut moves and absorbs")]);
+  assert.equal(merged.oneLiner.text, "Sepsis is infection with organ failure");
+  assert.deepEqual(merged.bloques.flatMap(block => block.bullets.map(item => item.text)), ["Treat for 7-10 days", "Suspicion alone does not require intubation"]);
+  assert.deepEqual(merged.checks.dropped, [{ block: "oneLiner", evidence: from("The gut moves and absorbs") }]);
+});
+
+// Seen on a blind-rated chapter: two chunks each opened the table of one topic and the sheet showed both.
+test("Estudio merge: two parts' tables of one topic become one under the shorter title, and a narrower topic with other rows stays apart", () => {
+  const row = (label, cell) => ({ label, stars: 0, cells: [{ text: cell, evidence: from(cell) }] });
+  const table = (title, ...rows) => unmerged({ vs: [{ title, columns: ["Action"], rows }] });
+  const shared = row("No spleen", "Give ceftriaxone at once");
+  const titles = sheets => mergeEstudio(sheets).vs.map(({ title, rows }) => [title, rows.map(item => item.label)]);
+  assert.deepEqual(titles([table("Special cases in sepsis", shared, row("Pregnant", "Call obstetrics")), table("Special cases", shared, row("Dialysis", "Dose after the session"))]),
+    [["Special cases", ["No spleen", "Pregnant", "Dialysis"]]]);
+  assert.deepEqual(titles([table("Doses", row("Ceftriaxone", "2 g"), row("Gentamicin", "5 mg/kg")), table("Doses in children", row("Ceftriaxone", "50 mg/kg"), row("Gentamicin", "7 mg/kg"))]),
+    [["Doses", ["Ceftriaxone", "Gentamicin"]], ["Doses in children", ["Ceftriaxone", "Gentamicin"]]]);
+});
+
 test("Estudio merge: an item a cap leaves out is listed in checks.dropped (every block, up to two items over its cap)", () => {
   const L = ESTUDIO_LIMITS;
   const row = name => ({ label: name, stars: 0, cells: [{ text: name, evidence: from(name) }] });
@@ -782,6 +803,12 @@ test("Estudio vs tables: a cell under a maximum column keeps the bare number its
   assert.equal(plain.estudio.vs[0].rows[0].cells[1].text, `${NUMBER_GAP} en una hora`, "without the heading's maximum the direction is still missing");
 });
 
+test("Estudio technical terms: one of a thing the note names in the plural is the note's own term", async () => {
+  const units = extractUnits("# Seizures\n\nThree AEDs load well by vein: levetiracetam, valproate and phenytoin.\n");
+  const card = term => ({ cards: [{ q: `Which ${term} loads by vein?`, a: "Levetiracetam", evidence: [{ quote: "levetiracetam, valproate and phenytoin" }] }] });
+  assert.equal((await answered(units, card("AED"))).asked.length, 1);
+  assert.deepEqual((await answered(units, card("ICD"))).asked[1].map(entry => entry.added), [["ICD"]]);
+});
 test("Estudio technical terms: a germ another section names is refused in an item that quotes this one, and stands where it is quoted", async () => {
   const units = extractUnits("# Antibiotics\n\n## Vancomycin\n\nVancomycin is the usual choice for MRSA bacteraemia.\n\n## Daptomycin\n\nInactivated by surfactant: never use it for pneumonia, however sensitive the laboratory says it is.\n");
   const quote = "never use it for pneumonia, however sensitive the laboratory says it is";

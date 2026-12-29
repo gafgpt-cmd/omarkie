@@ -33,6 +33,16 @@ const overlaps = (a, b) => a.elementId === b.elementId && a.start < b.end && b.s
 const evidenceKey = entry => `${entry.elementId}\u0001${entry.start}\u0001${entry.end}`;
 const unionEvidence = (...lists) => [...new Map(lists.flat().map(entry => [evidenceKey(entry), entry])).values()];
 
+/** Whether `quotes` hold (nearly) every quoted character of an item's evidence: what it rests on is quoted already. */
+export const quotedBy = quotes => evidence => evidence.length > 0 && evidence.every(entry => {
+  let at = entry.start, held = 0;
+  for (const other of quotes.filter(quote => overlaps(quote, entry)).sort((a, b) => a.start - b.start)) {
+    const from = Math.max(at, other.start), to = Math.min(entry.end, other.end);
+    if (to > from) { held += to - from; at = to; }
+  }
+  return held >= 0.9 * (entry.end - entry.start);
+});
+
 // Every passage once: a quote that overlaps another of the same element joins it, so a "not" two quotes share counts once.
 function passagesOnce(evidence) {
   let once = [];
@@ -192,6 +202,14 @@ const relabels = (row, kept, columns) => {
   const words = labelWords(row.label).filter(word => !LABEL_LINK_RE.test(word)), shown = new Set(labelWords(textOf(kept)));
   return words.length > 0 && words.every(word => shown.has(word)) && repeats(row, kept, columns);
 };
+
+// Two parts of a note may each open the table of one topic ("Special cases", "Special cases in sepsis"). A title within
+// the other is not enough, or a dose for children would stand under "Doses": they must share a row that says the same.
+function sameTopic(a, b) {
+  const [short, long] = [a, b].map(table => new Set(folded(table.title).split(" "))).sort((x, y) => x.size - y.size);
+  return [...short].every(word => long.has(word))
+    && b.rows.some(row => a.rows.some(kept => sameWords(kept.label, row.label) && (repeats(row, kept, a.columns) || repeats(kept, row, a.columns))));
+}
 
 // An arrow label names a branch; its nodes carry the payload, so a label may add none of its own.
 const addedPayload = (text, evidence) => lossOf([{ added: checkLine(text, evidence).addedTokens }]);
@@ -569,6 +587,7 @@ function capped(list, limit, cut = () => {}, bound = () => false) {
 }
 
 const FORMULA_RE = /=.*(?:[×*÷+−]|\s[-/x]\s)/u;
+const decides = text => extractNumbers(text).length > 0 || Object.values(extractPolarity(text)).some(tokens => tokens.length > 0);
 const statesLimit = text => hasRuleException(text) || extractNumbers(text).some(token => token.direction || token.limit);
 const termsIn = text => [...topicOf(text), ...(text.match(/\d+(?:[.,]\d+)?/g) ?? [])];
 /**
@@ -697,7 +716,8 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
   for (const table of all("vs")) {
     // Bans that carry their own exception share one Action | Rule | Exception table, whichever chunk wrote them.
     const match = tables.find(other => (isRuleExceptionTable(other) && isRuleExceptionTable(table))
-      || (sameWords(other.columns.join("\u0001"), table.columns.join("\u0001")) && sameWords(other.title, table.title)));
+      || (sameWords(other.columns.join("\u0001"), table.columns.join("\u0001")) && (sameWords(other.title, table.title) || sameTopic(other, table))));
+    if (match && countWords(table.title) < countWords(match.title)) match.title = table.title;
     // A retry's rows arrive after the ones that passed: the note's order puts a dose band back between its neighbours.
     if (match) match.rows = ordered([...match.rows, ...table.rows]);
     else tables.push({ ...table, rows: [...table.rows] });
@@ -719,12 +739,14 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
   const oneLiner = oneLiners.reduce((best, item) => (!best || item.stars > best.stars ? item : best), null);
   // A bullet with the one-liner's very words is already on the sheet, so it is left out and not listed as dropped.
   const saysMore = bullet => !oneLiner || !sameWords(bullet.text, oneLiner.text);
-  // Each chunk writes its own one-liner and one heads the sheet. A ban or an exception in another is often said nowhere
-  // else, so it moves to its block.
+  // Each chunk writes its own one-liner and one heads the sheet. A ban, a condition or a number in another is often
+  // said nowhere else, so it moves to its block, unless an item quotes it already; what only introduces its part does not.
   const others = oneLiners.filter(item => item !== oneLiner && saysMore(item));
   const otherBans = others.filter(item => isRedFlag(item.text)).map(item => ({ text: item.text, why: "", stars: item.stars, evidence: item.evidence }));
-  const otherExceptions = others.filter(item => !isRedFlag(item.text) && hasRuleException(item.text));
-  if (otherExceptions.length) kinds.set("points", [...(kinds.get("points") ?? []), ...otherExceptions]);
+  const told = quotedBy(["vs", "numeros", "flujo", "caso", "bloques", "nunca"].flatMap(block => parts.flatMap(part => evidenceOf(part[block] ?? []))));
+  const otherFacts = others.filter(item => !isRedFlag(item.text) && (hasRuleException(item.text) || (!told(item.evidence) && decides(item.text))));
+  others.filter(item => !isRedFlag(item.text) && !otherFacts.includes(item) && !told(item.evidence)).forEach(merged("oneLiner"));
+  if (otherFacts.length) kinds.set("points", [...(kinds.get("points") ?? []), ...otherFacts]);
   const { nunca, moved } = joinExceptions(dedupe(ordered([...all("nunca"), ...otherBans]), sameItem, merged("nunca")), [...kinds.values()].flat(), vs.filter(isRuleExceptionTable).flatMap(table => table.rows));
   for (const [kind, bullets] of kinds) kinds.set(kind, bullets.filter(bullet => !moved.has(bullet)));
   const rawBloques = [...kinds].map(([kind, bullets]) => ({

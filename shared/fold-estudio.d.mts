@@ -25,6 +25,8 @@ export declare function evidenceOf(value: unknown): Evidence[];
 export declare function linesOf(item: unknown): unknown[];
 /** Whether an item limits a formula of `items`: it states a limit and quotes the paragraph the formula quotes. */
 export declare function limitsFormula(items: readonly unknown[]): (item: unknown) => boolean;
+/** Whether `quotes` hold (nearly) every quoted character of an item's evidence. */
+export declare function quotedBy(quotes: readonly Evidence[]): (evidence: readonly Evidence[]) => boolean;
 /** The words of an item as one line, without ids and quotes. */
 export declare function textOf(value: unknown): string;
 /** Merges chunk sheets in reading order: duplicates fold together, `limits` keep the most starred. */

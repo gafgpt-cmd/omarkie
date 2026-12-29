@@ -4,7 +4,7 @@
 // model has: the same items and ranking give the same sheet. Pure ESM (Node + browser).
 
 import { countWords, hasRuleException } from "./fold-check.mjs";
-import { evidenceOf, isRuleExceptionTable, limitsFormula, linesOf, mergeEstudio, textOf } from "./fold-estudio.mjs";
+import { evidenceOf, isRuleExceptionTable, limitsFormula, linesOf, mergeEstudio, quotedBy, textOf } from "./fold-estudio.mjs";
 import { ESTUDIO_LIMITS } from "./fold-format.mjs";
 import { sha256 } from "./fold-units.mjs";
 
@@ -48,6 +48,16 @@ export function noteParts(units) {
 function placer(units, elements) {
   const parts = noteParts(units), of = new Map(parts.flatMap((part, index) => part.unitIds.map(id => [id, index])));
   return { parts, partOf: evidence => of.get(elements.get(evidence[0]?.elementId)?.unitId) ?? 0 };
+}
+
+/**
+ * The entries of `checks.dropped` a reader misses: not a second telling of what the sheet quotes, nor a card whose facts
+ * the sheet or another entry already names.
+ */
+export function leftOutOf(sheet) {
+  const { cards: _, checks: { dropped }, ...blocks } = sheet, facts = dropped.filter(entry => entry.block !== "cards");
+  const shown = evidenceOf(blocks), told = quotedBy(shown), named = quotedBy([...shown, ...evidenceOf(facts)]);
+  return dropped.filter(entry => !(entry.block === "cards" ? named : told)(entry.evidence));
 }
 
 /**

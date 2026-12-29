@@ -10,7 +10,7 @@ import { t as translate } from "../electron/i18n.mjs";
 import { requestFoldPayload } from "../electron/payload.mjs";
 import { slotChunks } from "../shared/fold-cache.mjs";
 import { countWords } from "../shared/fold-check.mjs";
-import { CHOICE_WORDS, choiceJob, choiceMessages, choiceRecord, choiceReply, chooseEstudio, leftOutByPart, noteParts, readChoice } from "../shared/fold-choice.mjs";
+import { CHOICE_WORDS, choiceJob, choiceMessages, choiceRecord, choiceReply, chooseEstudio, leftOutByPart, leftOutOf, noteParts, readChoice } from "../shared/fold-choice.mjs";
 import { checkEstudioChunk, estudioElements, evidenceOf, textOf } from "../shared/fold-estudio.mjs";
 import { estudioMarkdown } from "../shared/fold-export.mjs";
 import { estudioProblems } from "../shared/fold-format.mjs";
@@ -164,13 +164,22 @@ test("a sheet with too many cards alone asks no model: cards are cut across the 
   assert.deepEqual(leftOutByPart(estudio.checks.dropped, note, at).reduce((sum, part) => sum + part.count, 0), facts.length - 6);
 });
 
+test("a reader is told once what is missing: neither what the sheet quotes elsewhere nor a card on a fact already named", () => {
+  const says = quote => [{ elementId: "u1", start: quote.length * 100, end: quote.length * 101, quote }];
+  const entry = (block, ...quotes) => ({ block, evidence: quotes.flatMap(says) });
+  const kept = { text: "Shown", stars: 0, evidence: says("Give 1 g of calcium") };
+  const sheet = { ...plain, nunca: [kept], cards: [{ q: "Why?", a: "Asked", evidence: says("Salbutamol lasts two hours") }],
+    checks: { ...plain.checks, dropped: [entry("bloques", "Give 1 g of calcium"), entry("bloques", "Repeat the ECG"), entry("cards", "Repeat the ECG", "Give 1 g of calcium"), entry("numeros", "Salbutamol lasts two hours")] } };
+  assert.deepEqual(leftOutOf(sheet), [entry("bloques", "Repeat the ECG"), entry("numeros", "Salbutamol lasts two hours")]);
+});
+
 test("the export names what a long note left out on one line, each part with its count and quotes", () => {
   const { estudio } = chooseEstudio(sheets, { units, elements, choice: recordedChoice });
   const page = estudioMarkdown("Chapter", { estudio, meta: { model: "m" } }, false, { units });
   const section = page.split("\n## ").find(part => part.startsWith("Left out of this sheet")).split("\n").filter(line => line.startsWith("- "));
   assert.equal(section.length, 1);
   const named = section[0].slice(2).split(" · ");
-  const left = leftOutByPart(estudio.checks.dropped, units, elements);
+  const left = leftOutByPart(leftOutOf(estudio), units, elements);
   assert.deepEqual(named.map(line => line.replace(/\[\^e\d+\]$/, "")), left.map(part => `${part.heading.replace(".", "\\.")} (${part.count})`));
   const id = named[0].match(/\[\^(e\d+)\]$/)[1], note = page.split("\n").find(line => line.startsWith(`[^${id}]:`));
   assert.ok(left[0].evidence.length > 1 && note.includes(" … "), "one footnote holds the part's quotes");
