@@ -1070,3 +1070,37 @@ test("Estudio merge: a cap that keeps a formula keeps the limit its passage sets
   const table = mergeEstudio([{ vs: [{ title: "Iron", columns: ["Rule"], rows: rows([formula, ...fill(ESTUDIO_LIMITS.vsRows), limit]) }] }]);
   assert.ok(table.vs[0].rows.some(row => row.label === limit.text), "a table's rows keep it too");
 });
+
+// Blind readers, notes 55 and 59: a right condition blanked after a retry, leave to act under "Never", one fact in two rows, an exception told twice.
+test("Estudio flow: a way keeps the whole condition the note gives when its step quotes less, and no part of it", async () => {
+  const units = extractUnits("Dar el primer bolo. Vigilar la tensión. Si no remonta: llamar a UCI. Repetir el bolo a los 5 min.\n");
+  const node = (id, text) => ({ id, text, evidence: [{ quote: text }] });
+  const flow = label => ({ title: "Bolo", nodes: [node("a", "Dar el primer bolo"), node("b", "Repetir el bolo a los 5 min")], edges: [{ from: "a", to: "b", label }] });
+  const label = async text => (await answered(units, { flujo: [flow(text)] }, { flujo: [flow(text)] })).estudio.flujo[0].edges[0].label;
+  assert.equal(await label("no remonta"), "no remonta");
+  assert.equal(await label("Si no remonta"), "Si no remonta");
+  assert.deepEqual([await label("no remonta en UCI"), await label("no")], [NUMBER_GAP, NUMBER_GAP], "words the note does not give as the condition");
+});
+
+test("Estudio check: leave to do something written under Never moves to the key points", async () => {
+  const leave = "Can have clear fluids until 2 hours before surgery", ban = "Never stop the basal insulin";
+  const { estudio } = await answered(extractUnits(`${ban}. ${leave}.\n`), { nunca: [ban, leave].map(text => ({ text, why: "", stars: 1, evidence: [{ quote: text }] })) });
+  assert.deepEqual([estudio.nunca.map(item => item.text), estudio.bloques.flatMap(block => block.bullets.map(item => item.text))], [[ban], [leave]]);
+});
+
+test("Estudio retry: a passed row sent back with fewer of its numbers stays one row", async () => {
+  const text = "Substrate fluid: 5% glucose at 125 ml/h with potassium. Insulin runs at 0.5 units/h.";
+  const row = (label, value) => vsRow(label, [value, "5% glucose at 125 ml/h with potassium"]), table = (...rows) => ({ vs: [{ title: "Drip", columns: ["Rule"], rows }] });
+  const { estudio } = await answered(extractUnits(text), table(row("Substrate fluid", "5% glucose at 125 ml/h with potassium"), vsRow("Insulin", ["0.7 units/h", "Insulin runs at 0.5 units/h"])),
+    table(row("The substrate fluid", "5% glucose with potassium"), vsRow("Insulin", ["0.5 units/h", "Insulin runs at 0.5 units/h"])));
+  assert.deepEqual(estudio.vs[0].rows.map(({ label, cells: [cell] }) => [label, cell.text]), [["Substrate fluid", "5% glucose at 125 ml/h with potassium"], ["Insulin", "0.5 units/h"]]);
+});
+
+test("Estudio merge: an exception a table gives a ban is told once, though each part's sheet is merged again", () => {
+  const at = (text, id) => [{ elementId: id, quote: text, sentence: 0, start: 0, end: text.length }];
+  const ban = (text, id) => ({ text, why: "", stars: 1, evidence: at(text, id) });
+  const row = (label, cells, id) => ({ label, stars: 1, cells: cells.map((text, cell) => ({ text, evidence: at(text, `${id}${cell}`) })) });
+  const rows = [row("Prophylactic antibiotics", ["Do not give", "One dose at excision"], "a"), row("Opening the fridge", ["Do not open", "Fire"], "b")];
+  const part = { ...empty(), nunca: [ban("No prophylactic antibiotics", "c0"), ban("Never burst the blisters", "d0")], vs: [{ title: "Bans", columns: ["Rule", "Exception"], rows }], checks: { dropped: [] } };
+  assert.deepEqual(mergeEstudio([mergeEstudio([part])]).nunca.map(item => item.why), ["Prophylactic antibiotics: One dose at excision", ""]);
+});

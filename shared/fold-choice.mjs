@@ -8,8 +8,15 @@ import { evidenceOf, isRuleExceptionTable, limitsFormula, linesOf, mergeEstudio,
 import { ESTUDIO_LIMITS } from "./fold-format.mjs";
 import { sha256 } from "./fold-units.mjs";
 
-/** Words a long note's sheet may hold: three to four printed pages, whatever the note's length. */
+/** Words a long note's sheet may hold: three to four printed pages. */
 export const CHOICE_WORDS = 2100;
+// Past 3,500 words of note a sheet that size leaves whole topics out, so the room grows with the note; past this a
+// reader no longer scans it.
+const CHOICE_WORDS_MOST = 2800;
+const NOTE_SHARE = 0.6;
+/** Room for the sheet of the note `units` make up. */
+export const roomFor = units => Math.min(CHOICE_WORDS_MOST, Math.max(CHOICE_WORDS,
+  Math.round(NOTE_SHARE * units.reduce((sum, { text, cells }) => sum + countWords(cells?.length ? cells.map(cell => cell.text).join(" ") : text), 0))));
 // A sheet without cards leaves nothing to review: these stay before other items fill the room. Cards ask about facts
 // the sheet already shows, so past CARDS_MOST they only take room from facts it leaves out.
 const CARDS_KEPT = 4;
@@ -102,7 +109,7 @@ function ownRank(items) {
  * holding a reader's pin always stay, then one item of each part, then the best-ranked that still fit. The rest is
  * listed in `checks.dropped`. `pending` lists what a model could rank: null when all fits or `choice` knows every item.
  */
-export function chooseEstudio(sheets, { units, elements, choice = null, pins = [], budget = CHOICE_WORDS }) {
+export function chooseEstudio(sheets, { units, elements, choice = null, pins = [], budget = roomFor(units) }) {
   const full = mergeEstudio(sheets, { elements, limits: NO_LIMITS });
   const { parts, partOf } = placer(units, elements);
   const items = candidates(full, partOf);

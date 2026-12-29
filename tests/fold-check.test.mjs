@@ -23,6 +23,7 @@ import {
   extractPayload,
   hasRuleException,
   isConditionalOrder,
+  isLeaveOrTarget,
   isMildAdvice,
   isMedicalText,
   isRedFlag,
@@ -1208,4 +1209,18 @@ test("a line that states a limit owes no \"no\" for \"no pasar de N\", and one t
   }
   for (const [line, note] of [["40 mg", "no pasar de 40 mg"], ["≤ 40 mg", "no pasar de 40 mg; no dar en el embarazo"]])
     assert.ok(owed(line, note).retryTokens.includes("no"), `${line} | ${note}`);
+});
+
+// Blind readers, notes 55, 58 and 59: right doses and limits printed as "—?" (docs/fold-eval.md).
+test("a rate's time, a unit in the plural and a bold limit are read as the note gives them", () => {
+  const read = (line, note) => { const { text, retryTokens } = checkLine(line, [{ elementId: "a", quote: note }]); return [text, retryTokens]; };
+  for (const [line, note] of [["D5W 10 mL/kg over 1 h", "give D5W: 10 mL/kg in 1 h"], ["0.5-1 units/h", "**0.5 to 1 unit/h**"], ["10 mites/day", "10 mite/day"], ["más de 48 horas", "más de **48 horas**"]])
+    assert.deepEqual(read(line, note), [line, []], `${line} | ${note}`);
+  assert.equal(read("más de **40 horas** seguidas", "más de 48 horas")[0], `**${NUMBER_GAP}** seguidas`, "both marks stay, or the other shows");
+});
+
+// Blind readers, note 59: "Can skip the drip if one meal is missed" and a glucose target stood under "Never".
+test("leave to do something and a target are told from a warning", () => {
+  for (const text of ["Can skip the drip if one meal is missed", "Se puede desayunar", "Glucose target: 6-10 mmol/L", "Objetivo (UCI): 6-10 mmol/L"]) assert.equal(isLeaveOrTarget(text), true, text);
+  for (const text of ["Can cause arrest", "Puede causar parada", "May not drive", "Cannot be mixed", "Never stop the basal insulin"]) assert.equal(isLeaveOrTarget(text), false, text);
 });

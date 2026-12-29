@@ -10,7 +10,7 @@ import { t as translate } from "../electron/i18n.mjs";
 import { requestFoldPayload } from "../electron/payload.mjs";
 import { slotChunks } from "../shared/fold-cache.mjs";
 import { countWords } from "../shared/fold-check.mjs";
-import { CHOICE_WORDS, choiceJob, choiceMessages, choiceRecord, choiceReply, chooseEstudio, leftOutByPart, leftOutOf, noteParts, readChoice } from "../shared/fold-choice.mjs";
+import { choiceJob, choiceMessages, choiceRecord, choiceReply, chooseEstudio, leftOutByPart, leftOutOf, noteParts, readChoice, roomFor } from "../shared/fold-choice.mjs";
 import { checkEstudioChunk, estudioElements, evidenceOf, textOf } from "../shared/fold-estudio.mjs";
 import { estudioMarkdown } from "../shared/fold-export.mjs";
 import { estudioProblems } from "../shared/fold-format.mjs";
@@ -27,6 +27,8 @@ const byId = new Map(units.map(unit => [unit.elementId, unit]));
 const sheets = await Promise.all(chunks.map(async (chunk, at) => (await checkEstudioChunk(async retry => (retry ? replies[at].retry : replies[at].reply),
   { units: chunk.unitIds.map(id => byId.get(id)).filter(unit => !isHiddenUnit(unit)) })).estudio));
 
+// The most a sheet may hold and still be scanned: this chapter is long enough to reach it.
+const ROOM = 2800;
 const BLOCKS = ["caso", "vs", "numeros", "flujo", "bloques", "nunca", "buzzwords", "mnemonics", "cards", "gaps"];
 const itemsOf = sheet => [sheet.oneLiner, ...BLOCKS.flatMap(block => (block === "bloques" ? sheet.bloques.flatMap(bloque => bloque.bullets) : sheet[block]))].filter(Boolean);
 const wordsOf = sheet => countWords(itemsOf(sheet).map(textOf).join(" "));
@@ -57,7 +59,7 @@ for (const [who, choice] of [["the app's own ranking", null], ["a model's record
     assert.deepEqual(mustKeep.negations.filter(entry => !quoted(estudio, entry.phrase)).map(entry => entry.phrase), [], "prohibitions lost");
     assert.deepEqual(mustKeep.conditions.filter(entry => !quoted(estudio, entry.phrase)).map(entry => entry.phrase), [], "rules with exceptions lost");
     assert.doesNotMatch(itemsOf(estudio).map(textOf).join(" "), /\btetany\b/i, "wrong term tetany never appears");
-    assert.ok(wordsOf(estudio) <= CHOICE_WORDS * 1.05, `${wordsOf(estudio)} words`);
+    assert.ok(wordsOf(estudio) <= ROOM * 1.05, `${wordsOf(estudio)} words`);
     assert.ok(estudio.cards.length >= 4 && estudio.cards.length <= 6, `${estudio.cards.length} cards`);
     const left = leftOutByPart(estudio.checks.dropped, units, elements);
     assert.ok(estudio.checks.dropped.length > 100 && left.length <= parts.length, `${left.length} rows for ${estudio.checks.dropped.length} left-out lines`);
@@ -95,7 +97,7 @@ test("whatever a model picks, prohibitions, pinned lines and one item of each pa
     assert.equal(estudio.nunca.length, pending.always.filter(item => item.why !== undefined).length);
     assert.deepEqual(mustKeep.conditions.filter(entry => !quoted(estudio, entry.phrase)).map(entry => entry.phrase), [], "rules with exceptions stay whatever the model picks");
     assert.ok(itemsOf(estudio).some(item => textOf(item) === textOf(pin.item)), "the pinned line stays");
-    assert.ok(wordsOf(estudio) <= CHOICE_WORDS * 1.1, `${picked.length} picked: ${wordsOf(estudio)} words`);
+    assert.ok(wordsOf(estudio) <= ROOM * 1.1, `${picked.length} picked: ${wordsOf(estudio)} words`);
     assert.ok(itemsOf(estudio).every(item => checked.has(textOf(item))));
   }
 });
@@ -207,7 +209,9 @@ test("a long note's run asks for the choice once; a failure, a cancel or a usele
   const run = async (source = markdown) => { calls.length = 0; events.length = 0; return service.run({ noteId: NOTE, title: "Chapter", markdown: source, ...route }).done; };
   const get = (source = markdown) => service.get({ noteId: NOTE, markdown: source, slot: "estudio" });
   const shownNow = async source => itemsOf((await get(source)).fold.estudio).map(textOf);
-  const own = itemsOf(chooseEstudio(sheets, { units, elements }).estudio).map(textOf), model = itemsOf(chooseEstudio(sheets, { units, elements, choice: recordedChoice }).estudio).map(textOf);
+  const numbers = new Map(pending.items.map((item, at) => [item.key, at + 1])), reply = { keep: recordedChoice.keep.map(key => numbers.get(key)) };
+  const own = itemsOf(chooseEstudio(sheets, { units, elements }).estudio).map(textOf);
+  const model = itemsOf(chooseEstudio(sheets, { units, elements, choice: choiceRecord(pending, choiceReply(reply, pending.items.length)) }).estudio).map(textOf);
   assert.notDeepEqual(own, model);
 
   choose = () => { throw Object.assign(new Error("route down"), { code: "ROUTE_DOWN" }); };
@@ -235,8 +239,7 @@ test("a long note's run asks for the choice once; a failure, a cancel or a usele
   assert.equal(events.find(event => event.error)?.error.message, translate("The model’s choice could not be used."));
   assert.deepEqual(await shownNow(), own);
 
-  const numbers = new Map(pending.items.map((item, at) => [item.key, at + 1]));
-  choose = () => ({ keep: recordedChoice.keep.map(key => numbers.get(key)) });
+  choose = () => reply;
   assert.deepEqual([(await run()).errors, calls], [0, ["choose"]]);
   assert.deepEqual(await shownNow(), model);
   assert.deepEqual([(await get()).unchosen, (await get()).stale], [false, 0]);
@@ -299,9 +302,17 @@ test("a formula on a long note's sheet brings the weight limit its passage sets"
   assert.deepEqual(values(300).numeros.map(item => item.value), [formula, limit]);
 });
 
+// Topics left out of long notes (docs/fold-eval.md): a 4,500-word chapter lost its steroid and step-down rules at 2,100 words.
+test("a longer note gets a longer sheet, never one too long to scan", () => {
+  const noteOf = words => extractUnits(Array.from({ length: words / 50 }, () => Array(50).fill("word").join(" ")).join("\n\n"));
+  assert.deepEqual([2000, 3500, 4500, 10000].map(words => roomFor(noteOf(words))), [2100, 2100, 2700, 2800]);
+  const table = extractUnits(`| Drug | Dose |\n| --- | --- |\n${Array.from({ length: 1000 }, () => "| one two | three four |").join("\n")}`);
+  assert.equal(roomFor(table), 2401, "a table's words count once");
+});
+
 test("a model that picks too little leaves no half-empty sheet: the app's own ranking fills the room", () => {
   // One item for each of the 14 parts nearly fills the usual sheet by itself, so only a longer one shows the fill.
-  const picked = choiceRecord(pending, { keep: [1, 2] }), room = 2 * CHOICE_WORDS;
+  const picked = choiceRecord(pending, { keep: [1, 2] }), room = 1.5 * ROOM;
   const { estudio } = chooseEstudio(sheets, { units, elements, choice: picked, budget: room });
   assert.ok(wordsOf(estudio) >= room * 0.85, `${wordsOf(estudio)} words`);
   assert.ok(wordsOf(estudio) <= room * 1.05, `${wordsOf(estudio)} words`);

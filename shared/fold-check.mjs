@@ -411,7 +411,9 @@ function canonicalizeUnitPart(part) {
     const unitMapped = UNIT_CANONICAL.get(scaled[2].toLowerCase());
     if (unitMapped !== undefined) return `${scaled[1]}${unitMapped}`;
   }
-  return part.replace(/²/g, "2").replace(/µ|μ/g, "mc");
+  // A counted thing agrees with its number ("1 unit/h", "2 units/h"); only beside a rate is "unit" the drug's unit "U".
+  if (/^(?:units?|unidad(?:es)?|unitats?)$/iu.test(part)) return "U";
+  return part.replace(/²/g, "2").replace(/µ|μ/g, "mc").replace(/(?<=\p{L}{3})s$/u, "");
 }
 
 function canonicalizeUnit(rawUnit) {
@@ -518,6 +520,8 @@ function numberSource(text) {
       return [{ start: m.index, end: m.index + open, insert: "" }, { start: m.end - 1, end: m.end, insert: "", glue: true }];
     });
   }
+  // Bold and highlight marks part a limit from its number ("más de **48 horas**"). "2**3" is a power, not bold.
+  if (/\*\*|==/u.test(text)) src = editPass(src, /(?<!\p{N})\*\*|\*\*(?!\p{N})|==/gu, m => [{ start: m.index, end: m.end, insert: "" }]);
   // Chained rates ("mcg por kg por minuto") resolve one preposition per pass.
   for (let before = null; before !== src.text;) {
     before = src.text;
@@ -765,7 +769,7 @@ const TRAILING_LIMIT_RE = new RegExp(
   `^(?:[^\\S\\n]+\\p{L}+)?[^\\S\\n]+(?:or|o)[^\\S\\n]+(?:(less|fewer|younger|lower|below|under|earlier|menos|menor(?:es)?|inferior(?:es|s)?|menys|menors?)|(more|older|greater|higher|above|over|later|más|mayor(?:es)?|superior(?:es|s)?|més|majors?))${BOUND_R}(?![^\\S\\n]+(?:often|frequent\\p{L}*|a|al|than|que|de|del|frecuen\\p{L}*|freqüen\\p{L}*|sovint|\\p{L}+(?:ly|mente|ment))${BOUND_R})`,
   "iu",
 );
-const TRAILING_BOUND_RE = new RegExp(`^(?:[^\\S\\n]+\\p{L}+)?[^\\S\\n]+(?:(como\\s+(?:máximo|mucho)|a\\s+lo\\s+sumo|com\\s+a\\s+(?:màxim|molt)|at\\s+(?:the\\s+)?most)|como\\s+mínimo|al\\s+menos|com\\s+a\\s+mínim|almenys|at\\s+least)${BOUND_R}(?!\\s+[€$£]?\\d)`, "iu");
+const TRAILING_BOUND_RE = new RegExp(`^(?:[^\\S\\n]+\\p{L}+)?[^\\S\\n]+(?:(como\\s+(?:máximo|mucho)|a\\s+lo\\s+sumo|com\\s+a\\s+(?:màxim|molt)|at\\s+(?:the\\s+)?most|\\((?:max|máx|máximo|maximum|màx|màxim)\\.?\\))|como\\s+mínimo|al\\s+menos|com\\s+a\\s+mínim|almenys|at\\s+least|\\((?:min|mín|mínimo|minimum|mínim)\\.?\\))${BOUND_R}(?!\\s+[€$£]?\\d)`, "iu");
 
 function wordLimit(text, start, end, unit) {
   const before = text.slice(Math.max(0, start - 64), start);
@@ -869,7 +873,7 @@ const SPELLED_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:(?:twenty|thirty|forty|fifty|s
 // always for a range, for a single number only after a giving verb, a dose, a route ("intravenously") or a pace ("slowly"). Thresholds ("QRS over 120 ms",
 // "fever over 5 days") and single ages ("over 65 years") keep it.
 const DURATION_UNITS = new Set(["min", "h", "d", "wk", "mo"]);
-const SPAN_LEAD_RE = /(?<![\p{L}\p{N}])(?:(?:infus|inject|administ|give|given|giv|taper|titrat|deliver|push|run|wean|reduc)\p{L}*(?:\s+(?!(?:if|when|unless|while)(?![\p{L}]))\S+){0,4}|\d+(?:[.,]\d+)*\s*\p{L}+(?:\s+(?:IV|IM|SC|IO))?|(?:IV|IM|SC|IO|bolus|infusion))\s+$/iu;
+const SPAN_LEAD_RE = /(?<![\p{L}\p{N}])(?:(?:infus|inject|administ|give|given|giv|taper|titrat|deliver|push|run|wean|reduc)\p{L}*(?:\s+(?!(?:if|when|unless|while)(?![\p{L}]))\S+){0,4}|\d+(?:[.,]\d+)*\s*\p{L}+(?:\/\p{L}+)*(?:\s+(?:IV|IM|SC|IO))?|(?:IV|IM|SC|IO|bolus|infusion))\s+$/iu;
 // A route or a pace in words leads the same span ("given intravenously over 15 minutes").
 const ROUTE_LEAD_RE = /(?<![\p{L}\p{N}])(?:intra\p{L}+ly|subcutaneously|slowly|rapidly|evenly|gradually|continuously)\s+over\s+$/iu;
 const isOverDuration = (key, unit, high, before) => key === "over"
@@ -1252,7 +1256,7 @@ function extractAttribution(text) {
 // Where the "no" of a limit stands ("no pasar de 40 mg", "si no llega al 70 %"), or null when the number has none.
 function limitNegationAt(text, { start, direction, also }) {
   if (direction !== null || !also || also === ">") return null;
-  const from = Math.max(0, start - 64), before = text.slice(from, start);
+  const from = Math.max(0, start - 64), before = text.slice(from, start).replace(/(?:\*\*|==)$/u, "");
   const crossed = before.match(CROSSED_RE) ?? before.match(PASSING_RE);
   const said = crossed && before.slice(0, crossed.index).match(NOT_CROSSED_RE);
   if (said) return from + said.index + said[0].search(/\p{L}/u);
@@ -1352,6 +1356,15 @@ const FLAT_BAN_RE = /(?:^|[^\p{L}])(?:never|nunca|jam[aá]s|mai|must|do\s+not|do
 export function isMildAdvice(text) {
   const value = typeof text === "string" ? text.normalize("NFC") : "";
   return MILD_ADVICE_RE.test(value) && !FLAT_BAN_RE.test(value);
+}
+
+// "Can cause arrest" warns; the harm verbs keep it from reading as leave to do something.
+const PERMISSION_RE = /^(?:can|may|se\s+puede[n]?|es\s+pot|se\s+poate)\s+(?!(?:not|only|no|cause|lead|trigger|precipitate|provoke|mask|kill|be\s+(?:fatal|lethal)|causar|provocar|desencadenar|precipitar|enmascarar|matar)(?!\p{L}))/iu;
+const TARGET_RE = /^[^:;.]{0,40}(?<!\p{L})(?:target|goal|objetivo|objectiu)(?:\s*\([^)]*\))?\s*:/iu;
+/** Whether text gives leave or a target ("Can skip the drip if one meal is missed", "Glucose target: 6-10"): under a "Never" heading it would read as its opposite. */
+export function isLeaveOrTarget(text) {
+  const value = (typeof text === "string" ? text.normalize("NFC") : "").trim();
+  return PERMISSION_RE.test(value) || TARGET_RE.test(value);
 }
 
 const BAN_LABEL_RE = /(?:^|[^\p{L}])(?:nunca|jam[aá]s|never|mai|prohib\p{L}*|forbid\p{L}*|evit\p{L}*|avoid\p{L}*|restric\p{L}*|error(?:e?s)?|mistakes?|pitfalls?|traps?|trampas?|paranys?|(?:pre)?cauci\p{L}*|(?:pre)?cautions?|cuidado|compte|peligr\p{L}*|perill\p{L}*|dangers?|(?:qu[eéè]|cu[aá]ndo|quan)\s+no|(?:what|when|who)\s+not|no\s+(?:hacer|usar|dar|fer|donar)|do\s+not|don['’]?ts?)(?![\p{L}])/iu;
@@ -1959,7 +1972,9 @@ function compareNumbers(text, lineNums, evNums, evText) {
   // Replace offending spans right-to-left with the visible gap marker "—?".
   let sanitized = text;
   for (const span of [...badSpans].sort((a, b) => b.start - a.start)) {
-    sanitized = sanitized.slice(0, span.start) + NUMBER_GAP + sanitized.slice(span.end);
+    // A span from a limit word into its bold number ("más de **48") holds one mark of a pair: it stays, or the other shows.
+    const mark = ["**", "=="].find(each => sanitized.slice(span.start, span.end).split(each).length % 2 === 0) ?? "";
+    sanitized = `${sanitized.slice(0, span.start)}${mark}${NUMBER_GAP}${sanitized.slice(span.end)}`;
   }
   return { findings, sanitized };
 }

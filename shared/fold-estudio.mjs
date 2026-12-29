@@ -2,7 +2,7 @@
 // checked chunk sheets into one sheet. No model call merges: dedupe, caps and order are code, so the same chunk
 // sheets give the same sheet whatever order they arrive in.
 
-import { NUMBER_GAP, checkFormat, checkLine, checkPins, checkTerms, countWords, extractNumbers, extractPolarity, hasRuleException, isBanLabel, isConditionalOrder, isMildAdvice, isRedFlag, isWrongLanguage, retryWords, sourceTerms, undatedNow } from "./fold-check.mjs";
+import { NUMBER_GAP, checkFormat, checkLine, checkPins, checkTerms, countWords, extractNumbers, extractPolarity, hasRuleException, isBanLabel, isConditionalOrder, isLeaveOrTarget, isMildAdvice, isRedFlag, isWrongLanguage, retryWords, sourceTerms, undatedNow } from "./fold-check.mjs";
 import {
   ESTUDIO_BLOCKS, ESTUDIO_FORMAT, ESTUDIO_LIMITS, ESTUDIO_REPLY_SCHEMA, ESTUDIO_VERSION,
   anchorQuote, estudioEvidence, estudioShapeProblems, evidenceFits, jsonSchemaProblems,
@@ -68,6 +68,10 @@ export const textOf = value => wordsOf(value).filter(Boolean).join("; ");
 
 const sameWords = (a, b) => folded(a) === folded(b);
 const folded = text => String(text ?? "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// Whole, so "remonta" is not taken from "si no remonta"; without digits, whose signs folding drops (">8" from "<8").
+const condition = text => folded(text).replace(/^(?:si|if|when|cuando|quan)\s+/u, "");
+const isConditionOf = (label, text) => !/\p{N}/u.test(label) && condition(label) !== ""
+  && String(text).split(/[.,:;()\n]/u).some(clause => condition(clause) === condition(label));
 function grams(text) {
   const source = ` ${folded(text)} `, counts = new Map();
   for (let index = 0; index + 3 <= source.length; index++) counts.set(source.slice(index, index + 3), (counts.get(source.slice(index, index + 3)) ?? 0) + 1);
@@ -208,18 +212,19 @@ const leadIn = (text, start) => text.slice(0, start).split(/(?<=[.!?…。！？
 const rowWithColumnsText = (row, columns = []) =>
   [row.label, ...(row.cells ?? []).map((cell, at) => [columns[at], cell.text].filter(Boolean).join(": "))].filter(Boolean).join("; ");
 
-// A second row under the label of `kept` is no second fact when `kept` shows all of it: the same numbers however often, the same quoted
+// A second row under the label of `kept` is no second fact when `kept` shows all of it: each of its numbers, the same quoted
 // words, and every "never" or "only if" those quotes hold. A short quote ("Yes") may be anchored at an earlier "Yes" of
 // its paragraph, so words one quote holds of the other count too.
 const numbersIn = value => [...new Set(numbersOf(value).split("|"))].join("|");
-const repeats = (row, kept, columns = []) => numbersIn(row) === numbersIn(kept)
+const shows = (kept, row) => { const held = new Set(numbersIn(kept).split("|")); return numbersIn(row).split("|").every(number => !number || held.has(number)); };
+const repeats = (row, kept, columns = []) => shows(kept, row)
   && evidenceOf(row).every(entry => evidenceOf(kept).some(other => entry.elementId === other.elementId
     && (overlaps(entry, other) || entry.quote.includes(other.quote) || other.quote.includes(entry.quote))))
   && (sameWords(textOf(row), textOf(kept)) || !semanticLoss(textOf(kept), evidenceOf(row), null, rowWithColumnsText(kept, columns))?.lost);
 
 // A retry may send a passed row back under a new name ("Plasma para el INR" for "Corregir INR con plasma"). A label with a
 // word, letter or sign the kept row lacks ("Clase B" beside "Clase A", "<30") names something else, though both quote one passage.
-const LABEL_LINK_RE = /^(?:el|la|los|las|els|les|de|del|dels|para|per|the|of|for)$/u;
+const LABEL_LINK_RE = /^(?:el|la|los|las|els|les|de|del|dels|para|per|con|amb|the|of|for|with)$/u;
 const labelWords = text => String(text ?? "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().split(/[\s,;:.()]+/u).filter(Boolean);
 const relabels = (row, kept, columns) => {
   const words = labelWords(row.label).filter(word => !LABEL_LINK_RE.test(word)), shown = new Set(labelWords(textOf(kept)));
@@ -406,7 +411,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
   const list = block => (Array.isArray(value[block]) ? value[block] : []);
   if (value.oneLiner) flat("oneLiner", value.oneLiner, item => { sheet.oneLiner = item; }, item => ({ oneLiner: item }));
   const orders = list("nunca").filter(item => Array.isArray(item?.evidence) && item.evidence.every(fits) && !item.evidence.some(bans)
-    && (isConditionalOrder(item.text) || isMildAdvice(item.evidence.map(entry => entry.quote).join("; "))));
+    && (isConditionalOrder(item.text) || isLeaveOrTarget(item.text) || isMildAdvice(item.evidence.map(entry => entry.quote).join("; "))));
   for (const block of ["caso", "numeros", "nunca", "buzzwords", "cards", "gaps"]) {
     for (const item of list(block)) if (!orders.includes(item)) flat(block, item, kept => sheet[block].push(kept), kept => ({ [block]: [kept] }));
   }
@@ -496,6 +501,8 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
         if (!edge.label) return { edge };
         const quoted = [...byId.get(edge.from).evidence, ...byId.get(edge.to).evidence].filter(fits);
         const evidence = [...quoted, ...sentencesOf(quoted, elements), ...headingsOver(quoted, elements)];
+        // A retried step may quote less of its sentence than before, so a whole condition of the note's own stands on the passage.
+        if (quoted.some(entry => isConditionOf(edge.label, elements.get(entry.elementId).text))) return { edge };
         return { edge: { ...edge, label: grounded(edge.label, evidence, elements) }, loss: addedPayload(edge.label, evidence), refused: refusedNumbers(edge.label, evidence, elements) };
       });
       const flowTitleTerms = noteTerms ? checkTerms(flow.title, noteTerms) : { ok: true, extra: [] };
@@ -690,7 +697,7 @@ function joinExceptions(bans, bullets, ruleRows) {
     lines.set(first, {
       ...first,
       text: own.length ? own.map(ban => ban.text).join("; ") : item.text,
-      why: own.length ? [...own.map(ban => ban.why), text].filter(Boolean).join("; ") : item.why ?? "",
+      why: own.length ? [...own.map(ban => ban.why), own.some(ban => said(ban).includes(text)) ? "" : text].filter(Boolean).join("; ") : item.why ?? "",
       stars: Math.max(starsOf(item), ...joined.map(starsOf)),
       evidence: unionEvidence(...joined.map(ban => ban.evidence), evidenceOf(item)),
     });
