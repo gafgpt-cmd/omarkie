@@ -868,7 +868,7 @@ function verbalDirection(text, start, unit, high) {
 }
 
 // The second way a number's limit may be read, undefined when there is none.
-function otherReading(text, { start, end, unit, direction, high, numberStart }) {
+function otherReading(text, { start, end, unit, direction, numberStart }) {
   if (direction === null) return wordLimit(text, start, end, unit) ?? undefined;
   return direction === ">" && DURATION_UNITS.has(unit) && ROUTE_LEAD_RE.test(text.slice(Math.max(0, numberStart - 48), numberStart)) ? null : undefined;
 }
