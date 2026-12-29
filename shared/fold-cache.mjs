@@ -223,8 +223,9 @@ export function assembleEstudio(meta, units, chunks, records, previous = null, {
   if (carry) {
     sheets.push(filterEstudio(carry, entry => {
       const element = elements.get(entry.elementId);
-      return Boolean(element) && staleUnits.has(element.unitId) && element.text.slice(entry.start, entry.end) === entry.quote;
-    }));
+      return Boolean(element) && element.text.slice(entry.start, entry.end) === entry.quote;
+      // A ban joined to an exception from a stale part quotes both parts: dropping it would show the ban without its exception.
+    }, entry => staleUnits.has(elements.get(entry.elementId)?.unitId)));
   }
   const { estudio, pending } = chunks.length > 1 ? chooseEstudio(sheets, { units, elements, choice, pins }) : { estudio: mergeEstudio(sheets, { elements }), pending: null };
   return { fold: foldRecord(meta, units, [], [], estudio), pending };

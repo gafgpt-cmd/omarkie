@@ -814,20 +814,22 @@ test("Estudio structure: conditional bans form an Action | Rule | Exception tabl
   assert.ok(estudioReplyProblems(badLegalReply, legalUnits).some(problem => problem.includes("non-medical")));
 });
 
-test("Estudio merge: bans with their own exception from several chunks stand in one Action | Rule | Exception table", () => {
+// Sheet review of a critical care note: "Respiratory arrest | Do not use" stood under another subject's bans, so the ban on
+// ventilation by mask read as a ban of the lung protocol.
+test("Estudio merge: bans of one subject from several chunks stand in one Action | Rule | Exception table, and another subject's apart", () => {
   const row = (label, rule, exception, at) => ({ label, stars: 2, cells: [{ text: rule, evidence: [{ elementId: `u${at}`, quote: rule, start: 0, end: rule.length }] },
     { text: exception, evidence: [{ elementId: `u${at}`, quote: exception, start: rule.length, end: rule.length + exception.length }] }] });
   const table = (title, columns, rows) => ({ ...empty(), vs: [{ title, columns, rows }] });
   const sheet = mergeEstudio([
-    table("Conditional prohibitions in trauma", ["Rule", "Exception"], [row("Tranexamic acid", "Do not start after 3 hours", "unless hyperfibrinolysis", 1), row("Platelets", "Do not transfuse", "unless bleeding", 2)]),
-    table("Conditional bans in HIT", ["Rule", "Exception"], [row("Warfarin", "Never start in acute HIT", "unless platelets recover", 3), row("Heparin flush", "Never flush with heparin", "unless no alternative", 4)]),
+    table("Conditional prohibitions", ["Rule", "Exception"], [row("Tranexamic acid", "Do not start after 3 hours", "unless hyperfibrinolysis", 1), row("Platelets", "Do not transfuse", "unless bleeding", 2)]),
+    table("Bans with an exception", ["Rule", "Exception"], [row("Warfarin", "Never start in acute HIT", "unless platelets recover", 3), row("Heparin flush", "Never flush with heparin", "unless no alternative", 4)]),
+    table("Conditional bans of NIV", ["Rule", "Exception"], [row("Respiratory arrest", "Do not use", "unless intubation is refused", 7), row("Vomiting", "Do not use", "unless the airway is protected", 8)]),
     table("Doses", ["Adult", "Child"], [row("Drug A", "5 mg", "2 mg", 5), row("Drug B", "10 mg", "4 mg", 6)]),
   ]);
   const rules = sheet.vs.filter(isRuleExceptionTable);
-  assert.equal(rules.length, 1);
-  assert.equal(rules[0].title, "Conditional prohibitions in trauma");
-  assert.deepEqual(rules[0].rows.map(item => item.label), ["Tranexamic acid", "Platelets", "Warfarin", "Heparin flush"]);
-  assert.equal(sheet.vs.length, 2, "a comparison table with other columns stays apart");
+  assert.deepEqual(rules.map(({ title, rows }) => [title, rows.map(item => item.label)]), [
+    ["Conditional prohibitions", ["Tranexamic acid", "Platelets", "Warfarin", "Heparin flush"]], ["Conditional bans of NIV", ["Respiratory arrest", "Vomiting"]]]);
+  assert.equal(sheet.vs.length, 3, "a comparison table with other columns stays apart");
 });
 
 test("Estudio vs tables: a cell under a maximum column keeps the bare number its quote caps", async () => {
@@ -1139,4 +1141,76 @@ test("Estudio merge: an exception a table gives a ban is told once, though each 
   const rows = [row("Prophylactic antibiotics", ["Do not give", "One dose at excision"], "a"), row("Opening the fridge", ["Do not open", "Fire"], "b")];
   const part = { ...empty(), nunca: [ban("No prophylactic antibiotics", "c0"), ban("Never burst the blisters", "d0")], vs: [{ title: "Bans", columns: ["Rule", "Exception"], rows }], checks: { dropped: [] } };
   assert.deepEqual(mergeEstudio([mergeEstudio([part])]).nunca.map(item => item.why), ["Prophylactic antibiotics: One dose at excision", ""]);
+});
+
+// Sheet reviews of a boat repair note and a critical care note: one row stood twice in its table, under two labels.
+test("Estudio merge: a row another row of its table tells whole is told once, and a row that names something else stays", () => {
+  const quoted = (text, at) => [{ elementId: `u${at}`, quote: text, sentence: 0, start: 0, end: text.length }];
+  const row = (label, stars, at, ...cells) => ({ label, stars, cells: cells.map((text, cell) => ({ text, evidence: quoted(text, `${at}${cell}`) })) });
+  const rows = (columns, ...list) => mergeEstudio([{ ...empty(), vs: [{ title: "Table", columns, rows: list }] }]).vs[0].rows.map(({ label, stars }) => [label, stars]);
+  assert.deepEqual(rows(["Wind", "Rule"], row("≤ 12 kt", 1, "a", "Force 3", "Go out with someone ashore"), row("13-18 kt", 1, "b", "Force 4", "Stay in"), row("Up to 12 kt", 2, "a", "Force 3", "Go out with someone ashore")),
+    [["≤ 12 kt", 2], ["13-18 kt", 1]]);
+  assert.deepEqual(rows(["Monitor", "Goal"], row("Hemodinámica", 2, "a", "PAM 65 mmHg", "Lactato"), row("Sedación", 1, "b", "RASS 0", "Sin dolor"), row("Estabilidad hemodinámica", 1, "a", "PAM 65 mmHg", "Lactato")),
+    [["Sedación", 1], ["Estabilidad hemodinámica", 2]]);
+  assert.deepEqual(rows(["Dose", "Route"], row("Adult", 1, "a", "5 mg", "IV"), row("Child", 1, "a", "5 mg", "IV")), [["Adult", 1], ["Child", 1]]);
+});
+
+// Sheet review of a headache note: "Direct LP" stood under an arrow that said "With none of these", and was refused for that "none".
+test("Estudio flow: a step owes no word its own arrow says, and still owes one no arrow says", async () => {
+  const units = extractUnits("Look for focal signs or a low GCS first. With none of these, direct LP. With one of these, CT before LP.\n");
+  const flow = label => ({ flujo: [{ title: "LP or CT", nodes: [
+    { id: "a", text: "Look for focal signs or a low GCS", evidence: [{ quote: "Look for focal signs or a low GCS first" }] },
+    { id: "b", text: "Direct LP", evidence: [{ quote: "With none of these, direct LP" }] },
+    { id: "c", text: "CT before LP", evidence: [{ quote: "With one of these, CT before LP" }] },
+  ], edges: [{ from: "a", to: "b", label }, { from: "a", to: "c", label: "With one of these" }] }] });
+  const said = await answered(units, flow("With none of these"));
+  assert.deepEqual([said.asked, said.estudio.flujo[0].nodes.map(node => node.text)], [[null], ["Look for focal signs or a low GCS", "Direct LP", "CT before LP"]]);
+  assert.ok((await answered(units, flow("Otherwise"))).asked.length > 1);
+});
+
+// The next tests come from the code review of the study sheets (docs/fold-eval.md).
+test("Estudio: a long line whose words another block only half quotes stays on the sheet", async () => {
+  const units = extractUnits("The late cleaning team leaves the building by the back door at 21:45 and tells the night porter which rooms are still open. Alarm at 22:15.\n");
+  const whole = "The late cleaning team leaves the building by the back door at 21:45 and tells the night porter which rooms are still open";
+  const long = `${whole}, and ${"the porter then walks through every one of the rooms ".repeat(5).trim()}`;
+  const { asked, estudio } = await answered(units, { bloques: [{ kind: "rules", bullets: [{ text: long, stars: 1, evidence: [{ quote: whole }] }] }] },
+    { numeros: [{ label: "Back door", value: "21:45", unit: "", consequence: "", decisive: false, stars: 1, evidence: [{ quote: "leaves the building by the back door at 21:45" }] }] });
+  assert.equal(asked.length, 2, "the long line is asked for again");
+  assert.deepEqual(estudio.bloques.flatMap(({ bullets }) => bullets.map(bullet => bullet.text)), [long]);
+});
+
+test("Estudio vs tables: \"Hasta\" and \"Fins a\" over a column give its bare numbers their limit", async () => {
+  for (const [heading, note] of [["Hasta", "Paracetamol: hasta 4 g al día. Ibuprofeno: hasta 2 g al día."], ["Fins a", "Paracetamol: fins a 4 g al dia. Ibuprofeno: fins a 2 g al dia."]]) {
+    const cell = grams => [`${grams} g`, note.match(new RegExp(`(?:hasta|fins a) ${grams} g`))[0]];
+    const { estudio } = await answered(extractUnits(note), { vs: [{ title: "Paracetamol, ibuprofeno", columns: [heading, "Grams"], rows: [vsRow("Paracetamol", cell(4), cell(4)), vsRow("Ibuprofeno", cell(2), cell(2))] }] });
+    assert.deepEqual(estudio.vs[0]?.rows[0]?.cells[0].text ?? null, "4 g", heading);
+  }
+});
+
+test("Estudio: a part of the note with only hidden comments asks no model", async () => {
+  let asked = 0;
+  const { estudio } = await checkEstudioChunk(async () => { asked += 1; return empty(); }, { units: [] });
+  assert.deepEqual([asked, estudio.checks.lines, estudioProblems(estudio)], [0, 0, []]);
+});
+
+test("Estudio: a pinned number stays covered when the sheet gives its unit apart", async () => {
+  const units = extractUnits("Give paracetamol 15 mg/kg every 6 hours.\n"), [unit] = units.filter(item => item.kind === "paragraph");
+  const start = unit.text.indexOf("15 mg/kg"), pin = { elementId: unit.elementId, quote: "15 mg/kg", start, end: start + 8 };
+  const { outOfFold } = await checkEstudioChunk(async () => ground({ ...empty(), numeros: [{ label: "Paracetamol", value: "15", unit: "mg/kg", consequence: "", decisive: true, stars: 1, evidence: [{ quote: "paracetamol 15 mg/kg" }] }] }, units), { units, pins: [pin] });
+  assert.deepEqual(outOfFold, []);
+});
+
+test("Estudio: a cell is under the ban its own column's heading makes, not the one of the column beside it", async () => {
+  const units = extractUnits("| Dolor | Pedir | Contraindicado |\n| --- | --- | --- |\n| Cólico | TC si empeora | Morfina si hay íleo |\n");
+  const { estudio } = await answered(units, { nunca: ["TC si empeora", "Morfina si hay íleo"].map(text => ({ text, why: "", stars: 1, evidence: [{ quote: text }] })) });
+  assert.deepEqual([estudio.nunca.map(item => item.text), estudio.bloques.flatMap(({ bullets }) => bullets.map(item => item.text))], [["Morfina si hay íleo"], ["TC si empeora"]]);
+});
+
+test("Estudio vs tables: the Exception heading says each wording of \"except\" its cell quotes (ES + CA + EN)", async () => {
+  for (const [columns, word] of [[["Rule", "Exception"], "excluding"], [["Regla", "Excepción"], "salvo que"], [["Regla", "Excepción"], "excluyendo"], [["Regla", "Excepció"], "tret de"]]) {
+    const note = `Never burst the blisters, ${word} palm blisters. Never cool with ice, ${word} small burns.`;
+    const { asked } = await answered(extractUnits(note), { vs: [{ title: "Burns", columns, rows: [
+      vsRow("Blisters", ["Never burst", "Never burst the blisters"], ["Palm blisters", `${word} palm blisters`]), vsRow("Ice", ["Never cool", "Never cool with ice"], ["Small burns", `${word} small burns`])] }] });
+    assert.deepEqual(asked, [null], word);
+  }
 });

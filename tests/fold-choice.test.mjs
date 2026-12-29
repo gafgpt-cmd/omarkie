@@ -319,3 +319,13 @@ test("a model that picks too little leaves no half-empty sheet: the app's own ra
   const first = pending.items.slice(0, 2).map(({ item }) => textOf(item));
   assert.deepEqual(first.filter(text => !itemsOf(estudio).some(item => textOf(item) === text)), [], "the model's picks stay");
 });
+
+// Code review of the study sheets: cards already kept were not counted, so a sheet got more cards than its floor and fewer facts.
+test("a pinned card counts among the cards a long sheet always keeps", () => {
+  const long = extractUnits(["One", "Two", "Three", "Four"].map(title => `# ${title}\n\n${Array.from({ length: 6 }, (_, at) => `Fact ${title} ${at} ${"holds for the whole section of the house ".repeat(4).trim()}.`).join("\n\n")}`).join("\n\n"));
+  const facts = long.filter(unit => unit.kind === "paragraph"), half = facts.length / 2, pinned = facts.slice(0, 3);
+  const part = list => ({ ...plain, bloques: [{ kind: "points", bullets: list.map(unit => ({ text: unit.text, stars: 1, evidence: quote(unit) })) }], cards: list.map(unit => ({ q: `What is ${unit.text}`, a: unit.text, evidence: quote(unit) })) });
+  const { estudio } = chooseEstudio([part(facts.slice(0, half)), part(facts.slice(half))], { units: long, elements: estudioElements(long), budget: 300, pins: pinned.map(unit => ({ elementId: unit.elementId, quote: unit.text })) });
+  assert.ok(pinned.every(unit => estudio.cards.some(card => card.a === unit.text)));
+  assert.equal(estudio.cards.length, 4);
+});

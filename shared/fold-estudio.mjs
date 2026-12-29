@@ -180,12 +180,16 @@ const asCard = (loss, { q, a }, evidence) => {
 };
 
 // The heading over a filled "Exception" cell says the cell's own "except"; one that only the rule quotes is still owed.
-const EXCEPT_WORD_RE = /^(?:except|excepto|exceptuando|salvo|excepte|llevat)$/iu;
+const EXCEPT_WORD_RE = /^(?:except(?:\s+(?:if|when))?|excluding|unless|excepto(?:\s+(?:si|cuando))?|exceptuando|excluyendo|salvo(?:\s+(?:que|si|cuando))?|a\s+menos\s+que|excepte(?:\s+(?:si|quan))?|exceptuant|(?:llevat|tret)(?:\s+(?:dels?|de|que|si))?|a\s+menys\s+que)$/iu;
 const underException = (loss, table, { cells: [, exception] }) => {
   if (!loss?.lost || !isRuleExceptionTable(table) || !/\p{L}/u.test(exception.text)) return loss;
   const said = word => exception.evidence.some(entry => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, "iu").test(entry.quote));
   return lossOf([{ lost: loss.lost.filter(word => !EXCEPT_WORD_RE.test(word) || !said(word)), added: loss.added ?? [] }]);
 };
+
+// Words a title of conditional bans has whatever they are about; any other word names their subject ("NIV", "in HIT").
+const BAN_TITLE_WORD_RE = /^(?:rules?|bans?|restrictions?|prohibitions?|exceptions?|conditional|conditions?|limits?|never|do|not|safety|own|and|or|with|their|the|an?|of|reglas?|normas?|restricci[oó]n(?:es)?|prohibici[oó]n(?:es)?|excepci[oó]n(?:es)?|condici[oó]n(?:es)?|condicionad[oa]s?|condicionales|l[ií]mites?|seguridad|nunca|y|e|o|u|con|sus?|una?|de|la|las|los|el|regles|normes|restriccions?|prohibicions?|excepcions?|condicions?|condicionad(?:a|es)|l[ií]mits?|seguretat|mai|i|amb|els|les)$/iu;
+const banSubject = title => (String(title ?? "").match(/[\p{L}\p{N}]+/gu) ?? []).filter(word => !BAN_TITLE_WORD_RE.test(word)).map(folded).sort().join(" ");
 
 const unitWords = unit => [unit.text, ...(unit.cells ?? []).map(cell => cell.text)].join("\n");
 
@@ -216,7 +220,7 @@ function bansByPlace(units) {
     const opener = units[index - 1]?.sectionId === unit.sectionId && /[:：]\W*$/u.test(units[index - 1].text) ? [units[index - 1].text] : [];
     const over = [...(unit.headings ?? []), ...opener], cells = unit.cells ?? [], headerRow = Math.min(...cells.map(cell => cell.row));
     return [[unit.elementId, { text: unit.text, over }],
-      ...cells.map(cell => [cell.elementId, { text: cell.text, over: [...over, ...cells.filter(other => other.row === headerRow || other.row === cell.row).map(other => other.text)] }])];
+      ...cells.map(cell => [cell.elementId, { text: cell.text, over: [...over, ...cells.filter(other => other.row === cell.row || (other.row === headerRow && (other.column === cell.column || other.column === 0))).map(other => other.text)] }])];
   }));
   const forbids = text => isBanLabel(text) || extractPolarity(text).negation.length > 0;
   return ({ elementId, start }) => {
@@ -248,11 +252,24 @@ const numberless = word => [word, ...(/^\p{L}{4,}s$/u.test(word) ? [word.slice(0
 
 // A retry may send a passed row back under a new name ("Plasma para el INR" for "Corregir INR con plasma"). A label with a
 // word, letter or sign the kept row lacks ("Clase B" beside "Clase A", "<30") names something else, though both quote one passage.
-const LABEL_LINK_RE = /^(?:el|la|los|las|els|les|de|del|dels|para|per|con|amb|the|of|for|with)$/u;
+const LABEL_LINK_RE = /^(?:el|la|los|las|els|les|de|del|dels|para|per|con|amb|the|of|for|with|y|e|i|and|\/)$/u;
 const labelWords = text => String(text ?? "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().split(/[\s,;:.()]+/u).filter(Boolean);
 const relabels = (row, kept, columns) => {
   const words = labelWords(row.label).filter(word => !LABEL_LINK_RE.test(word)), shown = new Set(labelWords(textOf(kept)).flatMap(numberless));
   return words.length > 0 && words.every(word => numberless(word).some(form => shown.has(form))) && repeats(row, kept, columns);
+};
+
+// "Up to 12 kt" and "≤ 12 kt" name one limit.
+const signed = text => extractNumbers(String(text ?? "")).reduceRight((line, { start, end, raw, direction }) => (direction
+  ? `${line.slice(0, start)}${direction} ${raw.match(/\d.*$/su)?.[0] ?? raw}${line.slice(end)}` : line), String(text ?? ""));
+const sameLabel = (a, b) => sameWords(a, b) || labelWords(signed(a)).join(" ") === labelWords(signed(b)).join(" ");
+
+// One reply may also tell a fact in two rows, the shorter one first ("Mix by weight" above "Mix ratio / catalyst"). It goes
+// only when the later row holds every word of its cells too; five letters are enough of a word ("Estable", "Estabilidad").
+const stem = word => word.replace(/[^\p{L}\p{N}<>≤≥%]/gu, "").slice(0, 5);
+const within = (row, kept, columns) => {
+  const shown = new Set(labelWords(textOf(kept)).map(stem));
+  return relabels(row, kept, columns) && (row.cells ?? []).every(cell => labelWords(cell.text).filter(word => !LABEL_LINK_RE.test(word)).map(stem).every(word => !word || shown.has(word)));
 };
 
 // Two parts of a note may each open the table of one topic ("Special cases", "Special cases in sepsis"). A title within
@@ -331,8 +348,8 @@ function unitOnce(item) {
 }
 
 // A label that says maximum or minimum ("Prórroga máxima", "Dosis máxima acumulada") gives the bare value beside it its direction.
-const labelDirection = label => (/\b(?:max(?:imum)?|m[aáà]x(?:im[oa]s?)?|cap|tope|hasta|up\s+to)\b/iu.test(label ?? "") ? "≤"
-  : /\b(?:min(?:imum)?|m[ií]n(?:im[oa]s?)?|at\s+least|al\s+menos)\b/iu.test(label ?? "") ? "≥" : "");
+const labelDirection = label => (/\b(?:max(?:imum)?|m[aáà]x(?:im(?:[oa]s?|es|s)?)?|cap|tope|hasta|fins\s+a|up\s+to)\b/iu.test(label ?? "") ? "≤"
+  : /\b(?:min(?:imum)?|m[ií]n(?:im(?:[oa]s?|es|s)?)?|at\s+least|al\s+menos|almenys)\b/iu.test(label ?? "") ? "≥" : "");
 
 const headingUnit = heading => (heading ?? "").match(/[(,]\s*([^\d(),]+)\)?\s*$/u)?.[1].trim() ?? "";
 // A cell reads with its column's heading: under "Maximum dose (mg)" the bare "50" says "up to 50 mg".
@@ -383,6 +400,17 @@ function checkItem(kind, item, fits, elements, schema = ITEM_SCHEMA[kind], { ter
   if (spec.long && countWords(fixed[spec.long[0]]) > spec.long[1]) return { long: spec.long[1], item: fixed, ...numbers };
   return { item: fixed, ...numbers };
 }
+
+// A word a step leaves out of its quote stands on the arrow into it when every such arrow says that part of the quote:
+// "Direct LP" after "With none of these" quotes "With none of these, direct LP". A bare "No" on an arrow answers a question.
+const saidOnTheWay = (checked, node, edges) => {
+  const labels = edges.filter(edge => edge.to === node.id).map(edge => ` ${folded(edge.label)} `);
+  const quotes = node.evidence.map(entry => ` ${folded(entry.quote)} `);
+  if (!checked.loss?.lost || !labels.length || !labels.every(label => countWords(label) > 2 && quotes.some(quote => quote.startsWith(label)))) return checked;
+  const { loss, ...rest } = checked, { lost, ...other } = loss;
+  const owed = lost.filter(word => !labels.every(label => label.includes(` ${folded(word)} `)));
+  return owed.length || Object.keys(other).length ? { ...rest, loss: { ...other, ...(owed.length ? { lost: owed } : {}) } } : rest;
+};
 
 // The steps of a fork that say no condition beside one that does: a label on the way, or a limit, a condition or a
 // leading "name:" in the step itself. The reader cannot tell when that way is taken. A fork where no step says one may
@@ -512,13 +540,13 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
       const columns = table.columns.map((column, at) => grounded(column, [...evidence, ...headers, ...passages(table.rows.flatMap(row => row.cells[at]?.evidence ?? []))], elements));
       const titleTerms = noteTerms ? checkTerms(table.title, noteTerms) : { ok: true, extra: [] };
       const titleLoss = titleTerms.ok ? null : { added: titleTerms.extra };
-      return { loss: titleLoss, item: rows.length ? { title: grounded(table.title, [...evidence, ...around], elements), columns, rows } : null };
+      return { loss: rows.length ? titleLoss : null, item: rows.length ? { title: grounded(table.title, [...evidence, ...around], elements), columns, rows } : null };
     });
   }
   for (const flow of list("flujo")) {
     whole("flujo", flow, () => {
       if (markup(flow.title, ...flow.edges.map(edge => edge.label))) return { drop: true };
-      const nodes = flow.nodes.map(node => checkItem("node", node, fits, elements, null, options));
+      const nodes = flow.nodes.map(node => saidOnTheWay(checkItem("node", node, fits, elements, null, options), node, flow.edges));
       // A step that cannot stand leaves a visible gap in its place: joining the steps around it would say one leads to the other.
       const missing = node => {
         const beside = flow.edges.filter(edge => edge.from === node.id || edge.to === node.id).map(edge => byId.get(edge.from === node.id ? edge.to : edge.from));
@@ -567,8 +595,11 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
  * Markup or a bad quote drops the item. A flow loses only the step at fault: "—?" holds its place. A dropped item keeps its evidence in `checks.dropped`, so the reader can open the source.
  */
 export async function checkEstudioChunk(ask, { units, pins = [], outLang = null, noteTerms: fullTerms = null }) {
+  // A part of the note that only holds hidden comments gives the model nothing to read.
+  if (!units.length) return { estudio: mergeEstudio([]), retried: 0, outOfFold: [] };
   const elements = estudioElements(units);
-  const noteTerms = fullTerms ?? sourceTerms(units.map(unitWords).join("\n"));
+  const ownTerms = fullTerms ?? sourceTerms(units.map(unitWords).join("\n"));
+  const noteTerms = outLang && ownTerms.lang && ownTerms.lang !== outLang ? { ...ownTerms, translated: true } : ownTerms;
   const hasItems = value => Boolean(value && typeof value === "object" && (value.oneLiner || ESTUDIO_BLOCKS.some(block => Array.isArray(value[block]) && value[block].length > 0)));
   let rawFirst = await ask(null);
   let langRetries = 0;
@@ -599,7 +630,10 @@ export async function checkEstudioChunk(ask, { units, pins = [], outLang = null,
     const drop = entry => dropped.push({ block: entry.block, evidence: unionEvidence(evidenceOf(entry.fragment)) });
     // A refused item the retry answered (same quoted words) gives way to the answer. A long line or one with a gap stays
     // as it was unless its answer can stand: a worse answer must not take a fact off the sheet.
-    const stays = first.pending.filter(entry => entry.reason === "kept" && !shares(entry, standing));
+    // An answer elsewhere on the sheet that quotes a part of the line does not say the rest of it.
+    const covers = quotes => quote => quotes.some(other => other.elementId === quote.elementId && other.start <= quote.start && other.end >= quote.end);
+    const answers = entry => [...evidenceOf(second.sheet[entry.block]), ...quotesOf(second.pending.filter(other => other.reason === "kept" && other.block === entry.block))];
+    const stays = first.pending.filter(entry => entry.reason === "kept" && !shares(entry, answers(entry)) && !evidenceOf(entry.fragment).every(covers(standing)));
     for (const entry of first.pending) if (entry.reason === "loss" && !entry.rest && !shares(entry, answered)) drop(entry);
     for (const entry of second.pending) {
       if (entry.reason === "kept") parts.push(entry.fragment);
@@ -778,8 +812,9 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
   // disease's rows under the other.
   const tables = [];
   for (const table of all("vs")) {
-    // Bans that carry their own exception share one Action | Rule | Exception table, whichever chunk wrote them.
-    const match = tables.find(other => (isRuleExceptionTable(other) && isRuleExceptionTable(table))
+    // Bans that carry their own exception share one Action | Rule | Exception table, whichever chunk wrote them. A title that
+    // names their subject keeps its own: "Respiratory arrest | Do not use" says what not to use only under "NIV".
+    const match = tables.find(other => (isRuleExceptionTable(other) && isRuleExceptionTable(table) && banSubject(other.title) === banSubject(table.title))
       || (sameWords(other.columns.join("\u0001"), table.columns.join("\u0001")) && (sameWords(other.title, table.title) || sameTopic(other, table) || retitles(table, other) || retitles(other, table))));
     if (match && countWords(table.title) < countWords(match.title)) match.title = table.title;
     // A retry's rows arrive after the ones that passed: the note's order puts a dose band back between its neighbours.
@@ -790,7 +825,11 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
   const vs = [];
   for (const table of tables) {
     const folds = (row, kept) => { if (!repeats(row, kept, table.columns)) merged("vs")(row); };
-    const deduped = dedupe(table.rows, (kept, row) => sameWords(kept.label, row.label) || relabels(row, kept, table.columns), folds);
+    const fuller = row => table.rows.slice(table.rows.indexOf(row) + 1).find(other => !sameLabel(row.label, other.label) && within(row, other, table.columns) && !relabels(other, row, table.columns));
+    const told = new Map();
+    for (const row of table.rows) { const other = fuller(row); if (other) told.set(other, Math.max(told.get(other) ?? 0, starsOf(row), told.get(row) ?? 0)); }
+    const own = table.rows.filter(row => !fuller(row)).map(row => (told.has(row) ? { ...row, stars: Math.max(row.stars, told.get(row)) } : row));
+    const deduped = dedupe(own, (kept, row) => sameLabel(kept.label, row.label) || relabels(row, kept, table.columns), folds);
     const rowLimit = isRuleExceptionTable(table) || deduped.every(row => isRedFlag(textOf(row))) ? Infinity : L.vsRows;
     const rows = capped(deduped, rowLimit, merged("vs"), limits);
     if (rows.length >= 2) vs.push({ ...table, rows });
@@ -850,11 +889,11 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
 }
 
 /**
- * The items of `sheet` whose every quote passes `keep` (a stale carry: quotes that still fit the note). A table keeps
+ * The items of `sheet` whose every quote passes `keep` (a stale carry: quotes that still fit the note), and with `touches` at least one passes it. A table keeps
  * its rows that pass; a flow or a mnemonic stays whole or goes. Merge the result to get a sheet.
  */
-export function filterEstudio(sheet, keep) {
-  const all = value => evidenceOf(value).every(keep);
+export function filterEstudio(sheet, keep, touches = null) {
+  const all = value => { const quotes = evidenceOf(value); return quotes.every(keep) && (!touches || quotes.some(touches)); };
   return {
     oneLiner: sheet.oneLiner && all(sheet.oneLiner) ? sheet.oneLiner : null,
     ...Object.fromEntries(["caso", "numeros", "nunca", "buzzwords", "cards", "gaps", "flujo", "mnemonics"].map(block => [block, sheet[block].filter(all)])),
@@ -865,4 +904,4 @@ export function filterEstudio(sheet, keep) {
 }
 
 /** Pins no sheet line holds: the reader sees them as out of fold, never silently lost. */
-export const estudioOutOfFold = (sheet, pins = []) => (pins.length ? checkPins(textOf(sheet), pins).outOfFold : []);
+export const estudioOutOfFold = (sheet, pins = []) => (pins.length ? checkPins(textOf({ ...sheet, numeros: sheet.numeros.map(({ unit, ...item }) => ({ ...item, value: [item.value, unit].filter(Boolean).join(" ") })) }), pins).outOfFold : []);

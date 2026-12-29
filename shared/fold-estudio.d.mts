@@ -34,6 +34,6 @@ export declare function textOf(value: unknown): string;
 /** Merges chunk sheets in reading order: duplicates fold together, `limits` keep the most starred. */
 export declare function mergeEstudio(sheets: readonly (EstudioPart | null | undefined)[], options?: { elements?: Map<string, EstudioElement>; limits?: Readonly<Record<string, number>> }): EstudioSheet;
 /** The sheet's items whose every quote `keep` accepts. */
-export declare function filterEstudio(sheet: EstudioSheet, keep: (entry: Evidence) => boolean): EstudioPart;
+export declare function filterEstudio(sheet: EstudioSheet, keep: (entry: Evidence) => boolean, touches?: ((entry: Evidence) => boolean) | null): EstudioPart;
 /** Pins no sheet line holds. */
 export declare function estudioOutOfFold(sheet: EstudioSheet, pins?: readonly PinRef[]): PinRef[];

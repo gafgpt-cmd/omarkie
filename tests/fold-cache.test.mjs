@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { CHUNK_LIMIT, assembleFold, chunkKey, chunkUnits, foldRecord, planChunks, queueOrder } from "../shared/fold-cache.mjs";
+import { CHUNK_LIMIT, assembleEstudio, assembleFold, chunkKey, chunkUnits, foldRecord, planChunks, queueOrder } from "../shared/fold-cache.mjs";
+import { mergeEstudio } from "../shared/fold-estudio.mjs";
 import { isFold } from "../shared/fold-format.mjs";
 import { extractUnits } from "../shared/fold-units.mjs";
 
@@ -163,4 +164,25 @@ test("an earlier table that shifts a repeated cell's ordinal re-keys the chunk q
   assert.notEqual(cellOf(after), cellOf(before));
   assert.notEqual(now.key, old.key);
   assert.deepEqual(keys(planChunks(before, settings)), keys(planChunks(extractUnits(`# A\n\n${paras}\n\n${later}`), settings)));
+});
+
+// Code review of the study sheets: after an edit the ban stood alone, its exception gone with the part it came from.
+test("while one part of the note waits for its new sheet, a ban keeps the exception the other part gave it", () => {
+  const days = what => Array.from({ length: 14 }, (_, day) => `${what} on day ${day}: ${"look at it, write down what it looks like and cover it again ".repeat(4).trim()}.`).join("\n\n");
+  const note = lead => `# Burns\n\n${lead}\n\nNever give prophylactic antibiotics.\n\n${days("The dressing")}\n\n# Surgery\n\nProphylactic antibiotics: one dose at excision.\n\n${days("The graft")}\n`;
+  const settings = { ...SETTINGS, slot: "estudio" }, meta = { ...settings, created: "2026-11-28T00:00:00Z" };
+  const before = extractUnits(note("Cool the skin.")), after = extractUnits(note("Cool the skin with water."));
+  const chunks = planChunks(before, settings), now = planChunks(after, settings);
+  const quote = text => { const unit = before.find(item => item.text === text); return { elementId: unit.elementId, quote: text, sentence: 0, start: 0, end: text.length }; };
+  const ban = "Never give prophylactic antibiotics.", exception = "Prophylactic antibiotics: one dose at excision.";
+  const sheet = (...nunca) => mergeEstudio([{ nunca }]);
+  const alone = { text: "Never give prophylactic antibiotics", why: "", stars: 2, evidence: [quote(ban)] };
+  const joined = { ...alone, why: "One dose at excision", evidence: [quote(ban), quote(exception)] };
+  const changed = now.filter(chunk => !chunks.some(old => old.key === chunk.key));
+  assert.ok(changed.length && changed.length < now.length, "one part changes and one stays");
+  const kept = chunks.filter(chunk => now.some(item => item.key === chunk.key));
+  const unitsOf = chunk => chunk.unitIds.map(id => before.find(unit => unit.elementId === id));
+  const previous = foldRecord(meta, before, [], [], sheet(joined));
+  const { fold } = assembleEstudio(meta, after, now, new Map(kept.map(chunk => [chunk.key, foldRecord(meta, unitsOf(chunk), [], [], sheet())])), previous);
+  assert.deepEqual(fold.estudio.nunca.map(item => item.why), ["One dose at excision"]);
 });

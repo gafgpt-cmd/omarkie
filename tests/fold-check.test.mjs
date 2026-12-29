@@ -1224,3 +1224,35 @@ test("leave to do something and a target are told from a warning", () => {
   for (const text of ["Can skip the drip if one meal is missed", "Se puede desayunar", "Glucose target: 6-10 mmol/L", "Objetivo (UCI): 6-10 mmol/L"]) assert.equal(isLeaveOrTarget(text), true, text);
   for (const text of ["Can cause arrest", "Puede causar parada", "May not drive", "Cannot be mixed", "Never stop the basal insulin"]) assert.equal(isLeaveOrTarget(text), false, text);
 });
+
+// Code review of the study sheet checks: true lines refused, and two false ones let through (docs/fold-eval.md).
+test("ranges, prices, notice and units are read as the note writes them (ES + CA + EN)", () => {
+  const read = (line, note) => { const { text, retryTokens } = checkLine(line, [{ elementId: "a", quote: note }]); return [text, retryTokens]; };
+  for (const [line, note] of [
+    ["500-1.000 mg", "entre 500 y 1.000 mg"], ["10-20 %", "entre el 10 y el 20 %"], ["10-20 %", "del 10 al 20 %"], ["45-70 €/mes", "de 45 € a 70 € al mes"],
+    ["24 h", "24 hores"], ["3 d", "3 dies"], ["Preaviso de 30 días", "Preaviso con 30 días de antelación"],
+  ]) assert.deepEqual(read(line, note), [line, []], `${line} | ${note}`);
+  for (const [line, note] of [["500-2.000 mg", "entre 500 y 1.000 mg"], ["45-80 €/mes", "de 45 € a 70 € al mes"], ["45-70 €/día", "de 45 € a 70 € al mes"], ["24 d", "24 hores"]])
+    assert.notEqual(read(line, note)[0], line, `${line} | ${note}`);
+});
+
+test("a number that says which fever or which patient is no limit, and one that caps a dose is", () => {
+  const read = (line, note) => checkLine(line, [{ elementId: "a", quote: note }]).text;
+  assert.notEqual(read("≤ 38 °C", "Do not give for fever exceeding 38 °C"), "≤ 38 °C");
+  assert.equal(read("≤ 40 mg", "Never give a dose exceeding 40 mg"), "≤ 40 mg");
+  assert.notEqual(read("> 40 mg", "Never give a dose exceeding 40 mg"), "> 40 mg");
+});
+
+test("an exception the note does not make is refused, and one it words another way stands", () => {
+  const codes = (line, note) => checkLine(line, note).findings.map(finding => finding.code);
+  assert.ok(codes("Never give NSAIDs in asthma except mild cases", "Never give NSAIDs in asthma.").includes("invented_exception"));
+  for (const note of ["Never give NSAIDs in asthma, only in mild cases.", "Never give NSAIDs in asthma unless mild."])
+    assert.equal(codes("Never give NSAIDs in asthma except mild cases", note).includes("invented_exception"), false, note);
+});
+
+test("a short title in the sheet's own language owes no word to a note in another, and one in the note's language does", () => {
+  const note = "The nephritic syndrome shows haematuria and hypertension, and the patient needs a biopsy when the kidney fails.";
+  const terms = { ...sourceTerms(note), lang: "en" };
+  assert.equal(checkTerms("Glomerulonefritis aguda", { ...terms, translated: true }).ok, true);
+  assert.equal(checkTerms("Glomerulonephritis", terms).ok, false);
+});

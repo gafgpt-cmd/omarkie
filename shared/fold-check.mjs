@@ -174,6 +174,8 @@ const TEMPORAL_BEFORE_RE = wordRegex([
   "abans", "d'antelació", "d’antelació", "amb antelació", "antelació", "preavís",
   "previ a", "previ al", "prèvia a", "prèvia al", "previs a", "previs al", "prèvies a", "prèvies al",
 ]);
+// "Preaviso con 30 días de antelación" sets one time, said twice.
+const NOTICE_LEAD_RE = new RegExp(`${BOUND_L}(?:preaviso|preavís)\\s+(?:(?:de|con|amb)\\s+)?[^.,;:\\n]{0,40}?\\s(?:de|con|amb|d['’])?\\s*$`, "iu");
 const TEMPORAL_AFTER_RE = wordRegex([
   "after", "upon completion of", "at the end of",
   "después", "despues", "después de", "después del", "despues de", "despues del",
@@ -181,11 +183,12 @@ const TEMPORAL_AFTER_RE = wordRegex([
   "al finalizar", "al terminar", "al concluir",
   "una vez transcurridos", "una vez transcurrido", "una vez transcurridas", "una vez transcurrida",
   "després", "posteriors a", "posteriors al", "en finalitzar", "un cop transcorreguts", "un cop transcorregut",
+  "un cop transcorregudes", "un cop transcorreguda",
 ]);
 
 // Questions ask for a condition rather than asserting one. Existing condition leads must open their clause.
 const CLAUSE_OPEN_RE = /(?:^|[.;:!?¿(\n])\s*$/u;
-const isQuestionClause = (text, m) => text.slice(m.end).match(/[.;!?\n]/u)?.[0] === "?";
+const isQuestionClause = (text, m) => text.slice(m.end).match(/\.(?!\d)|[;!?\n]/u)?.[0] === "?";
 const isQuestionLead = (text, m) => CLAUSE_OPEN_RE.test(text.slice(0, m.index)) && isQuestionClause(text, m);
 
 function extractConditionWithSpans(text) {
@@ -196,7 +199,7 @@ function extractConditionWithSpans(text) {
   const token = (kind, question = isQuestionLead) => m => ({ raw: m.raw, kind, index: m.index, end: m.end, ...(question(text, m) ? { question: true } : {}) });
   const out = [
     ...negMatches.map(token("negative_conditional")), ...posMatches.map(token("conditional")),
-    ...collectMatches(text, TEMPORAL_BEFORE_RE).map(token("temporal_before", isQuestionClause)),
+    ...collectMatches(text, TEMPORAL_BEFORE_RE).filter(m => !NOTICE_LEAD_RE.test(text.slice(0, m.index))).map(token("temporal_before", isQuestionClause)),
     ...collectMatches(text, TEMPORAL_AFTER_RE).map(token("temporal_after", isQuestionClause)),
   ];
   out.sort((a, b) => a.index - b.index);
@@ -328,6 +331,8 @@ const UNIT_CANONICAL = new Map([
   ["minuto", "min"],
   ["minutes", "min"],
   ["minute", "min"],
+  ["minuts", "min"],
+  ["minut", "min"],
   ["mins", "min"],
   ["min", "min"],
   ["segundos", "s"],
@@ -340,6 +345,7 @@ const UNIT_CANONICAL = new Map([
   ["s", "s"],
   ["horas", "h"],
   ["hora", "h"],
+  ["hores", "h"],
   ["hours", "h"],
   ["hour", "h"],
   ["hrs", "h"],
@@ -349,6 +355,7 @@ const UNIT_CANONICAL = new Map([
   ["día", "d"],
   ["dias", "d"],
   ["dia", "d"],
+  ["dies", "d"],
   ["days", "d"],
   ["day", "d"],
   ["d", "d"],
@@ -359,13 +366,17 @@ const UNIT_CANONICAL = new Map([
   ["wks", "wk"],
   ["wk", "wk"],
   ["sem", "wk"],
+  ["setmanes", "wk"],
+  ["setmana", "wk"],
   ["meses", "mo"],
   ["mes", "mo"],
+  ["mesos", "mo"],
   ["months", "mo"],
   ["month", "mo"],
   ["mo", "mo"],
   ["años", "yr"],
   ["año", "yr"],
+  ["anys", "yr"],
   ["years", "yr"],
   ["year", "yr"],
   ["yrs", "yr"],
@@ -446,9 +457,11 @@ const LATEX_KEEP_SPACE = new Set(["pm", "mp", "times", "cdot", "le", "leq", "leq
 const TIME_WORD_ALT = UNIT_KEYS_SORTED.filter(u => ["s", "min", "h", "d", "wk", "mo", "yr"].includes(UNIT_CANONICAL.get(u))).map(escapeRe).join("|");
 const TIME_POINT_TAIL = `(?!(?:${TIME_WORD_ALT})\\s+(?:de|del|siguiente|antes|después|despues|previo|previa|posterior|before|after|prior|later|ago|earlier)${BOUND_R})`;
 const RATE_PHRASE_RE = new RegExp(
-  `(?<=\\d(?:\\s*[\\p{L}µμ%°][\\p{L}\\p{N}µμ²³]*(?:\\/[\\p{L}µμ][\\p{L}\\p{N}µμ²³]*)*)?)\\s+(?:(?:por|per|al|a\\s+la)\\s+(?=(?:${WORD_UNIT_ALT})${BOUND_R})${TIME_POINT_TAIL}|an?\\s+(?=(?:minute|hour|day|week|month|year)${BOUND_R})${TIME_POINT_TAIL})`,
+  `(?<=\\d(?:\\s*[\\p{L}µμ%°€$£][\\p{L}\\p{N}µμ²³]*(?:\\/[\\p{L}µμ][\\p{L}\\p{N}µμ²³]*)*)?)\\s+(?:(?:por|per|al|a\\s+la)\\s+(?=(?:${WORD_UNIT_ALT})${BOUND_R})${TIME_POINT_TAIL}|an?\\s+(?=(?:minute|hour|day|week|month|year)${BOUND_R})${TIME_POINT_TAIL})`,
   "giu",
 );
+// "45 € a 70 €/mes": the rate said after the second price is the first one's too.
+const PRICE_SPAN_RE = /(?<=\d)\s*([€$£])\s*(?:a|to|[-–—])\s*(?=\d[\d.,]*\s*\1\/)/giu;
 const PERCENT_PHRASE_RE = new RegExp(`(?<=\\d)\\s*(?:por\\s+ciento|per\\s*cent|percent)${BOUND_R}`, "giu");
 // Spanish/Catalan "dentro de los 7 primeros días" puts an ordinal adjective between the number and its time unit.
 const INTERPOSED_ORDINAL_RE = new RegExp(
@@ -527,6 +540,7 @@ function numberSource(text) {
     before = src.text;
     src = editPass(src, RATE_PHRASE_RE, m => [{ start: m.index, end: m.end, insert: "/" }]);
   }
+  src = editPass(src, PRICE_SPAN_RE, m => [{ start: m.index, end: m.end, insert: "-" }]);
   src = editPass(src, PERCENT_PHRASE_RE, m => [{ start: m.index, end: m.end, insert: "%" }]);
   src = editPass(src, INTERPOSED_ORDINAL_RE, m => [{ start: m.index, end: m.end, insert: "" }]);
   src = editPass(src, SPACED_THOUSANDS_RE, m => [...m.raw.matchAll(/\s/gu)].map(({ index }) => ({ start: m.index + index, end: m.index + index + 1, insert: "" })));
@@ -718,25 +732,35 @@ const TRAILING_DIR_RE = new RegExp(
 // stand for "up to 900 mg" and "≥ 65 years" for "65 years or older" or "a partir de los 65 años", and refuse a maximum
 // rewritten as a minimum.
 const LEADING_LIMIT_RE = new RegExp(
-  `(?<!\\p{N}\\s*)${BOUND_L}(?:(max|máx|máximo|maximum|màx|màxim|within|dentro\\s+de|en\\s+un\\s+plazo\\s+de|dins\\s+de|en\\s+un\\s+termini\\s+de)|(min|mín|mínimo|minimum|mínim|a\\s+partir\\s+de(?:ls?|\\s+(?:los|las|les))?))\\.?:?\\s+$`,
+  `(?<!\\p{N}\\s*)${BOUND_L}(?:(max|máx|máxim[oa]s?|maximum|màx|màxim(?:a|s|es)?|within|dentro\\s+de|en\\s+un\\s+plazo\\s+de|dins\\s+de|en\\s+un\\s+termini\\s+de)|(min|mín|mínim[oa]s?|minimum|mínim(?:a|s|es)?|a\\s+partir\\s+de(?:ls?|\\s+(?:los|las|les))?))\\.?(?:\\s+(?:diari[oa]s?|diàri(?:a|es)|daily|total(?:es|s)?))?:?\\s+(?:de\\s+)?$`,
   "iu",
 );
 // "supere 250 €", "exceeds 40 mg", "un tope de 1.800 €": a verb or noun that says a limit is crossed or set.
 const CROSSED_RE = new RegExp(
-  `${BOUND_L}(?:exceed(?:s|ed|ing)?|super(?:a|e|an|en|ar|ado|ada|ando)|exced(?:e|a|en|an|er|ido|ida)|sobrepas(?:a|e|an|en|ar)|rebas(?:a|e|an|en|ar)|excedeix(?:i|en|in)?|ultrapass(?:a|i|en|in|ar)|dep[aă][sș]e(?:ște|asc[aă]|sc))\\s+(?:(?:de|del|a|al|los|las|the|els|les)\\s+){0,2}$`,
+  `${BOUND_L}(?:exceed(?:s|ed|ing)?|super(?:a|e|an|en|ar|ado|ada|ando)|exced(?:e|a|en|an|er|ir|ido|ida|iendo)|sobrepas(?:a|e|an|en|ar)|rebas(?:a|e|an|en|ar)|excedeix(?:i|en|in)?|ultrapass(?:a|i|en|in|ar)|dep[aă][sș]e(?:ște|asc[aă]|sc))\\s+(?:(?:de|del|a|al|los|las|the|els|les)\\s+){0,2}$`,
   "iu",
 );
 const CAPPED_RE = new RegExp(`${BOUND_L}(?:tope|cap|ceiling|sostre|topall)\\s+(?:de|of)\\s+$|${BOUND_L}capped\\s+at\\s+$`, "iu");
 // "must never exceed" turns the limit round; "do not treat unless pain exceeds 4" does not.
 const NOT_CROSSED_RE = new RegExp(
-  `${BOUND_L}(?:no|not|never|cannot|(?:do|does|must|should|can)n?['’]t|nunca|jam[aá]s|sin|without|ni|nor|mai|sense|nu)(?:\\s+(?!(?:if|unless|until|when|while|which|that|and|or|but|si|salvo|excepto|cuando|mientras|hasta|que|y|o|pero|quan|fins|i|dacă|când|care|și|sau)${BOUND_R})\\p{L}+){0,3}\\s+$`,
+  `${BOUND_L}(?:no|not|never|cannot|(?:do|does|must|should|can)n?['’]t|nunca|jam[aá]s|sin|without|ni|nor|mai|sense|nu|avoid|evit(?:ar|e|en|i|in|eu)|prohibid[oa]|prohibit|forbidden)(?:\\s+(?!(?:for|in|with|during|para|por|en|con|durante|per|amb|durant|(?:to|a)(?!\\s+(?:$|(?:dose|rate|amount|volume|speed|total)\\s))|if|unless|until|when|while|which|that|and|or|but|si|salvo|excepto|cuando|mientras|hasta|que|y|o|pero|quan|fins|i|dacă|când|care|și|sau)${BOUND_R})\\p{L}+){0,3}\\s+$`,
   "iu",
 );
+
+// "Never give a dose exceeding 40 mg" caps the dose; "do not treat fever exceeding 38 °C" says which fever. A participle
+// belongs to the noun before it, so there only an amount is capped.
+const PARTICIPLE_RE = /^(?:exceeding|superando|excediendo)(?!\p{L})/iu;
+const CAPPED_AMOUNT_RE = /(?<!\p{L})(?:doses?|dosis|rates?|amounts?|volumes?|speeds?|totals?|be|not|never|ever)\s+$/iu;
+function crossedNegation(before, crossed) {
+  const lead = before.slice(0, crossed.index), said = lead.match(NOT_CROSSED_RE);
+  if (!said || !PARTICIPLE_RE.test(crossed[0]) || !/\s\S/u.test(said[0])) return said;
+  return CAPPED_AMOUNT_RE.test(said[0]) ? said : null;
+}
 
 // "No dar más de 40 mg" caps the dose as "no más de 40 mg" does. Only a verb of giving may stand in between: "no response
 // above 90" sets no limit.
 const GIVE_NOT_RE = new RegExp(
-  `${BOUND_L}(?:no|not|never|nunca|jam[aá]s|mai)\\s+(?:(?:se|be|es|cal)\\s+)?(?:dar|d[eé]|den|administr(?:ar|e|en|i|in)|us(?:ar|e|en)|tom(?:ar|e|en)|pon(?:er|ga|gan)|infundir|inyectar|donar|prendre|giv(?:e|en)|tak(?:e|en)|use|used|infuse|infused|inject|injected|administer|administered)\\s+(?:(?:dosis|doses?|dosi)\\s+(?:de\\s+)?)?$`,
+  `${BOUND_L}(?:(?:do|does|must|should|may|shall)\\s+not|(?:do|does|must|should|can)n?['’]t|cannot|no|not|never|nunca|jam[aá]s|mai)\\s+(?:(?:(?:se\\s+)?(?:deben?|pueden?)|(?:es\\s+)?(?:pot|poden)|s['’]ha(?:n)?\\s+de|se|be|es|cal)\\s+)?(?:dar|d[eé]|den|administr(?:ar|e|en|i|in)|us(?:ar|e|en)|tom(?:ar|e|en)|pon(?:er|ga|gan)|infundir|inyectar|donar|prendre|giv(?:e|en)|tak(?:e|en)|use|used|infuse|infused|inject|injected|administer|administered)(?:se)?\\s+(?:(?:dosis|doses?|dosi)\\s+(?:de\\s+)?)?$`,
   "iu",
 );
 
@@ -774,7 +798,7 @@ const TRAILING_BOUND_RE = new RegExp(`^(?:[^\\S\\n]+\\p{L}+)?[^\\S\\n]+(?:(como\
 function wordLimit(text, start, end, unit) {
   const before = text.slice(Math.max(0, start - 64), start);
   const crossed = before.match(CROSSED_RE);
-  if (crossed) return NOT_CROSSED_RE.test(before.slice(0, crossed.index)) ? "≤" : ">";
+  if (crossed) return crossedNegation(before, crossed) ? "≤" : ">";
   if (unit === "h" && CLOCK_ARTICLE_RE.test(before) && !ABOVE_HOURS_RE.test(before) && Number.parseFloat(text.slice(start).replace(/^\D+/u, "")) <= 24) return null;
   if (CAPPED_RE.test(before)) return "≤";
   const leading = before.match(LEADING_LIMIT_RE);
@@ -839,7 +863,7 @@ const NUMBER_RE = new RegExp(
 const ES_RANGE_A_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:de|desde|durante|cada)\s+$/iu;
 const SPANISH_AMOUNT_RE = new RegExp(`${BOUND_L}(?:de|del|con|en)\\s+(?:(?:el|la|los|las)\\s+)?(?!(?:el|la|los|las)\\s)\\p{L}{3,}\\s+(?<!${BOUND_L}(?:d[ií]as?|semanas?|mes(?:es)?|horas?|dosis|fases?|grados?|pasos?|ciclos?|setman(?:a|es)|hores|dies|clases?|tipos?|estadios?)\\s+)$`, "iu");
 const VERSION_PREFIX_RE = new RegExp(`${BOUND_L}(?:version|versión|versió|edition|edición|edició)\\s+$`, "iu");
-const RANGE_ARTICLE = "(?:las|los|les|els)\\s+";
+const RANGE_ARTICLE = "(?:las|los|les|els|el)\\s+";
 const wordedRange = (lead, join) => new RegExp(
   `${BOUND_L}(?:${lead})(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)\\s+(?:${join})\\s+(?:${RANGE_ARTICLE})?(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)(?:\\s*(${UNIT_ALT}))?`,
   "giu",
@@ -848,7 +872,21 @@ const wordedRange = (lead, join) => new RegExp(
 const WORDED_RANGES = [
   wordedRange(`(?:entre|between|între)\\s+(?:${RANGE_ARTICLE})?`, "y|and|i|[șş]i"),
   wordedRange(`(?:de|desde|des\\s+de)\\s+${RANGE_ARTICLE}`, "a|hasta|fins\\s+a"),
+  wordedRange("del\\s+", "al"),
+  wordedRange("(?:desde|des\\s+de)\\s+", "hasta|fins\\s+a"),
 ];
+
+const EURO_THOUSANDS_DOT_RE = /^[-−]?[1-9]\d{0,2}\.\d{3}$/;
+const dottedThousands = raw => (EURO_THOUSANDS_DOT_RE.test(raw) ? parseNumberValue(raw.replace(".", "")) : null);
+// "1.500" is one and a half or one thousand five hundred: a token keeps both readings. A range must rise, so "500-1.000"
+// has one.
+function numberReadings(lowRaw, highRaw = null) {
+  const value = parseNumberValue(lowRaw), dotted = dottedThousands(lowRaw);
+  if (highRaw === null) return { value, ...(dotted === null ? {} : { dotted }) };
+  const high = parseNumberValue(highRaw), dottedHigh = dottedThousands(highRaw);
+  if (high < value && dottedHigh !== null) return { value, high: dottedHigh };
+  return { value, high, ...(dotted === null ? {} : { dotted }), ...(dottedHigh === null ? {} : { dottedHigh }) };
+}
 
 const SPELLED_NUMBERS = new Map([
   ["un", 1], ["una", 1], ["uno", 1], ["primer", 1], ["primero", 1], ["primera", 1],
@@ -907,14 +945,12 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
 
   // First extract the ranges written in words ("entre X y Y", "de los X a los Y") so their endpoints aren't split.
   for (const m of WORDED_RANGES.flatMap(range => collectMatches(text, range))) {
-    const low = parseNumberValue(m.groups[1]);
-    const high = parseNumberValue(m.groups[2]);
+    const readings = numberReadings(m.groups[1], m.groups[2]), { value: low, high } = readings;
     if (!Number.isFinite(low) || !Number.isFinite(high) || high < low) continue;
     const rawUnit = m.groups[3] ?? null;
     tokens.push({
       raw: m.raw.trim(),
-      value: low,
-      high,
+      ...readings,
       unit: canonicalizeUnit(rawUnit),
       rawUnit,
       direction: null,
@@ -970,8 +1006,9 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
       ? (prefixCurrency && match[6].startsWith("/") ? `${prefixCurrency}${match[6]}` : match[6])
       : prefixCurrency;
 
-    const low = parseNumberValue(lowRaw);
-    let high = highRaw !== null ? parseNumberValue(highRaw) : undefined;
+    let readings = numberReadings(lowRaw, highRaw);
+    const low = readings.value;
+    let { high } = readings;
     let start = matchStart;
     let end = matchEnd;
 
@@ -993,6 +1030,7 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
 
     if (high !== undefined && (!Number.isFinite(high) || high < low || isBareSpanishA || isTupleContinuation)) {
       high = undefined;
+      readings = numberReadings(lowRaw);
       rawUnit = prefixCurrency;
       end = firstEnd;
       rewindToHigh();
@@ -1021,8 +1059,7 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
 
     tokens.push({
       raw: text.slice(start, end).trim(),
-      value: low,
-      ...(high !== undefined ? { high } : {}),
+      ...readings,
       unit: canonicalizeUnit(rawUnit),
       rawUnit,
       direction,
@@ -1258,7 +1295,7 @@ function limitNegationAt(text, { start, direction, also }) {
   if (direction !== null || !also || also === ">") return null;
   const from = Math.max(0, start - 64), before = text.slice(from, start).replace(/(?:\*\*|==)$/u, "");
   const crossed = before.match(CROSSED_RE) ?? before.match(PASSING_RE);
-  const said = crossed && before.slice(0, crossed.index).match(NOT_CROSSED_RE);
+  const said = crossed && crossedNegation(before, crossed);
   if (said) return from + said.index + said[0].search(/\p{L}/u);
   const reached = also === "<" ? before.match(REACHED_RE) : null;
   return reached?.[1] ? from + reached.index + reached[0].search(/(?<!\p{L})no\s+(?:\p{L}+\s+){1,3}$/iu) : null;
@@ -1417,7 +1454,7 @@ export function detectLanguage(text, ignored = new Set()) {
     const clean = raw.replace(/^['’]+|['’]+$/gu, "");
     if (ignored.has(clean)) continue;
     for (const [lang, lex] of Object.entries(LANG_WORDS)) if (lex.has(clean)) scores[lang] += 2;
-    if (/^(?:l|d|n|s|m|t)['’][\p{L}]+$/u.test(clean) || clean.includes("·") || /[àèïòç]/u.test(clean) || /(?:ci[oó]|cions)$/u.test(clean)) scores.ca += 2;
+    if (/^(?:l|d|n|s|m|t)['’][\p{L}]+$/u.test(clean) || clean.includes("·") || /[àèïòç]/u.test(clean) || /(?:ció|cions)$/u.test(clean)) scores.ca += 2;
     if (/[ăâîșț]/u.test(clean)) scores.ro += 3;
     if (/[ñ¿¡]/u.test(clean)) scores.es += 3;
     if (/ci[oó]n(?:es)?$/u.test(clean)) scores.es += 2;
@@ -1471,7 +1508,7 @@ export function isMedicalText(value) {
 
 function singularForms(word) {
   const out = [word];
-  if (word.endsWith("ies") && word.length > 5) out.push(`${word.slice(0, -3)}y`);
+  if (word.endsWith("ies") && word.length > 5) out.push(`${word.slice(0, -3)}y`, `${word.slice(0, -3)}ia`);
   if (word.endsWith("es") && word.length > 5) out.push(word.slice(0, -2));
   if (word.endsWith("s") && word.length > 4) out.push(word.slice(0, -1));
   return out;
@@ -1544,7 +1581,8 @@ export function checkTerms(text, source) {
   const src = source && typeof source === "object" && source.vocab instanceof Set ? source : sourceTerms(String(source ?? ""));
   const lineLang = detectLanguage(line);
   // Cross-language translation changes word roots legitimately; same-language items must keep the note's own technical words.
-  if (src.lang && lineLang && src.lang !== lineLang) return { ok: true, status: "pass", extra: [], findings: [] };
+  // A title of two words is too short to show its language, so a sheet written in another one says so (`translated`).
+  if (src.lang && (lineLang ? src.lang !== lineLang : src.translated)) return { ok: true, status: "pass", extra: [], findings: [] };
   const extra = [];
   const compoundGrounded = form => TECH_PREFIXES.some(prefix => form.startsWith(prefix) && src.prefixes.has(prefix) && src.vocab.has(form.slice(prefix.length)));
   for (const raw of line.match(/[\p{L}][\p{L}\p{N}]*/gu) ?? []) {
@@ -1647,7 +1685,14 @@ const SECOND_NONE_RE = new RegExp(`(?<=${BOUND_L}(?:no|sin|sense)(?:\\s+(?!(?:y|
 const PARTED_POSSIBLE_RE = new RegExp(`${BOUND_L}(no|not)\\s+((?:(?:es|son|sea|sean|era|fue|és|són|sigui|be)\\s+)?(?:\\p{L}+(?:mente|ment|ly)\\s+)?)(?=poss?ibles?${BOUND_R})`, "giu");
 const joinNegations = text => text.replace(PARTED_IF_NOT_RE, "$1 $2").replace(SECOND_NONE_RE, "").replace(PARTED_POSSIBLE_RE, "$2$1 ");
 
-function compareNegation(lineTokens, evTokens, lineCond, evCond, action) {
+const LOOSENED_RE = wordRegex([
+  "only", "solely", "exclusively", "strictly", "but", "other than", "apart from", "aside from", "outside", "exception", "exceptions", "exempt", "exempted", "however", "although",
+  "solo", "sólo", "únicamente", "exclusivamente", "solamente", "pero", "sino", "aunque", "menos", "fuera de", "aparte de", "excepción", "excepciones", "exento", "exenta", "exentos", "exentas", "distinto de", "distinta de",
+  "només", "únicament", "exclusivament", "però", "sinó", "menys", "fora de", "a part de", "excepció", "excepcions", "exempt", "exempts",
+]);
+const isLoosened = text => collectMatches(text, LOOSENED_RE).length > 0;
+
+function compareNegation(lineTokens, evTokens, lineCond, evCond, action, loosened) {
   const evPlain = evTokens.filter(t => t.kind === "negation" || t.kind === "contraindication");
   const linePlain = lineTokens.filter(t => t.kind === "negation" || t.kind === "contraindication");
   const evExc = evTokens.filter(t => t.kind === "exception");
@@ -1686,6 +1731,18 @@ function compareNegation(lineTokens, evTokens, lineCond, evCond, action) {
       class: "negation",
       code: "invented_negation",
       message: `Negation polarity introduced without evidence: ${extra.join(", ")}`,
+      extra,
+      action,
+    });
+  }
+
+  // "Only", a condition or another wording of "but not" in the source may come back as "except"; a flat rule may not.
+  if (lineExc.length > 0 && evExc.length === 0 && !evCond.length && !loosened) {
+    const extra = [...new Set(lineExc.map(t => t.raw))];
+    findings.push({
+      class: "negation",
+      code: "invented_exception",
+      message: `Exception introduced without evidence: ${extra.join(", ")}`,
       extra,
       action,
     });
@@ -1886,30 +1943,22 @@ const limitReadings = token => ("also" in token ? [token.direction, token.also] 
 const sameLimit = (a, b) => (a.direction === null && b.direction === null && a.also && b.also
   ? a.also === b.also
   : limitReadings(a).some(reading => limitReadings(b).includes(reading)));
-const EURO_THOUSANDS_DOT_RE = /^[-−]?[1-9]\d{0,2}\.\d{3}$/;
-function rawDotThousands(token) {
-  const digits = String(token.raw ?? "").replace(/^[>=<≥≤↑↓€$£\s]+|[€$£%\s\p{L}/²³µμ.-]+$/gu, "");
-  if (!EURO_THOUSANDS_DOT_RE.test(digits)) return null;
-  const sign = digits.startsWith("-") || digits.startsWith("−") ? -1 : 1;
-  return sign * Number(digits.replace(/^[-−]/, "").replace(/\./g, ""));
-}
-function sameNumericValue(a, b) {
-  if (a.value === b.value) return true;
-  const aDot = rawDotThousands(a), bDot = rawDotThousands(b);
-  return (aDot !== null && aDot === b.value) || (bDot !== null && bDot === a.value);
-}
+const sameNumericValue = (a, b) => a.value === b.value || a.dotted === b.value || b.dotted === a.value;
+// The ends a range may be read as: both plain, or every dotted end in thousands.
+const rangeReadings = token => [[token.value, token.high], [token.dotted ?? token.value, token.dottedHigh ?? token.high]];
+const sameRange = (a, b) => rangeReadings(a).some(([low, high]) => rangeReadings(b).some(ends => ends[0] === low && ends[1] === high));
 
 function numberMatches(lineNum, evNums, peerLineNums = []) {
   if (lineNum.high !== undefined) {
     const exactRange = evNums.some(
-      e => e.high !== undefined && e.value === lineNum.value && e.high === lineNum.high && e.unit === lineNum.unit && sameLimit(e, lineNum),
+      e => e.high !== undefined && sameRange(e, lineNum) && e.unit === lineNum.unit && sameLimit(e, lineNum),
     );
     if (exactRange) return { ok: true };
     // Allow range composed from two evidence numbers sharing the same unit ("20% to 30%", "up to 20% to 30%").
     const hasLow = evNums.some(e => e.high === undefined && sameNumericValue(e, lineNum) && e.unit === lineNum.unit && e.direction === lineNum.direction);
-    const hasHigh = evNums.some(e => e.high === undefined && e.value === lineNum.high && e.unit === lineNum.unit && (e.direction === null || e.direction === lineNum.direction));
+    const hasHigh = evNums.some(e => e.high === undefined && sameNumericValue(e, { value: lineNum.high, dotted: lineNum.dottedHigh }) && e.unit === lineNum.unit && (e.direction === null || e.direction === lineNum.direction));
     if (hasLow && hasHigh) return { ok: true };
-    const sameRangeVals = evNums.filter(e => e.high !== undefined && e.value === lineNum.value && e.high === lineNum.high);
+    const sameRangeVals = evNums.filter(e => e.high !== undefined && sameRange(e, lineNum));
     if (sameRangeVals.some(e => e.unit === lineNum.unit)) return { ok: false, code: "direction_mismatch" };
     if (sameRangeVals.length > 0) return { ok: false, code: "unit_mismatch" };
     return { ok: false, code: "invented_number" };
@@ -1925,8 +1974,8 @@ function numberMatches(lineNum, evNums, peerLineNums = []) {
       e.high !== undefined
       && e.direction === null
       && e.unit === lineNum.unit
-      && ((e.value === lineNum.value && peerLineNums.some(p => p.high === undefined && p.direction === null && p.unit === e.unit && p.value === e.high))
-        || (e.high === lineNum.value && peerLineNums.some(p => p.high === undefined && p.direction === null && p.unit === e.unit && p.value === e.value))),
+      && rangeReadings(e).some(ends => ends.includes(lineNum.value)
+        && peerLineNums.some(p => p !== lineNum && p.high === undefined && p.direction === null && p.unit === e.unit && p.value === ends[ends[0] === lineNum.value ? 1 : 0])),
     );
     if (matchesRangePair) return { ok: true };
   }
@@ -2360,7 +2409,7 @@ export function checkLine(line, evidence, options = {}) {
 
   const findings = [...formatRes.findings];
   const classFindings = {
-    negation: compareNegation(linePayload.negation, evPayload.negation, linePayload.condition, evPayload.condition, semanticAction),
+    negation: compareNegation(linePayload.negation, evPayload.negation, linePayload.condition, evPayload.condition, semanticAction, isLoosened(evidenceText)),
     restriction: compareRestriction(linePayload.restriction, evPayload.restriction, semanticAction),
     condition: compareCondition(linePayload.condition, evPayload.condition, linePayload.negation, evPayload.negation, semanticAction, conditionsOwed(workingText, evidenceText)),
     uncertainty: compareUncertainty(linePayload.uncertainty, evPayload.uncertainty, semanticAction),
@@ -2375,7 +2424,7 @@ export function checkLine(line, evidence, options = {}) {
     if (joinedLine !== workingText || joinedEvidence !== evidenceText) {
       const said = extractPayload(joinedLine), quoted = extractPayload(joinedEvidence, { includeSpelled: true });
       const left = [
-        ...compareNegation(said.negation, quoted.negation, said.condition, quoted.condition, semanticAction),
+        ...compareNegation(said.negation, quoted.negation, said.condition, quoted.condition, semanticAction, isLoosened(evidenceText)),
         ...compareCondition(said.condition, quoted.condition, said.negation, quoted.negation, semanticAction),
         ...compareUncertainty(said.uncertainty, quoted.uncertainty, semanticAction),
       ];

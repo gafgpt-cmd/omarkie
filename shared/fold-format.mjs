@@ -280,6 +280,9 @@ const sentenceEnd = /[.!?…。！？](?=\s|$)/gu;
 const CUT_SIGN_RE = /(?:>=|<=|(?<![-=]\\?|^(?:[^\S\n]*>)*[^\S\n]*|<\/?\p{L}[^<>]{0,40})>|[<≥≤])[^\S\n]?$/mu;
 const sentenceIndex = (text, start) => (text.slice(0, start).match(sentenceEnd) ?? []).length;
 
+// What NFC may join: a letter and its marks, or the parts of a Hangul syllable, which are letters and not marks.
+const COMPOSED_RE = /(?:[\u1100-\u1112][\u1161-\u1175][\u11a8-\u11c2]?|[\uac00-\ud7a3][\u11a8-\u11c2]|\P{M})\p{M}*|\p{M}+/gu;
+
 /**
  * Places one quoted evidence span at its real offsets in `text`: models quote well and count offsets badly. A quote
  * found nowhere comes back unchanged, so the checker rejects it.
@@ -293,12 +296,19 @@ export function anchorQuote(entry, text) {
     return { elementId: entry.elementId, quote: source.slice(start, end), sentence: sentenceIndex(source, start), start, end };
   };
   if (Number.isSafeInteger(entry.start) && text.slice(entry.start, entry.start + entry.quote.length) === entry.quote) return placed(text, entry.quote, entry.start);
-  // The checker accepts a quote at the same offsets in the exact, NFC or NFD text.
-  for (const form of [null, "NFC", "NFD"]) {
-    const source = form ? text.normalize(form) : text, quote = form ? entry.quote.normalize(form) : entry.quote;
-    const start = source.indexOf(quote);
-    if (start >= 0) return placed(source, quote, start);
+  const start = text.indexOf(entry.quote);
+  if (start >= 0) return placed(text, entry.quote, start);
+  // A note may spell "é" as two characters and the model as one: the quote is found composed and kept as the note spells it.
+  const at = text.normalize("NFC").indexOf(entry.quote.normalize("NFC"));
+  if (at < 0) return entry;
+  const until = at + entry.quote.normalize("NFC").length;
+  let composed = 0, from = -1, to = -1;
+  for (const { 0: letter, index } of text.matchAll(COMPOSED_RE)) {
+    if (composed === at) from = index;
+    composed += letter.normalize("NFC").length;
+    if (composed === until) to = index + letter.length;
   }
+  if (from >= 0 && to > from) return placed(text, text.slice(from, to), from);
   return entry;
 }
 

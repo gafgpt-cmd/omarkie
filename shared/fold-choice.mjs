@@ -170,7 +170,7 @@ export function chooseEstudio(sheets, { units, elements, choice = null, pins = [
   // A rule that carries an exception stays on the sheet with its exception, while keeping the sheet within budget.
   for (const item of order) if (exceptionRule(item) && words + roomOf(item) <= budget) keep(item);
   const judgedOut = item => seen.has(item.key) && !rank.has(item.key);
-  order.filter(item => item.block === "cards" && !judgedOut(item)).slice(0, CARDS_KEPT).forEach(keep);
+  order.filter(item => item.block === "cards" && !judgedOut(item)).filter(item => !kept.has(item)).slice(0, Math.max(0, CARDS_KEPT - cards)).forEach(keep);
   for (const item of order) {
     // Ranked and not picked means a model judged it out: its room stays empty unless the picks leave most of the sheet bare.
     if (judgedOut(item) || words + roomOf(item) > budget || (item.block === "cards" && cards >= CARDS_MOST) || !fitsTables(item)) continue;

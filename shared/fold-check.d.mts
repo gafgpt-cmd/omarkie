@@ -110,6 +110,7 @@ export interface SourceTerms {
   prefixes: Set<string>;
   acronyms: Set<string>;
   lang: string | null;
+  translated?: boolean;
 }
 
 export interface TermsCheckResult {
