@@ -184,6 +184,17 @@ test("S4: Flow has SVG links between its numbered keyboard-reachable steps", asy
   assert.match(accessibleName(edge).trim(), /^Not on diuretics → /);
 });
 
+test("A flow says in words where a step is missing, on the step and on its arrow, and opens the passage it stood on", async t2 => {
+  const words = t("A step is missing here: read it in the note");
+  const { container, render } = await mount(t2, {});
+  const [flow] = SHEET.flujo;
+  await render({ ...SHEET, flujo: [{ ...flow, nodes: [flow.nodes[0], { ...flow.nodes[1], text: "—?" }] }] });
+  assert.equal(accessibleName(container.querySelector('[data-fact="flow-0-node-b"]')).trim(), words);
+  assert.equal(accessibleName(container.querySelector('[data-fact="flow-0-edge-0-1"]')).trim(), `Not on diuretics → ${words}`);
+  assert.ok(!container.querySelector(".fold-estudio-diagram").textContent.includes("—?"));
+  assert.ok(![...container.querySelectorAll("button")].some(button => button.textContent === t("Start case")), "a case cannot be played through a missing step");
+});
+
 test("T4: only the first evidence link advertises and matches the keyboard jump", async t2 => {
   const shown = extractUnits(`${A}\n\n${B}\n`);
   const evidence = shown.map(({ elementId, text }) => ({ elementId, quote: text, sentence: 0, start: 0, end: text.length }));

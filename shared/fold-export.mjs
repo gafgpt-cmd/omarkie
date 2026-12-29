@@ -1,3 +1,4 @@
+import { NUMBER_GAP } from "./fold-check.mjs";
 import { leftOutByPart } from "./fold-choice.mjs";
 import { estudioElements, isRuleExceptionTable } from "./fold-estudio.mjs";
 import { foldTopic } from "./fold-topic.mjs";
@@ -78,6 +79,7 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
       ...row.cells.map(cell => fact(inline(cell.text), cell)),
     ]));
   }
+  const stepText = node => (node.text === NUMBER_GAP ? label("A step is missing here: read it in the note") : node.text);
   for (const flow of sheet.flujo) {
     if (canvasLabel) {
       const byId = new Map(flow.nodes.map(node => [node.id, node]));
@@ -85,16 +87,16 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
       const steps = flow.edges.map(edge => {
         const from = byId.get(edge.from), to = byId.get(edge.to);
         connected.add(from.id); connected.add(to.id);
-        return `${fact(inline(from.text), from)} → ${fact(inline(to.text), to)}${edge.label ? ` · ${inline(edge.label)}` : ""}`;
+        return `${fact(inline(stepText(from)), from)} → ${fact(inline(stepText(to)), to)}${edge.label ? ` · ${inline(edge.label)}` : ""}`;
       });
-      for (const node of flow.nodes) if (!connected.has(node.id)) steps.push(fact(inline(node.text), node));
+      for (const node of flow.nodes) if (!connected.has(node.id)) steps.push(fact(inline(stepText(node)), node));
       if (steps.length) blocks.push(`## ${label("Flow")} · ${inline(flow.title)}`, steps.map(step => `- ${step}`).join("\n"));
       continue;
     }
     blocks.push(`## ${label("Flow")} · ${inline(flow.title)}`);
     if (slides) {
       const unseen = new Map(flow.nodes.map(node => [node.id, node]));
-      const labels = new Map(flow.nodes.map(node => [node.id, inline(node.text)]));
+      const labels = new Map(flow.nodes.map(node => [node.id, inline(stepText(node))]));
       const step = id => {
         const node = unseen.get(id);
         unseen.delete(id);
@@ -104,11 +106,11 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
       for (const id of [...unseen.keys()]) steps.push(`- ${step(id)}`);
       blocks.push(steps.join("\n"));
     } else if (flowPath(flow)) {
-      blocks.push(flowPath(flow).map(({ node, label }, index) => `${index + 1}. ${label ? `**${inline(label)}** → ` : ""}${fact(inline(node.text), node)}`).join("\n"));
+      blocks.push(flowPath(flow).map(({ node, label }, index) => `${index + 1}. ${label ? `**${inline(label)}** → ` : ""}${fact(inline(stepText(node)), node)}`).join("\n"));
     } else {
       const ids = new Map(flow.nodes.map((node, index) => [node.id, `n${index + 1}`]));
       const code = ["```mermaid", "flowchart TD"];
-      for (const node of flow.nodes) code.push(`  ${ids.get(node.id)}["${mermaidLabel(node.text)}"]`);
+      for (const node of flow.nodes) code.push(`  ${ids.get(node.id)}["${mermaidLabel(stepText(node))}"]`);
       for (const edge of flow.edges) {
         const label = edge.label ? `|"${mermaidLabel(edge.label)}"|` : "";
         code.push(`  ${ids.get(edge.from)} -->${label} ${ids.get(edge.to)}`);

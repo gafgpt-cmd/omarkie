@@ -4,7 +4,7 @@
 // model has: the same items and ranking give the same sheet. Pure ESM (Node + browser).
 
 import { countWords, hasRuleException } from "./fold-check.mjs";
-import { evidenceOf, isRuleExceptionTable, mergeEstudio, textOf } from "./fold-estudio.mjs";
+import { evidenceOf, isRuleExceptionTable, limitsFormula, linesOf, mergeEstudio, textOf } from "./fold-estudio.mjs";
 import { ESTUDIO_LIMITS } from "./fold-format.mjs";
 import { sha256 } from "./fold-units.mjs";
 
@@ -79,9 +79,6 @@ function candidates(full, partOf) {
   return items;
 }
 
-// The sheet counts its lines, so what is left out is counted in lines too: shown and left out add up whatever is picked.
-const linesOf = item => item.rows ?? item.nodes ?? item.items ?? [item];
-
 // Without a model: most stars first; among equals each part's first table, number, line and card before any second one,
 // so neither the note's opening pages nor its tables take the whole sheet. Cards carry no stars.
 function ownRank(items) {
@@ -110,6 +107,7 @@ export function chooseEstudio(sheets, { units, elements, choice = null, pins = [
   const own = ownRank(items);
   const sheet = kept => {
     const of = block => items.filter(item => item.block === block && kept.has(item));
+    // The sheet counts its lines, so what is left out is counted in lines too: shown and left out add up whatever is picked.
     return mergeEstudio([{
       ...Object.fromEntries(BLOCKS.filter(block => block !== "bloques").map(block => [block, of(block).map(entry => entry.item)])),
       bloques: of("bloques").map(entry => ({ kind: entry.kind, bullets: [entry.item] })),
@@ -128,13 +126,23 @@ export function chooseEstudio(sheets, { units, elements, choice = null, pins = [
   const kept = new Set(), covered = new Set();
   let words = fixed, tableWords = 0, cards = 0;
   const tableBudget = (budget - fixed) * 0.55;
+  const lines = items.filter(item => ["caso", "numeros", "bloques"].includes(item.block));
+  // A formula never stands without the limit the note sets it, so the two take their room together.
+  const limitsOf = new Map(items.filter(item => item.block !== "cards").map(item => {
+    const limits = limitsFormula(linesOf(item.item));
+    return [item, lines.filter(line => line !== item && limits(line.item))];
+  }));
+  const roomOf = item => [item, ...(limitsOf.get(item) ?? [])].filter(each => !kept.has(each)).reduce((sum, each) => sum + each.words, 0);
   const keep = item => {
     if (kept.has(item)) return;
     kept.add(item); words += item.words;
     if (item.block === "vs") tableWords += item.words;
     if (item.block === "cards") cards++; else covered.add(item.part);
+    limitsOf.get(item)?.forEach(keep);
   };
   items.filter(pinned).forEach(keep);
+  const limitsAlways = limitsFormula(always);
+  lines.filter(line => limitsAlways(line.item)).forEach(keep);
   // A part's first choice stands for it unless it alone would take two parts' room, or overfill tables without a model pick.
   const share = (2 * budget) / parts.length;
   const fitsTables = item => Boolean(choice) || item.block !== "vs" || tableWords + item.words <= tableBudget;
@@ -143,18 +151,18 @@ export function chooseEstudio(sheets, { units, elements, choice = null, pins = [
     if (its.length && !covered.has(part)) keep(its.find(item => item.words <= share && fitsTables(item)) ?? its.find(item => item.words <= share) ?? its.reduce((a, b) => (b.words < a.words ? b : a)));
   });
   // A rule that carries an exception stays on the sheet with its exception, while keeping the sheet within budget.
-  for (const item of order) if (exceptionRule(item) && words + item.words <= budget) keep(item);
+  for (const item of order) if (exceptionRule(item) && words + roomOf(item) <= budget) keep(item);
   const judgedOut = item => seen.has(item.key) && !rank.has(item.key);
   order.filter(item => item.block === "cards" && !judgedOut(item)).slice(0, CARDS_KEPT).forEach(keep);
   for (const item of order) {
     // Ranked and not picked means a model judged it out: its room stays empty unless the picks leave most of the sheet bare.
-    if (judgedOut(item) || words + item.words > budget || (item.block === "cards" && cards >= CARDS_MOST) || !fitsTables(item)) continue;
+    if (judgedOut(item) || words + roomOf(item) > budget || (item.block === "cards" && cards >= CARDS_MOST) || !fitsTables(item)) continue;
     keep(item);
   }
   // A model that picked too little would leave a long note on a half-empty sheet: its left-out items fill it, best-ranked first.
   if (words < budget * UNDERFILLED) {
     for (const item of own) {
-      if (kept.has(item) || words + item.words > budget || item.block === "cards" || (item.block === "vs" && tableWords + item.words > tableBudget)) continue;
+      if (kept.has(item) || words + roomOf(item) > budget || item.block === "cards" || (item.block === "vs" && tableWords + item.words > tableBudget)) continue;
       keep(item);
     }
   }

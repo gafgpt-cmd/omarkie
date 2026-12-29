@@ -273,6 +273,23 @@ test("rules carrying an exception stay on a long note's sheet with their excepti
   assert.ok(wordsOf(estudio) <= 400, `stays within budget: ${wordsOf(estudio)} words`);
 });
 
+test("a formula on a long note's sheet brings the weight limit its passage sets", () => {
+  const filler = Array.from({ length: 60 }, (_, at) => `Background fact number ${"abcdefghij"[at % 10]}${"klmnop"[Math.floor(at / 10)]} describes ordinary resting transport with routine detail that a reader could look up at leisure.`);
+  const formula = "Iron deficit (mg) = weight × (15 − Hb) × 2.4 + 500", limit = "The 500 mg of stores counts only for a weight ≥ 35 kg; below that weight aim at 13 g/dL and add 15 mg/kg";
+  const noteUnits = extractUnits(`${filler.join("\n\n")}\n\n${formula}. ${limit}.\n`), noteElements = estudioElements(noteUnits);
+  const last = noteUnits.at(-1), part = text => [{ elementId: last.elementId, quote: text, sentence: 0, start: last.text.indexOf(text), end: last.text.indexOf(text) + text.length }];
+  const sheet = { ...plain, bloques: [{ kind: "points", bullets: noteUnits.slice(0, -1).map(unit => ({ text: unit.text, stars: 1, evidence: quote(unit) })) }],
+    numeros: [{ label: "Iron deficit", value: formula, unit: "", consequence: "", decisive: true, stars: 2, evidence: part(formula) }, { label: "Stores", value: limit, unit: "", consequence: "", decisive: false, stars: 0, evidence: part(limit) }] };
+  const { pending: open } = chooseEstudio([sheet], { units: noteUnits, elements: noteElements, budget: 300 });
+  const number = item => open.items.findIndex(entry => textOf(entry.item).includes(item)) + 1;
+  assert.ok(number(formula) && number(limit));
+  const values = (budget, choice = null) => chooseEstudio([sheet], { units: noteUnits, elements: noteElements, choice, budget }).estudio;
+  const picked = values(300, choiceRecord(open, { keep: [number(formula), 1, 2, 3] }));
+  assert.deepEqual(picked.numeros.map(item => item.value), [formula, limit], "a model that leaves the limit out does not take it off");
+  assert.ok(wordsOf(picked) <= 300, `${wordsOf(picked)} words`);
+  assert.deepEqual(values(300).numeros.map(item => item.value), [formula, limit]);
+});
+
 test("a model that picks too little leaves no half-empty sheet: the app's own ranking fills the room", () => {
   const picked = choiceRecord(pending, { keep: [1, 2] });
   const { estudio } = chooseEstudio(sheets, { units, elements, choice: picked });

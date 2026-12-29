@@ -2,7 +2,7 @@ import { Component, createContext, Fragment, useContext, useId, useLayoutEffect,
 import { leftOutByPart } from "../../../shared/fold-choice.mjs";
 import { estudioElements, isRuleExceptionTable } from "../../../shared/fold-estudio.mjs";
 import { estudioMarkdown } from "../../../shared/fold-export.mjs";
-import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
+import { NUMBER_GAP, estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
 import { sheetNumberClaims, type SheetVerificationCell } from "../../../shared/fold-verify.mjs";
 import { isWeak, weakElements, type PersonalQuote } from "../../../shared/fold-personal.mjs";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
@@ -291,6 +291,7 @@ function Flow({ flow, index, from = 0, to = flow.nodes.length, available, run, u
   }, [visibleRoutes, from, playing]);
   if (from > 0 && run?.flow === index) return null;
   const heading = `${t("Flow")} · ${flow.title}`;
+  const stepText = (node: { text: string }) => (node.text === NUMBER_GAP ? t("A step is missing here: read it in the note") : node.text);
   if (playing) return <Block heading={heading}><CasePlayer graph={graph} run={run} update={update} /></Block>;
 
   return <Block heading={heading}>
@@ -303,12 +304,12 @@ function Flow({ flow, index, from = 0, to = flow.nodes.length, available, run, u
           const at = from + offset;
           return <li key={node.id} data-estudio-row>
             <div className="fold-estudio-step">
-              <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node" aria-hidden="true">{at + 1}</span>{node.text}</Fact>
+              <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node" aria-hidden="true">{at + 1}</span>{stepText(node)}</Fact>
             </div>
             {outgoing.get(at)?.map(edge => {
               const target = flow.nodes[edge.to];
               return <Fact key={edge.to} id={`flow-${index}-edge-${at}-${edge.to}`} evidence={[...new Set([...node.evidence, ...target.evidence])]}
-                label={`${node.text} → ${target.text}${edge.label ? ` · ${edge.label}` : ""}`}>
+                label={`${stepText(node)} → ${stepText(target)}${edge.label ? ` · ${edge.label}` : ""}`}>
                 <span className="fold-estudio-arrow"><span className="fold-estudio-node" aria-hidden="true">→ {edge.to + 1}</span>{edge.label}</span>
               </Fact>;
             })}

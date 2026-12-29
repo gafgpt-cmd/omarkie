@@ -109,6 +109,22 @@ test("Estudio export writes an unbranched flow as numbered steps and keeps a dia
     assert.match(page(ids, edges), /^```mermaid\nflowchart TD\n/, JSON.stringify(edges));
 });
 
+// Intent: a step the checks refused must not read as a step that was never there.
+test("Estudio export says in words where a flow misses a step, in every form it takes", () => {
+  const node = (id, text) => ({ id, text, evidence: ev(`paso ${id}`) });
+  const nodes = [node("a", "Vía aérea"), node("b", "—?"), node("c", "Endoscopia")], line = [{ from: "a", to: "b" }, { from: "b", to: "c" }];
+  const page = (edges, options = {}) => estudioMarkdown(title, { ...fold, estudio: { ...fold.estudio, flujo: [{ title: "Sangrado", nodes, edges }] } }, false, options).split("· Sangrado\n")[1].split("\n## ")[0];
+  const missing = { en: "A step is missing here: read it in the note", es: "Falta un paso aquí: léelo en la nota" };
+  for (const [language, words] of Object.entries(missing)) {
+    const t = createTranslator(language);
+    assert.match(page(line, { t }), new RegExp(`^2\\. ${words}\\[\\^e6\\]$`, "m"));
+    for (const text of [page([...line, { from: "a", to: "c" }], { t }), page(line, { t, slides: true })]) {
+      assert.ok(text.includes(words), text);
+      assert.ok(!text.includes("—?"), text);
+    }
+  }
+});
+
 test("a diagram's labels hold no code Mermaid would draw as written: the note's own signs stay readable", () => {
   const texts = ['K+ > 6.5 & QRS < 0.12 s, 10 %', 'say "ready"', "<b>x</b> #1 | `y` &lt; c"];
   const flujo = [{ title: "Signs", nodes: texts.map((text, at) => ({ id: `s${at}`, text, evidence: ev(text) })), edges: [{ from: "s0", to: "s1" }, { from: "s0", to: "s2" }] }];
