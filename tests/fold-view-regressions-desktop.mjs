@@ -654,6 +654,50 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     } catch (error) {
       gate(false, `T11 long: ${error.message.split("\n")[0]}`);
     }
+    try {
+      const memory = page.getByRole("button", { name: t("Memory fold"), exact: true });
+      await memory.press("Enter");
+      const dialog = page.locator("dialog.fold-recall");
+      const box = dialog.getByRole("textbox", { name: t("Your answer"), exact: true });
+      await expect(box).toBeFocused();
+      await dialog.getByRole("button", { name: t("Teach-back"), exact: true }).click();
+      await expect(dialog).toHaveAttribute("aria-label", t("Teach-back"));
+      await dialog.getByRole("button", { name: t("Memory fold"), exact: true }).click();
+      await expect(dialog).toHaveAttribute("aria-label", t("Memory fold"));
+      const pen = dialog.getByRole("button", { name: t("Write your answer by hand"), exact: true });
+      // Playwright treats aria-disabled as unclickable; Enter activates both enabled and setup-explaining buttons.
+      await pen.press("Enter");
+      if (await pen.getAttribute("aria-disabled") === "true") {
+        await expect(dialog.getByRole("alert")).toBeVisible();
+      } else {
+        await expect(dialog.getByRole("img", { name: t("Writing area"), exact: true })).toBeVisible();
+        await pen.press("Enter");
+        await expect(dialog.getByRole("img", { name: t("Writing area"), exact: true })).toHaveCount(0);
+      }
+      const mic = dialog.getByRole("button", { name: t("Speak your answer"), exact: true });
+      if (await mic.getAttribute("aria-disabled") === "true") {
+        await mic.press("Enter");
+        await expect(dialog.getByRole("alert")).toBeVisible();
+      }
+      await box.fill("First attempt");
+      await dialog.getByRole("button", { name: t("Check my answer"), exact: true }).click();
+      await expect(dialog.locator(".fold-recall-grade")).toBeVisible();
+      const stepButton = dialog.getByRole("button", { name: new RegExp(`^(${t("Next")}|${t("Next round")})$`) });
+      await stepButton.click();
+      await expect(box).toHaveValue("");
+      await box.fill("Second attempt");
+      await box.press("Enter");
+      await expect(dialog.locator(".fold-recall-grade")).toBeVisible();
+      await stepButton.click();
+      await dialog.getByRole("button", { name: t("I don’t know"), exact: true }).click();
+      await expect(dialog.locator(".fold-recall-grade")).toHaveAttribute("data-grade", "miss");
+      await dialog.getByRole("button", { name: t("Close"), exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      gate(true, "T12 long: Memory fold toggles Teach-back, handles pen/voice actions, grades typed and skipped answers and advances");
+    } catch (error) {
+      if (await page.locator("dialog.fold-recall").count()) await page.keyboard.press("Escape");
+      gate(false, `T12 long: ${error.message.split("\n")[0]}`);
+    }
     // F04: line focus never sits under the floating bar; the peek opens in view.
     await keyStop(page, "1", "full");
     await page.locator(".fold-document").focus();
