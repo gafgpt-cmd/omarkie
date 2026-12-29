@@ -1,6 +1,6 @@
 # OM-120 · Fold eval
 
-**Blind Claude bar cleared, 01–08; release still waits on two checks by a person.** Estudio 4.06/5 in both reading orders, every sheet ≥4, no invented fact; hand-made 3.69/5. **Not cleared on new notes:** 3.67/5 with both readers on six notes nobody tuned the prompt or the code on (60–65); the version before scores 3.33 and 3.0 beside it. Five readings of new notes in a row (36–65) end between 3.58 and 4.0, each after the faults of the one before were fixed: the score has stopped rising. Motion passes the strict desktop battery on Xvfb. Real-display cadence and the reviewer trial are open.
+**Blind Claude bar cleared, 01–08; release still waits on two checks by a person.** Estudio 4.06/5 in both reading orders, every sheet ≥4, no invented fact; hand-made 3.69/5. **Not cleared on new notes:** 3.58 and 3.83/5 on six notes nobody tuned the prompt or the code on (66–71); the version before scores 2.92 with both readers beside it. Six readings of new notes in a row (36–71) end between 3.58 and 4.0, each after the faults of the one before were fixed: the score has stopped rising. Motion passes the strict desktop battery on Xvfb. Real-display cadence and the reviewer trial are open.
 
 - Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live generation model; Claude judge only (§5.3); no human trial.
 - Criteria: [OM-120 plan](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/plan.md#fold), [§5.3 Quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#53-quality-bar), [§9.6 Magic quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#96-magic-quality-bar-every-moment).
@@ -19,7 +19,7 @@
 | ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level; the starred rows of Números now count as one table too). Exact recall scores were not emitted. |
 | Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 rows with a number. A number row of a `vs` table counts too since each number has one home; before, only Números rows counted. |
 | Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 695 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, no number split from its unit, no table wider than its card, no broken Wide card spans, no horizontal overflow. |
-| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Pass · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 4.06/5 (range 4–4.5) in both reading orders, hand-made 3.69/5. Per-fixture detail: post-reveal note. New notes score lower: 27–31 at 3.7 and 3.8/5, 32–35 at 3.1 and 3.4, 36–41 at 3.83 twice, 42–47 at 3.92 and 4.0, 48–53 at 3.58 twice, 54–59 at 3.75 and 3.83, 60–65 at 3.67 twice. Reviewer spot-check: trial below. |
+| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Pass · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 4.06/5 (range 4–4.5) in both reading orders, hand-made 3.69/5. Per-fixture detail: post-reveal note. New notes score lower: 27–31 at 3.7 and 3.8/5, 32–35 at 3.1 and 3.4, 36–41 at 3.83 twice, 42–47 at 3.92 and 4.0, 48–53 at 3.58 twice, 54–59 at 3.75 and 3.83, 60–65 at 3.67 twice, 66–71 at 3.58 and 3.83. Reviewer spot-check: trial below. |
 
 ### S1 · Before → after
 
@@ -87,8 +87,9 @@ Same method and rubric as 01–08, with these differences:
 - New notes 36–47: 12 synthetic notes (6 ES, 6 EN) in two readings, eight clinical of which two are long chapters (41, 47), four not medical (pool rules, bread dough, library loans, a home battery). Each reading followed a change to prompt and checks, so both are spent too.
 - New notes 48–53: 6 synthetic notes (3 ES, 3 EN): four clinical, of which 53 is a long chapter, and two not medical (community garden rules, a darkroom). The checks and prompt were changed after them, so they are spent too.
 - New notes 54–59: 6 synthetic notes (2 ES, 4 EN): four clinical, of which 59 is a chapter of 4,501 words, and two not medical (shared flat rules, two beehives). Spent too.
-- New notes 60–65: 6 synthetic notes (3 ES, 3 EN): four clinical, of which 65 is a chapter of 4,429 words, and two not medical (a pottery workshop, a village hall). **They were written after the last change to the prompt and are the result that counts.** Only three repairs to doubled rows, doubled tables and an empty column came after them.
-- Who did what in 36–65: Gemini models wrote the notes and every sheet, one and the same model for both versions; reader 1 was a fresh Claude Opus agent, reader 2 a Gemini model with A and B swapped. A reader saw only the source note and the two sheets.
+- New notes 60–65: 6 synthetic notes (3 ES, 3 EN): four clinical, of which 65 is a chapter of 4,429 words, and two not medical (a pottery workshop, a village hall). Spent too: the prompt and the checks were changed after them.
+- New notes 66–71: 6 synthetic notes (3 ES, 3 EN): four clinical, of which 71 is a chapter of 5,152 words, and two not medical (a mountain refuge, a club dinghy fleet). **They were written after the last change to the prompt and are the result that counts.** Repairs to the checks came after them, listed below.
+- Who did what in 36–71: Gemini models wrote the notes and every sheet, one and the same model for both versions; reader 1 was a fresh Claude Opus agent, reader 2 a Gemini model with A and B swapped. A reader saw only the source note and the two sheets. For 66–71 the Gemini model of reader 2 also read each new sheet alone against its note, in a separate request, and reviewed the code.
 - New notes 27–31: 5 synthetic notes (2 ES, 3 EN) of 660 to 810 words: 4 clinical, 1 not medical (festival entry rules).
 - New notes 32–35: 4 synthetic notes (2 ES, 2 EN) of 700 to 800 words: 2 clinical with a treatment flow, 1 lecture, 1 not medical (travel and expenses rules).
 - The new notes are not fixtures. They have been read, so another round needs others.
@@ -102,7 +103,37 @@ Same method and rubric as 01–08, with these differences:
 | 15–20, one step earlier | no | 3.33 / 2.5 | 4.0 / 3.92 | 0 of 6 |
 | 21–26, one step earlier | no | 3.0 / 3.08 | 4.33 / 4.25 | 0 of 6 |
 
-#### 60–65 · the result that counts
+#### 66–71 · the result that counts
+
+| Note | Now, reader 1 / 2 | Before, reader 1 / 2 | What decided it |
+| --- | ---: | ---: | --- |
+| 66 · Acute atrial fibrillation | 4 / 4.5 | 3.5 / 3 | drugs with dose and limit in one table; the old sheet scatters them over small sections |
+| 67 · Meningitis bacteriana aguda | **3 / 2.5** | 3.5 / 3.5 | the flow lacks its main step, "PL directa", and sends the reader to the note |
+| 68 · Acute red eye | 4 / 4.5 | 3 / 3 | look-alikes and bans in two tables; the old sheet blanks a drug strength |
+| 69 · Normas del refugio de montaña | 4 / 4.5 | 2.5 / 2.5 | short and whole; the old sheet is twice as long as the note and blanks two timetables |
+| 70 · Club dinghy fleet | **3.5 / 3.5** | 3 / 3 | two rows are told twice; the old sheet blanks the depth for the rudder |
+| 71 · Ventilación mecánica, long chapter | **3 / 3.5** | 2 / 2.5 | broader than the old sheet; lung-protective volumes are left out and five bans do not name what they ban |
+| **Mean** | **3.58 / 3.83** | 2.92 / 2.92 | words on the six sheets: 8,533 now, 8,947 before |
+
+- **Target: not met.** Three of six sheets reach 4 with both readers. Both versions were asked in the language of the note.
+- Invented facts: 0. **Wrong terms: 1**, in 66: "AV block" for "blocking the AV node". Lines with a blank: 0 now, 9 before.
+- **The new sheet of 67 is below the old one with both readers.**
+- The separate reading of each new sheet against its note: 0 invented facts, the same wrong term, 3.25 on average (3.5, 3, 3.5, 3.5, 3, 3).
+- Wordings wider or tighter than the note: 66 (3 weeks of anticoagulation stated as a rule for unknown onset), 67 ("adultos" dropped; the reason to keep vancomycin dropped), 69 (a card offers the loan crampons for the north snowfield), 70 ("someone ashore watches" shortened), 71 (settings for obstructive disease without naming it).
+- Left out of 71: starting volumes in ARDS, how to run the breathing trial, starting settings of non-invasive ventilation and high flow.
+
+| Cause | Where | Now |
+| --- | --- | --- |
+| A true step of a flow refused, so the flow had a hole | 67 | fixed |
+| A true row refused | 69, 71 | fixed |
+| One row told twice in other words | 70, 71 | fixed: told once |
+| Bans of one subject filed under another subject's table | 71 | fixed: one table for each subject |
+| A limit worded with a negation ("no dar más de N") read as its opposite, or refused when right | code review | fixed |
+| Crowded bullets; one fact in table, never and card; topics of a long note left out | 66–71 | open: the model's choice, not the check's |
+
+The scores were read before these repairs. Nobody has rated the sheets built again.
+
+#### 60–65 · one step earlier
 
 | Note | Now, reader 1 / 2 | Before, reader 1 / 2 | What decided it |
 | --- | ---: | ---: | --- |
@@ -446,7 +477,7 @@ node --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-
 - **Golden:** record Estudio replies for 09–14. Score factual equivalence and ★ at the fact/row level, not just token overlap.
 - **CI/desktop:** build and run the linked desktop checks with `OMARKIE_STRICT_BUDGETS=1`. Capture commit, layout shifts and 1440 px density separately from CPU time.
 - **Real display:** `OMARKIE_REAL_COMPOSITOR=1 OMARKIE_STRICT_BUDGETS=1 node tests/fold-view-desktop.mjs` on a real compositor (`OMARKIE_TEST_DISPLAY` on Linux). The harness otherwise logs cadence without asserting it. Save per-moment recordings and keyboard/reduced-motion proof; no substitute from headless CI.
-- **Blind quality:** Claude rating passes on 01–08 (4.06/5, see §5.3) and fails on new notes (60–65: 3.67/5 with both readers, against 3.33 and 3.0 for the version before). The faults a check can catch are fixed; what is left is how the model groups and words a sheet. Reviewer spot-check below stays open.
+- **Blind quality:** Claude rating passes on 01–08 (4.06/5, see §5.3) and fails on new notes (66–71: 3.58 and 3.83/5, against 2.92 with both readers for the version before). The faults a check can catch are fixed; what is left is how the model groups and words a sheet. Reviewer spot-check below stays open.
 
 ## Reviewer trial · open, after Omarkie 0.3.1 installs
 

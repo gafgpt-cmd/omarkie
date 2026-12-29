@@ -302,7 +302,7 @@ All local numbers gate in `test:perf`; model numbers measured on the golden set,
 |---|---|---|
 | One-liner | the note's main decision, ≤ 25 words, ★★ if classic | 1 |
 | Caso típico | textbook picture, one line | 0-1 per entity |
-| vs tables | one table per set of look-alikes: rows = look-alikes, columns = discriminating features | 0-6, ≤ 15 rows |
+| vs tables | one table per set of look-alikes: rows = look-alikes, columns = discriminating features; bans with a condition of their own form one table per subject; a row another row tells whole is told once | 0-6, ≤ 15 rows |
 | Números | label · value · unit · consequence (empty when the note gives none); decisive values `==…==` | ≤ 20 rows |
 | Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); a node keeps the dose, limit or target that decides it; a step the check refuses leaves a line in its place that says a step is missing and to read it in the note; export writes our own Mermaid (strict) for a flow that branches, numbered steps for one that does not | 0-4 |
 | Bloques | clinical note: presentation / uses / dx / tx / monitoring / complications / prognosis; any note: rules / exceptions / scope / criteria / causes / mechanism / pitfall / points; ≤ 8 bullets | ≤ 10 |
