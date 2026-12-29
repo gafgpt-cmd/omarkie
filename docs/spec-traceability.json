@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "08f945dbb97aa60b629b40f93f5d20792c084d043c28995798fef90c73944cbc"
+      "sha256": "50d52475bd5c72b990617370d300485220cc345d77906cfb8ca3408cd8e3196c"
     },
     {
       "id": "glass-anchors",
@@ -17464,8 +17464,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        258,
-        258
+        259,
+        259
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- |",
@@ -17652,12 +17652,28 @@
       "gaps": []
     },
     {
+      "id": "fold-eval-54a367d44419c0a3",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 09–14 and new notes / 21–26 · one step earlier",
+      "lines": [
+        160,
+        160
+      ],
+      "kind": "table-row",
+      "text": "The retry splits one line in two, the block runs over its eight lines, and the cut takes the limit (35 kg) while its formula stays | 31 | open",
+      "sourceText": "| The retry splits one line in two, the block runs over its eight lines, and the cut takes the limit (35 kg) while its formula stays | 31 | open |",
+      "classification": "evidence",
+      "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
+      "tests": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-6efd05cab6c00eb0",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 09–14 and new notes / 21–26 · one step earlier",
       "lines": [
-        161,
-        161
+        162,
+        162
       ],
       "kind": "prose",
       "text": "- One fix is not in the table, since no recorded reply met it: a short Catalan line such as \"Una barca espera a la cambra. Resclosa del canal\" was read as Spanish and asked for again.",
@@ -17672,8 +17688,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 09–14 and new notes / 21–26 · one step earlier",
       "lines": [
-        162,
-        162
+        163,
+        163
       ],
       "kind": "prose",
       "text": "- The recorded replies of 09–26 were checked again with the fixes. Sixteen of the eighteen sheets are the same. 21 shows the window and one plasma row in place of two. 26 loses a second \"Low voltage\" row, and the room goes to an item the model had ranked higher, toxic shock syndrome, in place of the start of enteral feeding.",
@@ -17688,8 +17704,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Blind Claude rating · 09–14 and new notes / 21–26 · one step earlier",
       "lines": [
-        164,
-        164
+        165,
+        165
       ],
       "kind": "prose",
       "text": "Length alone does not explain it: the sheets of 09–11 and 13–14 are 1.6 to 2 times as long as their notes and score 4 to 4.5.",
@@ -17704,8 +17720,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        166,
-        166
+        167,
+        167
       ],
       "kind": "heading",
       "text": "### Long chapter · 12",
@@ -17720,8 +17736,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        168,
-        168
+        169,
+        169
       ],
       "kind": "prose",
       "text": "Eleven requests write 279 checked items besides the ones always shown: 7,371 words. The sheet has room for 1,800. The same recorded replies and the same count, before and after rules with an exception became items that are always shown:",
@@ -17736,8 +17752,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        170,
-        170
+        171,
+        171
       ],
       "kind": "table-header",
       "text": "| Sheet | Words | Rules with an exception | Prohibitions | Key numbers | Must-know |",
@@ -17752,8 +17768,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        171,
-        171
+        172,
+        172
       ],
       "kind": "table-separator",
       "text": "| --- | ---: | ---: | ---: | ---: | ---: |",
@@ -17768,8 +17784,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        172,
-        172
+        173,
+        173
       ],
       "kind": "table-row",
       "text": "App alone, before | 1,799 | 2 of 3 | 9 of 9 | 5 of 8 | 0.70",
@@ -17784,8 +17800,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        173,
-        173
+        174,
+        174
       ],
       "kind": "table-row",
       "text": "Model picks by number, before | 1,800 | 1 of 3 | 9 of 9 | 4 of 8 | 0.81",
@@ -17800,8 +17816,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        174,
-        174
+        175,
+        175
       ],
       "kind": "table-row",
       "text": "App alone, now | 1,798 | 3 of 3 | 9 of 9 | 5 of 8 | 0.69",
@@ -17816,8 +17832,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        175,
-        175
+        176,
+        176
       ],
       "kind": "table-row",
       "text": "**Model picks by number, now** | 1,789 | **3 of 3** | 9 of 9 | 4 of 8 | 0.83",
@@ -17832,8 +17848,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        177,
-        177
+        178,
+        178
       ],
       "kind": "prose",
       "text": "- Must-know: seven facts of the chapter, share of their words on the sheet. All 14 parts are on every sheet above. Before a model picked, the first items up to each limit left eight parts with one to three items.",
@@ -17848,8 +17864,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        178,
-        178
+        179,
+        179
       ],
       "kind": "prose",
       "text": "- Both blind readers put the new sheet above the old one: 2.5 against 2.0, and 3.0 against 2.0. Neither reaches 4.",
@@ -17864,8 +17880,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        179,
-        179
+        180,
+        180
       ],
       "kind": "prose",
       "text": "- Stars are a weak signal here: the model gives two to most items. That is why a model ranks, and why the app alone is the fallback, not the rule.",
@@ -17880,8 +17896,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        180,
-        180
+        181,
+        181
       ],
       "kind": "prose",
       "text": "- Picking cannot write: the reply is numbers, and each item of the sheet is word for word one the checks passed.",
@@ -17896,8 +17912,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        181,
-        181
+        182,
+        182
       ],
       "kind": "prose",
       "text": "- Two wordings in the recorded replies were corrected by hand to the chapter's own terms, because the check now refuses the old ones: \"tetany\" is \"tetanic contraction\", and the title \"Dyshaemoglobinaemias\" names the two conditions.",
@@ -17912,8 +17928,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality / Long chapter · 12",
       "lines": [
-        182,
-        182
+        183,
+        183
       ],
       "kind": "prose",
       "text": "- Not covered: one ranking of one chapter.",
@@ -17928,8 +17944,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        184,
-        184
+        185,
+        185
       ],
       "kind": "heading",
       "text": "## §9.6 · Cross-cutting checks",
@@ -17944,8 +17960,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        186,
-        186
+        187,
+        187
       ],
       "kind": "table-header",
       "text": "| Rule | Status | Observed evidence / remaining proof |",
@@ -18120,8 +18136,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        188,
-        188
+        189,
+        189
       ],
       "kind": "table-row",
       "text": "Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump",
@@ -18138,8 +18154,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        189,
-        189
+        190,
+        190
       ],
       "kind": "table-row",
       "text": "Never lies: author vs model obvious; ⚡ never hides ★; AI labelled",
@@ -18169,8 +18185,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        190,
-        190
+        191,
+        191
       ],
       "kind": "table-row",
       "text": "Never loses: every mark visible somewhere at every stop; count + jump",
@@ -18198,8 +18214,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        191,
-        191
+        192,
+        192
       ],
       "kind": "table-row",
       "text": "Offline first: moments 1–3 fully usable without model",
@@ -18229,8 +18245,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        192,
-        192
+        193,
+        193
       ],
       "kind": "table-row",
       "text": "Reversible: all actions undoable; source Markdown unchanged",
@@ -18247,8 +18263,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        193,
-        193
+        194,
+        194
       ],
       "kind": "table-row",
       "text": "Proof: each moment recorded in light/dark, ES/EN; keyboard-only and reduced motion",
@@ -18265,8 +18281,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        195,
-        195
+        196,
+        196
       ],
       "kind": "heading",
       "text": "### Moment-by-moment",
@@ -18281,8 +18297,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        197,
-        197
+        198,
+        198
       ],
       "kind": "prose",
       "text": "Desktop rerun: build the app, then `node tests/<file>`. Recorded desktop passes cover the named inputs, themes and variants, not an unmeasured hardware or model path.",
@@ -18297,8 +18313,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        199,
-        199
+        200,
+        200
       ],
       "kind": "table-header",
       "text": "| Moment | Status | Headless result | Desktop target / gap |",
@@ -18313,8 +18329,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        200,
-        200
+        201,
+        201
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- | --- |",
@@ -18329,8 +18345,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        201,
-        201
+        202,
+        202
       ],
       "kind": "table-row",
       "text": "1 · La Condensación | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants. Trusted pointer drag interpolates word positions and opacity; Ctrl-wheel and pinch reach the expected paragraph and page stops. Physical trackpad unmeasured.",
@@ -18345,8 +18361,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        202,
-        202
+        203,
+        203
       ],
       "kind": "table-row",
       "text": "2 · Tu pliegue | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; paragraph and exact sentence highlights survive with ★, including punctuation, then Undo restores the unpinned text. Offline ⚡ ranking measured separately above.",
@@ -18361,8 +18377,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        203,
-        203
+        204,
+        204
       ],
       "kind": "table-row",
       "text": "3 · Pliegue de memoria | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; typing, covered answers, partial and missed grading, stable row geometry, accepts a card and returns focus. Local voice and FSRS → ⚡ loop unmeasured in this proof.",
@@ -18377,8 +18393,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        204,
-        204
+        205,
+        205
       ],
       "kind": "table-row",
       "text": "Rayos X | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 EN/ES light/dark and reduced-motion variants; keyboard and trusted pen input, author text and highlight, no layout movement.",
@@ -18393,8 +18409,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        205,
-        205
+        206,
+        206
       ],
       "kind": "table-row",
       "text": "Corte | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; keyboard and real pointer divider, correct tint, stable layout, Escape keeps the prior stop and focus.",
@@ -18409,8 +18425,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        206,
-        206
+        207,
+        207
       ],
       "kind": "table-row",
       "text": "Glass se pliega | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; ink and sticky reveal, clip deck, truthful counts, Topic jump via keys and click, Undo and unchanged note bytes.",
@@ -18425,8 +18441,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        207,
-        207
+        208,
+        208
       ],
       "kind": "table-row",
       "text": "Pregunta al pliegue | [fold-ask-desktop.mjs](../tests/fold-ask-desktop.mjs): `?` and pen open the local answer within its 250 ms CI ceiling; exact quotes, AI label and cancel pass. EN/ES light/dark captures.",
@@ -18441,8 +18457,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        208,
-        208
+        209,
+        209
       ],
       "kind": "table-row",
       "text": "Nueva edición | [fold-edition-desktop.mjs](../tests/fold-edition-desktop.mjs): keyboard picker, old/new numbers, dropped lines, source reveal and worker budget pass. EN/ES light/dark captures.",
@@ -18457,8 +18473,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        209,
-        209
+        210,
+        210
       ],
       "kind": "table-row",
       "text": "Clase plegada | [Recorded keyboard proof](../tests/fold-proof-study2-desktop.mjs): 46/46 checks, EN/ES light/dark with reduced motion variants; Estudio, editor and return all land at 7.2 s. [Recording and player](../tests/fold-lecture-desktop.mjs): landings within 500 ms; 1440 px images pass; 720 px images differ in baseline crop height. Audible output on a physical device remains unmeasured.",
@@ -18473,8 +18489,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        210,
-        210
+        211,
+        211
       ],
       "kind": "table-row",
       "text": "Arrastra el significado | [Recorded proof](../tests/fold-proof-study2-desktop.mjs): 62/62 checks across four variants. Line grip and Estudio cell drops make an active card; its link returns to the cited line. `D` sends the Estudio fact to a sheet or loose tray; Undo returns focus to the cell. [Desktop drag](../tests/fold-drag-desktop.mjs): linked paste and return pass. Direct drop into another note unmeasured.",
@@ -18489,8 +18505,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        211,
-        211
+        212,
+        212
       ],
       "kind": "table-row",
       "text": "Cómo creció | [fold-growth-desktop.mjs](../tests/fold-growth-desktop.mjs): EN/ES light/dark; scrub, replay, weak cards, Corte handoff and unchanged source. Longest renderer task 24.8 ms CPU.",
@@ -18505,8 +18521,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        213,
-        213
+        214,
+        214
       ],
       "kind": "heading",
       "text": "### Local timing · P",
@@ -18521,8 +18537,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        215,
-        215
+        216,
+        216
       ],
       "kind": "prose",
       "text": "5 warm-ups, median of 7 measured runs. A CPU pass is neither a wall-clock nor a renderer commit pass.",
@@ -18537,8 +18553,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        217,
-        217
+        218,
+        218
       ],
       "kind": "table-header",
       "text": "| Probe | Budget | Median | Status |",
@@ -18553,8 +18569,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        218,
-        218
+        219,
+        219
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- | --- |",
@@ -18569,8 +18585,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        219,
-        219
+        220,
+        220
       ],
       "kind": "table-row",
       "text": "Five local stops · 1,000 words | ≤15 ms thread CPU",
@@ -18585,8 +18601,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        220,
-        220
+        221,
+        221
       ],
       "kind": "table-row",
       "text": "Five local stops · 100 KB | ≤50 ms thread CPU",
@@ -18601,8 +18617,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        221,
-        221
+        222,
+        222
       ],
       "kind": "table-row",
       "text": "Persisted Fold JSON open, no model call | ≤30 ms wall",
@@ -18617,8 +18633,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Reproduce the headless evidence",
       "lines": [
-        223,
-        223
+        224,
+        224
       ],
       "kind": "heading",
       "text": "### Reproduce the headless evidence",
@@ -18633,8 +18649,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Reproduce the headless evidence",
       "lines": [
-        225,
-        225
+        226,
+        226
       ],
       "kind": "prose",
       "text": "Run from the repo root with dependencies installed. All six commands exited 0.",
@@ -18649,8 +18665,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Reproduce the headless evidence",
       "lines": [
-        227,
-        240
+        228,
+        241
       ],
       "kind": "fence",
       "text": "```sh\n# G · 89 passed; 8 golden Estudio sheets\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-estudio.test.mjs tests/fold-check.test.mjs tests/fold-ladder.test.mjs\n# C · 13 passed; the 10,000-word chapter, chosen by number\nnode --import ./tests/setup-language.mjs --test tests/fold-choice.test.mjs\n# F · 2 passed; 14 fixture packages\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='manifest covers|every fixture ships' tests/fold-fixtures.test.mjs\n# M · 31 passed; morph, projection, recall, Topic and timeline\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-morph.test.mjs tests/fold-project.test.mjs tests/fold-recall.test.mjs tests/fold-topic.test.mjs tests/glass-timeline.test.mjs\n# N · 14 passed; selected Ask, drag, edition, export, provenance and growth checks\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='quotes|100 KB note|four types|evidence scrap|numbers read old|new never-do|dropped recommendation|five local stops|author text and written text|growth at a moment' tests/fold-ask.test.mjs tests/fold-drag.test.mjs tests/fold-edition.test.mjs tests/fold-export.test.mjs tests/fold-format.test.mjs tests/fold-growth.test.mjs\n# P · 3 passed; local ladder and persisted open\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-perf.mjs\n```",
@@ -18665,8 +18681,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        242,
-        242
+        243,
+        243
       ],
       "kind": "heading",
       "text": "### Follow-ups before release",
@@ -18681,8 +18697,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        244,
-        244
+        245,
+        245
       ],
       "kind": "prose",
       "text": "- **Golden:** record Estudio replies for 09–14. Score factual equivalence and ★ at the fact/row level, not just token overlap.",
@@ -18699,8 +18715,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        245,
-        245
+        246,
+        246
       ],
       "kind": "prose",
       "text": "- **CI/desktop:** build and run the linked desktop checks with `OMARKIE_STRICT_BUDGETS=1`. Capture commit, layout shifts and 1440 px density separately from CPU time.",
@@ -18717,8 +18733,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        246,
-        246
+        247,
+        247
       ],
       "kind": "prose",
       "text": "- **Real display:** `OMARKIE_REAL_COMPOSITOR=1 OMARKIE_STRICT_BUDGETS=1 node tests/fold-view-desktop.mjs` on a real compositor (`OMARKIE_TEST_DISPLAY` on Linux). The harness otherwise logs cadence without asserting it. Save per-moment recordings and keyboard/reduced-motion proof; no substitute from headless CI.",
@@ -18735,8 +18751,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        247,
-        247
+        248,
+        248
       ],
       "kind": "prose",
       "text": "- **Blind quality:** Claude rating passes on 01–08 (4.06/5, see §5.3) and fails on new notes (27–31: 3.7 and 3.8/5). Clear the causes listed there, then rate other new notes. Reviewer spot-check below stays open.",
@@ -18753,8 +18769,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        249,
-        249
+        250,
+        250
       ],
       "kind": "heading",
       "text": "## Reviewer trial · open, after Omarkie 0.3.1 installs",
@@ -18769,8 +18785,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        251,
-        251
+        252,
+        252
       ],
       "kind": "prose",
       "text": "- [ ] Open copies of the three synthetic notes below. No real patient notes.",
@@ -18787,8 +18803,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        252,
-        252
+        253,
+        253
       ],
       "kind": "prose",
       "text": "- [x] Claude rating: done blind, all 8 golden sheets. Its A/B key is spent. The sheets were recorded again since the first rating. Its per-sheet scores sit in the post-reveal note; read that only after your reveal.",
@@ -18803,8 +18819,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        253,
-        253
+        254,
+        254
       ],
       "kind": "prose",
       "text": "- [ ] Re-randomize each Estudio/hand-made pair as A/B; keep provenance hidden. Spot-check all three yourself before revealing A/B.",
@@ -18821,8 +18837,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        254,
-        254
+        255,
+        255
       ],
       "kind": "prose",
       "text": "- [ ] Score each sheet 1–5 for **scan speed** (find the decision fast), **discrimination** (tell look-alikes apart), **traps** (limits, negations, exceptions), **density** (no filler; easy to scan). Record scores and any missing or invented fact. Estudio target: ≥4/5 vs the hand-made sheet.",
@@ -18839,8 +18855,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        255,
-        255
+        256,
+        256
       ],
       "kind": "prose",
       "text": "- [ ] On desktop, scrub, mark a line, try Memory fold offline, undo, then reopen. Note any jump, missing mark, misleading AI label or source change.",
@@ -18857,8 +18873,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        257,
-        257
+        258,
+        258
       ],
       "kind": "table-header",
       "text": "| Fixture | Reviewer A/B scores | Missing/wrong facts or UI issues |",
@@ -18889,8 +18905,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        259,
-        259
+        260,
+        260
       ],
       "kind": "table-row",
       "text": "01 · Ward guide (EN) | ",
@@ -18905,8 +18921,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        260,
-        260
+        261,
+        261
       ],
       "kind": "table-row",
       "text": "03 · Hipertermia maligna (ES) | ",
@@ -18921,8 +18937,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        261,
-        261
+        262,
+        262
       ],
       "kind": "table-row",
       "text": "08 · Nephritic vs nephrotic (EN) | ",
@@ -18937,8 +18953,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Reviewer trial · open, after Omarkie 0.3.1 installs",
       "lines": [
-        263,
-        265
+        264,
+        266
       ],
       "kind": "prose",
       "text": "Desktop build / OS / display:  \nA/B reveal key:  \nTrial decision:",
@@ -18953,8 +18969,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        267,
-        267
+        268,
+        268
       ],
       "kind": "heading",
       "text": "## Post-reveal note · Claude rating detail",
@@ -18969,8 +18985,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        269,
-        269
+        270,
+        270
       ],
       "kind": "prose",
       "text": "Reviewer: stop here until your A/B reveal is recorded above. This note names each sheet and its format tells.",
@@ -18985,8 +19001,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        271,
-        271
+        272,
+        272
       ],
       "kind": "prose",
       "text": "- Format tells left after blinding: Mermaid flow, sentence-length table cells, a cards section that asks about facts above it.",
@@ -19001,8 +19017,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        272,
-        272
+        273,
+        273
       ],
       "kind": "prose",
       "text": "- Scores: round 4, scan/discrimination/traps/density/**overall**, first reading then swapped reading.",
@@ -19017,8 +19033,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        274,
-        274
+        275,
+        275
       ],
       "kind": "table-header",
       "text": "| Fixture | Estudio | Hand-made | What still holds Estudio back |",
@@ -19033,8 +19049,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        275,
-        275
+        276,
+        276
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- | --- |",
@@ -19049,8 +19065,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        276,
-        276
+        277,
+        277
       ],
       "kind": "table-row",
       "text": "01 · ADHF ward guide | 4/4.5/4.5/4/**4** · 4/4/4.5/4/**4** | 4/4/3.5/3/**3.5** · 4/4/4/3/**3.5** | unbranched flow, not tied to the four profiles; one-line sections",
@@ -19065,8 +19081,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        277,
-        277
+        278,
+        278
       ],
       "kind": "table-row",
       "text": "02 · Nota de evolución | 3.5/4/4/4/**4** · 3.5/4/4/3.5/**4** | 4/3.5/3/3/**3** · 4/3.5/3/3.5/**3.5** | long bullets; admission data in several sections",
@@ -19081,8 +19097,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        278,
-        278
+        279,
+        279
       ],
       "kind": "table-row",
       "text": "03 · Hipertermia maligna | 4/4/4.5/4.5/**4** · 4/4/5/4/**4** | 4.5/4/4/3/**3.5** · 4.5/4/3.5/3.5/**3.5** | doses stand apart from the flow",
@@ -19097,8 +19113,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        279,
-        279
+        280,
+        280
       ],
       "kind": "table-row",
       "text": "04 · Beta blockers | 4/4/4/4.5/**4** · 4/4/4.5/4.5/**4** | 4/4.5/4/3/**3.5** · 4/4.5/4/3/**3.5** | sentences close to the note's own; overdose in two sections",
@@ -19113,8 +19129,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        280,
-        280
+        281,
+        281
       ],
       "kind": "table-row",
       "text": "05 · Algoritmo PCR/RCP | 4/4.5/4/4/**4** · 3.5/4.5/4/4/**4** | 4/4/4/3.5/**4** · 4.5/4.5/4.5/3.5/**4** | flow has no rhythm check and no shock sequence",
@@ -19129,8 +19145,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        281,
-        281
+        282,
+        282
       ],
       "kind": "table-row",
       "text": "06 · Acid-base | 3.5/4/4.5/4/**4** · 3.5/4.5/4.5/4/**4** | 4.5/4.5/4/4/**4** · 4.5/4/4/4/**4** | gap formula and ranges come after the steps that need them",
@@ -19145,8 +19161,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        282,
-        282
+        283,
+        283
       ],
       "kind": "table-row",
       "text": "07 · Metformina y ERC | 3.5/3.5/4/4/**4** · 3.5/3.5/4/4/**4** | 4.5/4.5/4/3.5/**4** · 4.5/4.5/4/4/**4** | contrast rule split between Nunca and Números",
@@ -19161,8 +19177,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        283,
-        283
+        284,
+        284
       ],
       "kind": "table-row",
       "text": "08 · Nephritic vs nephrotic | 4/4.5/4.5/4.5/**4.5** · 4.5/5/4.5/4.5/**4.5** | 4.5/4.5/4/3.5/**4** · 4/4/4/3/**3.5** | wordy table cells",
@@ -19177,8 +19193,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        284,
-        284
+        285,
+        285
       ],
       "kind": "table-row",
       "text": "**Mean overall** | **4.06** · **4.06** | **3.69** · **3.69** | target ≥4 overall: **pass**",
@@ -19193,8 +19209,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        286,
-        286
+        287,
+        287
       ],
       "kind": "prose",
       "text": "- Invented facts: Estudio 0 in 8 sheets. The readers named five small wordings: 01 a flow that sends every patient to furosemide (the note spares warm and dry) and \"diuretic\" added to \"dose-response curve\"; 02 a flow that reads as if easier breathing led to the dose change, and \"mal controlada\" set beside 152/88; 08 a card that says \"within 1-3 days of pharyngitis\" for \"synpharyngitic\". Hand-made: 8/8 sheets had claims the note does not state (e.g. 07 a restart condition, 04 \"first-line antidote\").",
@@ -19209,8 +19225,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail",
       "lines": [
-        287,
-        287
+        288,
+        288
       ],
       "kind": "prose",
       "text": "- Weakest: scan, 3.5 on 02, 06 and 07. The hand-made sheets read faster on 02, 03, 06 and 07, and lose on repeats and dropped qualifiers.",
@@ -19225,8 +19241,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        289,
-        289
+        290,
+        290
       ],
       "kind": "heading",
       "text": "### 09–14 and new notes",
@@ -19241,8 +19257,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        291,
-        291
+        292,
+        292
       ],
       "kind": "prose",
       "text": "- Scores: scan/discrimination/traps/density/**overall**, reader 1 then reader 2 (A and B swapped).",
@@ -19257,8 +19273,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        292,
-        292
+        293,
+        293
       ],
       "kind": "prose",
       "text": "- Format tells: as above. An unbranched flow is now numbered steps, so Mermaid only shows where a flow branches.",
@@ -19273,8 +19289,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        294,
-        294
+        295,
+        295
       ],
       "kind": "table-header",
       "text": "| Note | Estudio | Hand-made |",
@@ -19289,8 +19305,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        295,
-        295
+        296,
+        296
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- |",
@@ -19305,8 +19321,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        187,
-        187
+        188,
+        188
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- |",
@@ -19321,8 +19337,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        296,
-        296
+        297,
+        297
       ],
       "kind": "table-row",
       "text": "09 · Anestesia regional | 3.5/4.5/5/3.5/**4** · 3.5/4/5/3.5/**4** | 4.5/4.5/4/3.5/**4** · 4.5/4.5/4.5/3.5/**4**",
@@ -19337,8 +19353,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        297,
-        297
+        298,
+        298
       ],
       "kind": "table-row",
       "text": "10 · Sepsis | 4/4.5/5/4/**4.5** · 4/4.5/5/4/**4.5** | 4.5/4/3.5/3/**3.5** · 4.5/4.5/4/3.5/**3.5**",
@@ -19353,8 +19369,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        298,
-        298
+        299,
+        299
       ],
       "kind": "table-row",
       "text": "11 | 3.5/4.5/5/3.5/**4** · 4/4.5/5/3.5/**4** | 4.5/4.5/3.5/3.5/**3.5** · 4.5/4.5/4/3.5/**3.5**",
@@ -19369,8 +19385,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        299,
-        299
+        300,
+        300
       ],
       "kind": "table-row",
       "text": "12 · Long chapter | 2.5/4/4.5/3/**3** · 3/4.5/5/3.5/**3.5** | 4.5/4/3.5/2.5/**3** · 4.5/4/3.5/2.5/**2.5**",
@@ -19385,8 +19401,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        300,
-        300
+        301,
+        301
       ],
       "kind": "table-row",
       "text": "13 · Tenancy | 3.5/4.5/5/3/**4** · 4/4.5/5/3.5/**4** | 4.5/4.5/3.5/4/**4** · 4.5/4.5/3.5/3.5/**3.5**",
@@ -19401,8 +19417,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        301,
-        301
+        302,
+        302
       ],
       "kind": "table-row",
       "text": "14 | 4/4.5/5/3.5/**4** · 4.5/4.5/5/4/**4.5** | 5/5/5/4/**4.5** · 5/4.5/5/4/**4.5**",
@@ -19417,8 +19433,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        302,
-        302
+        303,
+        303
       ],
       "kind": "table-row",
       "text": "15 · Cetoacidosis en UCI | 3/4.5/4.5/2.5/**3.5** · 2.5/4.5/5/2/**2.5** | 4.5/4/4.5/4/**4** · 4.5/4/4/4/**4**",
@@ -19433,8 +19449,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        303,
-        303
+        304,
+        304
       ],
       "kind": "table-row",
       "text": "16 · Anticoagulant reversal | 3/4.5/4.5/2.5/**3.5** · 2.5/4.5/4.5/2/**2.5** | 5/4.5/4.5/4.5/**4.5** · 5/4/4/4.5/**4**",
@@ -19449,8 +19465,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        304,
-        304
+        305,
+        305
       ],
       "kind": "table-row",
       "text": "17 · Preeclampsia | 3/4.5/4/2.5/**3.5** · 2.5/4.5/3.5/2/**2.5** | 4.5/4/4/3.5/**3.5** · 4.5/3.5/3.5/3.5/**3.5**",
@@ -19465,8 +19481,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        305,
-        305
+        306,
+        306
       ],
       "kind": "table-row",
       "text": "18 · Contrato de servicio | 3.5/4.5/5/3/**4** · 3/4.5/5/2.5/**3** | 4.5/4/3.5/4/**3.5** · 4.5/4.5/3.5/4/**3.5**",
@@ -19481,8 +19497,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        306,
-        306
+        307,
+        307
       ],
       "kind": "table-row",
       "text": "19 · Lithium vs valproate | 3.5/4.5/5/2.5/**3.5** · 2.5/4.5/5/2/**2.5** | 4.5/4/4/4.5/**4** · 4.5/4/4/4.5/**4**",
@@ -19497,8 +19513,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        307,
-        307
+        308,
+        308
       ],
       "kind": "table-row",
       "text": "20 · Haemostasis chapter | 2.5/3/3/2/**2** · 2.5/3/3/2/**2** | 5/5/4.5/4.5/**4.5** · 5/5/4.5/4.5/**4.5**",
@@ -19513,8 +19529,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        308,
-        308
+        309,
+        309
       ],
       "kind": "table-row",
       "text": "21 · Intoxicación por paracetamol | 3/3.5/3/3/**3** · 3/3/3/3/**3** | 4.5/4/4.5/4.5/**4.5** · 4.5/4/4.5/4.5/**4.5**",
@@ -19529,8 +19545,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        309,
-        309
+        310,
+        310
       ],
       "kind": "table-row",
       "text": "22 · Hot swollen joint | 3/4/3/3.5/**3** · 3/4/3/3.5/**3** | 4.5/4.5/4.5/4/**4.5** · 4.5/4.5/4.5/4.5/**4.5**",
@@ -19545,8 +19561,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        310,
-        310
+        311,
+        311
       ],
       "kind": "table-row",
       "text": "23 · Hiponatremia por tiazida | 3/3/4.5/3/**3** · 3/3/4/3.5/**3** | 4.5/4.5/4.5/4.5/**4.5** · 4.5/4.5/4.5/4/**4**",
@@ -19561,8 +19577,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        311,
-        311
+        312,
+        312
       ],
       "kind": "table-row",
       "text": "24 · Confined space entry | 3.5/4/4.5/3.5/**3.5** · 3.5/4.5/4.5/4/**4** | 4.5/4.5/4.5/4.5/**4.5** · 4.5/4.5/4.5/4.5/**4.5**",
@@ -19577,8 +19593,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        312,
-        312
+        313,
+        313
       ],
       "kind": "table-row",
       "text": "25 · Antibiotic PK/PD | 3.5/4/4.5/4/**3.5** · 3.5/4/4.5/4/**3.5** | 4.5/4.5/4/4/**4** · 4.5/4.5/4/4/**4**",
@@ -19593,8 +19609,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        313,
-        313
+        314,
+        314
       ],
       "kind": "table-row",
       "text": "26 · Major burns chapter | 2.5/4/3/2.5/**2** · 2/3.5/3/2.5/**2** | 4.5/4.5/4/4.5/**4** · 4.5/4.5/4/4.5/**4**",
@@ -19609,8 +19625,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        315,
-        315
+        316,
+        316
       ],
       "kind": "prose",
       "text": "27–31, against the version before instead of a hand-made sheet:",
@@ -19625,8 +19641,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        317,
-        317
+        318,
+        318
       ],
       "kind": "table-header",
       "text": "| Note | Estudio now | Estudio before |",
@@ -19641,8 +19657,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        318,
-        318
+        319,
+        319
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- |",
@@ -19657,8 +19673,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        319,
-        319
+        320,
+        320
       ],
       "kind": "table-row",
       "text": "27 · Varices | 3/2.5/2.5/2/**2** · 3.5/3/3/2.5/**2.5** | 3.5/4.5/4.5/3.5/**4** · 4/4.5/4.5/3.5/**4**",
@@ -19673,8 +19689,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        320,
-        320
+        321,
+        321
       ],
       "kind": "table-row",
       "text": "28 · Acute vertigo | 4/4.5/4.5/4.5/**4.5** · 4/4.5/4.5/4.5/**4.5** | 3/2/4/3/**2.5** · 3.5/2.5/4/3/**2.5**",
@@ -19689,8 +19705,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        321,
-        321
+        322,
+        322
       ],
       "kind": "table-row",
       "text": "29 · Biliary pancreatitis, day 3 | 4/3.5/3.5/4.5/**4** · 3.5/3.5/3.5/4/**3.5** | 3.5/3.5/4/3.5/**3.5** · 3.5/3.5/4.5/3.5/**4**",
@@ -19705,8 +19721,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        322,
-        322
+        323,
+        323
       ],
       "kind": "table-row",
       "text": "30 · Festival entry rules | 4/4.5/4.5/4.5/**4** · 4/4.5/4.5/4.5/**4.5** | 3/4/4/3/**3** · 3/4/4/3/**3**",
@@ -19721,8 +19737,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Post-reveal note · Claude rating detail / 09–14 and new notes",
       "lines": [
-        323,
-        323
+        324,
+        324
       ],
       "kind": "table-row",
       "text": "31 · Iron and hepcidin | 4/3.5/4/4.5/**4** · 4/4/4/4.5/**4** | 3/4/3/2.5/**3** · 3/4/3.5/2.5/**3**",

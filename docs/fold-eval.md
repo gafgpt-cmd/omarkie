@@ -157,6 +157,7 @@ What held the new notes back. In every blank listed here the reply had the right
 | "—?" in place of a right number: "≥ 10 mmHg" against "a partir de 10 mmHg" | 27 | open |
 | An order filed under "Never", since its passage ends in a "not" | 29 | open |
 | A short form the note does not use passes the term check ("TG") | 29 | open |
+| The retry splits one line in two, the block runs over its eight lines, and the cut takes the limit (35 kg) while its formula stays | 31 | open |
 
 - One fix is not in the table, since no recorded reply met it: a short Catalan line such as "Una barca espera a la cambra. Resclosa del canal" was read as Spanish and asked for again.
 - The recorded replies of 09–26 were checked again with the fixes. Sixteen of the eighteen sheets are the same. 21 shows the window and one plasma row in place of two. 26 loses a second "Low voltage" row, and the room goes to an item the model had ranked higher, toxic shock syndrome, in place of the start of enteral feeding.
