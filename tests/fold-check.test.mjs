@@ -22,6 +22,7 @@ import {
   detectLanguage,
   extractPayload,
   hasRuleException,
+  isConditionalOrder,
   isMedicalText,
   isRedFlag,
   isWrongLanguage,
@@ -1124,6 +1125,40 @@ test("number: a route before a time span is a duration, and a limit after an unl
     ["fever 15 min", "fever over 15 minutes"], ["≤ 1,000 volts", "injuries of 1,000 volts or more"], ["≥ 1,000 volts", "injuries of 1,000 volts"],
     ["≥ 1,000 volts", "1,000 volts burn deep or more"],
   ]) assert.equal(number(line, quote), "fail", `${line} from "${quote}"`);
+});
+
+test("negation (ES + CA + EN): \"no hace falta ninguna\" and \"no es técnicamente posible\" negate once", () => {
+  const checks = (line, quote) => checkLine(line, [quote]).checks;
+  const shunt = "Si se colocó un TIPS, no hace falta ninguna de las dos.", ligation = "Escleroterapia si la ligadura no es técnicamente posible.";
+  assert.equal(checks("Si TIPS, ninguna de las dos", shunt).negation, "pass");
+  assert.equal(checks("Si TIPS, las dos", shunt).negation, "fail");
+  assert.deepEqual(["Sin antibiótico, no hace falta ninguna dosis", "Sin antibiótico; ninguna dosis de rescate"].map(text => extractPayload(text).negation.length), [2, 2], "a new clause negates anew");
+  assert.deepEqual([checks("Escleroterapia si ligadura técnicamente no posible", ligation)].map(({ negation, uncertainty }) => [negation, uncertainty]), [["pass", "pass"]]);
+  assert.equal(checks("Escleroterapia si ligadura técnicamente posible", ligation).negation, "fail");
+  assert.deepEqual([checks("Sclerotherapy if banding technically not possible", "Sclerotherapy if banding is not technically possible.")].map(({ negation, uncertainty }) => [negation, uncertainty]), [["pass", "pass"]]);
+});
+
+test("number: \"a partir de 10 mmHg\" is a minimum, so ≥ 10 mmHg stands and ≤ 10 mmHg does not", () => {
+  const number = (line, quote) => checkLine(line, [quote]).checks.number;
+  for (const [line, quote] of [["≥ 10 mmHg", "es clínicamente significativa a partir de 10 mmHg"], ["≥ 65 años", "a partir de los 65 años"], ["≥ 35 kg", "a partir dels 35 kg"]])
+    assert.equal(number(line, quote), "pass", `${line} from "${quote}"`);
+  for (const [line, quote] of [["≤ 10 mmHg", "es clínicamente significativa a partir de 10 mmHg"], ["≥ 10 mmHg", "es de 10 mmHg"]])
+    assert.equal(number(line, quote), "fail", `${line} from "${quote}"`);
+});
+
+test("technical terms: a two-letter short form needs its own two words side by side in the note", () => {
+  const note = "Triglicéridos de 168 mg/dL. El páncreas queda tapado por gas. Presión arterial de 100/60 mmHg. Una dosis intramuscular de vitamina K. Suero glucosado al 5 %.";
+  const terms = sourceTerms(note), extra = line => checkTerms(line, terms).extra;
+  assert.deepEqual(extra("TG 168 mg/dL"), ["TG"], "\"tapado por gas\" gives its initials by chance");
+  assert.deepEqual(extra("PA 100/60 mmHg; dosis IM; SG al 5 %"), []);
+  assert.deepEqual(extra("Fase II, tipo IV"), [], "a Roman numeral is no short form");
+  assert.deepEqual(checkTerms("TG 168 mg/dL", sourceTerms(`${note} TG al ingreso.`)).extra, []);
+});
+
+test("an order with a condition is told from a ban (ES, EN)", () => {
+  for (const text of ["TC con contraste si empeora el dolor; si no, no se hace", "Repeat the CT if the fever returns"]) assert.equal(isConditionalOrder(text), true, text);
+  for (const text of ["No repetir la TC si el dolor cede", "Evitar AINE si hay fracaso renal", "Nada de dieta si hay íleo", "Metformina contraindicada si FG < 30", "Solo TC si hay fiebre",
+    "Never flush with heparin if platelets fall", "TC con contraste hoy", "", null]) assert.equal(isConditionalOrder(text), false, String(text));
 });
 
 test("an exception is read the same however often it is asked, in every language, and a plain ban has none", () => {

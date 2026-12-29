@@ -169,6 +169,10 @@ export declare function extractPolarity(text: string): Pick<PayloadTokens, "nega
 export declare function isRedFlag(text: string): boolean;
 /** Whether text states a rule carrying an explicit exception (except, unless, salvo, excepto, a menos que). */
 export declare function hasRuleException(text: string): boolean;
+/** Whether text orders something under a condition and forbids nothing before its first stop. */
+export declare function isConditionalOrder(text: string): boolean;
+/** Whether a heading or label bans what stands under it ("Contraindications", "Nunca", "Errores a evitar"). */
+export declare function isBanLabel(text: string): boolean;
 /** The moment a "now" in text stands on, given just before the quote, that text leaves out; null when it owes none. */
 export declare function undatedNow(text: string, before: string): string | null;
 export declare function detectLanguage(text: string): "en" | "es" | "ca" | "ro" | "zh" | null;

@@ -77,10 +77,10 @@ const NEGATION_PLAIN = [
   // Single-word EN
   "cannot", "never", "without", "neither", "nor", "none", "avoid", "prohibit", "prohibited", "forbid", "forbidden", "absence", "not", "no",
   // ES
-  "nunca", "jamás", "ningún", "ninguno", "ninguna", "ningunos", "ningunas", "tampoco", "sin",
+  "nunca", "jamás", "tampoco", "sin",
   "evitar", "evite", "evítese", "prohibido", "prohibida", "prohibidos", "prohibidas", "prohíbe", "ausencia", "ni",
   // CA
-  "mai", "ningú", "tampoc", "enlloc", "eviteu", "eviti", "prohibits", "prohibides", "prohibeix", "absència",
+  "mai", "tampoc", "enlloc", "eviteu", "eviti", "prohibits", "prohibides", "prohibeix", "absència",
 ];
 const NEGATION_EXCEPTION = [
   "salvo", "excepto", "excluyendo", "exceptuando",
@@ -95,8 +95,10 @@ const SENSE_CA = "(?<!(?<![\\p{L}])(?:a|an|the|this|that|any|some|common|no|of|i
 // nothing to a clause already negated ("no hi ha cap risc" is one negation).
 const CAP_CA = "(?<!(?<![\\p{L}])(?:no|sense|mai|ni)(?![\\p{L}])[^.;:!?\\n]{0,60})"
   + "cap\\s+(?:dels|de\\s+les|cas|manera|moment|pacients?|persona|contra-?indicaci[oó]|evid[eè]ncia|difer[eè]ncia|risc|efecte|benefici|tractament|f[aà]rmac|medicament|estudi|assaig|dosi|canvi|signe|s[ií]mptoma|prova|motiu|altr[ea]|d['’]ells|d['’]elles)";
+// "No hace falta ninguna de las dos" negates once, as "ninguna de las dos" does.
+const NONE_ES_CA = "(?<!(?<![\\p{L}])(?:no|sin|sense)(?![\\p{L}])[^.,;:!?\\n]{0,60})(?:ningún|ningun[oa]s?|ningú)";
 const NEGATION_PLAIN_RE = new RegExp(
-  `${BOUND_L}(?:${phraseAlt(NEGATION_PLAIN)}|non-[\\p{L}]+|${SENSE_CA}|${CAP_CA})${BOUND_R}`,
+  `${BOUND_L}(?:${phraseAlt(NEGATION_PLAIN)}|non-[\\p{L}]+|${SENSE_CA}|${CAP_CA}|${NONE_ES_CA})${BOUND_R}`,
   "giu",
 );
 const NEGATION_EXCEPTION_RE = wordRegex(NEGATION_EXCEPTION);
@@ -245,7 +247,11 @@ const UNCERTAINTY_CERT_RE = new RegExp(
   `${BOUND_L}(?:${phraseAlt(UNCERTAINTY_CERTAINTY)}|siempre(?!\\s+(?:que|y\\s+cuando)${BOUND_R})|sempre(?!\\s+(?:que|i\\s+quan)${BOUND_R}))${BOUND_R}`,
   "giu",
 );
-const NEGATED_MODAL_PREFIX_RE = new RegExp(`${BOUND_L}(?:no|not|nunca|never|jamás|mai)\\s+$`, "iu");
+// "No es técnicamente posible" and "técnicamente no posible" negate the same word.
+const NEGATED_MODAL_PREFIX_RE = new RegExp(
+  `${BOUND_L}(?:no|not|nunca|never|jamás|mai)\\s+(?:(?:es|son|sea|sean|era|fue|está|están|és|són|sigui|siguin|està|estan|be)\\s+)?(?:\\p{L}+(?:mente|ment|ly)\\s+)?$`,
+  "iu",
+);
 
 function extractUncertainty(text) {
   const out = [];
@@ -254,7 +260,7 @@ function extractUncertainty(text) {
   const highMatches = collectMatches(text, UNCERTAINTY_HIGH_RE);
   const certMatches = collectMatches(text, UNCERTAINTY_CERT_RE);
 
-  const isNegatedBefore = index => NEGATED_MODAL_PREFIX_RE.test(text.slice(Math.max(0, index - 16), index));
+  const isNegatedBefore = index => NEGATED_MODAL_PREFIX_RE.test(text.slice(Math.max(0, index - 48), index));
 
   for (const m of lowMatches) {
     if (isNegatedBefore(m.index)) continue;
@@ -687,9 +693,10 @@ const TRAILING_DIR_RE = new RegExp(
   "iu",
 );
 // Words that bound a number the way a symbol does. They never fail a line that drops them; they let "max 900 mg"
-// stand for "up to 900 mg" and "≥ 65 years" for "65 years or older", and refuse a maximum rewritten as a minimum.
+// stand for "up to 900 mg" and "≥ 65 years" for "65 years or older" or "a partir de los 65 años", and refuse a maximum
+// rewritten as a minimum.
 const LEADING_LIMIT_RE = new RegExp(
-  `(?<!\\p{N}\\s*)${BOUND_L}(?:(max|máx|máximo|maximum|màx|màxim|within|dentro\\s+de|en\\s+un\\s+plazo\\s+de|dins\\s+de|en\\s+un\\s+termini\\s+de)|(min|mín|mínimo|minimum|mínim))\\.?:?\\s+$`,
+  `(?<!\\p{N}\\s*)${BOUND_L}(?:(max|máx|máximo|maximum|màx|màxim|within|dentro\\s+de|en\\s+un\\s+plazo\\s+de|dins\\s+de|en\\s+un\\s+termini\\s+de)|(min|mín|mínimo|minimum|mínim|a\\s+partir\\s+de(?:ls?|\\s+(?:los|las|les))?))\\.?:?\\s+$`,
   "iu",
 );
 // "supere 250 €", "exceeds 40 mg", "un tope de 1.800 €": a verb or noun that says a limit is crossed or set.
@@ -1240,6 +1247,23 @@ export function hasRuleException(text) {
   return RULE_EXCEPTION_RE.test(value) || ZH_EXCEPTION_RE.test(value);
 }
 
+const NOTHING_OF_RE = wordRegex(["nada de", "res de", "nothing"], "iu");
+
+/**
+ * Whether text orders something under a condition and forbids nothing before its first stop: "TC si empeora el dolor; si
+ * no, no se hace" under a "Never" heading reads as a ban on the scan it asks for.
+ */
+export function isConditionalOrder(text) {
+  const order = (typeof text === "string" ? text.normalize("NFC") : "").split(/;|\.(?=\s|$)/u)[0];
+  const { negation, restriction, condition } = extractPolarity(order);
+  return condition.some(token => token.kind === "conditional") && !negation.length && !restriction.length && !isRedFlag(order) && !NOTHING_OF_RE.test(order);
+}
+
+const BAN_LABEL_RE = /(?:^|[^\p{L}])(?:nunca|jam[aá]s|never|mai|prohib\p{L}*|forbid\p{L}*|evit\p{L}*|avoid\p{L}*|restric\p{L}*|error(?:e?s)?|mistakes?|pitfalls?|traps?|trampas?|paranys?|(?:pre)?cauci\p{L}*|(?:pre)?cautions?|cuidado|compte|peligr\p{L}*|perill\p{L}*|dangers?|(?:qu[eéè]|cu[aá]ndo|quan)\s+no|(?:what|when|who)\s+not|no\s+(?:hacer|usar|dar|fer|donar)|do\s+not|don['’]?ts?)(?![\p{L}])/iu;
+
+/** Whether a heading or label bans what stands under it ("Contraindications", "Nunca", "Errores a evitar"). */
+export const isBanLabel = text => isRedFlag(text) || BAN_LABEL_RE.test(typeof text === "string" ? text.normalize("NFC") : "");
+
 const NOW_RE = wordRegex(["now", "ahora", "ara", "acum"], "iu");
 const NOW_NOT_YET_RE = wordRegex(["for now", "right now", "por ahora", "de momento", "per ara", "deocamdată"], "iu");
 const SINCE_WHEN_RE = new RegExp(
@@ -1318,8 +1342,10 @@ const TECH_RE = new RegExp(
 );
 // Sheet-level grouping labels the prompt itself names ("a blood count" / "hemograma", "diagnóstico", "pronóstico").
 const TERM_META_WORDS = new Set(["hemograma", "diagnostico", "diagnosis", "pronostico", "prognosis", "dosis", "dose"]);
-const ACRONYM_RE = /\b[A-Z][A-Z0-9]{2,7}\b/g;
-const ACRONYM_SKIP = new Set(["AND", "NOT", "FOR", "THE", "SIN", "CON", "POR", "LAS", "LOS", "DEL", "UNA", "QUE", "SON", "MAS", "MIN", "MAX", "EUR", "USD", "III", "VII", "VIII", "XII"]);
+const ACRONYM_RE = /\b(?:[A-Z][A-Z0-9]{2,7}|[A-Z]{2})\b/g;
+const ACRONYM_SKIP = new Set(["AND", "NOT", "FOR", "THE", "SIN", "CON", "POR", "LAS", "LOS", "DEL", "UNA", "QUE", "SON", "MAS", "MIN", "MAX", "EUR", "USD", "II", "III", "IV", "VI", "VII", "VIII", "IX", "XI", "XII"]);
+// Two initials meet by chance in any text ("tapado por gas" is no TG), so their words must stand side by side.
+const WORD_PAIR_RE = /(?=(?<![\p{L}\p{N}])(\p{L}[\p{L}\p{N}]*)(?:[^\S\n]+|\n|-)(?:(?:of|de|del)\s+)?(\p{L}[\p{L}\p{N}]*))/gu;
 const FUNC_INITIAL = new Set(["of", "the", "and", "in", "to", "for", "with", "on", "by", "de", "del", "la", "el", "los", "las", "en", "con", "por", "para", "y", "e", "o", "a"]);
 
 const MEDICAL_NOTE_RE = new RegExp(
@@ -1395,6 +1421,8 @@ export function sourceTerms(text) {
       }
     }
   }
+  const pairs = [...foldAscii(clean).matchAll(WORD_PAIR_RE)].map(([, first, second]) => [first, second]).filter(pair => !pair.some(word => FUNC_INITIAL.has(word)));
+  for (const [first, second] of [...pairs, ...rawContent.map(splitInitialsParts)]) if (second) acronyms.add(`${first[0]}${second[0]}`.toUpperCase());
   return { vocab, prefixes, acronyms, lang: detectLanguage(rawText) };
 }
 
