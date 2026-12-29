@@ -13,6 +13,7 @@ import {
   NUMBER_GAP,
   PAYLOAD_CLASSES,
   checkFormat,
+  checkLadderChunk,
   checkLine,
   checkMonotonic,
   checkPins,
@@ -21,6 +22,7 @@ import {
   countWords,
   detectLanguage,
   extractPayload,
+  extractPolarity,
   hasRuleException,
   isConditionalOrder,
   isLeaveOrTarget,
@@ -1041,6 +1043,7 @@ test("negation (ES + EN): \"no hace falta ninguna\" and \"no es técnicamente po
   ]) assert.equal(checks(line, quote), false, `${line} from "${quote}"`);
 });
 
+<<<<<<< HEAD
 test("technical terms and acronyms: flags near-word swaps and ungrounded terms while accepting note vocabulary", () => {
   const cardiacNote = "The prolonged Phase 2 plateau establishes a long effective refractory period that prevents tetanic contraction in cardiac muscle, whereas skeletal fibres allow temporal summation and fused tetanus. Cerebrospinal fluid H+ and diabetic ketoacidosis alter PaCO2.";
   const terms = sourceTerms(cardiacNote);
@@ -1255,4 +1258,209 @@ test("a short title in the sheet's own language owes no word to a note in anothe
   const terms = { ...sourceTerms(note), lang: "en" };
   assert.equal(checkTerms("Glomerulonefritis aguda", { ...terms, translated: true }).ok, true);
   assert.equal(checkTerms("Glomerulonephritis", terms).ok, false);
+});
+
+// Intent (fold-design.md §4.4): number ranges, mixed thousand/decimal separators, and scaled units stay grounded.
+test("number ranges: two-endpoint composition, split peers, failure codes, mixed separators and scaled denominators", () => {
+  assert.equal(checkLine("Target MAP 65-80 mmHg.", "Target MAP 65 mmHg; upper ceiling 80 mmHg.").ok, true);
+  assert.equal(checkLine("Target MAP >65-80 mmHg.", "Target MAP 65 mmHg; upper ceiling 80 mmHg.").checks.number, "fail");
+  assert.equal(checkLine("Target 65-80 mmHg.", "Target 65 mmHg; upper 80 g.").checks.number, "fail");
+  assert.equal(checkLine("Target 65-80 mmHg.", "Target 65 mmHg.").checks.number, "fail");
+
+  const rangeDir = checkLine("eGFR >30-44 mL/min.", "eGFR 30-44 mL/min.");
+  assert.equal(rangeDir.checks.number, "fail");
+  assert.equal(rangeDir.findings[0].code, "direction_mismatch");
+  assert.equal(rangeDir.text, "eGFR —?.");
+
+  const rangeUnit = checkLine("Dose 30-44 mcg.", "Dose 30-44 mg.");
+  assert.equal(rangeUnit.checks.number, "fail");
+  assert.equal(rangeUnit.findings[0].code, "unit_mismatch");
+
+  const rangeInv = checkLine("Dose 30-50 mg.", "Dose 30-44 mg.");
+  assert.equal(rangeInv.checks.number, "fail");
+  assert.equal(rangeInv.findings[0].code, "invented_number");
+
+  assert.equal(checkLine("Start at 30 mL/min and cap at 44 mL/min.", "eGFR 30-44 mL/min.").ok, true);
+  assert.equal(checkLine("Cap at 44 mL/min and start at 30 mL/min.", "eGFR 30-44 mL/min.").ok, true);
+  assert.equal(checkLine("Start at 30 mL/min.", "eGFR 30-44 mL/min.").checks.number, "fail");
+  assert.equal(checkLine("Start at 30 mL/min and cap at 44 mg.", "eGFR 30-44 mL/min.").checks.number, "fail");
+  assert.equal(checkLine("Start at >30 mL/min and cap at 44 mL/min.", "eGFR 30-44 mL/min.").checks.number, "fail");
+  assert.equal(checkLine("Start at 30 mL/min and cap at 44 mL/min.", "eGFR >30-44 mL/min.").checks.number, "fail");
+
+  assert.equal(checkLine("Dose 1500.5 mg.", "Dose 1.500,5 mg.").ok, true);
+  assert.equal(checkLine("Delta -1500.5 mg.", "Delta -1.500,5 mg.").ok, true);
+  assert.equal(checkLine("Dose 15005 mg.", "Dose 1.500,5 mg.").checks.number, "fail");
+  assert.equal(checkLine("Dose 1500.5 mg.", "Dose 1,500.5 mg.").ok, true);
+  assert.equal(checkLine("Dose 1.5 mg.", "Dose 1,500.5 mg.").checks.number, "fail");
+  assert.equal(checkLine("Dose 1500 mg.", "Dose 1,500 mg.").ok, true);
+  assert.equal(checkLine("Dose 1.5 mg.", "Dose 1,5 mg.").ok, true);
+  assert.equal(checkLine("Dose 15 mg.", "Dose 1,5 mg.").checks.number, "fail");
+  assert.equal(checkLine("Concentration 50 mg/100mL.", "Concentration 50 mg/100ml.").ok, true);
+  assert.equal(checkLine("eGFR 45 mL/min/1.73m2.", "eGFR 45 mL/min/1.73m².").ok, true);
+});
+
+// Intent (fold-design.md §4.4): uncertainty tiers report exact lost/added hedges and never misread "poco frecuente" as high frequency.
+test("uncertainty (EN + ES): reports exact findings for certainty upgrades, low/mid-to-high upgrades and high-to-low downgrades", () => {
+  const certUp = checkLine("Definitely causes hyperkalemia.", "May cause hyperkalemia.");
+  assert.equal(certUp.checks.uncertainty, "fail");
+  assert.equal(certUp.findings[0].code, "upgraded_to_certainty");
+  assert.deepEqual(certUp.findings[0].missing, ["May"]);
+  assert.deepEqual(certUp.findings[0].extra, ["Definitely"]);
+  assert.equal(checkLine("Always monitor; may occur.", "May occur; always monitor.").checks.uncertainty, "pass");
+
+  const lowUp = checkLine("Commonly causes rash.", "Rarely causes rash.");
+  assert.equal(lowUp.checks.uncertainty, "fail");
+  assert.equal(lowUp.findings[0].code, "upgraded_frequency");
+  assert.deepEqual(lowUp.findings[0].missing, ["Rarely"]);
+  assert.deepEqual(lowUp.findings[0].extra, ["Commonly"]);
+
+  const esLowUp = checkLine("La reacción es frecuente.", "La reacción es poco frecuente.");
+  assert.equal(esLowUp.checks.uncertainty, "fail");
+  assert.equal(esLowUp.findings[0].code, "upgraded_frequency");
+  assert.deepEqual(esLowUp.findings[0].missing, ["poco frecuente"]);
+  assert.deepEqual(esLowUp.findings[0].extra, ["frecuente"]);
+
+  const midUp = checkLine("Frequently causes dizziness.", "May cause dizziness.");
+  assert.equal(midUp.checks.uncertainty, "fail");
+  assert.equal(midUp.findings[0].code, "upgraded_frequency");
+  assert.deepEqual(midUp.findings[0].missing, ["May"]);
+  assert.deepEqual(midUp.findings[0].extra, ["Frequently"]);
+  assert.equal(checkLine("Frequently causes dizziness.", "May cause dizziness; often mild.").checks.uncertainty, "pass");
+
+  const highDown = checkLine("Rarely causes fatigue.", "Usually causes fatigue.");
+  assert.equal(highDown.checks.uncertainty, "fail");
+  assert.equal(highDown.findings[0].code, "inverted_frequency");
+  assert.deepEqual(highDown.findings[0].missing, ["Usually"]);
+  assert.deepEqual(highDown.findings[0].extra, ["Rarely"]);
+});
+
+// Intent (fold-design.md §4.4): multi-clause negation, two-author citations, extractPolarity, inline fences and evidence validation.
+test("payload-loss edge contracts: partial negation loss, two-author citations, extractPolarity, inline fences and validateEvidence", () => {
+  const partialNeg = checkLine("Do not give NSAIDs; use opioids.", "Do not give NSAIDs; never use opioids.");
+  assert.equal(partialNeg.checks.negation, "fail");
+  assert.equal(partialNeg.findings[0].code, "dropped_negation");
+  assert.deepEqual(partialNeg.findings[0].missing, ["never"]);
+
+  const twoAuthEv = "Smith & Jones (2024) reported a 20% reduction.";
+  assert.equal(checkLine("Smith & Jones (2024): 20% reduction.", twoAuthEv).ok, true);
+  const dropTwoAuth = checkLine("20% reduction.", twoAuthEv);
+  assert.equal(dropTwoAuth.checks.attribution, "fail");
+  assert.deepEqual(dropTwoAuth.findings[0].missing, ["Smith & Jones (2024)"]);
+  assert.equal(checkLine("García y López (2023): menor riesgo.", "García y López (2023) hallaron menor riesgo.").ok, true);
+
+  const pol = extractPolarity("Do not stop beta-blocker unless shock.");
+  assert.deepEqual(pol.negation.map(t => t.raw), ["Do not"]);
+  assert.deepEqual(pol.condition.map(t => t.kind), ["negative_conditional"]);
+
+  const inlineFence = checkFormat("Give ```40 mg``` IV.");
+  assert.equal(inlineFence.ok, false);
+  assert.equal(inlineFence.sanitized, "Give 40 mg IV.");
+
+  const badUnit = validateEvidence(null, []);
+  assert.equal(badUnit.ok, false);
+  assert.deepEqual(badUnit.problems, ["unitText must be a string"]);
+  const badShape = validateEvidence("Start 40 mg.", [{ quote: "40 mg" }]);
+  assert.equal(badShape.ok, false);
+  assert.deepEqual(badShape.problems, ["evidence[0]: invalid evidence shape"]);
+});
+
+// Intent (fold-design.md §4.4): Glass pins accept text-field objects, enforce digit boundaries, exception subclauses and multi-clause quotes.
+test("checkPins: text-field pin objects, digit boundaries, exception subclauses, multi-clause quotes and polarity-checked fuzzy matches", () => {
+  assert.equal(checkPins("Start IV furosemide 40 mg.", [{ id: "p1", text: "furosemide 40 mg" }, { id: "p0" }]).ok, true);
+  assert.equal(checkPins("Start IV saline.", [{ id: "p1", text: "furosemide 40 mg" }]).ok, false);
+  assert.equal(checkPins("Give 40.5 cycles.", ["40"]).ok, false);
+  assert.equal(checkPins("Give 40 cycles.", ["40"]).ok, true);
+
+  assert.equal(checkPins("Do not stop beta-blocker unless shock.", ["shock"]).ok, true);
+  assert.equal(checkPins("Do not stop beta-blocker unless shock.", ["beta-blocker"]).ok, false);
+
+  assert.equal(checkPins("Give 40 mg IV; check potassium level.", ["Give 40 mg; check potassium"]).ok, true);
+  assert.equal(checkPins("Give 40 mg IV.", ["Give 40 mg; check potassium"]).ok, false);
+  const flipped = checkPins("Stop beta-blocker abruptly.", [{ id: "p2", quote: "do not stop beta-blocker abruptly" }]);
+  assert.equal(flipped.ok, false);
+  assert.equal(flipped.findings[0].code, "pin_out_of_fold");
+  assert.deepEqual(flipped.findings[0].missing, ["do not stop beta-blocker abruptly"]);
+  assert.deepEqual(flipped.outOfFold, [{ id: "p2", quote: "do not stop beta-blocker abruptly" }]);
+});
+
+// Intent (fold-design.md §4.4): checkLadderChunk skips empty chunks, forwards valid pins and enforces section grounding, checks and monotonicity.
+test("checkLadderChunk: empty chunks, pin forwarding, section grounding/fallback/monotonicity and FOLD_INVALID", async () => {
+  let called = 0;
+  const emptyRes = await checkLadderChunk(async () => { called += 1; return {}; }, {
+    units: [{ elementId: "code-1", kind: "code", raw: true, text: "const x = 1;" }],
+    stops: new Map(),
+  });
+  assert.equal(called, 0);
+  assert.deepEqual(emptyRes, { written: [], sections: [], warnings: 0, retried: [] });
+
+  const secId = "heading-sec1";
+  const otherSecId = "heading-sec2";
+  const u1 = { elementId: "paragraph-u1", kind: "paragraph", sectionId: secId, raw: false, text: "Do not give NSAIDs in severe renal failure." };
+  const u2 = { elementId: "paragraph-u2", kind: "paragraph", sectionId: otherSecId, raw: false, text: "Monitor potassium closely during rounds." };
+  const h1 = { elementId: secId, kind: "heading", sectionId: secId, raw: false, text: "Renal precautions" };
+  const h2 = { elementId: otherSecId, kind: "heading", sectionId: otherSecId, raw: false, text: "Potassium monitoring" };
+  const stops = new Map([
+    [u1.elementId, { full: u1.text, brief: u1.text }],
+    [u2.elementId, { full: u2.text, brief: u2.text }],
+    [secId, { takeaway: "Renal precautions", topic: "Renal" }],
+    [otherSecId, { takeaway: "Potassium monitoring", topic: "Potassium" }],
+  ]);
+  const ev = (unit, quote = unit.text) => ({ elementId: unit.elementId, quote, sentence: 0, start: unit.text.indexOf(quote), end: unit.text.indexOf(quote) + quote.length });
+
+  const res = await checkLadderChunk(async () => ({
+    written: [{
+      elementId: u1.elementId,
+      role: "red_flag",
+      key: { by: "model", text: "No NSAIDs in renal failure.", evidence: [ev(u1)] },
+      takeaway: { by: "model", text: "No NSAIDs in renal failure.", evidence: [ev(u1)] },
+      topic: { by: "model", text: "No NSAIDs in renal failure", evidence: [ev(u1)] },
+    }],
+    sections: [
+      {
+        elementId: "heading-unknown",
+        takeaway: { by: "model", text: "Unknown", evidence: [ev(u1)] },
+        topic: { by: "model", text: "Unknown", evidence: [ev(u1)] },
+      },
+      {
+        elementId: secId,
+        takeaway: { by: "model", text: "Monitor potassium closely.", evidence: [ev(u2)] },
+        topic: { by: "model", text: "Give NSAIDs in renal failure.", evidence: [ev(u1)] },
+      },
+      {
+        elementId: secId,
+        takeaway: { by: "model", text: "No NSAIDs in renal failure.", evidence: [ev(u1)] },
+        topic: { by: "model", text: "No NSAIDs in renal failure.", evidence: [ev(u1)] },
+      },
+      {
+        elementId: otherSecId,
+        takeaway: { by: "model", text: "Monitor potassium.", evidence: [ev(u2)] },
+        topic: { by: "model", text: "Monitor potassium closely during rounds.", evidence: [ev(u2)] },
+      },
+    ],
+  }), {
+    units: [h1, u1, h2, u2],
+    stops,
+    pins: [
+      { elementId: u1.elementId, quote: "severe renal failure" },
+      { elementId: "missing-unit", quote: "ignored" },
+      { elementId: u1.elementId, quote: "   " },
+    ],
+    sectionIds: [secId, otherSecId],
+  });
+
+  assert.equal(res.written.length, 1);
+  assert.equal(res.written[0].checks.pins, "fail");
+  assert.equal(res.sections.length, 2);
+  assert.deepEqual(res.sections[0], {
+    elementId: secId,
+    takeaway: { by: "author", text: "Renal precautions" },
+    topic: { by: "author", text: "Renal" },
+  });
+  assert.equal(res.sections[1].topic.text, "Monitor potassium.");
+  assert.ok(res.warnings >= 2);
+
+  await assert.rejects(
+    checkLadderChunk(async () => ({ written: [], sections: [] }), { units: [u1], stops }),
+    error => error.code === "FOLD_INVALID",
+  );
 });
