@@ -21,21 +21,15 @@ async function assets(t, files, extra = {}) {
 }
 
 // Names as scripts/package-linux.mjs, package-arch.mjs and package-windows.mjs write them.
-const windows = ["Omarkie-0.3.0-windows-x64-Setup.exe", "Omarkie-0.3.0-windows-x64.zip"];
 const build = {
-  "SHA256SUMS-linux-x64.txt": ["Omarkie-0.3.0+r4.gabc1234-linux-x64.deb", "Omarkie-0.3.0+r4.gabc1234-linux-x64.AppImage", "omarkie-0.3.0+r4.gabc1234-1.x86_64.rpm"],
-  "SHA256SUMS-arch.txt": ["omarkie-0.3.0.r4.gabc1234-1-x86_64.pkg.tar.zst"],
-  "SHA256SUMS-windows-x64.txt": windows,
-};
-const plain = {
-  "SHA256SUMS-linux-x64.txt": ["Omarkie-0.3.0-linux-x64.deb", "Omarkie-0.3.0-linux-x64.AppImage", "omarkie-0.3.0-1.x86_64.rpm"],
-  "SHA256SUMS-arch.txt": ["omarkie-0.3.0-1-x86_64.pkg.tar.zst"],
-  "SHA256SUMS-windows-x64.txt": windows,
+  "SHA256SUMS-linux-x64.txt": ["Omarkie-0.4.7-linux-x64.deb", "Omarkie-0.4.7-linux-x64.AppImage", "omarkie-0.4.7-1.x86_64.rpm"],
+  "SHA256SUMS-arch.txt": ["omarkie-0.4.7-1-x86_64.pkg.tar.zst"],
+  "SHA256SUMS-windows-x64.txt": ["Omarkie-0.4.7-windows-x64-Setup.exe", "Omarkie-0.4.7-windows-x64.zip"],
 };
 
 test("a main build merges every platform checksum into one verified SHA256SUMS.txt", async t => {
   const directory = await assets(t, build);
-  const names = await bundleRelease(directory, { version: "0.3.0" });
+  const names = await bundleRelease(directory, { version: "0.4.7" });
   assert.equal(names.length, 6);
   const manifest = await readFile(path.join(directory, "SHA256SUMS.txt"), "utf8");
   const lines = manifest.trimEnd().split("\n");
@@ -47,42 +41,40 @@ test("a main build merges every platform checksum into one verified SHA256SUMS.t
   }
 });
 
-test("a tagged release manifest carries the commit-count asset names", async t => {
-  const directory = await assets(t, build);
-  await bundleRelease(directory, { version: "0.3.0", tag: "v0.3.0" });
-  const manifest = await readFile(path.join(directory, "SHA256SUMS.txt"), "utf8");
-  // A tagged release carries the commit count too, so pacman -U upgrades over every earlier build.
-  assert.match(manifest, /^[0-9a-f]{64} [ *]Omarkie-0\.3\.0\+r[0-9]+\.g[0-9a-f]+-linux-x64\.deb$/m);
-  assert.match(manifest, /^[0-9a-f]{64} [ *]omarkie-0\.3\.0\.r[0-9]+\.g[0-9a-f]+-[0-9]+-(any|x86_64)\.pkg\.tar\.zst$/m);
+// Intent: the user asked that no commit count or hash is added to a version, file names included.
+test("a package named after its commit count or hash fails the bundle", async t => {
+  const counted = { deb: ["SHA256SUMS-linux-x64.txt", "Omarkie-0.4.7+r1008.gabc1234-linux-x64.deb", /Debian package/], arch: ["SHA256SUMS-arch.txt", "omarkie-0.4.7.r1008.gabc1234-1-x86_64.pkg.tar.zst", /Arch package/] };
+  for (const [manifest, name, refusal] of Object.values(counted))
+    await assert.rejects(bundleRelease(await assets(t, { ...build, [manifest]: [name] }), { version: "0.4.7", tag: "v0.4.7" }), refusal);
 });
 
-test("plain-version packages still bundle, tagged or not", async t => {
-  await bundleRelease(await assets(t, plain), { version: "0.3.0", tag: "v0.3.0" });
-  await bundleRelease(await assets(t, plain), { version: "0.3.0" });
+test("plain-version packages bundle, tagged or not", async t => {
+  await bundleRelease(await assets(t, build), { version: "0.4.7", tag: "v0.4.7" });
+  await bundleRelease(await assets(t, build), { version: "0.4.7" });
 });
 
-test("a tag that does not match package.json is refused", async t => {
+test("a tag that is not the version of its commit is refused", async t => {
   const directory = await assets(t, build);
-  await assert.rejects(bundleRelease(directory, { version: "0.3.0", tag: "v0.3.1" }), /does not match/);
+  await assert.rejects(bundleRelease(directory, { version: "0.4.7", tag: "v0.4.8" }), /does not match/);
 });
 
 test("a corrupted, unlisted, duplicated or missing package fails the bundle", async t => {
   const corrupt = await assets(t, build);
-  await writeFile(path.join(corrupt, "Omarkie-0.3.0-windows-x64-Setup.exe"), "tampered");
-  await assert.rejects(bundleRelease(corrupt, { version: "0.3.0" }), /Checksum mismatch: Omarkie-0\.3\.0-windows-x64-Setup\.exe/);
+  await writeFile(path.join(corrupt, "Omarkie-0.4.7-windows-x64-Setup.exe"), "tampered");
+  await assert.rejects(bundleRelease(corrupt, { version: "0.4.7" }), /Checksum mismatch: Omarkie-0\.4\.7-windows-x64-Setup\.exe/);
 
-  const unlisted = await assets(t, build, { "Omarkie-0.2.9-linux-x64.deb": "stale" });
-  await assert.rejects(bundleRelease(unlisted, { version: "0.3.0" }), /missing from the checksums: Omarkie-0\.2\.9-linux-x64\.deb/);
+  const unlisted = await assets(t, build, { "Omarkie-0.4.6-linux-x64.deb": "stale" });
+  await assert.rejects(bundleRelease(unlisted, { version: "0.4.7" }), /missing from the checksums: Omarkie-0\.4\.6-linux-x64\.deb/);
 
-  const twice = await assets(t, { ...build, "SHA256SUMS-extra.txt": ["omarkie-0.3.0.r4.gabc1234-1-x86_64.pkg.tar.zst"] });
-  await assert.rejects(bundleRelease(twice, { version: "0.3.0" }), /listed twice/);
+  const twice = await assets(t, { ...build, "SHA256SUMS-extra.txt": ["omarkie-0.4.7-1-x86_64.pkg.tar.zst"] });
+  await assert.rejects(bundleRelease(twice, { version: "0.4.7" }), /listed twice/);
 
-  const noDeb = await assets(t, { ...build, "SHA256SUMS-linux-x64.txt": ["Omarkie-0.3.0+r4.gabc1234-linux-x64.AppImage"] });
-  await assert.rejects(bundleRelease(noDeb, { version: "0.3.0" }), /Debian package/);
+  const noDeb = await assets(t, { ...build, "SHA256SUMS-linux-x64.txt": ["Omarkie-0.4.7-linux-x64.AppImage"] });
+  await assert.rejects(bundleRelease(noDeb, { version: "0.4.7" }), /Debian package/);
 
-  const anyArch = await assets(t, { ...build, "SHA256SUMS-arch.txt": ["omarkie-0.3.0.r4.gabc1234-1-any.pkg.tar.zst"] });
-  await assert.rejects(bundleRelease(anyArch, { version: "0.3.0" }), /Arch package/);
+  const anyArch = await assets(t, { ...build, "SHA256SUMS-arch.txt": ["omarkie-0.4.7-1-any.pkg.tar.zst"] });
+  await assert.rejects(bundleRelease(anyArch, { version: "0.4.7" }), /Arch package/);
 
   const none = await assets(t, {});
-  await assert.rejects(bundleRelease(none, { version: "0.3.0" }), /No per-platform/);
+  await assert.rejects(bundleRelease(none, { version: "0.4.7" }), /No per-platform/);
 });

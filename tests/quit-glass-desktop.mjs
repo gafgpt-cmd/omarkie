@@ -23,7 +23,7 @@ const t = createTranslator("en");
 await promisify(execFile)(process.execPath, ["scripts/icon.mjs"]);
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-quit-glass-")));
 // Own application copy per run: shards share build/ and one shard's prepare would delete another's app.
-const application = await prepareElectronApplication(process.platform === "win32" ? "windows" : process.platform, path.join(root, "application"));
+const application = await prepareElectronApplication(process.platform === "win32" ? "windows" : process.platform, { version: "0.4.1", commit: "1c6fa8ee04d1" }, path.join(root, "application"));
 
 // Every app started: one still running when a step fails is stopped before the cleanup, or deleting its
 // folder under it fails and that error replaces the step's own.

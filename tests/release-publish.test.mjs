@@ -15,10 +15,10 @@ const sha = text => createHash("sha256").update(text).digest("hex");
 
 // Names as scripts/package-linux.mjs, package-arch.mjs and package-windows.mjs write them.
 const linux = {
-  "SHA256SUMS-linux-x64.txt": ["Omarkie-0.4.0+r860.g1a2b3c4-linux-x64.deb", "Omarkie-0.4.0+r860.g1a2b3c4-linux-x64.AppImage", "omarkie-0.4.0+r860.g1a2b3c4-1.x86_64.rpm"],
-  "SHA256SUMS-arch.txt": ["omarkie-0.4.0.r860.g1a2b3c4-1-x86_64.pkg.tar.zst"],
+  "SHA256SUMS-linux-x64.txt": ["Omarkie-0.4.1-linux-x64.deb", "Omarkie-0.4.1-linux-x64.AppImage", "omarkie-0.4.1-1.x86_64.rpm"],
+  "SHA256SUMS-arch.txt": ["omarkie-0.4.1-1-x86_64.pkg.tar.zst"],
 };
-const windows = { "SHA256SUMS-windows-x64.txt": ["Omarkie-0.4.0-windows-x64-Setup.exe", "Omarkie-0.4.0-windows-x64.zip"] };
+const windows = { "SHA256SUMS-windows-x64.txt": ["Omarkie-0.4.1-windows-x64-Setup.exe", "Omarkie-0.4.1-windows-x64.zip"] };
 
 // Runs the real step body under the runner's bash flags after the bundle job's own merge; gh is the stand-in,
 // and like the real one it refuses an upload path that is not a file.
@@ -31,7 +31,7 @@ async function publish(t, parts, { release = "absent" } = {}) {
     writeFileSync(path.join(assets, part), names.map(name => `${sha(name)}  ${name}`).join("\n") + "\n");
     for (const name of names) writeFileSync(path.join(assets, name), name);
   }
-  await bundleRelease(assets, { version: "0.4.0", tag: "v0.4.0" });
+  await bundleRelease(assets, { version: "0.4.1", tag: "v0.4.1" });
   const view = { absent: 'echo "release not found" >&2; exit 1', draft: "echo true", published: "echo false" }[release];
   writeFileSync(path.join(bin, "gh"), `#!/bin/bash
 echo "gh $*" >> "${log}"
@@ -45,7 +45,7 @@ esac
   writeFileSync(script, step.run);
   const run = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", script], {
     cwd: root, encoding: "utf8",
-    env: { PATH: `${bin}:${process.env.PATH}`, RELEASE_TAG: "v0.4.0", RUNNER_TEMP: root },
+    env: { PATH: `${bin}:${process.env.PATH}`, RELEASE_TAG: "v0.4.1", RUNNER_TEMP: root },
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
   return { run, calls };
@@ -57,7 +57,7 @@ test("a Linux-only release creates the draft, uploads exactly the bundled packag
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(calls.map(call => call.split(" ").slice(0, 3).join(" ")), ["gh release view", "gh release create", "gh release upload", "gh release edit"]);
   assert.deepEqual(uploaded(calls), [...Object.values(linux).flat(), "SHA256SUMS.txt"].map(name => `release-assets/${name}`).sort());
-  assert.equal(calls.at(-1), "gh release edit v0.4.0 --draft=false --latest");
+  assert.equal(calls.at(-1), "gh release edit v0.4.1 --draft=false --latest");
 });
 
 test("a release that also built Windows uploads its installer and zip with the Linux packages", posix, async t => {
@@ -71,5 +71,5 @@ test("an already published release keeps its assets: nothing is uploaded", posix
   const { run, calls } = await publish(t, linux, { release: "published" });
   assert.notEqual(run.status, 0);
   assert.match(run.stderr, /already published; refusing to replace its assets/);
-  assert.deepEqual(calls, ["gh release view v0.4.0 --json isDraft --jq .isDraft"]);
+  assert.deepEqual(calls, ["gh release view v0.4.1 --json isDraft --jq .isDraft"]);
 });

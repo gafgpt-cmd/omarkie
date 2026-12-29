@@ -136,13 +136,13 @@ function subscribeThreeColumns(listener: () => void) {
   return () => room.removeEventListener("change", listener);
 }
 
-// A packaged build stamps its whole name (`<version>.r<commits>.g<commit>`, as pacman lists it) into the
-// omarkie-build meta; unpackaged runs leave `dev`. About gives that name a line of its own: shown in parentheses
-// behind the version, every build of one version read as the same release.
+// A packaged build stamps its version, as the package manager lists it, into the omarkie-build meta and its commit,
+// for bug reports, into omarkie-commit; unpackaged runs leave `dev` and no commit.
 // The unpackaged line keeps its separate text nodes: one merged string shapes differently and moves pixels in the
 // approved About screenshot.
+const buildMark = (name: string) => document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
 function aboutBuild(version: string) {
-  const build = document.querySelector<HTMLMetaElement>('meta[name="omarkie-build"]')?.content || "dev";
+  const build = buildMark("omarkie-build") || "dev";
   return build === "dev" ? <>{version} ({build}) · </> : <>{build}<br /></>;
 }
 
@@ -2298,6 +2298,7 @@ export default function App() {
               {t("本地 Markdown 写作空间")}
               <br />
               {t("MIT 开源 · 独立实现")}
+              {buildMark("omarkie-commit") && <><br />{t("Commit {{commit}}", { commit: buildMark("omarkie-commit") })}</>}
             </p>
             <button className="folder-button" onClick={closeAbout}>
               {t("回到写作")}

@@ -5,7 +5,7 @@ import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promi
 import path from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import { prepareElectronApplication } from "./prepare-electron.mjs";
-import { archPkgver, describeBuild } from "./arch-electron.mjs";
+import { describeBuild } from "./build-version.mjs";
 
 // An Arch package that runs on the distribution's shared Electron instead of bundling Chromium.
 if (process.platform !== "linux") throw new Error("Build the Arch package on Linux.");
@@ -13,16 +13,16 @@ const work = path.resolve("release/arch"), sources = path.join(work, "src");
 await rm(work, { recursive: true, force: true });
 await mkdir(sources, { recursive: true });
 
-const application = await prepareElectronApplication("linux");
+const build = describeBuild();
+console.log(`Arch package ${build.version}, commit ${build.commit}`);
+const application = await prepareElectronApplication("linux", build);
 await createPackageWithOptions(path.relative(process.cwd(), application), path.join(sources, "app.asar"), { unpack: "**/*.node" });
 execFileSync("bsdtar", ["-cf", path.join(sources, "app.asar.unpacked.tar"), "-C", sources, "app.asar.unpacked"]);
 execFileSync("bsdtar", ["-cf", path.join(sources, "ThirdPartyLicenses.tar"), "-C", path.join(application, "ThirdPartyLicenses"), "."]);
 await copyFile("LICENSE", path.join(sources, "LICENSE"));
 await copyFile("build/icon.png", path.join(sources, "omarkie.png"));
 await copyFile("packaging/arch/omarkie.desktop", path.join(sources, "omarkie.desktop"));
-const pkgver = archPkgver(pkg.version, describeBuild(pkg.version));
-console.log(`Arch package version: ${pkgver}`);
-const fill = text => text.replaceAll("@PKGVER@", pkgver).replaceAll("@VERSION@", pkg.version).replaceAll("@DESCRIPTION@", pkg.description.replaceAll('"', "'"));
+const fill = text => text.replaceAll("@PKGVER@", build.version).replaceAll("@DESCRIPTION@", pkg.description.replaceAll('"', "'"));
 await copyFile("packaging/arch/omarkie", path.join(sources, "omarkie"));
 await writeFile(path.join(sources, "PKGBUILD"), fill(await readFile("packaging/arch/PKGBUILD", "utf8")));
 

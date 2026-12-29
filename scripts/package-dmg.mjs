@@ -4,13 +4,13 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import sharp from "sharp";
-import pkg from "../package.json" with { type: "json" };
+import { describeBuild } from "./build-version.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64")
   throw new Error("The verified DMG release target is macOS on Apple Silicon.");
 const app = path.resolve("release/native/Omarkie.app");
 const version = execFileSync("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", path.join(app, "Contents/Info.plist")], { encoding: "utf8" }).trim();
-if (version !== pkg.version) throw new Error("Build the current native application before packaging the DMG.");
+if (version !== describeBuild().version) throw new Error("Build the current native application before packaging the DMG.");
 execFileSync("/usr/bin/codesign", ["--verify", "--deep", "--strict", app]);
 await mkdir("build", { recursive: true });
 const background = await readFile("design/dmg-background.svg");
@@ -26,8 +26,8 @@ await build({
     directories: { output: "release/native", buildResources: "build" },
     mac: { identity: null },
     dmg: {
-      title: "Omarkie ${version}",
-      artifactName: "Omarkie-${version}-arm64.dmg",
+      title: `Omarkie ${version}`,
+      artifactName: `Omarkie-${version}-arm64.dmg`,
       background: "build/dmg-background.png",
       icon: "build/icon.icns",
       iconSize: 96,
@@ -42,13 +42,13 @@ await build({
   },
 });
 const folder = path.resolve("release/native");
-const name = `Omarkie-${pkg.version}-arm64.dmg`;
+const name = `Omarkie-${version}-arm64.dmg`;
 execFileSync("/usr/bin/hdiutil", ["verify", path.join(folder, name)], { stdio: "inherit" });
 // Retain only the current version's distributable archives.
 for (const entry of await readdir(folder))
-  if (/^Omarkie-[\d.]+-(?:arm64|x64)\.(?:dmg|zip)$/.test(entry) && !entry.startsWith(`Omarkie-${pkg.version}-`))
+  if (/^Omarkie-[\d.]+-(?:arm64|x64)\.(?:dmg|zip)$/.test(entry) && !entry.startsWith(`Omarkie-${version}-`))
     await rm(path.join(folder, entry));
-const archives = (await readdir(folder)).filter(entry => entry === name || entry === `Omarkie-${pkg.version}-arm64.zip`).sort();
+const archives = (await readdir(folder)).filter(entry => entry === name || entry === `Omarkie-${version}-arm64.zip`).sort();
 const hashes = await Promise.all(archives.map(async entry => `${createHash("sha256").update(await readFile(path.join(folder, entry))).digest("hex")}  ${entry}`));
 await writeFile(path.join(folder, "SHA256SUMS.txt"), hashes.join("\n") + "\n");
 console.log(`DMG: ${path.join(folder, name)}`);

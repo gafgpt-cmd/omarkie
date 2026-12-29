@@ -5,13 +5,13 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import { prepareElectronApplication } from "./prepare-electron.mjs";
-import { archPkgver, describeBuild } from "./arch-electron.mjs";
+import { describeBuild } from "./build-version.mjs";
 import { pruneLinuxArtifacts } from "./linux-artifacts.mjs";
 
 if (process.platform !== "linux" || process.arch !== "x64") throw new Error("Build Linux x64 releases on a Linux x64 machine.");
 // rpm needs rpmbuild and bsdtar; OMARKIE_LINUX_TARGETS narrows the set on hosts without them. Arch: scripts/package-arch.mjs.
-const identity = archPkgver(pkg.version, describeBuild(pkg.version));
-const version = identity.replace(`${pkg.version}.r`, `${pkg.version}+r`);
+const identity = describeBuild(), { version } = identity;
+console.log(`Linux packages ${version}, commit ${identity.commit}`);
 const outputs = {
   deb: `Omarkie-${version}-linux-x64.deb`,
   AppImage: `Omarkie-${version}-linux-x64.AppImage`,
@@ -19,13 +19,12 @@ const outputs = {
 };
 const targets = (process.env.OMARKIE_LINUX_TARGETS || Object.keys(outputs).join(",")).split(",").map(target => target.trim()).filter(Boolean);
 for (const target of targets) if (!outputs[target]) throw new Error(`Unknown Linux target: ${target}`);
-const application = await prepareElectronApplication("linux");
+const application = await prepareElectronApplication("linux", identity);
 await build({
   targets: Platform.LINUX.createTarget(targets, Arch.x64),
   publish: "never",
   config: {
     appId: pkg.build.appId, productName: pkg.build.productName,
-    extraMetadata: { version },
     directories: { app: application, output: "release/linux" },
     files: ["**/*"], asar: true, asarUnpack: ["**/*.node"], npmRebuild: false,
     extraFiles: [{ from: path.resolve("packaging/omarkie-axi"), to: "omarkie-axi" }],
