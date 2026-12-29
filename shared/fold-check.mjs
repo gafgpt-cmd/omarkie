@@ -77,10 +77,10 @@ const NEGATION_PLAIN = [
   // Single-word EN
   "cannot", "never", "without", "neither", "nor", "none", "avoid", "prohibit", "prohibited", "forbid", "forbidden", "absence", "not", "no",
   // ES
-  "nunca", "jamás", "tampoco", "sin",
+  "nunca", "jamás", "ningún", "ninguno", "ninguna", "ningunos", "ningunas", "tampoco", "sin",
   "evitar", "evite", "evítese", "prohibido", "prohibida", "prohibidos", "prohibidas", "prohíbe", "ausencia", "ni",
   // CA
-  "mai", "tampoc", "enlloc", "eviteu", "eviti", "prohibits", "prohibides", "prohibeix", "absència",
+  "mai", "ningú", "tampoc", "enlloc", "eviteu", "eviti", "prohibits", "prohibides", "prohibeix", "absència",
 ];
 const NEGATION_EXCEPTION = [
   "salvo", "excepto", "excluyendo", "exceptuando",
@@ -95,10 +95,8 @@ const SENSE_CA = "(?<!(?<![\\p{L}])(?:a|an|the|this|that|any|some|common|no|of|i
 // nothing to a clause already negated ("no hi ha cap risc" is one negation).
 const CAP_CA = "(?<!(?<![\\p{L}])(?:no|sense|mai|ni)(?![\\p{L}])[^.;:!?\\n]{0,60})"
   + "cap\\s+(?:dels|de\\s+les|cas|manera|moment|pacients?|persona|contra-?indicaci[oó]|evid[eè]ncia|difer[eè]ncia|risc|efecte|benefici|tractament|f[aà]rmac|medicament|estudi|assaig|dosi|canvi|signe|s[ií]mptoma|prova|motiu|altr[ea]|d['’]ells|d['’]elles)";
-// "No hace falta ninguna de las dos" negates once, as "ninguna de las dos" does.
-const NONE_ES_CA = "(?<!(?<![\\p{L}])(?:no|sin|sense)(?![\\p{L}])[^.,;:!?\\n]{0,60})(?:ningún|ningun[oa]s?|ningú)";
 const NEGATION_PLAIN_RE = new RegExp(
-  `${BOUND_L}(?:${phraseAlt(NEGATION_PLAIN)}|non-[\\p{L}]+|${SENSE_CA}|${CAP_CA}|${NONE_ES_CA})${BOUND_R}`,
+  `${BOUND_L}(?:${phraseAlt(NEGATION_PLAIN)}|non-[\\p{L}]+|${SENSE_CA}|${CAP_CA})${BOUND_R}`,
   "giu",
 );
 const NEGATION_EXCEPTION_RE = wordRegex(NEGATION_EXCEPTION);
@@ -247,11 +245,7 @@ const UNCERTAINTY_CERT_RE = new RegExp(
   `${BOUND_L}(?:${phraseAlt(UNCERTAINTY_CERTAINTY)}|siempre(?!\\s+(?:que|y\\s+cuando)${BOUND_R})|sempre(?!\\s+(?:que|i\\s+quan)${BOUND_R}))${BOUND_R}`,
   "giu",
 );
-// "No es técnicamente posible" and "técnicamente no posible" negate the same word.
-const NEGATED_MODAL_PREFIX_RE = new RegExp(
-  `${BOUND_L}(?:no|not|nunca|never|jamás|mai)\\s+(?:(?:es|son|sea|sean|era|fue|está|están|és|són|sigui|siguin|està|estan|be)\\s+)?(?:\\p{L}+(?:mente|ment|ly)\\s+)?$`,
-  "iu",
-);
+const NEGATED_MODAL_PREFIX_RE = new RegExp(`${BOUND_L}(?:no|not|nunca|never|jamás|mai)\\s+$`, "iu");
 
 function extractUncertainty(text) {
   const out = [];
@@ -260,7 +254,7 @@ function extractUncertainty(text) {
   const highMatches = collectMatches(text, UNCERTAINTY_HIGH_RE);
   const certMatches = collectMatches(text, UNCERTAINTY_CERT_RE);
 
-  const isNegatedBefore = index => NEGATED_MODAL_PREFIX_RE.test(text.slice(Math.max(0, index - 48), index));
+  const isNegatedBefore = index => NEGATED_MODAL_PREFIX_RE.test(text.slice(Math.max(0, index - 16), index));
 
   for (const m of lowMatches) {
     if (isNegatedBefore(m.index)) continue;

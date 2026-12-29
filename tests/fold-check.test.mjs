@@ -1127,17 +1127,6 @@ test("number: a route before a time span is a duration, and a limit after an unl
   ]) assert.equal(number(line, quote), "fail", `${line} from "${quote}"`);
 });
 
-test("negation (ES + CA + EN): \"no hace falta ninguna\" and \"no es técnicamente posible\" negate once", () => {
-  const checks = (line, quote) => checkLine(line, [quote]).checks;
-  const shunt = "Si se colocó un TIPS, no hace falta ninguna de las dos.", ligation = "Escleroterapia si la ligadura no es técnicamente posible.";
-  assert.equal(checks("Si TIPS, ninguna de las dos", shunt).negation, "pass");
-  assert.equal(checks("Si TIPS, las dos", shunt).negation, "fail");
-  assert.deepEqual(["Sin antibiótico, no hace falta ninguna dosis", "Sin antibiótico; ninguna dosis de rescate"].map(text => extractPayload(text).negation.length), [2, 2], "a new clause negates anew");
-  assert.deepEqual([checks("Escleroterapia si ligadura técnicamente no posible", ligation)].map(({ negation, uncertainty }) => [negation, uncertainty]), [["pass", "pass"]]);
-  assert.equal(checks("Escleroterapia si ligadura técnicamente posible", ligation).negation, "fail");
-  assert.deepEqual([checks("Sclerotherapy if banding technically not possible", "Sclerotherapy if banding is not technically possible.")].map(({ negation, uncertainty }) => [negation, uncertainty]), [["pass", "pass"]]);
-});
-
 test("number: \"a partir de 10 mmHg\" is a minimum, so ≥ 10 mmHg stands and ≤ 10 mmHg does not", () => {
   const number = (line, quote) => checkLine(line, [quote]).checks.number;
   for (const [line, quote] of [["≥ 10 mmHg", "es clínicamente significativa a partir de 10 mmHg"], ["≥ 65 años", "a partir de los 65 años"], ["≥ 35 kg", "a partir dels 35 kg"]])

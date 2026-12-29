@@ -192,14 +192,11 @@ const bracketUnits = heading => [...String(heading ?? "").matchAll(/\(([^()]*)\)
   .flatMap(([, inner]) => inner.split(/\s*[,;]\s*|\s+(?:o|or|y|and|i)\s+/u))
   .filter(part => (part.length > 1 || /[%€$£]/u.test(part)) && extractNumbers(`1 ${part}`).some(token => token.unit && token.raw === `1 ${part}`));
 
-// An escaped sign right before a quote. A bare ">" may open a quote block or close a tag, and "-\>" is an arrow.
-const CUT_SIGN_RE = /(?<![-=])\\([<>]=?)[^\S\n]?$/u;
 // An element's text runs its list items together on one line.
 const ITEM_RE = /\s[-*+]\s/u;
 /**
- * Numbers of the quotes as the note gives them, where the quote alone leaves something out: the sign before a quote that
- * starts at its number ("\> 50,000"), and the one unit its own list item, row or column, or else the heading above,
- * gives for a bare limit, range or whole cell ("LDL ≥ 190" under "Cut-offs (mg/dL)"; never "≥ 2 risk factors"). They
+ * Numbers of the quotes with the unit the quote alone leaves out: the one unit its own list item, row or column, or else
+ * the heading above, gives for a bare limit, range or whole cell ("LDL ≥ 190" under "Cut-offs (mg/dL)"; never "≥ 2 risk factors"). They
  * hold no words, so they ground numbers only.
  */
 function numbersBeside(evidence, elements) {
@@ -207,17 +204,14 @@ function numbersBeside(evidence, elements) {
   for (const entry of evidence) {
     const element = elements.get(entry.elementId);
     if (!element || !Number.isSafeInteger(entry.start)) continue;
-    const sign = /^\d/u.test(entry.quote) ? element.text.slice(0, entry.start).match(CUT_SIGN_RE)?.[1] ?? "" : "";
     const end = entry.start + entry.quote.length, following = element.text.slice(end);
     const item = `${element.text.slice(0, entry.start).split(ITEM_RE).at(-1)}${entry.quote}${following.split(ITEM_RE)[0]}`;
     const [nearest, ...above] = element.headings;
     const units = [[item, ...nearest], ...above].map(group => [...new Set(group.flatMap(bracketUnits))]).find(list => list.length) ?? [];
     for (const token of extractNumbers(entry.quote)) {
-      const signed = token.start === 0 ? `${sign}${token.raw}` : token.raw;
-      if (signed !== token.raw) beside.push(signed);
       const after = entry.quote.slice(token.end) + following;
-      const bounded = signed !== token.raw || token.direction || token.also || token.high !== undefined || element.text.trim() === token.raw;
-      if (units.length === 1 && !token.unit && bounded && /^(?:\s*(?:$|[.,;:)\]])|\s[-*+]\s)/u.test(after)) beside.push(`${token.also ?? ""}${signed} ${units[0]}`);
+      const bounded = token.direction || token.also || token.high !== undefined || element.text.trim() === token.raw;
+      if (units.length === 1 && !token.unit && bounded && /^(?:\s*(?:$|[.,;:)\]])|\s[-*+]\s)/u.test(after)) beside.push(`${token.also ?? ""}${token.raw} ${units[0]}`);
     }
   }
   return beside.map(quote => ({ quote }));

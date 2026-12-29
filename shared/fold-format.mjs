@@ -276,8 +276,8 @@ export const ESTUDIO_REPLY_EVIDENCE = record({
 export const ESTUDIO_REPLY_SCHEMA = estudioSchema(ESTUDIO_REPLY_EVIDENCE, { stored: false });
 
 const sentenceEnd = /[.!?…。！？](?=\s|$)/gu;
-// Not the end of an arrow or of a tag ("H<sub>2").
-const CUT_SIGN_RE = /(?:>=|<=|(?<![-=]|<\/?\p{L}[^<>]{0,40})>|[<≥≤])[^\S\n]?$/u;
+// Not the end of an arrow ("-\>" too) or of a tag ("H<sub>2"), nor the mark of a quote block.
+const CUT_SIGN_RE = /(?:>=|<=|(?<![-=]\\?|^(?:[^\S\n]*>)*[^\S\n]*|<\/?\p{L}[^<>]{0,40})>|[<≥≤])[^\S\n]?$/mu;
 const sentenceIndex = (text, start) => (text.slice(0, start).match(sentenceEnd) ?? []).length;
 
 /**
