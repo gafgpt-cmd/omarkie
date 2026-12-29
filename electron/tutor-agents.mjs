@@ -370,7 +370,9 @@ export async function launchManagedAgent({
         timeoutMs: askTimeoutMs,
       });
       if (controller.signal.aborted) return;
-      await request(root, { op: "reply", id: ask.id, text: reply }, 5_000, "bridge", controller.signal);
+      if (!await request(root, { op: "reply", id: ask.id, text: reply }, 5_000, "bridge", controller.signal)) {
+        throw new Error("Learning mode bridge is not running in this vault.");
+      }
       replied = true;
     } catch (error) {
       if (controller.signal.aborted) return;
