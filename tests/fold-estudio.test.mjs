@@ -630,6 +630,7 @@ test("Estudio cards: a question that sets the case owes no \"if\" and may ask wh
   const lost = async reply => (await answered(units, reply)).asked[1]?.map(entry => [entry.lost, entry.added]) ?? null;
   assert.equal(await lost(card("Paciente con iSGLT2 que está mal, glucemia normal: ¿qué se pide y cuándo?", "Se pide cetonas, aunque la glucemia sea normal", asks)), null);
   assert.deepEqual((await lost(card("¿Qué se pide?", "Se pide cetonas, aunque la glucemia sea normal", asks)))?.map(([gone]) => gone), [["Si"]], "a question that sets no case still owes the condition");
+  assert.deepEqual((await lost(card("Urgencias, turno de noche: ¿qué se pide?", "Se pide cetonas, aunque la glucemia sea normal", asks)))?.map(([gone]) => gone), [["Si"]], "nor does one that sets another case");
   assert.deepEqual((await lost(card("Paciente con iSGLT2, está mal: ¿suspender la insulina?", "Suspender la insulina", ban)))?.map(([gone]) => gone), [["Nunca"]]);
 });
 

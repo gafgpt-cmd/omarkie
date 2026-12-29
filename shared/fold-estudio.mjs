@@ -140,12 +140,18 @@ const withoutEcho = (loss, sides, evidence) => {
 };
 
 // A card's question may set the case the note opens with "If" ("On an SGLT2 inhibitor, unwell: what do you check?"), so
-// the word itself is not owed; and it asks "when" where the note only gives the time, so only the answer can add one.
+// the word itself is not owed where the card names something of that case; one that leaves the case out still owes it.
+// And it asks "when" where the note only gives the time, so only the answer can add one.
 const CASE_FIRST_RE = /^[^?¿:;,]*\p{L}[^?¿:;,]*[:;,].*\?\s*$/su;
+const CASE_RE = /(?<!\p{L})(?:if|when|si|cuando|quan|dacă|când)(?!\p{L})([^,;:]*)/giu;
+const stems = text => (text.toLowerCase().match(/\p{N}+(?:[.,]\p{N}+)*|\p{L}{4,}/gu) ?? []).map(word => word.slice(0, 5));
 const asCard = (loss, { q, a }, evidence) => {
   const kept = withoutEcho(loss, [a], evidence);
-  return !kept?.lost || !CASE_FIRST_RE.test(q) ? kept
-    : lossOf([{ lost: kept.lost.filter(word => !/^(?:if|when|si|cuando|quan|dacă|când)$/iu.test(word)), added: kept.added ?? [] }]);
+  if (!kept?.lost || !CASE_FIRST_RE.test(q)) return kept;
+  const named = new Set(stems(q));
+  const cases = evidence.flatMap(entry => [...entry.quote.matchAll(CASE_RE)].map(match => stems(match[1])));
+  if (!cases.every(words => words.some(word => named.has(word)))) return kept;
+  return lossOf([{ lost: kept.lost.filter(word => !/^(?:if|when|si|cuando|quan|dacă|când)$/iu.test(word)), added: kept.added ?? [] }]);
 };
 
 // The heading over a filled "Exception" cell says the cell's own "except"; one that only the rule quotes is still owed.
