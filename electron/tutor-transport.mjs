@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { lstat, mkdir, open, rename, unlink } from "node:fs/promises";
+import { chmod, lstat, mkdir, open, rename, unlink } from "node:fs/promises";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createConnection, createServer } from "node:net";
 import os from "node:os";
@@ -10,6 +10,8 @@ const missing = error => { if (error.code !== "ENOENT") throw error; return null
 const info = file => lstat(file).catch(missing);
 const ownerOnly = (stat, mask) => win || stat.uid === uid && (stat.mode & 0o777) === mask;
 const frameLimit = 2 * 1024 * 1024, pollTimeout = 90_000;
+const closingCodes = new Set(["ENOENT", "ECONNREFUSED", "ECONNRESET", "EPIPE", "ECONNABORTED", "EOF"]);
+const symlinkCodes = new Set(["ELOOP", "EMLINK", "EFTYPE"]);
 const unavailable = () => new Error("Local Tutor bridge is unavailable in this vault.");
 let flock;
 
@@ -35,12 +37,24 @@ async function privateDirectory(directory, create) {
 
 async function configuration(root, place) {
   if (!await privateDirectory(place.directory, false)) return null;
-  const handle = await open(place.discovery, constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0)).catch(missing);
+  if (win) {
+    const entry = await info(place.discovery);
+    if (!entry) return null;
+    if (!entry.isFile()) throw unavailable();
+  }
+  const handle = await open(place.discovery, constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0)).catch(error => {
+    if (error.code === "ENOENT") return null;
+    if (symlinkCodes.has(error.code)) throw unavailable();
+    throw error;
+  });
   if (!handle) return null;
   try {
     const meta = await handle.stat();
-    if (!meta.isFile() || meta.nlink !== 1 || !ownerOnly(meta, 0o600) || meta.size > 16_384) throw unavailable();
-    const value = JSON.parse(await handle.readFile("utf8"));
+    // Check type, hard-link count and owner/mode before allowing nlink 0 from a concurrent unlink on close.
+    if (!meta.isFile() || meta.nlink > 1 || !ownerOnly(meta, 0o600) || meta.size > 16_384) throw unavailable();
+    if (meta.nlink === 0) return null;
+    let value;
+    try { value = JSON.parse(await handle.readFile("utf8")); } catch { throw unavailable(); }
     if (value.version !== 1 || value.vault !== root || !/^[a-f0-9]{64}$/.test(value.token)) throw unavailable();
     return value;
   } finally { await handle.close(); }
@@ -79,9 +93,9 @@ export async function requestBridge(root, input, timeout, kind = "bridge", signa
     if (!stat.isSocket() || !ownerOnly(stat, 0o600)) throw unavailable();
   }
   if (signal?.aborted) throw Object.assign(new Error("Bridge request aborted."), { name: "AbortError" });
-  return new Promise((resolve, reject) => {
+  const outcome = await new Promise((resolve, reject) => {
     const socket = createConnection(place.socket);
-    let connected = false, settled = false;
+    let received = false, settled = false;
     function onAbort() { finish(Object.assign(new Error("Bridge request aborted."), { name: "AbortError" }), null); }
     function finish(error, result) {
       if (settled) return;
@@ -91,13 +105,21 @@ export async function requestBridge(root, input, timeout, kind = "bridge", signa
       error ? reject(error) : resolve(result);
     }
     signal?.addEventListener("abort", onAbort, { once: true });
-    socket.once("connect", () => { connected = true; socket.write(`${JSON.stringify({ ...input, token: config.token })}\n`); });
-    socket.once("error", error => finish(!connected && ["ENOENT", "ECONNREFUSED"].includes(error.code) ? null : unavailable(), null));
-    socket.once("close", () => finish(null, null));
+    socket.once("data", () => { received = true; });
+    socket.once("connect", () => { socket.write(`${JSON.stringify({ ...input, token: config.token })}\n`); });
+    socket.on("error", error => finish(!received && closingCodes.has(error.code) ? null : unavailable(), null));
+    socket.once("close", () => finish(received ? unavailable() : null, null));
     socket.setTimeout(timeout, () => finish(new Error("Local Tutor bridge did not respond.")));
-    // The broker's answer rides on the error, so a caller can read the code the broker named.
-    frame(socket, response => finish(typeof response?.error === "string" ? Object.assign(new Error(response.error), { response }) : null, response), () => finish(unavailable()));
+    frame(socket, response => finish(null, { response }), () => finish(unavailable()));
   });
+  if (!outcome) return null;
+  const { response } = outcome;
+  if (typeof response?.error === "string") {
+    if (response.error === "Unauthorized Tutor bridge request." && (await configuration(root, place))?.token !== config.token) return null;
+    // The broker's answer rides on the error, so a caller can read the code the broker named.
+    throw Object.assign(new Error(response.error), { response });
+  }
+  return response;
 }
 
 export async function listenBridge(root, broker, kind = "bridge") {
@@ -153,13 +175,14 @@ export async function listenBridge(root, broker, kind = "bridge") {
     }
     await new Promise((resolve, reject) => {
       server.once("error", reject);
-      server.listen(place.socket, () => { server.off("error", reject); resolve(); });
+      // bind(2) runs synchronously inside server.listen; 0o177 avoids a brief 0o755 socket during same-vault reopen.
+      let mask;
+      if (!win) try { mask = process.umask(0o177); } catch { /* worker threads cannot change process umask */ }
+      try { server.listen(place.socket, () => { server.off("error", reject); resolve(); }); }
+      finally { if (mask !== undefined) process.umask(mask); }
     });
     server.on("error", () => void close().catch(() => {}));
-    if (!win) {
-      const { chmod } = await import("node:fs/promises");
-      await chmod(place.socket, 0o600);
-    }
+    if (!win) await chmod(place.socket, 0o600);
     const stale = await info(place.discovery);
     if (stale && (!stale.isFile() || stale.nlink !== 1 || !ownerOnly(stale, 0o600))) throw unavailable();
     const staging = `${place.discovery}.${randomBytes(8).toString("hex")}.tmp`;

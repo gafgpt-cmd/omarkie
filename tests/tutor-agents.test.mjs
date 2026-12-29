@@ -343,6 +343,23 @@ setTimeout(() => process.stdout.write("too late\\n"), 60_000);
     await pi.stop();
     const disconnected = await waitForEvent(e => e.type === "error" && e.id === fourth.id);
     assert.equal(disconnected.error, "The local agent was disconnected.");
+
+    const fifth = broker.submit(1, {
+      verb: "answer",
+      question: "Reset reply?",
+      target: { block: "Sample text.", quote: "Sample", headings: [], line: 1 },
+    });
+    const resetRunner = await launchManagedAgent({
+      root: vault,
+      agentId: "claude",
+      env: fakeEnv,
+      request: (targetRoot, input, timeoutMs, kind, signal) =>
+        input?.op === "reply" ? Promise.resolve(null) : requestBridge(targetRoot, input, timeoutMs, kind, signal),
+      waitForAttach: owner => waitForEvent(e => e.type === "agent" && e.owner === owner),
+    });
+    const undelivered = await waitForEvent(e => e.type === "error" && e.id === fifth.id);
+    assert.match(undelivered.error, /not running/);
+    await resetRunner.stop();
   } finally {
     await close();
     await rm(endpoint(vault).directory, { recursive: true, force: true }).catch(() => {});
