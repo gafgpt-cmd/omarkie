@@ -1,6 +1,6 @@
 # OM-120 · Fold eval
 
-**Blind Claude bar cleared, 01–08; release still waits on two checks by a person.** Estudio 4.06/5 in both reading orders, every sheet ≥4, no invented fact; hand-made 3.69/5. **Not cleared on new notes:** 3.7 and 3.8/5 on five notes nobody tuned the prompt on (27–31); the version before scores 3.2 and 3.3 beside it, and higher on one of the five with both readers. Motion passes the strict desktop battery on Xvfb. Real-display cadence and the reviewer trial are open.
+**Blind Claude bar cleared, 01–08; release still waits on two checks by a person.** Estudio 4.06/5 in both reading orders, every sheet ≥4, no invented fact; hand-made 3.69/5. **Not cleared on new notes:** 3.1 and 3.4/5 on four notes nobody tuned the prompt or the code on (32–35); the version before scores 3.1 and 3.0 beside it, and higher on two of the four. Motion passes the strict desktop battery on Xvfb. Real-display cadence and the reviewer trial are open.
 
 - Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live generation model; Claude judge only (§5.3); no human trial.
 - Criteria: [OM-120 plan](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/plan.md#fold), [§5.3 Quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#53-quality-bar), [§9.6 Magic quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#96-magic-quality-bar-every-moment).
@@ -8,7 +8,7 @@
 
 ## §5.3 · Estudio quality
 
-[Corpus](../tests/fixtures/fold/manifest.json): 14 synthetic notes (7 ES, 7 EN). G runs **8 recorded Estudio replies (01–08)** through the production checker and merge. F checks all 14 fixture packages and reference sheets, not generated output. Fixture 12, the 10,000-word chapter, has recorded replies for its eleven requests and is measured on its own below. Fixtures 09, 10, 11, 13 and 14 have no recorded Estudio reply, so G does not cover them; their sheets were rated blind once, with 17 more notes that are not in the corpus (below).
+[Corpus](../tests/fixtures/fold/manifest.json): 14 synthetic notes (7 ES, 7 EN). G runs **8 recorded Estudio replies (01–08)** through the production checker and merge. F checks all 14 fixture packages and reference sheets, not generated output. Fixture 12, the 10,000-word chapter, has recorded replies for its eleven requests and is measured on its own below. Fixtures 09, 10, 11, 13 and 14 have no recorded Estudio reply, so G does not cover them; their sheets were rated blind once, with 21 more notes that are not in the corpus (below).
 
 | Gate | Status | Observed evidence |
 | --- | --- | --- |
@@ -19,7 +19,7 @@
 | ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level; the starred rows of Números now count as one table too). Exact recall scores were not emitted. |
 | Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 rows with a number. A number row of a `vs` table counts too since each number has one home; before, only Números rows counted. |
 | Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 695 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, no number split from its unit, no table wider than its card, no broken Wide card spans, no horizontal overflow. |
-| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Pass · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 4.06/5 (range 4–4.5) in both reading orders, hand-made 3.69/5. Per-fixture detail: post-reveal note. New notes score lower: 27–31 at 3.7 and 3.8/5. Reviewer spot-check: trial below. |
+| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Pass · blind Claude, 01–08 · reviewer open** | Blind rating below: Estudio overall 4.06/5 (range 4–4.5) in both reading orders, hand-made 3.69/5. Per-fixture detail: post-reveal note. New notes score lower: 27–31 at 3.7 and 3.8/5, 32–35 at 3.1 and 3.4/5. Reviewer spot-check: trial below. |
 
 ### S1 · Before → after
 
@@ -82,9 +82,10 @@ Same method and rubric as 01–08, with these differences:
 
 - Every pair was read by both readers. The second got A and B swapped.
 - New notes 15–26: 12 synthetic notes (5 ES, 7 EN) with a reference sheet each: 7 short clinical, 1 pharmacology, 2 not medical (a service contract, a safety procedure), 2 long chapters. The writers of 21–26 did not see how Estudio works. "Hand-made" for all of these is a reference sheet written by a Claude agent.
-- The prompt was changed after 15–20 were read and again after 21–26, so those are spent. **27–31 were written after the last change to prompt and code and are the result that counts.** Their writer did not see how Estudio works. They were read once, against the sheets of the version before, not against a hand-made sheet.
+- The prompt was changed after 15–20 were read and again after 21–26, so those are spent. 27–31 were written after the last change to the prompt. The checks were changed after they were read, so they are spent too. **32–35 were written after the last change to prompt and code and are the result that counts.** The writers of 27–35 did not see how Estudio works. These notes were read once each, against the sheets of the version before, not against a hand-made sheet.
 - The last change aims at claims the note does not make (listed under 21–26). The new sheets of 21–26 no longer make the six the readers quoted. That was checked by the author of the change, not blind, and those sheets were not scored again.
 - New notes 27–31: 5 synthetic notes (2 ES, 3 EN) of 660 to 810 words: 4 clinical, 1 not medical (festival entry rules).
+- New notes 32–35: 4 synthetic notes (2 ES, 2 EN) of 700 to 800 words: 2 clinical with a treatment flow, 1 lecture, 1 not medical (travel and expenses rules).
 - The new notes are not fixtures. They have been read, so another round needs others.
 - In the first replies for 21–26, 14 of 22 writers built their JSON with a script although told not to, and some checked their own quotes. No reply was edited and no other input was opened. 17 of the 22 needed the one retry; after it all passed.
 
@@ -95,7 +96,51 @@ Same method and rubric as 01–08, with these differences:
 | 15–20, one step earlier | no | 3.33 / 2.5 | 4.0 / 3.92 | 0 of 6 |
 | 21–26, one step earlier | no | 3.0 / 3.08 | 4.33 / 4.25 | 0 of 6 |
 
-#### 27–31 · the last version against the version before
+#### 32–35 · this version against the version before
+
+| Note | Now, reader 1 / 2 | Before, reader 1 / 2 | What decided it |
+| --- | ---: | ---: | --- |
+| 32 · Crisis asmática | **3 / 3.5** | 3.5 / 3.5 | one step is missing, and says so: who is admitted after 1-3 h, and the margin at 60-70 % |
+| 33 · Acute severe ulcerative colitis | 4 / 4 | 3 / 3 | the two rescue drugs side by side; before, spread over five sections |
+| 34 · Travel and expenses rules | **2.5 / 3** | 3 / 3 | four limits blank: 1.500 €, 20 %, 15 %, 80 %; before, two are blank everywhere (10 days, 1.500 €) and two only in a table |
+| 35 · Lipoproteins and calculated LDL | 3 / 3 | 3 / 2.5 | the LDL and TG cut-offs are blank in both; the new sheet keeps the mmol/L formula |
+| **Mean** | **3.1 / 3.4** | **3.1 / 3.0** | words on the four sheets: 3,381 now, 4,933 before |
+
+- **Target (≥4 with both readers on new notes): not met.** One of four sheets reaches 4 with both; before, none.
+- **Not better everywhere:** 32 and 34 fall a quarter of a point below the old sheet, both readers averaged.
+- Invented facts: 0 in both versions, by both readers. No dose limit is lost.
+- Order: the new sheet was B in all four pairs for reader 1 and A in all four for reader 2. That balances the order between the readers, not within one.
+- Claims the note does not make, as the readers list them, each checked against the note: 10 in the new sheets, 14 in the old ones.
+
+| Note | The new sheet | The note |
+| --- | --- | --- |
+| 32 | prednisone "tarda unas 4 h" | "Tarda unas 4 h en notarse" |
+| 32 | the flow draws "Cualquier dato de crisis vital, en cualquier momento" after "Reevaluar a la hora" | "no esperar a la hora": the step says it right, its arrow does not |
+| 32 | aminophylline under "⚠ Nunca" | "no recomendada" |
+| 33 | the flow goes steroids → sigmoidoscopy → pre-rescue screen | admission tasks with no order; the screen goes "early", since a test "may come back indeterminate once on steroids" |
+| 33 | the flow goes from day 3 to rescue with no condition | one of the three day 3 groups goes to rescue; the table above it says so |
+| 33 | full colonoscopy under "⚠ Never" | "is avoided" |
+| 33 | "Contraindications / risks … Avoid: renal impairment, uncontrolled hypertension" | "Avoid with" |
+| 35 | fenofibrate as the exception to "not combined with gemfibrozil" | "fenofibrate is safer" |
+| 35 | "measure LDL directly" tied to LDL < 70 alone | "In those cases", after the do-not-use list too |
+| 35 | "TG high" for ≥ 500 | the note gives that band no name |
+
+- Wrong terms: "TG high" (35, both readers). One reader or both also object to the fixed titles "Typical case" over a worked sum, "Pitfalls" over statin timing (35) and "Contraindications" (33).
+- The old sheets: the steroid "según el caso" where the note gives it to all but one group (32); medical headings over travel rules (34); "usually stopped" under "Never" and xanthomas widened to every form of the disease (35).
+
+What held them back. The replies had every one of these numbers and the step right; the check refused them:
+
+| Cause | Where | Now |
+| --- | --- | --- |
+| "—?" in place of a right number: a small word between the limit and its number, "hasta **un** 15 %", "hasta **el** 80 %", "al menos **un** 20 %", against "hasta 15 %", "hasta 80 %", "al menos 20 %" | 34 | open |
+| "—?" in place of a right number: "> 1.500 €" against "pasa de 1.500 €" | 34 | open |
+| "—?" in place of a right number: a unit that only a heading gives, "Cut-offs (mg/dL)" over "LDL ≥ 190" | 35 | open |
+| A right step refused: "Si no llega al 70 %" is read as "if not", against "Si entonces no llega al 70 %" | 32 | open |
+| A flow puts tasks with no order one after the other, or leaves out the condition of a branch | 32, 33 | open |
+
+#### 27–31 · one step earlier
+
+The checks were changed after this reading. Built again from the same replies, 27 shows its nine steps and its 10 mmHg; 29 keeps the reasons for a CT out of "Never" and loses "TG"; 31 keeps the weight limit of its formula. The sheets of 09–26 are no worse. Nobody has rated the sheets built again.
 
 | Note | Now, reader 1 / 2 | Before, reader 1 / 2 | What decided it |
 | --- | ---: | ---: | --- |
@@ -153,11 +198,11 @@ What held the new notes back. In every blank listed here the reply had the right
 | A ban from one part of a long note is not joined to its exception from another | 26 | fixed |
 | Facts repeated in cards; short sections far apart; a table column left empty | 21, 22, 24, 26 | open |
 | Whole topics left out, named only by chapter and count | 20, 26, 27 | open |
-| A flow is kept or dropped whole. Two of nine steps were refused, both right: "técnicamente no posible" against "no es técnicamente posible", "ninguna de las dos" against "no hace falta ninguna de las dos cosas" | 27 | open |
-| "—?" in place of a right number: "≥ 10 mmHg" against "a partir de 10 mmHg" | 27 | open |
-| An order filed under "Never", since its passage ends in a "not" | 29 | open |
-| A short form the note does not use passes the term check ("TG") | 29 | open |
-| The retry splits one line in two, the block runs over its eight lines, and the cut takes the limit (35 kg) while its formula stays | 31 | open |
+| A flow is kept or dropped whole. Two of nine steps were refused, both right: "técnicamente no posible" against "no es técnicamente posible", "ninguna de las dos" against "no hace falta ninguna de las dos cosas" | 27 | fixed: both wordings pass, and a refused step leaves a line that says so |
+| "—?" in place of a right number: "≥ 10 mmHg" against "a partir de 10 mmHg" | 27 | fixed |
+| An order filed under "Never", since its passage ends in a "not" | 29 | fixed |
+| A short form the note does not use passes the term check ("TG") | 29 | fixed |
+| The retry splits one line in two, the block runs over its eight lines, and the cut takes the limit (35 kg) while its formula stays | 31 | fixed |
 
 - One fix is not in the table, since no recorded reply met it: a short Catalan line such as "Una barca espera a la cambra. Resclosa del canal" was read as Spanish and asked for again.
 - The recorded replies of 09–26 were checked again with the fixes. Sixteen of the eighteen sheets are the same. 21 shows the window and one plasma row in place of two. 26 loses a second "Low voltage" row, and the room goes to an item the model had ranked higher, toxic shock syndrome, in place of the start of enteral feeding.
@@ -245,7 +290,7 @@ node --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-
 - **Golden:** record Estudio replies for 09–14. Score factual equivalence and ★ at the fact/row level, not just token overlap.
 - **CI/desktop:** build and run the linked desktop checks with `OMARKIE_STRICT_BUDGETS=1`. Capture commit, layout shifts and 1440 px density separately from CPU time.
 - **Real display:** `OMARKIE_REAL_COMPOSITOR=1 OMARKIE_STRICT_BUDGETS=1 node tests/fold-view-desktop.mjs` on a real compositor (`OMARKIE_TEST_DISPLAY` on Linux). The harness otherwise logs cadence without asserting it. Save per-moment recordings and keyboard/reduced-motion proof; no substitute from headless CI.
-- **Blind quality:** Claude rating passes on 01–08 (4.06/5, see §5.3) and fails on new notes (27–31: 3.7 and 3.8/5). Clear the causes listed there, then rate other new notes. Reviewer spot-check below stays open.
+- **Blind quality:** Claude rating passes on 01–08 (4.06/5, see §5.3) and fails on new notes (32–35: 3.1 and 3.4/5). Clear the causes listed there, then rate other new notes. Reviewer spot-check below stays open.
 
 ## Reviewer trial · open, after Omarkie 0.3.1 installs
 
@@ -313,7 +358,7 @@ Reviewer: stop here until your A/B reveal is recorded above. This note names eac
 | 25 · Antibiotic PK/PD | 3.5/4/4.5/4/**3.5** · 3.5/4/4.5/4/**3.5** | 4.5/4.5/4/4/**4** · 4.5/4.5/4/4/**4** |
 | 26 · Major burns chapter | 2.5/4/3/2.5/**2** · 2/3.5/3/2.5/**2** | 4.5/4.5/4/4.5/**4** · 4.5/4.5/4/4.5/**4** |
 
-27–31, against the version before instead of a hand-made sheet:
+27–35, against the version before instead of a hand-made sheet:
 
 | Note | Estudio now | Estudio before |
 | --- | --- | --- |
@@ -322,3 +367,7 @@ Reviewer: stop here until your A/B reveal is recorded above. This note names eac
 | 29 · Biliary pancreatitis, day 3 | 4/3.5/3.5/4.5/**4** · 3.5/3.5/3.5/4/**3.5** | 3.5/3.5/4/3.5/**3.5** · 3.5/3.5/4.5/3.5/**4** |
 | 30 · Festival entry rules | 4/4.5/4.5/4.5/**4** · 4/4.5/4.5/4.5/**4.5** | 3/4/4/3/**3** · 3/4/4/3/**3** |
 | 31 · Iron and hepcidin | 4/3.5/4/4.5/**4** · 4/4/4/4.5/**4** | 3/4/3/2.5/**3** · 3/4/3.5/2.5/**3** |
+| 32 · Crisis asmática | 3.5/3.5/3.5/4/**3** · 4/3.5/3.5/4/**3.5** | 3.5/4/4/3.5/**3.5** · 3/4.5/4/3/**3.5** |
+| 33 · Acute severe ulcerative colitis | 4/4.5/4/4.5/**4** · 4/4.5/4/4.5/**4** | 3/3/4/3/**3** · 3/2.5/4/3/**3** |
+| 34 · Travel and expenses rules | 4/3.5/2.5/3.5/**2.5** · 4/3.5/2.5/3.5/**3** | 3.5/4/3/3/**3** · 3/4/3.5/3/**3** |
+| 35 · Lipoproteins and calculated LDL | 3.5/4/2.5/3.5/**3** · 3.5/4/2.5/3.5/**3** | 3/4/3/3/**3** · 2.5/4/2.5/2.5/**2.5** |

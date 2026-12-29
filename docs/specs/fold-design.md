@@ -304,9 +304,9 @@ All local numbers gate in `test:perf`; model numbers measured on the golden set,
 | Caso típico | textbook picture, one line | 0-1 per entity |
 | vs tables | one table per set of look-alikes: rows = look-alikes, columns = discriminating features | 0-6, ≤ 7 rows |
 | Números | label · value · unit · consequence (empty when the note gives none); decisive values `==…==` | ≤ 20 rows |
-| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); a node keeps the dose, limit or target that decides it; export writes our own Mermaid (strict) for a flow that branches, numbered steps for one that does not | 0-4 |
+| Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); a node keeps the dose, limit or target that decides it; a step the check refuses leaves a line in its place that says a step is missing and to read it in the note; export writes our own Mermaid (strict) for a flow that branches, numbered steps for one that does not | 0-4 |
 | Bloques | clinical note: presentation / uses / dx / tx / monitoring / complications / prognosis; any note: rules / exceptions / scope / criteria / causes / mechanism / pitfall / points; ≤ 8 bullets | ≤ 10 |
-| ⚠ Nunca | never-dos + why | ≤ 8 |
+| ⚠ Nunca | never-dos + why; an order with a condition goes to the key points | ≤ 8 |
 | Buzzword → | term → concept | ≤ 6 |
 | Mnemotecnia | labelled, letters 1:1 to items, never mixed into facts | 0-2 |
 | ★ / ★★ | on facts, not sections | — |
