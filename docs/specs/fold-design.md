@@ -235,7 +235,7 @@ Never stored: raw prompt, raw reply.
 2. User picks model fold (strip button or first step past Brief, once per note) → chunks queued in document order, visible section first.
 3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.
    Estudio sends a note of ≤24 units or ≤1,000 words as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.
-   A sheet over 2,100 words asks once more when its chunks are in: which checked items stay, by number (§5.2). An edit asks again only when it brings new items.
+   A sheet over its room (2,100 to 2,800 words, §5.2) asks once more when its chunks are in: which checked items stay, by number (§5.2). An edit asks again only when it brings new items.
 4. Edit + save → unit hashes diff → only chunks with a changed hash re-run; marks re-project; unchanged chunks 0 calls.
 5. Cancel → finished chunks stay; rest stay local.
 
@@ -302,7 +302,7 @@ All local numbers gate in `test:perf`; model numbers measured on the golden set,
 |---|---|---|
 | One-liner | the note's main decision, ≤ 25 words, ★★ if classic | 1 |
 | Caso típico | textbook picture, one line | 0-1 per entity |
-| vs tables | one table per set of look-alikes: rows = look-alikes, columns = discriminating features | 0-6, ≤ 7 rows |
+| vs tables | one table per set of look-alikes: rows = look-alikes, columns = discriminating features | 0-6, ≤ 15 rows |
 | Números | label · value · unit · consequence (empty when the note gives none); decisive values `==…==` | ≤ 20 rows |
 | Flujo | `→` chains, one per line; JSON nodes/edges → SVG (no model Mermaid); a node keeps the dose, limit or target that decides it; a step the check refuses leaves a line in its place that says a step is missing and to read it in the note; export writes our own Mermaid (strict) for a flow that branches, numbered steps for one that does not | 0-4 |
 | Bloques | clinical note: presentation / uses / dx / tx / monitoring / complications / prognosis; any note: rules / exceptions / scope / criteria / causes / mechanism / pitfall / points; ≤ 8 bullets | ≤ 10 |
@@ -317,14 +317,14 @@ Glass: highlights = must-keep and pre-starred candidates; cell corner dot in mar
 
 ### 5.2 Schema `omarkie/fold-estudio` v1
 
-chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps; prohibitions have no cap). A ban and the exception another part gives it stand on one line, in the note's words for both. One part's top line heads the sheet; another part's goes to its block when it is a ban or holds an exception.
+chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps; prohibitions have no cap). A ban and the exception another part gives it stand on one line, in the note's words for both. One part's top line heads the sheet; another part's stays as a key point when it gives a number, a ban or a condition, else it is listed as left out. Tables two parts give one topic become one when they share a row that says the same.
 
-A long note is chosen, not cut. Over 2,100 words of items, the caps would keep the first pages and lose the rest, so one more call ranks what stays:
+A long note is chosen, not cut. Its sheet has room for 0.6 of the note's words, from 2,100 up to 2,800. Over that, the caps would keep the first pages and lose the rest, so one more call ranks what stays:
 
 - The model sees each checked item with a number, under its part of the note, and replies `{"keep":[numbers]}`. Anything that is not an item's number is refused, so this call cannot write.
-- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and four cards stay whatever the reply says; these alone may pass 2,100 words. The model is asked for four cards; six at most. Rules with an exception come next while they fit, each beside its exception.
+- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and four cards stay whatever the reply says; these alone may pass the room. The model is asked for four cards; six at most. Rules with an exception come next while they fit, each beside its exception.
 - No usable reply (no route, an error, a cancel): the app ranks by stars, spread over the parts, and the sheet says so. Update asks again.
-- What stays off is one list, a row per part of the note with its count; the row opens on the quotes.
+- What stays off is one list, a row per part of the note with its count; the row opens on the quotes. A fact the sheet tells elsewhere is not counted.
 
 One sheet per part was tried on the 10,000-word chapter and dropped: 14 sheets, 7,830 words.
 
