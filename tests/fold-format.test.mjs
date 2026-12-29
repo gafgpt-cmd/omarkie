@@ -193,7 +193,7 @@ test("anchorQuote: a quote that starts at the number takes the limit sign the no
     ["White cells \\> 50,000 with > 90% neutrophils", "50,000 with > 90% neutrophils", "> 50,000 with > 90% neutrophils"],
     ["Potassium ≥5.5 mmol/L", "5.5 mmol/L", "≥5.5 mmol/L"], ["Lactate <= 2 mmol/L", "2 mmol/L", "<= 2 mmol/L"],
     ["Dose -> 5 mg daily", "5 mg daily", "5 mg daily"], ["H<sub>2</sub>O", "2</sub>O", "2</sub>O"], ["Give 5 mg daily", "5 mg daily", "5 mg daily"],
-    ["Potassium > normal", "normal", "normal"],
+    ["Potassium > normal", "normal", "normal"], ["Potassium\n> 5 mmol/L", "5 mmol/L", "5 mmol/L"], ["Dose -\\> 5 mg daily", "5 mg daily", "5 mg daily"],
   ]) {
     const entry = anchored(text, quote);
     assert.equal(entry.quote, whole, text);

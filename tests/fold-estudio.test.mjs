@@ -665,7 +665,7 @@ test("Estudio retry: the request names the words to put back apart from the word
 
 const valuesOf = async (markdown, rows) => {
   const units = extractUnits(markdown);
-  const { estudio } = await answered(units, { numeros: rows.map(([value, unit, quote], at) => ({ label: `Row ${"abcdefgh"[at]}`, value, unit, consequence: "", decisive: false, stars: 0, evidence: [{ quote }] })) });
+  const { estudio } = await answered(units, { numeros: rows.map(([value, unit, quote], at) => ({ label: `Row ${"abcdefgh"[at]}`, value, unit, consequence: "", decisive: false, stars: 0, evidence: [quote].flat().map(text => ({ quote: text })) })) });
   return estudio.numeros.map(row => row.value);
 };
 
@@ -673,8 +673,11 @@ test("Estudio check: a limit takes the one unit its heading gives, and no other 
   const list = heading => `## ${heading}\n\n- LDL ≥ 190.\n- TG 150-499\n- Smokers with ≥ 2 risk factors.\n- Glucose ≥ 7 (fasting)\n- HbA1c (%) ≥ 6.5\n`;
   const asked = unit => [["≥ 190", unit, "LDL ≥ 190"], ["150-499", unit, "TG 150-499"], ["≥ 2", unit, "≥ 2 risk factors"], ["≥ 7", unit, "Glucose ≥ 7"], ["≥ 6.5", unit, "≥ 6.5"]];
   assert.deepEqual(await valuesOf(list("Cut-offs (mg/dL)"), asked("mg/dL")), ["≥ 190", "150-499", NUMBER_GAP, NUMBER_GAP, NUMBER_GAP]);
-  for (const [heading, unit] of [["Cut-offs (mg/dL)", "mmol/L"], ["Cut-offs (mg/dL, mmol/L)", "mg/dL"], ["Cut-offs in mg/dL", "mg/dL"], ["Vitamin (D)", "days"]])
+  for (const [heading, unit] of [["Cut-offs (mg/dL)", "mmol/L"], ["Cut-offs (mg/dL, mmol/L)", "mg/dL"], ["Cut-offs in mg/dL", "mmol/L"], ["Changes in days of rain", "days"], ["Vitamin (D)", "days"]])
     assert.deepEqual(await valuesOf(list(heading), asked(unit).slice(0, 2)), [NUMBER_GAP, NUMBER_GAP], `${heading}: ${unit}`);
+  for (const heading of ["Cut-offs in mg/dL", "Límites en mg/dL", "Cut-offs, mg/dL"])
+    assert.deepEqual(await valuesOf(list(heading), asked("mg/dL").slice(0, 3)), ["≥ 190", "150-499", NUMBER_GAP], heading);
+  assert.deepEqual(await valuesOf("The table gives lipids in mg/dL.\n\n- LDL ≥ 190.\n", [["≥ 190", "mg/dL", ["LDL ≥ 190", "lipids in mg/dL"]], ["≥ 190", "mmol/L", ["LDL ≥ 190", "lipids in mg/dL"]]]), ["≥ 190", NUMBER_GAP], "another quote of the line gives the unit");
   assert.deepEqual(await valuesOf(list("Cut-offs (mg/dL)"), [["≤ 190", "mg/dL", "LDL ≥ 190"], ["≥ 199", "mg/dL", "LDL ≥ 190"]]), [NUMBER_GAP, NUMBER_GAP], "the limit and the number stay the note's own");
 });
 

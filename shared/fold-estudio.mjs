@@ -187,16 +187,17 @@ const relabels = (row, kept, columns) => {
 // An arrow label names a branch; its nodes carry the payload, so a label may add none of its own.
 const addedPayload = (text, evidence) => lossOf([{ added: checkLine(text, evidence).addedTokens }]);
 
-// The units a heading gives in brackets: "Cut-offs (mg/dL)" gives one. One letter may be a name ("Vitamin (D)").
-const bracketUnits = heading => [...String(heading ?? "").matchAll(/\(([^()]*)\)/gu)]
-  .flatMap(([, inner]) => inner.split(/\s*[,;]\s*|\s+(?:o|or|y|and|i)\s+/u))
+// The units a heading gives in brackets or at its end: "Cut-offs (mg/dL)", "Límites en mg/dL", "LDL, mg/dL". One letter
+// may be a name ("Vitamin (D)").
+const headingUnits = heading => [...String(heading ?? "").matchAll(/\(([^()]*)\)|(?:,|\s(?:in|en))\s+(\S+)\s*$/giu)]
+  .flatMap(([, bracket, last]) => (bracket ?? last).split(/\s*[,;]\s*|\s+(?:o|or|y|and|i)\s+/u))
   .filter(part => (part.length > 1 || /[%€$£]/u.test(part)) && extractNumbers(`1 ${part}`).some(token => token.unit && token.raw === `1 ${part}`));
 
 // An element's text runs its list items together on one line.
 const ITEM_RE = /\s[-*+]\s/u;
 /**
- * Numbers of the quotes with the unit the quote alone leaves out: the one unit its own list item, row or column, or else
- * the heading above, gives for a bare limit, range or whole cell ("LDL ≥ 190" under "Cut-offs (mg/dL)"; never "≥ 2 risk factors"). They
+ * Numbers of the quotes with the unit the quote alone leaves out: the one unit its own list item, row or column, the
+ * other quotes of the line, or else the heading above, gives for a bare limit, range or whole cell ("LDL ≥ 190" under "Cut-offs (mg/dL)"; never "≥ 2 risk factors"). They
  * hold no words, so they ground numbers only.
  */
 function numbersBeside(evidence, elements) {
@@ -207,7 +208,8 @@ function numbersBeside(evidence, elements) {
     const end = entry.start + entry.quote.length, following = element.text.slice(end);
     const item = `${element.text.slice(0, entry.start).split(ITEM_RE).at(-1)}${entry.quote}${following.split(ITEM_RE)[0]}`;
     const [nearest, ...above] = element.headings;
-    const units = [[item, ...nearest], ...above].map(group => [...new Set(group.flatMap(bracketUnits))]).find(list => list.length) ?? [];
+    const others = evidence.filter(other => other !== entry && typeof other.quote === "string").map(other => other.quote);
+    const units = [[item, ...nearest], others, ...above].map(group => [...new Set(group.flatMap(headingUnits))]).find(list => list.length) ?? [];
     for (const token of extractNumbers(entry.quote)) {
       const after = entry.quote.slice(token.end) + following;
       const bounded = token.direction || token.also || token.high !== undefined || element.text.trim() === token.raw;

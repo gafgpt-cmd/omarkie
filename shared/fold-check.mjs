@@ -559,6 +559,10 @@ const VERBAL_DIRECTIONS = [
   ["no menor de", "≥"],
   ["no menos de", "≥"],
   ["not below", "≥"],
+  ["never below", "≥"],
+  ["never less than", "≥"],
+  ["nunca menos de", "≥"],
+  ["nunca por debajo de", "≥"],
   ["not under", "≥"],
   // Negated > -> <=
   ["no por encima de", "≤"],
@@ -572,6 +576,15 @@ const VERBAL_DIRECTIONS = [
   ["no más de", "≤"],
   ["not above", "≤"],
   ["not over", "≤"],
+  ["never more than", "≤"],
+  ["never above", "≤"],
+  ["never over", "≤"],
+  ["not go above", "≤"],
+  ["not go over", "≤"],
+  ["never go above", "≤"],
+  ["never go over", "≤"],
+  ["nunca más de", "≤"],
+  ["nunca por encima de", "≤"],
   // >=
   ["greater than or equal to", "≥"],
   ["equal to or greater than", "≥"],
@@ -610,6 +623,8 @@ const VERBAL_DIRECTIONS = [
   ["un máximo de", "≤"],
   ["máximo de", "≤"],
   ["como máximo", "≤"],
+  ["como mucho", "≤"],
+  ["a lo sumo", "≤"],
   ["not exceeding", "≤"],
   ["not to exceed", "≤"],
   ["a maximum of", "≤"],
@@ -695,7 +710,7 @@ const LEADING_LIMIT_RE = new RegExp(
 );
 // "supere 250 €", "exceeds 40 mg", "un tope de 1.800 €": a verb or noun that says a limit is crossed or set.
 const CROSSED_RE = new RegExp(
-  `${BOUND_L}(?:exceed(?:s|ed|ing)?|super(?:a|e|an|en|ar|ado|ada|ando)|exced(?:e|a|en|an|er|ido|ida)|sobrepas(?:a|e|an|en|ar)|excedeix(?:i|en|in)?|ultrapass(?:a|i|en|in|ar)|dep[aă][sș]e(?:ște|asc[aă]|sc))\\s+(?:(?:de|del|a|al|los|las|the|els|les)\\s+){0,2}$`,
+  `${BOUND_L}(?:exceed(?:s|ed|ing)?|super(?:a|e|an|en|ar|ado|ada|ando)|exced(?:e|a|en|an|er|ido|ida)|sobrepas(?:a|e|an|en|ar)|rebas(?:a|e|an|en|ar)|excedeix(?:i|en|in)?|ultrapass(?:a|i|en|in|ar)|dep[aă][sș]e(?:ște|asc[aă]|sc))\\s+(?:(?:de|del|a|al|los|las|the|els|les)\\s+){0,2}$`,
   "iu",
 );
 const CAPPED_RE = new RegExp(`${BOUND_L}(?:tope|cap|ceiling|sostre|topall)\\s+(?:de|of)\\s+$|${BOUND_L}capped\\s+at\\s+$`, "iu");
@@ -714,10 +729,16 @@ const ARTICLE_LIMIT_RE = new RegExp(
   "iu",
 );
 const STARTING_AT_RE = new RegExp(`${BOUND_L}a\\s+partir\\s+de(?:ls?|\\s+(?:los|las|les))?\\s+$`, "iu");
-const PASSING_RE = new RegExp(`${BOUND_L}(?:pas(?:a|an|e|en)|pass(?:a|en|i|in))\\s+de(?:ls?|\\s+(?:los|las|les))?\\s+$`, "iu");
+const PASSING_RE = new RegExp(`${BOUND_L}(?:(pas(?:a|an|e|en|ar)|pass(?:a|en|i|in|ar))|baj(?:a|an|e|en|ar)|baix(?:a|en|i|in|ar))\\s+de(?:ls?|\\s+(?:los|las|les))?\\s+$`, "iu");
 const PASSING_NEGATED_RE = new RegExp(`${BOUND_L}(?:no|nunca|jamás|ni|sin|tampoco|mai|sense|tampoc)${BOUND_R}[^.,;:\\n]*$`, "iu");
 // "Pasa de 40 mg a 80 mg" is a change and gives no limit.
 const PASSING_TO_RE = new RegExp(`^[^.,;:\\n]*?${BOUND_L}(?:a|als?|hasta|fins)${BOUND_R}`, "iu");
+const BEFORE_TIME_RE = new RegExp(`${BOUND_L}(?:antes\\s+de|abans\\s+de|before)(?:\\s+(?:los|els|the))?\\s+$`, "iu");
+// "Si llega a 25 °C" sets the limit; "la dosis puede llegar a 40 mg" gives a ceiling, so only a condition counts.
+const REACHED_RE = new RegExp(
+  `${BOUND_L}(?:si|cuando|una\\s+vez|quan|un\\s+cop|if|when|once)(?:\\s+(?!(?:no|not|y|o|i|and|or)${BOUND_R})[^\\s.,;:]+){0,5}?\\s+(no\\s+)?(?:(?:lleg(?:a|an|ue|uen)|arrib(?:a|en|i|in))\\s+(?:al?|als)|alcan(?:za|zan|ce|cen)|assol(?:eix|eixen|eixi|eixin)|reach(?:es)?)(?:\\s+(?:el|els|los|las|les|una?|the))?\\s+$`,
+  "iu",
+);
 // "Las 8 h" is a time of day as often as a length.
 const CLOCK_ARTICLE_RE = new RegExp(`${BOUND_L}(?:las|les)\\s+$`, "iu");
 // One word may part the number from its limit: "1,000 volts or more" counts in a unit this checker does not know. "10 mg
@@ -726,6 +747,7 @@ const TRAILING_LIMIT_RE = new RegExp(
   `^(?:[^\\S\\n]+\\p{L}+)?[^\\S\\n]+(?:or|o)[^\\S\\n]+(?:(less|fewer|younger|lower|below|under|earlier|menos|menor(?:es)?|inferior(?:es|s)?|menys|menors?)|(more|older|greater|higher|above|over|later|más|mayor(?:es)?|superior(?:es|s)?|més|majors?))${BOUND_R}(?![^\\S\\n]+(?:often|frequent\\p{L}*|a|al|than|que|de|del|frecuen\\p{L}*|freqüen\\p{L}*|sovint|\\p{L}+(?:ly|mente|ment))${BOUND_R})`,
   "iu",
 );
+const TRAILING_BOUND_RE = new RegExp(`^[^\\S\\n]+(?:(como\\s+(?:máximo|mucho)|a\\s+lo\\s+sumo|com\\s+a\\s+(?:màxim|molt)|at\\s+(?:the\\s+)?most)|como\\s+mínimo|al\\s+menos|com\\s+a\\s+mínim|almenys|at\\s+least)${BOUND_R}(?!\\s+[€$£]?\\d)`, "iu");
 
 function wordLimit(text, start, end, unit) {
   const before = text.slice(Math.max(0, start - 64), start);
@@ -739,7 +761,17 @@ function wordLimit(text, start, end, unit) {
   if (phrase) return VERBAL_DIR_MAP.get(phrase[1].toLowerCase().replace(/\s+/g, " ")) ?? null;
   if (STARTING_AT_RE.test(before)) return "≥";
   const passing = before.match(PASSING_RE);
-  if (passing) return PASSING_NEGATED_RE.test(before.slice(0, passing.index)) || PASSING_TO_RE.test(text.slice(end, end + 80)) ? null : ">";
+  if (passing) {
+    const lead = before.slice(0, passing.index), over = Boolean(passing[1]);
+    if (PASSING_TO_RE.test(text.slice(end, end + 80))) return null;
+    if (NOT_CROSSED_RE.test(lead)) return over ? "≤" : "≥";
+    return PASSING_NEGATED_RE.test(lead) ? null : over ? ">" : "<";
+  }
+  if (TIME_UNITS.has(unit) && BEFORE_TIME_RE.test(before)) return "<";
+  const reached = before.match(REACHED_RE);
+  if (reached) return reached[1] ? "<" : "≥";
+  const bound = text.slice(end, end + 48).match(TRAILING_BOUND_RE);
+  if (bound) return bound[1] ? "≤" : "≥";
   const trailing = text.slice(end, end + 48).match(TRAILING_LIMIT_RE);
   return trailing ? (trailing[1] ? "≤" : "≥") : null;
 }

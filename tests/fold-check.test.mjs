@@ -949,9 +949,23 @@ test("number: a small word between the limit and its number keeps the limit (ES 
 
 test("number: \"pasa de 1.500 €\" is above, and neither its negation nor a change from one dose to another is", () => {
   numberVerdicts("pass", [["> 1.500 €", "Si el presupuesto total pasa de 1.500 €, firma además la dirección"], ["> 38 °C", "cuando pase de los 38 °C"], ["> 200 €", "si l'import passa de 200 €"]]);
+  numberVerdicts("pass", [["≤ 1.500 €", "Si el presupuesto no pasa de 1.500 €"], ["≤ 38 °C", "No pasar de 38 °C."], ["≤ 40 mg/día", "Dosis: no pasar de los 40 mg al día"], ["≤ 40 mg", "sin pasar de 40 mg"]]);
   numberVerdicts("fail", [
+    ["≥ 38 °C", "No pasar de 38 °C."], ["> 38 °C", "No pasar de 38 °C."], ["≤ 40 mg", "no pasar de 40 mg a 80 mg"],
     ["< 1.500 €", "Si el presupuesto total pasa de 1.500 €"], ["≥ 1.500 €", "Si el presupuesto total pasa de 1.500 €"], ["> 1.500 €", "Si el presupuesto no pasa de 1.500 €"],
     ["> 40 mg", "la dosis pasa de 40 mg a 80 mg"], ["> 1.500 €", "el presupuesto es de 1.500 €"],
+  ]);
+});
+
+test("number: a limit the note words with another verb, or after its number, keeps its side (ES + CA + EN)", () => {
+  numberVerdicts("pass", [
+    ["≤ 40 mg", "no rebasar 40 mg"], ["≤ 40 mg", "do not go over 40 mg"], ["≤ 40 mg", "never above 40 mg"], ["≤ 40 mg", "como mucho 40 mg"], ["≤ 2 h", "en 2 horas como máximo"], ["≤ 2 h", "at 2 hours at most"],
+    ["≥ 90 mmHg", "no bajar de 90 mmHg"], ["< 90 mmHg", "si la tensión baja de 90 mmHg"], ["≥ 25 °C", "si la sala llega a 25 °C"], ["≥ 25 °C", "once it reaches 25 °C"], ["< 70 %", "Si no llega al 70 % del mejor valor"],
+    ["< 2 h", "antes de 2 horas"], ["40 mg", "40 mg como máximo"],
+  ]);
+  numberVerdicts("fail", [
+    ["≤ 90 mmHg", "no bajar de 90 mmHg"], ["≥ 40 mg", "la dosis puede llegar a 40 mg"], ["≥ 70 %", "Si no llega al 70 %"], ["≤ 40 mg", "40 mg al menos"], ["≤ 900 mg", "40 mg como máximo; 900 mg"],
+    ["< 90 mmHg", "la tensión baja de 90 mmHg a 80 mmHg"], ["< 8 h", "antes de las 8 h"], ["> 2 h", "antes de 2 horas"],
   ]);
 });
 
