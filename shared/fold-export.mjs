@@ -1,6 +1,6 @@
 import { NUMBER_GAP } from "./fold-check.mjs";
 import { leftOutByPart, leftOutOf } from "./fold-choice.mjs";
-import { estudioElements, filledColumns, isRuleExceptionTable } from "./fold-estudio.mjs";
+import { estudioElements, filledColumns, isRuleExceptionTable, lineParts } from "./fold-estudio.mjs";
 import { foldTopic } from "./fold-topic.mjs";
 import { clockLabel } from "./voice.mjs";
 
@@ -51,6 +51,8 @@ function flowPath({ nodes, edges }) {
 
 export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides = false, canvasLabel, t, units = [] } = {}) {
   const label = canvasLabel ?? t ?? (key => key);
+  // A slide and a canvas card lay out one source line per bullet.
+  const flat = slides || !!canvasLabel;
   const blocks = [`# ${inline(title)} · ${label("Estudio")}`, `> ${label("AI")} · ${inline(meta.agent ?? "Payload")} · ${inline(meta.model)}${stale ? ` · ${label("Some sections changed")}` : ""}`];
   const notes = new Map();
   const cite = (key, quotes) => {
@@ -121,7 +123,7 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
     }
   }
   list(`⚠ ${label("Never", { context: "estudio" })}`, sheet.nunca, item => fact([`**${inline(item.text)}**`, inline(item.why)].filter(Boolean).join(" · "), item));
-  for (const block of sheet.bloques) list(label(blockNames[block.kind]), block.bullets, item => fact(inline(item.text), item));
+  for (const block of sheet.bloques) list(label(blockNames[block.kind]), block.bullets, item => fact((flat ? [item.text] : lineParts(item.text)).map(inline).join("\\\n  "), item));
   if (sheet.numeros.length) {
     blocks.push(`## ${label("Numbers")}`);
     const effects = sheet.numeros.some(item => item.consequence);

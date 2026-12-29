@@ -1123,6 +1123,15 @@ test("Estudio export: a column no row fills is left out, and one exception keeps
   assert.match(page("—", "Unless paid"), /\| Action \| Rule \| Exception \|[\s\S]*\| Ban B \| Never start\S* \| Unless paid\S* \|/);
 });
 
+test("Estudio export: a long bullet starts a line at each semicolon, not inside brackets; a short one and a slide keep theirs", () => {
+  // From a blind reading of a workshop's rules: "fees, deposit, payments and alarm are packed into long bullets".
+  const packed = "Payments: days 1-5 by transfer; leaving: before day 20 of the month before; alarm 22:15 (late cleaning; tell us before 21:45)";
+  const bullet = text => ({ text, stars: 0, evidence: [{ elementId: "p0", quote: text, sentence: 0, start: 0, end: text.length }] });
+  const page = options => estudioMarkdown("Rules", { estudio: { ...empty(), bloques: [{ kind: "rules", bullets: [bullet(packed), bullet("Deposit: 25 €; back on leaving")] }], checks: { dropped: [] } }, meta: { model: "m" } }, false, options);
+  assert.match(page(), /\n- Payments: days 1-5 by transfer;\\\n {2}leaving: before day 20 of the month before;\\\n {2}alarm 22:15 \(late cleaning; tell us before 21:45\)\[\^e1\]\n- Deposit: 25 €; back on leaving\[/);
+  assert.match(page({ slides: true }), /\n- Payments: days 1-5 by transfer; leaving: before day 20/);
+});
+
 test("Estudio merge: an exception a table gives a ban is told once, though each part's sheet is merged again", () => {
   const at = (text, id) => [{ elementId: id, quote: text, sentence: 0, start: 0, end: text.length }];
   const ban = (text, id) => ({ text, why: "", stars: 1, evidence: at(text, id) });

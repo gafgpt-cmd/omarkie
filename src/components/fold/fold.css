@@ -719,6 +719,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+.fold-estudio-trigger[aria-expanded="true"] .fold-estudio-part { display: block; }
 .fold-estudio-trigger:hover, .fold-estudio-trigger[aria-expanded="true"] { background: var(--sidebar); }
 .fold-estudio-evidence { padding: 4px 6px; border-inline-start: 2px solid var(--accent); }
 .fold-estudio-evidence > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }

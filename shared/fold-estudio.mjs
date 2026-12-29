@@ -11,6 +11,8 @@ import {
 const L = ESTUDIO_LIMITS;
 const SCHEMA = ESTUDIO_REPLY_SCHEMA.properties;
 const DUPLICATE = 0.8;
+// Up to this many words a bullet is read in one breath, semicolons and all.
+const PACKED_WORDS = 16;
 
 /** Every quotable element of some units: each unit and each cell of a table unit, with its place in reading order. */
 export function estudioElements(units) {
@@ -113,6 +115,20 @@ const ITEM_SCHEMA = Object.freeze({
   bullets: SCHEMA.bloques.items.properties.bullets.items,
   ...Object.fromEntries(["caso", "numeros", "nunca", "buzzwords", "cards", "gaps"].map(block => [block, SCHEMA[block].items])),
 });
+
+/** A long bullet cut after its semicolons, so each rule starts a line. No part becomes a heading over the others: the
+ * words before a colon may hold for the first part alone. A semicolon in brackets belongs to its bracket. */
+export function lineParts(text) {
+  if (countWords(text) <= PACKED_WORDS) return [text];
+  const parts = [];
+  let depth = 0, from = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    if ("([".includes(text[at])) depth += 1;
+    else if (")]".includes(text[at])) depth = Math.max(0, depth - 1);
+    else if (text[at] === ";" && !depth && /\s/u.test(text[at + 1] ?? "")) { parts.push(text.slice(from, at + 1)); from = at + 2; }
+  }
+  return [...parts, text.slice(from)];
+}
 
 const RULE_COL_RE = /^(?:rules?|reglas?|regles?|regul[aăi]|规则)$/iu;
 const EXC_COL_RE = /^(?:exceptions?|excepci(?:on|ón|ones|o|ó|ons)|excep[tț]i[ei]|例外)$/iu;

@@ -1,6 +1,6 @@
 import { Component, createContext, Fragment, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
 import { leftOutByPart, leftOutOf } from "../../../shared/fold-choice.mjs";
-import { estudioElements, filledColumns, isRuleExceptionTable } from "../../../shared/fold-estudio.mjs";
+import { estudioElements, filledColumns, isRuleExceptionTable, lineParts } from "../../../shared/fold-estudio.mjs";
 import { estudioMarkdown } from "../../../shared/fold-export.mjs";
 import { NUMBER_GAP, estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
 import { sheetNumberClaims, type SheetVerificationCell } from "../../../shared/fold-verify.mjs";
@@ -531,7 +531,7 @@ export function FoldEstudio({ title, units, study, projection, saved, note, vaul
       update={run => { setOpened(null); setCaseRun(run); }} />));
     sheet.bloques.forEach((block, index) => rows(block.bullets, entries => <Block heading={t(blockTitle[block.kind])}><ul>
       {entries.map(({ item, at }) => <li key={at} data-estudio-row>
-        <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>
+        <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{lineParts(item.text).map((part, line) => <span key={line} className="fold-estudio-part">{line > 0 && " "}{part}</span>)}</Fact>
       </li>)}</ul></Block>));
     const effects = sheet.numeros.some(item => item.consequence);
     rows(sheet.numeros, entries => <Block heading={t("Numbers")}><div className="fold-estudio-table"><table aria-label={t("Numbers")}>

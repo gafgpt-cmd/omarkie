@@ -10,6 +10,7 @@ export interface EstudioRetry extends RetryWords { block: string; text: string; 
 export type EstudioPart = Partial<Omit<EstudioSheet, "checks">> & { checks?: Partial<EstudioSheet["checks"]> };
 
 export declare function isRuleExceptionTable(table: { columns?: readonly string[] } | null | undefined): boolean;
+export declare function lineParts(text: string): string[];
 export declare function filledColumns(table: { columns: readonly string[]; rows: readonly { cells: readonly { text: string }[] }[] }): number[];
 export declare function estudioElements(units: readonly EstudioUnit[]): Map<string, EstudioElement>;
 /** Dice coefficient of character 3-grams, accents and case folded: 1 is the same words. */
