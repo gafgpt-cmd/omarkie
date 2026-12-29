@@ -904,3 +904,120 @@ test("ES sync setup speaks the person's language and warns what the first upload
   await dialog.getByRole("button", { name: spanish("Save remote"), exact: true }).click();
   await expect(dialog).toContainText(spanish("Remote saved."));
 });
+
+test("Document tools inspect properties, links, backlinks, OKF, writing and checks", async () => {
+  await openNote("contrast.md");
+  await menuCommand(page, t("文档工具…"));
+  const dialog = page.getByRole("dialog", { name: t("文档工具"), exact: true });
+  await expect(dialog).toBeVisible();
+
+  await dialog.locator('[data-tab="properties"]').click();
+  await dialog.getByRole("button", { name: t("编辑属性"), exact: true }).first().click();
+  await dialog.getByLabel(t("JSON 值"), { exact: true }).fill('"Updated"');
+  await dialog.getByRole("button", { name: t("预览属性修改"), exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: t("预览全部建议修改"), exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: t("取消预览"), exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: t("预览全部建议修改"), exact: true })).toHaveCount(0);
+
+  await dialog.locator('[data-tab="references"]').click();
+  const tagSearch = dialog.getByLabel(t("标签搜索"), { exact: true });
+  await tagSearch.fill("#sample");
+  await expect(tagSearch).toHaveValue("sample");
+  await tagSearch.fill("");
+
+  await dialog.locator('[data-tab="backlinks"]').click();
+  await expect(dialog.getByRole("heading", { name: t("反向链接"), exact: true })).toBeVisible();
+
+  await dialog.locator('[data-tab="okf"]').click();
+  await dialog.getByRole("button", { name: t("预览笔记整理"), exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: t("预览全部建议修改"), exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: t("取消预览"), exact: true }).click();
+  await dialog.getByRole("button", { name: t("校验笔记 OKF"), exact: true }).click();
+  await expect(dialog).toContainText(t("校验完成。"));
+  await dialog.getByRole("button", { name: t("校验文件夹 OKF"), exact: true }).click();
+  await expect(dialog).toContainText("find.md:");
+
+  await dialog.locator('[data-tab="writing"]').click();
+  await dialog.getByLabel(t("模板名称"), { exact: true }).fill("Brief");
+  await dialog.getByRole("button", { name: t("将当前笔记存为模板"), exact: true }).click();
+  await expect(dialog.getByRole("button", { name: t("用 {{name}} 新建笔记", { name: "Brief" }), exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: t("删除模板"), exact: true }).click();
+  await expect(dialog.getByRole("button", { name: t("用 {{name}} 新建笔记", { name: "Brief" }), exact: true })).toHaveCount(0);
+  const citations = dialog.getByLabel(t("通过 Pandoc citeproc 生成 Vancouver 引用"), { exact: true });
+  await citations.check();
+  await citations.uncheck();
+  const letter = dialog.getByLabel(t("信头名称"), { exact: true });
+  await letter.fill("Clinic");
+  await letter.fill("");
+
+  await dialog.locator('[data-tab="checks"]').click();
+  await dialog.getByRole("button", { name: t("检查失效链接与未使用图片"), exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: t("失效或有歧义的链接"), exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: t("检查当前 Markdown"), exact: true }).click();
+  await expect(dialog).toContainText(t("校验完成。"));
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("Sidebar folder menu, sort controls, file actions, outline and close work cleanly", async () => {
+  const sidebar = page.locator(".sidebar");
+  const folderMenu = sidebar.getByRole("button", { name: t("文件夹操作"), exact: true });
+  await folderMenu.click();
+  const menu = page.locator(".file-context-menu");
+  await expect(menu).toBeVisible();
+  await folderMenu.click();
+  await expect(menu).toHaveCount(0);
+
+  await folderMenu.click();
+  await menu.getByLabel(t("文件排序"), { exact: true }).selectOption("name");
+  await menu.getByLabel(t("降序"), { exact: true }).check();
+  await menu.getByLabel(t("文件夹优先"), { exact: true }).uncheck();
+  await menu.getByLabel(t("文件排序"), { exact: true }).selectOption("natural");
+  await menu.getByLabel(t("降序"), { exact: true }).uncheck();
+  await menu.getByLabel(t("文件夹优先"), { exact: true }).check();
+
+  for (const label of [t("新建文件…"), t("新建文件夹…"), t("New Base…")]) {
+    const item = menu.getByRole("menuitem", { name: label, exact: true });
+    if (await item.count()) {
+      await item.click();
+      await expect(page.locator(".utility-dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".utility-dialog")).toHaveCount(0);
+      await folderMenu.click();
+    }
+  }
+  await menu.getByRole("menuitem", { name: t("撤销上次文件操作"), exact: true }).click();
+  await expect(menu).toHaveCount(0);
+
+  const unopened = sidebar.locator(".file-select").filter({ hasText: "contrast.md" }).first();
+  await unopened.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: t("创建副本…"), exact: true }).click();
+  await expect(page.locator(".utility-dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".utility-dialog")).toHaveCount(0);
+
+  await unopened.focus();
+  await page.keyboard.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: t("复制路径"), exact: true }).click();
+  await expect(menu).toHaveCount(0);
+
+  const switcher = sidebar.locator(".sidebar-switcher");
+  await switcher.click();
+  await expect(sidebar.locator(".sidebar-switcher-menu")).toBeVisible();
+  await page.locator(".document-title").click();
+  await expect(sidebar.locator(".sidebar-switcher-menu")).toHaveCount(0);
+
+  await switcher.click();
+  await sidebar.getByRole("menuitemradio", { name: t("大纲"), exact: true }).click();
+  await sidebar.locator(".outline-item").first().click();
+  await switcher.click();
+  await sidebar.getByRole("menuitemradio", { name: t("文件树"), exact: true }).click();
+  await switcher.click();
+  await sidebar.getByRole("menuitemradio", { name: t("文件", { context: "sidebar" }), exact: true }).click();
+
+  await sidebar.getByRole("button", { name: t("关闭 {{name}}", { name: "tables.md" }), exact: true }).click();
+  await expect(sidebar.getByRole("button", { name: t("关闭 {{name}}", { name: "tables.md" }), exact: true })).toHaveCount(0);
+});
