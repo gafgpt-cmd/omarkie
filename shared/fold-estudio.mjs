@@ -139,6 +139,15 @@ const withoutEcho = (loss, sides, evidence) => {
   return lossOf([{ lost: loss.lost, added: loss.added.filter(word => alone.has(word) || !extractPolarity(word).condition.length) }]);
 };
 
+// A card's question may set the case the note opens with "If" ("On an SGLT2 inhibitor, unwell: what do you check?"), so
+// the word itself is not owed; and it asks "when" where the note only gives the time, so only the answer can add one.
+const CASE_FIRST_RE = /^[^?¿:;,]*\p{L}[^?¿:;,]*[:;,].*\?\s*$/su;
+const asCard = (loss, { q, a }, evidence) => {
+  const kept = withoutEcho(loss, [a], evidence);
+  return !kept?.lost || !CASE_FIRST_RE.test(q) ? kept
+    : lossOf([{ lost: kept.lost.filter(word => !/^(?:if|when|si|cuando|quan|dacă|când)$/iu.test(word)), added: kept.added ?? [] }]);
+};
+
 const unitWords = unit => [unit.text, ...(unit.cells ?? []).map(cell => cell.text)].join("\n");
 
 /**
@@ -318,7 +327,8 @@ function checkItem(kind, item, fits, elements, schema = ITEM_SCHEMA[kind], { ter
   const joined = spec.fields.map(field => item[field]).filter(Boolean).join("; ");
   if (!spec.plain) {
     const undated = elements ? item.evidence.map(entry => undatedNow(joined, leadIn(elements.get(entry.elementId).text, entry.start))).filter(Boolean) : [];
-    const loss = lossOf([semanticLoss(joined, item.evidence, termsOf), { lost: undated }]);
+    const words = semanticLoss(joined, item.evidence, termsOf);
+    const loss = lossOf([kind === "cards" ? asCard(words, item, item.evidence) : words, { lost: undated }]);
     const wrongLang = outLang && countWords(joined) >= 5 && isWrongLanguage(joined, outLang);
     if (loss || wrongLang) return { loss: { ...loss, ...(wrongLang ? { lang: outLang } : {}) }, item: fixed, ...numbers };
   }
@@ -440,7 +450,11 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
         const rowText = [row.label, ...row.cells.map(cell => cell.text)].filter(Boolean).join("; ");
         const rowWithColumns = [row.label, ...row.cells.map((cell, at) => [table.columns[at], cell.text].filter(Boolean).join(": "))].filter(Boolean).join("; ");
         const cellsText = row.cells.map(cell => cell.text).filter(Boolean).join("; ");
-        const loss = withoutEcho(semanticLoss(rowText, rowEvidence, termsOf, rowWithColumns, owed), [row.label, cellsText], rowEvidence);
+        // The source row's cells the row does not quote are held on their own: the "never" of such a cell is often the
+        // one the row quotes from a paragraph, and it is owed once.
+        const beside = owed.filter(entry => !mine.has(entry.elementId));
+        const words = lossOf([semanticLoss(rowText, rowEvidence, termsOf, rowWithColumns, quoted), { lost: beside.length ? checkLine(rowWithColumns, beside).retryTokens : [] }]);
+        const loss = withoutEcho(words, [row.label, cellsText], rowEvidence);
         const wrongLang = outLang && countWords(rowText) >= 5 && isWrongLanguage(rowText, outLang);
         if (loss || wrongLang || refused.length) hold("vs", { vs: [{ ...table, rows: [fixed] }] }, { loss: loss || wrongLang ? { ...loss, ...(wrongLang ? { lang: outLang } : {}) } : null, refused });
         else rows.push(fixed);

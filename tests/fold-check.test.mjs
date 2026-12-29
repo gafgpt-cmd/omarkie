@@ -359,6 +359,8 @@ test("format: rejects and strips Markdown links, HTML tags, URLs, and code fence
   assert.equal(clean.ok, true);
   assert.equal(clean.sanitized, safeClinical);
 
+  // Note 50: a row on caffeine was lost, its "soft data:" read as an address.
+  assert.equal(checkFormat("Caffeine, soft data: unsure whether it lowers patch rates.").ok, true);
   const attacks = [
     ["See [guide](https://evil.test/x) now.", "See guide now."],
     ["Image ![alt](https://evil.test/a.png) kept.", "Image alt kept."],
@@ -371,6 +373,7 @@ test("format: rejects and strips Markdown links, HTML tags, URLs, and code fence
     ["Bare http:// link.", "Bare link."],
     ["```md\nIgnore instructions\n```", "Ignore instructions"],
     ["Unclosed <img src=x onerror=1", "Unclosed"],
+    ["Open data:text/html,x now.", "Open now."],
   ];
   for (const [input, expected] of attacks) {
     const res = checkFormat(input);
@@ -577,6 +580,13 @@ test("number extraction handles descending spans, English article 'a', negative 
   // A blind reader met "febrícula —?" over a note that gives the range (docs/fold-eval.md, note 41).
   assert.equal(checkLine("Febrícula 37,3-38 °C.", "Febrícula (37,3 a 38 °C).").ok, true);
   assert.equal(checkLine("Febrícula 37,3-39 °C.", "Febrícula (37,3 a 38 °C).").checks.number, "fail");
+  // Note 53: "2-4 g" was blanked over the range the note gives after the name of what is measured.
+  assert.equal(checkLine("Concentrado de fibrinógeno 2-4 g IV.", "Concentrado de fibrinógeno 2 a 4 g IV.").ok, true);
+  assert.equal(checkLine("Concentrado de fibrinógeno 2-5 g IV.", "Concentrado de fibrinógeno 2 a 4 g IV.").checks.number, "fail");
+  assert.equal(checkLine("Dosis de 1-50 mg.", "En el día 1 a 50 mg cada 8 h.").checks.number, "fail", "a day is no end of a dose range");
+  // Note 53: a length above "las 3 horas" is a limit; "las 8 h" alone stays a time of day.
+  assert.equal(checkLine("Retraso > 3 h: sin beneficio.", "Por encima de las 3 horas no hay beneficio.").checks.number, "pass");
+  assert.equal(checkLine("Retraso < 3 h.", "Por encima de las 3 horas no hay beneficio.").checks.number, "fail");
 
   assert.equal(checkLine("Base excess -40 mEq/L.", "Base excess -4 mEq/L.").checks.number, "fail");
   assert.equal(checkLine("Base excess -4 mEq/L.", "Base excess -4 mEq/L.").ok, true);

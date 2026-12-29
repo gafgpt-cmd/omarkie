@@ -757,6 +757,8 @@ const REACHED_RE = new RegExp(
 );
 // "Las 8 h" is a time of day as often as a length; "las 48 h" is not, nor is a time something exceeds.
 const CLOCK_ARTICLE_RE = new RegExp(`${BOUND_L}(?:las|les)\\s+$`, "iu");
+// "Por encima de las 3 horas" is always a length: a time of day is "after" or "before", never above.
+const ABOVE_HOURS_RE = new RegExp(`${BOUND_L}(?:por\\s+(?:encima|debajo)|per\\s+(?:sobre|sota))\\s+de\\s+(?:las|les)\\s+$`, "iu");
 // One word may part the number from its limit: "1,000 volts or more" counts in a unit this checker does not know. "10 mg
 // or more often" and "10 mg or more than two doses" say something else.
 const TRAILING_LIMIT_RE = new RegExp(
@@ -769,7 +771,7 @@ function wordLimit(text, start, end, unit) {
   const before = text.slice(Math.max(0, start - 64), start);
   const crossed = before.match(CROSSED_RE);
   if (crossed) return NOT_CROSSED_RE.test(before.slice(0, crossed.index)) ? "≤" : ">";
-  if (unit === "h" && CLOCK_ARTICLE_RE.test(before) && Number.parseFloat(text.slice(start).replace(/^\D+/u, "")) <= 24) return null;
+  if (unit === "h" && CLOCK_ARTICLE_RE.test(before) && !ABOVE_HOURS_RE.test(before) && Number.parseFloat(text.slice(start).replace(/^\D+/u, "")) <= 24) return null;
   if (CAPPED_RE.test(before)) return "≤";
   const leading = before.match(LEADING_LIMIT_RE);
   if (leading) return leading[1] ? "≤" : "≥";
@@ -831,6 +833,7 @@ const NUMBER_RE = new RegExp(
   "giu",
 );
 const ES_RANGE_A_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:de|desde|durante|cada)\s+$/iu;
+const SPANISH_AMOUNT_RE = new RegExp(`${BOUND_L}(?:de|del|con|en)\\s+(?:(?:el|la|los|las)\\s+)?(?!(?:el|la|los|las)\\s)\\p{L}{3,}\\s+(?<!${BOUND_L}(?:d[ií]as?|semanas?|mes(?:es)?|horas?|dosis|fases?|grados?|pasos?|ciclos?|setman(?:a|es)|hores|dies|clases?|tipos?|estadios?)\\s+)$`, "iu");
 const VERSION_PREFIX_RE = new RegExp(`${BOUND_L}(?:version|versión|versió|edition|edición|edició)\\s+$`, "iu");
 const RANGE_ARTICLE = "(?:las|los|les|els)\\s+";
 const wordedRange = (lead, join) => new RegExp(
@@ -973,11 +976,12 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
       continue;
     }
 
-    // "day 1 a 50 mg dose" is English: a bare "a" joins a range only where the two numbers open a line, a bracket or
-    // what follows a colon, and share a unit ("Febrícula (37,3 a 38 °C)").
+    // "day 1 a 50 mg dose" is English and "el día 1 a 50 mg" gives a dose: a bare "a" joins a range only where the two
+    // numbers share a unit and open a line, a bracket or what follows a colon ("Febrícula (37,3 a 38 °C)"), or where a
+    // Spanish phrase names what is measured ("concentrado de fibrinógeno 2 a 4 g").
     const isBareSpanishA = rangeSep !== null
       && /^\s+a\s+$/iu.test(rangeSep)
-      && !(match[6] && /(?:^|[(:])\s*$/u.test(text.slice(0, matchStart)))
+      && !(match[6] && (/(?:^|[(:])\s*$/u.test(text.slice(0, matchStart)) || SPANISH_AMOUNT_RE.test(text.slice(Math.max(0, matchStart - 64), matchStart))))
       && !ES_RANGE_A_PREFIX_RE.test(text.slice(Math.max(0, matchStart - 16), matchStart));
     const isTupleContinuation = rangeSep !== null
       && /^\s*-\s*$/.test(rangeSep)
@@ -1570,7 +1574,7 @@ const SCRIPT_STYLE_BLOCK_RE = /<(script|style)\b[^>]*>(?:[\s\S]*?<\/\1\s*>|[\s\S
 const BLOCK_HTML_TAG_RE = /<\/?(?:br|p|div|li|ul|ol|tr|td|th|table|hr|h[1-6]|img|iframe|svg|object|embed|form|input|blockquote|pre|video|audio|details|marquee|dialog|section|article|header|footer|nav|aside|main)\b(?:[\s/][^<>]*)?\/?>/gi;
 const HTML_TAG_RE = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:[\s/][^<>]*)?\/?>/g;
 const UNCLOSED_DANGEROUS_TAG_RE = /<\/?(?:(?:a|img|script|iframe|svg|object|embed|style|link|meta|form|input|body|html|video|audio|details|marquee|source|track|base|textarea|select|button|dialog|math|template|frameset|frame|applet|noscript)\b[^<>]*|[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*=[^<>]*|\/[^<>]*))/gi;
-const URL_SCHEME_RE = /\b(?:(?:https?|ftp|file):\/\/|(?:javascript|vbscript|data):)(?:[^\s<>]*[^\s<>.,;:!?])?/gi;
+const URL_SCHEME_RE = /\b(?:(?:https?|ftp|file):\/\/|(?:javascript|vbscript):|data:(?=\S))(?:[^\s<>]*[^\s<>.,;:!?])?/gi;
 const FENCE_LINE_RE = /(?:^|\n)[ \t]*(?:```+|~~~+)[^\n]*/g;
 const INLINE_FENCE_RE = /```+|~~~/g;
 

@@ -162,7 +162,7 @@ export const MEDICAL_BLOQUE_KINDS = Object.freeze(["presentation", "uses", "dx",
 export const GENERAL_BLOQUE_KINDS = Object.freeze(["rules", "exceptions", "scope", "criteria", "causes", "mechanism", "pitfall", "points"]);
 export const BLOQUE_KINDS = Object.freeze(["presentation", "causes", "mechanism", "uses", "dx", "tx", "monitoring", "complications", "pitfall", "prognosis", "rules", "exceptions", "scope", "criteria", "points"]);
 export const ESTUDIO_LIMITS = Object.freeze({
-  oneLinerWords: 25, lineWords: 30, vs: 6, vsRows: 7, vsColumns: 5, numeros: 20, flujo: 4, flujoNodes: 10,
+  oneLinerWords: 25, lineWords: 30, vs: 6, vsRows: 15, vsColumns: 5, numeros: 20, flujo: 4, flujoNodes: 10,
   bloques: 10, bullets: 8, buzzwords: 6, mnemonics: 2, cards: 10, caso: 6, gaps: 10,
 });
 

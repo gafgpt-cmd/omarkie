@@ -595,6 +595,30 @@ test("Estudio vs tables: a source table turned on its side owes each \"does not\
   assert.ok(omitted.asked[1].every(entry => entry.lost.includes("does not")), "a \"does not\" no row quotes is still owed");
 });
 
+// Blind-rated note 53 (docs/fold-eval.md): the oxytocin row was lost, its "nunca" asked for twice.
+test("Estudio vs tables: a ban the source row and a paragraph both give is owed once, and a row without it is refused", async () => {
+  const units = extractUnits("Oxitocina 5 UI IV lenta. Nunca meter un bolo rápido de 10 UI IV: provoca hipotensión severa.\n\n| Fármaco | Dosis | Precauciones |\n| --- | --- | --- |\n| Oxitocina | 3-5 UI IV lento | Nunca bolo rápido de 10 UI |\n| Carbetocina | 100 mcg IV lento | Dosis única |\n");
+  const table = caution => ({ vs: [{ title: "Uterotónicos", columns: ["Dosis", "Precauciones"], rows: [
+    vsRow("Oxitocina", ["3-5 UI IV lento", "3-5 UI IV lento"], [caution, "Nunca meter un bolo rápido de 10 UI IV", "provoca hipotensión severa"]),
+    vsRow("Carbetocina", ["100 mcg IV lento"], ["Dosis única"]),
+  ] }] });
+  const kept = await answered(units, table("Nunca bolo rápido de 10 UI IV: hipotensión severa"));
+  assert.deepEqual(kept.asked, [null]);
+  assert.deepEqual(kept.estudio.vs[0].rows.map(row => row.label), ["Oxitocina", "Carbetocina"]);
+  assert.deepEqual((await answered(units, table("Bolo rápido de 10 UI IV: hipotensión severa"))).asked[1].map(entry => entry.lost), [["Nunca"]]);
+});
+
+// Blind-rated notes 43 and 50: true cards were refused for the "si" or "if" their question had turned into the case it asks about.
+test("Estudio cards: a question that sets the case owes no \"if\" and may ask when; an answer that adds or loses a word is still refused", async () => {
+  const units = extractUnits("Si el paciente toma un iSGLT2 y está mal, se pide cetonas aunque la glucemia sea normal. Nunca suspender la insulina.\n");
+  const card = (q, a, ...quotes) => ({ cards: [{ q, a, evidence: quotes.map(quote => ({ quote })) }] });
+  const asks = "Si el paciente toma un iSGLT2 y está mal, se pide cetonas aunque la glucemia sea normal", ban = "Nunca suspender la insulina";
+  const lost = async reply => (await answered(units, reply)).asked[1]?.map(entry => [entry.lost, entry.added]) ?? null;
+  assert.equal(await lost(card("Paciente con iSGLT2 que está mal, glucemia normal: ¿qué se pide y cuándo?", "Se pide cetonas, aunque la glucemia sea normal", asks)), null);
+  assert.deepEqual((await lost(card("¿Qué se pide?", "Se pide cetonas, aunque la glucemia sea normal", asks)))?.map(([gone]) => gone), [["Si"]], "a question that sets no case still owes the condition");
+  assert.deepEqual((await lost(card("Paciente con iSGLT2, está mal: ¿suspender la insulina?", "Suspender la insulina", ban)))?.map(([gone]) => gone), [["Nunca"]]);
+});
+
 test("Estudio merge: every prohibition of a note stays on the sheet, however many there are", async () => {
   const { chunks: [units] } = noteOf("10-sepsis-negation-torture");
   const bans = [
@@ -747,7 +771,7 @@ test("Estudio language check: a reply in English when Spanish was asked is notic
 });
 
 test("Estudio structure: conditional bans form an Action | Rule | Exception table without row truncation, one-line sections merge, and non-medical notes reject medical section names", () => {
-  const rows = Array.from({ length: 9 }, (_, index) => ({
+  const rows = Array.from({ length: ESTUDIO_LIMITS.vsRows + 2 }, (_, index) => ({
     label: `Action ${index + 1}`,
     stars: 2,
     cells: [
@@ -761,7 +785,7 @@ test("Estudio structure: conditional bans form an Action | Rule | Exception tabl
 
   const single = (kind, text) => ({ kind, bullets: [{ text, stars: 1, evidence: [{ elementId: "u1", quote: text, start: 0, end: text.length }] }] });
   const merged = mergeEstudio([{ vs: [bansTable], bloques: [single("scope", "Applies to urban housing."), single("criteria", "Requires written delivery.")] }]);
-  assert.equal(merged.vs[0].rows.length, 9, "conditional bans table never truncates past 7 rows");
+  assert.equal(merged.vs[0].rows.length, ESTUDIO_LIMITS.vsRows + 2, "a conditional bans table goes past the row cap of other tables");
   assert.deepEqual(merged.bloques.map(b => [b.kind, b.bullets.map(x => x.text)]), [["points", ["Applies to urban housing.", "Requires written delivery."]]]);
 
   const md = estudioMarkdown("Lease", { estudio: merged, meta: { model: "m" } });
@@ -1018,7 +1042,8 @@ test("Estudio check: a ban the note makes by where it stands stays under Never, 
 
 test("Estudio merge: a cap that keeps a formula keeps the limit its passage sets it, and pulls in no other limit", () => {
   const line = (text, elementId, stars = 0) => ({ text, stars, evidence: [{ elementId, quote: text, sentence: 0, start: 0, end: text.length }] });
-  const filler = Array.from({ length: ESTUDIO_LIMITS.bullets }, (_, at) => line(`Filler fact ${"abcdefgh"[at]}`, `f${at}`, 1));
+  const fill = length => Array.from({ length }, (_, at) => line(`Filler fact ${"abcdefghijklmnopqrstuvwxyz"[at]}`, `f${at}`, 1));
+  const filler = fill(ESTUDIO_LIMITS.bullets);
   const formula = line("Iron deficit = weight × (15 − Hb) × 2.4 + 500", "u1", 2), limit = line("500 mg of stores: only for a weight ≥ 35 kg", "u1");
   const other = line("Haematocrit > 55 %: viscosity climbs", "u1"), elsewhere = line("Weight ≥ 35 kg to give blood", "u2");
   const shown = bullets => mergeEstudio([{ bloques: [{ kind: "tx", bullets }] }]).bloques[0].bullets.map(item => item.text);
@@ -1027,6 +1052,6 @@ test("Estudio merge: a cap that keeps a formula keeps the limit its passage sets
   assert.equal(kept.length, ESTUDIO_LIMITS.bullets + 1);
   assert.ok(!shown([...filler, limit]).includes(limit.text), "without its formula it takes its turn like any line");
   const rows = names => names.map(item => ({ label: item.text, stars: item.stars, cells: [{ text: item.text, evidence: item.evidence }] }));
-  const table = mergeEstudio([{ vs: [{ title: "Iron", columns: ["Rule"], rows: rows([formula, ...filler, limit]) }] }]);
+  const table = mergeEstudio([{ vs: [{ title: "Iron", columns: ["Rule"], rows: rows([formula, ...fill(ESTUDIO_LIMITS.vsRows), limit]) }] }]);
   assert.ok(table.vs[0].rows.some(row => row.label === limit.text), "a table's rows keep it too");
 });
