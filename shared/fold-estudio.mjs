@@ -237,15 +237,29 @@ const leadIn = (text, start) => text.slice(0, start).split(/(?<=[.!?…。！？
 const rowWithColumnsText = (row, columns = []) =>
   [row.label, ...(row.cells ?? []).map((cell, at) => [columns[at], cell.text].filter(Boolean).join(": "))].filter(Boolean).join("; ");
 
+// Strips letter accents while keeping negated math signs ("≠" decomposes to "=" + U+0338 in NFD).
+const stripAccents = text => String(text ?? "").normalize("NFD").replace(/(?<=\p{L})\p{M}+/gu, "").normalize("NFC").toLowerCase();
+
+// "Up to 12 kt" and "≤ 12 kt" name one limit; "eGFR ≥30" and "eGFR <30" (or "Rh+" and "Rh-") do not.
+const signed = text => extractNumbers(String(text ?? "")).reduceRight((line, { start, end, raw, direction }) => (direction
+  ? `${line.slice(0, start)}${direction} ${raw.match(/[-−]?\d.*$/su)?.[0] ?? raw}${line.slice(end)}` : line), String(text ?? ""));
+const foldedLabel = text => stripAccents(signed(text))
+  .replace(/([<>!])=/gu, (_, sign) => ({ "<": "≤", ">": "≥", "!": "≠" }[sign]))
+  .replace(/[⁺⁻]/gu, sign => (sign === "⁺" ? "+" : "−"))
+  .replace(/(?<![\p{L}\p{N}])-|-(?![\p{L}\p{N}])/gu, "−")
+  .replace(/(\p{Sm})/gu, " $1 ")
+  .replace(/[^\p{L}\p{N}\p{Sm}]+/gu, " ").trim();
+const sameLabel = (a, b) => foldedLabel(a) === foldedLabel(b);
+
 // A second row under the label of `kept` is no second fact when `kept` shows all of it: each of its numbers, the same quoted
 // words, and every "never" or "only if" those quotes hold. A short quote ("Yes") may be anchored at an earlier "Yes" of
 // its paragraph, so words one quote holds of the other count too, as does a quote of nothing but that label.
 const numbersIn = value => [...new Set(numbersOf(value).split("|"))].join("|");
 const shows = (kept, row) => { const held = new Set(numbersIn(kept).split("|")); return numbersIn(row).split("|").every(number => !number || held.has(number)); };
 const repeats = (row, kept, columns = []) => shows(kept, row)
-  && evidenceOf(row).every(entry => sameWords(entry.quote, kept.label) || evidenceOf(kept).some(other => entry.elementId === other.elementId
+  && evidenceOf(row).every(entry => sameLabel(entry.quote, kept.label) || evidenceOf(kept).some(other => entry.elementId === other.elementId
     && (overlaps(entry, other) || entry.quote.includes(other.quote) || other.quote.includes(entry.quote))))
-  && (sameWords(textOf(row), textOf(kept)) || !semanticLoss(textOf(kept), evidenceOf(row), null, rowWithColumnsText(kept, columns))?.lost);
+  && (sameLabel(textOf(row), textOf(kept)) || !semanticLoss(textOf(kept), evidenceOf(row), null, rowWithColumnsText(kept, columns))?.lost);
 
 // A word and what it may be without its plural ("Poros", "temblores"); a sign or a short name ("AS") has no other form.
 const numberless = word => [word, ...(/^\p{L}{4,}s$/u.test(word) ? [word.slice(0, -1), word.replace(/es$/u, "")] : [])];
@@ -253,16 +267,11 @@ const numberless = word => [word, ...(/^\p{L}{4,}s$/u.test(word) ? [word.slice(0
 // A retry may send a passed row back under a new name ("Plasma para el INR" for "Corregir INR con plasma"). A label with a
 // word, letter or sign the kept row lacks ("Clase B" beside "Clase A", "<30") names something else, though both quote one passage.
 const LABEL_LINK_RE = /^(?:el|la|los|las|els|les|de|del|dels|para|per|con|amb|the|of|for|with|y|e|i|and|\/)$/u;
-const labelWords = text => String(text ?? "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().split(/[\s,;:.()]+/u).filter(Boolean);
+const labelWords = text => stripAccents(text).replace(/(\p{Sm})\s+(?=[−-]?\d)/gu, "$1").split(/[\s,;:.()]+/u).filter(Boolean);
 const relabels = (row, kept, columns) => {
   const words = labelWords(row.label).filter(word => !LABEL_LINK_RE.test(word)), shown = new Set(labelWords(textOf(kept)).flatMap(numberless));
   return words.length > 0 && words.every(word => numberless(word).some(form => shown.has(form))) && repeats(row, kept, columns);
 };
-
-// "Up to 12 kt" and "≤ 12 kt" name one limit.
-const signed = text => extractNumbers(String(text ?? "")).reduceRight((line, { start, end, raw, direction }) => (direction
-  ? `${line.slice(0, start)}${direction} ${raw.match(/\d.*$/su)?.[0] ?? raw}${line.slice(end)}` : line), String(text ?? ""));
-const sameLabel = (a, b) => sameWords(a, b) || labelWords(signed(a)).join(" ") === labelWords(signed(b)).join(" ");
 
 // One reply may also tell a fact in two rows, the shorter one first ("Mix by weight" above "Mix ratio / catalyst"). It goes
 // only when the later row holds every word of its cells too; five letters are enough of a word ("Estable", "Estabilidad").
@@ -277,13 +286,13 @@ const within = (row, kept, columns) => {
 function sameTopic(a, b) {
   const [short, long] = [a, b].map(table => new Set(folded(table.title).split(" "))).sort((x, y) => x.size - y.size);
   return [...short].every(word => long.has(word))
-    && b.rows.some(row => a.rows.some(kept => sameWords(kept.label, row.label) && (repeats(row, kept, a.columns) || repeats(kept, row, a.columns))));
+    && b.rows.some(row => a.rows.some(kept => sameLabel(kept.label, row.label) && (repeats(row, kept, a.columns) || repeats(kept, row, a.columns))));
 }
 
 // A retry may also send a passed table back under a new title ("Failed or high block" for "Failed, inadequate or high
 // spinal"): two rows or more, all of them on the other table already, are no second table.
 const retitles = (table, kept) => table.rows.length > 1 && kept.columns.length === table.columns.length
-  && table.rows.every(row => kept.rows.some(other => sameWords(other.label, row.label) && repeats(row, other, kept.columns)));
+  && table.rows.every(row => kept.rows.some(other => sameLabel(other.label, row.label) && repeats(row, other, kept.columns)));
 
 // An arrow label names a branch; its nodes carry the payload, so a label may add none of its own.
 const addedPayload = (text, evidence) => lossOf([{ added: checkLine(text, evidence).addedTokens }]);
@@ -619,7 +628,7 @@ export async function checkEstudioChunk(ask, { units, pins = [], outLang = null,
     // row is no second fact, whatever the check would say of it.
     const passed = first.sheet.vs.flatMap(table => table.rows.map(row => ({ title: table.title, columns: table.columns, row })));
     const onSheet = (title, row) => passed.some(entry => sameWords(entry.title, title)
-      && (sameWords(entry.row.label, row.label) ? repeats(row, entry.row, entry.columns) : relabels(row, entry.row, entry.columns)));
+      && (sameLabel(entry.row.label, row.label) ? repeats(row, entry.row, entry.columns) : relabels(row, entry.row, entry.columns)));
     const second = checkReply(await ask(first.pending.map(entry => entry.retry)), elements, onSheet, checkOptions);
     parts.push(second.sheet);
     dropped.push(...second.dropped);
@@ -841,7 +850,7 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
   const oneLiners = ordered(parts.map(part => part.oneLiner).filter(Boolean));
   const oneLiner = oneLiners.reduce((best, item) => (!best || item.stars > best.stars ? item : best), null);
   // A bullet with the one-liner's very words is already on the sheet, so it is left out and not listed as dropped.
-  const saysMore = bullet => !oneLiner || !sameWords(bullet.text, oneLiner.text);
+  const saysMore = bullet => !oneLiner || !sameLabel(bullet.text, oneLiner.text);
   // Each chunk writes its own one-liner and one heads the sheet. A ban, a condition or a number in another is often
   // said nowhere else, so it moves to its block, unless an item quotes it already; what only introduces its part does not.
   const others = oneLiners.filter(item => item !== oneLiner && saysMore(item));

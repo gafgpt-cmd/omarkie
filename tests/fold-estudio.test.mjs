@@ -1214,3 +1214,109 @@ test("Estudio vs tables: the Exception heading says each wording of \"except\" i
     assert.deepEqual(asked, [null], word);
   }
 });
+
+test("Estudio merge: table rows whose labels differ only by a sign both stay, while equivalent spellings still fold", async () => {
+  const quoted = (text, id = "u1", start = 0) => [{ elementId: id, quote: text, sentence: 0, start, end: start + text.length }];
+  const row = (label, cell, id, stars = 1) => ({ label, stars, cells: [{ text: cell, evidence: quoted(cell, id) }] });
+  const mergeRows = (...rows) => mergeEstudio([{ ...empty(), vs: [{ title: "Bands", columns: ["Action"], rows }] }]);
+
+  for (const [first, second] of [
+    ["eGFR ≥30", "eGFR <30"],
+    ["eGFR ≥ 30", "eGFR < 30"],
+    ["eGFR ≥30 mL/min/1,73 m²", "eGFR <30 mL/min/1,73 m²"],
+    ["eGFR >30", "eGFR ≥30"],
+    ["eGFR <30", "eGFR ≤30"],
+    ["eGFR 30", "eGFR <30"],
+    ["T ≥ -5 °C", "T ≥ 5 °C"],
+    ["-5 mV", "+5 mV"],
+    ["Rh+", "Rh-"],
+    ["Rh-", "Rh"],
+    ["↑ K+", "↓ K+"],
+    ["pH = 7.4", "pH ≠ 7.4"],
+    ["Class ≥II", "Class <II"],
+  ]) {
+    const sheet = mergeRows(row(first, "Use adjusted dose", "u1", 1), row(second, "Contraindicated", "u2", 2));
+    assert.deepEqual(sheet.vs.map(({ rows }) => rows.map(item => item.label)), [[first, second]], `${first} vs ${second}`);
+    assert.deepEqual(sheet.checks.dropped, [], `${first} vs ${second}: nothing left out`);
+  }
+
+  const threeBand = mergeRows(row("eGFR ≥60", "Full dose", "u0"), row("eGFR ≥30", "Half dose", "u1"), row("eGFR <30", "Contraindicated", "u2", 2));
+  assert.deepEqual(threeBand.vs[0].rows.map(item => item.label), ["eGFR ≥60", "eGFR ≥30", "eGFR <30"]);
+  assert.deepEqual(threeBand.checks.dropped, []);
+
+  // A "<" in another cell must not let relabels match a spaced "< 30" label against a "≥ 30" row on the same passage.
+  const samePass = "If eGFR ≥ 30: give 500 mg while K < 5. If eGFR < 30: hold the drug.";
+  const spaced = mergeRows(
+    { label: "eGFR ≥ 30", stars: 1, cells: [{ text: "Give 500 mg while K < 5", evidence: quoted(samePass) }] },
+    { label: "eGFR < 30", stars: 2, cells: [{ text: "Hold the drug", evidence: quoted(samePass) }] },
+  );
+  assert.deepEqual(spaced.vs[0].rows.map(item => item.label), ["eGFR ≥ 30", "eGFR < 30"]);
+  assert.deepEqual(spaced.checks.dropped, []);
+
+  for (const [first, repeat] of [
+    ["eGFR ≥30", "eGFR ≥ 30"],
+    ["eGFR ≥30", "eGFR≥30"],
+    ["eGFR ≥30", "eGFR >= 30"],
+    ["eGFR ≥30", "eGFR at least 30"],
+    ["≤ 12 kt", "<=12 kt"],
+    ["T ≥ -5 °C", "T ≥ −5 °C"],
+    ["Class >=II", "Class ≥II"],
+    ["Class <=II", "Class ≤II"],
+    ["pH != 7.4", "pH ≠ 7.4"],
+    ["Rh⁺", "Rh+"],
+    ["Rh⁻", "Rh-"],
+    ["Rh−", "Rh-"],
+    ["High-voltage (≥ 1,000 volts)", "High voltage (≥ 1,000 volts)"],
+    ["eGFR 30-44", "eGFR 30–44"],
+  ]) {
+    const sheet = mergeRows(row(first, "Same rule", "u1", 1), row("Other band", "Other rule", "u2", 1), row(repeat, "Same rule", "u1", 2));
+    assert.deepEqual(sheet.vs[0].rows.map(({ label, stars }) => [label, stars]), [[first, 2], ["Other band", 1]], `${first} == ${repeat}`);
+    assert.deepEqual(sheet.checks.dropped, [], `${first} == ${repeat}: exact repeat is not left out`);
+  }
+
+  const note = "Con eGFR ≥30 dar dosis ajustada; con eGFR <30 nunca dar metformina.\n";
+  const units = extractUnits(note);
+  const full = "Con eGFR ≥30 dar dosis ajustada; con eGFR <30 nunca dar metformina";
+  const table = lowCell => ({ vs: [{ title: "Metformina", columns: ["Pauta"], rows: [
+    vsRow("eGFR ≥30", ["Dar dosis ajustada", "Con eGFR ≥30 dar dosis ajustada"]),
+    vsRow("eGFR <30", [lowCell, full]),
+  ] }] });
+  const retried = await answered(units, table("Dar metformina"), table("Nunca dar metformina"));
+  assert.equal(retried.asked.length, 2);
+  assert.deepEqual(retried.estudio.vs[0].rows.map(item => [item.label, item.cells[0].text]), [
+    ["eGFR ≥30", "Dar dosis ajustada"],
+    ["eGFR <30", "Nunca dar metformina"],
+  ]);
+  assert.deepEqual(retried.estudio.checks.dropped, []);
+
+  // Tables whose only shared folded row labels differ by a sign must stay separate under both sameTopic and retitles.
+  const apart = mergeEstudio([
+    { ...empty(), vs: [{ title: "Doses", columns: ["Action"], rows: [row("eGFR ≥30", "Half dose", "u1"), row("eGFR ≥60", "Full dose", "u2")] }] },
+    { ...empty(), vs: [{ title: "Doses in severe CKD", columns: ["Action"], rows: [row("eGFR <30", "Half dose", "u1"), row("eGFR <15", "Dialysis", "u3")] }] },
+    { ...empty(), vs: [{ title: "Other bands", columns: ["Action"], rows: [row("eGFR <30", "Half dose", "u1"), row("eGFR <60", "Full dose", "u2")] }] },
+  ]);
+  assert.equal(apart.vs.length, 3);
+
+  // Two parts' top lines (or a bullet and the top line) differing only by a sign both stay; an equivalent sign spelling folds.
+  const topLine = (text, id, stars = 1) => ({ text, stars, evidence: quoted(text, id) });
+  const twoTops = mergeEstudio([
+    { ...empty(), oneLiner: topLine("eGFR >= 30: review dose", "u1", 2) },
+    { ...empty(), oneLiner: topLine("eGFR < 30: review dose", "u2", 1) },
+    { ...empty(), oneLiner: topLine("eGFR ≥ 30: review dose", "u3", 1) },
+  ]);
+  assert.equal(twoTops.oneLiner.text, "eGFR >= 30: review dose");
+  assert.deepEqual(twoTops.bloques.map(({ kind, bullets }) => [kind, bullets.map(item => item.text)]), [
+    ["points", ["eGFR < 30: review dose"]],
+  ]);
+  assert.deepEqual(twoTops.checks.dropped, []);
+
+  const topAndBullet = mergeEstudio([{
+    ...empty(),
+    oneLiner: topLine("eGFR >= 30: review dose", "u1", 2),
+    bloques: [{ kind: "tx", bullets: [topLine("eGFR < 30: review dose", "u2"), topLine("eGFR ≥ 30: review dose", "u3")] }],
+  }]);
+  assert.deepEqual(topAndBullet.bloques.map(({ kind, bullets }) => [kind, bullets.map(item => item.text)]), [
+    ["tx", ["eGFR < 30: review dose"]],
+  ]);
+  assert.deepEqual(topAndBullet.checks.dropped, []);
+});
