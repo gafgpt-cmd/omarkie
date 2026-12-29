@@ -22,8 +22,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifySteps } from "./verify-steps.mjs";
 
-// Tooling, docs and unit tests: the core steps (and lint) own them; they never force the full plan.
-const CORE_OWNED = [/^(docs|design|skills|\.github|scripts|tests)\//, /\.md$/i, /^\.[^/]+$/];
+// Tooling, docs, macOS native host sources and unit tests: the core steps (and lint) own them; they never force the full plan.
+const CORE_OWNED = [/^(docs|design|skills|\.github|scripts|tests|native)\//, /\.md$/i, /^\.[^/]+$/];
 const coreOwned = file => CORE_OWNED.some(pattern => pattern.test(file));
 // Files that change how every CI shard sets up or runs: with `fallback` (CI shards and plain `--changed`) they select the
 // whole plan, since no one suite owns them. `targetedOnly` (the local check) runs the unit tests naming them.
@@ -37,6 +37,10 @@ const PLURAL = /_(?:zero|one|two|few|many|other)$/;
 // Root build entry points: every desktop suite loads the bundle they produce.
 const BUILD_ENTRY = /^(?:vite[^/]*\.config\.[cm]?[jt]s|index\.html)$/;
 const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "overrides"];
+// TypeScript declarations emit no runtime JS: `tsc -b` always runs in core, and any runtime sibling maps its suites.
+const DECLARATION = /\.d\.[cm]?ts$/;
+const RUNTIME_SIBLINGS = [".ts", ".tsx", ".mts", ".cts", ".mjs", ".cjs", ".js"];
+const TSCONFIG_SCOPE_FIELDS = new Set(["include", "exclude"]);
 
 const IMPORT = /\b(?:import|export)\b[^'"]*?\bfrom\s+['"](\.[^'"]+\.m?js)['"]|\bimport\s*\(?\s*['"](\.[^'"]+\.m?js)['"]/g;
 
@@ -101,13 +105,22 @@ function scriptChain(scripts, name, seen = new Set()) {
   return seen;
 }
 
-// What a locale fragment or dependency manifest change reaches, from its content: `{ files, needles, unmapped? }`
-// (app files to map, strings a suite's closure must contain, why part of it cannot be mapped);
+// What a locale fragment, declaration file, tsconfig or dependency manifest change reaches, from its content:
+// `{ files, needles, unmapped? }` (app files to map, strings a suite's closure must contain, why part of it cannot be mapped);
 // undefined for other paths. `read`/`readBase(file)`: text at HEAD / the merge base or undefined;
 // `sources()`: [file, text] of app files.
-function derivations({ read, readBase, sources, build = () => [] }) {
+export function derivations({ read, readBase, sources, build = () => [] }) {
   const parse = file => [JSON.parse(read(file) ?? "{}"), JSON.parse(readBase(file) ?? "{}")];
   const reasons = list => list.length ? { unmapped: list.join("; ") } : {};
+  const declaration = file => {
+    const stem = file.replace(DECLARATION, "");
+    return { files: RUNTIME_SIBLINGS.map(ext => stem + ext).filter(candidate => read(candidate) !== undefined), needles: [] };
+  };
+  const tsconfig = () => {
+    const [head, base] = parse("tsconfig.json");
+    const other = changedKeys(head, base).filter(field => !TSCONFIG_SCOPE_FIELDS.has(field));
+    return { files: [], needles: [], ...reasons(other.map(field => `${field} changed`)) };
+  };
   const locale = file => {
     const [head, base] = parse(file);
     const files = new Set(), needles = [`locales/${LOCALE_FRAGMENT.exec(file)[1]}/${path.basename(file)}`], unmapped = [];
@@ -164,6 +177,8 @@ function derivations({ read, readBase, sources, build = () => [] }) {
     try {
       if (LOCALE_FRAGMENT.test(file)) return locale(file);
       if (file.startsWith("shared/locales/")) return { files: [], needles: [] };
+      if (DECLARATION.test(file)) return declaration(file);
+      if (file === "tsconfig.json") return tsconfig();
       if (file === "package.json") return manifest();
       if (file === "package-lock.json") return lockfile();
     } catch (error) {
@@ -312,7 +327,7 @@ function selfTest() {
   const parents = { "src/components/Arrow.tsx": ["src/components/StickyLayer.tsx", "src/App.tsx"], "src/components/StickyLayer.tsx": ["src/components/GlassLayer.tsx"], "src/components/GlassLayer.tsx": ["src/App.tsx"], "package.json": ["electron/glass-service.mjs"] };
   const plan = files => touchedPlan({ steps, core, files, read: file => sources[file], closure, importers: file => parents[file] ?? [] });
   assert.deepEqual(plan(["src/components/Arrow.tsx"]), { steps: [...core, "node tests/glass-sticky-desktop.mjs"], unmapped: [] }, "an unnamed module climbs to its nearest mapped importers");
-  assert.deepEqual(plan(["README.md", "docs/testing.md", "tests/core.test.mjs", ".no-mistakes.yaml"]), { steps: core, unmapped: [] }, "docs and unit tests run only the core");
+  assert.deepEqual(plan(["README.md", "docs/testing.md", "tests/core.test.mjs", ".no-mistakes.yaml", "native/Interchange.swift"]), { steps: core, unmapped: [] }, "docs, macOS native host and unit tests run only the core");
   assert.deepEqual(plan(["src/components/GlassSticky.tsx"]).steps, [...core, "node tests/glass-sticky-desktop.mjs"], "area token maps a component");
   assert.deepEqual(plan(["src/components/fold/morph.ts"]).steps, [...core, "node tests/fold-view-desktop.mjs", steps[6]], "directory token maps every suite of the area");
   assert.deepEqual(plan(["shared/fold.mjs"]).steps, [...core, "node tests/fold-view-desktop.mjs", steps[6]], "import closure and area both reach");
@@ -382,6 +397,18 @@ function selfTest() {
   assert.deepEqual(derived(["package-lock.json"], { "package-lock.json": lock("1.0.0", "8.1.0") }).steps, [...core, "node tests/glass-sticky-desktop.mjs"],
     "a transitive lockfile change reaches the suites of the direct dependency pulling it in");
   assert.deepEqual(derived(["package-lock.json"], { "package-lock.json": lock("1.0.0", "8.0.0").replace("9.0.0", "9.1.0") }).steps, core, "a tooling lockfile change runs only the core");
+  assert.deepEqual(derived(["shared/fold.d.mts"], { "shared/fold.mjs": "export const fold = 1;" }), { steps: [...core, "node tests/fold-view-desktop.mjs", steps[6]], unmapped: [] },
+    "a declaration file maps through its runtime sibling without widening");
+  assert.deepEqual(derived(["src/vendor.d.ts"], {}), { steps: core, unmapped: [] }, "an ambient declaration file runs only the core");
+  assert.deepEqual(derived(["tsconfig.json"], { "tsconfig.json": json({ compilerOptions: { target: "ES2022" }, include: ["src", "shared/fold.d.mts"] }) }),
+    // bases has no tsconfig.json, so compilerOptions differs from {}; check against a matching compilerOptions base too.
+    { steps, unmapped: ["tsconfig.json (compilerOptions changed)"] }, "changing compilerOptions runs the full plan");
+  {
+    const tsBase = json({ compilerOptions: { target: "ES2022" }, include: ["src"] });
+    const tsHead = json({ compilerOptions: { target: "ES2022" }, include: ["src", "shared/fold.d.mts"] });
+    const derive = derivations({ read: f => f === "tsconfig.json" ? tsHead : undefined, readBase: f => f === "tsconfig.json" ? tsBase : undefined, sources: () => [] });
+    assert.deepEqual(touchedPlan({ steps, core, files: ["tsconfig.json"], read: () => undefined, closure, derive }), { steps: core, unmapped: [] }, "tsconfig include changes run only the core");
+  }
   console.log("verify-touched self-test passed");
 }
 

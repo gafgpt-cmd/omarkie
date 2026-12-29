@@ -100,7 +100,9 @@ export function verdict({ needs, jobs, verify = [], event, baseRef, quarantine =
         : need === "checks-shard" && shard?.failed ? shard.failed.map(entry => `${entry.command}${owners.has(entry.command) ? ` [quarantined, owner ${owners.get(entry.command).owner}, ${owners.get(entry.command).issue}]` : ""}`).join(", ") : undefined;
       lines.push({ job: job.name, state: job.conclusion, blocking: !soft(need, job.name), note });
     }
-    if (!allowed.includes(result) && !failing.length) {
+    const emptyShardMatrix = need === "checks-shard" && result === "skipped" && needs["detect-visual"]?.result === "success"
+      && summary.ok && summary.shards.every(shard => shard.state === "pass" && shard.steps === 0);
+    if (!allowed.includes(result) && !failing.length && !emptyShardMatrix) {
       const visualNeed = need === "bench-visual" || (need === "checks-shard" && summary.shards.some(shard => shard.state !== "pass") && summary.shards.every(shard => shard.state === "pass" || shard.state === "visual"));
       lines.push({ job: need, state: result, blocking: !(softVisual && visualNeed) });
     }

@@ -86,6 +86,19 @@ export function shardSelection(steps, count, seconds, selected) {
   });
 }
 
+// Splits `count` shards into `active` 1-based shard numbers (for ci.yml's dynamic matrix) and pre-built empty-pass
+// JSON records for `skipped` shards, so unaffected PR shards never allocate hosted runner VMs while `checks` still
+// verifies all `1..count` shard results.
+export function planShards(steps, count, seconds, selected, { attempt = 1, budgets = {} } = {}) {
+  const active = [], skipped = [];
+  for (const [index, entry] of shardSelection(steps, count, seconds, selected).entries()) {
+    const shard = index + 1;
+    if (entry.run) active.push(shard);
+    else skipped.push({ shard, of: count, attempt, steps: 0, seconds: {}, failed: [], overruns: [], performance: { ratio: 1.25, budgets, unmeasured: [] } });
+  }
+  return { total: count, active, skipped };
+}
+
 // A failure is visual-only when its notes report a screenshot drift and nothing but drift lines and stack locations.
 const VISUAL_NOTE = /\bDRIFT\b|drifted from baseline|baseline (?:width|height|size) differs|screenshot drift/i;
 const LOCATION_NOTE = /^at\s|^\S*tests\/[\w.-]+\.mjs:\d+(?::\d+)?\)?$/;

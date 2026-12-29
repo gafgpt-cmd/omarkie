@@ -21,20 +21,25 @@ jobs:
     # Per-suite manifests/weights in scripts/verify-durations/; `checks` is the required check.
     # Runner per shard: repository variable CI_SHARD_RUNS_ON, a JSON object of shard number -> runs-on
     # (e.g. {"1":"ubuntu-22.04"}); a shard it does not name takes the ci-router route CI_ROUTE_M.
+    needs: [detect-visual]
+    if: needs.detect-visual.outputs.shards != '[]'
     strategy:
       fail-fast: false
-      # The account runs about 40 jobs at once. All of main's shards together held most of them while pull requests queued,
-      # so every other event leaves room; 256 (GitHub's matrix limit) leaves pull requests unlimited. No planning job picks
-      # a pull request's shards: an empty shard ends in about 13 s, less than every shard would wait for the plan.
+      # The account runs about 40 jobs at once. Main limits itself to 16 shards at once so pull requests get machines.
+      # detect-visual already runs at workflow start (~8 s) and outputs only the shards that have affected steps (recording
+      # empty passes for the rest), so pull requests never queue VMs for empty shards; capping a pull request's own shards
+      # (16 or 20) would hold wave-2 shards idle when machines are free and lengthen overlap across concurrent pull requests.
       max-parallel: ${{ github.event_name == 'pull_request' && 256 || 16 }}
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+        shard: ${{ fromJSON(needs.detect-visual.outputs.shards) }}
     runs-on: ${{ fromJSON(vars.CI_SHARD_RUNS_ON || '{}')[format('{0}', matrix.shard)] || fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 40
     env:
       # PRs run only the steps their diff reaches (scripts/verify-touched.mjs) in each shard's full-plan slot;
       # main, schedule and dispatch run everything.
       CHANGED_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+      MATRIX_SHARD: ${{ matrix.shard }}
+      SHARD_TOTAL: ${{ needs.detect-visual.outputs.shard_total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -47,8 +52,9 @@ jobs:
           cache: npm
       # Plain node, no dependencies: decides whether this shard has any affected step and what it needs.
       - name: Resolve shard plan and dependencies
+        # ci-axi: ignore[ci-only-step] writes per-shard GITHUB_OUTPUT flags; shardSelection is covered by unit tests
         id: needs
-        run: node scripts/verify.mjs --shard ${{ matrix.shard }}/${{ strategy.job-total }} ${CHANGED_BASE:+--changed "$CHANGED_BASE"} --needs >> "$GITHUB_OUTPUT"
+        run: node scripts/verify.mjs --shard "$MATRIX_SHARD/$SHARD_TOTAL" ${CHANGED_BASE:+--changed "$CHANGED_BASE"} --needs >> "$GITHUB_OUTPUT"
       - if: steps.needs.outputs.run == 'true'
         run: npm ci
       # Electron's download cache holds the release zip, never node_modules. Key: OS, CPU, runner class and
@@ -114,7 +120,7 @@ jobs:
       # A functional failure is never rerun: an intermittent step is quarantined with an owner (tests/flake-quarantine.json).
       - name: Verify this shard
         run: |
-          args=(--shard "$SHARD" --json "test-results/verify/verify-shard-${{ matrix.shard }}.json")
+          args=(--shard "$SHARD" --json "test-results/verify/verify-shard-${MATRIX_SHARD}.json")
           if [ -n "$CHANGED_BASE" ]; then args+=(--changed "$CHANGED_BASE"); fi
           if [ "$RUN" != true ]; then node scripts/verify.mjs "${args[@]}"; exit; fi
           # shellcheck disable=SC2016 # $DISPLAY expands in xvfb-run's shell, not this one.
@@ -125,7 +131,7 @@ jobs:
           # A step over its time limit with every test passed is reported, not failed: one shard cannot tell a slow machine from
           # a slowdown. The `checks` job can, and blocks main and the nightly run on the second overrun in a row.
           OMARKIE_VERIFY_PERF: report
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          SHARD: ${{ matrix.shard }}/${{ needs.detect-visual.outputs.shard_total }}
           RUN: ${{ steps.needs.outputs.run }}
           # Monkey (tests/monkey-desktop.mjs): fixed seed on PRs and pushes; the nightly draws a new seed (printed in the log)
           # and plans more steps. MONKEY_SECONDS (25 per mode) bounds both, so the suite fits its measured shard weight.
@@ -219,10 +225,31 @@ jobs:
     timeout-minutes: 5
     outputs:
       ready: ${{ steps.refs.outputs.ready }}
+      shards: ${{ steps.shards.outputs.shards }}
+      shard_total: ${{ steps.shards.outputs.total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          # A PR checks out its merge commit; depth 2 keeps the base tip (HEAD^1) for affected shard planning.
+          fetch-depth: 2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+      - name: Plan affected verify shards
+        # ci-axi: ignore[ci-only-step] writes dynamic matrix GITHUB_OUTPUT; planShards and --plan-shards run in unit tests
+        id: shards
+        env:
+          CHANGED_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: |
+          node scripts/verify.mjs --plan-shards 32 ${CHANGED_BASE:+--changed "$CHANGED_BASE"} \
+            --skipped-dir test-results/verify >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.shards.outputs.skipped != '0'
+        with:
+          name: verify-shard-skipped-a${{ github.run_attempt }}
+          path: test-results/verify/verify-shard-*.json
+          if-no-files-found: error
       - name: Detect approved references
         id: refs
         run: |
