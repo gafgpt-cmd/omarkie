@@ -121,6 +121,14 @@ const semanticLoss = (text, evidence, termsOf = null, lostText = text, owed = ev
   added: checkLine(text, evidence, { sourceTerms: termsOf?.(evidence) ?? null }).addedTokens,
 }]);
 
+// A row named by its condition ("Glucose after insulin") says it again in a cell: the condition is added only when the
+// label or the cells alone say it more often than the quotes do.
+const withoutEcho = (loss, sides, evidence) => {
+  if (!loss?.added) return loss;
+  const alone = new Set(sides.flatMap(side => checkLine(side, evidence).addedTokens));
+  return lossOf([{ lost: loss.lost, added: loss.added.filter(word => alone.has(word) || !extractPolarity(word).condition.length) }]);
+};
+
 const unitWords = unit => [unit.text, ...(unit.cells ?? []).map(cell => cell.text)].join("\n");
 
 /**
@@ -167,10 +175,11 @@ const leadIn = (text, start) => text.slice(0, start).split(/(?<=[.!?…。！？
 const rowWithColumnsText = (row, columns = []) =>
   [row.label, ...(row.cells ?? []).map((cell, at) => [columns[at], cell.text].filter(Boolean).join(": "))].filter(Boolean).join("; ");
 
-// A second row under the label of `kept` is no second fact when `kept` shows all of it: the same numbers, the same quoted
+// A second row under the label of `kept` is no second fact when `kept` shows all of it: the same numbers however often, the same quoted
 // words, and every "never" or "only if" those quotes hold. A short quote ("Yes") may be anchored at an earlier "Yes" of
 // its paragraph, so words one quote holds of the other count too.
-const repeats = (row, kept, columns = []) => numbersOf(row) === numbersOf(kept)
+const numbersIn = value => [...new Set(numbersOf(value).split("|"))].join("|");
+const repeats = (row, kept, columns = []) => numbersIn(row) === numbersIn(kept)
   && evidenceOf(row).every(entry => evidenceOf(kept).some(other => entry.elementId === other.elementId
     && (overlaps(entry, other) || entry.quote.includes(other.quote) || other.quote.includes(entry.quote))))
   && (sameWords(textOf(row), textOf(kept)) || !semanticLoss(textOf(kept), evidenceOf(row), null, rowWithColumnsText(kept, columns))?.lost);
@@ -227,6 +236,9 @@ const sentencesOf = (evidence, elements) => evidence.flatMap(entry => {
   const end = entry.start + entry.quote.length, stop = /(?<=[.!?…])\s+|\s[-*+]\s/u;
   return [{ elementId: entry.elementId, quote: `${element.text.slice(0, entry.start).split(stop).at(-1)}${entry.quote}${element.text.slice(end).split(stop)[0]}` }];
 });
+
+// The headings over the quoted passages: "Treatment (ECG changes or K+ ≥ 6.5)" says when its steps are taken.
+const headingsOver = (evidence, elements) => [...new Set(evidence.flatMap(entry => elements.get(entry.elementId)?.headings.flat() ?? []))].filter(Boolean).map(quote => ({ quote }));
 
 // Numbers no quote holds become the visible gap "—?"; the field keeps every other word.
 const numberCheck = (text, evidence, elements) => checkLine(text, [...evidence, ...numbersBeside(evidence, elements)]);
@@ -305,6 +317,10 @@ const openBranches = ({ nodes, edges }) => {
   const says = edge => Boolean(edge.label) || STATES_WHEN_RE.test(step.get(edge.to)) || extractPolarity(step.get(edge.to)).condition.length > 0;
   return edges.filter(edge => !says(edge) && edges.some(other => other.from === edge.from && says(other))).map(edge => step.get(edge.to));
 };
+
+// "then" on an arrow says what the arrow says already, and would pass for the condition of a branch.
+const ORDER_WORD_RE = /^(?:and |y |i |și )?(?:then|next|after(?:wards)?|luego|despu[eé]s|a continuaci[oó]n|entonces|apoi|dup[aă] aceea|despr[eé]s|tot seguit|然后|接着|之后)[.:]?$/iu;
+const waysOf = flow => flow.edges.map(({ label, ...edge }) => (label && !ORDER_WORD_RE.test(label.trim()) ? { ...edge, label } : edge));
 
 const goodSteps = flow => flow.nodes.filter(node => node.text !== NUMBER_GAP);
 
@@ -405,7 +421,8 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
         const refused = [...(label === row.label ? [] : refusedNumbers(row.label, rowEvidence, elements)), ...verdict.refused];
         const rowText = [row.label, ...row.cells.map(cell => cell.text)].filter(Boolean).join("; ");
         const rowWithColumns = [row.label, ...row.cells.map((cell, at) => [table.columns[at], cell.text].filter(Boolean).join(": "))].filter(Boolean).join("; ");
-        const loss = semanticLoss(rowText, rowEvidence, termsOf, rowWithColumns, owed);
+        const cellsText = row.cells.map(cell => cell.text).filter(Boolean).join("; ");
+        const loss = withoutEcho(semanticLoss(rowText, rowEvidence, termsOf, rowWithColumns, owed), [row.label, cellsText], rowEvidence);
         const wrongLang = outLang && countWords(rowText) >= 5 && isWrongLanguage(rowText, outLang);
         if (loss || wrongLang || refused.length) hold("vs", { vs: [{ ...table, rows: [fixed] }] }, { loss: loss || wrongLang ? { ...loss, ...(wrongLang ? { lang: outLang } : {}) } : null, refused });
         else rows.push(fixed);
@@ -429,10 +446,11 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
         return { ...node, text: NUMBER_GAP, evidence: unionEvidence(quoted) };
       };
       const byId = new Map(flow.nodes.map(node => [node.id, node]));
-      const edges = flow.edges.map(edge => {
+      const edges = waysOf(flow).map(edge => {
         if (!edge.label) return { edge };
-        const quoted = [...byId.get(edge.from).evidence, ...byId.get(edge.to).evidence].filter(fits), evidence = [...quoted, ...sentencesOf(quoted, elements)];
-        return { edge: { ...edge, label: grounded(edge.label, evidence, elements) }, loss: addedPayload(edge.label, evidence) };
+        const quoted = [...byId.get(edge.from).evidence, ...byId.get(edge.to).evidence].filter(fits);
+        const evidence = [...quoted, ...sentencesOf(quoted, elements), ...headingsOver(quoted, elements)];
+        return { edge: { ...edge, label: grounded(edge.label, evidence, elements) }, loss: addedPayload(edge.label, evidence), refused: refusedNumbers(edge.label, evidence, elements) };
       });
       const flowTitleTerms = noteTerms ? checkTerms(flow.title, noteTerms) : { ok: true, extra: [] };
       const flowTitleLoss = flowTitleTerms.ok ? null : { added: flowTitleTerms.extra };
@@ -445,7 +463,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
         edges: edges.map(({ edge, loss }) => (loss ? { ...edge, label: NUMBER_GAP } : edge)),
       };
       const { loss, refused } = nested(nodes);
-      return { loss: lossOf([loss, flowTitleLoss, ...edges.map(edge => edge.loss)]), refused, branches: openBranches(flow), item, ...(goodSteps(rest).length < 2 ? {} : { rest: { flujo: [rest] } }) };
+      return { loss: lossOf([loss, flowTitleLoss, ...edges.map(edge => edge.loss)]), refused: [...refused, ...edges.flatMap(edge => edge.refused ?? [])], branches: openBranches({ ...flow, edges: waysOf(flow) }), item, ...(goodSteps(rest).length < 2 ? {} : { rest: { flujo: [rest] } }) };
     });
   }
   for (const mnemonic of list("mnemonics")) {

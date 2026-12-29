@@ -8,8 +8,8 @@ import { evidenceOf, isRuleExceptionTable, limitsFormula, linesOf, mergeEstudio,
 import { ESTUDIO_LIMITS } from "./fold-format.mjs";
 import { sha256 } from "./fold-units.mjs";
 
-/** Words a long note's sheet may hold: about three printed pages, whatever the note's length. */
-export const CHOICE_WORDS = 1800;
+/** Words a long note's sheet may hold: three to four printed pages, whatever the note's length. */
+export const CHOICE_WORDS = 2100;
 // A sheet without cards leaves nothing to review: these stay before other items fill the room. Cards ask about facts
 // the sheet already shows, so past CARDS_MOST they only take room from facts it leaves out.
 const CARDS_KEPT = 4;
@@ -181,7 +181,7 @@ export const choiceInstruction = [
   "Then pick, from every part: numbers that decide (thresholds, trigger cut-offs, doses, targets, and the normal range a disease is defined against); rules with their exception or trigger condition (unless, except, only when, when below or above a threshold); traps, and findings that mislead; opposite effects of look-alikes (states, drugs, sensors, sites of action, test patterns); steps to act on; and the one mechanism that explains several of these. Leave out definitions and detail that changes nothing.",
   "Weigh each item by its words. A number or a line costs 10 to 25 words, a table 50 to 250: a table whose rows each settle a decision beats the same facts spread over lines, so pick it early and leave those lines out; leave out a table most of whose rows change nothing. Never more than two thirds of the room in tables.",
   "Say each fact once. always lists what the sheet shows anyway: leave out an item that only repeats it or another pick.",
-  `cards are question and answer pairs: pick ${CARDS_KEPT} to ${CARDS_MOST}, from different parts, on what is easiest to get wrong. The app keeps the first ${CARDS_KEPT} whatever else is cut.`,
+  `cards are question and answer pairs: pick ${CARDS_KEPT}, from different parts, on what is easiest to get wrong. They repeat facts the sheet shows, so more of them cost it other facts.`,
   "stars are the writer's own mark (2 must know, 1 high yield, 0 support). Most items have two, so weigh the content.",
   "retry, when present, says what was wrong with your last reply.",
 ].join("\n");

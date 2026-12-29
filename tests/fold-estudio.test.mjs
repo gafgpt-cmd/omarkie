@@ -933,6 +933,42 @@ test("Estudio flow: a way's label may say the condition the note gives in the se
   assert.doesNotMatch(await label("No response at 14 days"), /14/u);
 });
 
+// Blind readers, note 36: the way into the acute treatment read "ECG changes or K+ —?" (docs/fold-eval.md).
+test("Estudio flow: a way's label may say the limit in the heading over its steps, and a number no passage gives is asked for again", async () => {
+  const units = extractUnits("Take a 12-lead ECG.\n\n## Treatment (ECG changes or K+ ≥6.5)\n\nCalcium gluconate protects the heart.\n");
+  const node = (id, text) => ({ id, text, evidence: [{ quote: text }] });
+  const flow = label => ({ title: "Potassium", nodes: [node("a", "Take a 12-lead ECG"), node("b", "Calcium gluconate protects the heart")], edges: [{ from: "a", to: "b", label }] });
+  const kept = await answered(units, { flujo: [flow("ECG changes or K+ ≥6.5")] });
+  assert.deepEqual([kept.asked.length, kept.estudio.flujo[0].edges[0].label], [1, "ECG changes or K+ ≥6.5"]);
+  const fixed = await answered(units, { flujo: [flow("K+ ≥7.5")] }, { flujo: [flow("K+ ≥6.5")] });
+  assert.deepEqual(fixed.asked[1].map(({ block, numbers }) => [block, numbers]), [["flujo", ["≥7.5"]]]);
+  assert.deepEqual(fixed.estudio.flujo.map(item => item.edges[0].label), ["K+ ≥6.5"]);
+});
+
+// Blind readers, note 38: "then" printed as the condition of a step.
+test("Estudio flow: a label that only says then is no condition of a way", async () => {
+  const units = extractUnits("On day 3 count the stools. More than 8 stools: rescue drug today. Improving but still bloody: continue IV steroids.\n");
+  const node = (id, text) => ({ id, text, evidence: [{ quote: text }] });
+  const nodes = [node("a", "On day 3 count the stools"), node("b", "More than 8 stools: rescue drug today"), node("c", "continue IV steroids")];
+  const flow = { title: "Day 3", nodes, edges: [{ from: "a", to: "b" }, { from: "a", to: "c", label: "then" }] };
+  const { asked, estudio } = await answered(units, { flujo: [flow] }, { flujo: [flow] });
+  assert.deepEqual(asked[1].map(({ branches }) => branches), [["continue IV steroids"]]);
+  assert.deepEqual(estudio.flujo[0].edges.map(edge => edge.label), [undefined, undefined]);
+});
+
+// Blind readers, note 36: one comparison in two rows, and the look-alike of the two glucose strengths left out.
+test("Estudio retry: a passed row sent back with its number in the label stays one row, and a row named by its condition may say it again", async () => {
+  const text = "Calcium chloride 10% has about 3x the calcium of the same volume of gluconate. 50% glucose is irritating to veins, so use a large vein. 10% glucose is for after insulin, not for the bolus.";
+  const chloride = label => vsRow(label, ["10% chloride: about 3x the calcium", "Calcium chloride 10% has about 3x the calcium of the same volume of gluconate"], ["—", "gluconate"]);
+  const glucose = value => vsRow("Glucose bolus vs after insulin", [value, "10% glucose is for after insulin, not for the bolus"], ["50%: large vein", "50% glucose is irritating to veins, so use a large vein"]);
+  const table = (...rows) => ({ vs: [{ title: "Look-alikes", columns: ["Difference", "Rule"], rows }] });
+  const said = "10% for after insulin, not for the bolus";
+  const { asked, estudio } = await answered(extractUnits(text),
+    table(chloride("Calcium chloride vs gluconate"), glucose("12% for after insulin, not for the bolus")), table(chloride("Calcium chloride 10% vs gluconate"), glucose(said)));
+  assert.equal(asked.length, 2);
+  assert.deepEqual(estudio.vs[0].rows.map(row => [row.label, row.cells[0].text]), [["Calcium chloride vs gluconate", "10% chloride: about 3x the calcium"], ["Glucose bolus vs after insulin", said]]);
+});
+
 test("Estudio check: a ban the note makes by where it stands stays under Never, with no word that forbids in the line", async () => {
   const line = "Beta blockers if the patient is in shock", ban = text => ({ text, why: "", stars: 1, evidence: [{ quote: text }] });
   const placed = [

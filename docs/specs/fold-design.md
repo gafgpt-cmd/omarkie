@@ -235,7 +235,7 @@ Never stored: raw prompt, raw reply.
 2. User picks model fold (strip button or first step past Brief, once per note) → chunks queued in document order, visible section first.
 3. Each chunk reply → validate → check → write chunk file → `fold:progress` → renderer swaps that section.
    Estudio sends a note of ≤24 units or ≤1,000 words as one chunk: a call that sees half a short note cannot give each fact one home or set look-alikes side by side. An edit then re-runs that one call.
-   A sheet over 1,800 words asks once more when its chunks are in: which checked items stay, by number (§5.2). An edit asks again only when it brings new items.
+   A sheet over 2,100 words asks once more when its chunks are in: which checked items stay, by number (§5.2). An edit asks again only when it brings new items.
 4. Edit + save → unit hashes diff → only chunks with a changed hash re-run; marks re-project; unchanged chunks 0 calls.
 5. Cancel → finished chunks stay; rest stay local.
 
@@ -319,10 +319,10 @@ Glass: highlights = must-keep and pre-starred candidates; cell corner dot in mar
 
 chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `buzzwords[]`, `stars` per item, `vs[]` (array, was single `compare`), `gaps[]`. `additionalProperties:false`. Merge across chunks deterministic (document order, dedupe by evidence + 3-gram Dice > 0.8, caps; prohibitions have no cap). A ban and the exception another part gives it stand on one line, in the note's words for both. One part's top line heads the sheet; another part's goes to its block when it is a ban or holds an exception.
 
-A long note is chosen, not cut. Over 1,800 words of items, the caps would keep the first pages and lose the rest, so one more call ranks what stays:
+A long note is chosen, not cut. Over 2,100 words of items, the caps would keep the first pages and lose the rest, so one more call ranks what stays:
 
 - The model sees each checked item with a number, under its part of the note, and replies `{"keep":[numbers]}`. Anything that is not an item's number is refused, so this call cannot write.
-- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and four cards stay whatever the reply says; these alone may pass 1,800 words. Six cards at most. Rules with an exception come next while they fit, each beside its exception.
+- The app fills the sheet in that order. The one-line answer, every prohibition, pinned lines, one item of each part and four cards stay whatever the reply says; these alone may pass 2,100 words. The model is asked for four cards; six at most. Rules with an exception come next while they fit, each beside its exception.
 - No usable reply (no route, an error, a cancel): the app ranks by stars, spread over the parts, and the sheet says so. Update asks again.
 - What stays off is one list, a row per part of the note with its count; the row opens on the quotes.
 
