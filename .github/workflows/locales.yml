@@ -18,6 +18,10 @@ on:
       - package-lock.json
       - .github/workflows/locales.yml
 
+concurrency:
+  group: locales-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

@@ -30,10 +30,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { unlocked, verifyLock } from "./verify-lock.mjs";
-import { measuredDurations, parseShard, shardPlan, shardSelection, stepDurations, summarizeShards, timeLimitsWarn, verifyPlan, verifySteps } from "./verify-steps.mjs";
+import { measuredDurations, parseShard, planShards, shardPlan, shardSelection, stepDurations, summarizeShards, timeLimitsWarn, verifyPlan, verifySteps } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" }, "targeted-only": { type: "boolean" }, parallel: { type: "string" }, durations: { type: "string" }, "soft-visual": { type: "boolean" } } });
+const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, "plan-shards": { type: "string" }, "skipped-dir": { type: "string" }, changed: { type: "string" }, "targeted-only": { type: "boolean" }, parallel: { type: "string" }, durations: { type: "string" }, "soft-visual": { type: "boolean" } } });
 
 // One shard holds one Electron app plus its Playwright driver and node test process.
 const MEMORY_PER_SHARD = 1.5 * 2 ** 30;
@@ -372,6 +372,7 @@ async function verify() {
   const shard = options.shard === undefined ? undefined : parseShard(options.shard);
   if (options["targeted-only"] && options.changed === undefined) throw new Error("--targeted-only needs --changed");
   if (shard && options.parallel !== undefined) throw new Error("--parallel and --shard do not combine");
+  const githubOutput = Boolean(options.needs || options["plan-shards"] !== undefined);
   let selected;
   if (options.changed !== undefined) {
     const { changedPlan } = await import("./verify-touched.mjs");
@@ -379,8 +380,23 @@ async function verify() {
     list = plan.steps;
     selected = plan.steps;
     Object.assign(secondsByStep, plan.seconds);
-    // --needs writes $GITHUB_OUTPUT lines on stdout: keep the note on stderr there.
-    (options.needs ? console.error : console.log)(plan.note);
+    // --needs and --plan-shards write $GITHUB_OUTPUT lines on stdout: keep the note on stderr there.
+    (githubOutput ? console.error : console.log)(plan.note);
+  }
+  if (options["plan-shards"] !== undefined) {
+    if (!/^[1-9]\d*$/.test(options["plan-shards"])) throw new Error(`--plan-shards expects a positive integer, got "${options["plan-shards"]}"`);
+    const planned = planShards(all, Number(options["plan-shards"]), secondsByStep, selected, { attempt: Number(process.env.GITHUB_RUN_ATTEMPT) || 1, budgets });
+    if (options["skipped-dir"]) {
+      const outDir = path.resolve(options["skipped-dir"]);
+      mkdirSync(outDir, { recursive: true });
+      for (const record of planned.skipped) writeFileSync(path.join(outDir, `verify-shard-${record.shard}.json`), JSON.stringify(record, null, 2) + "\n", "utf8");
+    }
+    console.error(`verify shard plan: ${planned.active.length} active, ${planned.skipped.length} skipped of ${planned.total} shards`);
+    console.log(`shards=${JSON.stringify(planned.active)}`);
+    console.log(`total=${planned.total}`);
+    console.log(`active=${planned.active.length}`);
+    console.log(`skipped=${planned.skipped.length}`);
+    return;
   }
   if (shard) {
     const selection = shardSelection(all, shard.count, secondsByStep, selected)[shard.index - 1];

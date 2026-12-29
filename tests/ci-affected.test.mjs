@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { shardPlan, shardSelection, summarizeShards, visualOnly } from "../scripts/verify-steps.mjs";
-import { changedPlan, touchedPlan } from "../scripts/verify-touched.mjs";
+import { changedPlan, derivations, touchedPlan } from "../scripts/verify-touched.mjs";
 
 const core = ["node scripts/locales.mjs", "tsc -b", "unit"];
 const suites = ["node tests/glass-sticky-desktop.mjs", "node tests/fold-view-desktop.mjs", "node tests/menu-file-desktop.mjs", "node tests/canvas-desktop.mjs"];
@@ -109,4 +109,44 @@ test("a shard whose only failures are quarantined steps is held, a mixed shard s
   assert.deepEqual(held.shards[1].quarantined, [functional.command]);
   assert.equal(summarizeShards([result(1), result(2, [functional, { ...functional, command: "node tests/other.mjs" }]), result(3)], { quarantine }).ok, false);
   assert.equal(summarizeShards([result(1), result(2, [functional]), result(3)]).ok, false, "unlisted: blocking");
+});
+
+// Rule: editing TypeScript declaration files, macOS-only native files, or TypeScript include and exclude lists
+// never drops any verify step reached by a runtime source, compiler-option, or dependency change.
+test("bounded check: declaration, macOS native, and tsconfig scope edits never drop reached runtime checks across all 255 file-kind combinations", () => {
+  const baseTsconfig = JSON.stringify({ compilerOptions: { target: "ES2022", strict: true }, include: ["src"] });
+  const scopeTsconfig = JSON.stringify({ compilerOptions: { target: "ES2022", strict: true }, include: ["src", "shared/fold.d.mts"], exclude: ["release"] });
+  const compilerTsconfig = JSON.stringify({ compilerOptions: { target: "ES2020", strict: false }, include: ["src"] });
+  const imports = { "tests/fold-view-desktop.mjs": ["shared/fold.mjs"] };
+  const closure = list => list.flatMap(file => [file, ...(imports[file] ?? [])]);
+  const kinds = [
+    { file: "src/components/GlassSticky.tsx", head: "export {};", expected: ["node tests/glass-sticky-desktop.mjs"], full: false },
+    { file: "shared/fold.mjs", head: "export const fold = 1;", expected: ["node tests/fold-view-desktop.mjs"], full: false },
+    { file: "src/App.tsx", head: "export default function App() {}", expected: suites, full: true },
+    { file: "shared/fold.d.mts", head: "export const fold: number;", runtime: ["shared/fold.mjs", "export const fold = 1;"], expected: ["node tests/fold-view-desktop.mjs"], full: false },
+    { file: "src/vendor.d.ts", head: "declare module 'x';", expected: [], full: false },
+    { file: "native/Interchange.swift", head: "import Foundation", expected: [], full: false },
+    { file: "tsconfig.json", head: scopeTsconfig, expected: [], full: false },
+    { file: "tsconfig.json", head: compilerTsconfig, expected: suites, full: true },
+  ];
+  let cases = 0;
+  for (let mask = 1; mask < (1 << kinds.length); mask++) {
+    const picked = kinds.filter((_, index) => (mask & (1 << index)) !== 0);
+    // When both tsconfig variants are picked in one mask, compilerOptions wins over scope-only.
+    const headFiles = Object.create(null);
+    for (const item of picked) {
+      headFiles[item.file] = item.head;
+      if (item.runtime) headFiles[item.runtime[0]] = item.runtime[1];
+    }
+    const touched = [...new Set(picked.map(item => item.file))];
+    const read = file => headFiles[file];
+    const derive = derivations({ read, readBase: file => file === "tsconfig.json" ? baseTsconfig : undefined, sources: () => [] });
+    const actual = touchedPlan({ steps, core, files: touched, read, closure, derive });
+    const expectsFull = picked.some(item => item.full);
+    const expectedSet = expectsFull ? new Set(steps) : new Set([...core, ...picked.flatMap(item => item.expected)]);
+    assert.deepEqual(actual.steps, steps.filter(step => expectedSet.has(step)), `mask ${mask}: ${touched.join(", ")}`);
+    assert.equal(actual.unmapped.length > 0, expectsFull, `mask ${mask} unmapped`);
+    cases++;
+  }
+  assert.equal(cases, 255);
 });
