@@ -739,7 +739,7 @@ const REACHED_RE = new RegExp(
   `${BOUND_L}(?:si|cuando|una\\s+vez|quan|un\\s+cop|if|when|once)(?:\\s+(?!(?:no|not|y|o|i|and|or)${BOUND_R})[^\\s.,;:]+){0,5}?\\s+(no\\s+)?(?:(?:lleg(?:a|an|ue|uen)|arrib(?:a|en|i|in))\\s+(?:al?|als)|alcan(?:za|zan|ce|cen)|assol(?:eix|eixen|eixi|eixin)|reach(?:es)?)(?:\\s+(?:el|els|los|las|les|una?|the))?\\s+$`,
   "iu",
 );
-// "Las 8 h" is a time of day as often as a length.
+// "Las 8 h" is a time of day as often as a length; "las 48 h" is not, nor is a time something exceeds.
 const CLOCK_ARTICLE_RE = new RegExp(`${BOUND_L}(?:las|les)\\s+$`, "iu");
 // One word may part the number from its limit: "1,000 volts or more" counts in a unit this checker does not know. "10 mg
 // or more often" and "10 mg or more than two doses" say something else.
@@ -751,9 +751,9 @@ const TRAILING_BOUND_RE = new RegExp(`^[^\\S\\n]+(?:(como\\s+(?:máximo|mucho)|a
 
 function wordLimit(text, start, end, unit) {
   const before = text.slice(Math.max(0, start - 64), start);
-  if (unit === "h" && CLOCK_ARTICLE_RE.test(before)) return null;
   const crossed = before.match(CROSSED_RE);
   if (crossed) return NOT_CROSSED_RE.test(before.slice(0, crossed.index)) ? "≤" : ">";
+  if (unit === "h" && CLOCK_ARTICLE_RE.test(before) && Number.parseFloat(text.slice(start).replace(/^\D+/u, "")) <= 24) return null;
   if (CAPPED_RE.test(before)) return "≤";
   const leading = before.match(LEADING_LIMIT_RE);
   if (leading) return leading[1] ? "≤" : "≥";
@@ -1283,6 +1283,14 @@ export function isConditionalOrder(text) {
   const order = (typeof text === "string" ? text.normalize("NFC") : "").split(/;|\.(?=\s|$)/u)[0];
   const { negation, restriction, condition } = extractPolarity(order);
   return condition.some(token => token.kind === "conditional") && !negation.length && !restriction.length && !isRedFlag(order) && !NOTHING_OF_RE.test(order);
+}
+
+const MILD_ADVICE_RE = /(?:^|[^\p{L}])(?:no\s+(?:se\s+|es\s+|est[aá]n?\s+)?(?:recom[ie]+nda\p{L}*|aconsej\p{L}*|recoman\p{L}*|aconsell\p{L}*)|not\s+(?:\p{L}+ly\s+)?(?:recommended|advised)|(?:is|are|be)\s+(?:\p{L}+ly\s+)?(?:avoided|stopped|withheld)|(?:usually|generally|often|normally)\s+(?:avoided|stopped|withheld)|se\s+(?:evitan?|suelen?\s+(?:evitar|suspender|retirar))|s['’]eviten?|(?:suele[n]?|sol(?:en)?)\s+(?:evitarse|suspenderse|retirarse)|no\s+suele[n]?|not\s+usually|usually\s+not)(?![\p{L}])/iu;
+const FLAT_BAN_RE = /(?:^|[^\p{L}])(?:never|nunca|jam[aá]s|mai|must|do\s+not|don['’]t|cannot|should\s+(?:not|be\s+avoided)|avoid|evitar|evit[ea]|eviteu|no\s+(?:se\s+)?(?:debe[n]?|puede[n]?|dar|usar|administrar|hacer)|contra-?indi[ck]\p{L}*|prohib\p{L}*|forbid\p{L}*)(?![\p{L}])/iu;
+/** Whether text only advises against something ("no recomendada", "is avoided", "usually stopped"), and nowhere forbids it. */
+export function isMildAdvice(text) {
+  const value = typeof text === "string" ? text.normalize("NFC") : "";
+  return MILD_ADVICE_RE.test(value) && !FLAT_BAN_RE.test(value);
 }
 
 const BAN_LABEL_RE = /(?:^|[^\p{L}])(?:nunca|jam[aá]s|never|mai|prohib\p{L}*|forbid\p{L}*|evit\p{L}*|avoid\p{L}*|restric\p{L}*|error(?:e?s)?|mistakes?|pitfalls?|traps?|trampas?|paranys?|(?:pre)?cauci\p{L}*|(?:pre)?cautions?|cuidado|compte|peligr\p{L}*|perill\p{L}*|dangers?|(?:qu[eéè]|cu[aá]ndo|quan)\s+no|(?:what|when|who)\s+not|no\s+(?:hacer|usar|dar|fer|donar)|do\s+not|don['’]?ts?)(?![\p{L}])/iu;

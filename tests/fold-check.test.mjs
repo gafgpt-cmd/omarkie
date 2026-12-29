@@ -23,6 +23,7 @@ import {
   extractPayload,
   hasRuleException,
   isConditionalOrder,
+  isMildAdvice,
   isMedicalText,
   isRedFlag,
   isWrongLanguage,
@@ -961,6 +962,7 @@ test("number: a limit the note words with another verb, or after its number, kee
   numberVerdicts("pass", [
     ["≤ 40 mg", "no rebasar 40 mg"], ["≤ 40 mg", "do not go over 40 mg"], ["≤ 40 mg", "never above 40 mg"], ["≤ 40 mg", "como mucho 40 mg"], ["≤ 2 h", "en 2 horas como máximo"], ["≤ 2 h", "at 2 hours at most"],
     ["≥ 90 mmHg", "no bajar de 90 mmHg"], ["< 90 mmHg", "si la tensión baja de 90 mmHg"], ["≥ 25 °C", "si la sala llega a 25 °C"], ["≥ 25 °C", "once it reaches 25 °C"], ["< 70 %", "Si no llega al 70 % del mejor valor"],
+    ["> 4 h", "si el trayecto en tren supera las 4 horas"], ["≤ 48 h", "hasta las 48 h"],
     ["< 2 h", "antes de 2 horas"], ["40 mg", "40 mg como máximo"],
   ]);
   numberVerdicts("fail", [
@@ -1162,6 +1164,13 @@ test("an order with a condition is told from a ban (ES, EN)", () => {
   for (const text of ["TC con contraste si empeora el dolor; si no, no se hace", "Repeat the CT if the fever returns"]) assert.equal(isConditionalOrder(text), true, text);
   for (const text of ["No repetir la TC si el dolor cede", "Evitar AINE si hay fracaso renal", "Nada de dieta si hay íleo", "Metformina contraindicada si FG < 30", "Solo TC si hay fiebre",
     "Never flush with heparin if platelets fall", "TC con contraste hoy", "", null]) assert.equal(isConditionalOrder(text), false, String(text));
+});
+
+// Blind readers of the study sheets: "no recomendada" and "is avoided" stood under a "Never" heading (docs/fold-eval.md).
+test("mild advice: \"not recommended\", \"is avoided\" and \"usually stopped\" advise, and a ban beside them still bans (ES + CA + EN)", () => {
+  for (const text of ["Aminofilina o teofilina IV: no recomendada por su efecto adverso", "No se recomienda la radiografía de rutina", "Suele suspenderse en el embarazo", "No es recomana en embarassades",
+    "Full colonoscopy is avoided because of perforation risk", "usually stopped in pregnancy", "not routinely recommended"]) assert.equal(isMildAdvice(text), true, text);
+  for (const text of ["Not recommended in the elderly and must never be given in AKI", "NSAIDs should be avoided", "Evitar AINE", "No administrar potasio", "Nunca suspender", "Stop the infusion", "", null]) assert.equal(isMildAdvice(text), false, String(text));
 });
 
 test("an exception is read the same however often it is asked, in every language, and a plain ban has none", () => {

@@ -2,7 +2,7 @@
 // checked chunk sheets into one sheet. No model call merges: dedupe, caps and order are code, so the same chunk
 // sheets give the same sheet whatever order they arrive in.
 
-import { NUMBER_GAP, checkFormat, checkLine, checkPins, checkTerms, countWords, extractNumbers, extractPolarity, hasRuleException, isBanLabel, isConditionalOrder, isRedFlag, isWrongLanguage, retryWords, sourceTerms, undatedNow } from "./fold-check.mjs";
+import { NUMBER_GAP, checkFormat, checkLine, checkPins, checkTerms, countWords, extractNumbers, extractPolarity, hasRuleException, isBanLabel, isConditionalOrder, isMildAdvice, isRedFlag, isWrongLanguage, retryWords, sourceTerms, undatedNow } from "./fold-check.mjs";
 import {
   ESTUDIO_BLOCKS, ESTUDIO_FORMAT, ESTUDIO_LIMITS, ESTUDIO_REPLY_SCHEMA, ESTUDIO_VERSION,
   anchorQuote, estudioEvidence, estudioShapeProblems, evidenceFits, jsonSchemaProblems,
@@ -18,11 +18,11 @@ export function estudioElements(units) {
   units.forEach((unit, index) => {
     const cells = unit.cells ?? [];
     const heading = unit.headings?.at(-1);
-    elements.set(unit.elementId, { text: unit.text, unitId: unit.elementId, order: index, table: cells.length > 0, headings: [[], [heading]] });
+    elements.set(unit.elementId, { text: unit.text, unitId: unit.elementId, sectionId: unit.sectionId, order: index, table: cells.length > 0, headings: [[], [heading]] });
     const headerRow = Math.min(...cells.map(cell => cell.row));
     const columnHeads = new Map(cells.filter(cell => cell.row === headerRow).map(cell => [cell.column, cell.text]));
     const rowHeads = new Map(cells.filter(cell => cell.column === cells[0].column).map(cell => [cell.row, cell.text]));
-    cells.forEach((cell, at) => elements.set(cell.elementId, { text: cell.text, unitId: unit.elementId, order: index + (at + 1) / (cells.length + 1), row: cell.row, header: cell.row === headerRow, headings: [[rowHeads.get(cell.row), columnHeads.get(cell.column)], [heading]] }));
+    cells.forEach((cell, at) => elements.set(cell.elementId, { text: cell.text, unitId: unit.elementId, sectionId: unit.sectionId, order: index + (at + 1) / (cells.length + 1), row: cell.row, header: cell.row === headerRow, headings: [[rowHeads.get(cell.row), columnHeads.get(cell.column)], [heading]] }));
   });
   return elements;
 }
@@ -287,6 +287,16 @@ function checkItem(kind, item, fits, elements, schema = ITEM_SCHEMA[kind], { ter
   return { item: fixed, ...numbers };
 }
 
+// The steps of a fork that say no condition beside one that does: a label on the way, or a limit, a condition or a
+// leading "name:" in the step itself. The reader cannot tell when that way is taken. A fork where no step says one may
+// be two tasks at once, or two states each step names.
+const STATES_WHEN_RE = /[<>≤≥]|^[^:]*\d[^:]*:/u;
+const openBranches = ({ nodes, edges }) => {
+  const step = new Map(nodes.map(node => [node.id, node.text]));
+  const says = edge => Boolean(edge.label) || STATES_WHEN_RE.test(step.get(edge.to)) || extractPolarity(step.get(edge.to)).condition.length > 0;
+  return edges.filter(edge => !says(edge) && edges.some(other => other.from === edge.from && says(other))).map(edge => step.get(edge.to));
+};
+
 const goodSteps = flow => flow.nodes.filter(node => node.text !== NUMBER_GAP);
 
 // Reads `parts` (results of checkItem) of one nested item: any drop drops it, any loss or refused number retries it.
@@ -316,7 +326,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
   };
   const hold = (block, fragment, result) => pending.push({
     block, fragment, ...(result.rest ? { rest: result.rest } : {}), reason: result.loss ? "loss" : "kept",
-    retry: { block, text: textOf(fragment), ...(result.loss ?? (result.long ? { words: result.long } : {})), ...(result.refused?.length ? { numbers: [...new Set(result.refused)] } : {}) },
+    retry: { block, text: textOf(fragment), ...(result.loss ?? (result.long ? { words: result.long } : {})), ...(result.refused?.length ? { numbers: [...new Set(result.refused)] } : {}), ...(result.branches?.length ? { branches: result.branches } : {}) },
   });
   // `block` names the sheet block the reader and the stored sheet know; `kind` the line shape inside it.
   const flat = (block, item, place, fragment, kind = block) => {
@@ -328,11 +338,13 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
   const value = anchor(reply ?? {});
   const list = block => (Array.isArray(value[block]) ? value[block] : []);
   if (value.oneLiner) flat("oneLiner", value.oneLiner, item => { sheet.oneLiner = item; }, item => ({ oneLiner: item }));
-  const orders = list("nunca").filter(item => isConditionalOrder(item?.text) && Array.isArray(item.evidence) && item.evidence.every(fits) && !item.evidence.some(bans));
+  const orders = list("nunca").filter(item => Array.isArray(item?.evidence) && item.evidence.every(fits) && !item.evidence.some(bans)
+    && (isConditionalOrder(item.text) || isMildAdvice(item.evidence.map(entry => entry.quote).join("; "))));
   for (const block of ["caso", "numeros", "nunca", "buzzwords", "cards", "gaps"]) {
     for (const item of list(block)) if (!orders.includes(item)) flat(block, item, kept => sheet[block].push(kept), kept => ({ [block]: [kept] }));
   }
-  // "CT if the pain gets worse" under Never reads as a ban on the scan it asks for: the order stays, as a plain line.
+  // "CT if the pain gets worse" under Never reads as a ban on the scan it asks for, and "not recommended" there as a ban
+  // the note does not make: each stays, as a plain line.
   const asked = orders.map(({ text, why, ...item }) => ({ text: [text, why].filter(Boolean).join("; "), ...item }));
   for (const bloque of [...list("bloques"), ...(asked.length ? [{ kind: "points", bullets: asked }] : [])]) {
     if (jsonSchemaProblems({ ...SCHEMA.bloques.items, properties: { ...SCHEMA.bloques.items.properties, bullets: { type: "array" } } }, bloque, "bloque").length) {
@@ -347,7 +359,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
     if (jsonSchemaProblems(SCHEMA[block].items, item, block).length || estudioShapeProblems({ [block]: [item] }).length) return drop(block, item);
     const result = check(item);
     if (result.drop || (result.item && estudioShapeProblems({ [block]: [result.item] }).length)) return drop(block, item);
-    if (result.loss || result.refused?.length) return hold(block, { [block]: [result.item] }, result);
+    if (result.loss || result.refused?.length || result.branches?.length) return hold(block, { [block]: [result.item] }, result);
     if (result.item) sheet[block].push(result.item);
   };
   for (const table of list("vs")) {
@@ -361,8 +373,11 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
       const sourceRows = entries => new Set(entries.map(entry => elements.get(entry.elementId)).filter(element => element?.row !== undefined)
         .map(element => `${element.unitId}\u0001${element.row}`));
       // "At 48 hours" stands once in a paragraph whose later values fill the column: the paragraphs a column's cells
-      // quote ground its heading, a row's its label, and all of them the title.
+      // quote ground its heading, a row's its label. The title says what all rows belong to ("Day 3"), which the note may
+      // give once in a line above them: the whole section grounds it.
       const passages = entries => [...new Set(entries.map(entry => entry.elementId))].map(elementId => ({ elementId, quote: elements.get(elementId)?.text ?? "" }));
+      const sections = new Set(evidence.map(entry => elements.get(entry.elementId)?.sectionId));
+      const around = [...elements].filter(([, element]) => sections.has(element.sectionId)).map(([elementId, element]) => ({ elementId, quote: element.text }));
       const rows = [];
       for (const row of table.rows) {
         if (onSheet(table.title, row)) continue;
@@ -391,7 +406,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
       const columns = table.columns.map((column, at) => grounded(column, [...evidence, ...headers, ...passages(table.rows.flatMap(row => row.cells[at]?.evidence ?? []))], elements));
       const titleTerms = noteTerms ? checkTerms(table.title, noteTerms) : { ok: true, extra: [] };
       const titleLoss = titleTerms.ok ? null : { added: titleTerms.extra };
-      return { loss: titleLoss, item: rows.length ? { title: grounded(table.title, [...evidence, ...passages(evidence)], elements), columns, rows } : null };
+      return { loss: titleLoss, item: rows.length ? { title: grounded(table.title, [...evidence, ...around], elements), columns, rows } : null };
     });
   }
   for (const flow of list("flujo")) {
@@ -421,7 +436,7 @@ function checkReply(reply, elements, onSheet = () => false, options = {}) {
         edges: edges.map(({ edge, loss }) => (loss ? { ...edge, label: NUMBER_GAP } : edge)),
       };
       const { loss, refused } = nested(nodes);
-      return { loss: lossOf([loss, flowTitleLoss, ...edges.map(edge => edge.loss)]), refused, item, ...(goodSteps(rest).length < 2 ? {} : { rest: { flujo: [rest] } }) };
+      return { loss: lossOf([loss, flowTitleLoss, ...edges.map(edge => edge.loss)]), refused, branches: openBranches(flow), item, ...(goodSteps(rest).length < 2 ? {} : { rest: { flujo: [rest] } }) };
     });
   }
   for (const mnemonic of list("mnemonics")) {

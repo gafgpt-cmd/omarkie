@@ -317,6 +317,8 @@ test("Estudio vs tables: a heading's number stands when the passage its own colu
   const shown = async vs => (await checkEstudioChunk(async () => ({ ...empty(), vs: [vs] }), { units })).estudio.vs[0];
   const kept = await shown(table("Admission and 48 hours", ["Admission", "At 48 hours"]));
   assert.deepEqual([kept.title, ...kept.columns], ["Admission and 48 hours", "Admission", "At 48 hours"]);
+  const headed = extractUnits("Day 3: the decision day.\n\nCreatinine 1.4 mg/dL and sodium 134 mEq/L on admission.\n\nAt 48 hours the patient improves. Creatinine falls to 1.2 mg/dL. Sodium 137 mEq/L.\n");
+  assert.equal((await answered(headed, { vs: [table("Day 3 results", ["Admission", "At 48 hours"])] })).estudio.vs[0].title, "Day 3 results", "a line of the section above the rows names them");
   const wrong = await shown(table("Admission and 72 hours", ["At 48 hours", "At 72 hours"]));
   for (const heading of [wrong.title, ...wrong.columns]) assert.ok(heading.includes(NUMBER_GAP), heading);
 });
@@ -897,6 +899,29 @@ test("Estudio check: an order with a condition written under Never moves to the 
   assert.equal(asked.length, 1);
   assert.deepEqual([estudio.nunca.map(item => item.text), estudio.bloques.map(({ kind, bullets }) => [kind, bullets.map(item => item.text)])], [[ban.text], [["points", [order.text]]]]);
   assert.deepEqual(estudio.checks.dropped, []);
+});
+
+// Blind readers, notes 32 and 33 (docs/fold-eval.md).
+test("Estudio check: what the note only advises against leaves Never for the key points, unless its heading bans it", async () => {
+  const line = "Full colonoscopy is avoided because of perforation risk", item = { text: line, why: "", stars: 1, evidence: [{ quote: line }] };
+  const shown = async note => { const { estudio } = await answered(extractUnits(note), { nunca: [item] }); return [estudio.nunca, estudio.bloques.flatMap(block => block.bullets)].map(list => list.map(entry => entry.text)); };
+  assert.deepEqual(await shown(`## Endoscopy\n\n${line}.\n`), [[], [line]]);
+  assert.deepEqual(await shown(`## Contraindications\n\n${line}.\n`), [[line], []]);
+});
+
+// Blind readers, note 33: "leaves out the condition of a branch" (docs/fold-eval.md).
+test("Estudio flow: a way out with no condition beside one that has one is asked for again, and stays when the answer is no better", async () => {
+  const units = extractUnits("On day 3 count the stools. More than 8 stools: rescue drug today. Improving but still bloody: continue IV steroids. No response after 7 days: colectomy.\n");
+  const node = (id, text, quote) => ({ id, text, evidence: [{ quote }] });
+  const flow = label => ({ title: "Day 3", nodes: [node("a", "Day 3: count the stools", "On day 3 count the stools"), node("b", "> 8 stools → rescue drug today", "More than 8 stools: rescue drug today"),
+    node("c", "Continue IV steroids", "Improving but still bloody: continue IV steroids")], edges: [{ from: "a", to: "b" }, { from: "a", to: "c", ...(label ? { label } : {}) }] });
+  const labels = estudio => estudio.flujo.map(item => item.edges.map(edge => edge.label ?? ""));
+  const better = await answered(units, { flujo: [flow()] }, { flujo: [flow("Improving but still bloody")] });
+  assert.deepEqual(better.asked[1].map(({ block, branches }) => [block, branches]), [["flujo", ["Continue IV steroids"]]]);
+  assert.deepEqual(labels(better.estudio), [["", "Improving but still bloody"]]);
+  const same = await answered(units, { flujo: [flow()] }, { flujo: [flow()] });
+  assert.deepEqual(labels(same.estudio), [["", ""]]);
+  assert.equal((await answered(units, { flujo: [{ ...flow(), nodes: flow().nodes.map(step => (step.id === "b" ? { ...step, text: "Rescue drug today", evidence: [{ quote: "rescue drug today" }] } : step)) }] })).asked.length, 1, "two ways that both say none may be two tasks at once");
 });
 
 test("Estudio check: a ban the note makes by where it stands stays under Never, with no word that forbids in the line", async () => {
