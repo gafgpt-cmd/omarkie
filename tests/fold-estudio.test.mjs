@@ -593,3 +593,32 @@ test("Estudio retry: the request names the words to put back apart from the word
   assert.deepEqual(estudio.numeros.map(({ label, value, unit }) => [label, value, unit]), [["Tenant's advance notice of non-renewal", "≥30", "days"]]);
   assert.deepEqual(estudio.checks.dropped, []);
 });
+
+const valuesOf = async (markdown, rows) => {
+  const units = extractUnits(markdown);
+  const { estudio } = await answered(units, { numeros: rows.map(([value, unit, quote], at) => ({ label: `Row ${"abcdefgh"[at]}`, value, unit, consequence: "", decisive: false, stars: 0, evidence: [{ quote }] })) });
+  return estudio.numeros.map(row => row.value);
+};
+
+test("Estudio check: a limit takes the one unit its heading gives, and no other unit or count does", async () => {
+  const list = heading => `## ${heading}\n\n- LDL ≥ 190.\n- TG 150-499\n- Smokers with ≥ 2 risk factors.\n- Glucose ≥ 7 (fasting)\n- HbA1c (%) ≥ 6.5\n`;
+  const asked = unit => [["≥ 190", unit, "LDL ≥ 190"], ["150-499", unit, "TG 150-499"], ["≥ 2", unit, "≥ 2 risk factors"], ["≥ 7", unit, "Glucose ≥ 7"], ["≥ 6.5", unit, "≥ 6.5"]];
+  assert.deepEqual(await valuesOf(list("Cut-offs (mg/dL)"), asked("mg/dL")), ["≥ 190", "150-499", NUMBER_GAP, NUMBER_GAP, NUMBER_GAP]);
+  for (const [heading, unit] of [["Cut-offs (mg/dL)", "mmol/L"], ["Cut-offs (mg/dL, mmol/L)", "mg/dL"], ["Cut-offs in mg/dL", "mg/dL"], ["Vitamin (D)", "days"]])
+    assert.deepEqual(await valuesOf(list(heading), asked(unit).slice(0, 2)), [NUMBER_GAP, NUMBER_GAP], `${heading}: ${unit}`);
+  assert.deepEqual(await valuesOf(list("Cut-offs (mg/dL)"), [["≤ 190", "mg/dL", "LDL ≥ 190"], ["≥ 199", "mg/dL", "LDL ≥ 190"]]), [NUMBER_GAP, NUMBER_GAP], "the limit and the number stay the note's own");
+});
+
+test("Estudio check: a table value takes the unit of its own row or column before the heading's", async () => {
+  const table = "## Cut-offs (mg/dL)\n\n| Test | High | Dose (mg) |\n|---|---|---|\n| LDL | ≥ 190 | 40 |\n| HbA1c (%) | ≥ 6.5 | 850 |\n";
+  assert.deepEqual(await valuesOf(table, [["≥ 190", "mg/dL", "≥ 190"], ["40", "mg", "40"], ["≥ 6.5", "%", "≥ 6.5"]]), ["≥ 190", "40", "≥ 6.5"]);
+  assert.deepEqual(await valuesOf(table, [["≥ 6.5", "mg/dL", "≥ 6.5"], ["40", "mg/dL", "40"], ["850", "mg", "850"]]), [NUMBER_GAP, NUMBER_GAP, NUMBER_GAP]);
+});
+
+test("Estudio check: an escaped \">\" before a quote that starts at its number is its limit; a quote block and an arrow are none", async () => {
+  const rows = [["> 50,000", "", "50,000 with neutrophils"]];
+  assert.deepEqual(await valuesOf("White cells \\> 50,000 with neutrophils.\n", rows), ["> 50,000"]);
+  assert.deepEqual(await valuesOf("White cells \\< 50,000 with neutrophils.\n", rows), [NUMBER_GAP]);
+  assert.deepEqual(await valuesOf("> 50,000 with neutrophils.\n", rows), [NUMBER_GAP]);
+  assert.deepEqual(await valuesOf("White cells -\\> 50,000 with neutrophils.\n", rows), [NUMBER_GAP]);
+});

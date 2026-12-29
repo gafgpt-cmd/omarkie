@@ -2,9 +2,9 @@ import type { Evidence, EstudioSheet } from "./fold-format.mjs";
 import type { PinRef } from "./fold-cache.mjs";
 import type { RetryWords } from "./fold-check.mjs";
 
-interface EstudioUnit { elementId: string; text: string; cells?: readonly { elementId: string; row: number; column: number; text: string }[] }
-/** A unit or table cell an Estudio quote may sit in, with its reading order. */
-export interface EstudioElement { text: string; unitId: string; order: number; row?: number; header?: boolean; table?: boolean }
+interface EstudioUnit { elementId: string; text: string; headings?: readonly string[]; cells?: readonly { elementId: string; row: number; column: number; text: string }[] }
+/** A unit or table cell an Estudio quote may sit in, with its reading order. `headings` holds the texts that may name its unit, nearest first. */
+export interface EstudioElement { text: string; unitId: string; order: number; headings: readonly (readonly (string | undefined)[])[]; row?: number; header?: boolean; table?: boolean }
 export interface EstudioRetry extends RetryWords { block: string; text: string; words?: number }
 /** A chunk's sheet before it is stored: no format or version yet. */
 export type EstudioPart = Partial<Omit<EstudioSheet, "checks">> & { checks?: Partial<EstudioSheet["checks"]> };

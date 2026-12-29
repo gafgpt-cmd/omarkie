@@ -913,3 +913,69 @@ test("red flags (ES + EN): contraindication verbs, do-not-use and max limits fla
     assert.equal(isRedFlag(text), false, text);
   assert.equal(checkLine("La HTA grave indica la trombólisis.", "La HTA grave contraindica la trombólisis.").checks.negation, "fail");
 });
+
+// Each pair below was refused although the note states it, so the study sheet showed "—?" or left the step out.
+const numberVerdicts = (expected, pairs) => {
+  for (const [line, quote] of pairs) assert.equal(checkLine(line, [quote]).checks.number, expected, `${line} from "${quote}"`);
+};
+
+test("number: a small word between the limit and its number keeps the limit (ES + CA + EN)", () => {
+  numberVerdicts("pass", [
+    ["≤ 80 %", "se puede pedir un anticipo de hasta el 80 % del presupuesto"], ["hasta 80 % del presupuesto", "un anticipo de hasta el 80 % del presupuesto"],
+    ["≤ 15 %", "se admite un desvío de hasta un 15 %"], ["≥ 20 %", "una caída de al menos un 20 %"], ["> 5 %", "una pérdida superior al 5 %"], ["≤ 80 %", "fins al 80 % del pressupost"],
+    ["80 %", "hasta el 80 % del presupuesto"],
+  ]);
+  numberVerdicts("fail", [
+    ["≥ 80 %", "hasta el 80 % del presupuesto"], ["< 80 %", "hasta el 80 % del presupuesto"], ["≤ 80 %", "se paga el 80 % del presupuesto"], ["≤ 70 %", "hasta el 80 % del presupuesto"],
+    ["≤ 80 €", "hasta el 80 % del presupuesto"], ["≤ 8 h", "abierto hasta las 8 h"], ["> 30 days", "mortality over the 30 days"],
+  ]);
+});
+
+test("number: \"pasa de 1.500 €\" is above, and neither its negation nor a change from one dose to another is", () => {
+  numberVerdicts("pass", [["> 1.500 €", "Si el presupuesto total pasa de 1.500 €, firma además la dirección"], ["> 38 °C", "cuando pase de los 38 °C"], ["> 200 €", "si l'import passa de 200 €"]]);
+  numberVerdicts("fail", [
+    ["< 1.500 €", "Si el presupuesto total pasa de 1.500 €"], ["≥ 1.500 €", "Si el presupuesto total pasa de 1.500 €"], ["> 1.500 €", "Si el presupuesto no pasa de 1.500 €"],
+    ["> 40 mg", "la dosis pasa de 40 mg a 80 mg"], ["> 1.500 €", "el presupuesto es de 1.500 €"],
+  ]);
+});
+
+test("number: \"a partir de 10 mmHg\" is a minimum", () => {
+  numberVerdicts("pass", [["≥ 10 mmHg", "es clínicamente significativa a partir de 10 mmHg"], ["≥ 65 años", "a partir de los 65 años"], ["≥ 35 kg", "a partir dels 35 kg"]]);
+  numberVerdicts("fail", [["≤ 10 mmHg", "es clínicamente significativa a partir de 10 mmHg"], ["> 10 mmHg", "es clínicamente significativa a partir de 10 mmHg"], ["≥ 10 mmHg", "es de 10 mmHg"]]);
+});
+
+test("number: a limit after the number counts behind an unlisted unit too", () => {
+  numberVerdicts("pass", [["High voltage (≥ 1,000 volts)", "injuries of 1,000 volts or more"], ["≤ 40 casillas", "un tablero de 40 casillas o menos"]]);
+  numberVerdicts("fail", [
+    ["≤ 1,000 volts", "injuries of 1,000 volts or more"], ["≥ 1,000 volts", "injuries of 1,000 volts"], ["≥ 1,000 volts", "1,000 volts burn deep or more"],
+    ["≥ 2 doses", "give 2 doses or more often"], ["≥ 2 doses", "give 2 doses or more than the label says"],
+  ]);
+});
+
+test("number: a route before a time span makes it a duration, not \"more than\"", () => {
+  numberVerdicts("pass", [["5 g IV over 15 min", "5 g given intravenously over 15 minutes"], ["5 g IV en 15 min", "5 g given intravenously over 15 minutes"], ["5 g SC over 15 min", "5 g subcutaneously over 15 minutes"]]);
+  numberVerdicts("fail", [["fever 15 min", "fever over 15 minutes"], ["5 g IV over 20 min", "5 g given intravenously over 15 minutes"], ["< 15 min", "5 g given intravenously over 15 minutes"]]);
+});
+
+test("condition and negation: \"si entonces no llega\" is \"si no llega\", never \"si llega\" (ES + CA)", () => {
+  const checks = (line, quote) => { const { condition, negation, number } = checkLine(line, [quote]).checks; return [condition, negation, number].every(verdict => verdict === "pass"); };
+  const asthma = "Si entonces no llega al 70 %, valorar ingreso.";
+  assert.equal(checks("Si no llega al 70 %: valorar ingreso", asthma), true);
+  assert.equal(checks("Si no arriba al 70 %: valorar ingrés", "Si aleshores no arriba al 70 %, valorar ingrés."), true);
+  for (const line of ["Si llega al 70 %: valorar ingreso", "Si no llega al 60 %: valorar ingreso", "No llega al 70 %: valorar ingreso", "Si no llega al 70 %: no valorar ingreso"])
+    assert.equal(checks(line, asthma), false, line);
+  assert.equal(checks("Si no llega al 70 %: valorar ingreso", "Si entonces llega al 70 %, valorar ingreso."), false);
+});
+
+test("negation (ES + EN): \"no hace falta ninguna\" and \"no es técnicamente posible\" negate once", () => {
+  const checks = (line, quote) => { const { condition, negation, uncertainty } = checkLine(line, [quote]).checks; return [condition, negation, uncertainty].every(verdict => verdict === "pass"); };
+  const shunt = "Si se colocó un TIPS, no hace falta ninguna de las dos.", ligation = "Escleroterapia si la ligadura no es técnicamente posible.";
+  const banding = "Sclerotherapy if banding is not technically possible.";
+  assert.equal(checks("Si TIPS, ninguna de las dos", shunt), true);
+  assert.equal(checks("Escleroterapia si ligadura técnicamente no posible", ligation), true);
+  assert.equal(checks("Sclerotherapy if banding technically not possible", banding), true);
+  for (const [line, quote] of [
+    ["Si TIPS, las dos", shunt], ["Escleroterapia si ligadura técnicamente posible", ligation], ["Sclerotherapy if banding technically possible", banding],
+    ["No metformina; sulfonilurea", "No dar metformina y ninguna sulfonilurea."], ["Metformina; ninguna sulfonilurea", "No dar metformina y ninguna sulfonilurea."],
+  ]) assert.equal(checks(line, quote), false, `${line} from "${quote}"`);
+});
