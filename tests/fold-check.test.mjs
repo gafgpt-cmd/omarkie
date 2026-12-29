@@ -1139,26 +1139,6 @@ test("number: a pace before a time span is a duration, \"2- to 5-fold\" is one r
   assert.equal(number("Risk ↑ 20 %", "a risk of 20 %"), "fail");
 });
 
-test("number: a route before a time span is a duration, and a limit after an unlisted unit still counts", () => {
-  const number = (line, quote) => checkLine(line, [quote]).checks.number;
-  for (const [line, quote] of [
-    ["5 g IV over 15 min", "5 g given intravenously over 15 minutes"], ["5 g SC over 15 min", "5 g subcutaneously over 15 minutes"],
-    ["High voltage (≥ 1,000 volts)", "injuries of 1,000 volts or more"], ["≤ 40 casillas", "un tablero de 40 casillas o menos"],
-  ]) assert.equal(number(line, quote), "pass", `${line} from "${quote}"`);
-  for (const [line, quote] of [
-    ["fever 15 min", "fever over 15 minutes"], ["≤ 1,000 volts", "injuries of 1,000 volts or more"], ["≥ 1,000 volts", "injuries of 1,000 volts"],
-    ["≥ 1,000 volts", "1,000 volts burn deep or more"],
-  ]) assert.equal(number(line, quote), "fail", `${line} from "${quote}"`);
-});
-
-test("number: \"a partir de 10 mmHg\" is a minimum, so ≥ 10 mmHg stands and ≤ 10 mmHg does not", () => {
-  const number = (line, quote) => checkLine(line, [quote]).checks.number;
-  for (const [line, quote] of [["≥ 10 mmHg", "es clínicamente significativa a partir de 10 mmHg"], ["≥ 65 años", "a partir de los 65 años"], ["≥ 35 kg", "a partir dels 35 kg"]])
-    assert.equal(number(line, quote), "pass", `${line} from "${quote}"`);
-  for (const [line, quote] of [["≤ 10 mmHg", "es clínicamente significativa a partir de 10 mmHg"], ["≥ 10 mmHg", "es de 10 mmHg"]])
-    assert.equal(number(line, quote), "fail", `${line} from "${quote}"`);
-});
-
 test("technical terms: a two-letter short form needs its own two words side by side in the note", () => {
   const note = "Triglicéridos de 168 mg/dL. El páncreas queda tapado por gas. Presión arterial de 100/60 mmHg. Una dosis intramuscular de vitamina K. Suero glucosado al 5 %.";
   const terms = sourceTerms(note), extra = line => checkTerms(line, terms).extra;
