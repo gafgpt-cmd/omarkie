@@ -41,9 +41,10 @@ async function writeSheet({ page, home, folder, variant }, action, rows) {
   await expect(write).toBeFocused();
   await page.keyboard.press("Enter");
   // The note is sent in chunks; every chunk is answered with the rows whose quote it holds, until every row is on the sheet.
+  // A Spanish sheet answered with this English note's own words is asked for once more, and gets the same answer.
   const cells = pane.locator("th .fold-estudio-trigger"), deadline = Date.now() + 30_000;
-  for (let answered = 0; answered < rows.length;) {
-    assert.ok(Date.now() < deadline, `the bridge handed over ${answered} of ${rows.length} staged rows`);
+  while (await cells.count() < rows.length) {
+    assert.ok(Date.now() < deadline, `the sheet shows ${await cells.count()} of ${rows.length} staged rows`);
     const polled = await axi("poll", "--agent", "codex");
     if (!polled.job?.id) continue;
     const mine = rows.flatMap(row => { const source = polled.units.find(item => item.text.includes(row.quote)); return source ? [{ ...row, evidence: [{ elementId: source.elementId, quote: row.quote }] }] : []; });
@@ -51,7 +52,6 @@ async function writeSheet({ page, home, folder, variant }, action, rows) {
       numeros: mine.map(row => ({ label: row.label, value: row.quote, unit: "", consequence: row.label, decisive: true, stars: 1, evidence: row.evidence })) };
     const done = await axi("reply", polled.job.id, "--json", JSON.stringify(reply));
     assert.equal(done.status, "done", JSON.stringify(done));
-    answered += mine.length;
   }
   await expect(cells).toHaveCount(rows.length);
   return pane;

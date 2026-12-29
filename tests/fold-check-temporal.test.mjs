@@ -85,3 +85,38 @@ test("a temporal retry accepts only the producer's grounded correction", async (
   assert.deepEqual(estudio.bloques.map(block => block.bullets.map(bullet => bullet.text)), [[source]]);
   assert.deepEqual(estudio.checks.dropped, []);
 });
+
+test("Spanish 'de antelación' reads as 'in advance' / 'before', and tenancy timing and amounts are preserved", () => {
+  const noticeEs = "comunique su voluntad de no renovar con al menos 30 días de antelación al vencimiento";
+  for (const faithful of [
+    "give non-renewal notice at least 30 days in advance of expiry",
+    "give non-renewal notice ≥30 days before expiry",
+    "advance notice of non-renewal ≥30 days",
+    "preaviso de no renovación ≥30 días",
+    "notificar no renovación con ≥30 días de antelación",
+  ]) {
+    const verdict = checkLine(faithful, noticeEs);
+    assert.equal(verdict.ok, true, faithful);
+    assert.equal(verdict.checks.condition, "pass", faithful);
+  }
+  for (const bad of [
+    "give non-renewal notice ≥30 days after expiry",
+    "give non-renewal notice of ≥30 days",
+    "notificar no renovación ≥30 días tras el vencimiento",
+  ]) {
+    const verdict = checkLine(bad, noticeEs);
+    assert.equal(verdict.ok, false, bad);
+    assert.equal(verdict.checks.condition, "fail", bad);
+  }
+
+  const capEs = "Al finalizar dicho periodo mínimo, si ninguna parte notifica lo contrario (el Arrendador con 4 meses de antelación o el Arrendatario con 2 meses), el contrato se prorrogará por anualidades hasta un máximo de 3 años adicionales.";
+  assert.equal(
+    checkLine(
+      "After the minimum period, if neither party gives notice (Landlord 4 months in advance or Tenant 2 months), extends annually up to ≤3 years.",
+      capEs,
+    ).ok,
+    true,
+  );
+  assert.equal(checkLine("Notificar amb 30 dies d'antelació.", "Comunicar amb 30 dies d'antelació.").ok, true);
+  assert.equal(checkLine("Monthly rent 1,100 € within first 7 days; deposit 2,200 €.", "Renta de 1.100 € mensuales dentro de los 7 primeros días de cada mes; fianza de 2.200 €.").ok, true);
+});

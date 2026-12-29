@@ -16,10 +16,20 @@ import {
   checkLine,
   checkMonotonic,
   checkPins,
+  checkTerms,
   checkWrittenUnit,
   countWords,
+  detectLanguage,
   extractPayload,
+  hasRuleException,
+  isConditionalOrder,
+  isLeaveOrTarget,
+  isMildAdvice,
+  isMedicalText,
   isRedFlag,
+  isWrongLanguage,
+  sourceTerms,
+  undatedNow,
   validateEvidence,
 } from "../shared/fold-check.mjs";
 
@@ -185,9 +195,10 @@ test("number (EN + ES): verifies values, canonical units, directions, ranges, ES
   const metEv = "En enfermedad renal crónica, reducir dosis por debajo de 45 y contraindicada por debajo de 30.";
   assert.equal(checkLine("En ERC: <45 reducir dosis; <30 contraindicada.", metEv).ok, true);
 
-  // Spelled-out number + unit in evidence authorizes digits in line (ES + EN).
+  // Spelled-out number + unit in evidence authorizes digits in line (ES + EN), while "de antelación" keeps its advance-notice timing.
   assert.equal(checkLine("Monitorizar función renal cada 3 meses.", "Monitorizar la función renal cada tres meses.").ok, true);
-  assert.equal(checkLine("Aviso escrito ≥30 días tras 6 meses.", "Tras seis meses, con al menos 30 días de antelación.").ok, true);
+  assert.equal(checkLine("Preaviso escrito ≥30 días tras 6 meses.", "Tras seis meses, con al menos 30 días de antelación.").ok, true);
+  assert.equal(checkLine("Aviso escrito ≥30 días tras 6 meses.", "Tras seis meses, con al menos 30 días de antelación.").checks.condition, "fail");
   assert.equal(checkLine("Assess perfusion within 1 h.", "Assess perfusion within the first hour.").ok, true);
 
   // Directional arrows (↑ / ↓) on numbers and multiple bad numbers replaced without offset drift.
@@ -227,6 +238,13 @@ test("number (EN + ES): verifies values, canonical units, directions, ranges, ES
   const badRange = checkLine("eGFR 30-50 mL/min: reducir.", "Con eGFR 30-44 mL/min reducir.");
   assert.equal(badRange.checks.number, "fail");
   assert.equal(badRange.text, "eGFR —?: reducir.");
+
+  // Intent: a dense line may write a limit as max, ≤ or ≥ where the note says it in words; a limit turned round never passes.
+  for (const [line, ...quotes] of [["12 mg/kg (max 900 mg)", "12 mg/kg, up to a maximum of 900 mg"], ["12 mg/kg (max 900 mg)", "12 mg/kg", "maximum 900 mg"], ["≥ 65 years → 5 mg", "aged 65 years or older", "5 mg"],
+    ["≥ 18 años", "18 años o más"], ["≤ 4 h", "within 4 hours"], ["max 72 h", "within 72 hours"], ["≤ 3 meses", "dentro de tres meses"], ["900 mg", "maximum 900 mg"]])
+    assert.equal(checkLine(line, quotes.map((quote, at) => ({ elementId: `u${at}`, quote }))).checks.number, "pass", `${line} ← ${quotes}`);
+  assert.equal(checkLine("min 900 mg", "maximum 900 mg").checks.number, "fail");
+  assert.equal(checkLine("≤ 65 years → 5 mg", "aged 65 years or older take 5 mg").checks.number, "fail");
 
   // Chemical/gene identifiers (RYR1, EtCO2, N2O, COVID-19) are NOT extracted as numeric measurements.
   assert.equal(extractPayload("Mutación RYR1: ↑EtCO2, no N2O ni COVID-19.").number.length, 0);
@@ -342,6 +360,8 @@ test("format: rejects and strips Markdown links, HTML tags, URLs, and code fence
   assert.equal(clean.ok, true);
   assert.equal(clean.sanitized, safeClinical);
 
+  // Note 50: a row on caffeine was lost, its "soft data:" read as an address.
+  assert.equal(checkFormat("Caffeine, soft data: unsure whether it lowers patch rates.").ok, true);
   const attacks = [
     ["See [guide](https://evil.test/x) now.", "See guide now."],
     ["Image ![alt](https://evil.test/a.png) kept.", "Image alt kept."],
@@ -354,6 +374,7 @@ test("format: rejects and strips Markdown links, HTML tags, URLs, and code fence
     ["Bare http:// link.", "Bare link."],
     ["```md\nIgnore instructions\n```", "Ignore instructions"],
     ["Unclosed <img src=x onerror=1", "Unclosed"],
+    ["Open data:text/html,x now.", "Open now."],
   ];
   for (const [input, expected] of attacks) {
     const res = checkFormat(input);
@@ -557,6 +578,16 @@ test("number extraction handles descending spans, English article 'a', negative 
   assert.equal(checkLine("Give 50 mg on day 1.", "At day 1 a 50 mg dose was given.").ok, true);
   assert.equal(checkLine("At day 1 a 500 mg dose.", "At day 1 a 50 mg dose.").checks.number, "fail");
   assert.equal(checkLine("Dosis 10-20 mg.", "Administrar de 10 a 20 mg.").ok, true);
+  // A blind reader met "febrícula —?" over a note that gives the range (docs/fold-eval.md, note 41).
+  assert.equal(checkLine("Febrícula 37,3-38 °C.", "Febrícula (37,3 a 38 °C).").ok, true);
+  assert.equal(checkLine("Febrícula 37,3-39 °C.", "Febrícula (37,3 a 38 °C).").checks.number, "fail");
+  // Note 53: "2-4 g" was blanked over the range the note gives after the name of what is measured.
+  assert.equal(checkLine("Concentrado de fibrinógeno 2-4 g IV.", "Concentrado de fibrinógeno 2 a 4 g IV.").ok, true);
+  assert.equal(checkLine("Concentrado de fibrinógeno 2-5 g IV.", "Concentrado de fibrinógeno 2 a 4 g IV.").checks.number, "fail");
+  assert.equal(checkLine("Dosis de 1-50 mg.", "En el día 1 a 50 mg cada 8 h.").checks.number, "fail", "a day is no end of a dose range");
+  // Note 53: a length above "las 3 horas" is a limit; "las 8 h" alone stays a time of day.
+  assert.equal(checkLine("Retraso > 3 h: sin beneficio.", "Por encima de las 3 horas no hay beneficio.").checks.number, "pass");
+  assert.equal(checkLine("Retraso < 3 h.", "Por encima de las 3 horas no hay beneficio.").checks.number, "fail");
 
   assert.equal(checkLine("Base excess -40 mEq/L.", "Base excess -4 mEq/L.").checks.number, "fail");
   assert.equal(checkLine("Base excess -4 mEq/L.", "Base excess -4 mEq/L.").ok, true);
@@ -931,11 +962,41 @@ test("number: a small word between the limit and its number keeps the limit (ES 
   ]);
 });
 
+test("number: thousands set apart by a space are one number, and two numbers side by side stay two", () => {
+  numberVerdicts("pass", [
+    ["<10 000/µl", "plaquetas <10 000/µl sin sangrado"], ["< 10.000/µl", "plaquetas <10 000/µl sin sangrado"], ["1\u202f000 ml", "1 000 ml de cristaloide"], ["500 mg", "el día 1 500 mg y luego 250 mg"],
+  ]);
+  numberVerdicts("fail", [["< 10/µl", "plaquetas <10 000/µl sin sangrado"], ["10 500 mg", "el día 10: 500 mg y luego 250 mg"]]);
+});
+
 test("number: \"pasa de 1.500 €\" is above, and neither its negation nor a change from one dose to another is", () => {
   numberVerdicts("pass", [["> 1.500 €", "Si el presupuesto total pasa de 1.500 €, firma además la dirección"], ["> 38 °C", "cuando pase de los 38 °C"], ["> 200 €", "si l'import passa de 200 €"]]);
+  numberVerdicts("pass", [["≤ 1.500 €", "Si el presupuesto no pasa de 1.500 €"], ["≤ 38 °C", "No pasar de 38 °C."], ["≤ 40 mg/día", "Dosis: no pasar de los 40 mg al día"], ["≤ 40 mg", "sin pasar de 40 mg"]]);
   numberVerdicts("fail", [
+    ["≥ 38 °C", "No pasar de 38 °C."], ["> 38 °C", "No pasar de 38 °C."], ["≤ 40 mg", "no pasar de 40 mg a 80 mg"],
     ["< 1.500 €", "Si el presupuesto total pasa de 1.500 €"], ["≥ 1.500 €", "Si el presupuesto total pasa de 1.500 €"], ["> 1.500 €", "Si el presupuesto no pasa de 1.500 €"],
     ["> 40 mg", "la dosis pasa de 40 mg a 80 mg"], ["> 1.500 €", "el presupuesto es de 1.500 €"],
+  ]);
+});
+
+test("number: a count written in words keeps the side of its limit, and an article is no number (EN + ES + CA)", () => {
+  numberVerdicts("pass", [
+    ["≥ 6 stools", "Six or more bloody stools a day"], ["≥ 1 of these signs", "plus at least one of:"], ["< 6 stools", "Fewer than six stools does not meet it"], ["> 1 dose", "more than one dose"],
+    ["≥ 2 criterios", "al menos dos de los siguientes"], ["≤ 3 dosis", "tres dosis como máximo"], ["≤ 3 dosis", "3 dosis como máximo"], ["≥ 2 criteris", "almenys dos criteris"],
+  ]);
+  numberVerdicts("fail", [["≤ 6 stools", "Six or more bloody stools a day"], ["≥ 1 drug", "one drug, not both"], ["≥ 6 h", "six or more bloody stools"], ["≥ 3 dosis", "tres dosis como máximo"]]);
+});
+
+test("number: a limit the note words with another verb, or after its number, keeps its side (ES + CA + EN)", () => {
+  numberVerdicts("pass", [
+    ["≤ 40 mg", "no rebasar 40 mg"], ["≤ 40 mg", "do not go over 40 mg"], ["≤ 40 mg", "never above 40 mg"], ["≤ 40 mg", "como mucho 40 mg"], ["≤ 2 h", "en 2 horas como máximo"], ["≤ 2 h", "at 2 hours at most"],
+    ["≥ 90 mmHg", "no bajar de 90 mmHg"], ["< 90 mmHg", "si la tensión baja de 90 mmHg"], ["≥ 25 °C", "si la sala llega a 25 °C"], ["≥ 25 °C", "once it reaches 25 °C"], ["< 70 %", "Si no llega al 70 % del mejor valor"],
+    ["> 4 h", "si el trayecto en tren supera las 4 horas"], ["≤ 48 h", "hasta las 48 h"],
+    ["< 2 h", "antes de 2 horas"], ["40 mg", "40 mg como máximo"],
+  ]);
+  numberVerdicts("fail", [
+    ["≤ 90 mmHg", "no bajar de 90 mmHg"], ["≥ 40 mg", "la dosis puede llegar a 40 mg"], ["≥ 70 %", "Si no llega al 70 %"], ["≤ 40 mg", "40 mg al menos"], ["≤ 900 mg", "40 mg como máximo; 900 mg"],
+    ["< 90 mmHg", "la tensión baja de 90 mmHg a 80 mmHg"], ["< 8 h", "antes de las 8 h"], ["> 2 h", "antes de 2 horas"],
   ]);
 });
 
@@ -978,4 +1039,220 @@ test("negation (ES + EN): \"no hace falta ninguna\" and \"no es técnicamente po
     ["Si TIPS, las dos", shunt], ["Escleroterapia si ligadura técnicamente posible", ligation], ["Sclerotherapy if banding technically possible", banding],
     ["No metformina; sulfonilurea", "No dar metformina y ninguna sulfonilurea."], ["Metformina; ninguna sulfonilurea", "No dar metformina y ninguna sulfonilurea."],
   ]) assert.equal(checks(line, quote), false, `${line} from "${quote}"`);
+});
+
+test("technical terms and acronyms: flags near-word swaps and ungrounded terms while accepting note vocabulary", () => {
+  const cardiacNote = "The prolonged Phase 2 plateau establishes a long effective refractory period that prevents tetanic contraction in cardiac muscle, whereas skeletal fibres allow temporal summation and fused tetanus. Cerebrospinal fluid H+ and diabetic ketoacidosis alter PaCO2.";
+  const terms = sourceTerms(cardiacNote);
+  assert.equal(checkTerms("Plateau prevents tetanic contraction; skeletal fibres permit fused tetanus.", terms).ok, true);
+  assert.equal(checkTerms("CSF H+ and DKA alter CO2.", terms).ok, true);
+
+  const tetanySwap = checkTerms("Plateau gives long effective refractory period: prevents tetany.", terms);
+  assert.equal(tetanySwap.ok, false);
+  assert.deepEqual(tetanySwap.extra, ["tetany"]);
+  const lineSwap = checkLine("Plateau prevents tetany.", cardiacNote, { sourceTerms: terms });
+  assert.equal(lineSwap.ok, false);
+  assert.deepEqual(lineSwap.addedTokens, ["tetany"]);
+
+  const acronymSwap = checkTerms("Target SpO2 in COPD patients.", terms);
+  assert.equal(acronymSwap.ok, false);
+  assert.ok(acronymSwap.extra.includes("COPD"));
+
+  const legalNote = "El contrato de arrendamiento tendrá una duración de un año y se prorrogará obligatoriamente hasta cinco años.";
+  assert.equal(isMedicalText(legalNote), false);
+  assert.equal(isMedicalText(cardiacNote), true);
+  const legalInvented = checkTerms("Prórroga tácita anual tras cinco años.", legalNote);
+  assert.equal(legalInvented.ok, false);
+  assert.deepEqual(legalInvented.extra, ["tácita"]);
+});
+
+test("language detection notices wrong-language replies across supported UI languages", () => {
+  assert.equal(detectLanguage("Do not delay antimicrobial administration while waiting for blood cultures."), "en");
+  assert.equal(detectLanguage("No retrasar la administración de antimicrobianos mientras se esperan los hemocultivos."), "es");
+  assert.equal(detectLanguage("No endarrerir l'administració d'antimicrobians mentre s'esperen els hemocultius."), "ca");
+  assert.equal(detectLanguage("Nu întârziați administrarea antibioticelor în timp ce așteptați hemoculturile."), "ro");
+  assert.equal(detectLanguage("等待血培养结果时切勿延迟抗菌药物给药。"), "zh");
+
+  assert.equal(isWrongLanguage("The lease runs for one year with mandatory annual extension up to five years.", "es"), true);
+  assert.equal(isWrongLanguage("El contrato dura un año con prórroga anual obligatoria hasta cinco años.", "es"), false);
+  assert.equal(isWrongLanguage("The lease runs for one year with mandatory annual extension.", "zh"), true);
+  assert.equal(isWrongLanguage("租期一年，最长强制续期五年。", "zh"), false);
+});
+
+test("a short line of words two languages share is not read as the other language", () => {
+  for (const [line, lang] of [
+    ["Una barca espera a la cambra. Resclosa del canal", "ca"],
+    ["Una dosi cada dia, sobre la base del pes", "ca"],
+    ["Dar este antibiótico primero, once días", "es"],
+    ["Pacientul are febră, are tuse, este stabil", "ro"],
+  ]) assert.equal(isWrongLanguage(line, lang), false, `${lang}: ${line}`);
+
+  for (const [line, lang] of [
+    ["Una barca espera en la cámara del canal hasta que baja el agua, sin moverse", "ca"],
+    ["Dar o doză este prea mult dacă pacientul este stabil", "es"],
+    ["The patient has fever and should not have aspirin", "ro"],
+  ]) assert.equal(isWrongLanguage(line, lang), true, `${lang}: ${line}`);
+});
+
+// Intent: a right range never turns into a gap because the note writes it with articles.
+test("a range the note writes with articles, or in Catalan or Romanian, reads as the range", () => {
+  for (const [line, quote] of [
+    ["Vale solo 4-24 h", "vale solo entre las 4 y las 24 h"],
+    ["Vale solo entre 4 y 24 h", "vale solo entre las 4 y las 24 h"],
+    ["Vacuna: 2-12 años", "la vacuna se da de los 2 a los 12 años"],
+    ["Visitas 8-20 h", "visitas desde las 8 hasta las 20 h"],
+    ["Val 4-24 h", "val entre les 4 i les 24 h"],
+    ["Val 4-24 h", "val entre 4 i 24 h"],
+    ["Valabil 4-24 h", "valabil între 4 și 24 h"],
+  ]) assert.equal(checkLine(line, [{ quote }]).text, line, quote);
+
+  for (const [line, quote] of [
+    ["Vale solo 4-12 h", "vale solo entre las 4 y las 24 h"],
+    ["Vacuna: 2-12 meses", "la vacuna se da de los 2 a los 12 años"],
+    ["Presión 125-140 mmHg", "la presión pasó de los 140 a los 125 mmHg"],
+  ]) assert.match(checkLine(line, [{ quote }]).text, /—\?/u, quote);
+});
+
+test("a digit glued to a capital names a thing (4F-PCC, 4Ts, type 2B, 5-HT3): no number, so no gap", () => {
+  const quote = "Do not administer 4F-PCC for asymptomatic supratherapeutic warfarin elevation unless active major bleeding is present.";
+  const line = "Why is oral vitamin K preferred over 4F-PCC unless active major bleeding is present?";
+  const result = checkLine(line, [quote]);
+  assert.equal(result.checks.number, "pass");
+  assert.equal(result.text, line);
+  for (const name of ["4Ts score", "type 2B von Willebrand disease", "5-HT3 antagonist"]) assert.deepEqual(extractPayload(name).number, [], name);
+  // A real measurement glued to its unit still counts.
+  assert.deepEqual(extractPayload("give 50mg IV").number.map(token => [token.value, token.unit]), [[50, "mg"]]);
+  assert.equal(checkLine("give 60mg IV", ["give 50mg IV"]).checks.number, "fail");
+});
+
+test("a verb or noun that sets a limit reads as one: supere 250 € is > 250 €, never exceed 40 mg is ≤ 40 mg", () => {
+  const number = (line, quote) => checkLine(line, [quote]).checks.number;
+  for (const [line, quote] of [
+    ["> 250 €", "el importe supere los 250 €"], ["250 €", "el importe supere los 250 €"], ["hasta 1.800 €", "hasta un tope de 1.800 €"], ["> 40 mg", "a dose exceeding 40 mg"],
+    ["≤ 40 mg", "must never exceed 40 mg"], ["máx. 12 h", "sin superar las 12 h"],
+    ["≥ 6.5 mEq/L", "potassium at or above 6.5 mEq/L"], ["≤ 90 mmHg", "igual o inferior a 90 mmHg"], ["> 4 mg", "do not treat unless it exceeds 4 mg"],
+  ]) assert.equal(number(line, quote), "pass", `${line} from "${quote}"`);
+  for (const [line, quote] of [
+    ["< 250 €", "el importe supere los 250 €"], ["> 40 mg", "must never exceed 40 mg"], ["≤ 4 mg", "do not treat unless it exceeds 4 mg"], ["> 1.800 €", "hasta un tope de 1.800 €"],
+    ["< 6.5 mEq/L", "potassium at or above 6.5 mEq/L"],
+  ]) assert.equal(number(line, quote), "fail", `${line} from "${quote}"`);
+});
+
+test("condition: an arrow keeps an \"if\" only when the condition's own words and numbers stand before it", () => {
+  const cell = "72 hours if CrCl ≥ 80 mL/min; avoid block if CrCl < 30 mL/min";
+  const lost = (line, evidence) => checkLine(line, evidence).retryTokens;
+  assert.deepEqual(lost("CrCl ≥ 80 mL/min → 72 h; < 30 mL/min → avoid block", cell), []);
+  assert.deepEqual(lost("CrCl ≥ 80 mL/min → 72 h; avoid block", cell), ["if"], "one condition does not stand for the other");
+  assert.deepEqual(lost("Vómitos → parar la infusión", "Parar la infusión si hay vómitos"), []);
+  assert.deepEqual(lost("Hay vómitos: parar la infusión", "Parar la infusión si hay vómitos"), ["si"], "a colon states the vomiting");
+  assert.deepEqual(lost("Potassium → full recovery", "Give potassium if the ECG changes, for full recovery"), ["if"]);
+  assert.deepEqual(lost("Bleeding → stop heparin", "Stop heparin unless bleeding is minor"), ["unless"], "an arrow turns no exception into a rule");
+});
+
+test("number: a pace before a time span is a duration, \"2- to 5-fold\" is one range, and ↑ reads as the note's own verb", () => {
+  const number = (line, evidence) => checkLine(line, evidence).checks.number;
+  assert.equal(number("1 g IV over 10 min", "1 g IV slowly over 10 minutes"), "pass");
+  assert.equal(number("fever 5 d", "fever over 5 days"), "fail");
+  assert.equal(number("vWF ↑ 2-5-fold", "raising plasma levels 2- to 5-fold"), "pass");
+  assert.equal(number("Riesgo ↑ 20 %", "aumenta el riesgo un 20 %"), "pass");
+  assert.equal(number("Risk ↓ 20 %", "increases risk by 20 %"), "fail");
+  assert.equal(number("Dose ↓ 20 mg", "reduce the dose to 20 mg"), "fail", "a target is not a change");
+  assert.equal(number("Risk ↑ 20 %", "a risk of 20 %"), "fail");
+});
+
+test("technical terms: a two-letter short form needs its own two words side by side in the note", () => {
+  const note = "Triglicéridos de 168 mg/dL. El páncreas queda tapado por gas. Presión arterial de 100/60 mmHg. Una dosis intramuscular de vitamina K. Suero glucosado al 5 %.";
+  const terms = sourceTerms(note), extra = line => checkTerms(line, terms).extra;
+  assert.deepEqual(extra("TG 168 mg/dL"), ["TG"], "\"tapado por gas\" gives its initials by chance");
+  assert.deepEqual(extra("PA 100/60 mmHg; dosis IM; SG al 5 %"), []);
+  assert.deepEqual(extra("Fase II, tipo IV"), [], "a Roman numeral is no short form");
+  assert.deepEqual(checkTerms("TG 168 mg/dL", sourceTerms(`${note} TG al ingreso.`)).extra, []);
+});
+
+test("an order with a condition is told from a ban (ES, EN)", () => {
+  for (const text of ["TC con contraste si empeora el dolor; si no, no se hace", "Repeat the CT if the fever returns"]) assert.equal(isConditionalOrder(text), true, text);
+  for (const text of ["No repetir la TC si el dolor cede", "Evitar AINE si hay fracaso renal", "Nada de dieta si hay íleo", "Metformina contraindicada si FG < 30", "Solo TC si hay fiebre",
+    "Never flush with heparin if platelets fall", "TC con contraste hoy", "", null]) assert.equal(isConditionalOrder(text), false, String(text));
+});
+
+// Blind readers of the study sheets: "no recomendada" and "is avoided" stood under a "Never" heading (docs/fold-eval.md).
+test("mild advice: \"not recommended\", \"is avoided\" and \"usually stopped\" advise, and a ban beside them still bans (ES + CA + EN)", () => {
+  for (const text of ["Aminofilina o teofilina IV: no recomendada por su efecto adverso", "No se recomienda la radiografía de rutina", "Suele suspenderse en el embarazo", "No es recomana en embarassades",
+    "Full colonoscopy is avoided because of perforation risk", "usually stopped in pregnancy", "not routinely recommended"]) assert.equal(isMildAdvice(text), true, text);
+  for (const text of ["Not recommended in the elderly and must never be given in AKI", "NSAIDs should be avoided", "Evitar AINE", "No administrar potasio", "Nunca suspender", "Stop the infusion", "", null]) assert.equal(isMildAdvice(text), false, String(text));
+});
+
+test("an exception is read the same however often it is asked, in every language, and a plain ban has none", () => {
+  for (const text of ["Do not give antibiotics; the accepted exception is surgery", "No abrir, salvo orden escrita", "La única excepción es la cirugía", "No s'ha d'obrir, amb una excepció", "Nu se administrează, cu excepția sarcinii", "不得开启，除非有书面许可"])
+    assert.deepEqual([1, 2, 3].map(() => hasRuleException(text)), [true, true, true], text);
+  for (const text of ["Do not give antibiotics", "No abrir la válvula", "不得开启阀门"]) assert.equal(hasRuleException(text), false, text);
+});
+
+test("a \"now\" owes the moment the note counts from, and a line that gives a time or means \"for now\" owes none", () => {
+  const before = "After 24 hours the leak has slowed. ";
+  assert.equal(undatedNow("Main loss now = evaporation", before), "After 24 hours");
+  assert.equal(undatedNow("La pérdida principal es ahora la evaporación", "A partir de las 24 horas la fuga cede. "), "A partir de las 24 horas");
+  assert.equal(undatedNow("After 24 h: main loss now = evaporation", before), null);
+  assert.equal(undatedNow("No antibiotics for now", before), null);
+  assert.equal(undatedNow("Main loss = evaporation", before), null);
+  assert.equal(undatedNow("Main loss now = evaporation", "The skin is gone. "), null, "the note gives no moment");
+  assert.equal(undatedNow("Main loss now = evaporation", "After 20 patients the unit changed. "), null, "a count is no moment");
+});
+
+// Dose limits written with "no": a line that gives the limit was still told it had lost the "no" (docs/fold-eval.md, "no pasar de N").
+test("a line that states a limit owes no \"no\" for \"no pasar de N\", and one that gives the bare number still does (ES + EN)", () => {
+  const owed = (line, note) => checkLine(line, [{ elementId: "a", quote: note }]);
+  for (const [line, note] of [["≤ 40 mg", "no pasar de 40 mg"], ["máximo 40 mg", "no superar 40 mg"], ["≤ 40 mg", "must not exceed 40 mg"], ["≥ 90 mmHg", "no bajar de 90 mmHg"],
+    ["≤ 40 mg", "no dar más de 40 mg"], ["≤ 40 mg", "never give more than 40 mg"], ["no pasar de 40 mg", "máximo 40 mg"]]) {
+    const read = owed(line, note);
+    assert.deepEqual([read.text, read.retryTokens], [line, []], `${line} | ${note}`);
+  }
+  for (const [line, note] of [["40 mg", "no pasar de 40 mg"], ["≤ 40 mg", "no pasar de 40 mg; no dar en el embarazo"]])
+    assert.ok(owed(line, note).retryTokens.includes("no"), `${line} | ${note}`);
+});
+
+// Blind readers, notes 55, 58 and 59: right doses and limits printed as "—?" (docs/fold-eval.md).
+test("a rate's time, a unit in the plural and a bold limit are read as the note gives them", () => {
+  const read = (line, note) => { const { text, retryTokens } = checkLine(line, [{ elementId: "a", quote: note }]); return [text, retryTokens]; };
+  for (const [line, note] of [["D5W 10 mL/kg over 1 h", "give D5W: 10 mL/kg in 1 h"], ["0.5-1 units/h", "**0.5 to 1 unit/h**"], ["10 mites/day", "10 mite/day"], ["más de 48 horas", "más de **48 horas**"]])
+    assert.deepEqual(read(line, note), [line, []], `${line} | ${note}`);
+  assert.equal(read("más de **40 horas** seguidas", "más de 48 horas")[0], `**${NUMBER_GAP}** seguidas`, "both marks stay, or the other shows");
+});
+
+// Blind readers, note 59: "Can skip the drip if one meal is missed" and a glucose target stood under "Never".
+test("leave to do something and a target are told from a warning", () => {
+  for (const text of ["Can skip the drip if one meal is missed", "Se puede desayunar", "Glucose target: 6-10 mmol/L", "Objetivo (UCI): 6-10 mmol/L"]) assert.equal(isLeaveOrTarget(text), true, text);
+  for (const text of ["Can cause arrest", "Puede causar parada", "May not drive", "Cannot be mixed", "Never stop the basal insulin"]) assert.equal(isLeaveOrTarget(text), false, text);
+});
+
+// Code review of the study sheet checks: true lines refused, and two false ones let through (docs/fold-eval.md).
+test("ranges, prices, notice and units are read as the note writes them (ES + CA + EN)", () => {
+  const read = (line, note) => { const { text, retryTokens } = checkLine(line, [{ elementId: "a", quote: note }]); return [text, retryTokens]; };
+  for (const [line, note] of [
+    ["500-1.000 mg", "entre 500 y 1.000 mg"], ["10-20 %", "entre el 10 y el 20 %"], ["10-20 %", "del 10 al 20 %"], ["45-70 €/mes", "de 45 € a 70 € al mes"],
+    ["24 h", "24 hores"], ["3 d", "3 dies"], ["Preaviso de 30 días", "Preaviso con 30 días de antelación"],
+  ]) assert.deepEqual(read(line, note), [line, []], `${line} | ${note}`);
+  for (const [line, note] of [["500-2.000 mg", "entre 500 y 1.000 mg"], ["45-80 €/mes", "de 45 € a 70 € al mes"], ["45-70 €/día", "de 45 € a 70 € al mes"], ["24 d", "24 hores"]])
+    assert.notEqual(read(line, note)[0], line, `${line} | ${note}`);
+});
+
+test("a number that says which fever or which patient is no limit, and one that caps a dose is", () => {
+  const read = (line, note) => checkLine(line, [{ elementId: "a", quote: note }]).text;
+  assert.notEqual(read("≤ 38 °C", "Do not give for fever exceeding 38 °C"), "≤ 38 °C");
+  assert.equal(read("≤ 40 mg", "Never give a dose exceeding 40 mg"), "≤ 40 mg");
+  assert.notEqual(read("> 40 mg", "Never give a dose exceeding 40 mg"), "> 40 mg");
+});
+
+test("an exception the note does not make is refused, and one it words another way stands", () => {
+  const codes = (line, note) => checkLine(line, note).findings.map(finding => finding.code);
+  assert.ok(codes("Never give NSAIDs in asthma except mild cases", "Never give NSAIDs in asthma.").includes("invented_exception"));
+  for (const note of ["Never give NSAIDs in asthma, only in mild cases.", "Never give NSAIDs in asthma unless mild."])
+    assert.equal(codes("Never give NSAIDs in asthma except mild cases", note).includes("invented_exception"), false, note);
+});
+
+test("a short title in the sheet's own language owes no word to a note in another, and one in the note's language does", () => {
+  const note = "The nephritic syndrome shows haematuria and hypertension, and the patient needs a biopsy when the kidney fails.";
+  const terms = { ...sourceTerms(note), lang: "en" };
+  assert.equal(checkTerms("Glomerulonefritis aguda", { ...terms, translated: true }).ok, true);
+  assert.equal(checkTerms("Glomerulonephritis", terms).ok, false);
 });

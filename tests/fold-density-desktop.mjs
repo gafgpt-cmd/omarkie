@@ -173,7 +173,11 @@ try {
   for (const [language, group] of groups) assert.equal(group.length, 4, `${language}: four recorded fixtures`);
   // The reply whose taper line the checker refuses gets its own app: beside the newer sheet of the same note, the app would reuse that sheet.
   const refused = fixtures.find(fixture => fixture.id === "04-beta-blockers");
-  groups.push(["en", [{ ...refused, id: `${refused.id}-refused`, file: `${refused.id}.md`, ...recorded(refused.id, "estudio-reply-v1.json") }]]);
+  const golden = recorded(refused.id, "estudio-reply-v1.json");
+  // A refused fact counts as left out only when no other line tells it, and this recorded bullet tells the taper from the same quote.
+  const items = golden.items.filter(item => !(item.kind === "bloques" && item.needle.startsWith("Abrupt withdrawal causes rebound tachycardia")));
+  assert.equal(items.length, golden.items.length - 1, "one recorded bullet repeats the refused fact");
+  groups.push(["en", [{ ...refused, id: `${refused.id}-refused`, file: `${refused.id}.md`, ...golden, items }]]);
   for (const [language, group] of groups) {
     const { app, page, t, errors } = await launch(language, Object.fromEntries(group.map(fixture => [fixture.file, fixture.markdown])));
     try {

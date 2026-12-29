@@ -18,7 +18,7 @@ import playwrightPackage from "playwright/package.json" with { type: "json" };
 import { GlassService } from "../electron/glass-service.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { extractUnits } from "../shared/fold-units.mjs";
-import { chunkUnits } from "../shared/fold-cache.mjs";
+import { slotChunks } from "../shared/fold-cache.mjs";
 import { READ_STORE } from "../shared/fold-personal.mjs";
 import commands from "../shared/commands.json" with { type: "json" };
 import approval from "./visual-baselines/approval.json" with { type: "json" };
@@ -103,7 +103,8 @@ function sourceFor(language, flow) {
   const d = copy[language];
   if (flow === "estudio" || flow === "estudio-balance") return `---\nlang: ${language}\n---\n\n# ${d.title}\n\n${d.lead}\n\n${d.typical} ${d.first} ${d.next} ${d.never} ${d.why} ${d.measure} Inspect the walkway, check the pressure gauges, verify the lock chamber valves, confirm the signal lights, and record the gate direction before the vessel moves through the lower channel.\n\n| ${d.table} | ${d.column} |\n| --- | --- |\n| ${d.left} | ${d.leftAction} |\n| ${d.right} | ${d.rightAction} |\n`;
   if (flow === "timeline") return `# ${d.title}\n\n${d.lead}\n\n<audio controls src="lecture.wav"></audio>\n\n[00:00.000] ${d.first}\n\n[00:00.500] ${d.next}\n`;
-  if (flow === "partial") return `---\nlang: ${language}\n---\n\n# ${d.title}\n\n${d.lead}\n\n${Array.from({ length: 24 }, (_, i) => `Section ${i + 1}: ${d.typical} ${d.first} ${d.next} ${d.never} ${d.why} ${d.measure}`).join("\n\n")}\n`;
+  // Over ESTUDIO_NOTE_WORDS words: a shorter note is written in one call and has no partial sheet.
+  if (flow === "partial") return `---\nlang: ${language}\n---\n\n# ${d.title}\n\n${d.lead}\n\n${Array.from({ length: 32 }, (_, i) => `Section ${i + 1}: ${d.typical} ${d.first} ${d.next} ${d.never} ${d.why} ${d.measure}`).join("\n\n")}\n`;
   if (flow === "fold-short") return `# Short\n\n${d.lead}\n`;
   if (flow === "recall-date") {
     const date = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(fixtureTime()));
@@ -585,9 +586,9 @@ export async function selectWords(page, paragraph) {
 
 export async function estudioServer(language, { partial = false } = {}) {
   const d = copy[language], calls = [], pending = new Set();
-  const chunks = partial ? chunkUnits(extractUnits(sourceFor(language, "partial"))) : [];
+  const chunks = partial ? slotChunks(extractUnits(sourceFor(language, "partial")), "estudio") : [];
   const firstId = chunks[0]?.unitIds[0];
-  let disconnect = !partial, held = partial, mode = "valid";
+  let disconnect = !partial, held = partial, mode = "valid", last = "valid";
   const server = createServer(async (request, response) => {
     try {
       let body = "";
@@ -596,7 +597,8 @@ export async function estudioServer(language, { partial = false } = {}) {
       calls.push(payload.slot);
       assert.equal(payload.slot, "estudio");
       assert.equal(payload.outLang, language);
-      const selected = partial ? "partial" : mode; mode = "valid";
+      // The question after a refused fact gets the same answer: a corrected one would leave nothing to warn about.
+      const selected = partial ? "partial" : payload.retry ? last : mode; last = selected; mode = "valid";
       if (disconnect) { disconnect = false; response.destroy(); return; }
       if (held) {
         const gate = { ...Promise.withResolvers(), first: payload.units.some(unit => unit.elementId === firstId) };

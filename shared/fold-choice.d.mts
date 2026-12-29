@@ -8,6 +8,8 @@ export declare const CHOICE_WORDS: number;
 export interface NotePart { heading: string | null; line: number; unitIds: string[] }
 /** The note's parts in reading order: the sections of its shallowest heading level used at least twice. */
 export declare function noteParts(units: readonly DocumentUnit[]): NotePart[];
+/** The entries of `checks.dropped` a reader misses. */
+export declare function leftOutOf(sheet: EstudioSheet): EstudioSheet["checks"]["dropped"];
 export interface LeftOut { heading: string | null; line: number; count: number; evidence: Evidence[] }
 /** Left-out items by part of the note: how many, and their quotes. */
 export declare function leftOutByPart(

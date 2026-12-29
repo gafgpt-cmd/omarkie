@@ -4,6 +4,7 @@ import type { EstudioSheet, Fold, FoldMeta, FoldUnit, Slot, WrittenSection, Writ
 
 export declare const CHUNK_LIMIT: 12;
 export declare const ESTUDIO_NOTE_LIMIT: number;
+export declare const ESTUDIO_NOTE_WORDS: 1000;
 export declare const CHUNK_KEY_VERSION: 1;
 
 /** Fields of a chunk key besides unit hashes and pins. */
@@ -21,6 +22,7 @@ export interface ChunkUnit {
   elementId: string;
   kind: string;
   hash: string;
+  text: string;
 }
 
 export interface Chunk {

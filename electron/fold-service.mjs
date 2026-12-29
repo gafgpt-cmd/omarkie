@@ -11,7 +11,7 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { assembleEstudio, assembleFold, foldRecord, planChunks, queueOrder, sameWriter, slotChunks } from "../shared/fold-cache.mjs";
 import { choiceJob, choiceRecord, readChoice } from "../shared/fold-choice.mjs";
-import { checkLadderChunk } from "../shared/fold-check.mjs";
+import { checkLadderChunk, sourceTerms } from "../shared/fold-check.mjs";
 import { checkEstudioChunk, mergeEstudio } from "../shared/fold-estudio.mjs";
 import { SLOTS, foldProblems } from "../shared/fold-format.mjs";
 import { extractUnits, foldDocumentLadder, isHiddenUnit } from "../shared/fold-units.mjs";
@@ -147,6 +147,9 @@ export class FoldService extends EventEmitter {
     const { slot } = meta;
     const ladder = slot === "ladder" ? foldDocumentLadder(markdown) : null;
     const allUnits = ladder ? ladder.units : extractUnits(markdown);
+    const noteTerms = slot === "estudio"
+      ? sourceTerms(allUnits.filter(unit => !isHiddenUnit(unit)).map(unit => [unit.text, ...(unit.cells ?? []).map(cell => cell.text)].join("\n")).join("\n"))
+      : null;
     const units = new Map(allUnits.map(unit => [unit.elementId, unit]));
     const stops = ladder ? new Map(ladder.byUnit.map(entry => [entry.unit.elementId, entry.stops])) : null;
     const chunks = planChunks(allUnits, meta, pins);
@@ -219,7 +222,7 @@ export class FoldService extends EventEmitter {
       let outcome;
       try {
         const chunkUnits = chunk.unitIds.map(id => units.get(id));
-        const reply = await this.#foldChunk({ noteId, meta, chunk, chunkUnits, stops, pins, connection, signal, tally });
+        const reply = await this.#foldChunk({ noteId, meta, chunk, chunkUnits, stops, pins, noteTerms, connection, signal, tally });
         if (signal.aborted) throw abortError();
         const created = { ...meta, created: this.now().toISOString() };
         const record = slot === "estudio"
@@ -274,7 +277,7 @@ export class FoldService extends EventEmitter {
 
   // One chunk: the slot's shared checker calls, validates, payload-checks and retries once naming the lost and the added tokens;
   // the ladder then falls back to Brief words (`checkLadderChunk`), Estudio drops the item (`checkEstudioChunk`).
-  async #foldChunk({ noteId, meta, chunk, chunkUnits: allUnits, stops, pins, connection, signal, tally }) {
+  async #foldChunk({ noteId, meta, chunk, chunkUnits: allUnits, stops, pins, noteTerms, connection, signal, tally }) {
     // HTML comments are invisible on the page: the model never sees them, so no line can quote or obey them.
     const chunkUnits = allUnits.filter(unit => !isHiddenUnit(unit));
     const chunkIds = new Set(chunkUnits.map(unit => unit.elementId));
@@ -299,8 +302,8 @@ export class FoldService extends EventEmitter {
       try { return await this.#call({ ...request, retry }, signal, tally); }
       catch (error) { if (isAbort(error) || signal.aborted) throw error; return null; }
     };
-    if (estudio) return checkEstudioChunk(ask, { units: request.chunk.units, pins: chunkPins });
-    return checkLadderChunk(ask, { units: chunkUnits, stops, pins: chunkPins, sectionIds: chunk.sectionIds });
+    if (estudio) return checkEstudioChunk(ask, { units: request.chunk.units, pins: chunkPins, outLang: meta.outLang, noteTerms });
+    return checkLadderChunk(ask, { units: chunkUnits, stops, pins: chunkPins, sectionIds: chunk.sectionIds, outLang: meta.outLang });
   }
 
   // A reply that names no item gets one more try, told why; a route that failed does not.

@@ -31,7 +31,7 @@ export interface FoldAskRequest {
 
 export declare const FOLD_PROMPT_VERSION: 2;
 export declare const FOLD_SCHEMA_VERSION: 1;
-export declare const ESTUDIO_PROMPT_VERSION: 3;
+export declare const ESTUDIO_PROMPT_VERSION: 9;
 export declare const ESTUDIO_SCHEMA_VERSION: 1;
 export declare const FOLD_REPLY_BYTES: number;
 /** Prompt and schema versions of a slot: both join its chunk keys. */
@@ -43,7 +43,7 @@ export declare const FOLD_ESTUDIO_SCHEMA: Readonly<Record<string, unknown>>;
 
 export declare function foldInstruction(request: { outLang: string }): string;
 export declare function foldJob(request: FoldChunkRequest): Record<string, unknown>;
-export declare function estudioInstruction(request: { outLang: string }): string;
+export declare function estudioInstruction(request: { outLang: string; chunk?: { units?: readonly { text?: string }[] } }): string;
 export declare function estudioJob(request: FoldChunkRequest): Record<string, unknown>;
 /** Chat messages of one chunk call, by `request.slot`. */
 export declare function foldMessages(request: FoldChunkRequest): { role: "system" | "user"; content: string }[];

@@ -5,7 +5,8 @@ import { FoldBridge } from "../electron/fold-bridge.mjs";
 import { createFoldRunner } from "../electron/fold-runner.mjs";
 import { slotChunks } from "../shared/fold-cache.mjs";
 import { NUMBER_GAP, countWords, extractPayload } from "../shared/fold-check.mjs";
-import { checkEstudioChunk, estudioElements, estudioOutOfFold, filterEstudio, mergeEstudio } from "../shared/fold-estudio.mjs";
+import { checkEstudioChunk, estudioElements, estudioOutOfFold, filterEstudio, isRuleExceptionTable, mergeEstudio } from "../shared/fold-estudio.mjs";
+import { estudioMarkdown } from "../shared/fold-export.mjs";
 import { ESTUDIO_BLOCKS, ESTUDIO_LIMITS, estudioProblems, evidenceFits } from "../shared/fold-format.mjs";
 import { ESTUDIO_PROMPT_VERSION, ESTUDIO_SCHEMA_VERSION, FOLD_ESTUDIO_SCHEMA, estudioReplyProblems, foldMessages, parseFoldReply } from "../shared/fold-prompt.mjs";
 import { extractUnits, isHiddenUnit } from "../shared/fold-units.mjs";
@@ -261,11 +262,37 @@ test("Estudio check: an invented number shows as a gap, markup drops the item, a
     buzzwords: [{ term: "Convulsiones", concept: "[suero](https://example.test) hipertónico", evidence: [at(SEIZURE)] }],
     mnemonics: [{ label: "Sodio", word: "ST", items: [{ letter: "S", text: "Suero hipertónico", evidence: [at("Suero hipertónico")] }, { letter: "X", text: "Tolvaptán", evidence: [at("Tolvaptán")] }] }],
   }));
-  assert.deepEqual(asked, [null]);
+  assert.deepEqual(asked, [null, [{ block: "cards", text: `¿Ritmo máximo?; No corregir ${NUMBER_GAP} en 24 horas`, numbers: ["más de 10 mmol/L"] }]]);
   assert.equal(estudio.cards[0].a, `No corregir ${NUMBER_GAP} en 24 horas`);
   assert.equal(estudio.checks.gapped, 1);
   assert.deepEqual([estudio.buzzwords, estudio.mnemonics], [[], []]);
   assert.deepEqual(estudio.checks.dropped.map(entry => entry.block).sort(), ["buzzwords", "mnemonics"]);
+});
+
+// Intent: a wrong number is asked for once more before the reader sees a hole, and a worse answer never takes the line away.
+test("Estudio retry: a refused number is asked for by name, its right answer fills the gap, a worse answer leaves it", async () => {
+  const card = a => reply({ cards: [{ q: "¿Ritmo máximo?", a, evidence: [at(LIMIT)] }] });
+  const first = card("No corregir más de 10 mmol/L en 24 horas");
+  const fixed = await run(first, card("No corregir más de 8 mmol/L en 24 horas"));
+  assert.deepEqual(fixed.estudio.cards.map(item => item.a), ["No corregir más de 8 mmol/L en 24 horas"]);
+  assert.deepEqual([fixed.retried, fixed.estudio.checks.gapped, fixed.estudio.checks.dropped], [1, 0, []]);
+  for (const worse of [card("Corregir más de 8 mmol/L en 24 horas"), reply({})]) {
+    const { estudio } = await run(first, worse);
+    assert.deepEqual(estudio.cards.map(item => item.a), [`No corregir ${NUMBER_GAP} en 24 horas`]);
+    assert.deepEqual([estudio.checks.gapped, estudio.checks.dropped], [1, []]);
+  }
+});
+
+// Intent: the sheet puts a shared unit in the column heading, so a bare number under it is no invented one.
+test("Estudio vs tables: a bare cell number reads with the unit of its heading, and a wrong unit there is still a gap", async () => {
+  const units = extractUnits("Mild: bicarbonate 15-18 mEq/L. Severe: bicarbonate below 10 mEq/L.\n");
+  const elementId = units[0].elementId;
+  const table = column => ({ ...empty(), vs: [{ title: "Severity", columns: [column], rows: [
+    { label: "Mild", stars: 1, cells: [{ text: "15-18", evidence: [{ elementId, quote: "Mild: bicarbonate 15-18 mEq/L" }] }] },
+    { label: "Severe", stars: 1, cells: [{ text: "< 10", evidence: [{ elementId, quote: "Severe: bicarbonate below 10 mEq/L" }] }] }] }] });
+  const cells = async column => (await checkEstudioChunk(async () => table(column), { units })).estudio.vs[0].rows.map(row => row.cells[0].text);
+  assert.deepEqual(await cells("Bicarbonate (mEq/L)"), ["15-18", "< 10"]);
+  assert.deepEqual(await cells("Bicarbonate (mg/dL)"), [NUMBER_GAP, NUMBER_GAP]);
 });
 
 test("Estudio vs tables: a row label or header copies its source cells; a row's payload is read across label and cells", async () => {
@@ -290,6 +317,8 @@ test("Estudio vs tables: a heading's number stands when the passage its own colu
   const shown = async vs => (await checkEstudioChunk(async () => ({ ...empty(), vs: [vs] }), { units })).estudio.vs[0];
   const kept = await shown(table("Admission and 48 hours", ["Admission", "At 48 hours"]));
   assert.deepEqual([kept.title, ...kept.columns], ["Admission and 48 hours", "Admission", "At 48 hours"]);
+  const headed = extractUnits("Day 3: the decision day.\n\nCreatinine 1.4 mg/dL and sodium 134 mEq/L on admission.\n\nAt 48 hours the patient improves. Creatinine falls to 1.2 mg/dL. Sodium 137 mEq/L.\n");
+  assert.equal((await answered(headed, { vs: [table("Day 3 results", ["Admission", "At 48 hours"])] })).estudio.vs[0].title, "Day 3 results", "a line of the section above the rows names them");
   const wrong = await shown(table("Admission and 72 hours", ["At 48 hours", "At 72 hours"]));
   for (const heading of [wrong.title, ...wrong.columns]) assert.ok(heading.includes(NUMBER_GAP), heading);
 });
@@ -471,6 +500,27 @@ test("Estudio merge: a bullet with the one-liner's very words is shown once, and
   assert.deepEqual(merged.bloques.map(({ kind, bullets }) => [kind, bullets.map(item => item.text)]), [["treatment", [`${point} over 48 hours`]]]);
   assert.deepEqual(merged.checks.dropped, []);
 });
+// Seen on blind-rated chapters: a later chunk's opening line held the only mention of a dose or a ban and went without a trace.
+test("Estudio merge: a later part's opening line keeps its number or ban on the sheet, and a plain one is listed as left out", () => {
+  const line = text => unmerged({ oneLiner: { text, stars: 1, evidence: from(text) } });
+  const merged = mergeEstudio([line("Sepsis is infection with organ failure"), line("Treat for 7-10 days"), line("Suspicion alone does not require intubation"), line("The gut moves and absorbs")]);
+  assert.equal(merged.oneLiner.text, "Sepsis is infection with organ failure");
+  assert.deepEqual(merged.bloques.flatMap(block => block.bullets.map(item => item.text)), ["Treat for 7-10 days", "Suspicion alone does not require intubation"]);
+  assert.deepEqual(merged.checks.dropped, [{ block: "oneLiner", evidence: from("The gut moves and absorbs") }]);
+});
+
+// Seen on a blind-rated chapter: two chunks each opened the table of one topic and the sheet showed both.
+test("Estudio merge: two parts' tables of one topic become one under the shorter title, and a narrower topic with other rows stays apart", () => {
+  const row = (label, cell) => ({ label, stars: 0, cells: [{ text: cell, evidence: from(cell) }] });
+  const table = (title, ...rows) => unmerged({ vs: [{ title, columns: ["Action"], rows }] });
+  const shared = row("No spleen", "Give ceftriaxone at once");
+  const titles = sheets => mergeEstudio(sheets).vs.map(({ title, rows }) => [title, rows.map(item => item.label)]);
+  assert.deepEqual(titles([table("Special cases in sepsis", shared, row("Pregnant", "Call obstetrics")), table("Special cases", shared, row("Dialysis", "Dose after the session"))]),
+    [["Special cases", ["No spleen", "Pregnant", "Dialysis"]]]);
+  assert.deepEqual(titles([table("Doses", row("Ceftriaxone", "2 g"), row("Gentamicin", "5 mg/kg")), table("Doses in children", row("Ceftriaxone", "50 mg/kg"), row("Gentamicin", "7 mg/kg"))]),
+    [["Doses", ["Ceftriaxone", "Gentamicin"]], ["Doses in children", ["Ceftriaxone", "Gentamicin"]]]);
+});
+
 test("Estudio merge: an item a cap leaves out is listed in checks.dropped (every block, up to two items over its cap)", () => {
   const L = ESTUDIO_LIMITS;
   const row = name => ({ label: name, stars: 0, cells: [{ text: name, evidence: from(name) }] });
@@ -528,6 +578,62 @@ test("Estudio vs tables: a row copied from a source row that says \"without\" or
   assert.deepEqual(wrong.asked[1].map(entry => [entry.block, entry.lost]), [["vs", ["without"]]]);
 });
 
+test("Estudio vs tables: a source table turned on its side owes each \"does not\" once, in the row that quotes its cell", async () => {
+  const { chunks: [units] } = chunked("# Platelets\n\n| Disorder | Complex | Ristocetin |\n| --- | --- | --- |\n| Bernard-Soulier | GPIb | Absent; does not correct with plasma |\n| Glanzmann | GPIIb | Normal |\n");
+  const turned = correction => ({ vs: [{ title: "Platelets", columns: ["Bernard-Soulier", "Glanzmann"], rows: [
+    vsRow("Complex", ["GPIb"], ["GPIIb"]),
+    vsRow("Ristocetin", [correction, "Absent; does not correct with plasma"], ["Normal"]),
+  ] }] });
+  const kept = await answered(units, turned("Absent; does not correct with plasma"));
+  assert.deepEqual(kept.asked, [null], "the row that quotes the other cells owes nothing");
+  assert.equal(kept.estudio.vs[0].rows.length, 2);
+  const lost = await answered(units, turned("Absent with plasma"));
+  assert.deepEqual(lost.asked[1].map(entry => [entry.text.includes("GPIb"), entry.lost]), [[false, ["does not"]]]);
+  const omitted = await answered(units, { vs: [{ title: "Platelets", columns: ["Bernard-Soulier", "Glanzmann"], rows: [
+    vsRow("Complex", ["GPIb"], ["GPIIb"]), vsRow("Disorder", ["Bernard-Soulier"], ["Glanzmann"]),
+  ] }] });
+  assert.ok(omitted.asked[1].every(entry => entry.lost.includes("does not")), "a \"does not\" no row quotes is still owed");
+});
+
+// Blind-rated note 53 (docs/fold-eval.md): the oxytocin row was lost, its "nunca" asked for twice.
+test("Estudio vs tables: a ban the source row and a paragraph both give is owed once, and a row without it is refused", async () => {
+  const units = extractUnits("Oxitocina 5 UI IV lenta. Nunca meter un bolo rápido de 10 UI IV: provoca hipotensión severa.\n\n| Fármaco | Dosis | Precauciones |\n| --- | --- | --- |\n| Oxitocina | 3-5 UI IV lento | Nunca bolo rápido de 10 UI |\n| Carbetocina | 100 mcg IV lento | Dosis única |\n");
+  const table = caution => ({ vs: [{ title: "Uterotónicos", columns: ["Dosis", "Precauciones"], rows: [
+    vsRow("Oxitocina", ["3-5 UI IV lento", "3-5 UI IV lento"], [caution, "Nunca meter un bolo rápido de 10 UI IV", "provoca hipotensión severa"]),
+    vsRow("Carbetocina", ["100 mcg IV lento"], ["Dosis única"]),
+  ] }] });
+  const kept = await answered(units, table("Nunca bolo rápido de 10 UI IV: hipotensión severa"));
+  assert.deepEqual(kept.asked, [null]);
+  assert.deepEqual(kept.estudio.vs[0].rows.map(row => row.label), ["Oxitocina", "Carbetocina"]);
+  assert.deepEqual((await answered(units, table("Bolo rápido de 10 UI IV: hipotensión severa"))).asked[1].map(entry => entry.lost), [["Nunca"]]);
+});
+
+// Blind-rated note 50: the ibuprofen and caffeine rows were lost for an "except" their column's heading already says.
+test("Estudio vs tables: the Exception heading says its cell's \"except\"; a rule that lost its own is refused", async () => {
+  const units = extractUnits("- Ibuprofen 400 mg every 8 h: works well postpartum, except avoid in severe pre-eclampsia. Give it, but not while bleeding.\n- Never rush a patch inside the first 24 h unless truly exceptional.\n");
+  const table = (rule, exception) => ({ vs: [{ title: "Rules with an exception", columns: ["Rule", "Exception"], rows: [
+    vsRow("Ibuprofen 400 mg every 8 h", rule, exception),
+    vsRow("Patch inside the first 24 h", ["Never rush", "Never rush a patch inside the first 24 h"], ["Unless truly exceptional", "unless truly exceptional"]),
+  ] }] });
+  const avoid = "except avoid in severe pre-eclampsia", works = ["Works well postpartum", "Ibuprofen 400 mg every 8 h: works well postpartum"];
+  const kept = await answered(units, table(works, ["Avoid in severe pre-eclampsia", avoid]));
+  assert.deepEqual(kept.asked, [null]);
+  assert.equal(kept.estudio.vs[0].rows.length, 2);
+  assert.deepEqual((await answered(units, table(["Works well postpartum; avoid in severe pre-eclampsia", `works well postpartum, ${avoid}`], ["Not while bleeding", "not while bleeding"]))).asked[1].map(entry => entry.lost), [["except"]]);
+});
+
+// Blind-rated notes 43 and 50: true cards were refused for the "si" or "if" their question had turned into the case it asks about.
+test("Estudio cards: a question that sets the case owes no \"if\" and may ask when; an answer that adds or loses a word is still refused", async () => {
+  const units = extractUnits("Si el paciente toma un iSGLT2 y está mal, se pide cetonas aunque la glucemia sea normal. Nunca suspender la insulina.\n");
+  const card = (q, a, ...quotes) => ({ cards: [{ q, a, evidence: quotes.map(quote => ({ quote })) }] });
+  const asks = "Si el paciente toma un iSGLT2 y está mal, se pide cetonas aunque la glucemia sea normal", ban = "Nunca suspender la insulina";
+  const lost = async reply => (await answered(units, reply)).asked[1]?.map(entry => [entry.lost, entry.added]) ?? null;
+  assert.equal(await lost(card("Paciente con iSGLT2 que está mal, glucemia normal: ¿qué se pide y cuándo?", "Se pide cetonas, aunque la glucemia sea normal", asks)), null);
+  assert.deepEqual((await lost(card("¿Qué se pide?", "Se pide cetonas, aunque la glucemia sea normal", asks)))?.map(([gone]) => gone), [["Si"]], "a question that sets no case still owes the condition");
+  assert.deepEqual((await lost(card("Urgencias, turno de noche: ¿qué se pide?", "Se pide cetonas, aunque la glucemia sea normal", asks)))?.map(([gone]) => gone), [["Si"]], "nor does one that sets another case");
+  assert.deepEqual((await lost(card("Paciente con iSGLT2, está mal: ¿suspender la insulina?", "Suspender la insulina", ban)))?.map(([gone]) => gone), [["Nunca"]]);
+});
+
 test("Estudio merge: every prohibition of a note stays on the sheet, however many there are", async () => {
   const { chunks: [units] } = noteOf("10-sepsis-negation-torture");
   const bans = [
@@ -583,20 +689,45 @@ test("Estudio retry: a passed row sent back in other words is no source gap, and
   assert.deepEqual(await listed(other), [["vs", other.cells.flatMap(cell => cell.evidence.map(({ quote }) => quote))]]);
 });
 
+// Intent (one fact, one home): the retry of one refused ban sent a passed ban back under another name, and both stood on the sheet.
+test("Estudio retry: a passed row sent back under a new label stays one row, and a row for another thing stays its own", async () => {
+  const text = "No corregir el INR con plasma, porque se pierde el mejor marcador, salvo sangrado. Dar 5 mg con la comida y la cena. No dar carbón si está somnoliento.";
+  const units = extractUnits(text);
+  const table = (...rows) => ({ vs: [{ title: "Prohibiciones", columns: ["Regla", "Excepción"], rows }] });
+  const plasma = (label, rule) => vsRow(label, [rule, "No corregir el INR con plasma, porque se pierde el mejor marcador"], ["Salvo sangrado", "salvo sangrado"]);
+  const charcoal = rule => vsRow("Carbón", [rule, "No dar carbón si está somnoliento"], ["—", "carbón"]);
+  const dose = label => vsRow(label, ["5 mg", "Dar 5 mg con la comida y la cena"], ["—", "5 mg"]);
+  const labels = async (first, again) => {
+    const { asked, estudio } = await answered(units, first, again);
+    assert.equal(asked.length, 2);
+    return { rows: estudio.vs[0].rows.map(row => row.label), dropped: estudio.checks.dropped };
+  };
+  assert.deepEqual(await labels(
+    table(plasma("Corregir INR con plasma", "No: se pierde el mejor marcador"), charcoal("Dar")),
+    table(plasma("Plasma para el INR", "No corregir: se pierde el mejor marcador"), charcoal("No dar si está somnoliento")),
+  ), { rows: ["Corregir INR con plasma", "Carbón"], dropped: [] });
+  for (const [one, other] of [["Comida", "Cena"], ["Clase A", "Clase B"], ["Bloqueante α", "Bloqueante β"]]) {
+    assert.deepEqual((await labels(
+      table(dose(one), charcoal("Dar")),
+      table(dose(other), charcoal("No dar si está somnoliento")),
+    )).rows, [one, other, "Carbón"]);
+  }
+});
+
 test("Estudio retry: the request names the words to put back apart from the words to take out, and an answer that follows it is kept", async () => {
   const { chunks: [units] } = noteOf("13-contrato-arrendamiento");
   const notice = (label, consequence) => ({ numeros: [{ label, value: "≥30", unit: "days", consequence, decisive: false, stars: 2,
     evidence: [{ quote: "salvo que el Arrendatario comunique su voluntad de no renovar con al menos 30 días de antelación al vencimiento" }] }] });
-  const { asked, estudio } = await answered(units, notice("Tenant's non-renewal notice before expiry", "Exception to the mandatory extension"),
-    notice("Tenant's advance notice of non-renewal", "The extension is mandatory unless it is given"));
-  assert.deepEqual(asked, [null, [{ block: "numeros", text: "Tenant's non-renewal notice before expiry; ≥30; days; Exception to the mandatory extension", lost: ["salvo que"], added: ["before"] }]]);
-  assert.deepEqual(estudio.numeros.map(({ label, value, unit }) => [label, value, unit]), [["Tenant's advance notice of non-renewal", "≥30", "days"]]);
+  const { asked, estudio } = await answered(units, notice("Tenant's non-renewal notice after expiry", "Exception to the mandatory extension"),
+    notice("Tenant's non-renewal notice before expiry", "The extension is mandatory unless it is given"));
+  assert.deepEqual(asked, [null, [{ block: "numeros", text: "Tenant's non-renewal notice after expiry; ≥30; days; Exception to the mandatory extension", lost: ["salvo que", "de antelación"], added: ["after"] }]]);
+  assert.deepEqual(estudio.numeros.map(({ label, value, unit }) => [label, value, unit]), [["Tenant's non-renewal notice before expiry", "≥30", "days"]]);
   assert.deepEqual(estudio.checks.dropped, []);
 });
 
 const valuesOf = async (markdown, rows) => {
   const units = extractUnits(markdown);
-  const { estudio } = await answered(units, { numeros: rows.map(([value, unit, quote], at) => ({ label: `Row ${"abcdefgh"[at]}`, value, unit, consequence: "", decisive: false, stars: 0, evidence: [{ quote }] })) });
+  const { estudio } = await answered(units, { numeros: rows.map(([value, unit, quote], at) => ({ label: `Row ${"abcdefgh"[at]}`, value, unit, consequence: "", decisive: false, stars: 0, evidence: [quote].flat().map(text => ({ quote: text })) })) });
   return estudio.numeros.map(row => row.value);
 };
 
@@ -604,8 +735,11 @@ test("Estudio check: a limit takes the one unit its heading gives, and no other 
   const list = heading => `## ${heading}\n\n- LDL ≥ 190.\n- TG 150-499\n- Smokers with ≥ 2 risk factors.\n- Glucose ≥ 7 (fasting)\n- HbA1c (%) ≥ 6.5\n`;
   const asked = unit => [["≥ 190", unit, "LDL ≥ 190"], ["150-499", unit, "TG 150-499"], ["≥ 2", unit, "≥ 2 risk factors"], ["≥ 7", unit, "Glucose ≥ 7"], ["≥ 6.5", unit, "≥ 6.5"]];
   assert.deepEqual(await valuesOf(list("Cut-offs (mg/dL)"), asked("mg/dL")), ["≥ 190", "150-499", NUMBER_GAP, NUMBER_GAP, NUMBER_GAP]);
-  for (const [heading, unit] of [["Cut-offs (mg/dL)", "mmol/L"], ["Cut-offs (mg/dL, mmol/L)", "mg/dL"], ["Cut-offs in mg/dL", "mg/dL"], ["Vitamin (D)", "days"]])
+  for (const [heading, unit] of [["Cut-offs (mg/dL)", "mmol/L"], ["Cut-offs (mg/dL, mmol/L)", "mg/dL"], ["Cut-offs in mg/dL", "mmol/L"], ["Changes in days of rain", "days"], ["Vitamin (D)", "days"]])
     assert.deepEqual(await valuesOf(list(heading), asked(unit).slice(0, 2)), [NUMBER_GAP, NUMBER_GAP], `${heading}: ${unit}`);
+  for (const heading of ["Cut-offs in mg/dL", "Límites en mg/dL", "Cut-offs, mg/dL"])
+    assert.deepEqual(await valuesOf(list(heading), asked("mg/dL").slice(0, 3)), ["≥ 190", "150-499", NUMBER_GAP], heading);
+  assert.deepEqual(await valuesOf("The table gives lipids in mg/dL.\n\n- LDL ≥ 190.\n", [["≥ 190", "mg/dL", ["LDL ≥ 190", "lipids in mg/dL"]], ["≥ 190", "mmol/L", ["LDL ≥ 190", "lipids in mg/dL"]]]), ["≥ 190", NUMBER_GAP], "another quote of the line gives the unit");
   assert.deepEqual(await valuesOf(list("Cut-offs (mg/dL)"), [["≤ 190", "mg/dL", "LDL ≥ 190"], ["≥ 199", "mg/dL", "LDL ≥ 190"]]), [NUMBER_GAP, NUMBER_GAP], "the limit and the number stay the note's own");
 });
 
@@ -621,4 +755,462 @@ test("Estudio check: an escaped \">\" before a quote that starts at its number i
   assert.deepEqual(await valuesOf("White cells \\< 50,000 with neutrophils.\n", rows), [NUMBER_GAP]);
   assert.deepEqual(await valuesOf("> 50,000 with neutrophils.\n", rows), [NUMBER_GAP]);
   assert.deepEqual(await valuesOf("White cells -\\> 50,000 with neutrophils.\n", rows), [NUMBER_GAP]);
+});
+
+test("Estudio technical terms: 'prevents tetany' is refused when the note says 'prevents tetanic contraction', and repaired on retry", async () => {
+  const { chunks: [units] } = noteOf("12-physiology-chapter-10k");
+  const table = term => ({ vs: [{ title: "Excitation-contraction coupling", columns: ["Trigger", "Behaviour"], rows: [
+    vsRow("Cardiac", ["Calcium-induced calcium release", "through calcium-induced calcium release"],
+      [`Plateau prevents ${term}`, "this plateau establishes a long effective refractory period that prevents tetanic contraction in cardiac muscle"]),
+    vsRow("Skeletal", ["Mechanical DHP-RyR1 coupling", "mechanical coupling between dihydropyridine receptors and RyR1"],
+      ["Permits fused tetanus", "permitting temporal summation and fused tetanus"]),
+  ] }] });
+  const { asked, estudio } = await answered(units, table("tetany"), table("tetanic contraction"));
+  assert.equal(asked.length, 2);
+  assert.deepEqual(asked[1].map(entry => [entry.block, entry.added]), [["vs", ["tetany"]]]);
+  assert.match(estudio.vs[0].rows[0].cells[1].text, /prevents tetanic contraction/);
+  assert.doesNotMatch(JSON.stringify(estudio), /\btetany\b/i);
+});
+
+test("Estudio language check: a reply in English when Spanish was asked is noticed and asked for again", async () => {
+  const { chunks: [units] } = noteOf("13-contrato-arrendamiento");
+  const quote = "La renta mensual pactada es de 1.100 €, pagadera dentro de los 7 primeros días de cada mes";
+  const english = ground({ ...empty(), oneLiner: { text: "The agreed monthly rent is 1,100 € payable within the first 7 days of each month.", stars: 2, evidence: [{ quote }] } }, units);
+  const spanish = ground({ ...empty(), oneLiner: { text: "La renta mensual pactada es de 1.100 € pagadera en los 7 primeros días de cada mes.", stars: 2, evidence: [{ quote }] } }, units);
+  const asked = [];
+  const { estudio, retried } = await checkEstudioChunk(async retry => { asked.push(retry); return retry ? spanish : english; }, { units, outLang: "es" });
+  assert.equal(asked.length, 2);
+  assert.equal(asked[1][0].lang, "es");
+  assert.equal(retried, 1);
+  assert.match(estudio.oneLiner.text, /La renta mensual/);
+});
+
+test("Estudio structure: conditional bans form an Action | Rule | Exception table without row truncation, one-line sections merge, and non-medical notes reject medical section names", () => {
+  const rows = Array.from({ length: ESTUDIO_LIMITS.vsRows + 2 }, (_, index) => ({
+    label: `Action ${index + 1}`,
+    stars: 2,
+    cells: [
+      { text: `Do not perform action ${index + 1}`, evidence: [{ elementId: "u1", quote: `q${index}`, start: 0, end: 2 }] },
+      { text: `Unless condition ${index + 1} holds`, evidence: [{ elementId: "u1", quote: `q${index}`, start: 0, end: 2 }] },
+    ],
+  }));
+  const bansTable = { title: "Conditional bans", columns: ["Rule", "Exception"], rows };
+  assert.equal(isRuleExceptionTable(bansTable), true);
+  assert.equal(isRuleExceptionTable({ columns: ["Regla", "Excepción"] }), true);
+
+  const single = (kind, text) => ({ kind, bullets: [{ text, stars: 1, evidence: [{ elementId: "u1", quote: text, start: 0, end: text.length }] }] });
+  const merged = mergeEstudio([{ vs: [bansTable], bloques: [single("scope", "Applies to urban housing."), single("criteria", "Requires written delivery.")] }]);
+  assert.equal(merged.vs[0].rows.length, ESTUDIO_LIMITS.vsRows + 2, "a conditional bans table goes past the row cap of other tables");
+  assert.deepEqual(merged.bloques.map(b => [b.kind, b.bullets.map(x => x.text)]), [["points", ["Applies to urban housing.", "Requires written delivery."]]]);
+
+  const md = estudioMarkdown("Lease", { estudio: merged, meta: { model: "m" } });
+  assert.match(md, /\| Action \| Rule \| Exception \|/);
+  assert.match(md, /## Key points/);
+
+  const { chunks: [legalUnits] } = noteOf("13-contrato-arrendamiento");
+  const [sys] = foldMessages({ slot: "estudio", outLang: "es", chunk: { key: "k", units: legalUnits, pins: [] } });
+  assert.doesNotMatch(sys.content, /"dx"|"tx"|"prognosis"/);
+  const badLegalReply = ground({ ...empty(), bloques: [{ kind: "tx", bullets: [{ text: "Renta mensual.", stars: 1, evidence: [{ quote: "La renta mensual pactada es de 1.100 €" }] }] }] }, legalUnits);
+  assert.ok(estudioReplyProblems(badLegalReply, legalUnits).some(problem => problem.includes("non-medical")));
+});
+
+// Sheet review of a critical care note: "Respiratory arrest | Do not use" stood under another subject's bans, so the ban on
+// ventilation by mask read as a ban of the lung protocol.
+test("Estudio merge: bans of one subject from several chunks stand in one Action | Rule | Exception table, and another subject's apart", () => {
+  const row = (label, rule, exception, at) => ({ label, stars: 2, cells: [{ text: rule, evidence: [{ elementId: `u${at}`, quote: rule, start: 0, end: rule.length }] },
+    { text: exception, evidence: [{ elementId: `u${at}`, quote: exception, start: rule.length, end: rule.length + exception.length }] }] });
+  const table = (title, columns, rows) => ({ ...empty(), vs: [{ title, columns, rows }] });
+  const sheet = mergeEstudio([
+    table("Conditional prohibitions", ["Rule", "Exception"], [row("Tranexamic acid", "Do not start after 3 hours", "unless hyperfibrinolysis", 1), row("Platelets", "Do not transfuse", "unless bleeding", 2)]),
+    table("Bans with an exception", ["Rule", "Exception"], [row("Warfarin", "Never start in acute HIT", "unless platelets recover", 3), row("Heparin flush", "Never flush with heparin", "unless no alternative", 4)]),
+    table("Conditional bans of NIV", ["Rule", "Exception"], [row("Respiratory arrest", "Do not use", "unless intubation is refused", 7), row("Vomiting", "Do not use", "unless the airway is protected", 8)]),
+    table("Doses", ["Adult", "Child"], [row("Drug A", "5 mg", "2 mg", 5), row("Drug B", "10 mg", "4 mg", 6)]),
+  ]);
+  const rules = sheet.vs.filter(isRuleExceptionTable);
+  assert.deepEqual(rules.map(({ title, rows }) => [title, rows.map(item => item.label)]), [
+    ["Conditional prohibitions", ["Tranexamic acid", "Platelets", "Warfarin", "Heparin flush"]], ["Conditional bans of NIV", ["Respiratory arrest", "Vomiting"]]]);
+  assert.equal(sheet.vs.length, 3, "a comparison table with other columns stays apart");
+});
+
+test("Estudio vs tables: a cell under a maximum column keeps the bare number its quote caps", async () => {
+  const units = extractUnits("Nifedipino oral: 10 mg VO, repetir 20 mg cada 20 minutos hasta un máximo de 50 mg en una hora.\n\nHidralazina IV: bolo de 5 mg, máximo acumulado 20 mg.\n");
+  const table = cap => ({ vs: [{ title: "Antihipertensivos", columns: ["Dosis inicial", cap], rows: [
+    vsRow("Nifedipino", ["10 mg VO", "10 mg VO"], ["50 mg en una hora", "hasta un máximo de 50 mg en una hora"]),
+    vsRow("Hidralazina", ["Bolo de 5 mg", "bolo de 5 mg"], ["20 mg", "máximo acumulado 20 mg"]),
+  ] }] });
+  const capped = await answered(units, table("Dosis máxima"));
+  assert.deepEqual(capped.estudio.vs[0].rows.map(item => item.cells[1].text), ["50 mg en una hora", "20 mg"]);
+  const plain = await answered(units, table("Repetición"));
+  assert.equal(plain.estudio.vs[0].rows[0].cells[1].text, `${NUMBER_GAP} en una hora`, "without the heading's maximum the direction is still missing");
+});
+
+test("Estudio technical terms: one of a thing the note names in the plural is the note's own term", async () => {
+  const units = extractUnits("# Seizures\n\nThree AEDs load well by vein: levetiracetam, valproate and phenytoin.\n");
+  const card = term => ({ cards: [{ q: `Which ${term} loads by vein?`, a: "Levetiracetam", evidence: [{ quote: "levetiracetam, valproate and phenytoin" }] }] });
+  assert.equal((await answered(units, card("AED"))).asked.length, 1);
+  assert.deepEqual((await answered(units, card("ICD"))).asked[1].map(entry => entry.added), [["ICD"]]);
+});
+test("Estudio technical terms: a germ another section names is refused in an item that quotes this one, and stands where it is quoted", async () => {
+  const units = extractUnits("# Antibiotics\n\n## Vancomycin\n\nVancomycin is the usual choice for MRSA bacteraemia.\n\n## Daptomycin\n\nInactivated by surfactant: never use it for pneumonia, however sensitive the laboratory says it is.\n");
+  const quote = "never use it for pneumonia, however sensitive the laboratory says it is";
+  const card = subject => ({ cards: [{ q: `${subject}, laboratory says daptomycin sensitive: use it?`, a: "Never for pneumonia, however sensitive", evidence: [{ quote }] }] });
+  const { asked, estudio } = await answered(units, card("MRSA pneumonia"), card("Pneumonia"));
+  assert.deepEqual(asked[1].map(entry => [entry.block, entry.added]), [["cards", ["MRSA"]]]);
+  assert.match(estudio.cards[0].q, /^Pneumonia, .*daptomycin/, "the heading's own drug is a word of the section");
+  const both = await answered(units, { cards: [{ ...card("MRSA pneumonia").cards[0], evidence: [{ quote }, { quote: "usual choice for MRSA bacteraemia" }] }] });
+  assert.equal(both.asked.length, 1, "a card that quotes both sections may name both");
+});
+
+test("Estudio check: a line that says \"now\" is asked for the time the sentence before its quote gives", async () => {
+  const units = extractUnits("## Fluids\n\nIn the first day the leak dominates. After 24 hours the leak has slowed. The main loss is now evaporation from the wound.\n");
+  const bullet = text => ({ bloques: [{ kind: "points", bullets: [{ text, stars: 1, evidence: [{ quote: "The main loss is now evaporation from the wound" }] }] }] });
+  const { asked, estudio } = await answered(units, bullet("Main loss now = wound evaporation"),
+    { bloques: [{ kind: "points", bullets: [{ text: "After 24 h: main loss = wound evaporation", stars: 1, evidence: [{ quote: "After 24 hours the leak has slowed" }, { quote: "The main loss is now evaporation from the wound" }] }] }] });
+  assert.deepEqual(asked[1].map(entry => entry.lost), [["After 24 hours"]]);
+  assert.deepEqual(estudio.bloques[0].bullets.map(item => item.text), ["After 24 h: main loss = wound evaporation"]);
+});
+
+test("Estudio merge: a ban and the exception another part gives it stand on one line, in any order and merged twice", () => {
+  const at = (text, id) => [{ elementId: id, quote: text, sentence: 0, start: 0, end: text.length }];
+  const sheet = parts => ({ ...empty(), ...parts, checks: { dropped: [] } });
+  const ban = (text, id, why = "") => ({ text, why, stars: 1, evidence: at(text, id) });
+  const plain = ban("No prophylactic antibiotics", "u1"), other = ban("Never burst the blisters", "u2");
+  const line = "Prophylactic antibiotics should not be given; accepted exception: one dose at excision";
+  const joined = sheets => mergeEstudio(sheets).nunca.map(item => [item.text, item.why]);
+
+  const heads = sheet({ oneLiner: { text: "Cool the burn for 20 minutes", stars: 2, evidence: at("Cool the burn for 20 minutes", "u3") }, nunca: [plain, other] });
+  const loses = sheet({ oneLiner: { text: line, stars: 1, evidence: at(line, "u4") } });
+  const expected = [["No prophylactic antibiotics", line], ["Never burst the blisters", ""]];
+  assert.deepEqual(joined([heads, loses]), expected, "a part's own one-liner that did not head the sheet keeps its exception");
+  assert.deepEqual(joined([loses, heads]).sort(), [...expected].sort());
+  const once = mergeEstudio([heads, loses]);
+  assert.deepEqual(joined([once]), expected, "a joined line joins no further");
+  assert.deepEqual(once.nunca[0].evidence.map(entry => entry.elementId).sort(), ["u1", "u4"]);
+
+  assert.deepEqual(joined([sheet({ nunca: [plain, other] }), sheet({ nunca: [ban(line, "u4")] })]), expected);
+  const bullet = mergeEstudio([sheet({ nunca: [plain] }), sheet({ bloques: [{ kind: "points", bullets: [{ text: line, stars: 2, evidence: at(line, "u4") }, { text: "Wash daily", stars: 0, evidence: at("Wash daily", "u5") }] }] })]);
+  assert.deepEqual([bullet.nunca.map(item => item.why), bullet.bloques.flatMap(block => block.bullets.map(item => item.text))], [[line], ["Wash daily"]], "the bullet moves onto the ban");
+
+  const pregnancy = [ban("Valproate: never in pregnancy", "u8"), ban("NSAIDs: never in pregnancy, unless low-dose aspirin", "u9")];
+  assert.deepEqual(joined([sheet({ nunca: pregnancy })]).map(([text]) => text).sort(), pregnancy.map(item => item.text).sort(), "one setting, two bans");
+
+  const row = { label: "Prophylactic antibiotics", stars: 1, cells: ["Do not give", "One dose at excision"].map((text, cell) => ({ text, evidence: at(text, `u${6 + cell}`) })) };
+  const table = mergeEstudio([sheet({ nunca: [plain, other] }), sheet({ vs: [{ title: "Bans", columns: ["Rule", "Exception"], rows: [row, { ...row, label: "Opening the fridge", cells: [...row.cells].reverse() }] }] })]);
+  assert.deepEqual(table.nunca.map(item => [item.text, item.why]), [["No prophylactic antibiotics", "Prophylactic antibiotics: One dose at excision"], ["Never burst the blisters", ""]]);
+  assert.equal(table.vs[0].rows.length, 2, "the rule table keeps its row");
+});
+
+const BLEED = extractUnits("# Bleed\n\nSecure the airway first. Give 2 mg of terlipressin every 4 hours, unless the patient has ischaemic heart disease. Endoscopy within 12 hours of arrival. Band the varices. Never leave the balloon inflated for more than 24 hours.\n");
+const BLEED_STEPS = {
+  airway: ["Airway first", "Secure the airway first"],
+  drug: ["Terlipressin 2 mg every 4 h, unless ischaemic heart disease", "Give 2 mg of terlipressin every 4 hours, unless the patient has ischaemic heart disease"],
+  scope: ["Endoscopy within 12 h of arrival", "Endoscopy within 12 hours of arrival"],
+  band: ["Band the varices", "Band the varices"],
+};
+const bleedFlow = (changed = {}) => ({ flujo: [{ title: "Bleed", nodes: Object.entries(BLEED_STEPS).map(([id, [text, quote]]) => ({ id, text: changed[id] ?? text, evidence: [{ quote }] })),
+  edges: [{ from: "airway", to: "drug" }, { from: "drug", to: "scope" }, { from: "scope", to: "band" }] }] });
+const stepsOf = ({ estudio }) => estudio.flujo.map(flow => flow.nodes.map(node => node.text));
+const wholeBleed = Object.values(BLEED_STEPS).map(([text]) => text);
+const missingAt = (...at) => wholeBleed.map((text, index) => (at.includes(index) ? NUMBER_GAP : text));
+
+test("Estudio flow: one step refused twice leaves a gap in its place, and the other steps and their arrows stay", async () => {
+  const wrong = bleedFlow({ drug: "Terlipressin 2 mg every 4 h" });
+  const twice = await answered(BLEED, wrong, wrong);
+  assert.deepEqual(twice.asked[1].map(entry => [entry.block, entry.lost]), [["flujo", ["unless"]]], "it is asked for once more first");
+  assert.deepEqual(stepsOf(twice), [missingAt(1)]);
+  const [flow] = twice.estudio.flujo;
+  assert.deepEqual(flow.edges.map(edge => `${edge.from}-${edge.to}`), ["airway-drug", "drug-scope", "scope-band"], "no arrow joins the steps around the gap");
+  assert.equal(flow.nodes[1].evidence[0].quote, BLEED_STEPS.drug[1], "the gap opens the step's own passage");
+  assert.deepEqual(estudioProblems(twice.estudio), []);
+  assert.deepEqual([twice.estudio.checks.gapped, twice.estudio.checks.dropped], [1, []]);
+  assert.deepEqual(stepsOf(await answered(BLEED, wrong, bleedFlow())), [wholeBleed], "a right answer fills it");
+});
+
+test("Estudio flow: a step that cannot stand is a gap at once, its neighbours' passages stand in for a wrong quote", async () => {
+  const marked = await answered(BLEED, bleedFlow({ scope: "[Endoscopy](https://example.test) within 12 h" }));
+  assert.deepEqual([marked.asked.length, stepsOf(marked)], [1, [missingAt(2)]]);
+  const at = quote => ({ elementId: BLEED.find(unit => unit.text.includes(quote)).elementId, quote });
+  const reply = ground({ ...empty(), ...bleedFlow() }, BLEED);
+  reply.flujo[0].nodes[1].evidence = [{ ...at("Band the varices"), quote: "words the note does not have" }];
+  const { estudio } = await checkEstudioChunk(async () => reply, { units: BLEED });
+  assert.deepEqual(stepsOf({ estudio }), [missingAt(1)]);
+  assert.deepEqual(estudio.flujo[0].nodes[1].evidence.map(entry => entry.quote), [BLEED_STEPS.airway[1], BLEED_STEPS.scope[1]]);
+  assert.deepEqual(estudioProblems(estudio), []);
+  reply.flujo[0].edges.shift();
+  reply.flujo[0].nodes[0].evidence = reply.flujo[0].nodes[1].evidence;
+  const alone = (await checkEstudioChunk(async () => reply, { units: BLEED })).estudio;
+  assert.deepEqual(stepsOf({ estudio: alone }), [missingAt(0, 1)]);
+  assert.deepEqual(alone.flujo[0].nodes[0].evidence.map(entry => entry.quote), [BLEED_STEPS.scope[1], BLEED_STEPS.band[1]], "a step no arrow reaches opens the flow's passages");
+  assert.deepEqual(estudioProblems(alone), []);
+});
+
+test("Estudio flow: the reply that misses fewer steps stands, one good step is no flow, and lines that say every step need none", async () => {
+  const one = { drug: "Terlipressin 2 mg every 4 h" }, two = { ...one, scope: "Endoscopy within 24 h" };
+  const half = { drug: one.drug, band: "Band the varices unless small" };
+  assert.deepEqual(stepsOf(await answered(BLEED, bleedFlow(one), bleedFlow(half))), [missingAt(1)]);
+  assert.deepEqual(stepsOf(await answered(BLEED, bleedFlow(half), bleedFlow(one))), [missingAt(1)]);
+  assert.equal(stepsOf(await answered(BLEED, bleedFlow(two), bleedFlow(two)))[0].filter(text => text.includes(NUMBER_GAP)).length, 2);
+  const lone = bleedFlow({ airway: "Airway first unless awake", drug: one.drug, band: "Band the varices unless small" });
+  const { estudio } = await answered(BLEED, lone, lone);
+  assert.deepEqual(estudio.flujo, []);
+  assert.deepEqual(estudio.checks.dropped.map(entry => entry.block), ["flujo"]);
+  const bullets = Object.values(BLEED_STEPS).map(([text, quote]) => ({ text, stars: 1, evidence: [{ quote }] }));
+  const told = await answered(BLEED, bleedFlow(one), { bloques: [{ kind: "points", bullets }] });
+  assert.deepEqual([told.estudio.flujo, told.estudio.bloques[0].bullets.length], [[], 4]);
+});
+
+test("Estudio check: an order with a condition written under Never moves to the key points, and a ban stays", async () => {
+  const units = extractUnits("Repeat the contrast CT if the pain gets worse; otherwise it is not needed. Never leave the balloon inflated for more than 24 hours.\n");
+  const order = { text: "Contrast CT if the pain gets worse; otherwise not needed", why: "", stars: 1, evidence: [{ quote: "Repeat the contrast CT if the pain gets worse; otherwise it is not needed" }] };
+  const ban = { text: "Never leave the balloon inflated > 24 h", why: "", stars: 1, evidence: [{ quote: "Never leave the balloon inflated for more than 24 hours" }] };
+  const { asked, estudio } = await answered(units, { nunca: [order, ban] });
+  assert.equal(asked.length, 1);
+  assert.deepEqual([estudio.nunca.map(item => item.text), estudio.bloques.map(({ kind, bullets }) => [kind, bullets.map(item => item.text)])], [[ban.text], [["points", [order.text]]]]);
+  assert.deepEqual(estudio.checks.dropped, []);
+});
+
+// Blind readers, notes 32 and 33 (docs/fold-eval.md).
+test("Estudio check: what the note only advises against leaves Never for the key points, unless its heading bans it", async () => {
+  const line = "Full colonoscopy is avoided because of perforation risk", item = { text: line, why: "", stars: 1, evidence: [{ quote: line }] };
+  const shown = async note => { const { estudio } = await answered(extractUnits(note), { nunca: [item] }); return [estudio.nunca, estudio.bloques.flatMap(block => block.bullets)].map(list => list.map(entry => entry.text)); };
+  assert.deepEqual(await shown(`## Endoscopy\n\n${line}.\n`), [[], [line]]);
+  assert.deepEqual(await shown(`## Contraindications\n\n${line}.\n`), [[line], []]);
+});
+
+// Blind readers, note 33: "leaves out the condition of a branch" (docs/fold-eval.md).
+test("Estudio flow: a way out with no condition beside one that has one is asked for again, and stays when the answer is no better", async () => {
+  const units = extractUnits("On day 3 count the stools. More than 8 stools: rescue drug today. Improving but still bloody: continue IV steroids. No response after 7 days: colectomy.\n");
+  const node = (id, text, quote) => ({ id, text, evidence: [{ quote }] });
+  const flow = label => ({ title: "Day 3", nodes: [node("a", "Day 3: count the stools", "On day 3 count the stools"), node("b", "> 8 stools → rescue drug today", "More than 8 stools: rescue drug today"),
+    node("c", "Continue IV steroids", "Improving but still bloody: continue IV steroids")], edges: [{ from: "a", to: "b" }, { from: "a", to: "c", ...(label ? { label } : {}) }] });
+  const labels = estudio => estudio.flujo.map(item => item.edges.map(edge => edge.label ?? ""));
+  const better = await answered(units, { flujo: [flow()] }, { flujo: [flow("Improving but still bloody")] });
+  assert.deepEqual(better.asked[1].map(({ block, branches }) => [block, branches]), [["flujo", ["Continue IV steroids"]]]);
+  assert.deepEqual(labels(better.estudio), [["", "Improving but still bloody"]]);
+  const same = await answered(units, { flujo: [flow()] }, { flujo: [flow()] });
+  assert.deepEqual(labels(same.estudio), [["", ""]]);
+  assert.equal((await answered(units, { flujo: [{ ...flow(), nodes: flow().nodes.map(step => (step.id === "b" ? { ...step, text: "Rescue drug today", evidence: [{ quote: "rescue drug today" }] } : step)) }] })).asked.length, 1, "two ways that both say none may be two tasks at once");
+});
+
+test("Estudio flow: a way's label may say the condition the note gives in the sentence its step quotes, and no other", async () => {
+  const units = extractUnits("Give the rescue drug on day 3. No response 5-7 days after the rescue drug, or worse at any point: colectomy. Follow up at 14 days.\n");
+  const node = (id, text) => ({ id, text, evidence: [{ quote: text }] });
+  const flow = label => ({ title: "Rescue", nodes: [node("a", "Give the rescue drug on day 3"), node("b", "colectomy")], edges: [{ from: "a", to: "b", label }] });
+  const label = async text => (await answered(units, { flujo: [flow(text)] }, { flujo: [flow(text)] })).estudio.flujo[0].edges[0].label;
+  assert.equal(await label("No response 5-7 days after the rescue drug"), "No response 5-7 days after the rescue drug");
+  assert.doesNotMatch(await label("No response at 14 days"), /14/u);
+});
+
+// Blind readers, note 36: the way into the acute treatment read "ECG changes or K+ —?" (docs/fold-eval.md).
+test("Estudio flow: a way's label may say the limit in the heading over its steps, and a number no passage gives is asked for again", async () => {
+  const units = extractUnits("Take a 12-lead ECG.\n\n## Treatment (ECG changes or K+ ≥6.5)\n\nCalcium gluconate protects the heart.\n");
+  const node = (id, text) => ({ id, text, evidence: [{ quote: text }] });
+  const flow = label => ({ title: "Potassium", nodes: [node("a", "Take a 12-lead ECG"), node("b", "Calcium gluconate protects the heart")], edges: [{ from: "a", to: "b", label }] });
+  const kept = await answered(units, { flujo: [flow("ECG changes or K+ ≥6.5")] });
+  assert.deepEqual([kept.asked.length, kept.estudio.flujo[0].edges[0].label], [1, "ECG changes or K+ ≥6.5"]);
+  const fixed = await answered(units, { flujo: [flow("K+ ≥7.5")] }, { flujo: [flow("K+ ≥6.5")] });
+  assert.deepEqual(fixed.asked[1].map(({ block, numbers }) => [block, numbers]), [["flujo", ["≥7.5"]]]);
+  assert.deepEqual(fixed.estudio.flujo.map(item => item.edges[0].label), ["K+ ≥6.5"]);
+});
+
+// Blind readers, note 38: "then" printed as the condition of a step.
+test("Estudio flow: a label that only says then is no condition of a way", async () => {
+  const units = extractUnits("On day 3 count the stools. More than 8 stools: rescue drug today. Improving but still bloody: continue IV steroids.\n");
+  const node = (id, text) => ({ id, text, evidence: [{ quote: text }] });
+  const nodes = [node("a", "On day 3 count the stools"), node("b", "More than 8 stools: rescue drug today"), node("c", "continue IV steroids")];
+  const flow = { title: "Day 3", nodes, edges: [{ from: "a", to: "b" }, { from: "a", to: "c", label: "then" }] };
+  const { asked, estudio } = await answered(units, { flujo: [flow] }, { flujo: [flow] });
+  assert.deepEqual(asked[1].map(({ branches }) => branches), [["continue IV steroids"]]);
+  assert.deepEqual(estudio.flujo[0].edges.map(edge => edge.label), [undefined, undefined]);
+});
+
+// Blind readers, note 36: one comparison in two rows, and the look-alike of the two glucose strengths left out.
+test("Estudio retry: a passed row sent back with its number in the label stays one row, and a row named by its condition may say it again", async () => {
+  const text = "Calcium chloride 10% has about 3x the calcium of the same volume of gluconate. 50% glucose is irritating to veins, so use a large vein. 10% glucose is for after insulin, not for the bolus.";
+  const chloride = label => vsRow(label, ["10% chloride: about 3x the calcium", "Calcium chloride 10% has about 3x the calcium of the same volume of gluconate"], ["—", "gluconate"]);
+  const glucose = value => vsRow("Glucose bolus vs after insulin", [value, "10% glucose is for after insulin, not for the bolus"], ["50%: large vein", "50% glucose is irritating to veins, so use a large vein"]);
+  const table = (...rows) => ({ vs: [{ title: "Look-alikes", columns: ["Difference", "Rule"], rows }] });
+  const said = "10% for after insulin, not for the bolus";
+  const { asked, estudio } = await answered(extractUnits(text),
+    table(chloride("Calcium chloride vs gluconate"), glucose("12% for after insulin, not for the bolus")), table(chloride("Calcium chloride 10% vs gluconate"), glucose(said)));
+  assert.equal(asked.length, 2);
+  assert.deepEqual(estudio.vs[0].rows.map(row => [row.label, row.cells[0].text]), [["Calcium chloride vs gluconate", "10% chloride: about 3x the calcium"], ["Glucose bolus vs after insulin", said]]);
+});
+
+test("Estudio check: a ban the note makes by where it stands stays under Never, with no word that forbids in the line", async () => {
+  const line = "Beta blockers if the patient is in shock", ban = text => ({ text, why: "", stars: 1, evidence: [{ quote: text }] });
+  const placed = [
+    `## Contraindications\n\n- ${line}\n`, `## Errors\n\n${line}.\n`, `Do not give in:\n\n- asthma\n- ${line}\n`,
+    `- Contraindicated: asthma, ${line}\n`, `Contraindications. ${line}.\n`, `| Drug | Avoid |\n| --- | --- |\n| Labetalol | ${line} |\n`,
+  ];
+  for (const note of placed) {
+    const { estudio } = await answered(extractUnits(note), { nunca: [ban(line)] });
+    assert.deepEqual([estudio.nunca.map(item => item.text), estudio.bloques], [[line], []], note);
+  }
+  const scan = "Repeat the CT if the pain gets worse";
+  const flip = extractUnits(`## Plan\n\n1. Avoid NSAIDs for now.\n2. ERCP: not indicated now.\n3. ${scan}. If not, it is not done.\n`);
+  const both = { ...ban(`${scan}; if not, not done`), evidence: [{ quote: scan }, { quote: "If not, it is not done" }] };
+  assert.deepEqual((await answered(flip, { nunca: [both] })).estudio.bloques.flatMap(block => block.bullets.map(item => item.text)), [both.text], "its own flip side is no ban over it");
+  for (const note of [`## Plan\n\n${scan}.\n`, `The pain is better. ${scan}.\n`]) {
+    const { estudio } = await answered(extractUnits(note), { nunca: [ban(scan)] });
+    assert.deepEqual([estudio.nunca, estudio.bloques.flatMap(block => block.bullets.map(item => item.text))], [[], [scan]], note);
+  }
+});
+
+test("Estudio merge: a cap that keeps a formula keeps the limit its passage sets it, and pulls in no other limit", () => {
+  const line = (text, elementId, stars = 0) => ({ text, stars, evidence: [{ elementId, quote: text, sentence: 0, start: 0, end: text.length }] });
+  const fill = length => Array.from({ length }, (_, at) => line(`Filler fact ${"abcdefghijklmnopqrstuvwxyz"[at]}`, `f${at}`, 1));
+  const filler = fill(ESTUDIO_LIMITS.bullets);
+  const formula = line("Iron deficit = weight × (15 − Hb) × 2.4 + 500", "u1", 2), limit = line("500 mg of stores: only for a weight ≥ 35 kg", "u1");
+  const other = line("Haematocrit > 55 %: viscosity climbs", "u1"), elsewhere = line("Weight ≥ 35 kg to give blood", "u2");
+  const shown = bullets => mergeEstudio([{ bloques: [{ kind: "tx", bullets }] }]).bloques[0].bullets.map(item => item.text);
+  const kept = shown([formula, ...filler, limit, other, elsewhere]);
+  assert.deepEqual([kept.includes(formula.text), kept.includes(limit.text), kept.includes(other.text), kept.includes(elsewhere.text)], [true, true, false, false]);
+  assert.equal(kept.length, ESTUDIO_LIMITS.bullets + 1);
+  assert.ok(!shown([...filler, limit]).includes(limit.text), "without its formula it takes its turn like any line");
+  const rows = names => names.map(item => ({ label: item.text, stars: item.stars, cells: [{ text: item.text, evidence: item.evidence }] }));
+  const table = mergeEstudio([{ vs: [{ title: "Iron", columns: ["Rule"], rows: rows([formula, ...fill(ESTUDIO_LIMITS.vsRows), limit]) }] }]);
+  assert.ok(table.vs[0].rows.some(row => row.label === limit.text), "a table's rows keep it too");
+});
+
+// Blind readers, notes 55 and 59: a right condition blanked after a retry, leave to act under "Never", one fact in two rows, an exception told twice.
+test("Estudio flow: a way keeps the whole condition the note gives when its step quotes less, and no part of it", async () => {
+  const units = extractUnits("Dar el primer bolo. Vigilar la tensión. Si no remonta: llamar a UCI. Repetir el bolo a los 5 min.\n");
+  const node = (id, text) => ({ id, text, evidence: [{ quote: text }] });
+  const flow = label => ({ title: "Bolo", nodes: [node("a", "Dar el primer bolo"), node("b", "Repetir el bolo a los 5 min")], edges: [{ from: "a", to: "b", label }] });
+  const label = async text => (await answered(units, { flujo: [flow(text)] }, { flujo: [flow(text)] })).estudio.flujo[0].edges[0].label;
+  assert.equal(await label("no remonta"), "no remonta");
+  assert.equal(await label("Si no remonta"), "Si no remonta");
+  assert.deepEqual([await label("no remonta en UCI"), await label("no")], [NUMBER_GAP, NUMBER_GAP], "words the note does not give as the condition");
+});
+
+test("Estudio check: leave to do something written under Never moves to the key points", async () => {
+  const leave = "Can have clear fluids until 2 hours before surgery", ban = "Never stop the basal insulin";
+  const { estudio } = await answered(extractUnits(`${ban}. ${leave}.\n`), { nunca: [ban, leave].map(text => ({ text, why: "", stars: 1, evidence: [{ quote: text }] })) });
+  assert.deepEqual([estudio.nunca.map(item => item.text), estudio.bloques.flatMap(block => block.bullets.map(item => item.text))], [[ban], [leave]]);
+});
+
+test("Estudio retry: a passed row sent back with fewer of its numbers stays one row", async () => {
+  const text = "Substrate fluid: 5% glucose at 125 ml/h with potassium. Insulin runs at 0.5 units/h.";
+  const row = (label, value) => vsRow(label, [value, "5% glucose at 125 ml/h with potassium"]), table = (...rows) => ({ vs: [{ title: "Drip", columns: ["Rule"], rows }] });
+  const { estudio } = await answered(extractUnits(text), table(row("Substrate fluid", "5% glucose at 125 ml/h with potassium"), vsRow("Insulin", ["0.7 units/h", "Insulin runs at 0.5 units/h"])),
+    table(row("The substrate fluid", "5% glucose with potassium"), vsRow("Insulin", ["0.5 units/h", "Insulin runs at 0.5 units/h"])));
+  assert.deepEqual(estudio.vs[0].rows.map(({ label, cells: [cell] }) => [label, cell.text]), [["Substrate fluid", "5% glucose at 125 ml/h with potassium"], ["Insulin", "0.5 units/h"]]);
+});
+
+test("Estudio retry: a table sent back under a new title, or its row in the plural, is told once", async () => {
+  // From the blind reading of a spinal and a pottery note: the emergency table stood twice, and "Poros" under "Poro".
+  const text = "Pain: call for help. High spinal: 100% oxygen. No block at 15 min: repeat once. Poro: agujerito liso. Ampolla: borde cortante.";
+  const table = (title, ...rows) => ({ title, columns: ["Action"], rows }), pain = vsRow("Pain", ["Call for help", "Pain: call for help"]), high = vsRow("High spinal", ["100% oxygen", "High spinal: 100% oxygen"]);
+  const block = value => vsRow("No block", [value, "No block at 15 min: repeat once"]);
+  const failed = await answered(extractUnits(text), { vs: [table("Failed, inadequate or high spinal", block("Repeat once at 20 min"), pain, high)] }, { vs: [table("Failed or high block", block("Repeat once at 15 min"), pain, high)] });
+  assert.deepEqual(failed.estudio.vs.map(({ rows }) => rows.map(row => row.label)), [["Pain", "High spinal", "No block"]]);
+  const look = (one, two) => ({ vs: [table("Defects", vsRow(one, ["Agujerito liso", "Poro: agujerito liso"]), vsRow(two, ["Borde cortante", "Ampolla: borde cortante"]))] });
+  const defects = await answered(extractUnits(text), { vs: [{ ...look("Poro", "Ampolla").vs[0] }, table("Failed", block("Repeat once at 20 min"), pain)] }, look("Poros", "Ampollas"));
+  assert.deepEqual(defects.estudio.vs.find(({ title }) => title === "Defects").rows.map(row => row.label), ["Poro", "Ampolla"]);
+  // The thyroid storm note: the steroids came back under the drug's name, the class word quoted on its own.
+  const storm = extractUnits("Corticoides: Hidrocortisona 300 mg IV carga; frenan la hormona. Dolor: paracetamol 1 g; baja la fiebre. Pulso: propranolol 60 mg; baja la frecuencia.");
+  const drugs = (...rows) => ({ vs: [{ title: "Drugs", columns: ["Dose", "Why"], rows }] });
+  const pulse = vsRow("Pulso", ["Propranolol 60 mg", "propranolol 60 mg"], ["Baja la frecuencia", "baja la frecuencia"]), ache = dose => vsRow("Dolor", [dose, "paracetamol 1 g"], ["Baja la fiebre", "baja la fiebre"]);
+  const steroid = await answered(storm, drugs(vsRow("Corticoides", ["Hidrocortisona 300 mg IV carga"], ["Frenan la hormona", "frenan la hormona"]), pulse, ache("Paracetamol 2 g")),
+    drugs(vsRow("Hidrocortisona", ["300 mg IV carga", "Hidrocortisona 300 mg IV carga"], ["Corticoides; frenan la hormona", "Corticoides", "frenan la hormona"]), pulse, ache("Paracetamol 1 g")));
+  assert.deepEqual(steroid.estudio.vs.flatMap(({ rows }) => rows.map(row => row.label)), ["Corticoides", "Dolor", "Pulso"]);
+});
+
+test("Estudio export: a column no row fills is left out, and one exception keeps it", () => {
+  // From the same blind reading: a table of bans with an "Exception" column of dashes only.
+  const evidence = [{ elementId: "p0", quote: "Never start", sentence: 0, start: 0, end: 11 }];
+  const page = (...exceptions) => estudioMarkdown("Bans", { estudio: mergeEstudio([{ vs: [{ title: "Bans", columns: ["Rule", "Exception"], rows: exceptions.map((text, at) => ({ label: `Ban ${"AB"[at]}`, stars: 0, cells: [{ text: "Never start", evidence }, { text, evidence }] })) }] }]), meta: { model: "m" } });
+  assert.match(page("—", "—"), /\| Action \| Rule \|\n\| --- \| --- \|\n\| Ban A \| Never start\S* \|\n/);
+  assert.match(page("—", "Unless paid"), /\| Action \| Rule \| Exception \|[\s\S]*\| Ban B \| Never start\S* \| Unless paid\S* \|/);
+});
+
+test("Estudio export: a long bullet starts a line at each semicolon, not inside brackets; a short one and a slide keep theirs", () => {
+  // From a blind reading of a workshop's rules: "fees, deposit, payments and alarm are packed into long bullets".
+  const packed = "Payments: days 1-5 by transfer; leaving: before day 20 of the month before; alarm 22:15 (late cleaning; tell us before 21:45)";
+  const bullet = text => ({ text, stars: 0, evidence: [{ elementId: "p0", quote: text, sentence: 0, start: 0, end: text.length }] });
+  const page = options => estudioMarkdown("Rules", { estudio: { ...empty(), bloques: [{ kind: "rules", bullets: [bullet(packed), bullet("Deposit: 25 €; back on leaving")] }], checks: { dropped: [] } }, meta: { model: "m" } }, false, options);
+  assert.match(page(), /\n- Payments: days 1-5 by transfer;\\\n {2}leaving: before day 20 of the month before;\\\n {2}alarm 22:15 \(late cleaning; tell us before 21:45\)\[\^e1\]\n- Deposit: 25 €; back on leaving\[/);
+  assert.match(page({ slides: true }), /\n- Payments: days 1-5 by transfer; leaving: before day 20/);
+});
+
+test("Estudio merge: an exception a table gives a ban is told once, though each part's sheet is merged again", () => {
+  const at = (text, id) => [{ elementId: id, quote: text, sentence: 0, start: 0, end: text.length }];
+  const ban = (text, id) => ({ text, why: "", stars: 1, evidence: at(text, id) });
+  const row = (label, cells, id) => ({ label, stars: 1, cells: cells.map((text, cell) => ({ text, evidence: at(text, `${id}${cell}`) })) });
+  const rows = [row("Prophylactic antibiotics", ["Do not give", "One dose at excision"], "a"), row("Opening the fridge", ["Do not open", "Fire"], "b")];
+  const part = { ...empty(), nunca: [ban("No prophylactic antibiotics", "c0"), ban("Never burst the blisters", "d0")], vs: [{ title: "Bans", columns: ["Rule", "Exception"], rows }], checks: { dropped: [] } };
+  assert.deepEqual(mergeEstudio([mergeEstudio([part])]).nunca.map(item => item.why), ["Prophylactic antibiotics: One dose at excision", ""]);
+});
+
+// Sheet reviews of a boat repair note and a critical care note: one row stood twice in its table, under two labels.
+test("Estudio merge: a row another row of its table tells whole is told once, and a row that names something else stays", () => {
+  const quoted = (text, at) => [{ elementId: `u${at}`, quote: text, sentence: 0, start: 0, end: text.length }];
+  const row = (label, stars, at, ...cells) => ({ label, stars, cells: cells.map((text, cell) => ({ text, evidence: quoted(text, `${at}${cell}`) })) });
+  const rows = (columns, ...list) => mergeEstudio([{ ...empty(), vs: [{ title: "Table", columns, rows: list }] }]).vs[0].rows.map(({ label, stars }) => [label, stars]);
+  assert.deepEqual(rows(["Wind", "Rule"], row("≤ 12 kt", 1, "a", "Force 3", "Go out with someone ashore"), row("13-18 kt", 1, "b", "Force 4", "Stay in"), row("Up to 12 kt", 2, "a", "Force 3", "Go out with someone ashore")),
+    [["≤ 12 kt", 2], ["13-18 kt", 1]]);
+  assert.deepEqual(rows(["Monitor", "Goal"], row("Hemodinámica", 2, "a", "PAM 65 mmHg", "Lactato"), row("Sedación", 1, "b", "RASS 0", "Sin dolor"), row("Estabilidad hemodinámica", 1, "a", "PAM 65 mmHg", "Lactato")),
+    [["Sedación", 1], ["Estabilidad hemodinámica", 2]]);
+  assert.deepEqual(rows(["Dose", "Route"], row("Adult", 1, "a", "5 mg", "IV"), row("Child", 1, "a", "5 mg", "IV")), [["Adult", 1], ["Child", 1]]);
+});
+
+// Sheet review of a headache note: "Direct LP" stood under an arrow that said "With none of these", and was refused for that "none".
+test("Estudio flow: a step owes no word its own arrow says, and still owes one no arrow says", async () => {
+  const units = extractUnits("Look for focal signs or a low GCS first. With none of these, direct LP. With one of these, CT before LP.\n");
+  const flow = label => ({ flujo: [{ title: "LP or CT", nodes: [
+    { id: "a", text: "Look for focal signs or a low GCS", evidence: [{ quote: "Look for focal signs or a low GCS first" }] },
+    { id: "b", text: "Direct LP", evidence: [{ quote: "With none of these, direct LP" }] },
+    { id: "c", text: "CT before LP", evidence: [{ quote: "With one of these, CT before LP" }] },
+  ], edges: [{ from: "a", to: "b", label }, { from: "a", to: "c", label: "With one of these" }] }] });
+  const said = await answered(units, flow("With none of these"));
+  assert.deepEqual([said.asked, said.estudio.flujo[0].nodes.map(node => node.text)], [[null], ["Look for focal signs or a low GCS", "Direct LP", "CT before LP"]]);
+  assert.ok((await answered(units, flow("Otherwise"))).asked.length > 1);
+});
+
+// The next tests come from the code review of the study sheets (docs/fold-eval.md).
+test("Estudio: a long line whose words another block only half quotes stays on the sheet", async () => {
+  const units = extractUnits("The late cleaning team leaves the building by the back door at 21:45 and tells the night porter which rooms are still open. Alarm at 22:15.\n");
+  const whole = "The late cleaning team leaves the building by the back door at 21:45 and tells the night porter which rooms are still open";
+  const long = `${whole}, and ${"the porter then walks through every one of the rooms ".repeat(5).trim()}`;
+  const { asked, estudio } = await answered(units, { bloques: [{ kind: "rules", bullets: [{ text: long, stars: 1, evidence: [{ quote: whole }] }] }] },
+    { numeros: [{ label: "Back door", value: "21:45", unit: "", consequence: "", decisive: false, stars: 1, evidence: [{ quote: "leaves the building by the back door at 21:45" }] }] });
+  assert.equal(asked.length, 2, "the long line is asked for again");
+  assert.deepEqual(estudio.bloques.flatMap(({ bullets }) => bullets.map(bullet => bullet.text)), [long]);
+});
+
+test("Estudio vs tables: \"Hasta\" and \"Fins a\" over a column give its bare numbers their limit", async () => {
+  for (const [heading, note] of [["Hasta", "Paracetamol: hasta 4 g al día. Ibuprofeno: hasta 2 g al día."], ["Fins a", "Paracetamol: fins a 4 g al dia. Ibuprofeno: fins a 2 g al dia."]]) {
+    const cell = grams => [`${grams} g`, note.match(new RegExp(`(?:hasta|fins a) ${grams} g`))[0]];
+    const { estudio } = await answered(extractUnits(note), { vs: [{ title: "Paracetamol, ibuprofeno", columns: [heading, "Grams"], rows: [vsRow("Paracetamol", cell(4), cell(4)), vsRow("Ibuprofeno", cell(2), cell(2))] }] });
+    assert.deepEqual(estudio.vs[0]?.rows[0]?.cells[0].text ?? null, "4 g", heading);
+  }
+});
+
+test("Estudio: a part of the note with only hidden comments asks no model", async () => {
+  let asked = 0;
+  const { estudio } = await checkEstudioChunk(async () => { asked += 1; return empty(); }, { units: [] });
+  assert.deepEqual([asked, estudio.checks.lines, estudioProblems(estudio)], [0, 0, []]);
+});
+
+test("Estudio: a pinned number stays covered when the sheet gives its unit apart", async () => {
+  const units = extractUnits("Give paracetamol 15 mg/kg every 6 hours.\n"), [unit] = units.filter(item => item.kind === "paragraph");
+  const start = unit.text.indexOf("15 mg/kg"), pin = { elementId: unit.elementId, quote: "15 mg/kg", start, end: start + 8 };
+  const { outOfFold } = await checkEstudioChunk(async () => ground({ ...empty(), numeros: [{ label: "Paracetamol", value: "15", unit: "mg/kg", consequence: "", decisive: true, stars: 1, evidence: [{ quote: "paracetamol 15 mg/kg" }] }] }, units), { units, pins: [pin] });
+  assert.deepEqual(outOfFold, []);
+});
+
+test("Estudio: a cell is under the ban its own column's heading makes, not the one of the column beside it", async () => {
+  const units = extractUnits("| Dolor | Pedir | Contraindicado |\n| --- | --- | --- |\n| Cólico | TC si empeora | Morfina si hay íleo |\n");
+  const { estudio } = await answered(units, { nunca: ["TC si empeora", "Morfina si hay íleo"].map(text => ({ text, why: "", stars: 1, evidence: [{ quote: text }] })) });
+  assert.deepEqual([estudio.nunca.map(item => item.text), estudio.bloques.flatMap(({ bullets }) => bullets.map(item => item.text))], [["Morfina si hay íleo"], ["TC si empeora"]]);
+});
+
+test("Estudio vs tables: the Exception heading says each wording of \"except\" its cell quotes (ES + CA + EN)", async () => {
+  for (const [columns, word] of [[["Rule", "Exception"], "excluding"], [["Regla", "Excepción"], "salvo que"], [["Regla", "Excepción"], "excluyendo"], [["Regla", "Excepció"], "tret de"]]) {
+    const note = `Never burst the blisters, ${word} palm blisters. Never cool with ice, ${word} small burns.`;
+    const { asked } = await answered(extractUnits(note), { vs: [{ title: "Burns", columns, rows: [
+      vsRow("Blisters", ["Never burst", "Never burst the blisters"], ["Palm blisters", `${word} palm blisters`]), vsRow("Ice", ["Never cool", "Never cool with ice"], ["Small burns", `${word} small burns`])] }] });
+    assert.deepEqual(asked, [null], word);
+  }
 });

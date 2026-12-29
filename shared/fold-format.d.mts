@@ -91,8 +91,10 @@ export interface Fold {
 export declare const ESTUDIO_FORMAT: "omarkie/fold-estudio";
 export declare const ESTUDIO_VERSION: 1;
 export type EstudioBlock = "caso" | "vs" | "numeros" | "flujo" | "bloques" | "nunca" | "buzzwords" | "mnemonics" | "cards" | "gaps";
-export type BloqueKind = "presentation" | "causes" | "mechanism" | "uses" | "dx" | "tx" | "monitoring" | "complications" | "pitfall" | "prognosis";
+export type BloqueKind = "presentation" | "causes" | "mechanism" | "uses" | "dx" | "tx" | "monitoring" | "complications" | "pitfall" | "prognosis" | "rules" | "exceptions" | "scope" | "criteria" | "points";
 export declare const ESTUDIO_BLOCKS: readonly EstudioBlock[];
+export declare const MEDICAL_BLOQUE_KINDS: readonly BloqueKind[];
+export declare const GENERAL_BLOQUE_KINDS: readonly BloqueKind[];
 export declare const BLOQUE_KINDS: readonly BloqueKind[];
 export declare const ESTUDIO_LIMITS: Readonly<Record<
   "oneLinerWords" | "lineWords" | "vs" | "vsRows" | "vsColumns" | "numeros" | "flujo" | "flujoNodes" | "bloques" | "bullets"

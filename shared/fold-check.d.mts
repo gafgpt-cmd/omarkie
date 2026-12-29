@@ -105,11 +105,27 @@ export interface EvidenceValidationResult {
   problems: string[];
 }
 
+export interface SourceTerms {
+  vocab: Set<string>;
+  prefixes: Set<string>;
+  acronyms: Set<string>;
+  lang: string | null;
+  translated?: boolean;
+}
+
+export interface TermsCheckResult {
+  ok: boolean;
+  status: "pass" | "fail";
+  extra: string[];
+  findings: CheckFinding[];
+}
+
 export interface CheckLineOptions {
   unitText?: string;
   brief?: AuthorText | string;
   pins?: readonly PinInput[];
   retryAvailable?: boolean;
+  sourceTerms?: SourceTerms | string | null;
 }
 
 export interface LineCheckResult {
@@ -152,6 +168,21 @@ export declare function extractPayload(text: string, options?: { includeSpelled?
 export declare function extractPolarity(text: string): Pick<PayloadTokens, "negation" | "restriction" | "condition">;
 /** Whether a sentence carries a red flag: a contraindication, never, avoid, must not, or a command not to act. */
 export declare function isRedFlag(text: string): boolean;
+/** Whether text states a rule carrying an explicit exception (except, unless, salvo, excepto, a menos que). */
+export declare function hasRuleException(text: string): boolean;
+/** Whether text orders something under a condition and forbids nothing before its first stop. */
+export declare function isConditionalOrder(text: string): boolean;
+/** Whether text only advises against something and nowhere forbids it ("no recomendada", "is avoided"). */
+export declare function isMildAdvice(text: string): boolean;
+/** Whether a heading or label bans what stands under it ("Contraindications", "Nunca", "Errores a evitar"). */
+export declare function isBanLabel(text: string): boolean;
+/** The moment a "now" in text stands on, given just before the quote, that text leaves out; null when it owes none. */
+export declare function undatedNow(text: string, before: string): string | null;
+export declare function detectLanguage(text: string): "en" | "es" | "ca" | "ro" | "zh" | null;
+export declare function isWrongLanguage(text: string, outLang: string | null | undefined): boolean;
+export declare function isMedicalText(value: string | readonly { text?: string }[]): boolean;
+export declare function sourceTerms(text: string): SourceTerms;
+export declare function checkTerms(text: string, source: SourceTerms | string): TermsCheckResult;
 export declare function checkFormat(text: string): FormatCheckResult;
 export declare function checkPins(line: FoldLine | string, pins?: readonly PinInput[]): PinsCheckResult;
 export declare function checkMonotonic<T extends FoldLine | string>(stops: MonotonicStopsInput<T>): MonotonicCheckResult<T>;
@@ -170,6 +201,7 @@ export interface LadderChunkContext {
   stops: ReadonlyMap<string, LadderLocalStops>;
   pins?: readonly { elementId: string; quote: string }[];
   sectionIds?: readonly string[];
+  outLang?: string | null;
 }
 export interface LadderChunkResult {
   written: WrittenUnit[];
@@ -179,7 +211,7 @@ export interface LadderChunkResult {
   retried: string[];
 }
 /** What one retry entry names; an empty list is left out. */
-export interface RetryWords { lost?: string[]; added?: string[] }
+export interface RetryWords { lost?: string[]; added?: string[]; lang?: string }
 export declare function checkLadderChunk(
   ask: (retry: Record<string, RetryWords> | null) => Promise<unknown>,
   context: LadderChunkContext,

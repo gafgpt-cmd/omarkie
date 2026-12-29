@@ -17,6 +17,26 @@ function wideMetrics(parts: Part[]) {
   return { height: height + parts.reduce((sum, part) => sum + (part.spans ? part.height : 0), 0), rag };
 }
 
+// Columns that end further apart than this read as a hole in the sheet.
+const MAX_RAG = 180;
+
+/** `screen` with one table continued in the next column, at the row that levels the columns best; unchanged when none does. */
+function levelled(screen: Part[], tables: Map<number, { heights: number[]; frame: number }>) {
+  let best = screen, { height, rag } = wideMetrics(screen);
+  if (rag <= MAX_RAG) return screen;
+  screen.forEach((part, at) => {
+    const table = tables.get(part.block);
+    if (!table || part.spans) return;
+    const end = part.end ?? table.heights.length;
+    for (let cut = part.start + 1; cut < end; cut++) {
+      const piece = (from: number, to: number) => ({ ...part, start: from, end: to, height: table.frame + table.heights.slice(from, to).reduce((sum, value) => sum + value, 0) });
+      const split = [...screen.slice(0, at), piece(part.start, cut), piece(cut, end), ...screen.slice(at + 1)], next = wideMetrics(split);
+      if (next.rag < rag && next.height <= height) { best = split; ({ height, rag } = next); }
+    }
+  });
+  return best;
+}
+
 function outerHeight(element: HTMLElement) {
   return element.getBoundingClientRect().height + (parseFloat(getComputedStyle(element).marginBottom) || 0);
 }
@@ -49,6 +69,7 @@ export function useEstudioDensity(pane: RefObject<HTMLDivElement | null>, sheet:
     const covered = badge ? outerHeight(badge) + (parseFloat(getComputedStyle(badge).top) || 0) : 0;
     const twoColumns = getComputedStyle(grid).columnCount === "2";
     const screens: Part[][] = [[]];
+    const tables = new Map<number, { heights: number[]; frame: number }>();
     let limit = height - gridTop - covered;
     let stack: number[] = [], footer = 0;
     const next = () => {
@@ -73,6 +94,8 @@ export function useEstudioDensity(pane: RefObject<HTMLDivElement | null>, sheet:
       const blockHeight = outerHeight(child);
       const spans = twoColumns && getComputedStyle(child).columnSpan === "all";
       const room = height - covered;
+      const frame = Math.max(0, blockHeight - heights.reduce((sum, value) => sum + value, 0));
+      if (child.querySelector(".fold-estudio-table")) tables.set(block, { heights, frame });
       function add(start: number, end: number | undefined, cost: number) {
         screens.at(-1)!.push({ block, start, end, height: cost, spans });
         if (spans) footer += cost; else stack.push(cost);
@@ -82,7 +105,6 @@ export function useEstudioDensity(pane: RefObject<HTMLDivElement | null>, sheet:
         add(0, heights.length || undefined, blockHeight);
         return;
       }
-      const frame = Math.max(0, blockHeight - heights.reduce((sum, value) => sum + value, 0));
       let start = 0;
       while (start < heights.length) {
         let end = start + 1, used = frame + heights[start];
@@ -111,6 +133,7 @@ export function useEstudioDensity(pane: RefObject<HTMLDivElement | null>, sheet:
           screens[at + 1] = joined.slice(best);
         }
       }
+      screens.forEach((screen, at) => { screens[at] = levelled(screen, tables); });
     }
     setPlan({ sheet, size, wide, screens });
   });
