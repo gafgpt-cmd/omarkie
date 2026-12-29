@@ -954,8 +954,11 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
       continue;
     }
 
+    // "day 1 a 50 mg dose" is English: a bare "a" joins a range only where the two numbers open a line, a bracket or
+    // what follows a colon, and share a unit ("Febrícula (37,3 a 38 °C)").
     const isBareSpanishA = rangeSep !== null
       && /^\s+a\s+$/iu.test(rangeSep)
+      && !(match[6] && /(?:^|[(:])\s*$/u.test(text.slice(0, matchStart)))
       && !ES_RANGE_A_PREFIX_RE.test(text.slice(Math.max(0, matchStart - 16), matchStart));
     const isTupleContinuation = rangeSep !== null
       && /^\s*-\s*$/.test(rangeSep)

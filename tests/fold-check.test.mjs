@@ -574,6 +574,9 @@ test("number extraction handles descending spans, English article 'a', negative 
   assert.equal(checkLine("Give 50 mg on day 1.", "At day 1 a 50 mg dose was given.").ok, true);
   assert.equal(checkLine("At day 1 a 500 mg dose.", "At day 1 a 50 mg dose.").checks.number, "fail");
   assert.equal(checkLine("Dosis 10-20 mg.", "Administrar de 10 a 20 mg.").ok, true);
+  // A blind reader met "febrícula —?" over a note that gives the range (docs/fold-eval.md, note 41).
+  assert.equal(checkLine("Febrícula 37,3-38 °C.", "Febrícula (37,3 a 38 °C).").ok, true);
+  assert.equal(checkLine("Febrícula 37,3-39 °C.", "Febrícula (37,3 a 38 °C).").checks.number, "fail");
 
   assert.equal(checkLine("Base excess -40 mEq/L.", "Base excess -4 mEq/L.").checks.number, "fail");
   assert.equal(checkLine("Base excess -4 mEq/L.", "Base excess -4 mEq/L.").ok, true);
