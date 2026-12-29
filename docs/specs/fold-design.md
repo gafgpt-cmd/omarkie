@@ -251,7 +251,7 @@ Every model line vs its evidence quotes. Lexicons ES + EN from adhd-axi SKILL mo
 | restriction | solo, únicamente, siempre, only, always | kept if in evidence | same |
 | condition | si, cuando, en caso de, a menos que, if, when, unless | kept | same |
 | uncertainty / frequency | puede, posible, raro, frecuente, may, rare, common | not upgraded to certainty | same |
-| number + unit + direction | regex number + unit list (`mg mcg µg g mL L mmol mEq UI U % h min mg/kg pg/mL`), `> < ≥ ≤ ↑ ↓`, ranges | every number in line exists in evidence with same unit + direction | drop number cell → visible gap `—?`; never invent |
+| number + unit + direction | regex number + unit list (`mg mcg µg g mL L mmol mEq UI U % h min mg/kg pg/mL`), `> < ≥ ≤ ↑ ↓`, limits in words (`hasta el 80 %`, `pasa de`, `a partir de`, `or more`), ranges | every number in line exists in evidence with same unit + direction; in a study sheet a limit may take the one unit its own row, column or heading gives in brackets | drop number cell → visible gap `—?`; never invent |
 | scope | population (embarazo, pediatría, renal, pregnancy, children, CKD), version, jurisdiction | kept | same |
 | attribution | según, X et al., guideline names | kept | same |
 | Glass pins | every highlighted/magnet sentence | must appear at its unit's stop or go to `fuera del pliegue` | never silent |

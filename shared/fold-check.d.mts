@@ -21,6 +21,8 @@ export interface NumberToken {
   unit: string | null;
   rawUnit: string | null;
   direction: NumberDirection | null;
+  /** A second reading of the limit, from words around the number; null reads it as no limit. */
+  also?: NumberDirection | null;
   start: number;
   end: number;
   spelled?: boolean;

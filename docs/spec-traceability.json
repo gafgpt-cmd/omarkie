@@ -6,7 +6,7 @@
       "id": "fold-design",
       "path": "docs/specs/fold-design.md",
       "origin": "planning/fold/fold-design.md",
-      "sha256": "7118d1c99d570b1ed6d920d25ae75f7acc3d56d6b277f35d4be4ab85d9c2ce7c"
+      "sha256": "c9a73c878df495159037ffcb1857f6024c2650cac7e6d48e6e31a37dedb244ec"
     },
     {
       "id": "glass-fold-magic",
@@ -4713,7 +4713,7 @@
       "gaps": []
     },
     {
-      "id": "fold-design-1810eda69fb00a95",
+      "id": "fold-design-963feaf90cfdd7ec",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 4. Engine / 4.4 Payload-loss checker (`fold-check.mjs`)",
       "lines": [
@@ -4721,8 +4721,8 @@
         254
       ],
       "kind": "table-row",
-      "text": "| number + unit + direction | regex number + unit list (`mg mcg µg g mL L mmol mEq UI U % h min mg/kg pg/mL`), `> < ≥ ≤ ↑ ↓`, ranges | every number in line exists in evidence with same unit + direction | drop number cell → visible gap `—?`; never invent |",
-      "sourceText": "| number + unit + direction | regex number + unit list (`mg mcg µg g mL L mmol mEq UI U % h min mg/kg pg/mL`), `> < ≥ ≤ ↑ ↓`, ranges | every number in line exists in evidence with same unit + direction | drop number cell → visible gap `—?`; never invent |",
+      "text": "| number + unit + direction | regex number + unit list (`mg mcg µg g mL L mmol mEq UI U % h min mg/kg pg/mL`), `> < ≥ ≤ ↑ ↓`, limits in words (`hasta el 80 %`, `pasa de`, `a partir de`, `or more`), ranges | every number in line exists in evidence with same unit + direction; in a study sheet a limit may take the one unit its own row, column or heading gives in brackets | drop number cell → visible gap `—?`; never invent |",
+      "sourceText": "| number + unit + direction | regex number + unit list (`mg mcg µg g mL L mmol mEq UI U % h min mg/kg pg/mL`), `> < ≥ ≤ ↑ ↓`, limits in words (`hasta el 80 %`, `pasa de`, `a partir de`, `or more`), ranges | every number in line exists in evidence with same unit + direction; in a study sheet a limit may take the one unit its own row, column or heading gives in brackets | drop number cell → visible gap `—?`; never invent |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -4773,6 +4773,24 @@
           "case": "schema contract: each reply outside the shape or the job names its path",
           "evidence": "ASSERT-74d785684e6ccee2",
           "scope": "Malformed schema/raw-unit replies are rejected by exact field path."
+        },
+        {
+          "file": "tests/fold-check.test.mjs",
+          "case": "number: a small word between the limit and its number keeps the limit (ES + CA + EN)",
+          "evidence": "ASSERT-4155b45abc9908e6",
+          "scope": "Limits in words with an article before the number, and the near wordings that stay refused."
+        },
+        {
+          "file": "tests/fold-estudio.test.mjs",
+          "case": "Estudio check: a limit takes the one unit its heading gives, and no other unit or count does",
+          "evidence": "ASSERT-ad706f71b00ec933",
+          "scope": "One synthetic list; another unit, two units and a count leave the gap. No live model."
+        },
+        {
+          "file": "tests/fold-estudio.test.mjs",
+          "case": "Estudio check: a table value takes the unit of its own row or column before the heading's",
+          "evidence": "ASSERT-0cc5113476e22893",
+          "scope": "One synthetic table; the heading's unit never replaces the cell's own. No live model."
         }
       ],
       "gaps": []
@@ -41940,6 +41958,31 @@
         "expect.poll(async () => (await kept(\"first.md\")).filter(kind => kind === \"trace\")).toEqual([\"trace\"])",
         "expect(page.locator(\".toast\")).toContainText(\"A change to “first.md” was not kept. The disk is full.\")",
         "assert.deepEqual(problems, [], `${problems.length} of ${checks} checks failed`)"
+      ]
+    },
+    {
+      "id": "ASSERT-4155b45abc9908e6",
+      "file": "tests/fold-check.test.mjs",
+      "case": "number: a small word between the limit and its number keeps the limit (ES + CA + EN)",
+      "assertions": [
+        "assert.equal(checkLine(line, [quote]).checks.number, expected, `${line} from \"${quote}\"`)"
+      ],
+      "helper": "numberVerdicts"
+    },
+    {
+      "id": "ASSERT-ad706f71b00ec933",
+      "file": "tests/fold-estudio.test.mjs",
+      "case": "Estudio check: a limit takes the one unit its heading gives, and no other unit or count does",
+      "assertions": [
+        "assert.deepEqual(await valuesOf(list(\"Cut-offs (mg/dL)\"), asked(\"mg/dL\")), [\"≥ 190\", \"150-499\", NUMBER_GAP, NUMBER_GAP, NUMBER_GAP])"
+      ]
+    },
+    {
+      "id": "ASSERT-0cc5113476e22893",
+      "file": "tests/fold-estudio.test.mjs",
+      "case": "Estudio check: a table value takes the unit of its own row or column before the heading's",
+      "assertions": [
+        "assert.deepEqual(await valuesOf(table, [[\"≥ 6.5\", \"mg/dL\", \"≥ 6.5\"], [\"40\", \"mg/dL\", \"40\"], [\"850\", \"mg\", \"850\"]]), [NUMBER_GAP, NUMBER_GAP, NUMBER_GAP])"
       ]
     }
   ]

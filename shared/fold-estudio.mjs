@@ -2,7 +2,7 @@
 // checked chunk sheets into one sheet. No model call merges: dedupe, caps and order are code, so the same chunk
 // sheets give the same sheet whatever order they arrive in.
 
-import { NUMBER_GAP, checkFormat, checkLine, checkPins, countWords, retryWords } from "./fold-check.mjs";
+import { NUMBER_GAP, checkFormat, checkLine, checkPins, countWords, extractNumbers, retryWords } from "./fold-check.mjs";
 import {
   ESTUDIO_BLOCKS, ESTUDIO_FORMAT, ESTUDIO_LIMITS, ESTUDIO_REPLY_SCHEMA, ESTUDIO_VERSION,
   anchorQuote, estudioEvidence, estudioShapeProblems, evidenceFits, jsonSchemaProblems,
@@ -17,9 +17,12 @@ export function estudioElements(units) {
   const elements = new Map();
   units.forEach((unit, index) => {
     const cells = unit.cells ?? [];
-    elements.set(unit.elementId, { text: unit.text, unitId: unit.elementId, order: index, table: cells.length > 0 });
+    const heading = unit.headings?.at(-1);
+    elements.set(unit.elementId, { text: unit.text, unitId: unit.elementId, order: index, table: cells.length > 0, headings: [[], [heading]] });
     const headerRow = Math.min(...cells.map(cell => cell.row));
-    cells.forEach((cell, at) => elements.set(cell.elementId, { text: cell.text, unitId: unit.elementId, order: index + (at + 1) / (cells.length + 1), row: cell.row, header: cell.row === headerRow }));
+    const columnHeads = new Map(cells.filter(cell => cell.row === headerRow).map(cell => [cell.column, cell.text]));
+    const rowHeads = new Map(cells.filter(cell => cell.column === cells[0].column).map(cell => [cell.row, cell.text]));
+    cells.forEach((cell, at) => elements.set(cell.elementId, { text: cell.text, unitId: unit.elementId, order: index + (at + 1) / (cells.length + 1), row: cell.row, header: cell.row === headerRow, headings: [[rowHeads.get(cell.row), columnHeads.get(cell.column)], [heading]] }));
   });
   return elements;
 }
@@ -118,8 +121,45 @@ const repeats = (row, kept) => numbersOf(row) === numbersOf(kept)
 // An arrow label names a branch; its nodes carry the payload, so a label may add none of its own.
 const addedPayload = (text, evidence) => lossOf([{ added: checkLine(text, evidence).addedTokens }]);
 
+// The units a heading gives in brackets: "Cut-offs (mg/dL)" gives one. One letter may be a name ("Vitamin (D)").
+const bracketUnits = heading => [...String(heading ?? "").matchAll(/\(([^()]*)\)/gu)]
+  .flatMap(([, inner]) => inner.split(/\s*[,;]\s*|\s+(?:o|or|y|and|i)\s+/u))
+  .filter(part => (part.length > 1 || /[%€$£]/u.test(part)) && extractNumbers(`1 ${part}`).some(token => token.unit && token.raw === `1 ${part}`));
+
+// An escaped sign right before a quote. A bare ">" may open a quote block or close a tag, and "-\>" is an arrow.
+const CUT_SIGN_RE = /(?<![-=])\\([<>]=?)[^\S\n]?$/u;
+// An element's text runs its list items together on one line.
+const ITEM_RE = /\s[-*+]\s/u;
+/**
+ * Numbers of the quotes as the note gives them, where the quote alone leaves something out: the sign before a quote that
+ * starts at its number ("\> 50,000"), and the one unit its own list item, row or column, or else the heading above,
+ * gives for a bare limit, range or whole cell ("LDL ≥ 190" under "Cut-offs (mg/dL)"; never "≥ 2 risk factors"). They
+ * hold no words, so they ground numbers only.
+ */
+function numbersBeside(evidence, elements) {
+  const beside = [];
+  for (const entry of evidence) {
+    const element = elements.get(entry.elementId);
+    if (!element || !Number.isSafeInteger(entry.start)) continue;
+    const sign = /^\d/u.test(entry.quote) ? element.text.slice(0, entry.start).match(CUT_SIGN_RE)?.[1] ?? "" : "";
+    const end = entry.start + entry.quote.length, following = element.text.slice(end);
+    const item = `${element.text.slice(0, entry.start).split(ITEM_RE).at(-1)}${entry.quote}${following.split(ITEM_RE)[0]}`;
+    const [nearest, ...above] = element.headings;
+    const units = [[item, ...nearest], ...above].map(group => [...new Set(group.flatMap(bracketUnits))]).find(list => list.length) ?? [];
+    for (const token of extractNumbers(entry.quote)) {
+      const signed = token.start === 0 ? `${sign}${token.raw}` : token.raw;
+      if (signed !== token.raw) beside.push(signed);
+      const after = entry.quote.slice(token.end) + following;
+      const bounded = signed !== token.raw || token.direction || token.also || token.high !== undefined || element.text.trim() === token.raw;
+      if (units.length === 1 && !token.unit && bounded && /^(?:\s*(?:$|[.,;:)\]])|\s[-*+]\s)/u.test(after)) beside.push(`${token.also ?? ""}${signed} ${units[0]}`);
+    }
+  }
+  return beside.map(quote => ({ quote }));
+}
+
 // Numbers no quote holds become the visible gap "—?"; the field keeps every other word.
-const grounded = (text, evidence) => (text ? checkLine(text, evidence).text : text);
+const numberCheck = (text, evidence, elements) => checkLine(text, [...evidence, ...numbersBeside(evidence, elements)]);
+const grounded = (text, evidence, elements) => (text ? numberCheck(text, evidence, elements).text : text);
 const markup = (...texts) => texts.some(text => typeof text === "string" && text && !checkFormat(text).ok);
 
 // A value that already gives its unit ("38 °C", "1 mg/kg every 6 hours") would show it twice. A value that ends in a
@@ -135,18 +175,18 @@ function unitOnce(item) {
  * Checks one line item: `{ item }` passes (invented numbers gapped), `{ loss, item }` lost or added payload words,
  * `{ long, item }` runs over its word cap, `{ drop }` cannot stand (bad shape, quote, markup).
  */
-function checkItem(kind, item, fits, schema = ITEM_SCHEMA[kind]) {
+function checkItem(kind, item, fits, elements, schema = ITEM_SCHEMA[kind]) {
   if (schema && jsonSchemaProblems(schema, item, kind).length) return { drop: "schema" };
   if (!item.evidence.every(fits)) return { drop: "evidence" };
   const spec = FLAT[kind];
   if (markup(...spec.fields.map(field => item[field]))) return { drop: "format" };
   if (kind === "numeros") item = unitOnce(item);
   const fixed = { ...item };
-  for (const field of spec.fields) if (field !== "value" && field !== "unit") fixed[field] = grounded(item[field], item.evidence);
+  for (const field of spec.fields) if (field !== "value" && field !== "unit") fixed[field] = grounded(item[field], item.evidence, elements);
   if (kind === "numeros") {
     // An aside after the number ("10 (one every 6 seconds)") would part it from its unit, so the unit is read before it.
     const [, amount, aside] = item.value.match(/^([^()]*)(\([^()]*\))?$/u) ?? [null, item.value];
-    if (checkLine([amount.trim(), item.unit, aside].filter(Boolean).join(" "), item.evidence).checks.number === "fail") fixed.value = NUMBER_GAP;
+    if (numberCheck([amount.trim(), item.unit, aside].filter(Boolean).join(" "), item.evidence, elements).checks.number === "fail") fixed.value = NUMBER_GAP;
   }
   if (!spec.plain) {
     const loss = semanticLoss(spec.fields.map(field => item[field]).filter(Boolean).join("; "), item.evidence);
@@ -185,7 +225,7 @@ function checkReply(reply, elements, onSheet = () => false) {
   });
   // `block` names the sheet block the reader and the stored sheet know; `kind` the line shape inside it.
   const flat = (block, item, place, fragment, kind = block) => {
-    const result = checkItem(kind, item, fits);
+    const result = checkItem(kind, item, fits, elements);
     if (result.drop) return drop(block, item);
     if (result.loss || result.long) return hold(block, fragment(result.item), result);
     place(result.item);
@@ -228,13 +268,13 @@ function checkReply(reply, elements, onSheet = () => false) {
       const rows = [];
       for (const row of table.rows) {
         if (onSheet(table.title, row)) continue;
-        const cells = row.cells.map(cell => checkItem("cell", cell, fits, null));
+        const cells = row.cells.map(cell => checkItem("cell", cell, fits, elements, null));
         const verdict = nested(cells);
         if (verdict.drop || markup(row.label)) { drop("vs", row); continue; }
         const quoted = evidenceOf(row), own = sourceRows(quoted);
         const rowEvidence = [...quoted, ...sourceCells(element => own.has(`${element.unitId}\u0001${element.row}`))];
         // A whole table holds the other rows' numbers too, so it grounds no label.
-        const label = grounded(row.label, [...rowEvidence, ...passages(quoted.filter(entry => !elements.get(entry.elementId).table))]);
+        const label = grounded(row.label, [...rowEvidence, ...passages(quoted.filter(entry => !elements.get(entry.elementId).table))], elements);
         const fixed = { ...row, label, cells: cells.map(cell => cell.item) };
         const loss = semanticLoss([row.label, ...row.cells.map(cell => cell.text)].filter(Boolean).join("; "), rowEvidence);
         if (loss) hold("vs", { vs: [{ ...table, rows: [fixed] }] }, { loss });
@@ -242,29 +282,29 @@ function checkReply(reply, elements, onSheet = () => false) {
       }
       const tablesOf = new Set(evidence.map(entry => elements.get(entry.elementId)?.unitId));
       const headers = sourceCells(element => element.header && tablesOf.has(element.unitId));
-      const columns = table.columns.map((column, at) => grounded(column, [...evidence, ...headers, ...passages(table.rows.flatMap(row => row.cells[at]?.evidence ?? []))]));
-      return { item: rows.length ? { title: grounded(table.title, [...evidence, ...passages(evidence)]), columns, rows } : null };
+      const columns = table.columns.map((column, at) => grounded(column, [...evidence, ...headers, ...passages(table.rows.flatMap(row => row.cells[at]?.evidence ?? []))], elements));
+      return { item: rows.length ? { title: grounded(table.title, [...evidence, ...passages(evidence)], elements), columns, rows } : null };
     });
   }
   for (const flow of list("flujo")) {
     whole("flujo", flow, () => {
       if (markup(flow.title, ...flow.edges.map(edge => edge.label))) return { drop: true };
-      const nodes = flow.nodes.map(node => checkItem("node", node, fits, null));
+      const nodes = flow.nodes.map(node => checkItem("node", node, fits, elements, null));
       const verdict = nested(nodes);
       if (verdict.drop) return { drop: true };
       const byId = new Map(flow.nodes.map(node => [node.id, node]));
       const edges = flow.edges.map(edge => {
         if (!edge.label) return { edge };
         const evidence = [...byId.get(edge.from).evidence, ...byId.get(edge.to).evidence];
-        return { edge: { ...edge, label: grounded(edge.label, evidence) }, loss: addedPayload(edge.label, evidence) };
+        return { edge: { ...edge, label: grounded(edge.label, evidence, elements) }, loss: addedPayload(edge.label, evidence) };
       });
-      return { loss: lossOf([verdict.loss, ...edges.map(edge => edge.loss)]), item: { title: grounded(flow.title, evidenceOf(flow)), nodes: nodes.map(node => node.item), edges: edges.map(edge => edge.edge) } };
+      return { loss: lossOf([verdict.loss, ...edges.map(edge => edge.loss)]), item: { title: grounded(flow.title, evidenceOf(flow), elements), nodes: nodes.map(node => node.item), edges: edges.map(edge => edge.edge) } };
     });
   }
   for (const mnemonic of list("mnemonics")) {
     whole("mnemonics", mnemonic, () => {
       if (markup(mnemonic.label, mnemonic.word, ...mnemonic.items.map(item => item.letter))) return { drop: true };
-      const items = mnemonic.items.map(item => checkItem("letter", item, fits, null));
+      const items = mnemonic.items.map(item => checkItem("letter", item, fits, elements, null));
       const verdict = nested(items);
       return verdict.drop ? { drop: true } : { loss: verdict.loss, item: { ...mnemonic, items: items.map(item => item.item) } };
     });

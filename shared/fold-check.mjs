@@ -629,6 +629,40 @@ const VERBAL_DIR_MAP = new Map(VERBAL_DIRECTIONS.map(([phrase, dir]) => [phrase.
 
 const TRAILING_DIR_RE = new RegExp(`^\\s+(?:(max|máx|máximo|maximum|màx|màxim)|(min|mín|mínimo|minimum|mínim))${BOUND_R}`, "iu");
 
+// Words that bound a number as a sign does, though the note never puts them right before it: an article in between
+// ("hasta el 80 %", "superior al 5 %"), a verb ("pasa de 1.500 €"), a start ("a partir de los 65 años"), or the limit
+// after the number ("65 years or older"). They give the number a second reading beside its plain one, so a line that
+// passed without the limit still passes. "over a", "under the" and the like measure time or place, so they give none.
+const ARTICLE_LIMIT_RE = new RegExp(
+  `${BOUND_L}(${phraseAlt(VERBAL_DIRECTIONS.map(([phrase]) => phrase).filter(phrase => !/(?:^|\s)(?:over|under|above|below)$/.test(phrase)))})(?:ls?|(?:ls?)?\\s+(?:el|els|los|las|les|una?|the|an?))\\s+$`,
+  "iu",
+);
+const STARTING_AT_RE = new RegExp(`${BOUND_L}a\\s+partir\\s+de(?:ls?|\\s+(?:los|las|les))?\\s+$`, "iu");
+const PASSING_RE = new RegExp(`${BOUND_L}(?:pas(?:a|an|e|en)|pass(?:a|en|i|in))\\s+de(?:ls?|\\s+(?:los|las|les))?\\s+$`, "iu");
+const PASSING_NEGATED_RE = new RegExp(`${BOUND_L}(?:no|nunca|jamás|ni|sin|tampoco|mai|sense|tampoc)${BOUND_R}[^.,;:\\n]*$`, "iu");
+// "Pasa de 40 mg a 80 mg" is a change and gives no limit.
+const PASSING_TO_RE = new RegExp(`^[^.,;:\\n]*?${BOUND_L}(?:a|als?|hasta|fins)${BOUND_R}`, "iu");
+// "Las 8 h" is a time of day as often as a length.
+const CLOCK_ARTICLE_RE = new RegExp(`${BOUND_L}(?:las|les)\\s+$`, "iu");
+// One word may part the number from its limit: "1,000 volts or more" counts in a unit this checker does not know. "10 mg
+// or more often" and "10 mg or more than two doses" say something else.
+const TRAILING_LIMIT_RE = new RegExp(
+  `^(?:[^\\S\\n]+\\p{L}+)?[^\\S\\n]+(?:or|o)[^\\S\\n]+(?:(less|fewer|younger|lower|below|under|earlier|menos|menor(?:es)?|inferior(?:es|s)?|menys|menors?)|(more|older|greater|higher|above|over|later|más|mayor(?:es)?|superior(?:es|s)?|més|majors?))${BOUND_R}(?![^\\S\\n]+(?:often|frequent\\p{L}*|a|al|than|que|de|del|frecuen\\p{L}*|freqüen\\p{L}*|sovint|\\p{L}+(?:ly|mente|ment))${BOUND_R})`,
+  "iu",
+);
+
+function wordLimit(text, start, end, unit) {
+  const before = text.slice(Math.max(0, start - 64), start);
+  if (unit === "h" && CLOCK_ARTICLE_RE.test(before)) return null;
+  const phrase = before.match(ARTICLE_LIMIT_RE);
+  if (phrase) return VERBAL_DIR_MAP.get(phrase[1].toLowerCase().replace(/\s+/g, " ")) ?? null;
+  if (STARTING_AT_RE.test(before)) return "≥";
+  const passing = before.match(PASSING_RE);
+  if (passing) return PASSING_NEGATED_RE.test(before.slice(0, passing.index)) || PASSING_TO_RE.test(text.slice(end, end + 80)) ? null : ">";
+  const trailing = text.slice(end, end + 48).match(TRAILING_LIMIT_RE);
+  return trailing ? (trailing[1] ? "≤" : "≥") : null;
+}
+
 function normalizeSymDirection(sym) {
   if (!sym) return null;
   if (sym === ">=") return "≥";
@@ -695,6 +729,8 @@ const SPELLED_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:(?:twenty|thirty|forty|fifty|s
 // "fever over 5 days") and single ages ("over 65 years") keep it.
 const DURATION_UNITS = new Set(["min", "h", "d", "wk", "mo"]);
 const SPAN_LEAD_RE = /(?<![\p{L}\p{N}])(?:(?:infus|inject|administ|give|given|giv|taper|titrat|deliver|push|run|wean|reduc)\p{L}*(?:\s+(?!(?:if|when|unless|while)(?![\p{L}]))\S+){0,4}|\d+(?:[.,]\d+)*\s*\p{L}+(?:\s+(?:IV|IM|SC|IO))?|(?:IV|IM|SC|IO|bolus|infusion))\s+$/iu;
+// A route or a pace in words leads the same span ("given intravenously over 15 minutes").
+const ROUTE_LEAD_RE = /(?<![\p{L}\p{N}])(?:intra\p{L}+ly|subcutaneously|slowly|rapidly|evenly|gradually|continuously)\s+over\s+$/iu;
 const isOverDuration = (key, unit, high, before) => key === "over"
   && (high !== undefined ? DURATION_UNITS.has(unit) || unit === "yr" : DURATION_UNITS.has(unit) && SPAN_LEAD_RE.test(before));
 
@@ -707,6 +743,13 @@ function verbalDirection(text, start, unit, high) {
   const at = beforeStart + verbal.index;
   if (!direction || isOverDuration(key, unit, high, text.slice(Math.max(0, at - 64), at))) return null;
   return { direction, start: at };
+}
+
+// The second way a number's limit may be read, undefined when there is none.
+function otherReading(text, { start, end, unit, direction, high, numberStart }) {
+  if (high !== undefined) return undefined;
+  if (direction === null) return wordLimit(text, start, end, unit) ?? undefined;
+  return direction === ">" && DURATION_UNITS.has(unit) && ROUTE_LEAD_RE.test(text.slice(Math.max(0, numberStart - 48), numberStart)) ? null : undefined;
 }
 
 export function extractNumbers(source, { includeSpelled = false } = {}) {
@@ -818,6 +861,7 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
         end += trailing[0].length;
       }
     }
+    const also = otherReading(text, { start, end, unit: canonicalizeUnit(rawUnit), direction, high, numberStart: matchStart });
 
     tokens.push({
       raw: text.slice(start, end).trim(),
@@ -826,6 +870,7 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
       unit: canonicalizeUnit(rawUnit),
       rawUnit,
       direction,
+      ...(also === undefined ? {} : { also }),
       start,
       end,
     });
@@ -849,12 +894,14 @@ export function extractNumbers(source, { includeSpelled = false } = {}) {
         direction = verbal.direction;
         start = verbal.start;
       }
+      const also = otherReading(text, { start, end: m.end, unit: canonicalizeUnit(rawUnit), direction, numberStart: m.index });
       tokens.push({
         raw: text.slice(start, m.end).trim(),
         value: negative ? -val : val,
         unit: canonicalizeUnit(rawUnit),
         rawUnit,
         direction,
+        ...(also === undefined ? {} : { also }),
         start,
         end: m.end,
         spelled: true,
@@ -1152,6 +1199,14 @@ export function checkFormat(text) {
 }
 
 // --- Per-class semantic comparisons ---
+// Three wordings part a "no" from what it negates. Joined, "si entonces no llega" is "si no llega", "no hace falta
+// ninguna" negates once (never across "y": "no A y ninguna B" is two), and "no es técnicamente posible" is
+// "técnicamente no posible".
+const PARTED_IF_NOT_RE = new RegExp(`${BOUND_L}(si)\\s+(?:entonces|aún|todavía|aleshores|llavors|encara)\\s+(no)${BOUND_R}`, "giu");
+const SECOND_NONE_RE = new RegExp(`(?<=${BOUND_L}(?:no|sin|sense)(?:\\s+(?!(?:y|e|o|u|i|ni|pero|però|sino)${BOUND_R})[^\\s.,;:!?]+){0,6}\\s+)(?:ningún|ningun[oa]s?|ningú)${BOUND_R}`, "giu");
+const PARTED_POSSIBLE_RE = new RegExp(`${BOUND_L}(no|not)\\s+((?:(?:es|son|sea|sean|era|fue|és|són|sigui|be)\\s+)?(?:\\p{L}+(?:mente|ment|ly)\\s+)?)(?=poss?ibles?${BOUND_R})`, "giu");
+const joinNegations = text => text.replace(PARTED_IF_NOT_RE, "$1 $2").replace(SECOND_NONE_RE, "").replace(PARTED_POSSIBLE_RE, "$2$1 ");
+
 function compareNegation(lineTokens, evTokens, lineCond, evCond, action) {
   const evPlain = evTokens.filter(t => t.kind === "negation" || t.kind === "contraindication");
   const linePlain = lineTokens.filter(t => t.kind === "negation" || t.kind === "contraindication");
@@ -1372,6 +1427,9 @@ function compareUncertainty(lineTokens, evTokens, action) {
   return findings;
 }
 
+const limitReadings = token => ("also" in token ? [token.direction, token.also] : [token.direction]);
+const sameLimit = (a, b) => limitReadings(a).some(reading => limitReadings(b).includes(reading));
+
 function numberMatches(lineNum, evNums, peerLineNums = []) {
   if (lineNum.high !== undefined) {
     const exactRange = evNums.some(
@@ -1391,7 +1449,7 @@ function numberMatches(lineNum, evNums, peerLineNums = []) {
   }
 
   const exact = evNums.some(
-    e => e.high === undefined && e.value === lineNum.value && e.unit === lineNum.unit && e.direction === lineNum.direction,
+    e => e.high === undefined && e.value === lineNum.value && e.unit === lineNum.unit && sameLimit(e, lineNum),
   );
   if (exact) return { ok: true };
 
@@ -1821,6 +1879,21 @@ export function checkLine(line, evidence, options = {}) {
     scope: compareScope(linePayload.scope, evPayload.scope, semanticAction),
     attribution: compareAttribution(linePayload.attribution, evPayload.attribution, semanticAction, workingText),
   };
+
+  // Only a line that holds every negation, condition and doubt of the joined reading passes on it.
+  const polarity = ["negation", "condition", "uncertainty"];
+  if (polarity.some(cls => classFindings[cls].length)) {
+    const [joinedLine, joinedEvidence] = [workingText, evidenceText].map(joinNegations);
+    if (joinedLine !== workingText || joinedEvidence !== evidenceText) {
+      const said = extractPayload(joinedLine), quoted = extractPayload(joinedEvidence, { includeSpelled: true });
+      const left = [
+        ...compareNegation(said.negation, quoted.negation, said.condition, quoted.condition, semanticAction),
+        ...compareCondition(said.condition, quoted.condition, said.negation, quoted.negation, semanticAction),
+        ...compareUncertainty(said.uncertainty, quoted.uncertainty, semanticAction),
+      ];
+      if (!left.length) for (const cls of polarity) classFindings[cls] = [];
+    }
+  }
 
   const numRes = compareNumbers(workingText, linePayload.number, evPayload.number);
   workingText = numRes.sanitized;
