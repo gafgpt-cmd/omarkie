@@ -1,6 +1,6 @@
 import { NUMBER_GAP } from "./fold-check.mjs";
 import { leftOutByPart, leftOutOf } from "./fold-choice.mjs";
-import { estudioElements, isRuleExceptionTable } from "./fold-estudio.mjs";
+import { estudioElements, filledColumns, isRuleExceptionTable } from "./fold-estudio.mjs";
 import { foldTopic } from "./fold-topic.mjs";
 import { clockLabel } from "./voice.mjs";
 
@@ -72,11 +72,11 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
   list(label("Typical case"), sheet.caso, item => fact(`**${inline(item.entity)}:** ${inline(item.text)}`, item));
   for (const comparison of sheet.vs) {
     const title = inline(comparison.title);
-    const ruleTable = isRuleExceptionTable(comparison);
+    const ruleTable = isRuleExceptionTable(comparison), shown = filledColumns(comparison);
     blocks.push(`## ${ruleTable ? title : label("{{title}} (vs)").replace("{{title}}", () => title)}`);
-    table([label(ruleTable ? "Action" : "Name"), ...comparison.columns.map(inline)], comparison.rows.map(row => [
+    table([label(ruleTable ? "Action" : "Name"), ...shown.map(at => inline(comparison.columns[at]))], comparison.rows.map(row => [
       `${inline(row.label)}${row.stars ? ` ${"★".repeat(row.stars)}` : ""}`,
-      ...row.cells.map(cell => fact(inline(cell.text), cell)),
+      ...shown.map(at => fact(inline(row.cells[at].text), row.cells[at])),
     ]));
   }
   const stepText = node => (node.text === NUMBER_GAP ? label("A step is missing here: read it in the note") : node.text);

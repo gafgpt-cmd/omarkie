@@ -1,6 +1,6 @@
 import { Component, createContext, Fragment, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
 import { leftOutByPart, leftOutOf } from "../../../shared/fold-choice.mjs";
-import { estudioElements, isRuleExceptionTable } from "../../../shared/fold-estudio.mjs";
+import { estudioElements, filledColumns, isRuleExceptionTable } from "../../../shared/fold-estudio.mjs";
 import { estudioMarkdown } from "../../../shared/fold-export.mjs";
 import { NUMBER_GAP, estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
 import { sheetNumberClaims, type SheetVerificationCell } from "../../../shared/fold-verify.mjs";
@@ -511,14 +511,14 @@ export function FoldEstudio({ title, units, study, projection, saved, note, vaul
       <Fact id={`case-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.entity}:</strong> {item.text}</Fact>
     </li>)}</ul></Block>);
     sheet.vs.forEach((table, index) => {
-      const ruleTable = isRuleExceptionTable(table);
+      const ruleTable = isRuleExceptionTable(table), shown = filledColumns(table);
       rows(table.rows, entries => <Block heading={ruleTable ? table.title : t("{{title}} (vs)", { title: table.title })}>
         <div className="fold-estudio-table"><table aria-label={table.title}>
           <thead><tr><th scope="col">{t(ruleTable ? "Action" : "Name")}</th>
-            {table.columns.map((column, at) => <th key={at} scope="col">{column}</th>)}</tr></thead>
+            {shown.map(col => <th key={col} scope="col">{table.columns[col]}</th>)}</tr></thead>
           <tbody>{entries.map(({ item: row, at }) => <tr key={at} data-estudio-row>
             <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
-            {row.cells.map((cell, col) => <td key={col}><Fact id={`vs-${index}-${at}-${col}`} evidence={cell.evidence} quote={cell.text}>{cell.text}</Fact></td>)}
+            {shown.map(col => <td key={col}><Fact id={`vs-${index}-${at}-${col}`} evidence={row.cells[col].evidence} quote={row.cells[col].text}>{row.cells[col].text}</Fact></td>)}
           </tr>)}</tbody>
         </table></div>
       </Block>);

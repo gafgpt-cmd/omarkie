@@ -1096,6 +1096,33 @@ test("Estudio retry: a passed row sent back with fewer of its numbers stays one 
   assert.deepEqual(estudio.vs[0].rows.map(({ label, cells: [cell] }) => [label, cell.text]), [["Substrate fluid", "5% glucose at 125 ml/h with potassium"], ["Insulin", "0.5 units/h"]]);
 });
 
+test("Estudio retry: a table sent back under a new title, or its row in the plural, is told once", async () => {
+  // From the blind reading of a spinal and a pottery note: the emergency table stood twice, and "Poros" under "Poro".
+  const text = "Pain: call for help. High spinal: 100% oxygen. No block at 15 min: repeat once. Poro: agujerito liso. Ampolla: borde cortante.";
+  const table = (title, ...rows) => ({ title, columns: ["Action"], rows }), pain = vsRow("Pain", ["Call for help", "Pain: call for help"]), high = vsRow("High spinal", ["100% oxygen", "High spinal: 100% oxygen"]);
+  const block = value => vsRow("No block", [value, "No block at 15 min: repeat once"]);
+  const failed = await answered(extractUnits(text), { vs: [table("Failed, inadequate or high spinal", block("Repeat once at 20 min"), pain, high)] }, { vs: [table("Failed or high block", block("Repeat once at 15 min"), pain, high)] });
+  assert.deepEqual(failed.estudio.vs.map(({ rows }) => rows.map(row => row.label)), [["Pain", "High spinal", "No block"]]);
+  const look = (one, two) => ({ vs: [table("Defects", vsRow(one, ["Agujerito liso", "Poro: agujerito liso"]), vsRow(two, ["Borde cortante", "Ampolla: borde cortante"]))] });
+  const defects = await answered(extractUnits(text), { vs: [{ ...look("Poro", "Ampolla").vs[0] }, table("Failed", block("Repeat once at 20 min"), pain)] }, look("Poros", "Ampollas"));
+  assert.deepEqual(defects.estudio.vs.find(({ title }) => title === "Defects").rows.map(row => row.label), ["Poro", "Ampolla"]);
+  // The thyroid storm note: the steroids came back under the drug's name, the class word quoted on its own.
+  const storm = extractUnits("Corticoides: Hidrocortisona 300 mg IV carga; frenan la hormona. Dolor: paracetamol 1 g; baja la fiebre. Pulso: propranolol 60 mg; baja la frecuencia.");
+  const drugs = (...rows) => ({ vs: [{ title: "Drugs", columns: ["Dose", "Why"], rows }] });
+  const pulse = vsRow("Pulso", ["Propranolol 60 mg", "propranolol 60 mg"], ["Baja la frecuencia", "baja la frecuencia"]), ache = dose => vsRow("Dolor", [dose, "paracetamol 1 g"], ["Baja la fiebre", "baja la fiebre"]);
+  const steroid = await answered(storm, drugs(vsRow("Corticoides", ["Hidrocortisona 300 mg IV carga"], ["Frenan la hormona", "frenan la hormona"]), pulse, ache("Paracetamol 2 g")),
+    drugs(vsRow("Hidrocortisona", ["300 mg IV carga", "Hidrocortisona 300 mg IV carga"], ["Corticoides; frenan la hormona", "Corticoides", "frenan la hormona"]), pulse, ache("Paracetamol 1 g")));
+  assert.deepEqual(steroid.estudio.vs.flatMap(({ rows }) => rows.map(row => row.label)), ["Corticoides", "Dolor", "Pulso"]);
+});
+
+test("Estudio export: a column no row fills is left out, and one exception keeps it", () => {
+  // From the same blind reading: a table of bans with an "Exception" column of dashes only.
+  const evidence = [{ elementId: "p0", quote: "Never start", sentence: 0, start: 0, end: 11 }];
+  const page = (...exceptions) => estudioMarkdown("Bans", { estudio: mergeEstudio([{ vs: [{ title: "Bans", columns: ["Rule", "Exception"], rows: exceptions.map((text, at) => ({ label: `Ban ${"AB"[at]}`, stars: 0, cells: [{ text: "Never start", evidence }, { text, evidence }] })) }] }]), meta: { model: "m" } });
+  assert.match(page("—", "—"), /\| Action \| Rule \|\n\| --- \| --- \|\n\| Ban A \| Never start\S* \|\n/);
+  assert.match(page("—", "Unless paid"), /\| Action \| Rule \| Exception \|[\s\S]*\| Ban B \| Never start\S* \| Unless paid\S* \|/);
+});
+
 test("Estudio merge: an exception a table gives a ban is told once, though each part's sheet is merged again", () => {
   const at = (text, id) => [{ elementId: id, quote: text, sentence: 0, start: 0, end: text.length }];
   const ban = (text, id) => ({ text, why: "", stars: 1, evidence: at(text, id) });

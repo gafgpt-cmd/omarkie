@@ -121,6 +121,11 @@ export const isRuleExceptionTable = table => Array.isArray(table?.columns)
   && table.columns.length === 2
   && RULE_COL_RE.test(String(table.columns[0] ?? "").trim())
   && EXC_COL_RE.test(String(table.columns[1] ?? "").trim());
+/** Where the columns stand that say something in some row: a table of bans none of which has an exception shows no empty column. */
+export const filledColumns = table => {
+  const filled = table.columns.flatMap((_, at) => (table.rows.some(row => /[\p{L}\p{N}]/u.test(row.cells[at]?.text ?? "")) ? [at] : []));
+  return filled.length ? filled : table.columns.map((_, at) => at);
+};
 
 // The payload words that refuse some items: `lost` to put back, `added` to take out; null when there are none.
 function lossOf(parts) {
@@ -214,21 +219,24 @@ const rowWithColumnsText = (row, columns = []) =>
 
 // A second row under the label of `kept` is no second fact when `kept` shows all of it: each of its numbers, the same quoted
 // words, and every "never" or "only if" those quotes hold. A short quote ("Yes") may be anchored at an earlier "Yes" of
-// its paragraph, so words one quote holds of the other count too.
+// its paragraph, so words one quote holds of the other count too, as does a quote of nothing but that label.
 const numbersIn = value => [...new Set(numbersOf(value).split("|"))].join("|");
 const shows = (kept, row) => { const held = new Set(numbersIn(kept).split("|")); return numbersIn(row).split("|").every(number => !number || held.has(number)); };
 const repeats = (row, kept, columns = []) => shows(kept, row)
-  && evidenceOf(row).every(entry => evidenceOf(kept).some(other => entry.elementId === other.elementId
+  && evidenceOf(row).every(entry => sameWords(entry.quote, kept.label) || evidenceOf(kept).some(other => entry.elementId === other.elementId
     && (overlaps(entry, other) || entry.quote.includes(other.quote) || other.quote.includes(entry.quote))))
   && (sameWords(textOf(row), textOf(kept)) || !semanticLoss(textOf(kept), evidenceOf(row), null, rowWithColumnsText(kept, columns))?.lost);
+
+// A word and what it may be without its plural ("Poros", "temblores"); a sign or a short name ("AS") has no other form.
+const numberless = word => [word, ...(/^\p{L}{4,}s$/u.test(word) ? [word.slice(0, -1), word.replace(/es$/u, "")] : [])];
 
 // A retry may send a passed row back under a new name ("Plasma para el INR" for "Corregir INR con plasma"). A label with a
 // word, letter or sign the kept row lacks ("Clase B" beside "Clase A", "<30") names something else, though both quote one passage.
 const LABEL_LINK_RE = /^(?:el|la|los|las|els|les|de|del|dels|para|per|con|amb|the|of|for|with)$/u;
 const labelWords = text => String(text ?? "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().split(/[\s,;:.()]+/u).filter(Boolean);
 const relabels = (row, kept, columns) => {
-  const words = labelWords(row.label).filter(word => !LABEL_LINK_RE.test(word)), shown = new Set(labelWords(textOf(kept)));
-  return words.length > 0 && words.every(word => shown.has(word)) && repeats(row, kept, columns);
+  const words = labelWords(row.label).filter(word => !LABEL_LINK_RE.test(word)), shown = new Set(labelWords(textOf(kept)).flatMap(numberless));
+  return words.length > 0 && words.every(word => numberless(word).some(form => shown.has(form))) && repeats(row, kept, columns);
 };
 
 // Two parts of a note may each open the table of one topic ("Special cases", "Special cases in sepsis"). A title within
@@ -238,6 +246,11 @@ function sameTopic(a, b) {
   return [...short].every(word => long.has(word))
     && b.rows.some(row => a.rows.some(kept => sameWords(kept.label, row.label) && (repeats(row, kept, a.columns) || repeats(kept, row, a.columns))));
 }
+
+// A retry may also send a passed table back under a new title ("Failed or high block" for "Failed, inadequate or high
+// spinal"): two rows or more, all of them on the other table already, are no second table.
+const retitles = (table, kept) => table.rows.length > 1 && kept.columns.length === table.columns.length
+  && table.rows.every(row => kept.rows.some(other => sameWords(other.label, row.label) && repeats(row, other, kept.columns)));
 
 // An arrow label names a branch; its nodes carry the payload, so a label may add none of its own.
 const addedPayload = (text, evidence) => lossOf([{ added: checkLine(text, evidence).addedTokens }]);
@@ -751,7 +764,7 @@ export function mergeEstudio(sheets, { elements, limits: L = ESTUDIO_LIMITS } = 
   for (const table of all("vs")) {
     // Bans that carry their own exception share one Action | Rule | Exception table, whichever chunk wrote them.
     const match = tables.find(other => (isRuleExceptionTable(other) && isRuleExceptionTable(table))
-      || (sameWords(other.columns.join("\u0001"), table.columns.join("\u0001")) && (sameWords(other.title, table.title) || sameTopic(other, table))));
+      || (sameWords(other.columns.join("\u0001"), table.columns.join("\u0001")) && (sameWords(other.title, table.title) || sameTopic(other, table) || retitles(table, other) || retitles(other, table))));
     if (match && countWords(table.title) < countWords(match.title)) match.title = table.title;
     // A retry's rows arrive after the ones that passed: the note's order puts a dose band back between its neighbours.
     if (match) match.rows = ordered([...match.rows, ...table.rows]);
