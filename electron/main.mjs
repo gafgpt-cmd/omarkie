@@ -554,6 +554,57 @@ async function closeGlassRuntimeNow({ outside = true } = {}) {
   if (outside) await closeOutsideGlass();
   if (current.folder) debugLog("glass closed");
 }
+let pendingExternalMoves = [];
+function emitExternalMoves(items) {
+  if (!items.length) return;
+  if (window && !window.isDestroyed() && rendererReady) window.webContents.send("workspace:external-moves", items);
+  else pendingExternalMoves.push(...items);
+}
+function flushExternalMoves() {
+  if (!pendingExternalMoves.length || !window || window.isDestroyed() || !rendererReady) return;
+  const batch = pendingExternalMoves;
+  pendingExternalMoves = [];
+  window.webContents.send("workspace:external-moves", batch);
+}
+async function propagateExternalMoves(root, { moves = [], folders = [] } = {}) {
+  if (!root || (!moves.length && !folders.length)) return;
+  const [{ followReadingMove }, { followRename }] = await Promise.all([import("./reading-store.mjs"), import("./canvas-store.mjs")]);
+  const home = root === store.folder ? await canvasHome() : undefined;
+  const abs = relative => path.join(root, ...relative.split("/"));
+  const emitted = [];
+  let movedReading = false;
+
+  const applyOne = async (fromRel, toRel, isFolder) => {
+    const fromPath = abs(fromRel), toPath = abs(toRel);
+    const readingMoved = await followReadingMove(root, fromPath, toPath).catch(error => {
+      debugLog("reading follow move", error.message);
+      return false;
+    });
+    if (readingMoved) movedReading = true;
+    await followRename(root, fromPath, toPath, home).catch(error => console.error(`Omarkie could not move the boards: ${error.message}`));
+    // Keep any open tab pointing at the moved note or folder in sync even when the file was also edited.
+    for (const [id, record] of store.records) {
+      if (!record.path) continue;
+      if (!isFolder && record.path === fromPath) {
+        const updated = { ...record, path: toPath, name: path.basename(toPath) };
+        delete updated.missing;
+        store.records.set(id, updated);
+      } else if (isFolder && (record.path === fromPath || record.path.startsWith(`${fromPath}${path.sep}`))) {
+        const nextPath = toPath + record.path.slice(fromPath.length);
+        const updated = { ...record, path: nextPath, name: path.basename(nextPath) };
+        delete updated.missing;
+        store.records.set(id, updated);
+      }
+    }
+    emitted.push({ fromPath, toPath, isFolder });
+  };
+
+  for (const folder of folders) await applyOne(folder.from, folder.to, true);
+  for (const move of moves) await applyOne(move.from, move.to, false);
+  if (movedReading) markDeck();
+  emitExternalMoves(emitted);
+}
+
 async function syncGlassNow(folder) {
   if (glassRuntime.folder === folder) {
     if (glassRuntime.error) throw glassRuntime.error;
@@ -594,7 +645,12 @@ async function syncGlassNow(folder) {
     let sync = null;
     try {
       sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), waiting: quitWait, only: () => store.pinned,
-        onMoved: paths => { for (const note of paths) window?.webContents.send("glass:changed", { note, action: "move" }); } });
+        onMoved: async (paths, details) => {
+          if (details && (details.moves?.length || details.folders?.length)) {
+            await propagateExternalMoves(root, details).catch(error => debugLog("external move propagate", error.message));
+          }
+          for (const note of paths) window?.webContents.send("glass:changed", { note, action: "move" });
+        } });
       service.sync = sync;
       glassRuntime.sync = sync;
       await sync.start();
@@ -1174,6 +1230,16 @@ const handlers = {
     const scopeOptions = noteScopeOptions();
     if (request?.action !== "export") {
       const result = await readingStore(store, id, request, scopeOptions);
+      if (request?.action === "put" || request?.action === "putImage") {
+        // Track reading-store-only notes in memory so external moves use Glass's planner without writing notes.jsonl.
+        const recordPath = store.records.get(id)?.path;
+        if (recordPath && glassRuntime.root && glassRuntime.sync && !glassRuntime.service?.readOnly) {
+          const rel = path.relative(glassRuntime.root, recordPath).split(path.sep).join("/");
+          if (rel && !rel.startsWith("..") && !path.isAbsolute(rel) && !glassRuntime.service.notesByPath.has(rel)) {
+            void glassRuntime.sync.trackReadingNote(rel).catch(() => {});
+          }
+        }
+      }
       if (request?.action === "put" && (request.item?.type === "card" || request.item?.type === "answer"
         || (request.item?.type === "mark" && typeof request.item?.front === "string"))) markDeck();
       return result;
@@ -1274,7 +1340,7 @@ const handlers = {
         for (const mark of marks || []) console.log(`[startup] ${mark.name.slice(8)} ${(mark.origin + mark.startTime - performance.timeOrigin).toFixed(1)}ms`);
       }, () => {});
     }
-    rendererReady = true; revealWindow(); openFiles(pendingPdfs.splice(0)); openLinks(pendingLinks.splice(0)); for (const file of pending.splice(0)) {
+    rendererReady = true; flushExternalMoves(); revealWindow(); openFiles(pendingPdfs.splice(0)); openLinks(pendingLinks.splice(0)); for (const file of pending.splice(0)) {
     if (isPdf(file)) { openFiles([file]); continue; }
     try { send({ action: "opened", document: await store.open(file) }); }
     catch (error) { showError(error); }
@@ -1298,6 +1364,25 @@ const handlers = {
   restore: async () => {
     // Launch-file problems are reported in the window's message bar, never a modal box.
     const restored = await store.restore(), notices = [];
+    if (restored?.moved?.length && store.folder) {
+      const storeRoot = await findExistingAncestorStore(store.folder, noteScopeOptions()) ?? store.folder;
+      const [{ followReadingMove }, { followRename }] = await Promise.all([import("./reading-store.mjs"), import("./canvas-store.mjs")]);
+      const home = storeRoot === store.folder ? await canvasHome() : undefined;
+      let movedReading = false;
+      for (const { fromPath, toPath } of restored.moved) {
+        const ok = await followReadingMove(storeRoot, fromPath, toPath).catch(error => {
+          debugLog("reading restore move", error.message);
+          return false;
+        });
+        if (ok) movedReading = true;
+        await followRename(storeRoot, fromPath, toPath, home)
+          .catch(error => console.error(`Omarkie could not move the boards: ${error.message}`));
+        if (storeRoot === glassRuntime.root) {
+          await glassRuntime.sync?.moved(fromPath, toPath).catch(error => debugLog("glass restore move", error.message));
+        }
+      }
+      if (movedReading) markDeck();
+    }
     if (pending.length) {
       const documents = [...(restored?.documents || [])];
       let activeId = restored?.activeId;

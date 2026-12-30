@@ -543,6 +543,7 @@ export class DocumentStore {
       if (session.version !== 1 || !Array.isArray(session.documents))
         return null;
       const documents = [];
+      const moved = [];
       let readingRecoveryWarning = false;
       if (session.folder) {
         try {
@@ -559,10 +560,14 @@ export class DocumentStore {
           continue;
         if (record.path) {
           record.path = await realpath(record.path).catch(() => record.path);
+          const previousPath = record.path;
           delete record.conflict; delete record.missing;
           this.records.set(record.id, record);
           const changed = await this.check(record.id);
-          if (changed?.moved) Object.assign(record, { path: changed.path, name: changed.name });
+          if (changed?.moved) {
+            Object.assign(record, { path: changed.path, name: changed.name });
+            if (previousPath && changed.path && previousPath !== changed.path) moved.push({ fromPath: previousPath, toPath: changed.path });
+          }
           else if (changed && !changed.error) {
             // A draft equal to the disk text was saved after the last session write (exit between save and
             // session write): clean, not a conflict.
@@ -577,7 +582,7 @@ export class DocumentStore {
         this.records.set(record.id, record);
         documents.push(record);
       }
-      return { documents, activeId: session.activeId, folder: this.folder, readingRecoveryWarning };
+      return { documents, activeId: session.activeId, folder: this.folder, readingRecoveryWarning, ...(moved.length ? { moved } : {}) };
     } catch (e) {
       if (e.code === "ENOENT") return null;
       const original = await readFile(path.join(this.dataDir, "session.json"));

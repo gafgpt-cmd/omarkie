@@ -167,6 +167,7 @@ const browser: Host = {
   },
   async fileOperation() { throw new Error(t("文件操作请使用桌面应用。")); },
   onFileOperation() { return () => {}; },
+  onExternalMoves() { return () => {}; },
   async recent() { return []; },
   async recentAction() { return null; },
   async searchFiles(query, options) {
@@ -303,7 +304,7 @@ export const host: Host = window.desktop
         if ((name === "bibliography" || name === "tutorBridge" || name === "learningSearch" || name === "peek" || name === "resolveConflict" || name === "canvas" || name === "canvasDrop" || name === "saveBase") && !window.desktop?.[name]) return undefined;
         if ((name === "foldGet" || name === "foldRun" || name === "foldCancel" || name === "foldAsk" || name === "foldVerify" || name === "onFoldProgress" || /^(?:on)?studyPlan/i.test(name)) && !window.desktop?.[name]) return undefined;
         if ((name === "readPdf" || name === "openPdfExternal") && !window.desktop?.[name]) return undefined;
-        if (name === "onCommand" || name === "onFileOperation" || name === "onTutor" || name === "onGlassStorage" || name === "onFoldProgress" || name === "onStudyPlanProgress" || name === "closeWindow")
+        if (name === "onCommand" || name === "onFileOperation" || name === "onExternalMoves" || name === "onTutor" || name === "onGlassStorage" || name === "onFoldProgress" || name === "onStudyPlanProgress" || name === "closeWindow")
           return window.desktop![name];
         const cached = calls.get(name);
         if (cached) return cached;

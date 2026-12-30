@@ -335,11 +335,14 @@ export async function moveReadingEntries(folder, execute, trashPath) {
 
 // External rename or move already completed on disk: record intent + move in the reading journal
 // using the destination's fingerprint so crash recovery can confirm it without touching the old path.
+// Refuses copies (source still exists as a different file) and never overwrites existing marks at the destination.
 export async function followReadingMove(folder, fromPath, toPath) {
   if (!folder || !fromPath || !toPath || fromPath === toPath) return false;
   const root = await realpath(folder);
   const target = await realpath(toPath).catch(() => toPath);
   if (!within(root, fromPath) || !within(root, target)) return false;
+  const sourceReal = await realpath(fromPath).catch(() => null);
+  if (sourceReal && sourceReal !== target) return false;
   const relative = file => path.relative(root, file).split(path.sep).join("/");
   const from = relative(fromPath), to = relative(target);
   try { checkMove(from, to); } catch { return false; }
@@ -347,13 +350,162 @@ export async function followReadingMove(folder, fromPath, toPath) {
     if (!entries || pending(entries)) return false;
     const files = tracked(entries, from);
     if (!files.length) return false;
+    const movable = files.filter(suffix => !entries.has(suffix ? `${to}/${suffix}` : to));
+    if (!movable.length) return false;
     checkPending(entries, from, true); checkPending(entries, to, true);
-    const evidence = await moveFingerprint(root, to, files, true).catch(() => null);
+    const evidence = await moveFingerprint(root, to, movable, true).catch(() => null);
     if (!evidence || !evidence.files.length) return false;
     await append({ intent: { from, to, ...evidence, collisions: [] } });
     await append({ move: { from, to } });
     return true;
   })));
+}
+
+const normalizeReadingText = value => String(value ?? "").normalize("NFC").replace(/\s+/gu, " ").trim();
+const readingSectionKey = headings => JSON.stringify(headings.map(normalizeReadingText));
+const readingBlockIdentity = (block, headings) => digest(JSON.stringify([normalizeReadingText(block), readingSectionKey(headings)]));
+
+// Extract normalized (block, heading-stack) anchor hashes matching shared/reading-core.cjs so
+// stranded reading-store marks can be matched to a moved note only on exact anchor certainty.
+export function markdownBlockHashes(text) {
+  const hashes = new Set();
+  const lines = String(text ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const stack = [];
+  let paragraph = [];
+  let fence = null;
+  let fencedLines = [];
+  const headings = () => stack.map(item => item.text);
+  const emit = block => {
+    const clean = normalizeReadingText(block);
+    if (clean) hashes.add(readingBlockIdentity(clean, headings()));
+  };
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    emit(paragraph.join("\n"));
+    paragraph = [];
+  };
+  for (const line of lines) {
+    if (fence) {
+      fencedLines.push(line);
+      if (new RegExp(`^[ \\t]{0,3}${fence[0]}{${fence.length},}[ \\t]*$`).test(line)) {
+        emit(fencedLines.join("\n"));
+        fence = null;
+        fencedLines = [];
+      }
+      continue;
+    }
+    const fenceOpen = /^[ \t]{0,3}(`{3,}|~{3,})/.exec(line);
+    if (fenceOpen) {
+      flushParagraph();
+      fence = fenceOpen[1];
+      fencedLines = [line];
+      continue;
+    }
+    if (!line.trim()) {
+      flushParagraph();
+      continue;
+    }
+    const headingMatch = /^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$/.exec(line);
+    if (headingMatch) {
+      flushParagraph();
+      const level = headingMatch[1].length;
+      const headingText = headingMatch[2].trim();
+      while (stack.length && stack.at(-1).level >= level) stack.pop();
+      stack.push({ level, text: headingText });
+      emit(line);
+      continue;
+    }
+    paragraph.push(line);
+    if (/^[ \t]*>/.test(line) || /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/.test(line)) emit(line);
+  }
+  if (fence && fencedLines.length) emit(fencedLines.join("\n"));
+  flushParagraph();
+  return hashes;
+}
+
+// Read-only listing of documents currently holding active reading-store entries and their anchor hashes.
+export async function trackedReadingDocuments(folder) {
+  if (!folder) return [];
+  const root = await realpath(folder).catch(() => null);
+  if (!root) return [];
+  return queued(root, () => locked(root, false, exists => !exists ? [] : transaction(root, false, entries => {
+    if (!entries) return [];
+    const docs = [];
+    for (const [doc, items] of entries.entries()) {
+      const anchorHashes = new Set();
+      let activeCount = 0;
+      for (const item of items.values()) {
+        if (item.deleted) continue;
+        activeCount++;
+        if (item.anchor?.hash) anchorHashes.add(item.anchor.hash);
+      }
+      if (activeCount > 0) docs.push({ document: doc, anchorHashes: [...anchorHashes] });
+    }
+    return docs;
+  }))).catch(() => []);
+}
+
+// Match stranded reading-store documents (missing from disk) to a current note on disk only when
+// unambiguous: never touches existing destinations, copies, or ties between two notes.
+export async function findStrandedReadingMoves({ documents = [], diskPaths = [], readText, historyMap = new Map(), caseInsensitive = false }) {
+  if (!documents.length || !diskPaths.length) return [];
+  const fold = value => {
+    const nfc = String(value ?? "").normalize("NFC");
+    return caseInsensitive ? nfc.toLowerCase() : nfc;
+  };
+  const presentKeys = new Set(diskPaths.map(fold));
+  const diskByKey = new Map(diskPaths.map(file => [fold(file), file]));
+  const occupiedKeys = new Set(documents.map(item => fold(item.document)));
+  const historyByKey = new Map();
+  for (const [oldPath, currentPath] of historyMap) historyByKey.set(fold(oldPath), currentPath);
+
+  const hashCache = new Map();
+  const hashesFor = async file => {
+    if (hashCache.has(file)) return hashCache.get(file);
+    const text = await readText(file).catch(() => null);
+    const set = text === null ? new Set() : markdownBlockHashes(text);
+    hashCache.set(file, set);
+    return set;
+  };
+
+  const proposals = [];
+  for (const { document, anchorHashes } of documents) {
+    const docKey = fold(document);
+    // Source still exists on disk: any identical file elsewhere is a copy, not a move.
+    if (presentKeys.has(docKey)) continue;
+
+    const fromHistory = historyByKey.get(docKey);
+    if (fromHistory) {
+      const targetKey = fold(fromHistory);
+      const actualTarget = diskByKey.get(targetKey);
+      if (actualTarget && !occupiedKeys.has(targetKey)) {
+        proposals.push({ from: document, to: actualTarget });
+        continue;
+      }
+    }
+
+    if (!anchorHashes?.length || typeof readText !== "function") continue;
+    const matches = [];
+    for (const candidate of diskPaths) {
+      const candidateHashes = await hashesFor(candidate);
+      if (anchorHashes.every(hash => candidateHashes.has(hash))) {
+        matches.push(candidate);
+        if (matches.length > 1) break;
+      }
+    }
+    if (matches.length !== 1) continue;
+    const target = matches[0];
+    if (occupiedKeys.has(fold(target))) continue;
+    proposals.push({ from: document, to: target });
+  }
+
+  // Never attach two stranded documents to the same destination.
+  const claimCounts = new Map();
+  for (const item of proposals) {
+    const targetKey = fold(item.to);
+    claimCounts.set(targetKey, (claimCounts.get(targetKey) ?? 0) + 1);
+  }
+  return proposals.filter(item => claimCounts.get(fold(item.to)) === 1);
 }
 
 // Non-destructively import reading entries, sheets and scrap images from a child store into a parent

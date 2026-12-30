@@ -74,6 +74,12 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       .restore()
       .then(async (session) => {
         if (disposed) return;
+        if (session?.moved?.length) {
+          for (const item of session.moved) {
+            moveKept(item.fromPath, item.toPath);
+            moveNoteMemory(item.fromPath, item.toPath);
+          }
+        }
         const records = session?.documents || [];
         setDocuments(records);
         setActiveId(
@@ -424,6 +430,35 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     return false;
   });
   useEffect(() => host.onFileOperation((phase, change) => fileOperationHandler(phase, change)), []);
+  const externalMovesHandler = useEffectEvent((moves: { fromPath: string; toPath: string; isFolder?: boolean }[]) => {
+    if (!Array.isArray(moves) || !moves.length) return;
+    let updatedTabs = false;
+    let nextDocs = current.current.documents;
+    for (const item of moves) {
+      if (!item?.fromPath || !item?.toPath || item.fromPath === item.toPath) continue;
+      moveKept(item.fromPath, item.toPath);
+      moveNoteMemory(item.fromPath, item.toPath);
+      nextDocs = nextDocs.map(record => {
+        if (!record.path) return record;
+        const matched = item.isFolder ? inside(item.fromPath, record.path) : record.path === item.fromPath;
+        if (!matched) return record;
+        updatedTabs = true;
+        const nextPath = item.isFolder ? item.toPath + record.path.slice(item.fromPath.length) : item.toPath;
+        const nextName = nextPath.slice(nextPath.lastIndexOf(separator(nextPath)) + 1);
+        const clean = record.content === record.savedContent;
+        return { ...record, path: nextPath, name: nextName, missing: false, ...(clean ? { conflict: false } : {}) };
+      });
+    }
+    if (updatedTabs) {
+      current.current = { ...current.current, documents: nextDocs };
+      setDocuments(nextDocs);
+    }
+    void refreshFiles();
+  });
+  useEffect(() => {
+    const off = host.onExternalMoves?.(moves => externalMovesHandler(moves));
+    return typeof off === "function" ? off : undefined;
+  }, []);
   useEffect(() => {
     if (!ready || !host.native) return;
     const timer = setInterval(() => { if (!closing.current && document.visibilityState === "visible") void refreshFiles(); }, 4000);

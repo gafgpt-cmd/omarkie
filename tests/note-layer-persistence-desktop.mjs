@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, realpath, rename, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect as playwrightExpect } from "playwright/test";
@@ -257,6 +257,302 @@ await writeSession(null, [makeDoc("heart-solo", heartFile, heartText)], "heart-s
     assert.deepEqual(errors, []);
   } finally {
     await closeElectron(app);
+  }
+}
+
+// --- OMAR-209 Cases 1, 2a, 2b, 3a, 3b, 5a + already-stranded marks reattachment ---
+{
+  const moveVault = path.join(home, "MoveVault");
+  const subDir = path.join(moveVault, "Sub");
+  const movedDir = path.join(moveVault, "Moved");
+  const unit1 = path.join(moveVault, "Unit1");
+  const unit2 = path.join(moveVault, "Unit2");
+  const archiveDir = path.join(moveVault, "Archive");
+  const legacyDir = path.join(moveVault, "Legacy");
+  for (const dir of [subDir, movedDir, unit1, unit2, archiveDir, legacyDir]) {
+    await mkdir(dir, { recursive: true });
+  }
+
+  const keepFile = path.join(moveVault, "keep.md");
+  const closedLiveFile = path.join(subDir, "closed-live.md");
+  const openClosedAppFile = path.join(subDir, "open-closed-app.md");
+  const closedClosedAppFile = path.join(subDir, "closed-closed-app.md");
+  const unit1Open = path.join(unit1, "u1-open.md");
+  const unit1Closed = path.join(unit1, "u1-closed.md");
+  const unit2Open = path.join(unit2, "u2-open.md");
+  const unit2Closed = path.join(unit2, "u2-closed.md");
+  const editedLiveFile = path.join(subDir, "edited-live.md");
+  const legacyRelocated = path.join(legacyDir, "relocated.md");
+
+  const keepText = "# Keep\n\nAnchor note kept open during closed-note moves.\n";
+  const closedLiveText = "# Hematology\n\nHemoglobin binds oxygen reversibly in erythrocytes.\n";
+  const openClosedAppText = "# Nephrology\n\nNephrons filter blood plasma in the renal cortex.\n";
+  const closedClosedAppText = "# Neurology\n\nMyelin insulates axons for saltatory conduction.\n";
+  const unit1OpenText = "# Endocrinology\n\nInsulin lowers blood glucose by promoting uptake.\n";
+  const unit1ClosedText = "# Pulmonology\n\nSurfactant reduces alveolar surface tension.\n";
+  const unit2OpenText = "# Immunology\n\nAntibodies neutralize extracellular pathogens.\n";
+  const unit2ClosedText = "# Pharmacology\n\nReceptor antagonists block endogenous ligands.\n";
+  const editedLiveText = "# Metabolism\n\nGlycolysis converts glucose into pyruvate in the cytosol.\n";
+  const legacyText = "# Genetics\n\nRibosomes translate messenger RNA into polypeptides.\n";
+
+  await Promise.all([
+    writeFile(keepFile, keepText, "utf8"),
+    writeFile(closedLiveFile, closedLiveText, "utf8"),
+    writeFile(openClosedAppFile, openClosedAppText, "utf8"),
+    writeFile(closedClosedAppFile, closedClosedAppText, "utf8"),
+    writeFile(unit1Open, unit1OpenText, "utf8"),
+    writeFile(unit1Closed, unit1ClosedText, "utf8"),
+    writeFile(unit2Open, unit2OpenText, "utf8"),
+    writeFile(unit2Closed, unit2ClosedText, "utf8"),
+    writeFile(editedLiveFile, editedLiveText, "utf8"),
+    writeFile(legacyRelocated, legacyText, "utf8"),
+  ]);
+
+  const boardJson = noteRel => JSON.stringify({
+    nodes: [
+      { id: "file-card", type: "file", file: noteRel, x: 0, y: 0, width: 240, height: 120 },
+      { id: "link-card", type: "text", text: "Linked", x: 260, y: 0, width: 200, height: 100, "x-omarkie-link": { file: noteRel, line: 3 } },
+    ],
+    edges: [],
+  });
+  await Promise.all([
+    writeFile(path.join(subDir, "closed-live.canvas"), boardJson("Sub/closed-live.md"), "utf8"),
+    writeFile(path.join(subDir, "open-closed-app.canvas"), boardJson("Sub/open-closed-app.md"), "utf8"),
+    writeFile(path.join(subDir, "closed-closed-app.canvas"), boardJson("Sub/closed-closed-app.md"), "utf8"),
+    writeFile(path.join(unit1, "u1-open.canvas"), boardJson("Unit1/u1-open.md"), "utf8"),
+    writeFile(path.join(unit1, "u1-closed.canvas"), boardJson("Unit1/u1-closed.md"), "utf8"),
+    writeFile(path.join(unit2, "u2-open.canvas"), boardJson("Unit2/u2-open.md"), "utf8"),
+    writeFile(path.join(unit2, "u2-closed.canvas"), boardJson("Unit2/u2-closed.md"), "utf8"),
+    writeFile(path.join(subDir, "edited-live.canvas"), boardJson("Sub/edited-live.md"), "utf8"),
+    writeFile(path.join(moveVault, "Overview.canvas"), JSON.stringify({
+      nodes: [
+        { id: "o-c1", type: "file", file: "Sub/closed-live.md", x: 0, y: 0, width: 200, height: 80 },
+        { id: "o-2a", type: "file", file: "Sub/open-closed-app.md", x: 0, y: 100, width: 200, height: 80 },
+        { id: "o-2b", type: "file", file: "Sub/closed-closed-app.md", x: 0, y: 200, width: 200, height: 80 },
+        { id: "o-3a1", type: "file", file: "Unit1/u1-open.md", x: 0, y: 300, width: 200, height: 80 },
+        { id: "o-3a2", type: "file", file: "Unit1/u1-closed.md", x: 0, y: 400, width: 200, height: 80 },
+        { id: "o-3b1", type: "file", file: "Unit2/u2-open.md", x: 0, y: 500, width: 200, height: 80 },
+        { id: "o-3b2", type: "file", file: "Unit2/u2-closed.md", x: 0, y: 600, width: 200, height: 80 },
+        { id: "o-5a", type: "file", file: "Sub/edited-live.md", x: 0, y: 700, width: 200, height: 80 },
+      ],
+      edges: [],
+    }), "utf8"),
+  ]);
+
+  // Seed store.jsonl with reading marks for every case, including a pre-stranded entry at Legacy/old.md.
+  const nowIso = new Date().toISOString();
+  const markRow = (id, docRel, heading, block, quote) => JSON.stringify({
+    v: 1,
+    entry: {
+      id,
+      type: "mark",
+      sheet: "highlights",
+      colour: "yellow",
+      start: 0,
+      end: quote.length,
+      deleted: false,
+      anchor: {
+        block,
+        headings: [heading],
+        line: 3,
+        quote,
+        hash: sha(JSON.stringify([block, JSON.stringify([heading])])),
+      },
+      document: docRel,
+      at: nowIso,
+    },
+  });
+  await mkdir(path.join(moveVault, ".omarkie"), { recursive: true });
+  await writeFile(path.join(moveVault, ".omarkie", "store.jsonl"), [
+    markRow("m-c1", "Sub/closed-live.md", "Hematology", "Hemoglobin binds oxygen reversibly in erythrocytes.", "Hemoglobin"),
+    markRow("m-2a", "Sub/open-closed-app.md", "Nephrology", "Nephrons filter blood plasma in the renal cortex.", "Nephrons"),
+    markRow("m-2b", "Sub/closed-closed-app.md", "Neurology", "Myelin insulates axons for saltatory conduction.", "Myelin"),
+    markRow("m-3a1", "Unit1/u1-open.md", "Endocrinology", "Insulin lowers blood glucose by promoting uptake.", "Insulin"),
+    markRow("m-3a2", "Unit1/u1-closed.md", "Pulmonology", "Surfactant reduces alveolar surface tension.", "Surfactant"),
+    markRow("m-3b1", "Unit2/u2-open.md", "Immunology", "Antibodies neutralize extracellular pathogens.", "Antibodies"),
+    markRow("m-3b2", "Unit2/u2-closed.md", "Pharmacology", "Receptor antagonists block endogenous ligands.", "Receptor"),
+    markRow("m-5a", "Sub/edited-live.md", "Metabolism", "Glycolysis converts glucose into pyruvate in the cytosol.", "Glycolysis"),
+    markRow("m-legacy", "Legacy/old.md", "Genetics", "Ribosomes translate messenger RNA into polypeptides.", "Ribosomes"),
+  ].join("\n") + "\n", "utf8");
+
+  const seedMemory = (page, rel, absPath, sentinel) => page.evaluate(({ vaultPath, noteRel, filePath, tag }) => {
+    const mem = JSON.stringify([vaultPath, noteRel]);
+    localStorage.setItem("omarkie-fold-read:" + mem, JSON.stringify([tag]));
+    localStorage.setItem("omarkie-fold-misses:" + mem, JSON.stringify([{ id: "m-" + tag, cue: tag, answer: tag, count: 1, evidence: [] }]));
+    localStorage.setItem("omarkie-fold-strip:" + mem, JSON.stringify({ seen: true, keep: { navigation: true } }));
+    localStorage.setItem(`omarkie:board-layer:${vaultPath}\0${noteRel}`, JSON.stringify({ visible: true, opacity: 80 }));
+    localStorage.setItem(`omarkie:live-preview:${filePath}`, "1");
+  }, { vaultPath: moveVault, noteRel: rel, filePath: absPath, tag: sentinel });
+
+  const readMemory = (page, rel, absPath) => page.evaluate(({ vaultPath, noteRel, filePath }) => {
+    const mem = JSON.stringify([vaultPath, noteRel]);
+    return {
+      read: localStorage.getItem("omarkie-fold-read:" + mem),
+      misses: localStorage.getItem("omarkie-fold-misses:" + mem),
+      strip: localStorage.getItem("omarkie-fold-strip:" + mem),
+      board: localStorage.getItem(`omarkie:board-layer:${vaultPath}\0${noteRel}`),
+      preview: localStorage.getItem(`omarkie:live-preview:${filePath}`),
+    };
+  }, { vaultPath: moveVault, noteRel: rel, filePath: absPath });
+
+  // Session 1 (app OPEN): test Case 1 (closed note), Case 3a (whole folder), Case 5a (moved + edited), and stranded Legacy/old.md.
+  await writeSession(moveVault, [
+    makeDoc("keep", keepFile, keepText),
+    makeDoc("u1-open", unit1Open, unit1OpenText),
+    makeDoc("edited-live", editedLiveFile, editedLiveText),
+  ], "keep");
+
+  {
+    const { app, page, errors } = await launchApp();
+    try {
+      await waitHeading(page, "Keep");
+
+      // Seed localStorage for all notes in MoveVault before moving.
+      await seedMemory(page, "Sub/closed-live.md", closedLiveFile, "SENTINEL-C1");
+      await seedMemory(page, "Sub/open-closed-app.md", openClosedAppFile, "SENTINEL-2A");
+      await seedMemory(page, "Sub/closed-closed-app.md", closedClosedAppFile, "SENTINEL-2B");
+      await seedMemory(page, "Unit1/u1-open.md", unit1Open, "SENTINEL-3A1");
+      await seedMemory(page, "Unit1/u1-closed.md", unit1Closed, "SENTINEL-3A2");
+      await seedMemory(page, "Unit2/u2-open.md", unit2Open, "SENTINEL-3B1");
+      await seedMemory(page, "Unit2/u2-closed.md", unit2Closed, "SENTINEL-3B2");
+      await seedMemory(page, "Sub/edited-live.md", editedLiveFile, "SENTINEL-5A");
+
+      // Wait for GlassSync startup scan to register reading-store notes and reattach Legacy/old.md -> Legacy/relocated.md.
+      await expect.poll(async () => {
+        const journal = await readFile(path.join(moveVault, ".omarkie", "store.jsonl"), "utf8");
+        return journal.includes('"to":"Legacy/relocated.md"');
+      }, { timeout: 15_000 }).toBe(true);
+
+      // Case 1: Move closed note Sub/closed-live.md -> Moved/closed-live-moved.md while app is OPEN.
+      const closedLiveMoved = path.join(movedDir, "closed-live-moved.md");
+      await rename(closedLiveFile, closedLiveMoved);
+      await expect.poll(async () => {
+        const mem = await readMemory(page, "Moved/closed-live-moved.md", closedLiveMoved);
+        return mem.read;
+      }, { timeout: 15_000 }).toBe(JSON.stringify(["SENTINEL-C1"]));
+
+      // Open Moved/closed-live-moved.md and confirm highlight renders.
+      await openView(page, "files");
+      await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: /closed-live-moved\.md/ }).click();
+      await waitHeading(page, "Hematology");
+      await openView(page, "layers");
+      await expect.poll(() => studyHighlights(page)).toContain("Hemoglobin");
+      const c1Board = JSON.parse(await readFile(path.join(movedDir, "closed-live-moved.canvas"), "utf8"));
+      assert.equal(c1Board.nodes[0].file, "Moved/closed-live-moved.md");
+      assert.equal(c1Board.nodes[1]["x-omarkie-link"].file, "Moved/closed-live-moved.md");
+
+      // Case 3a: Move whole folder Unit1/ -> Archive/Unit1-moved/ while app is OPEN.
+      const unit1Moved = path.join(archiveDir, "Unit1-moved");
+      await rename(unit1, unit1Moved);
+      await expect.poll(async () => {
+        const mem = await readMemory(page, "Archive/Unit1-moved/u1-closed.md", path.join(unit1Moved, "u1-closed.md"));
+        return mem.read;
+      }, { timeout: 15_000 }).toBe(JSON.stringify(["SENTINEL-3A2"]));
+      const u1OpenMem = await readMemory(page, "Archive/Unit1-moved/u1-open.md", path.join(unit1Moved, "u1-open.md"));
+      assert.equal(u1OpenMem.read, JSON.stringify(["SENTINEL-3A1"]));
+      await expect.poll(async () => {
+        const b1 = JSON.parse(await readFile(path.join(unit1Moved, "u1-open.canvas"), "utf8"));
+        const b2 = JSON.parse(await readFile(path.join(unit1Moved, "u1-closed.canvas"), "utf8"));
+        return [b1.nodes[0].file, b2.nodes[0].file];
+      }, { timeout: 10_000 }).toEqual(["Archive/Unit1-moved/u1-open.md", "Archive/Unit1-moved/u1-closed.md"]);
+
+      // Case 5a (open): Move Sub/edited-live.md -> Moved/edited-live.md AND append a line while app is OPEN.
+      const editedLiveMoved = path.join(movedDir, "edited-live.md");
+      await rename(editedLiveFile, editedLiveMoved);
+      await writeFile(editedLiveMoved, editedLiveText + "\nExtra metabolic note.\n", "utf8");
+      await expect.poll(async () => {
+        const mem = await readMemory(page, "Moved/edited-live.md", editedLiveMoved);
+        return mem.read;
+      }, { timeout: 15_000 }).toBe(JSON.stringify(["SENTINEL-5A"]));
+      await page.getByRole("tab", { name: /edited-live\.md/ }).click();
+      await waitHeading(page, "Metabolism");
+      await openView(page, "layers");
+      await expect.poll(() => studyHighlights(page)).toContain("Glycolysis");
+      const c5aBoard = JSON.parse(await readFile(path.join(movedDir, "edited-live.canvas"), "utf8"));
+      assert.equal(c5aBoard.nodes[0].file, "Moved/edited-live.md");
+
+      assert.deepEqual(errors, []);
+    } finally {
+      await closeElectron(app);
+    }
+  }
+
+  // Session 2 (app CLOSED during moves): Case 2a (open tab), Case 2b (closed note), Case 3b (whole folder).
+  const openClosedAppMoved = path.join(movedDir, "open-closed-app-moved.md");
+  const closedClosedAppMoved = path.join(movedDir, "closed-closed-app-moved.md");
+  const unit2Moved = path.join(archiveDir, "Unit2-moved");
+  await rename(openClosedAppFile, openClosedAppMoved);
+  await rename(closedClosedAppFile, closedClosedAppMoved);
+  await rename(unit2, unit2Moved);
+
+  await writeSession(moveVault, [
+    makeDoc("open-2a", openClosedAppFile, openClosedAppText),
+    makeDoc("u2-open", unit2Open, unit2OpenText),
+  ], "open-2a");
+
+  {
+    const { app, page, errors } = await launchApp();
+    try {
+      await waitHeading(page, "Nephrology");
+
+      // Case 2a: open tab followed on restore; highlight and sentinel localStorage preserved.
+      await expect(page.getByRole("tab", { name: /open-closed-app-moved\.md/ })).toBeVisible({ timeout: 10_000 });
+      await openView(page, "layers");
+      await expect.poll(() => studyHighlights(page)).toContain("Nephrons");
+      const mem2a = await readMemory(page, "Moved/open-closed-app-moved.md", openClosedAppMoved);
+      assert.ok(mem2a.read && JSON.parse(mem2a.read).includes("SENTINEL-2A"), "Case 2a: sentinel Fold read key must survive closed-app move");
+      assert.ok(mem2a.misses && mem2a.strip && mem2a.board && mem2a.preview === "1", "Case 2a: all localStorage keys follow");
+      const b2a = JSON.parse(await readFile(path.join(movedDir, "open-closed-app-moved.canvas"), "utf8"));
+      assert.equal(b2a.nodes[0].file, "Moved/open-closed-app-moved.md");
+
+      // Case 2b: closed note moved while app closed -> GlassSync startup scan migrates all layers.
+      await expect.poll(async () => {
+        const mem = await readMemory(page, "Moved/closed-closed-app-moved.md", closedClosedAppMoved);
+        return mem.read;
+      }, { timeout: 15_000 }).toBe(JSON.stringify(["SENTINEL-2B"]));
+      await openView(page, "files");
+      await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: /closed-closed-app-moved\.md/ }).click();
+      await waitHeading(page, "Neurology");
+      await openView(page, "layers");
+      await expect.poll(() => studyHighlights(page)).toContain("Myelin");
+      const b2b = JSON.parse(await readFile(path.join(movedDir, "closed-closed-app-moved.canvas"), "utf8"));
+      assert.equal(b2b.nodes[0].file, "Moved/closed-closed-app-moved.md");
+
+      // Case 3b: whole folder Unit2 -> Archive/Unit2-moved while app closed.
+      await expect.poll(async () => {
+        const mem = await readMemory(page, "Archive/Unit2-moved/u2-closed.md", path.join(unit2Moved, "u2-closed.md"));
+        return mem.read;
+      }, { timeout: 15_000 }).toBe(JSON.stringify(["SENTINEL-3B2"]));
+      const mem3b1 = await readMemory(page, "Archive/Unit2-moved/u2-open.md", path.join(unit2Moved, "u2-open.md"));
+      assert.ok(mem3b1.read && JSON.parse(mem3b1.read).includes("SENTINEL-3B1"), "Case 3b: open note localStorage follows");
+      const b3b1 = JSON.parse(await readFile(path.join(unit2Moved, "u2-open.canvas"), "utf8"));
+      const b3b2 = JSON.parse(await readFile(path.join(unit2Moved, "u2-closed.canvas"), "utf8"));
+      assert.equal(b3b1.nodes[0].file, "Archive/Unit2-moved/u2-open.md");
+      assert.equal(b3b2.nodes[0].file, "Archive/Unit2-moved/u2-closed.md");
+
+      // Verify Overview.canvas repointed every moved note across all cases.
+      const overview = JSON.parse(await readFile(path.join(moveVault, "Overview.canvas"), "utf8"));
+      const byId = Object.fromEntries(overview.nodes.map(n => [n.id, n.file]));
+      assert.equal(byId["o-c1"], "Moved/closed-live-moved.md");
+      assert.equal(byId["o-2a"], "Moved/open-closed-app-moved.md");
+      assert.equal(byId["o-2b"], "Moved/closed-closed-app-moved.md");
+      assert.equal(byId["o-3a1"], "Archive/Unit1-moved/u1-open.md");
+      assert.equal(byId["o-3a2"], "Archive/Unit1-moved/u1-closed.md");
+      assert.equal(byId["o-3b1"], "Archive/Unit2-moved/u2-open.md");
+      assert.equal(byId["o-3b2"], "Archive/Unit2-moved/u2-closed.md");
+      assert.equal(byId["o-5a"], "Moved/edited-live.md");
+
+      // Verify Legacy/relocated.md shows its reattached highlight in UI.
+      await openView(page, "files");
+      await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: /relocated\.md/ }).click();
+      await waitHeading(page, "Genetics");
+      await openView(page, "layers");
+      await expect.poll(() => studyHighlights(page)).toContain("Ribosomes");
+
+      assert.deepEqual(errors, []);
+    } finally {
+      await closeElectron(app);
+    }
   }
 }
 

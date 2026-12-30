@@ -76,12 +76,14 @@ export interface FolderResult {
   pinned?: boolean;
   importedVaults?: ImportedVault[];
 }
+export interface ExternalMove { fromPath: string; toPath: string; isFolder?: boolean }
 export interface Recovery {
   readingRecoveryWarning?: boolean;
   documents: DocumentRecord[];
   activeId?: string;
   folder?: string | null;
   restoreError?: string;
+  moved?: ExternalMove[];
 }
 export interface DiskChange {
   content?: string;
@@ -243,6 +245,7 @@ export interface Host {
   adoptFolder(id: string): Promise<FolderResult | null>;
   fileOperation(operation: FileOperation): Promise<PathChange | null>;
   onFileOperation(callback: (phase: string, change: PathChange) => Promise<boolean>): () => void;
+  onExternalMoves?(callback: (moves: ExternalMove[]) => void): () => void;
   recent(): Promise<RecentEntry[]>;
   recentAction(action: string, path?: string): Promise<FolderResult | DocumentRecord | RecentEntry[] | null>;
   searchFiles(query: string, options: { regex: boolean; caseSensitive: boolean }): Promise<SearchResult>;
@@ -305,7 +308,7 @@ export type DesktopReply<Value = unknown> =
 /** One preload IPC call; the caller names the reply it expects. */
 export type DesktopCall = <Reply = DesktopReply>(...args: unknown[]) => Promise<Reply>;
 type DesktopListener<Event> = (callback: (event: Event) => void) => () => void;
-type HostListener = "onTutor" | "onStudyPlanProgress" | "onFoldProgress" | "onFileOperation" | "onCommand" | "onGlassStorage";
+type HostListener = "onTutor" | "onStudyPlanProgress" | "onFoldProgress" | "onFileOperation" | "onExternalMoves" | "onCommand" | "onGlassStorage";
 /** Renderer view of `window.desktop` (electron/preload.cjs): Host calls wrapped in their IPC reply, plus bridge-only members. */
 export type DesktopBridge = { [Name in keyof Omit<Host, "native" | HostListener>]: DesktopCall } & Pick<Host, HostListener> & {
   glassState: DesktopCall;

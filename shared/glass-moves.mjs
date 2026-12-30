@@ -63,8 +63,11 @@ function suffixUnder(path, prefix) {
   return path.startsWith(`${prefix}/`) ? path.slice(prefix.length + 1) : null;
 }
 
-function bestOf(candidates) {
-  return candidates.sort((left, right) => right.score - left.score || left.to.localeCompare(right.to))[0] ?? null;
+function uniqueBestOf(candidates) {
+  if (!candidates.length) return null;
+  const sorted = [...candidates].sort((left, right) => right.score - left.score || left.to.localeCompare(right.to));
+  if (sorted.length > 1 && sorted[0].score === sorted[1].score) return null;
+  return sorted[0];
 }
 
 // A folder plan is a prefix swap over every tracked note, so a folder that still holds a note is never one.
@@ -134,6 +137,14 @@ export function planMoves({ missing = [], added = [], tracked = [], caseInsensit
     for (let index = remainingFiles.length - 1; index >= 0; index -= 1) if (usedFiles.has(remainingFiles[index])) remainingFiles.splice(index, 1);
   }
 
+  const missingByHash = new Map();
+  for (const note of remainingNotes) {
+    const hash = note.hash ?? note.fingerprint?.hash;
+    if (!hash) continue;
+    const list = missingByHash.get(hash) ?? [];
+    list.push(note);
+    missingByHash.set(hash, list);
+  }
   const byHash = new Map();
   for (const file of remainingFiles) {
     if (!file.hash) continue;
@@ -145,10 +156,16 @@ export function planMoves({ missing = [], added = [], tracked = [], caseInsensit
     const note = remainingNotes[index];
     const hash = note.hash ?? note.fingerprint?.hash;
     const candidates = (byHash.get(hash) ?? []).filter(file => remainingFiles.includes(file));
-    let match = candidates.length === 1 ? candidates[0] : null;
-    if (!match && candidates.length > 1) {
-      const best = bestOf(candidates.map(file => ({ file, to: file.path, score: shapeScore(note, file) })));
-      if (best?.score >= 0.8) match = best.file;
+    if (!candidates.length) continue;
+    // Never guess when multiple missing notes with the same hash could claim the same candidate.
+    const competingNotes = (missingByHash.get(hash) ?? []).filter(item => remainingNotes.includes(item));
+    let match = candidates.length === 1 && competingNotes.length === 1 ? candidates[0] : null;
+    if (!match) {
+      const best = uniqueBestOf(candidates.map(file => ({ file, to: file.path, score: shapeScore(note, file) })));
+      if (best?.score >= 0.8) {
+        const rivals = competingNotes.filter(other => other !== note && shapeScore(other, best.file) >= best.score);
+        if (!rivals.length) match = best.file;
+      }
     }
     if (!match) continue;
     moves.push({ id: note.id, from: note.path, to: match.path, confidence: 1 });
@@ -159,8 +176,10 @@ export function planMoves({ missing = [], added = [], tracked = [], caseInsensit
   for (let index = remainingNotes.length - 1; index >= 0; index -= 1) {
     const note = remainingNotes[index];
     const candidates = remainingFiles.map(file => ({ file, to: file.path, score: shapeScore(note, file) })).filter(item => item.score >= 0.8);
-    const best = bestOf(candidates);
+    const best = uniqueBestOf(candidates);
     if (!best) continue;
+    const rivals = remainingNotes.filter(other => other !== note && shapeScore(other, best.file) >= best.score);
+    if (rivals.length) continue;
     moves.push({ id: note.id, from: note.path, to: best.file.path, confidence: Number(best.score.toFixed(3)) });
     remainingNotes.splice(index, 1);
     remainingFiles.splice(remainingFiles.indexOf(best.file), 1);

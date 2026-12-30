@@ -19,7 +19,7 @@ before(async () => {
   const { window } = dom;
   window.desktop = new Proxy({}, {
     get(_, name) {
-      if (name === "onFileOperation" || name === "onGlassDrain") return () => () => {};
+      if (name === "onFileOperation" || name === "onExternalMoves" || name === "onGlassDrain") return () => () => {};
       if (name === "language") return undefined;
       return async (...args) => {
         bridge.calls.push([name, ...args]);
