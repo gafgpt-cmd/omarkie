@@ -42,11 +42,11 @@ export function markRead(memory: string, keys: readonly string[]) {
   return !!raw;
 }
 
-export function usePersonal({ note, memory, content, units, topic, feed }: {
-  note: string; memory: string; content: string; units: readonly DocumentUnit[]; topic: FoldTopic; feed: FoldMarksState;
+export function usePersonal({ note, vault, memory, content, units, topic, feed }: {
+  note: string; vault?: string | null; memory: string; content: string; units: readonly DocumentUnit[]; topic: FoldTopic; feed: FoldMarksState;
 }): Personal {
-  const [loadedCards, setCards] = useState<{ note: string; cards: readonly RecallCard[] }>();
-  const cards = loadedCards?.note === note ? loadedCards.cards : emptyCards;
+  const [loadedCards, setCards] = useState<{ note: string; vault?: string | null; cards: readonly RecallCard[] }>();
+  const cards = loadedCards?.note === note && loadedCards?.vault === vault ? loadedCards.cards : emptyCards;
   const [misses, setMisses] = useState<readonly ExamMiss[]>(() => readMisses(localStorage.getItem(MISS_STORE + memory)));
   const [read, setRead] = useState<ReadonlySet<string>>(() => readKeys(localStorage.getItem(READ_STORE + memory)));
   useEffect(() => {
@@ -55,15 +55,18 @@ export function usePersonal({ note, memory, content, units, topic, feed }: {
     let live = true, serial = 0;
     const load = () => {
       const at = ++serial;
-      api<{ ok?: boolean; value?: { cards?: RecallCard[] } } | null>({ action: "srs-note", note }).then(reply => {
-        if (live && at === serial && reply?.ok) setCards({ note, cards: reply.value?.cards ?? emptyCards });
+      api<{ ok?: boolean; value?: { cards?: RecallCard[] } } | null>({ action: "srs-note", note, ...(vault ? { vault } : {}) }).then(reply => {
+        if (live && at === serial && reply?.ok) setCards({ note, vault, cards: reply.value?.cards ?? emptyCards });
       }, () => { /* Glass is off: ⚡ falls back to exam misses */ });
     };
     load();
     window.addEventListener("omarkie:study-changed", load);
-    const stop = window.desktop?.onGlassChanged?.((event: { action?: string } | undefined) => { if (event?.action && SRS_ACTIONS[event.action]) load(); });
+    const stop = window.desktop?.onGlassChanged?.((event: { action?: string; vault?: string } | undefined) => {
+      if (event?.vault && vault && event.vault !== vault) return;
+      if (event?.action && SRS_ACTIONS[event.action]) load();
+    });
     return () => { live = false; window.removeEventListener("omarkie:study-changed", load); stop?.(); };
-  }, [note]);
+  }, [note, vault]);
   // Cards accepted from Estudio name their source element by id and context hash; one parse resolves them all.
   const sourced = useMemo(() => {
     if (!cards.some(card => isEstudioSource(card.source))) return cards;

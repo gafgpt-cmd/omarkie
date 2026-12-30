@@ -190,13 +190,23 @@ test("restoring in a running app gives back the last session handed over, whiche
     );
   }
 });
-test("folder inventory ignores symlinks and only grants Markdown files", async () => {
+test("folder inventory lists symlinked notes and folders, skips loops and non-Markdown files", async () => {
   const { store, directory } = await setup();
+  const linked = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-linked-")));
   await writeFile(path.join(directory, "private.txt"), "not markdown");
-  await symlink(os.tmpdir(), path.join(directory, "outside"), process.platform === "win32" ? "junction" : "dir");
+  await writeFile(path.join(linked, "linked-note.md"), "# Linked\n");
+  await writeFile(path.join(linked, "secret.txt"), "not markdown");
+  const kind = process.platform === "win32" ? "junction" : "dir";
+  await symlink(linked, path.join(directory, "outside"), kind);
+  await symlink(path.join(linked, "secret.txt"), path.join(directory, "disguised.md"));
+  await symlink(path.join(linked, "missing.md"), path.join(directory, "broken.md"));
+  await symlink(directory, path.join(linked, "loop-back"), kind);
   const result = await store.scan(directory);
-  assert.equal(result.files.length, 1);
-  assert.equal((await store.openToken(result.files[0].token)).name, "note.md");
+  const files = result.files.filter(entry => entry.isDirectory !== "true");
+  assert.deepEqual(files.map(entry => entry.name).sort(), ["linked-note.md", "note.md"]);
+  const linkedEntry = files.find(entry => entry.name === "linked-note.md");
+  assert.equal(linkedEntry.target, path.join(linked, "linked-note.md"));
+  assert.equal((await store.openToken(linkedEntry.token)).path, path.join(linked, "linked-note.md"));
   await assert.rejects(store.openToken("ungranted"));
 });
 test("a draft finds the pictures its text names in the open vault", async () => {

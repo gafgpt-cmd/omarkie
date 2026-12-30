@@ -27,6 +27,7 @@ export interface FileEntry {
   name: string;
   relative: string;
   path: string;
+  target?: string;
   isDirectory?: string;
   modified?: string;
   created?: string;
@@ -153,9 +154,9 @@ interface FoldChunkState { index: number; key: string | null; sectionIds: string
 export interface FoldState { noteId: string | null; sourceHash: string; fold: Fold | null; chunks: FoldChunkState[]; stale: number; running: boolean; choosing?: boolean; unchosen?: boolean; route: FoldRouteView; sheetRevision?: string | null; verificationUnavailable?: string | null }
 export type FoldProgress = { runId: string; noteId: string; slot: Slot; phase: "start" | "chunk" | "choose" | "done" | "cancelled" | "error"; error?: { message: string; code: string }; chunk?: FoldChunkState; chunks?: FoldChunkState[]; total?: number; calls?: number; ms?: number; warnings?: number; [field: string]: unknown };
 interface FoldRunRequest { note: string; slot?: "ladder" | "estudio"; sections?: string[]; chunkIndexes?: number[]; sourceHash?: string; vault?: string; routeKey?: string; visible?: string; outLang?: string }
-export interface FoldAskRequest { id: string; note: string; elementId: string; hash: string; stop: "full" | "brief" | "key" | "takeaway" | "topic" }
+export interface FoldAskRequest { id: string; note: string; vault?: string; elementId: string; hash: string; stop: "full" | "brief" | "key" | "takeaway" | "topic" }
 export interface FoldAskResult { route: FoldRouteView; answer: GroundedAsk }
-interface FoldVerifyRequest { id: string; note: string; revision: string }
+interface FoldVerifyRequest { id: string; note: string; vault?: string; revision: string }
 interface FoldVerifyResult { revision: string; cells: SheetVerificationCell[] }
 export type TutorReceipt = "queued" | "seen" | "working" | "done";
 export type TutorEvent = { lease: string } & (
@@ -233,6 +234,7 @@ export interface Host {
   open(): Promise<DocumentRecord | null>;
   openFolder(): Promise<FolderResult | null>;
   scan(): Promise<FolderResult>;
+  noteScope?(id: string): Promise<{ vault: string; note: string; inOpenFolder: boolean } | null>;
   adoptFolder(id: string): Promise<FolderResult | null>;
   fileOperation(operation: FileOperation): Promise<PathChange | null>;
   onFileOperation(callback: (phase: string, change: PathChange) => Promise<boolean>): () => void;
@@ -280,10 +282,10 @@ export interface Host {
   canvasDrop?(request: { board: string; home?: boolean; paths: string[] }, files: File[]): Promise<{ files: { file: string; picture: boolean }[] }>;
   ocrAvailable?(): Promise<{ ok?: boolean; value?: { available: boolean; reason?: string } } | { available: boolean; reason?: string } | null>;
   glassOcr?(request: { png: string }): Promise<{ ok?: boolean; value?: { text: string }; error?: string } | null>;
-  exportGlass?(request: { note: string; mode: string; stop?: LevelId; target?: string; order?: string[] }): Promise<{ out: string; files: string[]; note: string } | null>;
+  exportGlass?(request: { note: string; vault?: string; mode: string; stop?: LevelId; target?: string; order?: string[] }): Promise<{ out: string; files: string[]; note: string } | null>;
   importGlass?(): Promise<{ note: string; file: string } | null>;
-  sharedGlass?(note: string): Promise<{ note: string; magnets: { id: string; fields: Record<string, unknown>; kind?: string | null }[]; readOnly: boolean }>;
-  sharedGlassState?(request: { action: "read" | "write"; shared?: boolean }): Promise<{ shared: boolean }>;
+  sharedGlass?(note: string, vault?: string): Promise<{ note: string; magnets: { id: string; fields: Record<string, unknown>; kind?: string | null }[]; readOnly: boolean }>;
+  sharedGlassState?(request: { action: "read" | "write"; shared?: boolean; vault?: string }): Promise<{ shared: boolean }>;
   sync?<Reply = unknown>(request?: Record<string, unknown>): Promise<Reply>;
   onGlassDrain?(callback: () => Promise<void>): void;
   onGlassStorage?(callback: (status: { bring?: { count: number; notes?: { path: string; title?: string }[] } | null; index?: { studyRevision?: number } | null } | null) => void): () => void;
@@ -313,7 +315,7 @@ export type DesktopBridge = { [Name in keyof Omit<Host, "native" | HostListener>
   setLanguage: DesktopCall;
   ready: DesktopCall;
   onGlass: DesktopListener<{ visible?: boolean; order?: number }>;
-  onGlassChanged: DesktopListener<{ note?: string; action?: string; markdownChanged?: boolean }>;
+  onGlassChanged: DesktopListener<{ note?: string; action?: string; vault?: string; markdownChanged?: boolean }>;
   language(): { language: string; choice: string };
   loadPreferences(): string | null;
   savePreferences(value: string): void;

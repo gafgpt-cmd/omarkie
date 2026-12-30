@@ -33,9 +33,9 @@ function anchorContext(anchor: GlassAnchor | undefined) {
   return "";
 }
 
-export default function GlassLandmarks({ editor, root, nodes, groups, note, saved, magnets, seeds }: {
+export default function GlassLandmarks({ editor, root, nodes, groups, note, vault, saved, magnets, seeds }: {
   editor(): EditorHandle | undefined; root: HTMLElement; nodes: ReadingContext["nodes"]; groups: StudyOverlay[];
-  note?: string; saved: boolean; magnets: GlassMagnet[]; seeds?: Seed[];
+  note?: string; vault?: string | null; saved: boolean; magnets: GlassMagnet[]; seeds?: Seed[];
 }) {
   const [items, setItems] = useState<Item[]>([]);
   const [placing, setPlacing] = useState<string>();
@@ -47,7 +47,7 @@ export default function GlassLandmarks({ editor, root, nodes, groups, note, save
 
   async function store(request: Record<string, unknown>) {
     if (!note || !window.desktop?.glass) throw new Error("Glass storage is unavailable.");
-    const response = await window.desktop.glass({ ...request, note });
+    const response = await window.desktop.glass({ ...request, note, ...(vault ? { vault } : {}) });
     if (!response?.ok) throw new Error(response?.error || "Glass could not save the anchor.");
   }
 

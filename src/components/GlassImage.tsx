@@ -14,6 +14,7 @@ interface Props {
   place: Extract<GlassPlacement, { status: "resolved" }>;
   selected: boolean;
   note?: string;
+  vault?: string | null;
   scroller: HTMLElement;
   paintHost?: HTMLElement | null;
   onSelect(): void;
@@ -32,7 +33,7 @@ interface Props {
 
 // A photo on the glass: drag to place, corner to stretch (Shift keeps the ratio), handle to tilt.
 // "Behind text" paints the picture in the layer under the page and keeps this frame as its handle.
-export default function GlassImageFrame({ image, place, selected, note, scroller, paintHost, onSelect, onPatch, onDrop, onLiveSize, onDelete, onMerge, onJump, maxWidth, onSnap, onSnapEnd, onSettle, visual }: Props) {
+export default function GlassImageFrame({ image, place, selected, note, vault, scroller, paintHost, onSelect, onPatch, onDrop, onLiveSize, onDelete, onMerge, onJump, maxWidth, onSnap, onSnapEnd, onSettle, visual }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const paint = useRef<HTMLImageElement>(null);
   const [source, setSource] = useState<string>();
@@ -59,14 +60,14 @@ export default function GlassImageFrame({ image, place, selected, note, scroller
   useEffect(() => {
     if (!visible || !note || !asset) return;
     let alive = true;
-    void glassAsset(note, id, display ? "display" : "original").then(url => {
+    void glassAsset(note, id, display ? "display" : "original", vault).then(url => {
       if (!alive) return;
       setSource(url ?? undefined);
       setMissing(!url);
-      if (url && !display && bytes > 0) void ensureDisplayCopy(note, { id, asset, bytes }, patch => patchRef.current(patch, true));
+      if (url && !display && bytes > 0) void ensureDisplayCopy(note, { id, asset, bytes }, patch => patchRef.current(patch, true), vault);
     });
     return () => { alive = false; };
-  }, [visible, note, id, display, asset, bytes]);
+  }, [visible, note, vault, id, display, asset, bytes]);
 
   useEffect(() => {
     const track = (event: KeyboardEvent) => { shift.current = event.shiftKey; };

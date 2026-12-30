@@ -8,7 +8,7 @@ import { HelpButton } from "./HelpButton";
 
 interface Preview { card: SrsCard; proposals: RescueProposal[]; version: string; vault: string }
 
-export default function LeechRescue({ id, close }: { id: string; close(): void }) {
+export default function LeechRescue({ id, vault, close }: { id: string; vault?: string | null; close(): void }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [kind, setKind] = useState<RescueKind | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -24,20 +24,20 @@ export default function LeechRescue({ id, close }: { id: string; close(): void }
   }, []);
   useEffect(() => {
     let live = true;
-    window.desktop?.glass?.({ action: "srs-rescue", id }).then((reply: { ok?: boolean; error?: string; value?: unknown } | null) => {
+    window.desktop?.glass?.({ action: "srs-rescue", id, ...(vault ? { vault } : {}) }).then((reply: { ok?: boolean; error?: string; value?: unknown } | null) => {
       if (!live) return;
       if (!reply?.ok) { setError(t(reply?.error || "Could not rescue the card.")); return; }
       const value = reply.value as Preview;
       setPreview(value); setKind(value.proposals[0]?.kind ?? null);
     }, () => { if (live) setError(t("Could not rescue the card.")); });
     return () => { live = false; };
-  }, [id]);
+  }, [id, vault]);
 
   async function confirm() {
     if (!preview || !proposal || saving.current) return;
     saving.current = true; setBusy(true); setError("");
     try {
-      const reply = await window.desktop?.glass?.({ action: "srs-rescue", id, kind, version: preview.version,
+      const reply = await window.desktop?.glass?.({ action: "srs-rescue", id, ...(vault ? { vault } : {}), kind, version: preview.version,
         expectedVault: preview.vault, confirmed: true });
       if (!reply?.ok) throw new Error(t(reply?.error || "Could not rescue the card."));
       window.dispatchEvent(new CustomEvent("omarkie:study-changed"));

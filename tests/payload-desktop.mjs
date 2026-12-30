@@ -148,13 +148,16 @@ try {
   await drawer.click();
   await page.keyboard.press("ControlOrMeta+/");
   await expect(source).toBeVisible();
+  // Pressing New exits Learning mode so the new note opens writable in Rich view.
   await page.keyboard.press("ControlOrMeta+n");
   await expect(rich).toBeVisible();
-  await drawer.click();
+  await expect(rich).toHaveAttribute("contenteditable", "true");
   await openView(page, "files");
   await sidebar.getByRole("button", { name: "synthetic.md", exact: true }).click();
+  // Re-entering Learning mode restores the per-note source preference remembered for synthetic.md.
+  await page.keyboard.press("F8");
   await expect(source).toContainText(selection);
-  await page.getByRole("button", { name: "Layers", exact: true }).click();
+  await page.keyboard.press("F8");
   await expect(rich).toBeVisible();
   console.log("PASS: Payload opt-in and lazy load, origin allowance, explicit selection send, stateless questions and shared undo");
 } finally {

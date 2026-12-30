@@ -15,14 +15,14 @@ async function glassCall<Value extends object>(request: Record<string, unknown>)
   return reply.value ?? {};
 }
 
-export function glassAsset(note: string | undefined, magnet: string, which: "display" | "original"): Promise<string | null> {
-  const key = `${note ?? ""}|${magnet}|${which === "display" ? "d" : "o"}`;
+export function glassAsset(note: string | undefined, magnet: string, which: "display" | "original", vault?: string | null): Promise<string | null> {
+  const key = `${vault ?? ""}|${note ?? ""}|${magnet}|${which === "display" ? "d" : "o"}`;
   const cached = sources.get(key);
   if (cached) return cached;
   const run = (async () => {
     if (!note) return null;
     try {
-      const value = await glassCall<{ base64: string; mime: string }>({ note, magnet, action: "asset", which });
+      const value = await glassCall<{ base64: string; mime: string }>({ note, ...(vault ? { vault } : {}), magnet, action: "asset", which });
       const url = typeof value.base64 === "string" && value.base64 ? `data:${value.mime ?? "image/png"};base64,${value.base64}` : null;
       if (!url) sources.delete(key);
       return url;
@@ -32,8 +32,9 @@ export function glassAsset(note: string | undefined, magnet: string, which: "dis
   return run;
 }
 
-export function forgetGlassAsset(note: string | undefined, magnet: string) {
-  for (const key of [...sources.keys()]) if (key.startsWith(`${note ?? ""}|${magnet}|`)) sources.delete(key);
+export function forgetGlassAsset(note: string | undefined, magnet: string, vault?: string | null) {
+  const prefix = `${vault ?? ""}|${note ?? ""}|${magnet}|`;
+  for (const key of [...sources.keys()]) if (key.startsWith(prefix)) sources.delete(key);
   generated.delete(magnet);
 }
 
@@ -76,10 +77,10 @@ export async function imageCopy(blob: Blob, needed: (size: { width: number; heig
 }
 
 // A magnet added by an agent (or outside the renderer) has no light copy yet; make one once.
-export async function ensureDisplayCopy(note: string, image: Pick<GlassImage, "id" | "asset" | "bytes">, patch: (fields: Pick<GlassImage, "display">) => void) {
+export async function ensureDisplayCopy(note: string, image: Pick<GlassImage, "id" | "asset" | "bytes">, patch: (fields: Pick<GlassImage, "display">) => void, vault?: string | null) {
   if (generated.has(image.id)) return;
   generated.add(image.id);
-  const original = await glassAsset(note, image.id, "original");
+  const original = await glassAsset(note, image.id, "original", vault);
   if (!original) { generated.delete(image.id); return; }
   // A compressed 24 MP photo is small on disk but slow to paint; the pixel count decides.
   const blob = dataBlob(original);
@@ -87,8 +88,8 @@ export async function ensureDisplayCopy(note: string, image: Pick<GlassImage, "i
   const copy = await imageCopy(blob, size => displayNeeded({ ...size, bytes: image.bytes }));
   if (!copy?.base64) return;
   try {
-    await glassCall({ note, action: "asset-display", magnet: image.id, base64: copy.base64 });
-    forgetGlassAsset(note, image.id);
+    await glassCall({ note, ...(vault ? { vault } : {}), action: "asset-display", magnet: image.id, base64: copy.base64 });
+    forgetGlassAsset(note, image.id, vault);
     patch({ display: displayFile(image.asset) });
   } catch { generated.delete(image.id); }
 }

@@ -38,6 +38,7 @@ import { dictionaryDownloadURL, dictionarySource, seedDictionaries } from "./spe
 import { convertPdf, isOfficeDocument, isPdf, pdfConverter, renderOfficeToPdf, resolveDocumentPdf, siblingMarkdown } from "./pdf.mjs";
 import { ttsTextLimit } from "../shared/tts.mjs";
 import { keepStoresAway, settleHome, storeHome, storeHomesIn } from "./store-home.mjs";
+import { authorizeVaultRoot, resolveNoteScope } from "./note-scope.mjs";
 // Feature modules load on first use, not before the window (launch budget, tests/perf-budgets.json).
 // Asset modules a first document needs are warmed once the window's page has loaded.
 // A loose note adopts its folder only when that folder is small enough to scan whole.
@@ -255,7 +256,7 @@ ipcMain.on("app:renderer-error", (event, report) => {
 ipcMain.on("app:reload-window", event => {
   if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) void drainGlassWrites().then(() => window?.webContents.reload());
 });
-const canDrainWrites = () => Boolean(window && !window.isDestroyed() && rendererReady && (glassRuntime.service || store?.folder));
+const canDrainWrites = () => Boolean(window && !window.isDestroyed() && rendererReady && (glassRuntime.service || outsideGlass.size || store?.folder));
 function drainGlassWrites() {
   if (!canDrainWrites()) return Promise.resolve();
   return pageDrain ??= quitWait("Glass writes", glassDrains.drain(window.webContents)).finally(() => { pageDrain = null; });
@@ -308,12 +309,90 @@ async function glassOcrRegion(payload) {
 }
 
 let glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, priority: null, started: Promise.resolve() };
+// Glass services for saved notes outside the open Files folder: reuse any existing .omarkie
+// store, and otherwise keep storage in app data so outside folders stay untouched.
+const outsideGlass = new Map();
+function broadFolders() {
+  return [
+    ...["home", "downloads", "desktop"].map(name => { try { return app.getPath(name); } catch { return null; } }),
+    ...["Downloads", "Desktop"].map(name => path.join(os.homedir(), name)),
+    os.tmpdir(),
+    "/tmp",
+  ].filter(Boolean);
+}
+const noteScopeOptions = () => ({ appData: app.getPath("userData"), broadFolders: broadFolders() });
+function glassServiceSync(requestedVault) {
+  if (!requestedVault || requestedVault === glassRuntime.root || requestedVault === glassRuntime.folder) return glassRuntime.service;
+  return outsideGlass.get(requestedVault)?.service ?? null;
+}
+async function openOutsideGlass(root) {
+  if (glassQuitting) throw new Error("Glass storage is closing.");
+  const existing = outsideGlass.get(root);
+  if (existing) return existing.service ?? existing.opening;
+  const entry = { service: null, opening: null };
+  const work = (async () => {
+    const { GlassService } = await import("./glass-service.mjs");
+    if (glassQuitting || outsideGlass.get(root) !== entry) throw new Error("The Glass workspace changed.");
+    await settleHome(root);
+    const service = await new GlassService({
+      root,
+      appData: app.getPath("userData"),
+      t,
+      trashItem: file => shell.trashItem(file),
+      preferOutside: true,
+    }).open({ passive: true });
+    if (glassQuitting || outsideGlass.get(root) !== entry) {
+      await service.close().catch(() => {});
+      throw new Error("The Glass workspace changed.");
+    }
+    entry.service = service;
+    service.subscribe(status => window?.webContents.send("glass:storage", status));
+    return service;
+  })();
+  entry.opening = work;
+  outsideGlass.set(root, entry);
+  trackGlass(work.catch(() => {}));
+  try {
+    return await work;
+  } catch (error) {
+    if (outsideGlass.get(root) === entry) outsideGlass.delete(root);
+    throw error;
+  }
+}
+async function closeOutsideGlass(onlyRoot = null) {
+  const entries = onlyRoot
+    ? (outsideGlass.has(onlyRoot) ? [[onlyRoot, outsideGlass.get(onlyRoot)]] : [])
+    : [...outsideGlass.entries()];
+  for (const [root] of entries) outsideGlass.delete(root);
+  await Promise.all(entries.map(async ([, entry]) => {
+    const service = entry.service ?? await entry.opening?.catch(() => null);
+    await quitWait("Outside Glass storage", service?.close())?.catch(() => {});
+  }));
+}
+async function glassServiceFor(requestedVault) {
+  const authorized = await authorizeVaultRoot(store, requestedVault, noteScopeOptions());
+  if (!authorized) {
+    if (requestedVault !== undefined && requestedVault !== null) throw new Error("The Glass workspace changed.");
+    throw new Error(t("请先打开文件夹并保存文档。"));
+  }
+  if (authorized.inOpenFolder) {
+    const folder = store?.folder ?? null;
+    if (glassRuntime.error) { glassRuntime.folder = null; glassRuntime.error = null; }
+    await syncGlass(folder);
+    if (folder !== (store?.folder ?? null) || (glassRuntime.service && glassRuntime.folder !== folder))
+      throw new Error("The Glass workspace changed.");
+    if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
+    return { service: glassRuntime.service, root: glassRuntime.root, folder, inOpenFolder: true };
+  }
+  const service = await openOutsideGlass(authorized.root);
+  return { service, root: authorized.root, folder: authorized.root, inOpenFolder: false };
+}
 let syncTokens;
 // Fold of the open vault: loads on first use and closes with the vault's Glass storage.
 let foldRuntime = null, readPreferences = () => null;
 function foldHost() {
   foldRuntime ??= import("./fold-host.mjs").then(({ FoldHost }) => new FoldHost({
-    glass: () => glassRuntime.service,
+    glass: vault => glassServiceSync(vault),
     preferences: () => { try { return JSON.parse(readPreferences() ?? "null"); } catch { return null; } },
     language: () => language,
     appData: app.getPath("userData"),
@@ -358,7 +437,7 @@ async function driveEngine() {
   return glassRuntime.driveEngine;
 }
 function announceGlass(request, result, folder) {
-  if (folder !== store?.folder) return;
+  if (folder !== store?.folder && !outsideGlass.has(folder)) return;
   const action = request?.action;
   if (!(action === "card" && request.mode === "review") &&
     !["add", "set", "delete", "restore", "undo", "redo", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "flatten-accept", "lift-up",
@@ -367,36 +446,38 @@ function announceGlass(request, result, folder) {
   const markdownChanged = action === "swap-apply" && result?.applied === true && result.swap?.mode === "replace" ||
     action === "swap-restore" && result?.restored === true && result.noteUnchanged === false ||
     (action === "undo" || action === "redo") && result?.markdownChanged === true;
-  window?.webContents.send("glass:changed", { note: request.note, action, ...(markdownChanged ? { markdownChanged } : {}) });
+  window?.webContents.send("glass:changed", { note: request.note, action, ...(folder ? { vault: folder } : {}), ...(markdownChanged ? { markdownChanged } : {}) });
 }
 
 // One review queue: study-deck cards and their answers join the vault's FSRS queue before a study read.
-let deckQueue = { service: null, dirty: true, signature: null, run: Promise.resolve() };
+const deckQueues = new WeakMap();
+let deckEpoch = 0;
 const deckReads = /^(?:srs-|study-cards$)/;
 function deckSignature(root) {
   return stat(path.join(storeHome(root), "store.jsonl"), { bigint: true })
     .then(info => `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`, error => error.code === "ENOENT" ? "" : null);
 }
 function markDeck() {
-  deckQueue.dirty = true;
+  deckEpoch += 1;
   if (window && !window.isDestroyed()) window.webContents.send("glass:changed", { action: "srs-card" });
 }
-function syncDeck() {
-  const { service, root } = glassRuntime;
+function syncDeck(service = glassRuntime.service, root = glassRuntime.root) {
   if (!service || !root) return Promise.resolve();
-  if (deckQueue.service !== service) deckQueue = { service, dirty: true, signature: null, run: deckQueue.run };
-  const state = deckQueue;
+  let state = deckQueues.get(service);
+  if (!state) { state = { epoch: -1, signature: null, run: Promise.resolve() }; deckQueues.set(service, state); }
+  const targetEpoch = deckEpoch;
   state.run = state.run.then(async () => {
-    if (glassRuntime.service !== service) return;
+    if (service.closed) return;
+    await settleHome(root);
     const signature = await deckSignature(root);
-    if (!state.dirty && signature !== null && signature === state.signature) return;
-    state.dirty = false;
+    if (state.epoch === targetEpoch && signature !== null && signature === state.signature) return;
+    state.epoch = targetEpoch;
     const [{ deckSnapshot }, { syncDeckQueue }] = await Promise.all([import("./reading-store.mjs"), import("./deck-queue.mjs")]);
-    if (glassRuntime.service !== service) return;
+    if (service.closed) return;
     await syncDeckQueue(service, await deckSnapshot(root));
     const after = await deckSignature(root);
     state.signature = after === signature ? signature : null;
-  }).catch(error => { state.dirty = true; state.signature = null; debugLog("deck-queue", error.message); });
+  }).catch(error => { state.epoch = -1; state.signature = null; debugLog("deck-queue", error.message); });
   return state.run;
 }
 
@@ -440,8 +521,8 @@ function scheduleGlassRetry(folder) {
   }, 1_000);
   glassRetry.unref?.();
 }
-function closeGlassRuntime() { return trackGlass(closeGlassRuntimeNow()); }
-async function closeGlassRuntimeNow() {
+function closeGlassRuntime(options) { return trackGlass(closeGlassRuntimeNow(options)); }
+async function closeGlassRuntimeNow({ outside = true } = {}) {
   if (glassRetry) { clearTimeout(glassRetry); glassRetry = null; }
   glassRetries = 0;
   const current = glassRuntime, readers = { Fold: foldRuntime, "Study plan": studyPlanRuntime };
@@ -454,6 +535,7 @@ async function closeGlassRuntimeNow() {
   if (testGlassCloseDelay) await new Promise(resolve => setTimeout(resolve, testGlassCloseDelay));
   await current.sync?.close().catch(() => {});
   await quitWait("Glass storage", current.service?.close())?.catch(() => {});
+  if (outside) await closeOutsideGlass();
   if (current.folder) debugLog("glass closed");
 }
 async function syncGlassNow(folder) {
@@ -461,7 +543,7 @@ async function syncGlassNow(folder) {
     if (glassRuntime.error) throw glassRuntime.error;
     return;
   }
-  await closeGlassRuntime();
+  await closeGlassRuntime({ outside: false });
   if (!folder) { readiness.update({ glass: "off", glassError: "" }); return; }
   glassRuntime.folder = folder;
   if (readinessState.glass !== "starting") readiness.update({ glass: "starting", glassError: "" });
@@ -471,6 +553,9 @@ async function syncGlassNow(folder) {
     let lap = performance.now();
     const step = name => { debugLog("glass", name, elapsed(lap)); lap = performance.now(); };
     const root = await realpath(folder);
+    if (glassRuntime.folder !== folder) return;
+    // Release any outside Glass handle on this root before the primary vault service takes its lock.
+    await closeOutsideGlass(root);
     if (glassRuntime.folder !== folder) return;
     // The bridge listens before storage and the index open (index and watcher startup can outlast first paint);
     // its requests wait for them, so an agent's first CLI call never races a cold start.
@@ -560,8 +645,8 @@ async function canvasBridgeEdit(request) {
 }
 
 // Study it up: after the drafts, the run's prepared board lands on the note's board in the same history group.
-async function studyBoardAfter(request, result) {
-  if (request?.action !== "study-up" || !result?.board) return result;
+async function studyBoardAfter(request, result, inOpenFolder = true) {
+  if (!inOpenFolder || request?.action !== "study-up" || !result?.board) return result;
   const { board, ...rest } = result;
   const placed = await canvasBridgeEdit({ note: request.note, plan: board, historyGroup: request.historyGroup ?? result.run })
     .catch(error => ({ cards: 0, error: error.message }));
@@ -921,15 +1006,9 @@ const handlers = {
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);
     if (request?.image?.path !== undefined) throw new Error("Desktop image magnets require image bytes.");
-    const folder = store?.folder ?? null;
-    if (request?.vault !== undefined && request.vault !== folder) throw new Error("The Glass workspace changed.");
-    if (glassRuntime.error) { glassRuntime.folder = null; glassRuntime.error = null; }
-    await syncGlass(folder);
-    if (folder !== (store?.folder ?? null) || (glassRuntime.service && glassRuntime.folder !== folder))
-      throw new Error("The Glass workspace changed.");
-    if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
-    if (deckReads.test(String(request?.action))) await syncDeck();
-    const result = await studyBoardAfter(request, await glassRuntime.service.request(request));
+    const { service, root, folder, inOpenFolder } = await glassServiceFor(request?.vault);
+    if (deckReads.test(String(request?.action))) await syncDeck(service, root);
+    const result = await studyBoardAfter(request, await service.request(request), inOpenFolder);
     const readingClipMutation = (request.action === "add" || request.action === "delete" || request.action === "restore")
       && result.magnet?.fields?.kind === "clip" && /^(reading|excerpt)-/.test(result.magnet.id);
     if (readingClipMutation || ["undo", "redo"].includes(request.action) || request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment" ||
@@ -938,14 +1017,9 @@ const handlers = {
   },
   // Minted only for the app window; the CLI and the Tutor bridge have no channel to this.
   glassConsent: async (_, request) => {
-    const folder = store?.folder ?? null;
-    if (request?.vault !== undefined && request.vault !== folder) throw new Error("The Glass workspace changed.");
-    await syncGlass(folder);
-    if (folder !== (store?.folder ?? null) || (glassRuntime.service && glassRuntime.folder !== folder))
-      throw new Error("The Glass workspace changed.");
-    if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
+    const { service } = await glassServiceFor(request?.vault);
     if (typeof request?.note !== "string" || typeof request?.element !== "string") throw new Error("Consent needs a note and an element.");
-    return glassRuntime.service.grantSwapConsent({ note: request.note, element: request.element });
+    return service.grantSwapConsent({ note: request.note, element: request.element });
   },
   captureRegion: async (_, rect) => {
     if (!window) throw new Error(t("No window to capture."));
@@ -979,35 +1053,47 @@ const handlers = {
   glassState: async (_, request) => {
     if (!request || !["read", "write"].includes(request.action)) throw new Error("Invalid Glass request.");
     const { readGlass, writeGlassSettings } = await import("./glass-state.mjs");
-    await syncGlassWatch();
-    if (!glassWatch.root) throw new Error(t("请先打开文件夹并保存文档。"));
+    const authorized = await authorizeVaultRoot(store, request.vault, noteScopeOptions());
+    if (!authorized) throw new Error(t("请先打开文件夹并保存文档。"));
+    if (authorized.inOpenFolder) await syncGlassWatch();
+    const targetRoot = authorized.inOpenFolder ? glassWatch.root : authorized.root;
+    if (!targetRoot) throw new Error(t("请先打开文件夹并保存文档。"));
     if (request.action === "write" && typeof request.visible !== "boolean") throw new Error("Invalid Glass request.");
     const options = { appData: app.getPath("userData") };
-    if (request.action === "read") return { visible: await readGlass(glassWatch.root, options) };
-    const { visible, order } = await writeGlassSettings(glassWatch.root, { visible: request.visible }, options);
+    if (request.action === "read") return { visible: await readGlass(targetRoot, options) };
+    const { visible, order } = await writeGlassSettings(targetRoot, { visible: request.visible }, options);
     return { visible, order };
   },
   sharedGlassState: async (_, request) => {
     if (!request || !["read", "write"].includes(request.action)) throw new Error("Invalid Glass request.");
     const { readShared, writeShared } = await import("./glass-state.mjs");
-    await syncGlassWatch();
-    if (!glassWatch.root) throw new Error(t("请先打开文件夹并保存文档。"));
+    const authorized = await authorizeVaultRoot(store, request.vault, noteScopeOptions());
+    if (!authorized) throw new Error(t("请先打开文件夹并保存文档。"));
+    if (authorized.inOpenFolder) await syncGlassWatch();
+    const targetRoot = authorized.inOpenFolder ? glassWatch.root : authorized.root;
+    if (!targetRoot) throw new Error(t("请先打开文件夹并保存文档。"));
     if (request.action === "write" && typeof request.shared !== "boolean") throw new Error("Invalid Glass request.");
     const options = { appData: app.getPath("userData") };
-    return { shared: request.action === "read" ? await readShared(glassWatch.root, options) : await writeShared(glassWatch.root, request.shared, options) };
+    return { shared: request.action === "read" ? await readShared(targetRoot, options) : await writeShared(targetRoot, request.shared, options) };
   },
-  sharedGlass: async (_, note) => {
-    await syncGlassWatch();
-    if (!glassWatch.root) throw new Error(t("请先打开文件夹并保存文档。"));
-    const requested = path.isAbsolute(String(note ?? "")) ? String(note) : path.join(glassWatch.root, String(note ?? ""));
-    const relative = path.relative(await realpath(glassWatch.root), await realpath(requested));
+  sharedGlass: async (_, note, vault) => {
+    const authorized = await authorizeVaultRoot(store, vault, noteScopeOptions());
+    if (!authorized) throw new Error(t("请先打开文件夹并保存文档。"));
+    if (authorized.inOpenFolder) await syncGlassWatch();
+    const targetRoot = authorized.inOpenFolder ? glassWatch.root : authorized.root;
+    if (!targetRoot) throw new Error(t("请先打开文件夹并保存文档。"));
+    const requested = path.isAbsolute(String(note ?? "")) ? String(note) : path.join(targetRoot, String(note ?? ""));
+    const relative = path.relative(await realpath(targetRoot), await realpath(requested));
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("The note is outside the vault.");
-    const layer = await (await glassExports()).sharedGlassForNote(glassWatch.root, relative.split(path.sep).join("/"));
+    const layer = await (await glassExports()).sharedGlassForNote(targetRoot, relative.split(path.sep).join("/"));
     return { note: relative.split(path.sep).join("/"), id: layer.record?.id ?? null, magnets: layer.magnets, readOnly: true };
   },
   glassExport: async (_, request = {}) => {
-    await syncGlassWatch();
-    if (!glassWatch.root) throw new Error(t("请先打开文件夹并保存文档。"));
+    const authorized = await authorizeVaultRoot(store, request.vault, noteScopeOptions());
+    if (!authorized) throw new Error(t("请先打开文件夹并保存文档。"));
+    if (authorized.inOpenFolder) await syncGlassWatch();
+    const targetRoot = authorized.inOpenFolder ? glassWatch.root : authorized.root;
+    if (!targetRoot) throw new Error(t("请先打开文件夹并保存文档。"));
     const mode = String(request.mode ?? "");
     if (!["page", "flat", "handout", "cheatsheet", "bundle", "fold", "slides"].includes(mode)) throw new Error(t("导出选项无效。"));
     const stop = request.stop;
@@ -1015,8 +1101,8 @@ const handlers = {
     if (mode === "slides" && stop !== "key" && stop !== "estudio") throw new Error(t("导出选项无效。"));
     const target = request.target === "obsidian" ? "obsidian" : "github";
     const order = Array.isArray(request.order) ? request.order.filter(id => typeof id === "string").slice(0, 5000) : [];
-    const requested = path.isAbsolute(String(request.note ?? "")) ? String(request.note) : path.join(glassWatch.root, String(request.note ?? ""));
-    const relative = path.relative(await realpath(glassWatch.root), await realpath(requested));
+    const requested = path.isAbsolute(String(request.note ?? "")) ? String(request.note) : path.join(targetRoot, String(request.note ?? ""));
+    const relative = path.relative(await realpath(targetRoot), await realpath(requested));
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("The note is outside the vault.");
     const note = relative.split(path.sep).join("/");
     const title = path.basename(note).replace(/\.(?:md|markdown|mdown)$/i, "");
@@ -1026,7 +1112,7 @@ const handlers = {
     if (mode === "bundle") {
       const result = await dialog.showOpenDialog(window, { title: t("导出玻璃导出包"), properties: ["openDirectory", "createDirectory"] });
       if (result.canceled) return null;
-      const exported = await (await glassExports()).exportGlassNote({ root: glassWatch.root, note, mode, out: result.filePaths[0], target, order, appData: app.getPath("userData") });
+      const exported = await (await glassExports()).exportGlassNote({ root: targetRoot, note, mode, out: result.filePaths[0], target, order, appData: app.getPath("userData") });
       return { ...exported, note, display: exported.out };
     }
     const result = await dialog.showSaveDialog(window, {
@@ -1036,7 +1122,7 @@ const handlers = {
       filters: [{ name: "Markdown", extensions: ["md"] }],
     });
     if (result.canceled) return null;
-    const exported = await (await glassExports()).exportGlassNote({ root: glassWatch.root, note, mode, stop, out: result.filePath, target, order, appData: app.getPath("userData"), t });
+    const exported = await (await glassExports()).exportGlassNote({ root: targetRoot, note, mode, stop, out: result.filePath, target, order, appData: app.getPath("userData"), t });
     return { ...exported, note, display: exported.out };
   },
   glassImport: async () => {
@@ -1051,15 +1137,12 @@ const handlers = {
   // Whole decks in and out of the study queue. The file is picked here, in a native dialog, so the
   // CLI and the Tutor bridge have no channel to it.
   anki: async (_, action, request) => {
-    const folder = store?.folder ?? null;
-    await syncGlass(folder);
-    const service = glassRuntime.folder === folder ? glassRuntime.service : null;
-    if (!service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
+    const { service, root } = await glassServiceFor(request?.vault);
     const { ankiPicture, exportAnki, importAnki } = await import("./anki.mjs");
     if (action === "picture") return ankiPicture(service, request);
     const filters = [{ name: t("Anki packages"), extensions: action === "export" ? ["apkg"] : ["apkg", "colpkg"] }];
     if (action === "export") {
-      await syncDeck();
+      await syncDeck(service, root);
       const result = await dialog.showSaveDialog(window, { title: t("Export to Anki"), defaultPath: "Omarkie.apkg", filters });
       return result.canceled ? null : exportAnki(service, await exportTarget(result.filePath));
     }
@@ -1067,18 +1150,19 @@ const handlers = {
     const result = await dialog.showOpenDialog(window, { title: t("Import from Anki"), properties: ["openFile"], filters });
     if (result.canceled) return null;
     const imported = await importAnki(service, result.filePaths[0]);
-    if (imported.imported) window?.webContents.send("glass:changed", { note: imported.notes[0], action: "srs-card" });
+    if (imported.imported) window?.webContents.send("glass:changed", { note: imported.notes[0], action: "srs-card", vault: root });
     return imported;
   },
   readingStore: async (_, id, request) => {
     const { readingStore, readingMarkdown } = await import("./reading-store.mjs");
+    const scopeOptions = noteScopeOptions();
     if (request?.action !== "export") {
-      const result = await readingStore(store, id, request);
+      const result = await readingStore(store, id, request, scopeOptions);
       if (request?.action === "put" && (request.item?.type === "card" || request.item?.type === "answer"
         || (request.item?.type === "mark" && typeof request.item?.front === "string"))) markDeck();
       return result;
     }
-    const entries = await readingStore(store, id, { action: "list", scope: "vault", types: ["note", "card", "scrap"], studyNotes: true });
+    const entries = await readingStore(store, id, { action: "list", scope: "vault", types: ["note", "card", "scrap"], studyNotes: true }, scopeOptions);
     const result = await dialog.showSaveDialog(window, { defaultPath: t("阅读笔记.md"), filters: [{ name: "Markdown", extensions: ["md"] }] });
     if (result.canceled) return false;
     const file = await exportTarget(result.filePath);
@@ -1248,6 +1332,10 @@ const handlers = {
     return scanned;
   },
   scan: () => store.scan(),
+  noteScope: async (_, id) => {
+    const scope = await resolveNoteScope(store, id, noteScopeOptions());
+    return scope ? { vault: scope.root, note: scope.note, inOpenFolder: scope.inOpenFolder } : null;
+  },
   // A note opened on its own gets its folder's layers, Glass and panels: its folder becomes the open folder.
   adoptFolder: async (_, id) => {
     const record = store.require(id).path;
@@ -1256,10 +1344,7 @@ const handlers = {
     if (!folder || (store.pinned ? store.pinned.has(file) : store.folder && path.relative(store.folder, file).split(path.sep)[0] !== "..")) return null;
     // Home, Downloads, Desktop, temp, the file system root and crowded folders are never scanned for one note:
     // the folder lists only the notes opened on their own, and their layers live in app data.
-    // Without an XDG user-dirs entry, Electron reports Home for Downloads: also name the default folders.
-    const named = [...["home", "downloads", "desktop"].map(name => { try { return app.getPath(name); } catch { return null; } }),
-      ...["Downloads", "Desktop"].map(name => path.join(os.homedir(), name))];
-    const broad = await Promise.all([...named, os.tmpdir(), "/tmp", path.parse(folder).root].filter(Boolean)
+    const broad = await Promise.all([...broadFolders(), path.parse(folder).root]
       .map(place => realpath(place).catch(() => place)));
     const pin = broad.includes(folder) || (await readdir(folder).catch(() => [])).length > adoptEntryLimit;
     await keepStoresAway(folder);
@@ -1323,26 +1408,24 @@ const handlers = {
     }
     const began = performance.now();
     debugLog("save received");
-    const vault = store.folder;
     const { path: previousPath, savedContent: previousContent, diskHash: previousHash } = store.require(id);
     const preferencesAtSave = readPreferences();
     try {
       const saved = await store.save(id, text, destination, force, options);
       debugLog("save done", elapsed(began));
       readiness.update({ saves: readinessState.saves + 1 });
-      if (vault && vault === store.folder && previousHash && saved.path === previousPath &&
+      if (previousHash && saved.path === previousPath &&
           saved.savedContent !== previousContent && saved.diskHash !== previousHash) {
-        const relative = path.relative(vault, saved.path);
-        if (relative && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)) {
-          const note = relative.split(path.sep).join("/");
+        const scope = await resolveNoteScope(store, id, noteScopeOptions()).catch(() => null);
+        if (scope) {
           void (async () => {
-            const routeKey = JSON.parse(preferencesAtSave ?? "null")?.foldAutoRefold?.[JSON.stringify([vault, note])];
+            const routeKey = JSON.parse(preferencesAtSave ?? "null")?.foldAutoRefold?.[JSON.stringify([scope.root, scope.note])];
             if (typeof routeKey !== "string") return;
-            await glassQueue;
-            const isCurrent = () => store.folder === vault && glassRuntime.root === vault;
+            await glassServiceFor(scope.root);
+            const isCurrent = () => Boolean(glassServiceSync(scope.root));
             if (!isCurrent()) return;
             const fold = await foldHost();
-            if (isCurrent()) await fold.refreshAfterSave({ vault, note, diskHash: saved.diskHash, routeKey, isCurrent });
+            if (isCurrent()) await fold.refreshAfterSave({ vault: scope.root, note: scope.note, diskHash: saved.diskHash, routeKey, isCurrent });
           })().catch(error => debugLog("automatic Fold skipped", error?.code ?? ""));
         }
       }
@@ -1532,7 +1615,7 @@ app
     // already reads empty; will-quit is the last gate for work that began after before-quit let go.
     let quitAfterGlass = null;
     const holdQuitForGlass = event => {
-      if (!quitAfterGlass && (glassDrained || !canDrainWrites()) && !glassWork.size && !glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !foldRuntime) return;
+      if (!quitAfterGlass && (glassDrained || !canDrainWrites()) && !glassWork.size && !glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !outsideGlass.size && !foldRuntime) return;
       event.preventDefault();
       firstWindowShown();
       quitAfterGlass ??= (async () => {
@@ -1708,8 +1791,12 @@ app
         if (event.sender !== window?.webContents || event.senderFrame !== window.webContents.mainFrame) return { ok: false, error: t("来源无效。") };
         try {
           if (name !== "cancel" && request?.action !== "cancel") {
-            if (glassRuntime.error) { glassRuntime.folder = null; glassRuntime.error = null; }
-            await syncGlass(store?.folder ?? null);
+            if (channel === "fold" && request?.vault) {
+              await glassServiceFor(request.vault);
+            } else {
+              if (glassRuntime.error) { glassRuntime.folder = null; glassRuntime.error = null; }
+              await syncGlass(store?.folder ?? null);
+            }
           }
           return { ok: true, value: await (await runtime())[name](request) };
         } catch (error) {

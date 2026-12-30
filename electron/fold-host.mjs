@@ -60,12 +60,27 @@ export class FoldHost {
     Object.assign(this, { glass, preferences, language, send, appData, bridge, payload });
     this.asks = new Map();
     this.verifications = new Map();
-    this.service = new FoldService({ storeDir: () => glass()?.storeDir ?? null, runner: createFoldRunner({ bridge, payload: call => payload(call) }), concurrency });
+    this.runner = createFoldRunner({ bridge, payload: call => payload(call) });
+    this.concurrency = concurrency;
+    this.service = new FoldService({ storeDir: () => glass()?.storeDir ?? null, runner: this.runner, concurrency });
     this.service.on("progress", event => send(event));
+    this.extraServices = new Map();
   }
 
-  async #note(note, create, expectedHash) {
-    const glass = this.glass();
+  #serviceFor(glass) {
+    if (!glass || glass === this.glass()) return this.service;
+    const key = glass.root;
+    let service = this.extraServices.get(key);
+    if (!service) {
+      service = new FoldService({ storeDir: () => this.glass(key)?.storeDir ?? null, runner: this.runner, concurrency: this.concurrency });
+      service.on("progress", event => this.send(event));
+      this.extraServices.set(key, service);
+    }
+    return service;
+  }
+
+  async #note(note, create, expectedHash, vault) {
+    const glass = this.glass(vault);
     if (!glass) throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
     const { note: name, file } = await glass.validateNote(note);
     const bytes = await readFile(file);
@@ -85,12 +100,12 @@ export class FoldHost {
 
   /** `fold:get {note, slot?}`: cached fold, chunk states and the slot's route. */
   async get(request) {
-    const { glass, markdown, sourceHash, noteId, title } = await this.#note(request?.note, false);
+    const { glass, markdown, sourceHash, noteId, title } = await this.#note(request?.note, false, undefined, request?.vault);
     const slot = request?.slot ?? "ladder";
     const route = await this.#route(glass, slot);
-    if (this.glass() !== glass || (request?.vault !== undefined && request.vault !== glass.root))
+    if (this.glass(request?.vault) !== glass || (request?.vault !== undefined && request.vault !== glass.root))
       throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
-    const cached = await this.service.get({ noteId, title, markdown, slot });
+    const cached = await this.#serviceFor(glass).get({ noteId, title, markdown, slot });
     return { ...cached, sourceHash, route: routeView(route), ...(slot === "estudio" ? {
       sheetRevision: sheetRevision(cached, markdown), verificationUnavailable: verificationRoute(route),
     } : {}) };
@@ -109,7 +124,7 @@ export class FoldHost {
     if (visible !== null && (typeof visible !== "string" || visible.length > 64)) throw fail("Invalid visible chunk.", "VALIDATION_ERROR");
     if (request?.outLang !== undefined && !codes.has(request.outLang)) throw fail("Invalid fold language.", "VALIDATION_ERROR");
     // The route is decided before the note is touched: a refused route reads nothing and sends nothing.
-    const glass = this.glass();
+    const glass = this.glass(vault);
     if (!glass || (vault !== undefined && vault !== glass.root)) throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
     const checkRoute = route => {
       if (!route.ready) throw Object.assign(fail(foldRouteMessage(route), route.code), { route: routeView(route) });
@@ -120,14 +135,14 @@ export class FoldHost {
     const initialRoute = await this.#route(glass, slot);
     if (automatic && !stillAllowed(initialRoute)) return;
     if (!automatic) checkRoute(initialRoute);
-    const { glass: current, markdown, noteId, title } = await this.#note(request.note, true, sourceHash);
+    const { glass: current, markdown, noteId, title } = await this.#note(request.note, true, sourceHash, vault);
     const route = await this.#route(glass, slot);
-    if (automatic && (!stillAllowed(route) || this.glass() !== glass)) return;
+    if (automatic && (!stillAllowed(route) || this.glass(vault) !== glass)) return;
     if (!automatic) checkRoute(route);
-    if (current !== glass || this.glass() !== glass)
+    if (current !== glass || this.glass(vault) !== glass)
       throw fail(t("Source changed"), "FOLD_SOURCE_CHANGED");
     const outLang = request.outLang ?? noteLanguage(markdown) ?? this.language();
-    const { runId, done } = this.service.run({ noteId, title, markdown, slot, route: route.route, agent: route.agent, model: route.model, outLang,
+    const { runId, done } = this.#serviceFor(glass).run({ noteId, title, markdown, slot, route: route.route, agent: route.agent, model: route.model, outLang,
       sections, chunkIndexes, visible, connection: route.connection ?? null });
     done.catch(error => this.send({ runId, noteId, slot, phase: "error", error: { message: error?.message ?? String(error), code: error?.code ?? "FOLD_FAILED" } }));
     return { runId, noteId, outLang, route: routeView(route) };
@@ -138,7 +153,9 @@ export class FoldHost {
     if (!noteIdPattern.test(String(request?.noteId))) throw fail("Invalid fold note id.", "VALIDATION_ERROR");
     const slot = request?.slot ?? null;
     if (slot !== null && !SLOTS.includes(slot)) throw fail(t("Unknown fold slot."), "VALIDATION_ERROR");
-    return { cancelled: this.service.cancel({ noteId: request.noteId, slot }) };
+    let cancelled = this.service.cancel({ noteId: request.noteId, slot });
+    for (const service of this.extraServices.values()) cancelled = service.cancel({ noteId: request.noteId, slot }) || cancelled;
+    return { cancelled };
   }
 
   async refreshAfterSave({ vault, note, diskHash, routeKey, isCurrent }) {
@@ -162,11 +179,11 @@ export class FoldHost {
     if (request.action === "cancel") { this.asks.get(id)?.abort(); return { cancelled: this.asks.delete(id) }; }
     if (typeof request.elementId !== "string" || request.elementId.length > 64 || !/^[a-f0-9]{64}$/.test(String(request.hash)) || !ASK_STOPS.includes(request.stop))
       throw fail("Invalid fold ask.", "VALIDATION_ERROR");
-    const glass = this.glass();
+    const glass = this.glass(request?.vault);
     if (!glass) throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
     const route = await this.#route(glass, "ladder");
     if (!route.ready) throw Object.assign(fail(foldRouteMessage(route), route.code), { route: routeView(route) });
-    const { markdown } = await this.#note(request.note, false);
+    const { markdown } = await this.#note(request.note, false, undefined, request?.vault);
     const ladder = foldDocumentLadder(markdown), index = ladder.units.findIndex(unit => unit.elementId === request.elementId);
     if (index < 0 || ladder.units[index].hash !== request.hash) throw fail(t("The saved note differs from this line. Save the note, then ask again."), "FOLD_ASK_STALE");
     const answer = foldLineAnswer(ladder, index, request.stop), sources = answerSources(ladder, answer), shown = ladder.byUnit[index].stops[request.stop];
@@ -191,15 +208,15 @@ export class FoldHost {
     }
     if (typeof request.revision !== "string" || !/^[a-f0-9]{64}$/.test(request.revision))
       throw fail("Invalid sheet revision.", "VALIDATION_ERROR");
-    const glass = this.glass();
+    const glass = this.glass(request?.vault);
     if (!glass) throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
     const controller = new AbortController();
     this.verifications.get(id)?.abort();
     this.verifications.set(id, controller);
     const fresh = async () => {
-      const { markdown, noteId } = await this.#note(request.note, false);
-      const cached = await this.service.get({ noteId, markdown, slot: "estudio" });
-      if (this.glass() !== glass || sheetRevision(cached, markdown) !== request.revision)
+      const { markdown, noteId } = await this.#note(request.note, false, undefined, request?.vault);
+      const cached = await this.#serviceFor(glass).get({ noteId, markdown, slot: "estudio" });
+      if (this.glass(request?.vault) !== glass || sheetRevision(cached, markdown) !== request.revision)
         throw fail(t("The study sheet changed. Update it, then check again."), "FOLD_VERIFY_STALE");
       return cached.fold;
     };
@@ -228,7 +245,8 @@ export class FoldHost {
     this.asks.clear();
     for (const controller of this.verifications.values()) controller.abort();
     this.verifications.clear();
-    const closing = this.service.close();
+    const closing = Promise.allSettled([this.service.close(), ...[...this.extraServices.values()].map(service => service.close())]);
+    this.extraServices.clear();
     this.bridge.close();
     await closing;
   }

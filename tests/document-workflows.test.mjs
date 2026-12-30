@@ -180,8 +180,9 @@ test("host snapshot/export uses selected-folder scope, bounded copied output and
   await writeFile(path.join(root, "outside.md"), "outside");
   if (process.platform !== "win32") await symlink(path.join(root, "outside.md"), path.join(vault, "escape.md"));
   const store = new DocumentStore(path.join(root, "session")), listing = await store.scan(vault);
-  assert.deepEqual(listing.files.map(file => file.relative).sort(), ["images", "list.base", "note.md"]);
+  assert.deepEqual(listing.files.map(file => file.relative).sort(), process.platform === "win32" ? ["images", "list.base", "note.md"] : ["escape.md", "images", "list.base", "note.md"]);
   assert.deepEqual(await readNotes(store, ["list.base"]), [{ relative: "list.base", content: baseText }]);
+  if (process.platform !== "win32") assert.deepEqual(await readNotes(store, ["escape.md"]), []);
   await assert.rejects(store.open(path.join(vault, "list.base")), "Bases never open as editable documents");
   const snapshot = await vaultSnapshot(store); assert.equal(snapshot.notes.length, 1);
   assert.equal(snapshot.notes[0].path, path.join(vault, "note.md"));

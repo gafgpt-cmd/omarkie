@@ -585,9 +585,10 @@ test("D12 Learning hides table editing tools", async () => {
 });
 
 test("D6 narrow Learning selection actions remain on screen", async () => {
-  await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
   // D6: the Learning selection actions stay on screen at 720 px wide, selection low on the page.
-  await openNote("find.md"); await resize(720, 900);
+  await openNote("find.md");
+  await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
+  await resize(720, 900);
   const last = rich().locator("p").filter({ hasText: "Paragraph 14" });
   await last.evaluate(paragraph => paragraph.scrollIntoView({ block: "end" }));
   const box = await last.boundingBox();

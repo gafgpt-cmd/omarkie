@@ -60,12 +60,15 @@ export class Workspace {
   async search(files, query, options) {
     if (!query || query.length > 1000) return { matches: [], skipped: 0, truncated: false };
     const expression = new RegExp(options.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), options.caseSensitive ? "g" : "gi");
-    const matches = [], deadline = Date.now() + (options.timeout ?? 5000), context = vm.createContext({ expression }); let skipped = 0, total = 0;
+    const matches = [], deadline = Date.now() + (options.timeout ?? 5000), context = vm.createContext({ expression }), seen = new Set(); let skipped = 0, total = 0;
     for (const file of files) {
       if (Date.now() >= deadline) return { matches, skipped, truncated: true, timedOut: true };
       if (file.isDirectory === "true") continue;
+      const canonical = file.target ?? file.path;
+      if (seen.has(canonical)) continue;
+      seen.add(canonical);
       let lines, found;
-      try { const size = (await stat(file.path)).size; if (size > 8 * 1024 * 1024 || total + size > 512 * 1024 * 1024) { skipped++; continue; } total += size; lines = decodeText(await readFile(file.path), options.encodings?.[file.path]).content.split(/\r?\n/); } catch { skipped++; continue; }
+      try { const size = (await stat(file.path)).size; if (size > 8 * 1024 * 1024 || total + size > 512 * 1024 * 1024) { skipped++; continue; } total += size; lines = decodeText(await readFile(file.path), options.encodings?.[canonical] ?? options.encodings?.[file.path]).content.split(/\r?\n/); } catch { skipped++; continue; }
       try {
         if (options.regex) { Object.assign(context, { lines, limit: 501 - matches.length }); found = scan.runInContext(context, { timeout: Math.max(1, deadline - Date.now()) }); }
         else {

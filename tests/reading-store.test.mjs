@@ -595,10 +595,16 @@ test("vault journal serializes writers, compacts updates and rebuilds after a to
   assert.ok((await readFile(log, "utf8")).startsWith(recovered + "damaged\n"));
 });
 
-test("sidecar refuses external documents, unsafe links and malformed writes", async t => {
+test("sidecar isolates outside open documents and refuses unsafe links and malformed writes", async t => {
   const { store, source, external, sidecar, log, outside } = await fixture(t);
   const put = (item, id = source.id) => readingStore(store, id, { action: "put", item });
-  await assert.rejects(put(note("external"), external.id), /unsafe|不安全/);
+  // An open saved document outside the open folder uses its own store and never touches the open folder's sidecar.
+  const outsideSaved = await put(note("external"), external.id);
+  assert.equal(outsideSaved.id, "external");
+  assert.deepEqual((await readingStore(store, external.id, { action: "list" })).map(item => item.id), ["external"]);
+  await assert.rejects(stat(sidecar), { code: "ENOENT" });
+  const draft = store.registerDraft({ id: "unsaved-draft", name: "Untitled.md", content: "# Draft\n" });
+  await assert.rejects(put(note("draft"), draft.id), /save|保存/i);
   await assert.rejects(put({ ...note("invalid"), body: " " }), /Invalid|无效/);
   for (const item of [
     { id: "old", type: "highlight", text: "Unsupported" },

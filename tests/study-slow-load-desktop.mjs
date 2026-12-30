@@ -289,8 +289,9 @@ await check("Flatten pressed while a Study left on is still loading opens once t
   await expect(flatten(page).locator('[data-glass-flatten-hunk][data-kind="highlight"]')).toHaveCount(1);
 }));
 
-await check("a Flatten that waited for Study and cannot run says why, each time", start => start(async ({ page, app }) => {
+await check("a Flatten that waited for Study and cannot run says why, each time", (start, file) => start(async ({ page, app }) => {
   const why = page.getByText("Save the note before flattening.", { exact: true }).filter({ visible: true });
+  await rm(file);
   const held = await startOverHoldingStudy({ page, app });
   await held.whileLoading(() => flattenCommand(page));
   await expect(why).toHaveCount(0);

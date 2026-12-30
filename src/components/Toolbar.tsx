@@ -57,6 +57,7 @@ interface Props {
   theme: string;
   toggleTheme(): void;
   views: Partial<Record<ViewId, View>>;
+  onDisabled?(reason: string): void;
   overBoard: boolean;
   leaveBoard(act: () => void): void;
   // Fold on: the page shows a shorter version, so editing waits on the full page.
@@ -101,7 +102,7 @@ export function Toolbar(props: Props) {
               title={id === "reader" && view.on ? t("Show everything · Esc") : hint && !view.reason ? `${name} (${hint})` : tip(name, action, view.reason)}
               aria-pressed={view.on} aria-disabled={!!view.reason || undefined} aria-description={view.reason}
               onClick={() => {
-                if (view.reason) return;
+                if (view.reason) { props.onDisabled?.(view.reason); return; }
                 // Over a board, another view's button puts the board away and then shows that view; Board keeps its own press.
                 if (props.overBoard && !(id === "board" && view.on)) props.leaveBoard(() => { if (!view.on) view.press(); });
                 else flushSync(() => view.press());

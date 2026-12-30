@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
   asCard, cardsPerNote, fallbackQuestion, freshImports, sectionQuestion, plainHighlights, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
@@ -46,10 +46,11 @@ const dueDay = new Intl.DateTimeFormat(language, { dateStyle: "medium" });
 const spatialKey = "omarkie:spatial-recall";
 const noEdits: Record<string, undefined> = {};
 
-export default function Flashcards({ id, memory, note, content, panel, close }: {
-  id: string; memory: string; note?: string; content: string; panel: FlashcardPanel;
+export default function Flashcards({ id, memory, note, vault, content, panel, close }: {
+  id: string; memory: string; note?: string; vault?: string | null; content: string; panel: FlashcardPanel;
   close(): void;
 }) {
+  const callGlass = useCallback((request: Record<string, unknown>) => glassCall(vault ? { ...request, vault } : request), [vault]);
   const [store] = useState<ReadingStore | undefined>(() => window.desktop?.readingStore ? host.readingStore : undefined);
   const [entries, setEntries] = useState<ReadingEntry[] | null>(() => store ? null : []);
   const [loading, setLoading] = useState(!!store), [busy, setBusy] = useState(false);
@@ -156,13 +157,13 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
   useEffect(() => {
     if (!note || !window.desktop?.glass) return;
     let live = true;
-    const count = () => void glassCall({ note, action: "srs-note" }).then((value: { cards?: { magnet: string; source: string }[] }) => {
+    const count = () => void callGlass({ note, action: "srs-note" }).then((value: { cards?: { magnet: string; source: string }[] }) => {
       if (live) setScheduled(value.cards?.filter(item => item.magnet.startsWith("recall-") || readingClipId(item.source)).length ?? 0);
     }, () => { /* the line stays as it was */ });
     count();
     window.addEventListener("omarkie:study-changed", count);
     return () => { live = false; window.removeEventListener("omarkie:study-changed", count); };
-  }, [note]);
+  }, [note, callGlass]);
 
   // The panel takes focus on open and gives it back to its opener on close.
   useLayoutEffect(() => {
@@ -220,7 +221,7 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
     const limit = cardsPerNote - manualCards;
     const merged = [...freshInline, ...suggestions].slice(0, limit);
     if (note && window.desktop?.glass && merged.length < limit) {
-      const magnets: GlassMagnet[] = await glassCall({ note, action: "show" })
+      const magnets: GlassMagnet[] = await callGlass({ note, action: "show" })
         .then((value: { magnets?: GlassMagnet[] }) => value.magnets ?? [], () => []);
       if (activePanel.current !== panel) return;
       const answerKey = (text: string) => plainHighlights(text).trim().replace(/\s+/g, " ");
@@ -398,7 +399,7 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
 
   async function review() {
     const next = await startFlashcardReview(id, {
-      glass: window.desktop?.glass ? glassCall : undefined,
+      glass: window.desktop?.glass ? callGlass : undefined,
       readingStore: store,
       unavailable: t("Study storage is not available here."),
     });
@@ -412,7 +413,7 @@ export default function Flashcards({ id, memory, note, content, panel, close }: 
     const durationMs = Math.max(1000, Math.round(when - shown.current));
     const rated = card;
     const next = await rateFlashcard(id, session, grade, {
-      glass: window.desktop?.glass ? glassCall : undefined,
+      glass: window.desktop?.glass ? callGlass : undefined,
       readingStore: store,
       durationMs,
       unavailable: t("Study storage is not available here."),

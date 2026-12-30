@@ -7,7 +7,8 @@ import { t } from "./i18n.mjs";
 import readingCore from "../shared/reading-core.cjs";
 import { atomicWrite, digest } from "./store.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
-import { settleHome, storeHome } from "./store-home.mjs";
+import { resolveNoteScope } from "./note-scope.mjs";
+import { keepStoresAway, settleHome, storeAppData, storeHome } from "./store-home.mjs";
 
 const { validate, putDocument, checkMove, checkPending, tracked, validPath, readJournal, applyRow, pending, badRows, hasTrash, query, readingMarkdown, imageType, imageItem, maxImageBytes } = readingCore(digest, t);
 export { readingMarkdown };
@@ -26,12 +27,23 @@ const within = (root, file) => {
   return !!relative && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 };
 
-export async function readingScope(store, id) {
+export async function readingScope(store, id, options) {
   const file = store.require(id).path, folder = store.folder;
-  if (!file || !folder) throw new Error(t("请先打开文件夹并保存文档。"));
-  const root = await realpath(folder), document = await realpath(file);
-  if (!within(root, document) || document !== file || !(await lstat(document)).isFile()) throw unsafe();
-  return { root, document: path.relative(root, document).split(path.sep).join("/"), current: () => store.folder === folder && store.require(id).path === file };
+  if (!file) throw new Error(t("请先打开文件夹并保存文档。"));
+  let scope;
+  try { scope = await resolveNoteScope(store, id, { appData: storeAppData(), ...options }); }
+  catch { throw unsafe(); }
+  if (!scope) throw new Error(t("请先打开文件夹并保存文档。"));
+  return {
+    root: scope.root,
+    document: scope.note,
+    outside: !scope.inOpenFolder,
+    current: () => {
+      if (store.folder !== folder) return false;
+      if (store.records) return store.records.get(id)?.path === file;
+      try { return store.require(id)?.path === file; } catch { return false; }
+    },
+  };
 }
 
 export async function vaultProposals(root) {
@@ -321,7 +333,7 @@ async function readImage(file, hash) {
   } finally { await handle.close(); }
 }
 
-async function operate({ root, document, current }, request, remoteBytes) {
+async function operate({ root, document, outside, current }, request, remoteBytes) {
   let validated;
   let bytes, item;
   try {
@@ -336,6 +348,7 @@ async function operate({ root, document, current }, request, remoteBytes) {
   } catch { throw invalid(); }
   const writing = !!item;
   const empty = validated.study ? { entries: [], locations: [] } : [];
+  if (writing && outside) await keepStoresAway(root);
   return locked(root, writing, exists => {
     if (!exists) {
       if (validated.imageHash) throw invalid();
@@ -371,9 +384,9 @@ async function queued(root, run) {
   finally { if (queues.get(root) === settled) queues.delete(root); }
 }
 
-export async function readingStore(store, id, request) {
+export async function readingStore(store, id, request, options) {
   if (!request || typeof request !== "object") throw invalid();
-  const authorized = await readingScope(store, id);
+  const authorized = await readingScope(store, id, options);
   let remoteBytes;
   if (request.action === "putImage" && request.address !== undefined) {
     let address;
