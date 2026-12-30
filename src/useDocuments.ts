@@ -6,6 +6,7 @@ import { glassSettled } from "./glass/layers";
 import { host } from "./host";
 import { getSetting, setSetting } from "./settings";
 import { newNote } from "../shared/new-note.mjs";
+import { migrateVaultMemory, moveNoteMemory } from "../shared/note-memory.mjs";
 import { t } from "./i18n";
 import { moveKept } from "./kept-drafts";
 import type { ConflictRequest, DocumentRecord, FileEntry, FolderResult, PathChange, RecentEntry, FileOperation } from "./types";
@@ -53,6 +54,9 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const notify = (error: unknown) =>
     setMessage(error instanceof Error ? error.message : String(error));
   function reportFolderScan(result: FolderResult) {
+    if (result.importedVaults?.length) {
+      for (const item of result.importedVaults) migrateVaultMemory(item.fromVault, item.toVault, item.prefix);
+    }
     setInventoryIncomplete(!!(result.truncated || result.skipped));
     setPinned(!!result.pinned);
     const notices = [];
@@ -219,6 +223,11 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
           // The disk is back at the version this window last saw: nothing left to resolve.
           if (!change) { if (latest.conflict) update(record.id, { conflict: false, missing: false }); continue; }
           if (change.moved && change.path && change.name) {
+            const fromPath = change.fromPath ?? record.path;
+            if (fromPath) {
+              moveKept(fromPath, change.path);
+              moveNoteMemory(fromPath, change.path);
+            }
             update(record.id, { path: change.path, name: change.name, conflict: false, missing: false });
             setMessage(t("“{{name}}” was renamed or moved on disk. Omarkie followed it.", { name: change.name }));
             void refreshFiles();
@@ -385,7 +394,10 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       }
     }
     if (phase === "commit") {
-      if (change.fromPath && change.toPath) moveKept(change.fromPath, change.toPath);
+      if (change.fromPath && change.toPath) {
+        moveKept(change.fromPath, change.toPath);
+        moveNoteMemory(change.fromPath, change.toPath);
+      }
       const records = current.current.documents.filter(record => !change.removedPath || !record.path || !inside(change.removedPath, record.path)).map(record => {
         if (change.fromPath && change.toPath && record.path && inside(change.fromPath, record.path)) {
           const path = change.toPath + record.path.slice(change.fromPath.length); return { ...record, path, name: path.slice(path.lastIndexOf(separator(path)) + 1) };

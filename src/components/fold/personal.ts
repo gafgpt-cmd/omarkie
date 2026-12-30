@@ -47,8 +47,14 @@ export function usePersonal({ note, vault, memory, content, units, topic, feed }
 }): Personal {
   const [loadedCards, setCards] = useState<{ note: string; vault?: string | null; cards: readonly RecallCard[] }>();
   const cards = loadedCards?.note === note && loadedCards?.vault === vault ? loadedCards.cards : emptyCards;
+  const [loadedMemory, setLoadedMemory] = useState(memory);
   const [misses, setMisses] = useState<readonly ExamMiss[]>(() => readMisses(localStorage.getItem(MISS_STORE + memory)));
   const [read, setRead] = useState<ReadonlySet<string>>(() => readKeys(localStorage.getItem(READ_STORE + memory)));
+  if (loadedMemory !== memory) {
+    setLoadedMemory(memory);
+    setMisses(readMisses(localStorage.getItem(MISS_STORE + memory)));
+    setRead(readKeys(localStorage.getItem(READ_STORE + memory)));
+  }
   useEffect(() => {
     const api = window.desktop?.glass;
     if (!note || !api) return;

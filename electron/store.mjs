@@ -253,6 +253,18 @@ export class DocumentStore {
     if (!folder) return { folder: null, files: [], truncated: false, skipped: 0 };
     const root = await realpath(folder);
     const only = pinned ? new Set([...pinned].filter(file => path.dirname(file) === root)) : null;
+    let importedVaults = [];
+    if (!only && root !== this.folder) {
+      const { storeAppData } = await import("./store-home.mjs");
+      const appData = storeAppData();
+      if (appData) {
+        const { importChildStores } = await import("./vault-import.mjs");
+        importedVaults = await importChildStores(root, appData).catch(error => {
+          console.warn("Child vault import:", error?.message ?? error);
+          return [];
+        });
+      }
+    }
     const readingRecoveryWarning = root !== this.folder && await (await import("./reading-store.mjs")).recoverReadingVault(root);
     const { files, tokens, truncated, skipped } = await this.listFolder(root, only, { entries: 1000, depth: 8 });
     // A failed root scan must retain the last usable folder and token grants.
@@ -260,7 +272,15 @@ export class DocumentStore {
     this.folder = root;
     this.fileTokens = tokens;
     this.pinned = only;
-    return { folder: root, files, truncated, skipped, readingRecoveryWarning, ...only && { pinned: true } };
+    return {
+      folder: root,
+      files,
+      truncated,
+      skipped,
+      readingRecoveryWarning,
+      ...only && { pinned: true },
+      ...importedVaults.length && { importedVaults },
+    };
   }
   // Every note of the open folder, for the graph. The folder listing and its tokens stay as they are.
   async scanWhole() {

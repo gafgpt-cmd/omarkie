@@ -38,7 +38,7 @@ import { dictionaryDownloadURL, dictionarySource, seedDictionaries } from "./spe
 import { convertPdf, isOfficeDocument, isPdf, pdfConverter, renderOfficeToPdf, resolveDocumentPdf, siblingMarkdown } from "./pdf.mjs";
 import { ttsTextLimit } from "../shared/tts.mjs";
 import { keepStoresAway, settleHome, storeHome, storeHomesIn } from "./store-home.mjs";
-import { authorizeVaultRoot, resolveNoteScope } from "./note-scope.mjs";
+import { authorizeVaultRoot, findExistingAncestorStore, resolveNoteScope } from "./note-scope.mjs";
 // Feature modules load on first use, not before the window (launch budget, tests/perf-budgets.json).
 // Asset modules a first document needs are warmed once the window's page has loaded.
 // A loose note adopts its folder only when that folder is small enough to scan whole.
@@ -278,15 +278,31 @@ async function fileOperationNow(operation) {
     prepared = true;
     const execute = move => workspace.execute(operation, store, file => shell.trashItem(file), move);
     const folder = operation.action === "undo" ? workspace.undo?.folder : store.folder;
+    const storeRoot = folder ? (await findExistingAncestorStore(folder, noteScopeOptions()) ?? folder) : null;
     const movedDeck = ["rename", "move", "undo", "trash"].includes(operation.action);
     const change = movedDeck
-      ? await (await import("./reading-store.mjs")).moveReadingEntries(folder, execute, operation.action === "trash" ? operation.path : undefined) : await execute();
+      ? await (await import("./reading-store.mjs")).moveReadingEntries(storeRoot, execute, operation.action === "trash" ? operation.path : undefined) : await execute();
     workspace.apply(change, store);
-    if (change.fromPath && folder) {
+    if (change.fromPath && storeRoot) {
       const { followRename } = await import("./canvas-store.mjs");
-      await followRename(folder, change.fromPath, change.toPath, folder === store.folder ? await canvasHome() : undefined).catch(error => console.error(`Omarkie could not move the boards: ${error.message}`));
+      await followRename(storeRoot, change.fromPath, change.toPath, storeRoot === store.folder ? await canvasHome() : undefined).catch(error => console.error(`Omarkie could not move the boards: ${error.message}`));
     }
-    if (change.fromPath) await glassRuntime.sync?.moved(change.fromPath, change.toPath).catch(error => debugLog("glass move", error.message));
+    if (change.fromPath) {
+      if (storeRoot === glassRuntime.root) {
+        await glassRuntime.sync?.moved(change.fromPath, change.toPath).catch(error => debugLog("glass move", error.message));
+      } else if (storeRoot && outsideGlass.has(storeRoot)) {
+        const outsideService = outsideGlass.get(storeRoot)?.service;
+        if (outsideService && !outsideService.readOnly) {
+          const fromRel = path.relative(storeRoot, change.fromPath).split(path.sep).join("/");
+          const toRel = path.relative(storeRoot, change.toPath).split(path.sep).join("/");
+          const note = outsideService.notesByPath.get(fromRel);
+          if (note) await outsideService.recordMove(note, toRel).catch(error => debugLog("outside glass move", error.message));
+          else if (outsideService.currentNotes().some(item => item.path.startsWith(`${fromRel}/`))) {
+            await outsideService.recordFolder(fromRel, toRel).catch(error => debugLog("outside glass folder move", error.message));
+          }
+        }
+      }
+    }
     if (movedDeck) markDeck();
     await prepareOperation("commit", change); return change;
   } finally {
@@ -1347,7 +1363,8 @@ const handlers = {
     const broad = await Promise.all([...broadFolders(), path.parse(folder).root]
       .map(place => realpath(place).catch(() => place)));
     const pin = broad.includes(folder) || (await readdir(folder).catch(() => [])).length > adoptEntryLimit;
-    await keepStoresAway(folder);
+    const existingStore = await findExistingAncestorStore(folder, noteScopeOptions());
+    if (!existingStore) await keepStoresAway(folder);
     const scanned = await store.scan(folder, pin ? [...store.folder === folder && store.pinned || [], file] : null);
     if (!pin) void workspace.remember(scanned.folder, true).catch(showError);
     else void glassRuntime.sync?.scan("pinned").catch(() => {});
@@ -1437,7 +1454,35 @@ const handlers = {
     }
   },
   persist: (_, value) => store.persist(value),
-  check: (_, id, expectedHash) => store.check(id, expectedHash),
+  check: async (_, id, expectedHash) => {
+    const fromPath = store.records.get(id)?.path ?? null;
+    const result = await store.check(id, expectedHash);
+    if (result?.moved && fromPath && result.path && store.folder) {
+      const storeRoot = await findExistingAncestorStore(store.folder, noteScopeOptions()) ?? store.folder;
+      const { followReadingMove } = await import("./reading-store.mjs");
+      const movedReading = await followReadingMove(storeRoot, fromPath, result.path).catch(error => {
+        debugLog("reading follow move", error.message);
+        return false;
+      });
+      const { followRename } = await import("./canvas-store.mjs");
+      await followRename(storeRoot, fromPath, result.path, storeRoot === store.folder ? await canvasHome() : undefined)
+        .catch(error => console.error(`Omarkie could not move the boards: ${error.message}`));
+      if (storeRoot === glassRuntime.root) {
+        await glassRuntime.sync?.moved(fromPath, result.path).catch(error => debugLog("glass follow move", error.message));
+      } else if (outsideGlass.has(storeRoot)) {
+        const outsideService = outsideGlass.get(storeRoot)?.service;
+        if (outsideService && !outsideService.readOnly) {
+          const fromRel = path.relative(storeRoot, fromPath).split(path.sep).join("/");
+          const toRel = path.relative(storeRoot, result.path).split(path.sep).join("/");
+          const note = outsideService.notesByPath.get(fromRel);
+          if (note) await outsideService.recordMove(note, toRel).catch(error => debugLog("outside glass follow move", error.message));
+        }
+      }
+      if (movedReading) markDeck();
+      return { ...result, fromPath };
+    }
+    return result;
+  },
   reload: (_, id, encoding) => store.reload(id, encoding),
   acceptDisk: async (_, id, content, hash) => {
     const disk = await store.check(id, null);

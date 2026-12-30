@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { lstat, mkdir, open, readdir, realpath, unlink } from "node:fs/promises";
+import { copyFile, lstat, mkdir, open, readdir, readFile, realpath, unlink } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
@@ -10,7 +10,7 @@ import { moveExclusive } from "./move-exclusive.mjs";
 import { resolveNoteScope } from "./note-scope.mjs";
 import { keepStoresAway, settleHome, storeAppData, storeHome } from "./store-home.mjs";
 
-const { validate, putDocument, checkMove, checkPending, tracked, validPath, readJournal, applyRow, pending, badRows, hasTrash, query, readingMarkdown, imageType, imageItem, maxImageBytes } = readingCore(digest, t);
+const { validate, putDocument, checkMove, checkPending, tracked, validPath, readJournal, applyRow, pending, badRows, hasTrash, trashedFor, query, readingMarkdown, imageType, imageItem, maxImageBytes } = readingCore(digest, t);
 export { readingMarkdown };
 
 const queues = new Map(), cache = new Map();
@@ -258,9 +258,29 @@ async function transaction(root, writing, run) {
   } finally { await handle.close(); }
 }
 
+async function restoreMatchingTrash(root, entries, append, document) {
+  if (!entries) return false;
+  let restored = false;
+  for (const snapshot of trashedFor(entries, document)) {
+    if (!snapshot.fingerprint || !snapshot.files?.length) continue;
+    try {
+      const current = await moveFingerprint(root, snapshot.path, snapshot.files, true);
+      if (current?.fingerprint === snapshot.fingerprint) {
+        await append({ restore: { path: snapshot.path, id: snapshot.id } });
+        restored = true;
+      }
+    } catch { /* unreadable or missing restored target stays trashed */ }
+  }
+  return restored;
+}
+
 export async function recoverReadingVault(root) {
-  try { return await locked(root, false, exists => exists && transaction(root, false, (_, __, notice) => !!notice)); }
-  catch (error) { console.warn("Reading journal recovery:", error.code ?? error.name); return true; }
+  try {
+    return await locked(root, false, exists => exists && transaction(root, false, async (entries, append, notice) => {
+      await restoreMatchingTrash(root, entries, append);
+      return !!notice;
+    }));
+  } catch (error) { console.warn("Reading journal recovery:", error.code ?? error.name); return true; }
 }
 
 export async function moveReadingEntries(folder, execute, trashPath) {
@@ -270,7 +290,12 @@ export async function moveReadingEntries(folder, execute, trashPath) {
   return queued(root, () => locked(root, "move", exists => !exists ? execute() : transaction(root, false, async (entries, append) => {
     const trashed = entries && trashPath && within(root, trashPath) ? { path: relative(trashPath), id: randomUUID() } : null;
     if (trashed && !validPath(trashed.path)) throw invalid();
-    if (trashed) { checkPending(entries, trashed.path, true); await append({ trash: trashed }); }
+    if (trashed) {
+      checkPending(entries, trashed.path, true);
+      const files = tracked(entries, trashed.path);
+      const evidence = files.length ? await moveFingerprint(root, trashed.path, files, true).catch(() => null) : null;
+      await append({ trash: { ...trashed, ...(evidence?.files.length ? { fingerprint: evidence.fingerprint, files: evidence.files } : {}) } });
+    }
     let change;
     try { change = await execute(async (source, destination) => {
     if (entries && within(root, source) && within(root, destination)) {
@@ -302,14 +327,76 @@ export async function moveReadingEntries(folder, execute, trashPath) {
       if (trashed) await append({ restore: trashed });
       throw error;
     }
-    if (trashed) {
-      try { await append({ purgeTrash: trashed.id }); }
-      catch {
-        const marker = await open(path.join(storeHome(root), `purge-${trashed.id}`), "wx", 0o600);
-        await marker.close();
+    // Keep the fingerprinted trash snapshot so restoring the exact file from the system Trash
+    // brings its layers back, while an unrelated file at the same path stays empty.
+    return change;
+  })));
+}
+
+// External rename or move already completed on disk: record intent + move in the reading journal
+// using the destination's fingerprint so crash recovery can confirm it without touching the old path.
+export async function followReadingMove(folder, fromPath, toPath) {
+  if (!folder || !fromPath || !toPath || fromPath === toPath) return false;
+  const root = await realpath(folder);
+  const target = await realpath(toPath).catch(() => toPath);
+  if (!within(root, fromPath) || !within(root, target)) return false;
+  const relative = file => path.relative(root, file).split(path.sep).join("/");
+  const from = relative(fromPath), to = relative(target);
+  try { checkMove(from, to); } catch { return false; }
+  return queued(root, () => locked(root, "move", exists => !exists ? false : transaction(root, false, async (entries, append) => {
+    if (!entries || pending(entries)) return false;
+    const files = tracked(entries, from);
+    if (!files.length) return false;
+    checkPending(entries, from, true); checkPending(entries, to, true);
+    const evidence = await moveFingerprint(root, to, files, true).catch(() => null);
+    if (!evidence || !evidence.files.length) return false;
+    await append({ intent: { from, to, ...evidence, collisions: [] } });
+    await append({ move: { from, to } });
+    return true;
+  })));
+}
+
+// Non-destructively import reading entries, sheets and scrap images from a child store into a parent
+// vault under `prefix`, skipping items already present so neither store loses layers.
+export async function importReadingStoreFrom(parentRoot, childStoreDir, prefix) {
+  if (!parentRoot || !childStoreDir || !prefix) return 0;
+  const childLog = path.join(childStoreDir, "store.jsonl");
+  const raw = await readFile(childLog, "utf8").catch(error => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!raw) return 0;
+  const childEntries = readJournal(raw);
+  const sheets = [...(childEntries.sheets?.values() ?? [])];
+  const docs = [...childEntries.entries()];
+  if (!sheets.length && !docs.length) return 0;
+  const root = await realpath(parentRoot);
+  const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
+  return queued(root, () => locked(root, true, () => transaction(root, true, async (entries, append) => {
+    let imported = 0;
+    for (const sheet of sheets) {
+      if (entries.sheets?.has(sheet.id)) continue;
+      await append({ entry: sheet });
+      imported++;
+    }
+    for (const [doc, items] of docs) {
+      const targetDoc = `${cleanPrefix}/${doc}`;
+      if (!validPath(targetDoc)) continue;
+      const existing = entries.get(targetDoc);
+      for (const item of items.values()) {
+        if (existing?.has(`${item.type}:${item.id}`)) continue;
+        if (item.image?.hash) {
+          const sourceImage = path.join(childStoreDir, "scraps", item.image.hash);
+          const targetImage = await imagePath(root, item.image.hash, true);
+          if (!await info(targetImage) && await info(sourceImage)) {
+            await copyFile(sourceImage, targetImage).catch(() => {});
+          }
+        }
+        await append({ entry: { ...item, document: targetDoc } });
+        imported++;
       }
     }
-    return change;
+    return imported;
   })));
 }
 
@@ -362,6 +449,7 @@ async function operate({ root, document, outside, current }, request, remoteByte
         return `data:image/${imageType(bytes.toString("hex", 0, 12))};base64,${bytes.toString("base64")}`;
       }
       if (!entries) return empty;
+      await restoreMatchingTrash(root, entries, append, document);
       if (!item) return query(entries, document, validated);
       const entry = { ...item, document: putDocument(entries, document, item, validated.owner), at: new Date().toISOString() };
       if (bytes) {
