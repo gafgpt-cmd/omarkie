@@ -122,8 +122,9 @@ try {
   }, crlfFile);
   await menu(page, "打开文件…");
   await expect(
-    page.getByRole("button", { name: "CRLF.md", exact: true }),
+    page.getByRole("tab", { name: "CRLF.md", exact: true }),
   ).toBeVisible();
+  await expect(page.locator("[data-elsewhere-active]")).toContainText("CRLF.md");
   await mode(page, false);
   const crlfEditor = page.locator(".document-editor:not([hidden]) .cm-content");
   await crlfEditor.click();

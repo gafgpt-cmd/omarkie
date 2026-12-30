@@ -205,7 +205,7 @@ try {
   const rich = page.locator(".document-editor:not([hidden]) .rich-document"), title = rich.getByRole("heading", { level: 1 }).first();
   const listed = async (folder, names) => {
     await expect(page.locator(".sidebar .sidebar-section-label > span")).toHaveText(path.basename(folder));
-    await expect(page.locator(".sidebar .file-row .file-select")).toHaveText(names);
+    await expect(page.locator(".sidebar-body .file-row .file-select")).toHaveText(names);
   };
   const follow = async (folder, link) => {
     await lonely.evaluate(({ BrowserWindow }, document) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "opened", document }), lone.find(item => item.id === folder));
@@ -213,7 +213,8 @@ try {
     await expect(page.locator(".sidebar .sidebar-section-label > span")).toHaveText(path.basename(folder));
     await rich.locator("a", { hasText: link }).click({ modifiers: ["ControlOrMeta"] });
   };
-  await listed(downloads, ["Guide.md", "Guide.md"]);
+  await listed(downloads, ["Guide.md"]);
+  await expect(page.locator('[data-file-group="elsewhere"] .sidebar-elsewhere-count')).toHaveText("1");
   await follow(downloads, "night signal");
   await expect(title).toHaveText("Sleep");
   await expect(rich.getByRole("heading", { name: "Señal nocturna", exact: true })).toBeInViewport();
@@ -228,7 +229,8 @@ try {
   await expect(rich.locator("p", { hasText: "One cycle lasts" })).toBeInViewport();
   await follow(crowded, "diary");
   await expect(title).toHaveText("Diary");
-  await listed(crowded, ["Guide.md", "Guide.md", "Sleep.md", "Dr. Nap.md", "Rest 100%.md", "Sleep.md", "Diary.md"]);
+  await listed(crowded, ["Guide.md", "Rest 100%.md", "Sleep.md", "Diary.md"]);
+  await expect(page.locator('[data-file-group="elsewhere"] .sidebar-elsewhere-count')).toHaveText("3");
   const tools = page.getByRole("dialog", { name: "Document tools", exact: true });
   const missing = "Target not found", outside = "The link is outside the current document's folder. Use \"Open File\" to choose the target.";
   for (const [link, reason] of [["lost", missing], ["elsewhere", outside], ["gone", missing], ["away", outside]]) {

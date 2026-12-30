@@ -1,4 +1,4 @@
-import { Ellipsis, Eye, EyeOff, LayoutDashboard, Lock, PencilLine, Plus, TextCursorInput, Trash2, Unlock, X } from "lucide-react";
+import { Ellipsis, Eye, EyeOff, LayoutDashboard, Lock, PencilLine, PenTool, Plus, TextCursorInput, Trash2, Unlock, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -23,6 +23,7 @@ interface Props {
   note?: string;
   vault: string | null;
   glassOn: boolean;
+  drawOn?: boolean;
   onToggleGlass?(): void;
   openBoard?(): void;
   saved: boolean;
@@ -51,7 +52,7 @@ const autoHints: Record<GlassLayerId, string> = {
 // The annotation part of the layer stack, top first: the Board row, manual layers, then the five automatic Glass layers.
 // Each row: eye (Alt-click shows only it), lock, opacity, count; manual rows add the pencil, rename and delete.
 // Rows drag to reorder. A row shows its eye, name and count; everything else is behind its "…".
-export default function GlassLayers({ note, vault, glassOn, openBoard, saved, studyCounts, onNotice, sheets, flatten, sheetsShown, showSheets }: Props) {
+export default function GlassLayers({ note, vault, glassOn, drawOn = false, onToggleGlass, openBoard, saved, studyCounts, onNotice, sheets, flatten, sheetsShown, showSheets }: Props) {
   const scope = glassScope(vault, note);
   const snapshot = useGlassLayerSnapshot(scope);
   const { layers, counts, stack, active, solo } = snapshot;
@@ -393,6 +394,16 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, st
     {rows.exam?.({ note, vault, saved, shortcut: shortcutOf("exam") })}
     {rows.landmarks?.({ note, vault, saved, shortcut: shortcutOf("landmarks") })}
     {rows.edits?.({ note, vault, saved })}
-    {allEmpty &&<p className="glass-layers-empty">{t("Layers appear when you first add ink, a note, a photo, a card or a comment.")}</p>}
+    {allEmpty && (
+      <div className="glass-layers-empty-box">
+        <p className="glass-layers-empty">{t("Layers appear when you first add ink, a note, a photo, a card or a comment.")}</p>
+        {saved && !drawOn && onToggleGlass && (
+          <button type="button" className="glass-layers-draw" onClick={onToggleGlass}>
+            <PenTool size={13} aria-hidden="true" />
+            <span>{t("Draw", { context: "view" })}</span>
+          </button>
+        )}
+      </div>
+    )}
   </section>;
 }

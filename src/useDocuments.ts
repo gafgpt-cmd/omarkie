@@ -7,6 +7,7 @@ import { host } from "./host";
 import { getSetting, setSetting } from "./settings";
 import { newNote, nextDraftName } from "../shared/new-note.mjs";
 import { migrateVaultMemory, moveNoteMemory } from "../shared/note-memory.mjs";
+import { isSavedDocument } from "../shared/sidebar-notes.mjs";
 import { t } from "./i18n";
 import { moveKept } from "./kept-drafts";
 import type { ConflictRequest, DocumentRecord, FileEntry, FolderResult, PathChange, RecentEntry, FileOperation } from "./types";
@@ -327,21 +328,21 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       notify(error);
     }
   }
-  async function openFolder() {
+  async function openFolder(): Promise<string | null> {
     try {
-      if (!await leaveDrawings()) return;
+      if (!await leaveDrawings()) return null;
       const result = await host.openFolder();
       if (result) {
         setFiles(result.files);
         setFolder(result.folder);
         setRecent(await host.recent());
         reportFolderScan(result);
-        return true;
+        return result.folder;
       }
     } catch (error) {
       notify(error);
     }
-    return false;
+    return null;
   }
   async function openShowcase() {
     try {
@@ -438,14 +439,20 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     }
     return result;
   }
-  async function recentAction(action: string, path?: string) {
-    if (!await leaveDrawings()) return;
+  async function recentAction(action: string, path?: string): Promise<string | null> {
+    if (!await leaveDrawings()) return null;
     const result = await host.recentAction(action, path);
+    let openedFolder: string | null = null;
     if (result && !Array.isArray(result)) {
-      if ("files" in result) { setFiles(result.files); setFolder(result.folder); reportFolderScan(result); }
-      else await add(result);
+      if ("files" in result) {
+        setFiles(result.files);
+        setFolder(result.folder);
+        reportFolderScan(result);
+        openedFolder = result.folder;
+      } else await add(result);
     }
     setRecent(await host.recent());
+    return openedFolder;
   }
   // Resolves true once the note is gone from the open list; false when the user kept it or the close failed.
   async function close(id = current.current.activeId) {
@@ -495,6 +502,63 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       setActiveId(keep);
     }
     for (const id of ids) if (!await close(id)) return;
+  }
+  // Close only cleanly saved notes in one session update: never writes to disk and never closes unsaved, conflicted, or missing notes.
+  async function closeSaved(ids: string[]): Promise<number> {
+    if (!ids.length) return 0;
+    if (!prepareEditor.current()) { setMessage(t("请先完成当前输入法组合输入，再关闭文档。")); return 0; }
+    if (closing.current) return 0;
+    closing.current = true;
+    try {
+      const wanted = new Set(ids);
+      const waitInFlight = async () => {
+        for (const id of ids) {
+          while (inFlight.current.has(id)) await inFlight.current.get(id);
+        }
+      };
+      await waitInFlight();
+      if (wanted.has(current.current.activeId)) {
+        const activeRecord = current.current.documents.find(item => item.id === current.current.activeId);
+        if (isSavedDocument(activeRecord)) {
+          await answered(finishInkInHand());
+          await waitInFlight();
+        }
+      }
+      // Read documents after all awaits so concurrent edits, conflicts, or missing-file events are never overwritten or closed.
+      const documents = current.current.documents;
+      const closingRecords = documents.filter(record => wanted.has(record.id) && isSavedDocument(record));
+      if (!closingRecords.length) return 0;
+      const closingIds = new Set(closingRecords.map(record => record.id));
+      const activeIndex = documents.findIndex(item => item.id === current.current.activeId);
+      const remaining = documents.filter(item => !closingIds.has(item.id));
+      let nextId = current.current.activeId;
+      if (closingIds.has(nextId)) {
+        const after = documents.slice(activeIndex + 1).find(item => !closingIds.has(item.id));
+        const before = [...documents.slice(0, Math.max(0, activeIndex))].reverse().find(item => !closingIds.has(item.id));
+        nextId = (after ?? before)?.id || "";
+      }
+      await host.persist({
+        documents: remaining,
+        activeId: nextId,
+        ...(closingRecords.length === 1
+          ? { closedId: closingRecords[0].id }
+          : { closedIds: closingRecords.map(record => record.id) }),
+      });
+      current.current = { ...current.current, documents: remaining, activeId: nextId };
+      setDocuments(remaining);
+      setActiveId(nextId);
+      closed.current = [
+        ...closed.current.filter(item => !closingIds.has(item.id)),
+        ...closingRecords.map(record => ({ id: record.id, name: record.name })),
+      ].slice(-20);
+      return closingRecords.length;
+    } catch (error) {
+      notify(error);
+      return 0;
+    } finally {
+      closing.current = false;
+      setDocuments(records => [...records]);
+    }
   }
   async function reopen() {
     const item = closed.current.at(-1);
@@ -654,6 +718,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     refresh,
     close,
     closeMany,
+    closeSaved,
     reopen,
     reload,
     resolveConflict,

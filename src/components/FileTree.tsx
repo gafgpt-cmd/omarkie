@@ -23,7 +23,7 @@ export function FileTree({ files, folder, activePath, open, context, move, openN
   function node(file: FileEntry, depth: number) {
     const directory = file.isDirectory === "true", expanded = !closed.has(file.path);
     const canonical = file.target ?? file.path, selected = !directory && (canonical === activePath || file.path === activePath);
-    const note = directory || !close ? undefined : openNotes.find(record => record.path === canonical);
+    const note = directory || !close ? undefined : openNotes.find(record => record.path === canonical || record.path === file.path);
     const entry = <button className={`file-select tree-entry ${selected ? "selected" : ""}`} style={{ paddingLeft: 7 + depth * 14 }} title={file.relative} data-path={file.path} data-parent={file.path.slice(0, -file.name.length - 1)} draggable onDragStart={event => { event.dataTransfer.setData("application/x-omarkie-file", file.path); event.dataTransfer.effectAllowed = "move"; }} onDragOver={event => { if (directory && event.dataTransfer.types.includes("application/x-omarkie-file")) event.preventDefault(); }} onDrop={event => { const path = event.dataTransfer.getData("application/x-omarkie-file"); if (directory && path) { event.preventDefault(); event.stopPropagation(); move(path, file.path); } }} onClick={() => directory ? toggle(file.path, expanded) : open(file.token)} onContextMenu={event => context(event, file)} onKeyDown={event => {
         const buttons = [...root.current!.querySelectorAll<HTMLButtonElement>("button.tree-entry")], index = buttons.indexOf(event.currentTarget);
         if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) { context(event, file); return; }

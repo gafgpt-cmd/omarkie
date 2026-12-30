@@ -1566,7 +1566,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       </div>}
     </div>
   </div>;
-  const layerList = <GlassLayers note={note} vault={vault} glassOn={glass || layersOpen} openBoard={note && saved ? openBoard : undefined} saved={saved} studyCounts={studyCounts} onNotice={setError}
+  const layerList = <GlassLayers note={note} vault={vault} glassOn={glass || layersOpen} drawOn={glass} onToggleGlass={toggleGlass} openBoard={note && saved ? openBoard : undefined} saved={saved} studyCounts={studyCounts} onNotice={setError}
     sheets={sheetRows} flatten={flattenButton} sheetsShown={saved ? sheetsShown : undefined} showSheets={showSheets} />;
   return <>
     {sheetsRoot ? createPortal(<section className="layers-rail study-rail" aria-label={t("Layers")}>

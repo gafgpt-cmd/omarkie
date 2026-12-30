@@ -1,0 +1,16 @@
+{
+  "Open elsewhere": "Deschise în altă parte",
+  "Close saved": "Închide cele salvate",
+  "Close {{count}} saved notes from other folders._one": "Închide {{count}} notă salvată din alte dosare.",
+  "Close {{count}} saved notes from other folders._few": "Închide {{count}} note salvate din alte dosare.",
+  "Close {{count}} saved notes from other folders._other": "Închide {{count}} de note salvate din alte dosare.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._one": "Închide {{count}} notă salvată din alte dosare. Notele nesalvate rămân deschise.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._few": "Închide {{count}} note salvate din alte dosare. Notele nesalvate rămân deschise.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._other": "Închide {{count}} de note salvate din alte dosare. Notele nesalvate rămân deschise.",
+  "Reading {{name}}": "Citești {{name}}",
+  "{{count}} unsaved_one": "{{count}} nesalvată",
+  "{{count}} unsaved_few": "{{count}} nesalvate",
+  "{{count}} unsaved_other": "{{count}} nesalvate",
+  "Start annotating with Draw (pen, highlighter, stickers) or Layers (word highlights).": "Începe să adnotezi cu Desen (creion, marker, autocolante) sau Straturi (evidențiere text).",
+  "Pick a note from {{folder}} to read and annotate.": "Alege o notă din {{folder}} pentru a o citi și adnota."
+}

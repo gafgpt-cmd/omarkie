@@ -4,9 +4,10 @@ import {
   Plus,
   RefreshCw,
   X,
-  ChevronDown, MoreHorizontal, Search, FileClock,
+  ChevronDown, ChevronRight, MoreHorizontal, Search, FileClock,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { folderName, partitionSidebarNotes } from "../../shared/sidebar-notes.mjs";
 import type { DocumentRecord, FileEntry, FileOperation } from "../types";
 import type { Heading } from "../editor/markdown";
 import { FileTree, sortFiles } from "./FileTree";
@@ -21,6 +22,7 @@ interface Props {
   activeId: string;
   files: FileEntry[];
   folder: string | null;
+  folderOpenSeq?: number;
   headings: Heading[];
   tab: "files" | "outline" | "tree";
   setTab(tab: "files" | "outline" | "tree"): void;
@@ -33,6 +35,7 @@ interface Props {
   create(): void;
   refresh(): void;
   close(id: string): void;
+  closeSaved?(ids: string[]): Promise<number> | void;
   jump(line: number): void;
   operation(operation: FileOperation): void;
   search(): void;
@@ -48,12 +51,41 @@ export function Sidebar(props: Props) {
   const [foldersFirst, setFoldersFirst] = useState(() => getSetting("omarkie-folders-first") !== "false");
   const mountSheets = props.sheets?.mount;
   const attachSheets = useCallback((element: HTMLDivElement | null) => { mountSheets?.(element); }, [mountSheets]);
+  const elsewhereKey = `${props.folder ?? ""}:${props.folderOpenSeq ?? 0}`;
+  const [elsewhereState, setElsewhereState] = useState<{ key: string; open: boolean }>({ key: elsewhereKey, open: false });
+  if (elsewhereState.key !== elsewhereKey) setElsewhereState({ key: elsewhereKey, open: false });
+  const elsewhereExpanded = props.folder !== null && elsewhereState.key === elsewhereKey && elsewhereState.open;
+  const setElsewhereExpanded = (open: boolean) => setElsewhereState({ key: elsewhereKey, open });
+  const sidebarBody = useRef<HTMLDivElement>(null), elsewhereRoot = useRef<HTMLElement>(null), elsewhereToggle = useRef<HTMLButtonElement>(null);
   const sorted = sortFiles(props.files.filter(file => file.isDirectory !== "true"), sort, descending, foldersFirst);
-  // Open notes and the folder's other files are two groups: a closed note visibly leaves the open group.
-  const unopened = sorted.filter(file => !props.documents.some(record => record.path === (file.target ?? file.path)));
-  // The tree view closes an in-folder note from its tree entry; the open group keeps only notes the tree lacks.
-  const listed = props.tab === "tree" ? props.documents.filter(record => !props.files.some(file => (file.target ?? file.path) === record.path)) : props.documents;
-  const grouped = listed.length > 0 && (props.tab === "tree" ? props.files.length > 0 : unopened.length > 0);
+  const {
+    folderOpen,
+    folderUnopened,
+    treeOpenExtra,
+    elsewhere,
+    activeInElsewhere,
+    unsavedElsewhereCount,
+    savedElsewhereIds,
+  } = partitionSidebarNotes({ folder: props.folder, files: sorted, documents: props.documents, activeId: props.activeId });
+  // Open notes of this folder and its other files stay visibly distinct when both are present.
+  const folderGrouped = folderOpen.length > 0 && folderUnopened.length > 0;
+  const treeGrouped = treeOpenExtra.length > 0 && props.files.length > 0;
+  async function clearElsewhereSaved() {
+    if (!props.closeSaved || !savedElsewhereIds.length) return;
+    const focusInside = Boolean(elsewhereRoot.current?.contains(document.activeElement));
+    const allCleared = savedElsewhereIds.length === elsewhere.length;
+    const closedCount = await props.closeSaved(savedElsewhereIds);
+    if (!closedCount) return;
+    if (allCleared) setElsewhereExpanded(false);
+    if (!focusInside) return;
+    requestAnimationFrame(() => {
+      if (!allCleared && elsewhereToggle.current?.isConnected) {
+        elsewhereToggle.current.focus();
+      } else {
+        sidebarBody.current?.querySelector<HTMLElement>(".file-select, .tree-entry, .sidebar-section-label button")?.focus();
+      }
+    });
+  }
   useEffect(() => { setSetting("omarkie-file-sort", sort); setSetting("omarkie-file-desc", String(descending)); setSetting("omarkie-folders-first", String(foldersFirst)); }, [sort, descending, foldersFirst]);
   useEffect(() => {
     if (!menu) return;
@@ -147,12 +179,12 @@ export function Sidebar(props: Props) {
           </div>
         )}
       </div>
-      <div className="sidebar-body sidebar-menu">
+      <div className="sidebar-body sidebar-menu" ref={sidebarBody}>
         {props.sheets?.selected ? <div ref={attachSheets} /> : props.tab !== "outline" ? (
           <>
             <div className="sidebar-section-label">
               <span>
-                {props.folder ? props.folder.slice(props.folder.lastIndexOf(props.folder.startsWith("/") ? "/" : "\\") + 1) : t("打开的文档")}
+                {props.folder ? folderName(props.folder) : t("打开的文档")}
               </span>
               <div>
                 <button
@@ -178,61 +210,114 @@ export function Sidebar(props: Props) {
               </div>
             </div>
             <nav aria-label={t("文件列表")}>
-              {grouped && <p className="file-group" data-file-group="open">{t("Open notes", { context: "list" })}</p>}
-              {listed.map((record) => (
-                <div
-                  className={`file-row ${props.activeId === record.id ? "selected" : ""}`}
-                  key={record.id}
-                  onContextMenu={event => { if (record.path) context(event, { token: "", name: record.name, path: record.path, relative: record.name }); }}
-                >
-                  <button
-                    className="file-select"
-                    onClick={() => props.select(record.id)}
-                    onKeyDown={event => {
-                      if (record.path && (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey))
-                        context(event, { token: "", name: record.name, path: record.path, relative: record.name });
-                    }}
-                    title={record.path || record.name}
-                  >
-                    <FileText size={17} />
-                    <span>{record.name}</span>
-                    {record.content !== record.savedContent && (
-                      <span className="dirty-dot" aria-label={t("未保存")} />
-                    )}
-                  </button>
-                  <button
-                    className="file-close"
-                    aria-label={t("关闭 {{name}}", { name: record.name })}
-                    onClick={() => props.close(record.id)}
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              ))}
-              {props.tab === "tree" ? <>{grouped && <p className="file-group" data-file-group="folder">{t("In this folder")}</p>}<FileTree files={props.files} folder={props.folder} activePath={props.documents.find(record => record.id === props.activeId)?.path} open={props.openToken} context={context} move={(path, target) => props.operation({ action: "move", path, target })} openNotes={props.documents} close={props.close} sort={sort} descending={descending} foldersFirst={foldersFirst} /></> : <>
-                {grouped && <p className="file-group" data-file-group="folder">{t("In this folder")}</p>}
-                {unopened.map((file) => (
-                  <div className="file-row" key={file.token} onContextMenu={event => context(event, file)}>
-                    <button
-                      className="file-select"
-                      title={file.relative}
-                      onClick={() => props.openToken(file.token)}
-                      onKeyDown={event => {
-                        if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) context(event, file);
-                      }}
+              {props.tab === "tree" ? (
+                <>
+                  {treeGrouped && <p className="file-group" data-file-group="open">{t("Open notes", { context: "list" })}</p>}
+                  {treeOpenExtra.map((record) => (
+                    <div
+                      className={`file-row ${props.activeId === record.id ? "selected" : ""}`}
+                      key={record.id}
+                      onContextMenu={event => { if (record.path) context(event, { token: "", name: record.name, path: record.path, relative: record.name }); }}
                     >
-                      <FileText size={17} />
-                      <span>{file.relative}</span>
-                    </button>
-                  </div>
-                ))}
-              </>}
-              {!props.documents.length && !props.files.length && (
-                <p className="sidebar-empty">
-                  {t("打开一个文件夹，")}
-                  <br />
-                  {t("浏览 Markdown 文档。")}
-                </p>
+                      <button
+                        className="file-select"
+                        onClick={() => props.select(record.id)}
+                        onKeyDown={event => {
+                          if (record.path && (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey))
+                            context(event, { token: "", name: record.name, path: record.path, relative: record.name });
+                        }}
+                        title={record.path || record.name}
+                      >
+                        <FileText size={17} />
+                        <span>{record.name}</span>
+                        {record.content !== record.savedContent && (
+                          <span className="dirty-dot" aria-label={t("未保存")} />
+                        )}
+                      </button>
+                      <button
+                        className="file-close"
+                        aria-label={t("关闭 {{name}}", { name: record.name })}
+                        onClick={() => props.close(record.id)}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  ))}
+                  {treeGrouped && <p className="file-group" data-file-group="folder">{t("In this folder")}</p>}
+                  <FileTree files={props.files} folder={props.folder} activePath={props.documents.find(record => record.id === props.activeId)?.path} open={props.openToken} context={context} move={(path, target) => props.operation({ action: "move", path, target })} openNotes={folderOpen} close={props.close} sort={sort} descending={descending} foldersFirst={foldersFirst} />
+                  {!treeOpenExtra.length && !props.files.length && (
+                    <p className="sidebar-empty">
+                      {props.folder ? t("No Markdown notes in this folder.") : (
+                        <>
+                          {t("打开一个文件夹，")}
+                          <br />
+                          {t("浏览 Markdown 文档。")}
+                        </>
+                      )}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  {folderGrouped && <p className="file-group" data-file-group="open">{t("Open notes", { context: "list" })}</p>}
+                  {folderOpen.map((record) => (
+                    <div
+                      className={`file-row ${props.activeId === record.id ? "selected" : ""}`}
+                      key={record.id}
+                      onContextMenu={event => { if (record.path) context(event, { token: "", name: record.name, path: record.path, relative: record.name }); }}
+                    >
+                      <button
+                        className="file-select"
+                        onClick={() => props.select(record.id)}
+                        onKeyDown={event => {
+                          if (record.path && (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey))
+                            context(event, { token: "", name: record.name, path: record.path, relative: record.name });
+                        }}
+                        title={record.path || record.name}
+                      >
+                        <FileText size={17} />
+                        <span>{record.name}</span>
+                        {record.content !== record.savedContent && (
+                          <span className="dirty-dot" aria-label={t("未保存")} />
+                        )}
+                      </button>
+                      <button
+                        className="file-close"
+                        aria-label={t("关闭 {{name}}", { name: record.name })}
+                        onClick={() => props.close(record.id)}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  ))}
+                  {folderGrouped && <p className="file-group" data-file-group="folder">{t("In this folder")}</p>}
+                  {folderUnopened.map((file) => (
+                    <div className="file-row" key={file.token} onContextMenu={event => context(event, file)}>
+                      <button
+                        className="file-select"
+                        title={file.relative}
+                        onClick={() => props.openToken(file.token)}
+                        onKeyDown={event => {
+                          if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) context(event, file);
+                        }}
+                      >
+                        <FileText size={17} />
+                        <span>{file.relative}</span>
+                      </button>
+                    </div>
+                  ))}
+                  {!folderOpen.length && !folderUnopened.length && (
+                    <p className="sidebar-empty">
+                      {props.folder ? t("No Markdown notes in this folder.") : (
+                        <>
+                          {t("打开一个文件夹，")}
+                          <br />
+                          {t("浏览 Markdown 文档。")}
+                        </>
+                      )}
+                    </p>
+                  )}
+                </>
               )}
             </nav>
           </>
@@ -259,6 +344,97 @@ export function Sidebar(props: Props) {
           </nav>
         )}
       </div>
+      {!props.sheets?.selected && props.tab !== "outline" && elsewhere.length > 0 && (
+        <section
+          ref={elsewhereRoot}
+          className="sidebar-elsewhere"
+          data-file-group="elsewhere"
+          data-has-active={activeInElsewhere ? "true" : undefined}
+          data-has-unsaved={unsavedElsewhereCount > 0 ? "true" : undefined}
+          aria-label={t("Open elsewhere")}
+        >
+          <div className="sidebar-elsewhere-head">
+            <button
+              ref={elsewhereToggle}
+              type="button"
+              className="sidebar-elsewhere-toggle"
+              aria-expanded={elsewhereExpanded}
+              aria-controls="sidebar-elsewhere-list"
+              onClick={() => setElsewhereExpanded(!elsewhereExpanded)}
+            >
+              <ChevronRight size={12} className={elsewhereExpanded ? "tree-chevron-open" : ""} aria-hidden="true" />
+              <span className="sidebar-elsewhere-title">{t("Open elsewhere")}</span>
+              <span className="sidebar-elsewhere-count">{elsewhere.length}</span>
+            </button>
+            {savedElsewhereIds.length > 0 && props.closeSaved && (
+              <button
+                type="button"
+                className="sidebar-elsewhere-clear"
+                title={unsavedElsewhereCount > 0
+                  ? t("Close {{count}} saved notes from other folders. Unsaved notes stay open.", { count: savedElsewhereIds.length })
+                  : t("Close {{count}} saved notes from other folders.", { count: savedElsewhereIds.length })}
+                onClick={() => void clearElsewhereSaved()}
+              >
+                {t("Close saved")}
+              </button>
+            )}
+          </div>
+          {!elsewhereExpanded && (activeInElsewhere || unsavedElsewhereCount > 0) && (
+            <div className="sidebar-elsewhere-signs">
+              {activeInElsewhere && (
+                <span className="sidebar-elsewhere-active" data-elsewhere-active="true" title={activeInElsewhere.path || activeInElsewhere.name}>
+                  {t("Reading {{name}}", { name: activeInElsewhere.name })}
+                </span>
+              )}
+              {unsavedElsewhereCount > 0 && (
+                <span className="sidebar-elsewhere-unsaved" data-elsewhere-unsaved={unsavedElsewhereCount}>
+                  <span className="dirty-dot" aria-hidden="true" />
+                  {t("{{count}} unsaved", { count: unsavedElsewhereCount })}
+                </span>
+              )}
+            </div>
+          )}
+          {elsewhereExpanded && (
+            <div id="sidebar-elsewhere-list" className="sidebar-elsewhere-list">
+              {elsewhere.map(({ record, folderLabel, unsaved }) => (
+                <div
+                  className={`file-row elsewhere-row ${props.activeId === record.id ? "selected" : ""}`}
+                  key={record.id}
+                  onContextMenu={event => { if (record.path) context(event, { token: "", name: record.name, path: record.path, relative: record.name }); }}
+                >
+                  <button
+                    type="button"
+                    className="file-select elsewhere-select"
+                    onClick={() => props.select(record.id)}
+                    onKeyDown={event => {
+                      if (record.path && (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey))
+                        context(event, { token: "", name: record.name, path: record.path, relative: record.name });
+                    }}
+                    title={record.path || record.name}
+                  >
+                    <FileText size={16} aria-hidden="true" />
+                    <span className="elsewhere-meta">
+                      <span className="elsewhere-name">
+                        <span>{record.name}</span>
+                        {unsaved && <span className="dirty-dot" aria-label={t("未保存")} />}
+                      </span>
+                      <span className="elsewhere-folder" data-elsewhere-folder>{folderLabel ?? t("本地草稿")}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="file-close"
+                    aria-label={t("关闭 {{name}}", { name: record.name })}
+                    onClick={() => props.close(record.id)}
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       {menu && <div ref={menuRoot} className="file-context-menu" style={{ left: menu.x, top: Math.max(45, menu.y) }} onClick={event => event.stopPropagation()} onKeyDown={event => {
         const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")], index = items.indexOf(document.activeElement as HTMLElement);
         if (index < 0 || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;

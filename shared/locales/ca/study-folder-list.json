@@ -1,0 +1,16 @@
+{
+  "Open elsewhere": "Obertes fora",
+  "Close saved": "Tanca les desades",
+  "Close {{count}} saved notes from other folders._one": "Tanca {{count}} nota desada d’altres carpetes.",
+  "Close {{count}} saved notes from other folders._many": "Tanca {{count}} notes desades d’altres carpetes.",
+  "Close {{count}} saved notes from other folders._other": "Tanca {{count}} notes desades d’altres carpetes.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._one": "Tanca {{count}} nota desada d’altres carpetes. Les notes sense desar continuen obertes.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._many": "Tanca {{count}} notes desades d’altres carpetes. Les notes sense desar continuen obertes.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._other": "Tanca {{count}} notes desades d’altres carpetes. Les notes sense desar continuen obertes.",
+  "Reading {{name}}": "Llegint {{name}}",
+  "{{count}} unsaved_one": "{{count}} sense desar",
+  "{{count}} unsaved_many": "{{count}} sense desar",
+  "{{count}} unsaved_other": "{{count}} sense desar",
+  "Start annotating with Draw (pen, highlighter, stickers) or Layers (word highlights).": "Comença a anotar amb Dibuixar (bolígraf, marcador, adhesius) o Capes (ressaltat de paraules).",
+  "Pick a note from {{folder}} to read and annotate.": "Tria una nota de {{folder}} per llegir-la i anotar-la."
+}

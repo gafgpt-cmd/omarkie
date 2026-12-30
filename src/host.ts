@@ -222,6 +222,7 @@ const browser: Host = {
   },
   async persist(session: SessionSnapshot) {
     if (session.closedId) closedRecords.add(session.closedId);
+    for (const id of session.closedIds ?? []) closedRecords.add(id);
     localStorage.setItem(key, JSON.stringify(session));
   },
   async check() {
