@@ -538,8 +538,8 @@ export default function App() {
     return () => { current = false; stop?.(); };
   }, [glassSupported, glassStateVault, glassActor]);
   const studyBarOpen = useEffectEvent(() => studyBar);
-  // A tool opened before the read answered keeps its page, and so does a press that still waits for the page to be drawn.
-  const endBorrowedReading = useEffectEvent(() => { if (borrowed && !toolOpen && !opening) learningActor.send({ type: "DISABLE" }); });
+  // A tool or Scratchpad opened before the read answered keeps its page, and so does a press that still waits for the page to be drawn.
+  const endBorrowedReading = useEffectEvent(() => { if (borrowed && !toolOpen && !opening && !scratchpadOpen) learningActor.send({ type: "DISABLE" }); });
   function toggleGlass() {
     if (!glassSupported) return;
     if (!glassActor.getSnapshot().context.value) performance.mark("omarkie:glass-toggle");
@@ -614,6 +614,7 @@ export default function App() {
   const readNote = openRelative;
   const readMemory = active ? (noteVault && noteKey ? studyMemory(noteVault, noteKey) : active.id) : null;
   const draftKey = active ? active.path || active.id : "";
+  const noteIdentity = active ? `${active.id}:${active.path ?? ""}` : null;
   const studyKey = active ? `${active.id}:${active.path}:${noteVault}` : null;
   const recordPageRead = useEffectEvent((memory: string) => {
     const scroller = document.querySelector<HTMLElement>(foldScroller), headings = editor()?.readingContext()?.headings;
@@ -978,16 +979,16 @@ export default function App() {
   const [scratchpad, setScratchpad] = useState<{ note: string; from: Element | null } | null>(null);
   const [scratch, setScratch] = useState<ScratchSave | null>(null);
   const scratchpadTurnedStudyOn = useRef(false);
-  const scratchpadOpen = !!scratchpad && scratchpad.note === studyKey && learningEnabled && !focus;
+  const scratchpadOpen = !!scratchpad && scratchpad.note === noteIdentity && learningEnabled && !focus;
   function pressScratchpad() {
-    if (!studyKey) return;
+    if (!noteIdentity) return;
     if (scratchpadOpen) { closeScratchpad(scratchpad.from); return; }
     const wasOn = learningNow();
     if (!wasOn) borrowReading(); else if (focus) setFocus(false);
     if (!learningNow()) return;
     // The Scratchpad hands the mode back as it was.
     scratchpadTurnedStudyOn.current = !wasOn;
-    setScratchpad({ note: studyKey, from: document.activeElement });
+    setScratchpad({ note: noteIdentity, from: document.activeElement });
   }
   function closeScratchpad(focusBack: Element | null) {
     setScratchpad(null);

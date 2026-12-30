@@ -1162,10 +1162,10 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const takenScratch = useRef<ScratchSave | null>(null);
   const onScratch = useEffectEvent((request: ScratchSave) => { void scratchSave(request).then(request.done); });
   useEffect(() => {
-    if (!scratch || takenScratch.current === scratch) return;
+    if (!scratch || scopePending || takenScratch.current === scratch) return;
     takenScratch.current = scratch;
     onScratch(scratch);
-  }, [scratch]);
+  }, [scratch, scopePending]);
   function drag(event: React.DragEvent, scrap: Scrap) {
     if (busy) { event.preventDefault(); return; }
     event.dataTransfer.setData(scrapDrag, scrap.id);
