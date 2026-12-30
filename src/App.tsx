@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { FilePlus2, Files, FolderOpen, X, AlertCircle } from "lucide-react";
+import { FilePlus2, Files, FolderOpen, PenTool, X, AlertCircle } from "lucide-react";
+import { folderName } from "../shared/sidebar-notes.mjs";
 import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
 import { viewKeys } from "../shared/fold-personal.mjs";
 import { foldAutoRouteKey, foldRoute } from "../shared/fold-route.mjs";
@@ -1285,14 +1286,30 @@ export default function App() {
     closeFold();
     setCompareSynced({ id: record.id, copy: copy.split("/").at(-1)! });
   }
+  const [folderStudyHint, setFolderStudyHint] = useState<string | null>(null);
+  const [folderOpenSeq, setFolderOpenSeq] = useState(0);
   function openFilesRail() {
     keepFiles(true);
     setShowFiles(true);
     openSidebar();
   }
-  // A new folder opens a closed column on its files; a list already showing stays, so its button still closes it.
-  function showFolder() { if (!sidebarVisible) openFilesRail(); }
-  async function openFolder() { if (await session.openFolder()) showFolder(); }
+  // A new folder opens a closed column on its files (and leaves Outline for Files); a Layers list stays open so its button still closes it.
+  function showFolder(opened?: string | null) {
+    if (opened) {
+      setFolderStudyHint(opened);
+      setFolderOpenSeq(seq => seq + 1);
+    }
+    if (!sidebarVisible) {
+      if (tab === "outline") setTab("files");
+      openFilesRail();
+    } else if (filesVisible && tab === "outline") {
+      setTab("files");
+    }
+  }
+  async function openFolder() {
+    const opened = await session.openFolder();
+    if (opened) showFolder(opened);
+  }
   if (payload && !activePayload) setPayload(null);
   // At 760 px or less the sidebar is an overlay drawer: it and a right panel never share the window.
   function drawerTile() { return window.matchMedia("(max-width: 760px)").matches; }
@@ -1976,6 +1993,20 @@ export default function App() {
     const timer = setTimeout(() => notify(""), 6500);
     return () => clearTimeout(timer);
   }, [session.message, notify]);
+  const studyEntryActive = drawVisible || layersVisible || studyVisible || foldVisible;
+  if (folderStudyHint && (folderStudyHint !== session.folder || studyEntryActive)) setFolderStudyHint(null);
+  const showStudyEntryBanner = Boolean(
+    folderStudyHint &&
+    folderStudyHint === session.folder &&
+    readingSupported &&
+    glassSupported &&
+    !studyEntryActive &&
+    !focus &&
+    !pageOnly &&
+    !active?.conflict &&
+    !conflictCopies.some(copy => !ownCopies.includes(copy.path)) &&
+    !(active?.path && activeCopy),
+  );
   const status = session.saving
     ? t("正在保存…")
     : active?.conflict
@@ -2041,6 +2072,7 @@ export default function App() {
         activeId={session.activeId}
         files={session.files}
         folder={session.folder}
+        folderOpenSeq={folderOpenSeq}
         headings={headings}
         tab={tab}
         setTab={value => { setTab(value); leaveLayersForFiles(); }}
@@ -2054,6 +2086,7 @@ export default function App() {
         create={createNote}
         refresh={session.refresh}
         close={session.close}
+        closeSaved={session.closeSaved}
         jump={line => { showPicked(); editor()?.jump(line); }}
       />
       </Toolbar>
@@ -2092,6 +2125,23 @@ export default function App() {
               <span>{t("This is the only version left of “{{name}}”.", { name: activeCopy.base })}</span>
               <button disabled={active.content !== active.savedContent} onClick={() => void session.fileOperation({ action: "rename", path: active.path!, name: activeCopy.base }).catch(error => session.setMessage(error instanceof Error ? error.message : String(error)))}>{t("Restore as “{{name}}”", { name: activeCopy.base })}</button>
             </>}
+          </div>
+        )}
+        {showStudyEntryBanner && (
+          <div className="conflict-banner sync-banner study-entry-banner" data-study-entry-banner role="status">
+            <PenTool size={15} aria-hidden="true" />
+            {active && noteOnDisk ? (
+              <>
+                <span>{t("Start annotating with Draw (pen, highlighter, stickers) or Layers (word highlights).")}</span>
+                <button type="button" className="study-entry-primary" onClick={pressDraw}>{t("Draw", { context: "view" })}</button>
+                <button type="button" onClick={pressLayers}>{t("Layers", { context: "view" })}</button>
+              </>
+            ) : (
+              <span>{t("Pick a note from {{folder}} to read and annotate.", { folder: folderName(session.folder) })}</span>
+            )}
+            <button type="button" className="study-entry-dismiss" aria-label={t("Dismiss")} onClick={() => setFolderStudyHint(null)}>
+              <X size={14} aria-hidden="true" />
+            </button>
           </div>
         )}
         {!session.ready ? (
@@ -2290,7 +2340,8 @@ export default function App() {
         open={async (token, line) => { const opened = await session.openToken(token); if (opened && line) jumpTo(opened.id, line); }}
         openFolder={async () => {
           setTools(current => current && { ...current, tab: "writing" });
-          await session.openFolder();
+          const opened = await session.openFolder();
+          if (opened) showFolder(opened);
         }}
         change={async item => {
           if (readOnly || session.fileOperationBusy) throw new Error(t("当前不可编辑"));
@@ -2313,7 +2364,7 @@ export default function App() {
       {dialog === "encoding" && active && <EncodingDialog key={active.id} record={active} change={session.changeEncoding} close={closeDialog} />}
       {dialog === "glass-export" && active && <GlassExport key={active.id} note={noteKey ?? ""} vault={noteVault} close={closeDialog} pdf={scope => exportDocument("pdf", undefined, scope)} />}
       {dialog === "image-export" && active && <ImageExport key={active.id} selection={Boolean(imageRange.current)} close={closeDialog} run={choice => { closeDialog(); return exportDocument("png", undefined, undefined, choice); }} />}
-      {dialog === "recent" && <RecentDialog entries={session.recent} action={session.recentAction} close={closeDialog} />}
+      {dialog === "recent" && <RecentDialog entries={session.recent} action={async (kind, path) => { const opened = await session.recentAction(kind, path); if (opened) showFolder(opened); }} close={closeDialog} />}
       {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => {
         showPicked();
         if (/\.canvas$/i.test(match.token)) return openCanvas(undefined, false, { file: match.token });
@@ -2349,7 +2400,7 @@ export default function App() {
         foldNote={noteVault && noteKey && active?.diskHash && !active.missing ? { key: studyMemory(noteVault, noteKey), name: noteKey } : undefined} />}
       </Suspense>
       <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} defaults={id => ({ ...[...bundledPlugins, ...installedPlugins].find(item => item.id === id)?.config, ...defaultPluginConfig(id) })} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
-      {dialog === "quick-open" && <QuickOpen documents={session.documents} files={wholeFiles} partial={wholeFilesPartial} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} rendered={renderedView} disabled={!active} context={editor()?.context() || ""} close={closeDialog} />}
+      {dialog === "quick-open" && <QuickOpen documents={session.documents} files={wholeFiles} partial={wholeFilesPartial} recent={session.recent} openRecent={async path => { const opened = await session.recentAction("open", path); if (opened) showFolder(opened); }} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} rendered={renderedView} disabled={!active} context={editor()?.context() || ""} close={closeDialog} />}
       <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen.relative} relative={baseOpen.relative} fresh={baseOpen.fresh} files={baseFiles} notify={session.setMessage} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} saved={() => void session.refresh()} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {
         if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "link").replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);

@@ -68,6 +68,10 @@
 .glass-layer-board-open { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 30px; padding: 0 7px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: start; }
 .glass-layer-board-open:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .glass-layer-board-open:disabled { opacity: .55; }
+.glass-layers-empty-box { display: grid; justify-items: start; gap: 6px; margin-top: 6px; }
+.glass-layers-empty-box .glass-layers-empty { margin: 0 4px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.glass-layers-draw { display: inline-flex; align-items: center; gap: 5px; margin: 0 4px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 4px; background: var(--paper); color: var(--ink); font: inherit; font-size: 12px; }
+.glass-layers-draw:hover { border-color: var(--accent); color: var(--accent); }
 
 /* Study bar: floats over the page like the Draw bar, so the text keeps its width. */
 .study-bar {

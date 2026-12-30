@@ -1,0 +1,16 @@
+{
+  "Open elsewhere": "Abiertas fuera",
+  "Close saved": "Cerrar guardadas",
+  "Close {{count}} saved notes from other folders._one": "Cerrar {{count}} nota guardada de otras carpetas.",
+  "Close {{count}} saved notes from other folders._many": "Cerrar {{count}} notas guardadas de otras carpetas.",
+  "Close {{count}} saved notes from other folders._other": "Cerrar {{count}} notas guardadas de otras carpetas.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._one": "Cerrar {{count}} nota guardada de otras carpetas. Las notas sin guardar siguen abiertas.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._many": "Cerrar {{count}} notas guardadas de otras carpetas. Las notas sin guardar siguen abiertas.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._other": "Cerrar {{count}} notas guardadas de otras carpetas. Las notas sin guardar siguen abiertas.",
+  "Reading {{name}}": "Leyendo {{name}}",
+  "{{count}} unsaved_one": "{{count}} sin guardar",
+  "{{count}} unsaved_many": "{{count}} sin guardar",
+  "{{count}} unsaved_other": "{{count}} sin guardar",
+  "Start annotating with Draw (pen, highlighter, stickers) or Layers (word highlights).": "Empieza a anotar con Dibujar (lápiz, subrayador, pegatinas) o Capas (resaltado de texto).",
+  "Pick a note from {{folder}} to read and annotate.": "Elige una nota de {{folder}} para leerla y anotarla."
+}

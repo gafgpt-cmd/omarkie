@@ -233,11 +233,17 @@ try {
     await page.locator(".sidebar-switcher").click();
     await page.locator(".sidebar-switcher-menu").getByRole("menuitemradio", { name: "File tree", exact: true }).click();
     await expect(page.locator(".sidebar .tree-entry").first()).toBeVisible();
-    await expect.poll(openRows).toEqual(["Untitled.md", "nested.md", "alpha.md", "beta.md"]);
+    await expect.poll(openRows).toEqual(["nested.md", "alpha.md", "beta.md"]);
+    const elsewhere = page.locator('[data-file-group="elsewhere"]');
+    await expect(elsewhere.locator(".sidebar-elsewhere-count")).toHaveText("1");
+    await expect(elsewhere.locator("[data-elsewhere-unsaved]")).toHaveText("1 unsaved");
+    await elsewhere.locator(".sidebar-elsewhere-toggle").click();
+    await expect(page.locator("#sidebar-elsewhere-list .elsewhere-name")).toHaveText(["Untitled.md"]);
     await expect(page.locator(".sidebar").getByRole("button", { name: "alpha.md", exact: true })).toHaveCount(1);
     for (const name of ["beta.md", "nested.md", "Untitled.md", "alpha.md"]) {
       await page.getByRole("button", { name: `Close ${name}`, exact: true }).click();
       await expect.poll(openRows).not.toContain(name);
+      await expect(page.getByRole("button", { name: `Close ${name}`, exact: true })).toHaveCount(0);
       await expect(tab(name)).toHaveCount(0);
     }
     await expect(tabs()).toHaveCount(0);

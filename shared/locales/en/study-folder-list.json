@@ -1,0 +1,13 @@
+{
+  "Open elsewhere": "Open elsewhere",
+  "Close saved": "Close saved",
+  "Close {{count}} saved notes from other folders._one": "Close {{count}} saved note from other folders.",
+  "Close {{count}} saved notes from other folders._other": "Close {{count}} saved notes from other folders.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._one": "Close {{count}} saved note from other folders. Unsaved notes stay open.",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._other": "Close {{count}} saved notes from other folders. Unsaved notes stay open.",
+  "Reading {{name}}": "Reading {{name}}",
+  "{{count}} unsaved_one": "{{count}} unsaved",
+  "{{count}} unsaved_other": "{{count}} unsaved",
+  "Start annotating with Draw (pen, highlighter, stickers) or Layers (word highlights).": "Start annotating with Draw (pen, highlighter, stickers) or Layers (word highlights).",
+  "Pick a note from {{folder}} to read and annotate.": "Pick a note from {{folder}} to read and annotate."
+}

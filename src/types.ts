@@ -105,6 +105,7 @@ export interface SessionSnapshot {
   documents: DocumentRecord[];
   activeId: string;
   closedId?: string;
+  closedIds?: string[];
 }
 export interface Command {
   action: string;

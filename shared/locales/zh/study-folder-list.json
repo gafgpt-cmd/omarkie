@@ -1,0 +1,10 @@
+{
+  "Open elsewhere": "其他位置打开的文档",
+  "Close saved": "关闭已保存",
+  "Close {{count}} saved notes from other folders._other": "关闭其他文件夹中 {{count}} 篇已保存文档。",
+  "Close {{count}} saved notes from other folders. Unsaved notes stay open._other": "关闭其他文件夹中 {{count}} 篇已保存文档。未保存文档保持打开。",
+  "Reading {{name}}": "正在阅读 {{name}}",
+  "{{count}} unsaved_other": "{{count}} 篇未保存",
+  "Start annotating with Draw (pen, highlighter, stickers) or Layers (word highlights).": "使用「绘制」（画笔、荧光笔、贴纸）或「图层」（划词高亮）开始批注。",
+  "Pick a note from {{folder}} to read and annotate.": "从「{{folder}}」选择一篇文档以阅读和批注。"
+}
