@@ -132,7 +132,12 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
 }) {
   const feed = useSyncExternalStore(marks.subscribe, marks.get);
   const units = useMemo(() => extractUnits(content), [content]), flags = useMemo(() => redFlags(units), [units]);
+  const [loadedChoiceMemory, setLoadedChoiceMemory] = useState(memory);
   const [choice, setChoice] = useState(() => readChoice(localStorage.getItem(STRIP_STORE + memory)));
+  if (loadedChoiceMemory !== memory) {
+    setLoadedChoiceMemory(memory);
+    setChoice(readChoice(localStorage.getItem(STRIP_STORE + memory)));
+  }
   useEffect(() => { if (choice.seen) localStorage.setItem(STRIP_STORE + memory, JSON.stringify(choice)); }, [choice, memory]);
   const groups = useMemo(() => stripGroups(feed.marks, flags), [feed.marks, flags]);
   // Kept groups pin their marks' sentences, red flags their own: they reach Takeaway in the author's words.

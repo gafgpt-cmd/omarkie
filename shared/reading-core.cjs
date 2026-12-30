@@ -251,11 +251,14 @@ module.exports = function readingCore(digest, translate = message => message) {
           entries.trash ??= new Map();
           if (trash) {
             if (entries.trash.has(id)) throw invalid();
+            if (trash.fingerprint !== undefined && (typeof trash.fingerprint !== "string" || !/^\d+:[a-f0-9]{64}$/.test(trash.fingerprint))) throw invalid();
+            if (trash.files !== undefined && (!Array.isArray(trash.files) || trash.files.some(file => file !== "" && !validPath(file)))) throw invalid();
             const detached = [...entries].filter(([file]) => under(file, path));
-            entries.trash.set(id, detached);
+            entries.trash.set(id, { path, detached, fingerprint: trash.fingerprint ?? null, files: trash.files ?? null });
             for (const [file] of detached) entries.delete(file);
           } else {
-            const detached = entries.trash.get(id);
+            const snapshot = entries.trash.get(id);
+            const detached = snapshot?.detached;
             if (!detached || detached.some(([file]) => !under(file, path))) throw invalid();
             for (const [file] of entries) if (under(file, path)) entries.delete(file);
             for (const [file, items] of detached) entries.set(file, items);
@@ -346,5 +349,16 @@ module.exports = function readingCore(digest, translate = message => message) {
     }).join("\n\n---\n\n") + "\n";
   }
 
-  return { validate, putDocument, checkMove, checkPending, tracked, validPath, readJournal, applyRow, pending: entries => entries.pending ?? null, badRows: entries => entries.badRows ?? 0, hasTrash: (entries, id) => entries.trash?.has(id) ?? false, query, readingMarkdown, readingAnchor, resolveReadingAnchors, imageType, imageItem, maxImageBytes };
+  function trashedFor(entries, document) {
+    if (!entries?.trash?.size) return [];
+    const list = [];
+    for (const [id, snapshot] of entries.trash) {
+      if (!document || under(document, snapshot.path)) {
+        list.push({ id, path: snapshot.path, fingerprint: snapshot.fingerprint, files: snapshot.files });
+      }
+    }
+    return list.reverse();
+  }
+
+  return { validate, putDocument, checkMove, checkPending, tracked, validPath, readJournal, applyRow, pending: entries => entries.pending ?? null, badRows: entries => entries.badRows ?? 0, hasTrash: (entries, id) => entries.trash?.has(id) ?? false, trashedFor, query, readingMarkdown, readingAnchor, resolveReadingAnchors, imageType, imageItem, maxImageBytes };
 };

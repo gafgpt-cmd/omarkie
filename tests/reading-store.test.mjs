@@ -464,7 +464,7 @@ test("ambiguous fingerprints remain pending until one path matches", async t => 
   await readingStore(store, other.id, { action: "put", item: note("unblocked") });
 });
 
-test("Trash hides history before moving the file and only keeps it if Trash fails", async t => {
+test("Trash hides history from unrelated replacements and restores it when the original file returns", async t => {
   const { store, source, other, log } = await fixture(t);
   const workspace = new Workspace(store.folder);
   const original = source.path;
@@ -484,11 +484,16 @@ test("Trash hides history before moving the file and only keeps it if Trash fail
   assert.deepEqual(await readingStore(store, other.id, { action: "list", scope: "vault" }), []);
   const journal = await readFile(log, "utf8");
   const { trash: { id } } = journal.trimEnd().split("\n").map(JSON.parse).filter(row => row.trash).at(-1);
-  assert.equal(hasTrash(readJournal(journal), id), false, "successful Electron Trash cannot be restored from the journal");
+  assert.equal(hasTrash(readJournal(journal), id), true, "fingerprinted trash snapshot waits for exact restore");
+  // Restoring the exact original bytes brings the trashed layers back.
+  await writeFile(original, body, "utf8");
+  const restored = await store.open(original);
+  assert.deepEqual((await readingStore(store, restored.id, { action: "list" })).map(item => item.id), ["trashed"]);
+  assert.equal(hasTrash(readJournal(await readFile(log, "utf8")), id), false);
 });
 
-test("vault recovery completes an Electron Trash purge after an append failure", async t => {
-  const { store, source, log } = await fixture(t);
+test("vault recovery completes a pending purge marker after a crash", async t => {
+  const { store, source, sidecar, log } = await fixture(t);
   await readingStore(store, source.id, { action: "put", item: note("trashed") });
   const workspace = new Workspace(store.folder), original = source.path;
   const change = await moveReadingEntries(store.folder, () => workspace.execute({ action: "trash", path: original }, store, async file => {
@@ -499,6 +504,7 @@ test("vault recovery completes an Electron Trash purge after an append failure",
   const before = await readFile(log, "utf8");
   const { trash: { id } } = before.split("\n").filter(row => row.endsWith("}")).map(JSON.parse).find(row => row.trash);
   assert.equal(hasTrash(readJournal(before), id), true);
+  await writeFile(path.join(sidecar, `purge-${id}`), "");
   assert.equal(await recoverReadingVault(store.folder), false);
   assert.equal(hasTrash(readJournal(await readFile(log, "utf8")), id), false);
   await assert.rejects(stat(original), { code: "ENOENT" });

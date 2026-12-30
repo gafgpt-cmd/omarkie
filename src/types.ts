@@ -66,6 +66,7 @@ export interface FileOperation { action: "new-file" | "new-folder" | "new-base" 
 export interface PathChange { fromPath?: string; toPath?: string; removedPath?: string; newPath?: string }
 export interface SearchMatch { token: string; path: string; name: string; line: number; column: number; length: number; preview: string }
 export interface SearchResult { matches: SearchMatch[]; truncated: boolean; skipped: number }
+export interface ImportedVault { fromVault: string; toVault: string; prefix: string }
 export interface FolderResult {
   readingRecoveryWarning?: boolean;
   folder: string | null;
@@ -73,6 +74,7 @@ export interface FolderResult {
   truncated: boolean;
   skipped?: number;
   pinned?: boolean;
+  importedVaults?: ImportedVault[];
 }
 export interface Recovery {
   readingRecoveryWarning?: boolean;
@@ -87,6 +89,7 @@ export interface DiskChange {
   error?: string;
   missing?: boolean;
   moved?: boolean;
+  fromPath?: string;
   path?: string;
   name?: string;
   encoding?: string;

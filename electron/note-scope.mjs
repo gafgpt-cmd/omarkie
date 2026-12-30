@@ -34,12 +34,42 @@ async function readRootsRegistry(appData) {
 
 async function hasExistingStore(dir, appData, roots) {
   const inside = path.join(dir, ".omarkie");
-  if (await regularFile(path.join(inside, "settings.json")) || await regularFile(path.join(inside, "store.jsonl"))) return true;
+  const insideInfo = await lstat(inside).catch(error => {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
+    throw error;
+  });
+  // A symlinked `.omarkie` belongs to this folder's own safety check and must not climb to an ancestor.
+  if (insideInfo?.isSymbolicLink()) return true;
+  if (insideInfo?.isDirectory() && (await regularFile(path.join(inside, "settings.json")) || await regularFile(path.join(inside, "store.jsonl")))) return true;
   if (!appData) return false;
+  if (roots[dir]?.mergedInto) return false;
   const vaultId = goodVaultId(roots[dir]?.vaultId);
   if (!vaultId) return false;
   const away = path.join(appData, "glass-vaults", vaultId);
   return await regularFile(path.join(away, "settings.json")) || await regularFile(path.join(away, "store.jsonl"));
+}
+
+async function nearestExistingStore(startDir, appData, roots, broad) {
+  for (let dir = startDir; ;) {
+    if (await hasExistingStore(dir, appData, roots)) return dir;
+    if (broad.has(dir)) break;
+    const up = path.dirname(dir);
+    if (up === dir || broad.has(up)) break;
+    dir = up;
+  }
+  return null;
+}
+
+export async function findExistingAncestorStore(directory, options = {}) {
+  if (!directory) return null;
+  const startDir = await realpath(directory).catch(() => null);
+  if (!startDir) return null;
+  const appData = options.appData ?? null;
+  const [broad, roots] = await Promise.all([
+    broadDirectories(startDir, options.broadFolders ?? []),
+    readRootsRegistry(appData),
+  ]);
+  return nearestExistingStore(startDir, appData, roots, broad);
 }
 
 async function broadDirectories(sampleDir, extra = []) {
@@ -69,23 +99,26 @@ export async function resolveNoteScope(store, id, options = {}) {
     throw Object.assign(new Error("Note path is not a regular file."), { code: "UNSAFE_NOTE_PATH" });
   }
   const openFolder = store.folder ? await realpath(store.folder).catch(() => null) : null;
+  const appData = options.appData ?? null;
   if (openFolder && within(openFolder, document)) {
+    const [broad, roots] = await Promise.all([
+      broadDirectories(openFolder, options.broadFolders ?? []),
+      readRootsRegistry(appData),
+    ]);
+    const ancestor = await nearestExistingStore(openFolder, appData, roots, broad);
+    if (ancestor && ancestor !== openFolder) {
+      return { root: ancestor, note: posixRelative(ancestor, document), inOpenFolder: false, file: document };
+    }
     return { root: openFolder, note: posixRelative(openFolder, document), inOpenFolder: true, file: document };
   }
   const parent = path.dirname(document);
-  const appData = options.appData ?? null;
   const [broad, roots] = await Promise.all([
     broadDirectories(parent, options.broadFolders ?? []),
     readRootsRegistry(appData),
   ]);
-  for (let dir = parent; ;) {
-    if (await hasExistingStore(dir, appData, roots)) {
-      return { root: dir, note: posixRelative(dir, document), inOpenFolder: false, file: document };
-    }
-    if (broad.has(dir)) break;
-    const up = path.dirname(dir);
-    if (up === dir || broad.has(up)) break;
-    dir = up;
+  const ancestor = await nearestExistingStore(parent, appData, roots, broad);
+  if (ancestor) {
+    return { root: ancestor, note: posixRelative(ancestor, document), inOpenFolder: false, file: document };
   }
   return { root: parent, note: path.basename(document), inOpenFolder: false, file: document };
 }
