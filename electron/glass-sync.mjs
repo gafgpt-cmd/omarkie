@@ -61,6 +61,7 @@ export class GlassSync {
     this.total = 0;
     this.indexed = 0;
     this.unclaimed = new Map();
+    this.readingTracked = new Map();
     this.lost = [];
     this.offer = null;
     this.noteByKey = new Map();
@@ -287,22 +288,36 @@ export class GlassSync {
           .catch(error => { this.error = error.message; });
       }
 
-      // Register existing reading-store-only notes in notes.jsonl so future external moves use
-      // Glass's single move planner instead of a second matcher.
+      // Track reading-store-only notes in memory so external moves use Glass's single move planner
+      // without writing notes.jsonl for notes that have never been on Glass.
       const noteDiskPaths = entries.filter(entry => entry.kind === "note").map(entry => entry.path);
       const diskByFold = new Map(noteDiskPaths.map(file => [caseFold(file), file]));
+      const readingsByPathInitial = new Map(readings.map(reading => [reading.path, reading]));
       let readingDocs = await trackedReadingDocuments(this.root);
-      if (!this.service.readOnly && readingDocs.length) {
-        let registered = false;
-        for (const item of readingDocs) {
-          const actual = diskByFold.get(caseFold(item.document));
-          if (!actual || this.noteFor(actual)) continue;
-          await this.service.identify(actual).catch(error => { this.error = error.message; });
-          registered = true;
+      const activeReadingFolds = new Set(readingDocs.map(item => caseFold(item.document)));
+      for (const rel of [...this.readingTracked.keys()]) {
+        if (this.noteFor(rel) || (!activeReadingFolds.has(caseFold(rel)) && diskByFold.has(caseFold(rel)))) {
+          this.readingTracked.delete(rel);
         }
-        if (registered) await this.rebuildNoteKeys();
+      }
+      for (const item of readingDocs) {
+        const actual = diskByFold.get(caseFold(item.document));
+        if (!actual || this.noteFor(actual)) continue;
+        const fresh = readingsByPathInitial.get(actual);
+        if (fresh) {
+          this.readingTracked.set(actual, { id: `reading:${actual}`, path: actual,
+            fingerprint: { hash: fresh.hash, size: fresh.size, shape: fresh.shape } });
+        } else if (!this.readingTracked.has(actual)) {
+          const reading = await this.readNote({ path: actual }, true);
+          if (reading) {
+            this.readingTracked.set(actual, { id: `reading:${actual}`, path: actual,
+              fingerprint: { hash: reading.hash, size: reading.size, shape: reading.shape } });
+          }
+        }
       }
       const currentTracked = this.service.currentNotes();
+      const readingEntries = [...this.readingTracked.values()];
+      const allTracked = [...currentTracked, ...readingEntries];
 
       // A case-insensitive drive folds `Kerma.md` and `kerma.md` onto one file: follow the spelling
       // the drive now reports, so the stored path can never go stale after a case-only rename.
@@ -324,8 +339,8 @@ export class GlassSync {
       }
       // Paths are matched by their NFC key even on a case-sensitive drive: a name the disk hands back
       // decomposed is still the tracked note, not a lost one.
-      const present = currentTracked.length ? new Set([...seen].map(caseFold)) : seen;
-      const missingNotes = currentTracked.filter(note => !present.has(caseFold(note.path)));
+      const present = allTracked.length ? new Set([...seen].map(caseFold)) : seen;
+      const missingNotes = allTracked.filter(note => !present.has(caseFold(note.path)));
       this.lost = [];
       if (missingNotes.length) {
         const readingsByPath = new Map(readings.map(reading => [reading.path, reading]));
@@ -334,7 +349,7 @@ export class GlassSync {
         const missingHashes = new Set(missingNotes.map(note => note.fingerprint?.hash).filter(Boolean));
         const missingNames = new Set(missingNotes.map(note => noteKey(path.basename(note.path), true)));
         for (const entry of entries) {
-          if (entry.kind !== "note" || readingsByPath.has(entry.path) || this.noteFor(entry.path)) continue;
+          if (entry.kind !== "note" || readingsByPath.has(entry.path) || this.noteFor(entry.path) || this.readingTracked.has(entry.path)) continue;
           const prior = previous.get(entry.path);
           if (!missingHashes.has(prior?.hash) && !missingNames.has(noteKey(path.basename(entry.path), true))) continue;
           const reading = await this.readNote(entry, true);
@@ -344,10 +359,10 @@ export class GlassSync {
           }
         }
         const caseOnly = [];
-        const added = readings.filter(reading => !this.noteFor(reading.path));
+        const added = readings.filter(reading => !this.noteFor(reading.path) && !this.readingTracked.has(reading.path));
         const missing = [];
         for (const note of missingNotes) {
-          const match = added.find(reading => caseFold(reading.path) === caseFold(note.path));
+          const match = !note.id.startsWith("reading:") && added.find(reading => caseFold(reading.path) === caseFold(note.path));
           if (!match) {
             missing.push({ ...note, hash: note.fingerprint?.hash, size: note.fingerprint?.size, shape: note.fingerprint?.shape });
             continue;
@@ -357,10 +372,11 @@ export class GlassSync {
         }
         // The plan sees every tracked path: a folder some notes stayed in is not a renamed folder.
         const plan = planMoves({ missing, added: added.filter(reading => readingsByPath.has(reading.path)),
-          tracked: currentTracked.map(note => note.path), caseInsensitive: this.caseInsensitive });
+          tracked: allTracked.map(note => note.path), caseInsensitive: this.caseInsensitive });
         await this.applyCaseOnly(caseOnly, readingsByPath);
         await this.applyPlan(plan, readingsByPath);
-        this.lost = plan.lost.map(item => ({ ...item, title: this.service.notesById.get(item.id)?.title ?? null }));
+        this.lost = plan.lost.filter(item => !item.id.startsWith("reading:"))
+          .map(item => ({ ...item, title: this.service.notesById.get(item.id)?.title ?? null }));
       }
       // Reattach reading-store marks left stranded at an old path by an earlier move when the
       // destination can be matched with certainty (via notes.jsonl move history or unique anchors).
@@ -374,11 +390,8 @@ export class GlassSync {
           caseInsensitive: this.caseInsensitive,
         });
         if (stranded.length) {
-          if (!this.service.readOnly) {
-            for (const item of stranded) {
-              if (!this.noteFor(item.to)) await this.service.identify(item.to).catch(() => {});
-            }
-            await this.rebuildNoteKeys();
+          for (const item of stranded) {
+            await this.trackReadingNote(item.to).catch(() => {});
           }
           await this.onMoved(stranded.map(item => item.to), { moves: stranded, folders: [] });
         }
@@ -402,11 +415,31 @@ export class GlassSync {
     return this.status();
   }
 
+  async trackReadingNote(relative) {
+    if (!relative || this.closed || this.noteFor(relative)) return;
+    const reading = await this.readNote({ path: relative }, true);
+    if (!reading) return;
+    this.readingTracked.set(relative, { id: `reading:${relative}`, path: relative,
+      fingerprint: { hash: reading.hash, size: reading.size, shape: reading.shape } });
+  }
+
   // The app's own rename or move names both ends, so the journals follow before the window reads the new path;
   // waiting for the watcher would let a new mark start a second record there.
   async moved(from, to) {
     if (this.closed || this.service.readOnly) return;
     const [source, target] = [from, to].map(file => path.relative(this.root, file).split(path.sep).join("/"));
+    if (this.readingTracked.has(source)) {
+      const entry = this.readingTracked.get(source);
+      this.readingTracked.delete(source);
+      if (isNotePath(target)) this.readingTracked.set(target, { ...entry, id: `reading:${target}`, path: target });
+    } else {
+      for (const [rel, entry] of [...this.readingTracked.entries()]) {
+        if (!rel.startsWith(`${source}/`)) continue;
+        const nextRel = `${target}${rel.slice(source.length)}`;
+        this.readingTracked.delete(rel);
+        this.readingTracked.set(nextRel, { ...entry, id: `reading:${nextRel}`, path: nextRel });
+      }
+    }
     await this.rebuildNoteKeys();
     const note = this.noteFor(source);
     if (note) {
@@ -438,29 +471,54 @@ export class GlassSync {
 
   async applyPlan(plan, readingsByPath) {
     let changed = false;
-    if (!this.service.readOnly) {
-      for (const folder of plan.folders) {
+    let glassChanged = false;
+    for (const folder of plan.folders) {
+      const hasGlass = this.service.currentNotes().some(item => item.path === folder.from || item.path.startsWith(`${folder.from}/`));
+      if (hasGlass && !this.service.readOnly) {
         await this.service.recordFolder(folder.from, folder.to).catch(error => { this.error = error.message; });
-        changed = true;
+        glassChanged = true;
       }
+      for (const [rel, entry] of [...this.readingTracked.entries()]) {
+        if (rel !== folder.from && !rel.startsWith(`${folder.from}/`)) continue;
+        const nextRel = `${folder.to}${rel.slice(folder.from.length)}`;
+        this.readingTracked.delete(rel);
+        this.readingTracked.set(nextRel, { ...entry, id: `reading:${nextRel}`, path: nextRel });
+      }
+      changed = true;
     }
     const applied = [];
     for (const move of plan.moves) {
       const reading = readingsByPath.get(move.to);
+      if (!reading) continue;
+      if (move.id.startsWith("reading:")) {
+        if (!this.readingTracked.has(move.from)) continue;
+        this.readingTracked.delete(move.from);
+        this.readingTracked.set(move.to, { id: `reading:${move.to}`, path: move.to,
+          fingerprint: { hash: reading.hash, size: reading.size, shape: reading.shape } });
+        readingsByPath.delete(move.to);
+        applied.push({ id: move.id, from: move.from, to: move.to, confidence: move.confidence });
+        changed = true;
+        continue;
+      }
       const note = this.service.notesById.get(move.id);
-      if (!note || !reading) continue;
+      if (!note) continue;
       if (!this.service.readOnly) {
         await this.service.recordMove(note, move.to, { fingerprint: { hash: reading.hash, size: reading.size, shape: reading.shape } })
           .catch(error => { this.error = error.message; });
+        glassChanged = true;
       }
       readingsByPath.delete(move.to);
       applied.push({ id: move.id, from: move.from, to: move.to, confidence: move.confidence });
       changed = true;
     }
     if (changed) {
-      await this.rebuildNoteKeys();
-      const paths = this.service.currentNotes().map(note => note.path)
-        .filter(file => applied.some(move => move.to === file) || plan.folders.some(folder => file.startsWith(`${folder.to}/`)));
+      if (glassChanged) await this.rebuildNoteKeys();
+      const paths = [...new Set([
+        ...this.service.currentNotes().map(note => note.path)
+          .filter(file => applied.some(move => move.to === file) || plan.folders.some(folder => file.startsWith(`${folder.to}/`))),
+        ...applied.map(move => move.to),
+        ...[...this.readingTracked.keys()].filter(file => plan.folders.some(folder => file.startsWith(`${folder.to}/`))),
+      ])];
       if (!this.service.readOnly && (paths.length || applied.length || plan.folders.length)) {
         await this.onMoved(paths, {
           moves: applied.map(({ from, to }) => ({ from, to })),
@@ -549,7 +607,15 @@ export class GlassSync {
         const reading = await this.readNote({ path: relative, size: metadata.size, mtime: metadata.mtimeMs, kind });
         if (!reading) { removed.add(relative); continue; }
         const note = this.noteFor(relative);
-        if (!note) { this.unclaimed.set(relative, reading); readings.push(reading); files.push(reading); continue; }
+        if (!note) {
+          if (this.readingTracked.has(relative)) {
+            this.readingTracked.set(relative, { id: `reading:${relative}`, path: relative,
+              fingerprint: { hash: reading.hash, size: reading.size, shape: reading.shape } });
+            files.push(reading);
+            continue;
+          }
+          this.unclaimed.set(relative, reading); readings.push(reading); files.push(reading); continue;
+        }
         const same = note.fingerprint?.hash === reading.hash && note.fingerprint?.size === reading.size;
         if (!same && !this.service.readOnly) {
           await this.service.refreshFingerprint(note, { hash: reading.hash, size: reading.size, shape: reading.shape }, relative)
@@ -592,12 +658,27 @@ export class GlassSync {
       if (!await this.exists(note.path)) missingNotes.push({ ...note, hash: note.fingerprint?.hash,
         size: note.fingerprint?.size, shape: note.fingerprint?.shape });
     }
+    const readingCandidates = new Set();
+    for (const relative of removed) {
+      if (this.readingTracked.has(relative)) readingCandidates.add(relative);
+      for (const rel of this.readingTracked.keys()) {
+        if (rel.startsWith(`${relative}/`)) readingCandidates.add(rel);
+      }
+    }
+    for (const rel of readingCandidates) {
+      const entry = this.readingTracked.get(rel);
+      if (entry && !await this.exists(rel)) {
+        missingNotes.push({ ...entry, hash: entry.fingerprint?.hash,
+          size: entry.fingerprint?.size, shape: entry.fingerprint?.shape });
+      }
+    }
     for (const reading of readings) this.unclaimed.set(reading.path, reading);
     for (const relative of this.unclaimed.keys()) if (!await this.exists(relative)) this.unclaimed.delete(relative);
-    const added = [...this.unclaimed.values()].filter(reading => !this.noteFor(reading.path));
+    const added = [...this.unclaimed.values()].filter(reading => !this.noteFor(reading.path) && !this.readingTracked.has(reading.path));
     if (!missingNotes.length && !added.length) return this.status();
 
-    const plan = planMoves({ missing: missingNotes, added, tracked: [...this.service.notesById.values()].map(note => note.path),
+    const plan = planMoves({ missing: missingNotes, added,
+      tracked: [...[...this.service.notesById.values()].map(note => note.path), ...this.readingTracked.keys()],
       caseInsensitive: this.caseInsensitive });
     await this.applyPlan(plan, this.unclaimed);
     if (plan.folders.length || plan.moves.length) {
@@ -610,8 +691,9 @@ export class GlassSync {
         && !plan.folders.some(folder => item.path === folder.from || item.path.startsWith(`${folder.from}/`))
         && this.service.notesById.has(item.id));
     }
-    if (plan.lost.length) this.lost = plan.lost.map(item => ({ ...item, title: this.service.notesById.get(item.id)?.title ?? null }));
-    else if (missingNotes.length) this.lost = [];
+    const lostGlass = plan.lost.filter(item => !item.id.startsWith("reading:"));
+    if (lostGlass.length) this.lost = lostGlass.map(item => ({ ...item, title: this.service.notesById.get(item.id)?.title ?? null }));
+    else if (missingNotes.some(item => !item.id.startsWith("reading:"))) this.lost = [];
     if (this.unclaimed.size > 5_000) this.unclaimed = new Map([...this.unclaimed].slice(-5_000));
     await this.updateOffer();
     this.notify();

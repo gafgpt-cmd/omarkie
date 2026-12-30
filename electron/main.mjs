@@ -1231,14 +1231,12 @@ const handlers = {
     if (request?.action !== "export") {
       const result = await readingStore(store, id, request, scopeOptions);
       if (request?.action === "put" || request?.action === "putImage") {
-        // Register reading-store-only notes in Glass notes.jsonl so external moves use Glass's single planner.
+        // Track reading-store-only notes in memory so external moves use Glass's planner without writing notes.jsonl.
         const recordPath = store.records.get(id)?.path;
-        if (recordPath && glassRuntime.root && glassRuntime.service && !glassRuntime.service.readOnly) {
+        if (recordPath && glassRuntime.root && glassRuntime.sync && !glassRuntime.service?.readOnly) {
           const rel = path.relative(glassRuntime.root, recordPath).split(path.sep).join("/");
           if (rel && !rel.startsWith("..") && !path.isAbsolute(rel) && !glassRuntime.service.notesByPath.has(rel)) {
-            void glassRuntime.service.identify(rel)
-              .then(() => glassRuntime.sync?.rebuildNoteKeys())
-              .catch(() => {});
+            void glassRuntime.sync.trackReadingNote(rel).catch(() => {});
           }
         }
       }

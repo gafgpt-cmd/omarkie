@@ -40,6 +40,7 @@ export const ipc = {
   searchFiles: { command: "global-search" },
   reveal: { ui: "Sidebar > file right-click > Show in folder", anchor: 't("在文件夹中显示")' },
   onFileOperation: { internal: "reports file moves made by the main process" },
+  onExternalMoves: { internal: "reports external file and folder moves detected by GlassSync" },
   restore: { internal: "restores the last session" },
   registerDraft: { internal: "keeps unsaved drafts recoverable" },
   open: { command: "open" },
