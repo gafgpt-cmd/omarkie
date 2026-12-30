@@ -31,16 +31,16 @@ test("a readable vault is a complete inventory", async t => {
   assert.equal(snapshot.truncated, false);
 });
 
-test("a note named with a colon leaves the other notes listed and the inventory marked incomplete", { skip: !posix }, async t => {
+test("a note named with a colon is included in the inventory on POSIX", { skip: !posix }, async t => {
   const { folder, store } = await vault(t);
   await writeFile(path.join(folder, "Lecture 1: Intro.md"), "# Lecture\n");
   const snapshot = await vaultSnapshot(store);
-  assert.deepEqual(names(snapshot), ["alpha.md", "beta.md"]);
+  assert.deepEqual(names(snapshot), ["Lecture 1: Intro.md", "alpha.md", "beta.md"]);
   assert.deepEqual(snapshot.assets, [{ relative: "figures/plot.png" }]);
-  assert.equal(snapshot.truncated, true);
+  assert.equal(snapshot.truncated, false);
   const chapters = await vaultSnapshot(store, true);
-  assert.deepEqual(names(chapters), ["alpha.md", "beta.md"]);
-  assert.equal(chapters.truncated, true);
+  assert.deepEqual(names(chapters), ["Lecture 1: Intro.md", "alpha.md", "beta.md"]);
+  assert.equal(chapters.truncated, false);
 });
 
 test("a note without read permission leaves the other notes listed and the inventory marked incomplete", { skip: !modes }, async t => {
