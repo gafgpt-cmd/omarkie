@@ -319,9 +319,21 @@ test("mismatched tags, wrong commits, missing stable notes, non-main commits and
   assert.throws(() => describe({ promote: "0.5.0-alpha.1" }), /is 0\.5\.0-alpha\.2, not 0\.5\.0-alpha\.1/);
   assert.throws(() => describe({ promote: "0.5.0-alpha.2", releaseTag: "v0.5.1" }), /does not match promoted stable v0\.5\.0/);
 
-  // Stable promotion without release-notes/0.5.0.json is refused by resolveRelease.
-  await assert.rejects(resolveRelease({ cwd: repo, promote: "0.5.0-alpha.2" }), /Missing release-notes\/0\.5\.0\.json/);
-  await assert.rejects(resolveRelease({ cwd: repo, tag: "v0.5.0" }), /Missing release notes/);
+  // Stable promotion without release-notes/0.5.0.json is refused by resolveRelease,
+  // even when CI sets OMARKIE_PROMOTE / OMARKIE_RELEASE_TAG in the environment.
+  const prevPromote = process.env.OMARKIE_PROMOTE;
+  const prevTag = process.env.OMARKIE_RELEASE_TAG;
+  process.env.OMARKIE_PROMOTE = "0.5.0-alpha.5";
+  process.env.OMARKIE_RELEASE_TAG = "v0.5.0";
+  try {
+    await assert.rejects(resolveRelease({ cwd: repo, promote: "0.5.0-alpha.2" }), /Missing release-notes\/0\.5\.0\.json/);
+    await assert.rejects(resolveRelease({ cwd: repo, tag: "v0.5.0" }), /Missing release notes/);
+  } finally {
+    if (prevPromote === undefined) delete process.env.OMARKIE_PROMOTE;
+    else process.env.OMARKIE_PROMOTE = prevPromote;
+    if (prevTag === undefined) delete process.env.OMARKIE_RELEASE_TAG;
+    else process.env.OMARKIE_RELEASE_TAG = prevTag;
+  }
 
   // A tag pointing to a different commit than the promoted alpha is refused.
   git("tag", "v0.5.0", c1);
