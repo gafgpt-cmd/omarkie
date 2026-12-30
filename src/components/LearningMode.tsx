@@ -304,7 +304,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   useEffect(() => {
     if (!saved || !note) return;
     return window.desktop?.onGlassChanged?.((event: { note?: string; action?: string; vault?: string } | undefined) => {
-      if (event?.action !== "move") return;
+      if (event?.action !== "move" && event?.action !== "bring") return;
       if (event.vault && vault && event.vault !== vault) return;
       if (!event.note || event.note === note) invalidate(value => value + 1);
     });

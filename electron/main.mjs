@@ -1081,6 +1081,7 @@ const handlers = {
     const { service, root, folder, inOpenFolder } = await glassServiceFor(request?.vault);
     if (deckReads.test(String(request?.action))) await syncDeck(service, root);
     const result = await studyBoardAfter(request, await service.request(request), inOpenFolder);
+    if (request.action === "bring" && Array.isArray(result?.brought) && result.brought.some(item => item.reading > 0 || item.studyCards > 0)) markDeck();
     const readingClipMutation = (request.action === "add" || request.action === "delete" || request.action === "restore")
       && result.magnet?.fields?.kind === "clip" && /^(reading|excerpt)-/.test(result.magnet.id);
     if (readingClipMutation || ["undo", "redo"].includes(request.action) || request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment" ||

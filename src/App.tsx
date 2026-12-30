@@ -5,6 +5,7 @@ import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
 import { viewKeys } from "../shared/fold-personal.mjs";
 import { foldAutoRouteKey, foldRoute } from "../shared/fold-route.mjs";
 import { studyMemory, studySections } from "../shared/study-sections.mjs";
+import { copyNoteMemory, hasNoteMemory } from "../shared/note-memory.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { useDocuments } from "./useDocuments";
 import { boardsOpen, closeBoards, leaveBoards, watchBoards } from "./board/leave";
@@ -384,8 +385,92 @@ export default function App() {
   const [sheetsRoot, setSheetsRoot] = useState<HTMLDivElement | null>(null);
   const halfTile = useSyncExternalStore(subscribeHalfTile, getHalfTile);
   const roomForThree = useSyncExternalStore(subscribeThreeColumns, () => window.matchMedia(threeColumns).matches);
+type BringOfferLayers = {
+  highlights?: boolean;
+  studyMarks?: boolean;
+  flashcards?: boolean;
+  board?: boolean;
+  sketches?: boolean;
+  drawings?: boolean;
+  stickers?: boolean;
+};
+
+type BringOfferItem = {
+  id: string;
+  title?: string | null;
+  path: string;
+  hash?: string;
+  from: string;
+  sourcePath?: string | null;
+  sourceRoot?: string | null;
+  sourceFolder?: string | null;
+  sameVault?: boolean;
+  fuzzy?: boolean;
+  layers?: BringOfferLayers;
+};
+
+type GlassOfferState = {
+  count: number;
+  vaults?: string[];
+  notes?: BringOfferItem[];
+};
+
+type BringRequestPayload = {
+  note?: string;
+  confirm?: {
+    sourceVaultId?: string;
+    sourcePath?: string;
+    sourceNoteId?: string;
+  };
+};
+
+function describeBringLayers(items: BringOfferItem[]): string {
+  const present = {
+    highlights: false,
+    studyMarks: false,
+    flashcards: false,
+    board: false,
+    sketches: false,
+    drawings: false,
+    stickers: false,
+    studyMemory: false,
+  };
+  for (const item of items) {
+    if (item.layers?.highlights) present.highlights = true;
+    if (item.layers?.studyMarks) present.studyMarks = true;
+    if (item.layers?.flashcards) present.flashcards = true;
+    if (item.layers?.board) present.board = true;
+    if (item.layers?.sketches) present.sketches = true;
+    if (item.layers?.drawings) present.drawings = true;
+    if (item.layers?.stickers) present.stickers = true;
+    if (item.sourceRoot && item.sourcePath && hasNoteMemory(item.sourceRoot, item.sourcePath)) present.studyMemory = true;
+  }
+  const words: string[] = [];
+  if (present.highlights) words.push(t("highlights"));
+  if (present.studyMarks) words.push(t("study marks"));
+  if (present.flashcards) words.push(t("flashcards"));
+  if (present.board) words.push(t("board"));
+  if (present.sketches) words.push(t("sketches"));
+  if (present.drawings) words.push(t("drawings"));
+  if (present.stickers) words.push(t("stickers"));
+  if (present.studyMemory) words.push(t("study memory"));
+  if (!words.length) return t("marks");
+  try {
+    const lang = document.documentElement.lang || "en";
+    return new Intl.ListFormat(lang, { style: "long", type: "conjunction" }).format(words);
+  } catch {
+    return words.join(", ");
+  }
+}
+
+function shortNoteLabel(relativePath: string | null | undefined, fallback?: string | null): string {
+  const raw = relativePath || fallback || "";
+  const base = raw.split("/").pop() ?? raw;
+  return base.replace(/\.(?:md|markdown|mdown)$/i, "") || raw;
+}
+
   const [drawer, setDrawer] = useState(false);
-  const [glassOffer, setGlassOffer] = useState<{ count: number; notes?: { path: string; title?: string }[] } | null>(null);
+  const [glassOffer, setGlassOffer] = useState<GlassOfferState | null>(null);
   const [syncOpen, setSyncOpen] = useState(false);
   const [cockpitVault, setCockpitVault] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -450,21 +535,40 @@ export default function App() {
   // Machine callbacks run after the render that made them; they read the newest message sink.
   const say = useRef(session.setMessage);
   say.current = session.setMessage;
+  const offerFolderRef = useRef(offerFolder);
+  offerFolderRef.current = offerFolder;
   // One bring at a time; a host that never answers frees the button after BRING_TIMEOUT with a message (busy-task.ts).
   const [bringTask, bringActor] = useMachineActor(() => busyTaskMachine.provide({
-    actors: { task: fromPromise<unknown, unknown>(() => host.glass!({ action: "bring" })) },
+    actors: {
+      task: fromPromise<unknown, unknown>(({ input }) => {
+        const payload = (input && typeof input === "object" ? input : {}) as BringRequestPayload;
+        return host.glass!({ action: "bring", ...payload });
+      }),
+    },
     actions: {
       finished: (_, result) => {
-        setGlassOffer(null);
-        const brought = (result as { brought?: unknown[] } | undefined)?.brought;
-        if (Array.isArray(brought)) say.current(t("Glass brought for {{count}} notes.", { count: brought.length }));
+        const reply = result as {
+          brought?: { note?: string; sourceRoot?: string | null; sourcePath?: string | null }[];
+          offer?: GlassOfferState | null;
+        } | undefined;
+        const brought = reply?.brought;
+        const destFolder = offerFolderRef.current;
+        if (Array.isArray(brought) && destFolder) {
+          for (const item of brought) {
+            if (item?.sourceRoot && item?.sourcePath && item?.note) {
+              copyNoteMemory(item.sourceRoot, item.sourcePath, destFolder, item.note);
+            }
+          }
+        }
+        setGlassOffer(reply?.offer?.count ? reply.offer : null);
+        if (Array.isArray(brought)) say.current(t("Brought marks for {{count}} notes.", { count: brought.length }));
       },
-      failed: (_, problem) => say.current(problem.reason === "timeout" ? t("Bringing glass took too long. Try again.") : problem.message),
+      failed: (_, problem) => say.current(problem.reason === "timeout" ? t("Bringing marks took too long. Try again.") : problem.message),
     },
   }), { input: { timeout: BRING_TIMEOUT } });
   const glassBusy = bringTask.matches("running");
-  function bringGlass() {
-    if (host.glass) bringActor.send({ type: "START" });
+  function bringGlass(request?: BringRequestPayload) {
+    if (host.glass) bringActor.send({ type: "START", request });
   }
   useEffect(() => {
     const tile = window.matchMedia("(max-width: 820px)");
@@ -2078,13 +2182,58 @@ export default function App() {
         payload={payloadSupported ? { open: !!activePayload && !pageOnly, show: () => activePayload && !pageOnly ? setPayload(null) : openPayload("summary"),
           reason: tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
       >
-      {glassOffer && (
-        <div className="glass-banner" role="status">
-          <span>{t("{{count}} notes here already have glass on this computer.", { count: glassOffer.count })}</span>
-          <button disabled={glassBusy} onClick={bringGlass}>{t("Bring glass")}</button>
-          <button className="glass-banner-dismiss" aria-label={t("Dismiss")} onClick={() => { glassDismissed.current = true; setGlassOffer(null); }}><X size={15} /></button>
-        </div>
-      )}
+      {glassOffer && (() => {
+        const items = glassOffer.notes ?? [];
+        const exactItems = items.filter(item => !item.fuzzy);
+        const activeRelative = vaultRelative(session.folder, active?.path);
+        const fuzzyItems = [...items.filter(item => item.fuzzy)].sort((left, right) => {
+          const leftActive = activeRelative && left.path === activeRelative ? 0 : 1;
+          const rightActive = activeRelative && right.path === activeRelative ? 0 : 1;
+          return leftActive - rightActive;
+        });
+        const shownFuzzy = fuzzyItems.slice(0, 3);
+        return (
+          <div className="glass-banner" role="status">
+            {exactItems.length > 0 && (
+              <div className="glass-banner-row">
+                <span>{t("{{count}} notes here have {{layers}} from another folder.", { count: exactItems.length, layers: describeBringLayers(exactItems) })}</span>
+                <button className="glass-banner-primary" disabled={glassBusy} onClick={() => bringGlass()}>{t("Bring")}</button>
+                <button className="glass-banner-dismiss" aria-label={t("Dismiss")} onClick={() => { glassDismissed.current = true; setGlassOffer(null); }}><X size={15} /></button>
+              </div>
+            )}
+            {shownFuzzy.map((item, index) => {
+              const noteLabel = shortNoteLabel(item.path);
+              const oldLabel = item.sourcePath || shortNoteLabel(item.sourcePath, item.title);
+              const layers = describeBringLayers([item]);
+              const message = item.sameVault || !item.sourceFolder
+                ? t("“{{note}}” looks like “{{old}}” ({{layers}}).", { note: noteLabel, old: oldLabel, layers })
+                : t("“{{note}}” looks like “{{old}}” from {{folder}} ({{layers}}).", { note: noteLabel, old: oldLabel, folder: item.sourceFolder, layers });
+              return (
+                <div className="glass-banner-row" key={`${item.from}:${item.sourcePath ?? item.id}:${item.path}`}>
+                  <span>{message}</span>
+                  <button
+                    className={exactItems.length === 0 && index === 0 ? "glass-banner-primary" : undefined}
+                    disabled={glassBusy}
+                    onClick={() => bringGlass({ note: item.path, confirm: { sourceVaultId: item.from, sourcePath: item.sourcePath ?? undefined, sourceNoteId: item.id } })}
+                  >
+                    {t("Confirm and bring")}
+                  </button>
+                  {exactItems.length === 0 && index === 0 && (
+                    <button className="glass-banner-dismiss" aria-label={t("Dismiss")} onClick={() => { glassDismissed.current = true; setGlassOffer(null); }}><X size={15} /></button>
+                  )}
+                </div>
+              );
+            })}
+            {exactItems.length === 0 && shownFuzzy.length === 0 && (
+              <div className="glass-banner-row">
+                <span>{t("{{count}} notes here have {{layers}} from another folder.", { count: glassOffer.count, layers: t("marks") })}</span>
+                <button className="glass-banner-primary" disabled={glassBusy} onClick={() => bringGlass()}>{t("Bring")}</button>
+                <button className="glass-banner-dismiss" aria-label={t("Dismiss")} onClick={() => { glassDismissed.current = true; setGlassOffer(null); }}><X size={15} /></button>
+              </div>
+            )}
+          </div>
+        );
+      })()}
       <Sidebar
         newBase={!!host.writeNote}
         operation={operation => { if (operation.action === "trash" || operation.action === "undo" || operation.target) void session.fileOperation(operation).catch(e => session.setMessage(e.message)); else setFileOperation(operation); }}

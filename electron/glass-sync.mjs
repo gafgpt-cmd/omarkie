@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { lstat, opendir, readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { GlassFinder } from "./glass-finder.mjs";
+import { GlassFinder, FUZZY_OFFER_THRESHOLD, hasContentOverlap } from "./glass-finder.mjs";
 import { GlassIndex } from "./glass-index.mjs";
+import { inspectForeignLayers } from "./glass-service.mjs";
 import { createWatcher, ignoredPath, mountInfo } from "./glass-watcher.mjs";
 import { findStrandedReadingMoves, trackedReadingDocuments } from "./reading-store.mjs";
-import { isNotePath, noteKey, planMoves } from "../shared/glass-moves.mjs";
+import { settleHome } from "./store-home.mjs";
+import { isNotePath, noteKey, planMoves, shapeScore } from "../shared/glass-moves.mjs";
 
 
 const markdown = /\.(?:md|markdown|mdown)$/i;
@@ -62,8 +64,12 @@ export class GlassSync {
     this.indexed = 0;
     this.unclaimed = new Map();
     this.readingTracked = new Map();
+    this.readingLost = [];
     this.lost = [];
     this.offer = null;
+    this.offerCandidates = [];
+    this.broughtTargets = new Set();
+    this.priorityPaths = new Set();
     this.noteByKey = new Map();
     this.caseInsensitive = false;
     this.indexId = null;
@@ -98,9 +104,12 @@ export class GlassSync {
     return this;
   }
 
+  effectiveVaultId() {
+    return this.service.vaultId ?? `h-${createHash("sha256").update(this.root).digest("hex").slice(0, 16)}`;
+  }
+
   indexPath() {
-    const id = this.service.vaultId ?? `h-${createHash("sha256").update(this.root).digest("hex").slice(0, 16)}`;
-    return path.join(this.cacheDir, id, "index.db");
+    return path.join(this.cacheDir, this.effectiveVaultId(), "index.db");
   }
 
   // A retarget swaps the database while the rest of the app keeps asking; retry once after the swap.
@@ -307,15 +316,25 @@ export class GlassSync {
         if (fresh) {
           this.readingTracked.set(actual, { id: `reading:${actual}`, path: actual,
             fingerprint: { hash: fresh.hash, size: fresh.size, shape: fresh.shape } });
+          await this.rememberReadingEntry(actual, fresh);
         } else if (!this.readingTracked.has(actual)) {
           const reading = await this.readNote({ path: actual }, true);
           if (reading) {
             this.readingTracked.set(actual, { id: `reading:${actual}`, path: actual,
               fingerprint: { hash: reading.hash, size: reading.size, shape: reading.shape } });
+            await this.rememberReadingEntry(actual, reading);
           }
         }
       }
+      // Ensure existing Glass notes are remembered with root and shape for cross-folder recovery.
       const currentTracked = this.service.currentNotes();
+      for (const note of currentTracked) {
+        if (!note.fingerprint?.hash) continue;
+        const existingFinder = this.finder.lookup(note.fingerprint.hash);
+        if (!existingFinder || !existingFinder.root || !existingFinder.shape) {
+          await this.service.rememberNote(note, note.path);
+        }
+      }
       const readingEntries = [...this.readingTracked.values()];
       const allTracked = [...currentTracked, ...readingEntries];
 
@@ -342,6 +361,7 @@ export class GlassSync {
       const present = allTracked.length ? new Set([...seen].map(caseFold)) : seen;
       const missingNotes = allTracked.filter(note => !present.has(caseFold(note.path)));
       this.lost = [];
+      this.readingLost = [];
       if (missingNotes.length) {
         const readingsByPath = new Map(readings.map(reading => [reading.path, reading]));
         // Also read untracked notes already cached in index.db whose hash or filename could pair
@@ -377,6 +397,9 @@ export class GlassSync {
         await this.applyPlan(plan, readingsByPath);
         this.lost = plan.lost.filter(item => !item.id.startsWith("reading:"))
           .map(item => ({ ...item, title: this.service.notesById.get(item.id)?.title ?? null }));
+        this.readingLost = plan.lost.filter(item => item.id.startsWith("reading:"))
+          .map(item => this.readingTracked.get(item.path))
+          .filter(Boolean);
       }
       // Reattach reading-store marks left stranded at an old path by an earlier move when the
       // destination can be matched with certainty (via notes.jsonl move history or unique anchors).
@@ -394,6 +417,23 @@ export class GlassSync {
             await this.trackReadingNote(item.to).catch(() => {});
           }
           await this.onMoved(stranded.map(item => item.to), { moves: stranded, folders: [] });
+        }
+        // Any reading-store document still missing from disk (e.g. renamed+edited while closed)
+        // stays in readingLost with any shape remembered by the finder for one-click confirmation.
+        const reattached = new Set(stranded.map(item => caseFold(item.from)));
+        const lostPaths = new Set([...this.lost.map(item => caseFold(item.path)), ...this.readingLost.map(item => caseFold(item.path))]);
+        for (const doc of readingDocs) {
+          const docFold = caseFold(doc.document);
+          if (diskByFold.has(docFold) || reattached.has(docFold) || lostPaths.has(docFold)) continue;
+          const remembered = this.finder.lookupSource(this.effectiveVaultId(), doc.document);
+          if (remembered?.shape) {
+            this.readingLost.push({
+              id: `reading:${doc.document}`,
+              path: doc.document,
+              title: remembered.title ?? path.basename(doc.document).replace(markdown, ""),
+              fingerprint: { hash: remembered.hash, size: remembered.size, shape: remembered.shape },
+            });
+          }
         }
       }
       await this.publishNotes();
@@ -415,12 +455,34 @@ export class GlassSync {
     return this.status();
   }
 
+  async rememberReadingEntry(relative, reading) {
+    if (!this.finder || !relative || !reading?.hash) return;
+    const store = this.service.storeDir ?? await settleHome(this.root);
+    const mode = this.service.mode ?? (store === path.join(this.root, ".omarkie") ? "inside" : "outside");
+    await this.finder.remember({
+      hash: reading.hash,
+      size: reading.size,
+      shape: reading.shape ?? null,
+      vaultId: this.effectiveVaultId(),
+      root: this.root,
+      store,
+      journal: null,
+      noteId: `reading:${relative}`,
+      title: reading.title ?? path.basename(relative).replace(markdown, ""),
+      path: relative,
+      mode,
+    }).catch(() => {});
+  }
+
   async trackReadingNote(relative) {
-    if (!relative || this.closed || this.noteFor(relative)) return;
+    if (!relative || this.closed) return;
     const reading = await this.readNote({ path: relative }, true);
     if (!reading) return;
-    this.readingTracked.set(relative, { id: `reading:${relative}`, path: relative,
-      fingerprint: { hash: reading.hash, size: reading.size, shape: reading.shape } });
+    if (!this.noteFor(relative)) {
+      this.readingTracked.set(relative, { id: `reading:${relative}`, path: relative,
+        fingerprint: { hash: reading.hash, size: reading.size, shape: reading.shape } });
+      await this.rememberReadingEntry(relative, reading);
+    }
   }
 
   // The app's own rename or move names both ends, so the journals follow before the window reads the new path;
@@ -562,15 +624,155 @@ export class GlassSync {
   }
 
   async updateOffer() {
-    if (!this.finder.hasForeign(this.service.vaultId)) { this.offer = null; return; }
+    const myVaultId = this.effectiveVaultId();
+    const hasForeign = this.finder.hasForeign(myVaultId, this.root);
+    const hasLost = this.lost.length > 0 || this.readingLost.length > 0;
+    if (!hasForeign && !hasLost) {
+      this.offer = null;
+      this.offerCandidates = [];
+      return;
+    }
     try {
       const rows = (await this.requestIndex("snapshot")).filter(row => row.kind === "note" && row.hash);
-      const found = this.finder.matches(rows.map(row => row.hash), this.service.vaultId);
-      const paths = new Map(rows.map(row => [row.hash, row.path]));
-      this.offer = found.length ? { count: found.length, vaults: [...new Set(found.map(entry => entry.vaultId))],
-        notes: found.slice(0, 50).map(entry => ({ id: entry.noteId, title: entry.title, path: paths.get(entry.hash) ?? entry.path,
-          hash: entry.hash, from: entry.vaultId })) } : null;
-    } catch { this.offer = null; }
+      const candidates = [];
+      const exactMatchedPaths = new Set();
+
+      // 1. Exact content-hash matches from another folder/vault (Case 4a, 4b, highlights-only).
+      if (hasForeign) {
+        const seenExact = new Set();
+        for (const row of rows) {
+          if (this.broughtTargets.has(row.path)) continue;
+          const entry = this.finder.lookup(row.hash);
+          if (!entry || this.finder.isSameVault(entry, myVaultId, this.root)) continue;
+          const key = `${row.path}\0${this.finder.sourceKey(entry)}`;
+          if (seenExact.has(key)) continue;
+          seenExact.add(key);
+          exactMatchedPaths.add(row.path);
+          candidates.push({ row, entry, fuzzy: false, sameVault: false, score: 1 });
+        }
+      }
+
+      // 2. Fuzzy shape matches for moved-out+edited (Case 5c) and renamed+edited inside vault (Case 5b).
+      // Bounded disk reads: only untracked notes that are prioritized, match a candidate filename, or in small vaults (<=200 notes).
+      const foreignSources = hasForeign ? this.finder.foreignSources(myVaultId, this.root).filter(entry => entry.shape) : [];
+      const lostSources = [];
+      if (hasLost) {
+        const storeDir = this.service.storeDir ?? await settleHome(this.root);
+        const mode = this.service.mode ?? (storeDir === path.join(this.root, ".omarkie") ? "inside" : "outside");
+        for (const lost of this.lost) {
+          const note = this.service.notesById.get(lost.id);
+          if (!note?.fingerprint?.shape) continue;
+          const journalFile = this.service.journals.get(note.id);
+          lostSources.push({
+            vaultId: myVaultId,
+            root: this.root,
+            store: storeDir,
+            mode,
+            journal: journalFile ? path.relative(storeDir, journalFile).split(path.sep).join("/") : null,
+            noteId: note.id,
+            title: note.title ?? path.basename(note.path).replace(markdown, ""),
+            path: note.path,
+            hash: note.fingerprint.hash ?? "",
+            size: note.fingerprint.size ?? null,
+            shape: note.fingerprint.shape,
+            sameVault: true,
+          });
+        }
+        for (const lost of this.readingLost) {
+          if (!lost?.fingerprint?.shape) continue;
+          lostSources.push({
+            vaultId: myVaultId,
+            root: this.root,
+            store: storeDir,
+            mode,
+            journal: null,
+            noteId: lost.id,
+            title: lost.title ?? path.basename(lost.path).replace(markdown, ""),
+            path: lost.path,
+            hash: lost.fingerprint.hash ?? "",
+            size: lost.fingerprint.size ?? null,
+            shape: lost.fingerprint.shape,
+            sameVault: true,
+          });
+        }
+      }
+
+      if (foreignSources.length > 0 || lostSources.length > 0) {
+        const wantedNames = new Set([
+          ...foreignSources.map(entry => noteKey(entry.shape?.fileName ?? path.basename(entry.path ?? ""), true)),
+          ...lostSources.map(entry => noteKey(entry.shape?.fileName ?? path.basename(entry.path ?? ""), true)),
+        ].filter(Boolean));
+        const untrackedRows = rows.filter(row =>
+          !exactMatchedPaths.has(row.path)
+          && !this.broughtTargets.has(row.path)
+          && !this.noteFor(row.path)
+          && (this.lost.length > 0 || !this.readingTracked.has(row.path)));
+        const smallVault = rows.length <= 200;
+        const shapedRows = [];
+        for (const row of untrackedRows) {
+          const nameKey = noteKey(path.basename(row.path), true);
+          if (!smallVault && !this.priorityPaths.has(row.path) && !wantedNames.has(nameKey)) continue;
+          const reading = await this.readNote(row, true);
+          if (reading?.shape) shapedRows.push(reading);
+        }
+
+        // Same-vault lost fuzzy matches (Case 5b: renamed + edited inside vault).
+        const sameVaultMatched = new Set();
+        if (lostSources.length > 0 && shapedRows.length > 0) {
+          for (const row of shapedRows) {
+            const scored = [];
+            for (const entry of lostSources) {
+              if (!hasContentOverlap(entry.shape, row.shape)) continue;
+              const score = shapeScore(entry, row);
+              if (score >= FUZZY_OFFER_THRESHOLD) scored.push({ entry, score });
+            }
+            if (!scored.length) continue;
+            scored.sort((a, b) => b.score - a.score || (a.entry.path ?? "").localeCompare(b.entry.path ?? ""));
+            if (scored.length > 1 && scored[0].score === scored[1].score) continue;
+            sameVaultMatched.add(row.path);
+            candidates.push({ row, entry: scored[0].entry, fuzzy: true, sameVault: true, score: Number(scored[0].score.toFixed(3)) });
+          }
+        }
+
+        // Cross-vault fuzzy matches (Case 5c: moved outside + edited).
+        if (foreignSources.length > 0 && shapedRows.length > 0) {
+          const remainingRows = shapedRows.filter(row => !sameVaultMatched.has(row.path));
+          for (const match of this.finder.fuzzyMatches(remainingRows, myVaultId, this.root)) {
+            candidates.push({ row: match.row, entry: match.entry, fuzzy: true, sameVault: false, score: match.score });
+          }
+        }
+      }
+
+      // Inspect source layers (read-only) so the UI can describe in plain words what will be brought.
+      const resolved = [];
+      for (const candidate of candidates.slice(0, 50)) {
+        const inspected = await inspectForeignLayers(candidate.entry).catch(() => ({ layers: {}, any: false }));
+        if (!inspected.any) continue;
+        resolved.push({ ...candidate, layers: inspected.layers });
+      }
+
+      this.offerCandidates = resolved;
+      this.offer = resolved.length ? {
+        count: resolved.length,
+        vaults: [...new Set(resolved.map(item => item.entry.vaultId))],
+        notes: resolved.map(item => ({
+          id: item.entry.noteId,
+          title: item.entry.title ?? path.basename(item.entry.path ?? item.row.path).replace(markdown, ""),
+          path: item.row.path,
+          hash: item.row.hash,
+          from: item.entry.vaultId,
+          sourcePath: item.entry.path ?? null,
+          sourceRoot: item.entry.root ?? null,
+          sourceFolder: item.entry.root ? path.basename(item.entry.root) : null,
+          sameVault: item.sameVault === true,
+          fuzzy: item.fuzzy === true,
+          layers: item.layers,
+        })),
+      } : null;
+    } catch {
+      this.offer = null;
+      this.offerCandidates = [];
+    }
   }
 
   // Watcher batches are serialized behind the running scan so a trickle never races a full pass.
@@ -611,6 +813,7 @@ export class GlassSync {
           if (this.readingTracked.has(relative)) {
             this.readingTracked.set(relative, { id: `reading:${relative}`, path: relative,
               fingerprint: { hash: reading.hash, size: reading.size, shape: reading.shape } });
+            await this.rememberReadingEntry(relative, reading);
             files.push(reading);
             continue;
           }
@@ -665,8 +868,11 @@ export class GlassSync {
         if (rel.startsWith(`${relative}/`)) readingCandidates.add(rel);
       }
     }
+    for (const lost of this.readingLost) {
+      if (lost?.path) readingCandidates.add(lost.path);
+    }
     for (const rel of readingCandidates) {
-      const entry = this.readingTracked.get(rel);
+      const entry = this.readingTracked.get(rel) ?? this.readingLost.find(item => item.path === rel);
       if (entry && !await this.exists(rel)) {
         missingNotes.push({ ...entry, hash: entry.fingerprint?.hash,
           size: entry.fingerprint?.size, shape: entry.fingerprint?.shape });
@@ -690,10 +896,21 @@ export class GlassSync {
         !plan.moves.some(move => move.id === item.id)
         && !plan.folders.some(folder => item.path === folder.from || item.path.startsWith(`${folder.from}/`))
         && this.service.notesById.has(item.id));
+      this.readingLost = this.readingLost.filter(item =>
+        !plan.moves.some(move => move.from === item.path)
+        && !plan.folders.some(folder => item.path === folder.from || item.path.startsWith(`${folder.from}/`)));
     }
     const lostGlass = plan.lost.filter(item => !item.id.startsWith("reading:"));
     if (lostGlass.length) this.lost = lostGlass.map(item => ({ ...item, title: this.service.notesById.get(item.id)?.title ?? null }));
     else if (missingNotes.some(item => !item.id.startsWith("reading:"))) this.lost = [];
+    const lostReading = plan.lost.filter(item => item.id.startsWith("reading:"));
+    if (lostReading.length) {
+      this.readingLost = lostReading
+        .map(item => this.readingTracked.get(item.path) ?? this.readingLost.find(existing => existing.path === item.path))
+        .filter(Boolean);
+    } else if (missingNotes.some(item => item.id.startsWith("reading:"))) {
+      this.readingLost = [];
+    }
     if (this.unclaimed.size > 5_000) this.unclaimed = new Map([...this.unclaimed].slice(-5_000));
     await this.updateOffer();
     this.notify();
@@ -725,7 +942,18 @@ export class GlassSync {
     if (this.closed || !file || !this.index) return null;
     const relative = path.relative(this.root, file).split(path.sep).join("/");
     if (!relative || relative.startsWith("..") || ignoredPath(relative) || !isNotePath(relative)) return null;
-    if (await this.requestIndex("file", { path: relative })) return null;
+    this.priorityPaths.add(relative);
+    if (this.priorityPaths.size > 20) {
+      const oldest = this.priorityPaths.values().next().value;
+      this.priorityPaths.delete(oldest);
+    }
+    if (await this.requestIndex("file", { path: relative })) {
+      if (this.scanComplete && !this.offerCandidates.some(item => item.row.path === relative)) {
+        await this.updateOffer();
+        this.notify();
+      }
+      return null;
+    }
     const metadata = await lstat(file).catch(() => null);
     if (!metadata?.isFile()) return null;
     const reading = await this.readNote({ path: relative, size: metadata.size, mtime: metadata.mtimeMs, kind: "note" });
@@ -784,21 +1012,42 @@ export class GlassSync {
   }
 
   async bringNow(request) {
-    const offer = this.offer ?? (await this.updateOffer(), this.offer);
-    if (!offer) return { brought: [], skipped: [], offer: null };
-    const rows = (await this.requestIndex("snapshot")).filter(row => row.kind === "note" && row.hash);
+    if (!this.offerCandidates.length) await this.updateOffer();
+    if (!this.offer || !this.offerCandidates.length) return { brought: [], skipped: [], offer: null };
     const wanted = request?.note ? String(request.note) : null;
+    const confirm = request?.confirm && typeof request.confirm === "object" ? request.confirm : null;
     const candidates = [];
-    for (const row of rows) {
-      const entry = this.finder.lookup(row.hash);
-      if (!entry || entry.vaultId === this.service.vaultId) continue;
-      if (wanted && row.path !== wanted) continue;
-      candidates.push({ row, entry });
+
+    if (confirm) {
+      // Explicit one-click confirmation for a fuzzy (or specific) match: only bring that exact pair.
+      const match = this.offerCandidates.find(item =>
+        (!wanted || item.row.path === wanted)
+        && (!confirm.sourceVaultId || item.entry.vaultId === confirm.sourceVaultId)
+        && (!confirm.sourcePath || item.entry.path === confirm.sourcePath)
+        && (!confirm.sourceNoteId || item.entry.noteId === confirm.sourceNoteId));
+      if (match) candidates.push(match);
+    } else {
+      // Without explicit confirmation, bring only exact content-hash matches; never attach a guess.
+      for (const item of this.offerCandidates) {
+        if (item.fuzzy) continue;
+        if (wanted && item.row.path !== wanted) continue;
+        candidates.push(item);
+      }
     }
+
     const brought = [], skipped = [];
-    for (const { row, entry } of candidates) {
+    for (const { row, entry, sameVault } of candidates) {
       try {
-        brought.push(await this.service.attachForeign(row.path, entry));
+        const result = await this.service.attachForeign(row.path, entry);
+        brought.push(result);
+        this.broughtTargets.add(row.path);
+        if (result.reading > 0 && !this.noteFor(row.path)) {
+          await this.trackReadingNote(row.path).catch(() => {});
+        }
+        if (sameVault) {
+          this.lost = this.lost.filter(item => item.id !== entry.noteId && item.path !== entry.path);
+          this.readingLost = this.readingLost.filter(item => item.id !== entry.noteId && item.path !== entry.path);
+        }
       } catch (error) { skipped.push({ path: row.path, reason: error.message }); }
     }
     if (brought.length) {

@@ -197,3 +197,69 @@ export function migrateVaultMemory(fromVault, toVault, prefix, storage = globalT
   if (moved) notifyMemoryMoved(studyMoved, boardMoves);
   return moved;
 }
+
+/**
+ * True when localStorage holds any per-note study memory for (vault, relativePath).
+ */
+export function hasNoteMemory(vault, relative, storage = globalThis.localStorage) {
+  if (!storage || !vault || !relative) return false;
+  const cleanVault = trimTrailing(vault);
+  const abs = joinNotePath(cleanVault, relative);
+  if (storage.getItem(LIVE_PREVIEW_STORE + abs) !== null) return true;
+  if (storage.getItem(`${BOARD_LAYER_STORE}${cleanVault}\0${relative}`) !== null) return true;
+  const mem = studyMemory(cleanVault, relative);
+  for (const prefix of STUDY_PREFIXES) {
+    if (storage.getItem(prefix + mem) !== null) return true;
+  }
+  return false;
+}
+
+/**
+ * Non-destructively copy per-note localStorage state from (fromVault, fromRel) to (toVault, toRel).
+ * Never removes source entries and never overwrites entries already present at the destination.
+ */
+export function copyNoteMemory(fromVault, fromRel, toVault, toRel, storage = globalThis.localStorage) {
+  if (!storage || !fromVault || !fromRel || !toVault || !toRel) return false;
+  const srcVault = trimTrailing(fromVault), dstVault = trimTrailing(toVault);
+  if (srcVault === dstVault && fromRel === toRel) return false;
+  let studyCopied = false;
+  const boardCopied = [];
+  let copied = false;
+
+  const srcLive = LIVE_PREVIEW_STORE + joinNotePath(srcVault, fromRel);
+  const dstLive = LIVE_PREVIEW_STORE + joinNotePath(dstVault, toRel);
+  if (srcLive !== dstLive && storage.getItem(dstLive) === null) {
+    const value = storage.getItem(srcLive);
+    if (value !== null) {
+      storage.setItem(dstLive, value);
+      copied = true;
+    }
+  }
+
+  const srcBoard = `${BOARD_LAYER_STORE}${srcVault}\0${fromRel}`;
+  const dstBoard = `${BOARD_LAYER_STORE}${dstVault}\0${toRel}`;
+  if (srcBoard !== dstBoard && storage.getItem(dstBoard) === null) {
+    const value = storage.getItem(srcBoard);
+    if (value !== null) {
+      storage.setItem(dstBoard, value);
+      boardCopied.push({ vault: dstVault, note: toRel });
+      copied = true;
+    }
+  }
+
+  const srcMem = studyMemory(srcVault, fromRel);
+  const dstMem = studyMemory(dstVault, toRel);
+  for (const prefix of STUDY_PREFIXES) {
+    const srcKey = prefix + srcMem;
+    const dstKey = prefix + dstMem;
+    if (srcKey === dstKey || storage.getItem(dstKey) !== null) continue;
+    const value = storage.getItem(srcKey);
+    if (value === null) continue;
+    storage.setItem(dstKey, value);
+    studyCopied = true;
+    copied = true;
+  }
+
+  if (copied) notifyMemoryMoved(studyCopied, boardCopied);
+  return copied;
+}

@@ -556,4 +556,108 @@ await writeSession(null, [makeDoc("heart-solo", heartFile, heartText)], "heart-s
   }
 }
 
+// --- Cross-folder Bring offer (OMAR-209 Cases 4a highlights-only + 5c moved-out & edited) ---
+{
+  const srcVault = path.join(home, "BringSource");
+  const dstVault = path.join(home, "BringDest");
+  await Promise.all([mkdir(srcVault, { recursive: true }), mkdir(dstVault, { recursive: true })]);
+
+  const hlOnlyText = "# Hematology\n\nHemoglobin binds oxygen cooperatively across its four subunits.\n";
+  const editedSrcText = "# Endocrinology\n\nInsulin lowers blood glucose by promoting GLUT4 translocation.\n\n## Regulation\n\nBeta cells sense rising glucose levels.\n";
+  const editedDstText = `${editedSrcText}\nAdded clinical note on incretin effect.\n`;
+
+  const hlSrcFile = path.join(srcVault, "heme.md");
+  const edSrcFile = path.join(srcVault, "endo.md");
+  await Promise.all([
+    writeFile(hlSrcFile, hlOnlyText, "utf8"),
+    writeFile(edSrcFile, editedSrcText, "utf8"),
+  ]);
+
+  // Session A: highlight both notes in BringSource (highlights-only, no Glass) and seed localStorage study memory.
+  await writeSession(srcVault, [
+    makeDoc("hl-src", hlSrcFile, hlOnlyText),
+    makeDoc("ed-src", edSrcFile, editedSrcText),
+  ], "hl-src");
+  {
+    const { app, page, errors } = await launchApp();
+    try {
+      await waitHeading(page, "Hematology");
+      await highlightWord(page, "Hemoglobin");
+      await page.getByRole("tab", { name: /endo\.md/ }).click();
+      await waitHeading(page, "Endocrinology");
+      await highlightWord(page, "Insulin");
+      await page.evaluate(({ vaultPath, hlPath, edPath }) => {
+        const m1 = JSON.stringify([vaultPath, "heme.md"]);
+        const m2 = JSON.stringify([vaultPath, "endo.md"]);
+        localStorage.setItem("omarkie-fold-read:" + m1, JSON.stringify(["SENTINEL-4A"]));
+        localStorage.setItem(`omarkie:live-preview:${hlPath}`, "1");
+        localStorage.setItem("omarkie-fold-read:" + m2, JSON.stringify(["SENTINEL-5C"]));
+        localStorage.setItem(`omarkie:live-preview:${edPath}`, "1");
+      }, { vaultPath: srcVault, hlPath: hlSrcFile, edPath: edSrcFile });
+      await page.waitForTimeout(400);
+      assert.deepEqual(errors, []);
+    } finally {
+      await closeElectron(app);
+    }
+  }
+
+  // Copy heme.md unmodified (highlights-only Case 4a) and endo.md with edits (Case 5c) to BringDest.
+  const hlDstFile = path.join(dstVault, "heme.md");
+  const edDstFile = path.join(dstVault, "endo.md");
+  await Promise.all([
+    writeFile(hlDstFile, hlOnlyText, "utf8"),
+    writeFile(edDstFile, editedDstText, "utf8"),
+  ]);
+
+  await writeSession(dstVault, [
+    makeDoc("hl-dst", hlDstFile, hlOnlyText),
+    makeDoc("ed-dst", edDstFile, editedDstText),
+  ], "hl-dst");
+  {
+    const { app, page, errors } = await launchApp();
+    try {
+      await waitHeading(page, "Hematology");
+      await openView(page, "layers");
+      const banner = page.locator(".glass-banner");
+      await expect(banner).toBeVisible({ timeout: 20_000 });
+      // Banner describes what will be brought in plain everyday words.
+      await expect(banner).toContainText(/highlights/i);
+      await expect(banner).toContainText(/study memory/i);
+      await expect(banner).toContainText(/looks like/i);
+
+      // Click "Bring" for the exact highlights-only match -> highlight paints live & study memory copies.
+      await banner.getByRole("button", { name: "Bring", exact: true }).click();
+      await expect.poll(() => studyHighlights(page)).toContain("Hemoglobin");
+      const mem4a = await page.evaluate(({ srcV, dstV, dstFile }) => ({
+        srcRead: localStorage.getItem("omarkie-fold-read:" + JSON.stringify([srcV, "heme.md"])),
+        dstRead: localStorage.getItem("omarkie-fold-read:" + JSON.stringify([dstV, "heme.md"])),
+        dstPreview: localStorage.getItem(`omarkie:live-preview:${dstFile}`),
+      }), { srcV: srcVault, dstV: dstVault, dstFile: hlDstFile });
+      assert.equal(mem4a.srcRead, JSON.stringify(["SENTINEL-4A"]), "source localStorage kept intact");
+      assert.equal(mem4a.dstRead, JSON.stringify(["SENTINEL-4A"]), "destination localStorage copied");
+      assert.equal(mem4a.dstPreview, "1");
+
+      // Switch to edited endo.md (Case 5c): must NOT be attached yet before clicking Confirm and bring.
+      await page.getByRole("tab", { name: /endo\.md/ }).click();
+      await waitHeading(page, "Endocrinology");
+      await expect.poll(() => studyHighlights(page)).toEqual([]);
+
+      // One-click confirm brings highlight and study memory for the moved+edited note.
+      await banner.getByRole("button", { name: "Confirm and bring", exact: true }).click();
+      await expect.poll(() => studyHighlights(page)).toContain("Insulin");
+      await expect(banner).toBeHidden();
+      const mem5c = await page.evaluate(({ srcV, dstV }) => ({
+        srcRead: localStorage.getItem("omarkie-fold-read:" + JSON.stringify([srcV, "endo.md"])),
+        dstRead: localStorage.getItem("omarkie-fold-read:" + JSON.stringify([dstV, "endo.md"])),
+      }), { srcV: srcVault, dstV: dstVault });
+      assert.equal(mem5c.srcRead, JSON.stringify(["SENTINEL-5C"]));
+      assert.equal(mem5c.dstRead, JSON.stringify(["SENTINEL-5C"]));
+      assert.equal(await readFile(edDstFile, "utf8"), editedDstText, "edited Markdown bytes untouched");
+      assert.deepEqual(errors, []);
+    } finally {
+      await closeElectron(app);
+    }
+  }
+}
+
 console.log("PASS: note-layer-persistence-desktop");
