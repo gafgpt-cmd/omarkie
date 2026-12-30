@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { licenseNotices } from "./license-notices.mjs";
 import { describeBuild, stampBuild } from "./build-version.mjs";
+import { loadReleaseNotes } from "./release-notes.mjs";
 const build = describeBuild();
 const preview = process.argv.includes("--preview");
 const app = path.resolve(
@@ -47,7 +48,8 @@ execFileSync(
 await rm(path.join(resources, "dist"), { recursive: true, force: true });
 await cp("dist", path.join(resources, "dist"), { recursive: true });
 const index = path.join(resources, "dist/index.html");
-await writeFile(index, stampBuild(await readFile(index, "utf8"), build));
+const notes = build.channel === "test" ? [] : (await loadReleaseNotes(build)).items;
+await writeFile(index, stampBuild(await readFile(index, "utf8"), { ...build, notes }));
 await cp("native/bridge.js", path.join(resources, "bridge.js"));
 await rm(path.join(resources, "showcase"), { recursive: true, force: true });
 await cp("docs/showcase", path.join(resources, "showcase"), { recursive: true });
@@ -77,7 +79,7 @@ await licenseNotices(path.join(resources, "ThirdPartyLicenses"));
 await cp("third-party/typora-plugins", path.join(resources, "ThirdPartyLicenses/typora-plugins"), { recursive: true });
 await cp("third-party/textfold", path.join(resources, "ThirdPartyLicenses/textfold"), { recursive: true });
 await cp("third-party/obsidian-ports", path.join(resources, "ThirdPartyLicenses/obsidian-ports"), { recursive: true });
-const plist = `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleName</key><string>Omarkie</string><key>CFBundleDisplayName</key><string>Omarkie</string><key>CFBundleIdentifier</key><string>org.omarkie.desktop</string><key>CFBundleExecutable</key><string>Omarkie</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>${build.version}</string><key>CFBundleVersion</key><string>${build.version}</string><key>CFBundleIconFile</key><string>icon.icns</string><key>LSMinimumSystemVersion</key><string>14.0</string><key>CFBundleDevelopmentRegion</key><string>zh_CN</string><key>CFBundleLocalizations</key><array><string>zh_CN</string><string>en</string></array><key>NSHighResolutionCapable</key><true/><key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Markdown document</string><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleTypeExtensions</key><array><string>md</string><string>markdown</string><string>mdown</string></array></dict></array></dict></plist>`;
+const plist = `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleName</key><string>Omarkie</string><key>CFBundleDisplayName</key><string>Omarkie</string><key>CFBundleIdentifier</key><string>org.omarkie.desktop</string><key>CFBundleExecutable</key><string>Omarkie</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>${build.core}</string><key>CFBundleVersion</key><string>${build.core}</string><key>CFBundleIconFile</key><string>icon.icns</string><key>LSMinimumSystemVersion</key><string>14.0</string><key>CFBundleDevelopmentRegion</key><string>zh_CN</string><key>CFBundleLocalizations</key><array><string>zh_CN</string><string>en</string></array><key>NSHighResolutionCapable</key><true/><key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Markdown document</string><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleTypeExtensions</key><array><string>md</string><string>markdown</string><string>mdown</string></array></dict></array></dict></plist>`;
 const loopbackTransport = `<key>NSAppTransportSecurity</key><dict><key>NSExceptionDomains</key><dict>${["localhost", "127.0.0.1", "::1"].map(host => `<key>${host}</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>`).join("")}</dict></dict>`;
 const infoPlist = plist.replace("</dict></plist>", `${loopbackTransport}</dict></plist>`);
 await writeFile(
@@ -107,7 +109,7 @@ if (!preview) {
   });
   // Keep only this release's archive after packaging has succeeded.
   for (const name of await readdir(path.dirname(archive))) {
-    if (/^Omarkie-[\d.]+-(?:arm64|x64)\.zip$/.test(name)
+    if (/^Omarkie-[\d.]+(?:-alpha\.\d+)?-(?:arm64|x64)\.zip$/.test(name)
       && name !== path.basename(archive))
       await rm(path.join(path.dirname(archive), name));
   }

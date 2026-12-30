@@ -1,3 +1,7 @@
 {
-  "Commit {{commit}}": "提交 {{commit}}"
+  "Alpha": "内测版",
+  "Commit {{commit}}": "提交 {{commit}}",
+  "Stable": "稳定版",
+  "Test build": "测试构建",
+  "What's new": "更新内容"
 }

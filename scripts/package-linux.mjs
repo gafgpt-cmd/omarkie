@@ -10,12 +10,12 @@ import { pruneLinuxArtifacts } from "./linux-artifacts.mjs";
 
 if (process.platform !== "linux" || process.arch !== "x64") throw new Error("Build Linux x64 releases on a Linux x64 machine.");
 // rpm needs rpmbuild and bsdtar; OMARKIE_LINUX_TARGETS narrows the set on hosts without them. Arch: scripts/package-arch.mjs.
-const identity = describeBuild(), { version } = identity;
-console.log(`Linux packages ${version}, commit ${identity.commit}`);
+const identity = describeBuild(), { version, packages } = identity;
+console.log(`Linux packages ${version} (${identity.channel}), commit ${identity.commit}`);
 const outputs = {
   deb: `Omarkie-${version}-linux-x64.deb`,
   AppImage: `Omarkie-${version}-linux-x64.AppImage`,
-  rpm: `omarkie-${version}-1.x86_64.rpm`,
+  rpm: `omarkie-${packages.rpm}-1.x86_64.rpm`,
 };
 const targets = (process.env.OMARKIE_LINUX_TARGETS || Object.keys(outputs).join(",")).split(",").map(target => target.trim()).filter(Boolean);
 for (const target of targets) if (!outputs[target]) throw new Error(`Unknown Linux target: ${target}`);

@@ -14,7 +14,7 @@
 
 Omarkie is an open-source Markdown editor with live, inline rendering. Write directly in the formatted document, switch to source when you need it, and keep ordinary `.md` files in your own folders. It feels at home on [Omarchy](https://omarchy.org): it follows your Omarchy theme and font live, and it runs on Linux, Windows and macOS.
 
-**Status:** early development. Versions are plain numbers that rise with every change, such as **0.4.1**. The interface is available in English, Spanish, Catalan, Romanian and Chinese.
+**Status:** early development. Builds of `main` are alphas such as **0.5.0-alpha.1**, and a stable release such as **0.5.0** promotes one tested alpha with a short plain list of what is new. The interface is available in English, Spanish, Catalan, Romanian and Chinese.
 
 **No telemetry.** Omarkie never phones home: no analytics, no crash reports, no update checks, and the spellcheck dictionaries are built in.
 
@@ -84,13 +84,13 @@ Download the package for your distribution from [Releases](https://github.com/ga
 
 | Distribution | Package | Install |
 | --- | --- | --- |
-| Arch, Omarchy, Manjaro | `omarkie-<version>-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./omarkie-*-x86_64.pkg.tar.zst` |
+| Arch, Omarchy, Manjaro | `omarkie-<arch-version>-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./omarkie-*-x86_64.pkg.tar.zst` |
 | Debian, Ubuntu, Mint | `Omarkie-<version>-linux-x64.deb` | `sudo apt install ./Omarkie-*-linux-x64.deb` |
-| Fedora, RHEL | `omarkie-<version>-1.x86_64.rpm` | `sudo dnf install ./omarkie-*.x86_64.rpm` |
-| openSUSE | `omarkie-<version>-1.x86_64.rpm` | `sudo zypper install ./omarkie-*.x86_64.rpm` |
+| Fedora, RHEL | `omarkie-<rpm-version>-1.x86_64.rpm` | `sudo dnf install ./omarkie-*.x86_64.rpm` |
+| openSUSE | `omarkie-<rpm-version>-1.x86_64.rpm` | `sudo zypper install ./omarkie-*.x86_64.rpm` |
 | Any x64 distribution | `Omarkie-<version>-linux-x64.AppImage` | `chmod +x` the file and run it |
 
-`<version>` is a plain number such as `0.4.1`. The commands match it with `*`, so run them in the folder holding the one download.
+`<version>` is a stable release such as `0.5.0`, or an alpha pre-release such as `0.5.0-alpha.1`. For alphas, Arch packages drop the hyphen (`0.5.0alpha.1-1`) and RPM/Debian package metadata uses `~` (`0.5.0~alpha.1`) so every package manager upgrades from alphas to the promoted stable cleanly. The commands match with `*`, so run them in the folder holding the one download.
 
 On Arch, the package depends on `electron`, which pulls in the newest Electron series in the official repositories. Omarkie runs on the newest installed runtime it can use, including versioned packages such as [`electron45-bin`](https://aur.archlinux.org/packages/electron45-bin). It falls back to an older installed series (43 or newer) without prompting for an upgrade. If no usable runtime is found, the launcher prints an error and shows a critical notification when launched from the desktop with `notify-send` available.
 
@@ -105,8 +105,9 @@ To update, install the new package over the old one with the same command as abo
 | Which build is installed | `pacman -Q omarkie` | `dpkg -s omarkie` | `rpm -q omarkie` | `rpm -q omarkie` |
 | Uninstall | `sudo pacman -R omarkie` | `sudo apt remove omarkie` | `sudo dnf remove omarkie` | `sudo zypper remove omarkie` |
 
-- Every build has a plain three-part version, such as `0.4.1`, the same in the package, its file name and **About**. pacman and RPM add their package release, `-1`, after it.
-- Each change on `main` gets the next number, so a newer build always has a higher version and installs over the older one, and over the earlier builds named `0.4.0.r<commits>.g<commit>`.
+- Every build of `main` is an alpha (`0.5.0-alpha.1`, `0.5.0-alpha.2`, ...) toward the next stable release. A stable release (`0.5.0`) promotes one tested alpha from its exact commit, and later alphas count toward the next stable (`0.5.1-alpha.1`, or `0.6.0-alpha.1` after a breaking change).
+- **About**, release titles and release notes show the logical version (`0.5.0` or `0.5.0-alpha.1`), whether it is **Alpha** or **Stable**, and a short plain list of what is new. Arch's `-1` package release stays inside the Arch package name only.
+- Newer alphas, promoted stables and older `0.4.12` / `0.4.0.r<commits>.g<commit>` builds always sort in upgrade order across `pacman`, `dpkg` and `rpm`.
 - For a bug report, give the version and the **Commit** line in **About**: it names the exact commit the build was made from. Unpackaged runs show `<version> (dev)` and no commit.
 
 Uninstalling never touches your documents. Settings, recovery drafts, installed themes and plugins, and the background image stay in `~/.config/Omarkie`. Move that folder to the Trash to remove them as well, or to reset Omarkie to its defaults; unsaved drafts in it are lost. For the AppImage, delete the file.

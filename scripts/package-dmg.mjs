@@ -9,8 +9,12 @@ import { describeBuild } from "./build-version.mjs";
 if (process.platform !== "darwin" || process.arch !== "arm64")
   throw new Error("The verified DMG release target is macOS on Apple Silicon.");
 const app = path.resolve("release/native/Omarkie.app");
-const version = execFileSync("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", path.join(app, "Contents/Info.plist")], { encoding: "utf8" }).trim();
-if (version !== describeBuild().version) throw new Error("Build the current native application before packaging the DMG.");
+const buildInfo = describeBuild(), { version, core } = buildInfo;
+const plistVersion = execFileSync("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", path.join(app, "Contents/Info.plist")], { encoding: "utf8" }).trim();
+const stampedHtml = await readFile(path.join(app, "Contents/Resources/dist/index.html"), "utf8");
+if (plistVersion !== core || !stampedHtml.includes(`name="omarkie-build" content="${version}"`)) {
+  throw new Error("Build the current native application before packaging the DMG.");
+}
 execFileSync("/usr/bin/codesign", ["--verify", "--deep", "--strict", app]);
 await mkdir("build", { recursive: true });
 const background = await readFile("design/dmg-background.svg");
@@ -46,7 +50,7 @@ const name = `Omarkie-${version}-arm64.dmg`;
 execFileSync("/usr/bin/hdiutil", ["verify", path.join(folder, name)], { stdio: "inherit" });
 // Retain only the current version's distributable archives.
 for (const entry of await readdir(folder))
-  if (/^Omarkie-[\d.]+-(?:arm64|x64)\.(?:dmg|zip)$/.test(entry) && !entry.startsWith(`Omarkie-${version}-`))
+  if (/^Omarkie-[\d.]+(?:-alpha\.\d+)?-(?:arm64|x64)\.(?:dmg|zip)$/.test(entry) && !entry.startsWith(`Omarkie-${version}-`))
     await rm(path.join(folder, entry));
 const archives = (await readdir(folder)).filter(entry => entry === name || entry === `Omarkie-${version}-arm64.zip`).sort();
 const hashes = await Promise.all(archives.map(async entry => `${createHash("sha256").update(await readFile(path.join(folder, entry))).digest("hex")}  ${entry}`));

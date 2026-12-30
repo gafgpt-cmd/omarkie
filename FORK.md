@@ -94,7 +94,7 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 | `.github/ISSUE_TEMPLATE/bug_report.yml` | Omarkie naming and fields | Fork issue intake |
 | `.github/ISSUE_TEMPLATE/config.yml` | Point release link to `gafgpt-cmd/omarkie`; drop upstream parity link | Fork release/issue routing |
 | `.github/ISSUE_TEMPLATE/feature_request.yml` | Omarkie naming | Fork issue intake |
-| `.github/workflows/release.yml` | Add Arch package job, Linux RPM/DEB/AppImage checks, digest-verified Pandoc, Omarkie naming, desktop runtime apt retry + skip when baked, no npm cache restore, main-push package builds, `release-bundle` checksum job | Fork multi-platform release pipeline |
+| `.github/workflows/release.yml` | Add resolve job for alpha/stable promotions, Arch package job, Linux RPM/DEB/AppImage checks, digest-verified Pandoc, Omarkie naming, desktop runtime apt retry + skip when baked, no npm cache restore, main-push alpha package builds, `release-bundle` checksum/notes job, pre-release vs latest publish rules | Fork multi-platform release pipeline |
 
 #### `design/` (2)
 
@@ -145,7 +145,7 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 | `scripts/dev.mjs` | `OMARKIE_DEV_URL` env var | Fork branding |
 | `scripts/install.mjs` | `Omarkie.app` staging/rollback paths | Fork macOS local install |
 | `scripts/package-dmg.mjs` | Omarkie DMG naming and checksums | Fork macOS release packaging |
-| `scripts/package-linux.mjs` | Omarkie DEB/RPM/AppImage, plain version and commit stamping, truncated-package verification | Fork Linux release packaging |
+| `scripts/package-linux.mjs` | Omarkie DEB/RPM/AppImage, alpha/stable version, channel, notes and commit stamping, truncated-package verification | Fork Linux release packaging |
 | `scripts/package-native.mjs` | Omarkie app bundle metadata, bundled resources, build identity | Fork macOS packaging |
 | `scripts/package-windows.mjs` | Omarkie NSIS/ZIP packaging and checksums | Fork Windows packaging |
 | `scripts/prepare-electron.mjs` | Select fork runtime deps, bundled dictionaries, showcase and CSL assets | Fork Electron packaging payload |

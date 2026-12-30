@@ -1,21 +1,26 @@
 name: Desktop release
 
-# Every main push that touches the app builds and tests the Linux and Arch packages and bundles them
-# with one SHA256SUMS.txt, so a release tag rebuilds with the same recipe main already proved.
-# Also: workflow_dispatch, release tags, or a PR labelled release-ci.
+# Every main push that touches the app builds and tests an alpha X.Y.Z-alpha.N for Linux and Arch and
+# bundles them with one SHA256SUMS.txt without publishing.
+# Stable X.Y.Z promotes one tested alpha from its exact commit with plain release notes.
+# Also: workflow_dispatch (optional tag/promote), release tags, or a PR labelled release-ci.
 # Releases ship Linux only: Windows and macOS build and test only when a dispatch asks for other_platforms.
 on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths: ["native/**", "electron/**", "src/**", "shared/**", "scripts/**", "tests/**", "packaging/**", "design/icon.svg", "package*.json", ".github/workflows/release.yml"]
+    paths: ["native/**", "electron/**", "src/**", "shared/**", "scripts/**", "tests/**", "packaging/**", "release-notes/**", "design/icon.svg", "package*.json", ".github/workflows/release.yml"]
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths: ["native/**", "electron/**", "src/**", "shared/**", "scripts/**", "tests/**", "packaging/**", "design/icon.svg", "package*.json", ".github/workflows/release.yml"]
+    paths: ["native/**", "electron/**", "src/**", "shared/**", "scripts/**", "tests/**", "packaging/**", "release-notes/**", "design/icon.svg", "package*.json", ".github/workflows/release.yml"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing version tag, for example v0.5.2; empty runs the Linux and Arch builds and tests on the chosen branch without releasing"
+        description: "Existing version tag, for example v0.5.0 or v0.5.0-alpha.1; empty builds and tests without publishing"
+        required: false
+        type: string
+      promote:
+        description: "Tested alpha to promote to stable from its exact commit, for example 0.5.0-alpha.1"
         required: false
         type: string
       other_platforms:
@@ -25,7 +30,7 @@ on:
         default: false
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ inputs.promote || inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -34,24 +39,58 @@ permissions:
 # Desktop acceptance tests assert the original Chinese UI labels.
 env:
   OMARKIE_LANGUAGE: zh
-  # Every job builds the triggering commit, not a later branch tip; tags stay refs.
-  CHECKOUT_REF: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref) || github.sha }}
-  # Only main has version numbers (scripts/build-version.mjs): a pull request or branch builds 0.0.<run> for its tests.
-  # Empty on main, where a commit that cannot be numbered must fail.
-  OMARKIE_TEST_BUILD: ${{ github.ref_name != 'main' && github.run_number || '' }}
 
 jobs:
-  arch:
+  # Resolves the exact source commit, channel (alpha/stable/test) and version before any build runs,
+  # and refuses mismatched tags, non-main commits, or a stable promotion without plain release notes.
+  resolve:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'release-ci')
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 10
+    outputs:
+      checkout_sha: ${{ steps.resolve.outputs.checkout_sha }}
+      commit: ${{ steps.resolve.outputs.commit }}
+      version: ${{ steps.resolve.outputs.version }}
+      core: ${{ steps.resolve.outputs.core }}
+      channel: ${{ steps.resolve.outputs.channel }}
+      release_tag: ${{ steps.resolve.outputs.release_tag }}
+      promoted_from: ${{ steps.resolve.outputs.promoted_from }}
+      test_build: ${{ steps.resolve.outputs.test_build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ (inputs.promote != '' && 'main') || inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref) || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Resolve release commit, version and notes
+        id: resolve
+        env:
+          RELEASE_TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+          PROMOTE_ALPHA: ${{ inputs.promote || '' }}
+          # Only main has alpha/stable numbers: a pull request or branch builds 0.0.<run> for its tests.
+          OMARKIE_TEST_BUILD: ${{ (inputs.promote == '' && inputs.tag == '' && !startsWith(github.ref, 'refs/tags/') && github.ref_name != 'main') && github.run_number || '' }}
+        # ci-axi: ignore[ci-only-step] writes release GITHUB_OUTPUT flags; resolveRelease is covered by tests/build-version.test.mjs
+        run: node scripts/resolve-release.mjs
+
+  arch:
+    needs: [resolve]
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 30
     container: archlinux:base-devel
+    env:
+      OMARKIE_RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      OMARKIE_PROMOTE: ${{ needs.resolve.outputs.promoted_from }}
+      OMARKIE_TEST_BUILD: ${{ needs.resolve.outputs.test_build }}
     steps:
       - name: Install build tools
         run: pacman -Syu --noconfirm --needed git nodejs npm namcap
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ env.CHECKOUT_REF }}
+          ref: ${{ needs.resolve.outputs.checkout_sha }}
           persist-credentials: false
           fetch-depth: 0
       # makepkg refuses to run as root.
@@ -59,7 +98,7 @@ jobs:
         run: |
           useradd --create-home builder
           chown -R builder: "$GITHUB_WORKSPACE"
-          su builder -c "cd '$GITHUB_WORKSPACE' && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && node --test tests/arch-launcher.test.mjs tests/build-version.test.mjs && npm run package:arch"
+          su builder -c "cd '$GITHUB_WORKSPACE' && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && node --test tests/arch-launcher.test.mjs tests/build-version.test.mjs tests/release-notes.test.mjs && npm run package:arch"
       - name: Verify the Arch package pulls in the official Electron dependency
         run: |
           namcap release/arch/*.pkg.tar.zst
@@ -84,13 +123,17 @@ jobs:
           retention-days: 7
 
   linux:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'release-ci')
+    needs: [resolve]
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 30
+    env:
+      OMARKIE_RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      OMARKIE_PROMOTE: ${{ needs.resolve.outputs.promoted_from }}
+      OMARKIE_TEST_BUILD: ${{ needs.resolve.outputs.test_build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ env.CHECKOUT_REF }}
+          ref: ${{ needs.resolve.outputs.checkout_sha }}
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -162,12 +205,17 @@ jobs:
 
   windows:
     if: inputs.other_platforms == true
+    needs: [resolve]
     runs-on: windows-2025
     timeout-minutes: 30
+    env:
+      OMARKIE_RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      OMARKIE_PROMOTE: ${{ needs.resolve.outputs.promoted_from }}
+      OMARKIE_TEST_BUILD: ${{ needs.resolve.outputs.test_build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ env.CHECKOUT_REF }}
+          ref: ${{ needs.resolve.outputs.checkout_sha }}
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -240,12 +288,17 @@ jobs:
 
   macos:
     if: inputs.other_platforms == true
+    needs: [resolve]
     runs-on: macos-15
     timeout-minutes: 25
+    env:
+      OMARKIE_RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      OMARKIE_PROMOTE: ${{ needs.resolve.outputs.promoted_from }}
+      OMARKIE_TEST_BUILD: ${{ needs.resolve.outputs.test_build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ env.CHECKOUT_REF }}
+          ref: ${{ needs.resolve.outputs.checkout_sha }}
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -273,20 +326,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # One verified SHA256SUMS.txt over every package, with the asset names the dotfiles installer fetches.
+  # One verified SHA256SUMS.txt over every package, plus plain RELEASE-NOTES.md for publication.
   # Linux and Arch must succeed, and Windows too when other_platforms asked for it. macOS never blocks:
   # success adds the DMG/ZIP, failure or skip leaves them out.
   bundle:
-    if: ${{ always() && needs.linux.result == 'success' && needs.arch.result == 'success' && (needs.windows.result == 'success' || (needs.windows.result == 'skipped' && inputs.other_platforms != true)) }}
-    needs: [macos, windows, linux, arch]
+    if: ${{ always() && needs.resolve.result == 'success' && needs.linux.result == 'success' && needs.arch.result == 'success' && (needs.windows.result == 'success' || (needs.windows.result == 'skipped' && inputs.other_platforms != true)) }}
+    needs: [resolve, macos, windows, linux, arch]
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 15
     env:
-      RELEASE_TAG: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.tag != '') && (inputs.tag || github.ref_name) || '' }}
+      RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      OMARKIE_RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      OMARKIE_PROMOTE: ${{ needs.resolve.outputs.promoted_from }}
+      OMARKIE_TEST_BUILD: ${{ needs.resolve.outputs.test_build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ env.CHECKOUT_REF }}
+          ref: ${{ needs.resolve.outputs.checkout_sha }}
           persist-credentials: false
           # The version is counted from main's history.
           fetch-depth: 0
@@ -307,19 +363,23 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-bundle
-          path: release-assets/SHA256SUMS.txt
+          path: |
+            release-assets/SHA256SUMS.txt
+            release-assets/RELEASE-NOTES.md
           if-no-files-found: error
           retention-days: 7
 
   # always(): a failed macOS job upstream of bundle would otherwise skip publish.
   publish:
-    if: ${{ always() && needs.bundle.result == 'success' && (startsWith(github.ref, 'refs/tags/') || inputs.tag != '') }}
-    needs: [bundle]
+    if: ${{ always() && needs.bundle.result == 'success' && needs.resolve.outputs.release_tag != '' }}
+    needs: [resolve, bundle]
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 15
     permissions:
       contents: write
     env:
-      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      RELEASE_CHANNEL: ${{ needs.resolve.outputs.channel }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -334,19 +394,48 @@ jobs:
           path: release-assets
       - name: Re-verify the bundle before upload
         run: cd release-assets && sha256sum --check --strict SHA256SUMS.txt
-      # Uploads exactly the packages SHA256SUMS.txt lists, so a Linux-only bundle publishes only what it built.
+      # Uploads exactly the packages SHA256SUMS.txt lists, marking alphas as pre-releases (never latest)
+      # and stables as latest with their plain release notes.
       - name: Publish desktop packages, including the lightweight Arch build
         run: |
           set -euo pipefail
           mapfile -t assets < <(sed -E 's/^[0-9a-f]{64} [ *]/release-assets\//' release-assets/SHA256SUMS.txt)
           [ "${#assets[@]}" -gt 0 ] || { echo 'SHA256SUMS.txt lists no packages.' >&2; exit 1; }
+          [ -s release-assets/RELEASE-NOTES.md ] || { echo 'release-assets/RELEASE-NOTES.md is missing.' >&2; exit 1; }
+          if [[ "$RELEASE_TAG" =~ ^v0\.0\. ]]; then
+            echo "Refusing to publish test build tag: $RELEASE_TAG" >&2
+            exit 1
+          elif [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.[1-9][0-9]*$ ]]; then
+            prerelease=true
+          elif [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            prerelease=false
+          else
+            echo "Refusing unexpected release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          if [ -n "${RELEASE_CHANNEL:-}" ]; then
+            if [ "$prerelease" = "true" ] && [ "$RELEASE_CHANNEL" != "alpha" ]; then
+              echo "Channel mismatch: $RELEASE_TAG is alpha, not $RELEASE_CHANNEL" >&2
+              exit 1
+            fi
+            if [ "$prerelease" = "false" ] && [ "$RELEASE_CHANNEL" != "stable" ]; then
+              echo "Channel mismatch: $RELEASE_TAG is stable, not $RELEASE_CHANNEL" >&2
+              exit 1
+            fi
+          fi
           if gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft > "$RUNNER_TEMP/release-draft.txt"; then
             if [ "$(cat "$RUNNER_TEMP/release-draft.txt")" != "true" ]; then
               echo 'This release is already published; refusing to replace its assets.' >&2
               exit 1
             fi
           else
-            gh release create "$RELEASE_TAG" --draft --verify-tag --title "Omarkie ${RELEASE_TAG#v}" --generate-notes
+            create_flags=(--draft --verify-tag --title "Omarkie ${RELEASE_TAG#v}" --notes-file release-assets/RELEASE-NOTES.md)
+            if [ "$prerelease" = "true" ]; then create_flags+=(--prerelease); fi
+            gh release create "$RELEASE_TAG" "${create_flags[@]}"
           fi
           gh release upload "$RELEASE_TAG" "${assets[@]}" release-assets/SHA256SUMS.txt
-          gh release edit "$RELEASE_TAG" --draft=false --latest
+          if [ "$prerelease" = "true" ]; then
+            gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false --notes-file release-assets/RELEASE-NOTES.md
+          else
+            gh release edit "$RELEASE_TAG" --draft=false --prerelease=false --latest --notes-file release-assets/RELEASE-NOTES.md
+          fi

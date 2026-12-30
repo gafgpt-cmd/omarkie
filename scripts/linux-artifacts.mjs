@@ -25,6 +25,6 @@ export async function linuxArtifacts(directory) {
 
 export async function pruneLinuxArtifacts(directory, current) {
   for (const name of await readdir(directory)) {
-    if (/^(?:Omarkie-\d[\w.+-]*\.(?:deb|AppImage)|omarkie-\d[\w.+-]*\.x86_64\.rpm)$/.test(name) && !current.includes(name)) await rm(path.join(directory, name));
+    if (/^(?:Omarkie-\d[\w.+-]*\.(?:deb|AppImage)|omarkie-\d[\w.+~-]*\.x86_64\.rpm)$/.test(name) && !current.includes(name)) await rm(path.join(directory, name));
   }
 }

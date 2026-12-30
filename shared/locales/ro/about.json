@@ -1,3 +1,7 @@
 {
-  "Commit {{commit}}": "Cod sursă {{commit}}"
+  "Alpha": "Alfa",
+  "Commit {{commit}}": "Cod sursă {{commit}}",
+  "Stable": "Stabil",
+  "Test build": "Versiune de test",
+  "What's new": "Ce este nou"
 }

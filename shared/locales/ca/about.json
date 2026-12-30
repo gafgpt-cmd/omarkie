@@ -1,3 +1,7 @@
 {
-  "Commit {{commit}}": "Codi font {{commit}}"
+  "Alpha": "Alfa",
+  "Commit {{commit}}": "Codi font {{commit}}",
+  "Stable": "Estable",
+  "Test build": "Compilació de prova",
+  "What's new": "Novetats"
 }
