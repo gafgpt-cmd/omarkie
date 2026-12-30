@@ -120,19 +120,20 @@ test("bounded check: active and skipped shard plans partition every subset up to
 
 // The user's request: pull request checks wait less when 2-4 pull requests overlap, with no check dropped and outside
 // pull requests kept off self-hosted runners. verify.mjs --plan-shards writes clean $GITHUB_OUTPUT lines on stdout and
-// empty-pass records for skipped shards, ci.yml keeps total=32 rather than strategy.job-total, and bench-deep caps main
-// pushes to 2 jobs at once.
-test("CI workflows plan dynamic PR shards with fixed 32-shard denominator, cap bench-deep pushes to 2, and keep PRs off self-hosted runners", t => {
+// empty-pass records for skipped shards, ci.yml keeps its planned shard_total rather than strategy.job-total, and
+// bench-deep caps main pushes to 2 jobs at once.
+test("CI workflows plan dynamic PR shards with fixed shard_total denominator, cap bench-deep pushes to 2, and keep PRs off self-hosted runners", t => {
   const dir = mkdtempSync(path.join(tmpdir(), "plan-shards-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const cli = spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/verify.mjs", import.meta.url)), "--plan-shards", "32", "--skipped-dir", dir],
+  const total = ciShardTotal();
+  const cli = spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/verify.mjs", import.meta.url)), "--plan-shards", String(total), "--skipped-dir", dir],
     { encoding: "utf8" });
   assert.equal(cli.status, 0, cli.stderr);
   const outputs = Object.fromEntries(cli.stdout.trim().split("\n").map(line => line.split(/=(.*)/s, 2)));
-  assert.equal(outputs.total, "32");
-  assert.equal(outputs.active, "32");
+  assert.equal(outputs.total, String(total));
+  assert.equal(outputs.active, String(total));
   assert.equal(outputs.skipped, "0");
-  assert.equal(JSON.parse(outputs.shards).length, 32);
+  assert.equal(JSON.parse(outputs.shards).length, total);
   assert.deepEqual(readdirSync(dir), []);
 
   const ciText = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
