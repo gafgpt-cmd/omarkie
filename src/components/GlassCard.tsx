@@ -44,8 +44,8 @@ function brokenText(state: StaticState) {
 // G9: a card is a pill on the glass; unfolding stays on the glass and never reflows the page.
 // The pill is the card's handle: drag it anywhere, click it to open. A free card sits where it was put.
 // The wrapper stays mounted across fold/unfold, so keyboard focus survives; the body's state only exists while open.
-function GlassCardView({ card, place, note, live, fresh, locked, onToggle, onCached, onDelete, onMerge, onMark, onAccept, onLayer, onTitle, onMove, onResize }: {
-  card: GlassCard; place: Place; note: string; live?: LiveTutor; fresh?: boolean; locked?: boolean;
+function GlassCardView({ card, place, note, vault, live, fresh, locked, onToggle, onCached, onDelete, onMerge, onMark, onAccept, onLayer, onTitle, onMove, onResize }: {
+  card: GlassCard; place: Place; note: string; vault?: string | null; live?: LiveTutor; fresh?: boolean; locked?: boolean;
   onToggle(): void; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void; onAccept(): void; onLayer(layer: string): void;
   onTitle(title: string): void; onMove(left: number, top: number): void; onResize(width: number): void;
 }) {
@@ -123,7 +123,7 @@ function GlassCardView({ card, place, note, live, fresh, locked, onToggle, onCac
       {card.proposed && <small className="glass-card-proposal-badge" data-card-proposal-badge>{t("Proposal")}</small>}
       <ChevronDown size={12} className="glass-card-chevron" aria-hidden="true" />
     </button>
-    {!card.folded && <CardBody card={card} note={note} live={live} fresh={fresh} onCached={onCached} onDelete={onDelete} onMerge={onMerge} onMark={onMark}
+    {!card.folded && <CardBody card={card} note={note} vault={vault} live={live} fresh={fresh} onCached={onCached} onDelete={onDelete} onMerge={onMerge} onMark={onMark}
       onAccept={onAccept} onLayer={onLayer} onTitle={onTitle} calcValues={calcValues} onCalcChange={setCalcValues} />}
     {!card.folded && card.free && !locked && <ResizeGrip width={place.width} onResize={onResize} />}
   </div>;
@@ -131,7 +131,7 @@ function GlassCardView({ card, place, note, live, fresh, locked, onToggle, onCac
 
 // Card callbacks only close over the card id, so a fold or cache patch must not re-render the other pills.
 export default memo(GlassCardView, (previous, next) =>
-  previous.card === next.card && previous.note === next.note && previous.live === next.live
+  previous.card === next.card && previous.note === next.note && previous.vault === next.vault && previous.live === next.live
   && previous.fresh === next.fresh && previous.locked === next.locked
   && previous.place.x === next.place.x && previous.place.y === next.place.y && previous.place.width === next.place.width);
 
@@ -193,8 +193,8 @@ function TitleField({ id, title, named, fresh, onTitle }: { id: string; title: s
     <OverLimit text={draft} limit={limit} /></>;
 }
 
-function CardBody({ card, note, live, fresh, onCached, onDelete, onMerge, onMark, onAccept, onLayer, onTitle, calcValues, onCalcChange }: {
-  card: GlassCard; note: string; live?: LiveTutor; fresh?: boolean; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void;
+function CardBody({ card, note, vault, live, fresh, onCached, onDelete, onMerge, onMark, onAccept, onLayer, onTitle, calcValues, onCalcChange }: {
+  card: GlassCard; note: string; vault?: string | null; live?: LiveTutor; fresh?: boolean; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void;
   onAccept(): void; onLayer(layer: string): void; onTitle(title: string): void; calcValues: CalcValues; onCalcChange(values: CalcValues): void;
 }) {
   const [staticState, setStaticState] = useState<StaticState>({ status: "ok" });
@@ -246,7 +246,7 @@ function CardBody({ card, note, live, fresh, onCached, onDelete, onMerge, onMark
   const resolve = useCallback(async () => {
     const api = window.desktop?.glass;
     if (!api || !note) return;
-    return api({ action: "card", mode: "resolve", note, magnet: card.id }).then((reply: { ok?: boolean; value?: unknown; error?: string } | null) => {
+    return api({ action: "card", mode: "resolve", note, ...(vault ? { vault } : {}), magnet: card.id }).then((reply: { ok?: boolean; value?: unknown; error?: string } | null) => {
       if (!reply?.ok) { if (mounted.current) setStaticState({ status: "error", message: reply?.error ?? "" }); return; }
       const value = reply.value as StaticState;
       if (!mounted.current) return;
@@ -255,7 +255,7 @@ function CardBody({ card, note, live, fresh, onCached, onDelete, onMerge, onMark
     }).catch((failure: unknown) => {
       if (mounted.current) setStaticState({ status: "error", message: failure instanceof Error ? failure.message : String(failure) });
     });
-  }, [card.id, note]);
+  }, [card.id, note, vault]);
 
   // The source section can change in another app; an open static card asks again on focus and on a slow timer.
   useEffect(() => {
@@ -285,7 +285,7 @@ function CardBody({ card, note, live, fresh, onCached, onDelete, onMerge, onMark
     if (!api || !note) return;
     setError("");
     try {
-      const reply = await api({ action: "card", mode: "page", note, magnet: card.id });
+      const reply = await api({ action: "card", mode: "page", note, ...(vault ? { vault } : {}), magnet: card.id });
       if (!reply?.ok) { setError(reply?.error ?? t("Could not write the page.")); return; }
       const value = reply.value as { path?: string };
       setPage(value.path ?? "");

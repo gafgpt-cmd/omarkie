@@ -1956,7 +1956,7 @@
   "请先完成当前输入法组合输入，再重新打开。": "Finish the current input method composition before reopening.",
   "请先完成输入法组合输入。": "Finish the current input method composition first.",
   "请先打开文件夹": "Open or save a note first",
-  "请先打开文件夹并保存文档。": "Save the note in its own folder to add layers.",
+  "请先打开文件夹并保存文档。": "Save this note to add layers.",
   "请先打开文档。": "Open a document first.",
   "请先打开目标文件夹，文件操作不支持符号链接。": "Open the destination folder first. File operations do not support symbolic links.",
   "请先打开笔记文件夹": "Open a notes folder first.",

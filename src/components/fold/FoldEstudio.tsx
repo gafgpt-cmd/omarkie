@@ -442,7 +442,7 @@ export function FoldEstudio({ title, units, study, projection, saved, note, vaul
     const added: string[] = [], reversible: typeof pending = [];
     try {
       for (const draft of cards) {
-        const result = await api<DesktopReply<{ created?: boolean; resumed?: boolean }>>({ action: "srs-card", note, expectedVault: vault, ...draft, suspended: false });
+        const result = await api<DesktopReply<{ created?: boolean; resumed?: boolean }>>({ action: "srs-card", note, ...(vault ? { vault, expectedVault: vault } : {}), ...draft, suspended: false });
         if (!result?.ok) throw new Error(t(result?.error || "Could not accept the card."));
         added.push(draft.magnet);
         if (result.value?.created || result.value?.resumed) reversible.push(draft);
@@ -470,7 +470,7 @@ export function FoldEstudio({ title, units, study, projection, saved, note, vaul
     const removed = new Set<string>();
     try {
       for (const draft of undoCards) {
-        const result = await api({ action: "srs-card", note, expectedVault: vault, magnet: draft.magnet, suspended: true });
+        const result = await api({ action: "srs-card", note, ...(vault ? { vault, expectedVault: vault } : {}), magnet: draft.magnet, suspended: true });
         if (!result?.ok) throw new Error(t(result?.error || "Could not accept the card."));
         removed.add(draft.magnet);
       }

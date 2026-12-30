@@ -151,7 +151,7 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
   const failedUnits = ladderModel.run?.failedUnits;
   const modelLines = useMemo(() => projectLadder(modelState, units, failedUnits), [modelState, units, failedUnits]);
   // Tu pliegue: ⚡ weak spots, doubts and unread sections, ranked here at render from local stores only.
-  const personal = usePersonal({ note, memory, content, units: ladder.units, topic, feed });
+  const personal = usePersonal({ note, vault, memory, content, units: ladder.units, topic, feed });
   const signals = personal.spots.length + personal.doubts.length > 0;
   const [edition, setEdition] = useState<EditionMode | null>(null), [choosing, setChoosing] = useState(false);
   const folded = edition?.status.state === "ready" ? edition.status.edition : null;
@@ -1030,12 +1030,12 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
 
   const exportLevel = estudioShown ? "estudio" : STOPS[index];
   const exportDisabled = exporting || !note || content !== savedContent || !!edition || (estudioShown && !sheet?.checks.lines);
-  const exportReason = !note ? t("Open the folder that holds this note first.") : content !== savedContent ? t("Save the note first.") : edition ? t("Close the edition comparison first.") : estudioShown && !sheet?.checks.lines ? t("Nothing to export at Estudio yet.") : undefined;
+  const exportReason = !note || content !== savedContent ? t("Save the note first.") : edition ? t("Close the edition comparison first.") : estudioShown && !sheet?.checks.lines ? t("Nothing to export at Estudio yet.") : undefined;
   async function exportStop(mode: "fold" | "slides") {
     if (exporting || !host.exportGlass) return;
     setExporting(true);
     try {
-      const saved = await host.exportGlass({ note, mode, stop: exportLevel });
+      const saved = await host.exportGlass({ note, ...(vault ? { vault } : {}), mode, stop: exportLevel });
       if (saved) setNotice({ message: mode === "slides" ? t("Marp slides exported.") : t("{{format}} 已导出。", { format: "Markdown" }) });
     } catch (error) { setNotice({ message: t(failure(error)), error: true }); }
     finally { setExporting(false); }
@@ -1258,7 +1258,7 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
     {edition && <FoldEdition status={edition.status} name={edition.source.name} documentId={id} stop={STOPS[index]} marks={feed.marks} reveal={reveal} leave={leaveEdition} />}
     {choosing && editions && <EditionPicker sources={editions} current={name} vault={vault} pick={source => void chooseEdition(source)} close={closePicker} />}
     {peek && engine.current && createPortal(peek.mode === "ask" && ask
-      ? <FoldAsk key={`${ask.answer.elementId}:${ask.answer.stop}`} answer={ask.answer} shown={ask.shown} note={askNote} saved={saved}
+      ? <FoldAsk key={`${ask.answer.elementId}:${ask.answer.stop}`} answer={ask.answer} shown={ask.shown} note={askNote} vault={vault} saved={saved}
           open={() => reveal(peek.unit.unit.line, peek.unit.root.getBoundingClientRect().top)} />
       : <FoldEvidence html={engine.current.source(peek.unit)} line={peek.unit.unit.line} redFlag={flags.some(flag => flag.line === peek.unit.unit.line)} role={modelLines.get(peek.unit.unit.elementId)?.entry.role}
           open={() => reveal(peek.unit.unit.line, peek.unit.root.getBoundingClientRect().top)} ask={() => togglePeek(peek.unit, "ask")} />, peek.host)}
@@ -1320,7 +1320,7 @@ export default function FoldView({ id, title, name, memory, draftKey = memory, c
         || (!edition && !short && !estudioShown && ladderModel.state?.route.route !== "local" && ladderModel.supported &&
         (ladderModel.state || ladderModel.error) ? <FoldLadder ladder={ladderModel} /> : undefined)}
     </FoldBar>
-    {recall && <FoldRecall memory={draftKey} ladder={recall.ladder} title={title} note={note} judge={recallJudge}
+    {recall && <FoldRecall memory={draftKey} ladder={recall.ladder} title={title} note={note} vault={vault} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
       close={() => { setRecall(null); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-recall-open")?.focus({ preventScroll: true })); }} />}
     {patient && <FoldPatient memory={draftKey} content={content} units={units}

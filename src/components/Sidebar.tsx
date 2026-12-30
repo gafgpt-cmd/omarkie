@@ -50,9 +50,9 @@ export function Sidebar(props: Props) {
   const attachSheets = useCallback((element: HTMLDivElement | null) => { mountSheets?.(element); }, [mountSheets]);
   const sorted = sortFiles(props.files.filter(file => file.isDirectory !== "true"), sort, descending, foldersFirst);
   // Open notes and the folder's other files are two groups: a closed note visibly leaves the open group.
-  const unopened = sorted.filter(file => !props.documents.some(record => record.path === file.path));
+  const unopened = sorted.filter(file => !props.documents.some(record => record.path === (file.target ?? file.path)));
   // The tree view closes an in-folder note from its tree entry; the open group keeps only notes the tree lacks.
-  const listed = props.tab === "tree" ? props.documents.filter(record => !props.files.some(file => file.path === record.path)) : props.documents;
+  const listed = props.tab === "tree" ? props.documents.filter(record => !props.files.some(file => (file.target ?? file.path) === record.path)) : props.documents;
   const grouped = listed.length > 0 && (props.tab === "tree" ? props.files.length > 0 : unopened.length > 0);
   useEffect(() => { setSetting("omarkie-file-sort", sort); setSetting("omarkie-file-desc", String(descending)); setSetting("omarkie-folders-first", String(foldersFirst)); }, [sort, descending, foldersFirst]);
   useEffect(() => {

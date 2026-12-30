@@ -10,6 +10,7 @@ interface Props {
   compare: CompareMark;
   place: { x: number; y: number; width: number; height: number };
   note: string;
+  vault?: string | null;
   images: GlassImage[];
   onChange(value: number): void;
   onCommit(value: number): void;
@@ -18,7 +19,7 @@ interface Props {
 }
 
 // A pinned before/after card. Both pictures are local glass assets; nothing leaves the machine.
-export default function GlassCompareCard({ compare, place, note, images, onChange, onCommit, onSwap, onDelete }: Props) {
+export default function GlassCompareCard({ compare, place, note, vault, images, onChange, onCommit, onSwap, onDelete }: Props) {
   const left = images.find(image => image.id === compare.left);
   const right = images.find(image => image.id === compare.right);
   const [leftUrl, setLeftUrl] = useState<string | null>(null);
@@ -27,10 +28,10 @@ export default function GlassCompareCard({ compare, place, note, images, onChang
   const rightId = right?.id, rightDisplay = right?.display;
   useEffect(() => {
     let alive = true;
-    if (leftId) void glassAsset(note, leftId, leftDisplay ? "display" : "original").then(url => { if (alive) setLeftUrl(url ?? null); });
-    if (rightId) void glassAsset(note, rightId, rightDisplay ? "display" : "original").then(url => { if (alive) setRightUrl(url ?? null); });
+    if (leftId) void glassAsset(note, leftId, leftDisplay ? "display" : "original", vault).then(url => { if (alive) setLeftUrl(url ?? null); });
+    if (rightId) void glassAsset(note, rightId, rightDisplay ? "display" : "original", vault).then(url => { if (alive) setRightUrl(url ?? null); });
     return () => { alive = false; };
-  }, [note, leftId, leftDisplay, rightId, rightDisplay]);
+  }, [note, vault, leftId, leftDisplay, rightId, rightDisplay]);
   return <div className="glass-compare-card" data-compare-card={compare.id}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px`, height: `${place.height}px` }}>
     <div className="glass-compare-head">

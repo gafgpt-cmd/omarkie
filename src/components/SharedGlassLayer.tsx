@@ -10,8 +10,8 @@ import "./shared-glass.css";
 interface SharedMagnet { id: string; fields: Record<string, unknown> & { anchor?: GlassAnchor }; kind?: string | null }
 
 // Shared cards sit after the source, not over it, and never write to the journal.
-export default function SharedGlassLayer({ root, editor, note }: {
-  root: HTMLElement; editor: () => EditorHandle | undefined; note?: string;
+export default function SharedGlassLayer({ root, editor, note, vault }: {
+  root: HTMLElement; editor: () => EditorHandle | undefined; note?: string; vault?: string | null;
 }) {
   const [magnets, setMagnets] = useState<SharedMagnet[]>([]);
   const [sources, setSources] = useState<Record<string, HTMLElement>>({});
@@ -19,10 +19,10 @@ export default function SharedGlassLayer({ root, editor, note }: {
   useEffect(() => {
     if (!note || !host.sharedGlass) return;
     let live = true;
-    void host.sharedGlass(note).then(value => { if (live) setMagnets(Array.isArray(value?.magnets) ? value.magnets : []); },
+    void host.sharedGlass(note, vault ?? undefined).then(value => { if (live) setMagnets(Array.isArray(value?.magnets) ? value.magnets : []); },
       failure => { if (live) setError((failure as Error).message); });
     return () => { live = false; };
-  }, [note]);
+  }, [note, vault]);
   const activeEditor = useEffectEvent(editor);
   useEffect(() => {
     if (!magnets.length) return;

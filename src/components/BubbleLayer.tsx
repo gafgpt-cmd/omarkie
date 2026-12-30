@@ -95,8 +95,8 @@ function Anchored({ node, bound, placement, gap, along = 0, clear = false, child
   return <div className="bubble-anchor" ref={box}>{children}</div>;
 }
 
-export default function BubbleLayer({ root, editor, note, live, pin, magnets, reload, onDelete, onSendBoard, exam = false, reveal }: {
-  root: HTMLElement; editor(): EditorHandle | undefined; note: string; live?: LiveTutor; pin(reply: TutorReply): Promise<boolean>;
+export default function BubbleLayer({ root, editor, note, vault, live, pin, magnets, reload, onDelete, onSendBoard, exam = false, reveal }: {
+  root: HTMLElement; editor(): EditorHandle | undefined; note: string; vault?: string | null; live?: LiveTutor; pin(reply: TutorReply): Promise<boolean>;
   magnets: GlassMagnet[]; reload(): Promise<void> | undefined; onDelete(id: string): void; onSendBoard?(comment: { id: string; line: number; text: string }): void; exam?: boolean; reveal?(id: string): void;
 }) {
   const scroller = root.parentElement!;
@@ -164,7 +164,7 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
     const fields = { kind: "comment", text: bubble.text, element: bubble.element, elementKind: bubble.elementKind,
       line: bubble.line, headings: bubble.headings, thread: bubble.thread, marked: bubble.marked,
       ...(bubble.selection ? { selection: bubble.selection } : {}) };
-    const response = await window.desktop.glass({ action: "add", note, magnet: bubble.id, ...(create ? { anchor: bubble.anchor } : {}), fields });
+    const response = await window.desktop.glass({ action: "add", note, ...(vault ? { vault } : {}), magnet: bubble.id, ...(create ? { anchor: bubble.anchor } : {}), fields });
     if (!response?.ok) throw new Error(response?.error || t("The bubble could not be saved."));
     await reload();
   }

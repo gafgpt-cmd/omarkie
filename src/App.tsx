@@ -486,12 +486,32 @@ export default function App() {
   }
   const activeCopy = active?.path && host.resolveConflict ? conflictCopy(active.name) : null;
   const activeBase = activeCopy && session.files.find(file => file.path === active!.path!.slice(0, -active!.name.length) + activeCopy.base);
+  const openRelative = vaultRelative(session.folder, active?.path);
+  const [resolvedScope, setResolvedScope] = useState<{ id: string; path: string; folder: string | null; vault: string; note: string } | null>(null);
+  useEffect(() => {
+    const id = active?.id, file = active?.path, folder = session.folder;
+    if (!id || !file || openRelative || !host.noteScope) return;
+    let current = true;
+    void host.noteScope(id).then(scope => {
+      if (current && scope) setResolvedScope({ id, path: file, folder, vault: scope.vault, note: scope.note });
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [active?.id, active?.path, session.folder, openRelative]);
+  const outsideScope = active?.path && !openRelative && resolvedScope && resolvedScope.id === active.id && resolvedScope.path === active.path && resolvedScope.folder === session.folder
+    ? resolvedScope : null;
+  const noteVault = openRelative ? session.folder : outsideScope?.vault ?? null;
+  const noteKey = openRelative ?? outsideScope?.note;
+  const noteOnDisk = !!active?.path;
+  const glassStateVault = session.folder ?? noteVault;
+  const glassStateVaultRef = useRef<string | null>(glassStateVault);
+  glassStateVaultRef.current = glassStateVault;
   const readingSupported = !!window.desktop?.readingStore;
   const glassSupported = !!window.desktop?.glassState;
   // The last press owns the state: one write at a time, presses during it queue, a silent host times out (remote-toggle.ts).
   const [glassToggle, glassActor] = useMachineActor(() => remoteToggleMachine.provide({
     actors: { write: fromPromise<HostAnswer, { value: boolean }>(async ({ input }) => {
-      const response = await window.desktop!.glassState<DesktopReply<{ visible?: boolean; order?: number }>>({ action: "write", visible: input.value });
+      const vault = glassStateVaultRef.current;
+      const response = await window.desktop!.glassState<DesktopReply<{ visible?: boolean; order?: number }>>({ action: "write", visible: input.value, ...(vault ? { vault } : {}) });
       if (!response?.ok) throw new Error(response?.error ?? t("当前不可编辑"));
       return { value: response.value?.visible === true, order: response.value?.order };
     }) },
@@ -503,7 +523,7 @@ export default function App() {
     let current = true;
     // A toggle pressed while the read was in flight owns the state; the older read must not undo it.
     const generation = glassActor.getSnapshot().context.generation, studying = studyBarOpen();
-    void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "read" }).then(response => {
+    void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "read", ...(glassStateVault ? { vault: glassStateVault } : {}) }).then(response => {
       if (current && response?.ok) glassActor.send({ type: "LOADED", value: response.value?.visible === true, generation });
       // Study pressed while the read was in flight puts Draw away, as it does once the answer is in.
       if (current && response?.ok && !studying && studyBarOpen() && glassActor.getSnapshot().context.value) glassActor.send({ type: "TOGGLE" });
@@ -513,7 +533,7 @@ export default function App() {
     // A broadcast from a write this window did not start wins; our own late echoes arrive while writing and are ignored.
     const stop = window.desktop!.onGlass?.(event => glassActor.send({ type: "BROADCAST", value: event?.visible === true, order: event?.order }));
     return () => { current = false; stop?.(); };
-  }, [glassSupported, session.folder, glassActor]);
+  }, [glassSupported, glassStateVault, glassActor]);
   const studyBarOpen = useEffectEvent(() => studyBar);
   // A tool opened before the read answered keeps its page, and so does a press that still waits for the page to be drawn.
   const endBorrowedReading = useEffectEvent(() => { if (borrowed && !toolOpen && !opening) learningActor.send({ type: "DISABLE" }); });
@@ -524,7 +544,10 @@ export default function App() {
   }
   const sharedSupported = !!window.desktop?.sharedGlassState;
   const [sharedToggle, sharedActor] = useMachineActor(() => remoteToggleMachine.provide({
-    actors: { write: fromPromise<HostAnswer, { value: boolean }>(async ({ input }) => ({ value: (await host.sharedGlassState!({ action: "write", shared: input.value })).shared === true })) },
+    actors: { write: fromPromise<HostAnswer, { value: boolean }>(async ({ input }) => {
+      const vault = glassStateVaultRef.current;
+      return { value: (await host.sharedGlassState!({ action: "write", shared: input.value, ...(vault ? { vault } : {}) })).shared === true };
+    }) },
     actions: { report: (_, problem) => say.current(problem.reason === "timeout" ? t("Shared glass did not answer. Try again.") : problem.message) },
   }));
   const sharedOn = sharedToggle.context.value;
@@ -534,9 +557,9 @@ export default function App() {
     if (!sharedSupported) return;
     let current = true;
     const generation = sharedActor.getSnapshot().context.generation;
-    void host.sharedGlassState!({ action: "read" }).then(value => { if (current) sharedActor.send({ type: "LOADED", value: value.shared === true, generation }); }).catch(() => {});
+    void host.sharedGlassState!({ action: "read", ...(glassStateVault ? { vault: glassStateVault } : {}) }).then(value => { if (current) sharedActor.send({ type: "LOADED", value: value.shared === true, generation }); }).catch(() => {});
     return () => { current = false; };
-  }, [sharedSupported, session.folder, sharedActor]);
+  }, [sharedSupported, glassStateVault, sharedActor]);
   function toggleSharedGlass() {
     if (sharedSupported) sharedActor.send({ type: "TOGGLE" });
   }
@@ -585,10 +608,10 @@ export default function App() {
     return best;
   }
   // ◌ Tu pliegue: sections resting READ_DWELL on the rich page count as opened, as they do in the fold. Local only.
-  const readNote = vaultRelative(session.folder, active?.path);
-  const readMemory = active ? (session.folder && readNote ? studyMemory(session.folder, readNote) : active.id) : null;
+  const readNote = openRelative;
+  const readMemory = active ? (noteVault && noteKey ? studyMemory(noteVault, noteKey) : active.id) : null;
   const draftKey = active ? active.path || active.id : "";
-  const studyKey = active ? `${active.id}:${active.path}:${session.folder}` : null;
+  const studyKey = active ? `${active.id}:${active.path}:${noteVault}` : null;
   const recordPageRead = useEffectEvent((memory: string) => {
     const scroller = document.querySelector<HTMLElement>(foldScroller), headings = editor()?.readingContext()?.headings;
     if (!scroller || !headings || document.hidden) return;
@@ -680,7 +703,7 @@ export default function App() {
   // Opens a vault note and selects the block `locate` finds in it; false when the block is gone.
   async function revealSource(note: string, locate: (record: DocumentRecord) => Promise<SourceBlock | null | undefined> | SourceBlock | null | undefined) {
     const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === note);
-    const current = vaultRelative(session.folder, active?.path) === note ? active : null;
+    const current = noteKey === note ? active : null;
     const record = current || (file && await session.openToken(file.token));
     if (!record) throw new Error(t("Linked note is not in this folder."));
     const target = await locate(record);
@@ -692,10 +715,10 @@ export default function App() {
     if (cleanVisible) closeClean();
     return true;
   }
-  async function locateStudySource(note: string, content: string, source: string) {
+  async function locateStudySource(note: string, content: string, source: string, vault?: string | null) {
     const clip = readingClipId(source);
     if (!clip) return estudioSource(content, source);
-    const reply = await window.desktop?.glass?.<DesktopReply<{ magnet?: { fields?: Record<string, unknown> } }>>({ action: "show", note, magnet: clip });
+    const reply = await window.desktop?.glass?.<DesktopReply<{ magnet?: { fields?: Record<string, unknown> } }>>({ action: "show", note, ...(vault ? { vault } : {}), magnet: clip });
     const fields = reply?.ok ? reply.value?.magnet?.fields : undefined;
     if (fields?.kind !== "clip" || typeof fields.text !== "string") return undefined;
     const position = anchorFrom(fields.anchor)?.landmarks.find(mark => mark.kind === "position");
@@ -704,7 +727,7 @@ export default function App() {
     return from === null ? undefined : { from, to: from + quote.length, line: 1 + (text.slice(0, from).match(/\n/gu)?.length ?? 0) };
   }
   async function openStudySource(card: SrsCard) {
-    const found = await revealSource(card.note, record => locateStudySource(card.note, record.content, card.source));
+    const found = await revealSource(card.note, record => locateStudySource(card.note, record.content, card.source, noteVault));
     if (!found) throw new Error(t("Source changed"));
   }
   async function openCourseSource(file: FileEntry, line: number, source?: string) {
@@ -758,20 +781,36 @@ export default function App() {
     return line;
   }
   const activeEditorReady = active ? readyEditors[active.id] : undefined;
-  // A new note is there to be written in: its editor takes the caret as soon as it is ready.
+  // A new note is there to be written in: leave blocking modes and focus its editor as soon as it is writable.
   const createdFrom = useRef<string>(undefined);
-  function createNote() { createdFrom.current = activeId; void session.create(); }
-  useEffect(() => {
-    if (createdFrom.current === undefined || createdFrom.current === activeId || !activeEditorReady) return;
-    createdFrom.current = undefined;
-    editors.current.get(activeId)?.focus();
-  }, [activeId, activeEditorReady]);
+  function createNote() {
+    if (glassActor.getSnapshot().context.value) toggleGlass();
+    learningActor.send({ type: "DISABLE" });
+    setBorrowed(false);
+    setStudyBar(false);
+    setOpening(null);
+    setExploded(false);
+    setFlattening(false);
+    setShowFiles(false);
+    setDrawer(false);
+    closeFlashcards();
+    setTutor(null);
+    closeFold();
+    viewActor.send({ type: "CLOSE_CLEAN" });
+    setFoldReturn(null);
+    foldLeft.current = null;
+    leavePageOnly();
+    learningOffFocus.current = undefined;
+    if (canvasRequest) void showCanvas(null);
+    pluginRuntime.current?.unlockReadOnly();
+    createdFrom.current = activeId;
+    void session.create();
+  }
   const payloadSupported = !!window.desktop?.payloadRequest;
-  const learningSaved = readingVisible && !!active.path && !!session.folder &&
-    active.path.replaceAll("\\", "/").startsWith(session.folder.replaceAll("\\", "/").replace(/\/?$/, "/"));
-  const ladderModel = useLadder(learningSaved ? vaultRelative(session.folder, active.path) : undefined,
-    session.folder, active?.diskHash ?? null, !!active && active.content === active.savedContent && !active.conflict, preferences);
-  const tutorKey = learningSaved && payloadSupported && activeEditorReady ? `${active.id}:${active.path}:${session.folder}` : null;
+  const learningSaved = readingVisible && !!noteKey && !!noteVault;
+  const ladderModel = useLadder(learningSaved ? noteKey : undefined,
+    noteVault, active?.diskHash ?? null, !!active && active.content === active.savedContent && !active.conflict, preferences);
+  const tutorKey = learningSaved && payloadSupported && activeEditorReady ? `${active.id}:${active.path}:${noteVault}` : null;
   const tutorOpen = !!tutorKey && tutor === tutorKey;
   // Payload and the Tutor curtain share the side slot; the editor being ready is not a Tutor.
   // Keying this on tutorKey hid Payload in every Learning session whose editor stayed mounted.
@@ -813,6 +852,11 @@ export default function App() {
     setPageOnlySince(pageDoors.some((door, index) => door && door !== pageOnlySince[index]) ? null : pageDoors);
   }
   const pageOnly = !!pageOnlySince && !!active;
+  useLayoutEffect(() => {
+    if (createdFrom.current === undefined || createdFrom.current === activeId || !activeEditorReady || learningEnabled || readOnly || pageOnly) return;
+    createdFrom.current = undefined;
+    editors.current.get(activeId)?.focus();
+  }, [activeId, activeEditorReady, learningEnabled, readOnly, pageOnly]);
   // Layers closed, or hidden by Focus mode or Reader, before the press could act: it must not act by itself later.
   if (pressWaits && (!learningEnabled || focus || pageOnly)) setOpening(null);
   // The fold unmounts only when foldShown turns false or its key (note, memory) changes, so a leave is settled in the commit
@@ -878,7 +922,7 @@ export default function App() {
     if (layersVisible) { setBorrowed(true); setShowFiles(true); }
     setSidebar(false);
   }
-  const drawVisible = glassOn && readingVisible && !foldVisible && !pageOnly;
+  const drawVisible = glassOn && readingVisible && !!noteKey && !foldVisible && !pageOnly;
   const studyVisible = readingVisible && !pageOnly && (foldVisible || studyBar && !glassOn);
   const toolShown = readingVisible && (glassOn || studyBar || foldVisible || exploded || flattening || tutorOpen || opening === "tutor" || !!canvasRequest?.filling || !!flashcardPanel);
   const toolOpen = toolShown || readingVisible && pressWaits;
@@ -972,13 +1016,33 @@ export default function App() {
     if (toolShown) { setBorrowed(true); setShowFiles(true); } else toggleReading();
     if (columnBefore.current === "hidden") { if (halfTile) setDrawer(false); setSidebar(false); }
   }
+  function leaveLayersForFiles() {
+    if (!readingVisible) return;
+    if (pressWaits) setOpening(null);
+    if (toolShown) {
+      setBorrowed(true);
+      setShowFiles(true);
+    } else {
+      setBorrowed(false);
+      setShowFiles(false);
+      learningOffFocus.current = document.activeElement;
+      learningActor.send({ type: "DISABLE" });
+    }
+  }
   function pressFiles() {
-    if (!filesVisible) { railPress.current = { view: tab, tab, hidden: true, sheets: layersVisible }; openFilesRail(); return; }
+    if (!filesVisible) {
+      railPress.current = { view: tab, tab, hidden: true, sheets: layersVisible && toolShown };
+      leaveLayersForFiles();
+      openFilesRail();
+      return;
+    }
     const sheets = railPress.current?.sheets && readingVisible && !borrowed;
     railPress.current = null;
     if (sheets) setShowFiles(false); else toggleSidebar();
   }
   function pressDraw() {
+    if (!active) { session.setMessage(t("Open a note first.")); return; }
+    if (!active.path) { session.setMessage(t("Save the note first.")); return; }
     if (drawVisible) { toggleGlass(); return; }
     if (foldVisible) toggleFold();
     setStudyBar(false);
@@ -986,7 +1050,7 @@ export default function App() {
     if (!glassActor.getSnapshot().context.value) toggleGlass();
   }
   // OM-169: a board card pinned to its note, or played there, lands in Draw. With every view closed nothing else would answer it.
-  const requestNote = vaultRelative(session.folder, active?.path);
+  const requestNote = noteKey;
   const drawForRequest = useEffectEvent(() => { if (!drawVisible && (pinWaiting(requestNote) || playWaiting(requestNote))) pressDraw(); });
   useEffect(() => {
     const frame = requestAnimationFrame(() => drawForRequest());
@@ -1066,17 +1130,16 @@ export default function App() {
     window.addEventListener("keydown", close);
     return () => { window.removeEventListener("keydown", look, true); window.removeEventListener("keydown", close); };
   }, []);
-  const noteOnDisk = !!active?.path && !!session.folder;
   const needsNote = active ? undefined : t("Open a note first.");
   const views: Partial<Record<ViewId, View>> = {
     files: { on: filesVisible, press: pressFiles },
     layers: readingSupported ? { on: layersVisible, press: () => commands.current({ action: "reading-layers" }), reason: needsNote } : undefined,
     study: readingSupported ? { on: studyVisible, press: pressStudy, reason: needsNote } : undefined,
-    draw: glassSupported && readingSupported ? { on: drawVisible, press: pressDraw, reason: needsNote } : undefined,
+    draw: glassSupported && readingSupported ? { on: drawVisible, press: pressDraw, reason: needsNote ?? (noteOnDisk ? undefined : t("Save the note first.")) } : undefined,
     board: readingSupported || host.canvas ? { on: exploded && readingVisible || !!canvasRequest, press: pressBoard,
       reason: !session.ready || active && readingSupported || session.folder && host.canvas ? undefined : host.canvas ? t("Open a folder first.") : needsNote } : undefined,
     reader: { on: pageOnly, press: () => commands.current({ action: "page-only" }), reason: needsNote },
-    tutor: payloadSupported && readingSupported ? { on: tutorOpen && !pageOnly, press: pressTutor, reason: needsNote ?? (noteOnDisk ? undefined : t("Save the note in the open folder first.")) } : undefined,
+    tutor: payloadSupported && readingSupported ? { on: tutorOpen && !pageOnly, press: pressTutor, reason: needsNote ?? (noteOnDisk ? undefined : t("Save the note first.")) } : undefined,
     outline: { on: outlineOn && !!active && !pageOnly, press: pressOutline, reason: needsNote },
   };
   function enterPageOnly() {
@@ -1477,24 +1540,24 @@ export default function App() {
     catch (e) { session.setMessage(fileError(e, t("This file could not be read."))); }
   }
   const flashcardsVisible = !!flashcardPanel && flashcardPanel.id === active?.id
-    && flashcardPanel.path === active.path && flashcardPanel.folder === session.folder;
+    && flashcardPanel.path === active.path && flashcardPanel.folder === noteVault;
   const closeFlashcards = () => setFlashcardPanel(null);
   function openFlashcards(target?: FlashcardPanel["target"], answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]) {
-    if (window.desktop?.readingStore && active?.path && session.folder) {
+    if (window.desktop?.readingStore && active?.path && noteVault) {
       setTutor(null);
       if (halfTile) setDrawer(false);
-      setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, target, answer, highlights });
+      setFlashcardPanel({ id: active.id, path: active.path, folder: noteVault, target, answer, highlights });
     }
   }
   // One Study flow door (Make → Quiz → Grade → Review): Learning mode hosts the panel, so it turns on.
   function openStudy(start?: FlashcardPanel["start"], generate?: boolean) {
     if (!readingSupported) { session.setMessage(t("Study cards need the desktop app.")); return; }
-    if (!active?.path || !session.folder) { session.setMessage(t("Save this note in the open folder to study it.")); return; }
+    if (!active?.path || !noteVault) { session.setMessage(t("Save the note first.")); return; }
     if (editor()?.composing()) return;
     borrowReading();
     setTutor(null);
     if (halfTile) setDrawer(false);
-    setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, start, generate });
+    setFlashcardPanel({ id: active.id, path: active.path, folder: noteVault, start, generate });
   }
   const studyOpen = useEffectEvent((event: Event) => {
     const detail = (event as CustomEvent<{ start?: FlashcardPanel["start"]; generate?: boolean }>).detail;
@@ -1520,12 +1583,12 @@ export default function App() {
   // Spaced Repetition port drafts open in Study cards for review; Learning mode hosts that panel, so it turns on.
   function importCards(drafts: NonNullable<FlashcardPanel["imported"]>["drafts"], found: number) {
     if (!readingSupported) throw new Error(t("Study cards need the desktop app."));
-    if (!active?.path || !session.folder) throw new Error(t("Save this note in the open folder to import its cards."));
+    if (!active?.path || !noteVault) throw new Error(t("Save the note first."));
     if (editor()?.composing()) return;
     borrowReading();
     setTutor(null);
     if (halfTile) setDrawer(false);
-    setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, imported: { drafts, found } });
+    setFlashcardPanel({ id: active.id, path: active.path, folder: noteVault, imported: { drafts, found } });
   }
   // `edit`: the command that turned the mode off; it runs once the editor is writable.
   function toggleReading(edit?: Command) {
@@ -1559,13 +1622,15 @@ export default function App() {
   function openSidebar() {
     leavePageOnly();
     if (crowded) setTutor(null);
-    if (readingVisible && halfTile) {
+    const willRead = learningNow() && !!active && !focus && painted;
+    if (willRead && halfTile) {
       setTutor(null); setPayload(null); closeFlashcards(); setDrawer(true);
     } else { if (drawerTile()) setPayload(null); setSidebar(true); }
   }
   // The page starts alone: the files column opens on request and the next start remembers it. The layers list never counts as that request.
   function keepFiles(shown: boolean) {
-    if (!drawerTile() && !(readingVisible && halfTile)) setSetting(filesColumnKey, shown ? "shown" : "hidden");
+    const willRead = learningNow() && !!active && !focus && painted;
+    if (!drawerTile() && !(willRead && halfTile)) setSetting(filesColumnKey, shown ? "shown" : "hidden");
   }
   function toggleSidebar() {
     sidebarChosen.current = true;
@@ -1606,11 +1671,11 @@ export default function App() {
       await fontFacesReady();
       await renderEmbeds(printDocument.current, active.id); freezeEmbeds(printDocument.current, active.id);
       await Promise.all([renderDiagrams(printDocument.current, onPaper), renderMath(printDocument.current), document.fonts.ready]);
-      const glassNote = vaultRelative(session.folder, active.path);
+      const glassNote = noteKey;
       if (glassScope && glassNote && host.glass) {
-        const glass = await host.glass<{ magnets?: { id: string; fields: Record<string, unknown>; kind?: string | null; deleted?: boolean }[] }>({ action: "list", note: glassNote });
+        const glass = await host.glass<{ magnets?: { id: string; fields: Record<string, unknown>; kind?: string | null; deleted?: boolean }[] }>({ action: "list", note: glassNote, ...(noteVault ? { vault: noteVault } : {}) });
         const magnets = (Array.isArray(glass?.magnets) ? glass.magnets : []).filter((magnet: { deleted?: boolean }) => !magnet.deleted);
-        if (magnets.length) await paintGlassPrint(printDocument.current, { note: glassNote, title: active.name, magnets, scope: glassScope });
+        if (magnets.length) await paintGlassPrint(printDocument.current, { note: glassNote, vault: noteVault, title: active.name, magnets, scope: glassScope });
       }
       // Image export never fetches: remote pictures become their alt text.
       if (kind === "png") for (const remote of printDocument.current.querySelectorAll<HTMLImageElement>('img[src^="http:" i],img[src^="https:" i]')) remote.replaceWith(remote.alt);
@@ -1745,7 +1810,8 @@ export default function App() {
         else if (last && !last.hidden) setTab(last.tab);
         else toggleSidebar();
       } else {
-        railPress.current = { view, tab, hidden: !filesVisible, sheets: sidebarVisible && !filesVisible };
+        railPress.current = { view, tab, hidden: !filesVisible, sheets: sidebarVisible && !filesVisible && toolShown };
+        leaveLayersForFiles();
         openFilesRail();
         setTab(view);
       }
@@ -1931,6 +1997,7 @@ export default function App() {
         disabled={!active}
         context={editor()?.context() || ""}
         views={views}
+        onDisabled={session.setMessage}
         theme={theme}
         toggleTheme={toggleTheme}
         cockpit={window.desktop?.glass ? { open: cockpitOpen && !pageOnly, docked: true, show: () => { if (pageOnly) leavePageOnly(); else if (cockpitOpen) { closeCockpit(); return; } openCockpit(); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
@@ -1957,7 +2024,7 @@ export default function App() {
         folder={session.folder}
         headings={headings}
         tab={tab}
-        setTab={value => { setTab(value); if (readingVisible) setShowFiles(true); }}
+        setTab={value => { setTab(value); leaveLayersForFiles(); }}
         sheets={readingVisible ? { selected: !showFiles, show: () => setShowFiles(false), mount: setSheetsRoot } : undefined}
         select={id => { showPicked(); session.setActiveId(id); }}
         openToken={token => void openListed(token)}
@@ -2095,10 +2162,10 @@ export default function App() {
               key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} draftKey={draftKey} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
               reportTooShort={setFoldTooShort} reportPercents={setFoldPercents}
               ladderModel={ladderModel}
-              askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
+              askNote={learningSaved ? noteKey : undefined} saved={active.content === active.savedContent}
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
               reveal={(line, y, estudioCase, audio) => { foldReveal.current = { id: active.id, line, y, estudioCase, audio }; closeFold(); }} marks={foldMarks}
-              note={vaultRelative(session.folder, active.path) ?? ""} vault={session.folder} out={() => foldOut.current}
+              note={noteKey ?? ""} vault={noteVault} out={() => foldOut.current}
               savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}
               editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
@@ -2109,8 +2176,8 @@ export default function App() {
               <button type="button" className="leave-focus" onClick={returnToFold}>{t("Back to fold · Esc")}</button>}
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={studyKey} id={active.id} content={settledContent} editor={editor}
-              note={vaultRelative(session.folder, active.path)} vault={session.folder}
-              saved={learningSaved} cleanVisible={cleanVisible} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} layersOpen={layersVisible}
+              note={noteKey} vault={noteVault}
+              saved={learningSaved} onDisk={noteOnDisk} cleanVisible={cleanVisible} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported && !!noteKey} toggleGlass={glassSupported ? toggleGlass : undefined} layersOpen={layersVisible}
               studyBar={{ open: studyVisible, set: setStudyBar }} flattenSoon={opening === "flatten"} onFlatten={(open, problem) => { setOpening(null); setFlattening(open); if (problem) session.setMessage(problem); }} explodeSoon={opening === "explode"} onExplode={open => { setOpening(null); setExploded(open); }} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               notKept={reason => session.setMessage(t("A change to “{{note}}” was not kept. {{reason}}", { note: active.name, reason: t(reason) }))}
@@ -2142,7 +2209,7 @@ export default function App() {
               }}
               closeCards={closeFlashcards} cardsKind={!flashcardsVisible || !flashcardPanel ? undefined : flashcardPanel.start ? "study" : "cards"}
               cards={flashcardsVisible && flashcardPanel && <Suspense fallback={null}><Flashcards
-                id={active.id} memory={draftKey} note={vaultRelative(session.folder, active.path)} content={active.content} panel={flashcardPanel} close={closeFlashcards}
+                id={active.id} memory={draftKey} note={noteKey} vault={noteVault} content={active.content} panel={flashcardPanel} close={closeFlashcards}
               /></Suspense>}
             /></Suspense>}
             {scratchpadOpen && <Scratchpad draftKey={draftKey} saving={!!scratch} save={setScratch} close={() => closeScratchpad(scratchpad.from)} />}
@@ -2225,7 +2292,7 @@ export default function App() {
         inventoryIncomplete={session.inventoryIncomplete} close={() => setCourse(null)} open={openCourseSource}
       /></Suspense>}
       {dialog === "encoding" && active && <EncodingDialog key={active.id} record={active} change={session.changeEncoding} close={closeDialog} />}
-      {dialog === "glass-export" && active && <GlassExport key={active.id} note={vaultRelative(session.folder, active.path) ?? ""} close={closeDialog} pdf={scope => exportDocument("pdf", undefined, scope)} />}
+      {dialog === "glass-export" && active && <GlassExport key={active.id} note={noteKey ?? ""} vault={noteVault} close={closeDialog} pdf={scope => exportDocument("pdf", undefined, scope)} />}
       {dialog === "image-export" && active && <ImageExport key={active.id} selection={Boolean(imageRange.current)} close={closeDialog} run={choice => { closeDialog(); return exportDocument("png", undefined, undefined, choice); }} />}
       {dialog === "recent" && <RecentDialog entries={session.recent} action={session.recentAction} close={closeDialog} />}
       {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => {
@@ -2260,7 +2327,7 @@ export default function App() {
         studyPlan={host.studyPlanGet && window.desktop?.glass ? { files: session.files, saveNotes: savePicked, openStudyPlan: () => void openCockpit() } : undefined}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
       <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} removeTheme={removeTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog} saveSession={() => host.persist({ documents: session.documents, activeId: session.activeId })} agentSlot={readingSupported ? agentSlot.set : undefined}
-        foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}
+        foldNote={noteVault && noteKey && active?.diskHash && !active.missing ? { key: studyMemory(noteVault, noteKey), name: noteKey } : undefined} />}
       </Suspense>
       <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} defaults={id => ({ ...[...bundledPlugins, ...installedPlugins].find(item => item.id === id)?.config, ...defaultPluginConfig(id) })} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
       {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} rendered={renderedView} disabled={!active} context={editor()?.context() || ""} close={closeDialog} />}

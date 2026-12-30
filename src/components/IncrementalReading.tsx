@@ -20,8 +20,8 @@ interface Clips { clips: ClipPage[]; trashed: Set<string>; locked: boolean }
 const extractId = /^reading-[a-f0-9]{32}$/u;
 const sourceOf = (id: string) => `reading:${id}`;
 
-async function glass<T>(note: string, action: string, fields?: Record<string, unknown>): Promise<T> {
-  const reply = await window.desktop?.glass?.({ note, action, ...fields });
+async function glass<T>(note: string, action: string, fields?: Record<string, unknown>, vault?: string | null): Promise<T> {
+  const reply = await window.desktop?.glass?.({ note, ...(vault ? { vault } : {}), action, ...fields });
   if (!reply?.ok) throw new Error(reply?.error || t("Reading storage is unavailable."));
   return reply.value as T;
 }
@@ -74,8 +74,8 @@ function selectionKeys(event: KeyboardEvent<HTMLTextAreaElement>, spans: ReturnT
   return true;
 }
 
-export default function IncrementalReading({ note, snapshot, saved, currentText, close }: {
-  note: string; snapshot: ReadingContext; saved: boolean; currentText(): string | undefined; close(): void;
+export default function IncrementalReading({ note, vault, snapshot, saved, currentText, close }: {
+  note: string; vault?: string | null; snapshot: ReadingContext; saved: boolean; currentText(): string | undefined; close(): void;
 }) {
   const [progress, setProgress] = useState<Progress>();
   const [cards, setCards] = useState<Card[]>([]);
@@ -107,8 +107,8 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
     let active = true;
     void (async () => {
       try {
-        const list = await glass<{ magnets?: GlassMagnet[]; trash?: GlassMagnet[]; layers?: { notes?: { locked?: boolean } } }>(note, "list");
-        const state = await glass<ReadingState>(note, "reading-state");
+        const list = await glass<{ magnets?: GlassMagnet[]; trash?: GlassMagnet[]; layers?: { notes?: { locked?: boolean } } }>(note, "list", undefined, vault);
+        const state = await glass<ReadingState>(note, "reading-state", undefined, vault);
         if (!active) return;
         const extracts = (list.magnets ?? []).flatMap(item => {
           const clip = extractId.test(item.id) && clipFromMagnet(item);
@@ -121,7 +121,7 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
       } catch (failure) { if (active) setError(t((failure as Error).message)); }
     })();
     return () => { active = false; };
-  }, [note, reload]);
+  }, [note, vault, reload]);
 
   useEffect(() => {
     const midnight = new Date();
@@ -159,7 +159,7 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
   function update(fields: Record<string, unknown>, verify = false) {
     run(async () => {
       if (verify) requireSource();
-      setProgress(await glass<Progress>(note, "reading-set", fields));
+      setProgress(await glass<Progress>(note, "reading-set", fields, vault));
       setExtract(null);
     });
   }
@@ -174,9 +174,9 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
       if (!placement) throw new Error(t("Select text within a source paragraph."));
       const id = `reading-${sha256(JSON.stringify([at, text])).slice(0, 32)}`;
       if (!clips.clips.some(item => item.id === id)) {
-        const result = clips.trashed.has(id) ? await glass<{ magnet?: GlassMagnet }>(note, "restore", { magnet: id })
+        const result = clips.trashed.has(id) ? await glass<{ magnet?: GlassMagnet }>(note, "restore", { magnet: id }, vault)
           : await glass<{ magnet?: GlassMagnet }>(note, "add", { magnet: id,
-            fields: { ...placement, source: { ...placement.source, path: note }, kind: "clip", text, x: 12, y: 12, folded: true } });
+            fields: { ...placement, source: { ...placement.source, path: note }, kind: "clip", text, x: 12, y: 12, folded: true } }, vault);
         const next = result.magnet && clipFromMagnet(result.magnet);
         if (!next) throw new Error(t("Reading storage is unavailable."));
         setClips(current => ({ ...current, clips: [next, ...current.clips] }));
@@ -196,7 +196,7 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
     const magnet = `ir-card-${sha256(JSON.stringify([source, choice.front, choice.back])).slice(0, 32)}`;
     const card = { ...choice, source, magnet };
     run(async () => {
-      await glass(note, "srs-card", { ...card, suspended: false });
+      await glass(note, "srs-card", { ...card, suspended: false }, vault);
       window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
       setCards(current => [...current.filter(item => item.magnet !== magnet), card]);
       setChoice(null);
@@ -215,7 +215,7 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
 
   function unschedule(card: Card) {
     run(async () => {
-      await glass(note, "srs-card", { magnet: card.magnet, suspended: true });
+      await glass(note, "srs-card", { magnet: card.magnet, suspended: true }, vault);
       window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
       setCards(current => current.filter(item => item.magnet !== card.magnet));
     });
@@ -277,7 +277,7 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
             </div>}
             <div className="dialog-actions">
               {!scheduled.length && <button type="button" disabled={busy || clips.locked} onClick={() => run(async () => {
-                await glass(note, "delete", { magnet: clip.id });
+                await glass(note, "delete", { magnet: clip.id }, vault);
                 setClips(current => ({ ...current, trashed: new Set([...current.trashed, clip.id]), clips: current.clips.filter(item => item.id !== clip.id) }));
                 setSelected(""); setChoice(null); setRemoved(clip);
               })}>{t("Remove extract")}</button>}
@@ -291,7 +291,7 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
         </section>}
         {removed && <div className="study-actions">
           <button type="button" disabled={busy || clips.locked} onClick={() => run(async () => {
-            await glass(note, "restore", { magnet: removed.id });
+            await glass(note, "restore", { magnet: removed.id }, vault);
             setClips(current => ({ ...current, clips: [removed, ...current.clips] }));
             focusAnswer.current = true;
             setSelected(removed.id); setRemoved(undefined);

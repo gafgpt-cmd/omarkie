@@ -274,7 +274,10 @@ export class DocumentStore {
   async listFolder(root, only, limits) {
     const tokens = new Map(), files = [];
     let truncated = false, skipped = 0;
-    const walk = async (directory, depth) => {
+    const canonicalRoot = await realpath(root).catch(() => root);
+    // Active ancestor realpaths guard against symlink cycles while allowing non-cyclic link hubs.
+    const ancestors = new Set([canonicalRoot]);
+    const walk = async (directory, depth, inLink) => {
       let entries;
       try { entries = await readdir(directory, { withFileTypes: true }); }
       catch (error) {
@@ -284,35 +287,60 @@ export class DocumentStore {
       }
       entries.sort((a, b) => fileNameOrder.compare(a.name, b.name));
       for (const entry of entries) {
+        const file = path.join(directory, entry.name);
         if (
-          only && !only.has(path.join(directory, entry.name)) ||
+          only && !only.has(file) ||
           entry.name.startsWith(".") ||
-          entry.name === "node_modules" ||
-          entry.isSymbolicLink() ||
-          !(entry.isDirectory() || entry.isFile() && listed.test(entry.name))
+          entry.name === "node_modules"
         )
           continue;
+        const symlink = entry.isSymbolicLink();
+        if (!symlink && !(entry.isDirectory() || entry.isFile() && listed.test(entry.name))) continue;
+        let metadata;
+        try { metadata = await stat(file); }
+        catch (error) {
+          // Broken links and kernel symlink loops are skipped intentionally without poisoning vault snapshots as truncated.
+          if (!symlink || (error.code !== "ENOENT" && error.code !== "ELOOP")) skipped++;
+          continue;
+        }
+        const isDir = metadata.isDirectory();
+        if (!isDir && !metadata.isFile()) continue;
+        let target = file;
+        if (symlink || inLink) {
+          try { target = await realpath(file); }
+          catch { skipped++; continue; }
+        }
+        if (isDir) {
+          if (ancestors.has(target)) continue;
+        } else if (!listed.test(symlink ? target : entry.name)) {
+          continue;
+        }
         if (files.length >= limits.entries) {
           truncated = true;
           return;
         }
-        const file = path.join(directory, entry.name);
-        let metadata;
-        try { metadata = await lstat(file); }
-        catch { skipped++; continue; }
-        if (metadata.isSymbolicLink() || !(metadata.isDirectory() || metadata.isFile() && listed.test(entry.name))) continue;
         const token = digest(file);
         tokens.set(token, file);
         files.push({
           token,
           name: entry.name,
           relative: path.relative(root, file),
-          path: file, isDirectory: String(metadata.isDirectory()), modified: String(metadata.mtimeMs / 1000), created: String(metadata.birthtimeMs / 1000),
+          path: file,
+          ...(target !== file ? { target } : {}),
+          isDirectory: String(isDir),
+          modified: String(metadata.mtimeMs / 1000),
+          created: String(metadata.birthtimeMs / 1000),
         });
-        if (metadata.isDirectory()) { if (depth < limits.depth) await walk(file, depth + 1); else truncated = true; }
+        if (isDir) {
+          if (depth < limits.depth) {
+            ancestors.add(target);
+            try { await walk(file, depth + 1, symlink || inLink); }
+            finally { ancestors.delete(target); }
+          } else truncated = true;
+        }
       }
     };
-    await walk(root, 0);
+    await walk(root, 0, false);
     return { files, tokens, truncated, skipped };
   }
   async openToken(token) {
@@ -347,7 +375,7 @@ export class DocumentStore {
     const { files } = await this.scan(this.folder), open = new Set([...this.records.values()].map(item => item.path));
     let found = null;
     for (const file of files) {
-      if (file.isDirectory === "true" || open.has(file.path)) continue;
+      if (file.isDirectory === "true" || file.target || open.has(file.path)) continue;
       try { if ((await stat(file.path)).size !== size || digest(await readFile(file.path)) !== record.diskHash) continue; }
       catch { continue; }
       if (found) return null;

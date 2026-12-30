@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld("desktop", {
   showcase: () => call("showcase"),
   scan: () => call("scan"),
   adoptFolder: id => call("adoptFolder", id),
+  noteScope: id => call("noteScope", id),
   readingStore: (id, request) => call("readingStore", id, request),
   glassState: request => call("glassState", request),
   onGlass: callback => {
@@ -87,7 +88,7 @@ contextBridge.exposeInMainWorld("desktop", {
   exportGlass: request => call("glassExport", request),
   importGlass: () => call("glassImport"),
   anki: (action, request) => call("anki", action, request),
-  sharedGlass: note => call("sharedGlass", note),
+  sharedGlass: (note, vault) => call("sharedGlass", note, vault),
   sharedGlassState: request => call("sharedGlassState", request),
   onGlassChanged: callback => {
     const listener = (_, event) => callback(event);

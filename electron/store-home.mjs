@@ -18,17 +18,22 @@ async function registry() {
 }
 
 export function storeHomesIn(directory) { appData = directory; homes.clear(); }
+export const storeAppData = () => appData;
 export const storeHome = root => homes.get(root) ?? path.join(root, ".omarkie");
 
 export async function settleHome(root) {
   if (homes.has(root)) return homes.get(root);
-  let home = path.join(root, ".omarkie");
-  if (appData && !await exists(home)) {
+  let home = path.join(root, ".omarkie"), found = await exists(home);
+  if (appData && !found) {
     const entry = (await registry())[root], vaultId = entry?.mode === "outside" && goodVaultId(entry.vaultId);
     const away = vaultId && path.join(appData, "glass-vaults", vaultId);
-    if (away && await exists(path.join(away, "settings.json"))) home = await realpath(away);
+    if (away && await exists(path.join(away, "settings.json"))) {
+      home = await realpath(away);
+      found = true;
+    }
   }
-  homes.set(root, home);
+  // Cache only an existing store home: a first write to an outside note can create the app-data home later.
+  if (found) homes.set(root, home);
   return home;
 }
 

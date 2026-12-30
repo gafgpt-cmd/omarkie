@@ -1382,7 +1382,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (note && scope) void queueGlassWrite(scope, () => readDepths(note)).catch(() => undefined);
     void load();
     const subscribe = window.desktop?.onGlassChanged;
-    const stop = subscribe?.((event: { note?: string; action?: string; markdownChanged?: boolean } | undefined) => {
+    const stop = subscribe?.((event: { note?: string; action?: string; vault?: string; markdownChanged?: boolean } | undefined) => {
+      if (event?.vault && vault && event.vault !== vault) return;
       if (event && (event.note === latest.current.note || event.action === "bring" && !event.note)) {
         historyConflict.current = undefined;
         if (!event.action?.startsWith("swap-") || event.markdownChanged) setMergeDone(false);
@@ -3047,7 +3048,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   // Ask AI: the connected local agent summarizes the selection, or the whole note after a yes, into an AI card.
   const aiReady = !!live?.owner;
-  const aiSetup = t(live ? "Connect an AI agent first: Ask opens its settings." : "Save the note inside the open folder to use AI.");
+  const aiSetup = t(live ? "Connect an AI agent first: Ask opens its settings." : "Save the note first.");
   const [summaryAsk, setSummaryAsk] = useState<string>();
   const [summaryCut, setSummaryCut] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
@@ -3790,7 +3791,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const line = layout.index ? matchIndexed(layout.index, image.anchor) : null;
     const column = image.wrap === "behind" || image.wrap === "front" ? 0 : layout.blocks?.find(block => block.line === line)?.element?.clientWidth ?? 0;
     const maxWidth = column ? Math.max(imageDefaults.minW, Math.round(column * 0.6)) : undefined;
-    return <GlassImageFrame key={image.id} image={image} place={place} selected={selected === image.id} note={note} scroller={scroller}
+    return <GlassImageFrame key={image.id} image={image} place={place} selected={selected === image.id} note={note} vault={vault} scroller={scroller}
       paintHost={underHost} maxWidth={maxWidth} onSelect={() => { setSelected(image.id); setSelectedArrow(undefined); setEditing(undefined); }}
       onPatch={(patch, persist) => patchImage(image.id, patch, persist)}
       onDrop={drop => imageDrop(image, drop)}
@@ -4449,9 +4450,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   </div>;
 
   return <>
-    {landmarksShown && (!solo || solo === "landmarks") && <GlassLandmarks editor={editor} root={root} nodes={nodes} groups={promptGroups} note={note}
+    {landmarksShown && (!solo || solo === "landmarks") && <GlassLandmarks editor={editor} root={root} nodes={nodes} groups={promptGroups} note={note} vault={vault}
       saved={documentSaved} magnets={landmarks} seeds={seeds} />}
-    {note && !scrub && <BubbleLayer editor={editor} root={root} note={note} live={live} pin={pinCard} magnets={comments} reload={reloadAfterMutation}
+    {note && !scrub && <BubbleLayer editor={editor} root={root} note={note} vault={vault} live={live} pin={pinCard} magnets={comments} reload={reloadAfterMutation}
       onDelete={removeMark} onSendBoard={host.canvas ? sendComment : undefined} exam={study.exam} reveal={revealItem} />}
     {createPortal(<>
     {tool === "cutout" && !capturing && <div className={`glass-scissors-overlay ${cutMode}`} role="region" aria-label={t("Cut a selection")}
@@ -4675,7 +4676,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           onDelete={() => { setLabelEditing(undefined); removeMark(label.id); }} />;
       })}
       {shownCards.map(card => { const place = layout.places[card.id]; return place?.status !== "resolved" ? null :
-        <GlassCardView key={card.id} card={study.exam ? { ...card, folded: true } : card} place={{ x: place.x, y: place.y, width: place.width }} note={note!} live={live}
+        <GlassCardView key={card.id} card={study.exam ? { ...card, folded: true } : card} place={{ x: place.x, y: place.y, width: place.width }} note={note!} vault={vault} live={live}
           onToggle={() => { if (!latest.current.study.exam) toggleCard(card.id); }}
           onCached={(answer, answerAt) => patchCard(card.id, { answer, answerAt })}
           onMark={marked => patchCard(card.id, { marked })}
@@ -4688,14 +4689,14 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
           onDelete={() => removeMark(card.id)} onMerge={() => void openMerge(card.id)} />; })}
       {compares.map(compare => { const place = layout.places[compare.id];
         if (place?.status !== "resolved" || !note) return null;
-        return <GlassCompareCard key={compare.id} compare={compare} place={place} note={note} images={images}
+        return <GlassCompareCard key={compare.id} compare={compare} place={place} note={note} vault={vault} images={images}
           onChange={value => patchCompare(compare.id, { value }, false)}
           onCommit={value => patchCompare(compare.id, { value })}
           onSwap={() => patchCompare(compare.id, { left: compare.right, right: compare.left })}
           onDelete={() => removeMark(compare.id)} />; })}
       {voices.map(memo => { const place = layout.places[memo.id];
         return place?.status !== "resolved" ? null :
-          <GlassVoice key={memo.id} memo={memo} place={place} note={note!} selected={selected === memo.id}
+          <GlassVoice key={memo.id} memo={memo} place={place} note={note!} vault={vault} selected={selected === memo.id}
             onSelect={() => { setSelected(memo.id); setSelectedArrow(undefined); }}
             onDelete={() => removeMark(memo.id)} />; })}
       {above.map(frame)}
@@ -4721,7 +4722,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     {study.exam && examOpen && <ExamPanel items={examItems} revealed={revealed} index={examIndex} markedOnly={examMarkedOnly}
       onIndex={setExamIndex} onReveal={revealItem} onMarkedOnly={setExamMarkedOnly} onGrade={previewGrade}
       onClose={() => { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); }} />}
-    {!scrub && !view && createPortal(<div role="complementary" aria-label={t("Pencil case")}>{panel}</div>, document.body)}
+    {!scrub && !view && note && createPortal(<div role="complementary" aria-label={t("Pencil case")}>{panel}</div>, document.body)}
     {swapTarget && note && vault && <GlassSwapPanel key={`${swapTarget.id}:${swapOpen}`} note={note} vault={vault} element={swapTarget} live={live}
       onClose={() => setSwapTarget(undefined)}
       onApplied={async markdownChanged => { if (markdownChanged) await reloadNote?.(); await reloadAfterMutation(); }} />}
@@ -4790,7 +4791,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       </section>
     </div>, document.body)}
     {boardOpen && note && <Suspense fallback={<div className="board-loading board-loading-fixed" role="status">{t("Loading board…")}</div>}>
-      <BoardView note={note} magnet={boardOpen.id} name={boardOpen.name} close={() => setBoardOpen(null)} />
+      <BoardView note={note} vault={vault} magnet={boardOpen.id} name={boardOpen.name} close={() => setBoardOpen(null)} />
     </Suspense>}
   </>;
 }

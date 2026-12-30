@@ -6,8 +6,8 @@ import { timestampLabel } from "../../shared/voice.mjs";
 import type { DesktopReply } from "../types";
 
 // G21: the memo magnet is the audio plus its transcript; the audio bytes stay in the vault.
-async function audioUrl(note: string, magnet: string) {
-  const reply = await window.desktop?.glass?.<DesktopReply<{ base64?: string; mime?: string } | null>>({ note, magnet, action: "asset", which: "audio" });
+async function audioUrl(note: string, magnet: string, vault?: string | null) {
+  const reply = await window.desktop?.glass?.<DesktopReply<{ base64?: string; mime?: string } | null>>({ note, ...(vault ? { vault } : {}), magnet, action: "asset", which: "audio" });
   if (!reply?.ok) throw new Error(reply?.error ?? t("The recording could not be opened."));
   const { base64, mime } = reply.value ?? {};
   if (typeof base64 !== "string" || !base64) throw new Error(t("The recording is missing."));
@@ -19,8 +19,8 @@ async function audioUrl(note: string, magnet: string) {
 
 interface Place { x: number; y: number; width: number; height: number }
 
-export default function GlassVoice({ memo, place, note, selected, onSelect, onDelete }: {
-  memo: VoiceMemo; place: Place; note: string; selected: boolean;
+export default function GlassVoice({ memo, place, note, vault, selected, onSelect, onDelete }: {
+  memo: VoiceMemo; place: Place; note: string; vault?: string | null; selected: boolean;
   onSelect(): void; onDelete(): void;
 }) {
   const [playing, setPlaying] = useState(false), [position, setPosition] = useState(0), [error, setError] = useState("");
@@ -45,7 +45,7 @@ export default function GlassVoice({ memo, place, note, selected, onSelect, onDe
       if (!audio.current || !url.current) {
         opening.current = true;
         let opened: string;
-        try { opened = await audioUrl(note, memo.id); } finally { opening.current = false; }
+        try { opened = await audioUrl(note, memo.id, vault); } finally { opening.current = false; }
         if (!shown.current) { URL.revokeObjectURL(opened); return; }
         url.current = opened;
         const element = new Audio(url.current);

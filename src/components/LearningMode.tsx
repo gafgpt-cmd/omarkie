@@ -164,8 +164,8 @@ function measureStudyBar(bar: HTMLDivElement | null) {
 
 const neverChanges = () => () => {};
 
-export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, onListening, scratch, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, fill, onFilled, tutorRequest, recallTutor, followReference, notKept }: {
-  id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
+export default function LearningMode({ id, content, editor, note, vault, saved, onDisk = saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, onListening, scratch, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, fill, onFilled, tutorRequest, recallTutor, followReference, notKept }: {
+  id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; onDisk?: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   followReference(url: string): void;
@@ -740,12 +740,15 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   useEffect(() => {
     if (!magnetNote) return;
     let current = true;
-    const load = () => window.desktop?.glass?.<{ ok?: boolean; value?: { magnets?: GlassMagnet[] } } | null>({ note: magnetNote, action: "list" })
+    const load = () => window.desktop?.glass?.<{ ok?: boolean; value?: { magnets?: GlassMagnet[] } } | null>({ note: magnetNote, ...(vault ? { vault } : {}), action: "list" })
       .then(reply => { if (current && reply?.ok) setLoadedMagnets({ note: magnetNote, values: reply.value?.magnets ?? [] }); }).catch(() => {});
     void load();
-    const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string } | undefined) => { if (!event?.note || event.note === magnetNote) void load(); });
+    const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string; vault?: string } | undefined) => {
+      if (event?.vault && vault && event.vault !== vault) return;
+      if (!event?.note || event.note === magnetNote) void load();
+    });
     return () => { current = false; stop?.(); };
-  }, [magnetNote]);
+  }, [magnetNote, vault]);
   const glassList = useMemo(() => magnets ? glassMarks(magnets, context) : [], [magnets, context]);
   // Lines with a card on the note board ride Fold as board marks: kept through Takeaway, kept by Marks, counted on seams.
   const boardCards = useLinkedCards(foldOpen && note ? note : undefined);
@@ -904,6 +907,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     try {
       const reply = await api({
         note,
+        ...(vault ? { vault } : {}),
         action: "add",
         magnet,
         fields: { kind: "clip", title: "", text: quote, anchor: cardAnchor(target), pin,
@@ -911,7 +915,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       });
       if (!reply?.ok) { setError(t(reply?.error ?? "Could not keep the line.")); return; }
       setSent({ message: "Pulled out as an excerpt", undo: async () => {
-        const undone = await api({ note, action: "delete", magnet });
+        const undone = await api({ note, ...(vault ? { vault } : {}), action: "delete", magnet });
         if (!undone?.ok) throw new Error(undone?.error ?? "Could not keep the line.");
       } });
       dismiss();
@@ -960,7 +964,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     }
     if (foldGlass && note) {
       type Reply = { ok?: boolean; value?: { magnets?: (GlassMagnet & { lives: Life[] })[]; cards?: GrowthCard[] } } | null | undefined;
-      const reply: Reply = await window.desktop?.glass?.<Reply>({ note, action: "growth" }).catch(() => null);
+      const reply: Reply = await window.desktop?.glass?.<Reply>({ note, ...(vault ? { vault } : {}), action: "growth" }).catch(() => null);
       if (!reply?.ok) return null;
       const magnets = reply.value?.magnets ?? [], lives = new Map(magnets.map(magnet => [magnet.id, magnet.lives]));
       const lines = new Map<string, number>();
@@ -1035,13 +1039,13 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     const api = window.desktop?.glass;
     if (target.kind === "page" && glass && api && note && anchor) {
       const magnet = newCardId();
-      const reply = await api({ note, action: "add", magnet, fields: {
+      const reply = await api({ note, ...(vault ? { vault } : {}), action: "add", magnet, fields: {
         kind: "card", card: "fold", layer: "ai-cards", title: "", question: payload.text, answer: payload.quote, link: foldWikiLink(payload), stop: payload.stop,
         anchor: cardAnchor(anchor), x: 0, y: 0, w: 300, folded: false,
       } });
       if (!reply?.ok) throw new Error(reply?.error ?? t("Could not keep the line."));
       return { message: t("Card pinned beside line {{line}}", { line: anchor.line }), line: anchor.line, undo: async () => {
-        const undone = await api({ note, action: "delete", magnet });
+        const undone = await api({ note, ...(vault ? { vault } : {}), action: "delete", magnet });
         if (!undone?.ok) throw new Error(undone?.error ?? t("Could not keep the line."));
       } };
     }
@@ -1542,7 +1546,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         <button type="button" data-study-open aria-pressed={cardsShown === "study"} title={t("Study: Make → Quiz → Grade → Review in one place. Starts the quiz when this note has cards.")}
           onClick={() => pressCards("study")}><GraduationCap size={15} aria-hidden="true" /><span>{t("Quiz", { context: "view" })}</span></button>
         <button type="button" data-open-cards aria-pressed={cardsShown === "cards"} onClick={() => pressCards("cards")}><SquareStack size={15} aria-hidden="true" /><span>{t("Cards")}</span></button>
-        <StudyQueue note={note} openSource={openStudySource} />
+        <StudyQueue note={note} vault={vault} openSource={openStudySource} />
         <span className="study-bar-gap" aria-hidden="true" />
       </>}
       {foldButton}{foldLevel}<HelpButton topic="fold" />
@@ -1566,7 +1570,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   return <>
     {sheetsRoot ? createPortal(<section className="layers-rail study-rail" aria-label={t("Layers")}>
       {layerList}
-      {!saved && <p>{t("请先打开文件夹并保存文档。")}</p>}
+      {!onDisk && <p>{t("请先打开文件夹并保存文档。")}</p>}
       <div className="layers-base" data-layer-row="original" title={t("Original note: the text itself, always on and locked. Live Preview or Source only change how it shows.")}>
         <LockKeyhole size={13} aria-hidden="true" /><span>{t("Original note")}</span></div>
       {error && !tutorOpen && layersOpen && <p role="alert">{error}</p>}
@@ -1577,7 +1581,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       {picking && <div className="study-move" role="status"><p>{t("Choose a paragraph, another scrap, or the loose tray.")}</p><button type="button" onClick={() => setPicking(undefined)}>{t("取消")}</button></div>}
     </div>}
     {searching && <LearningSearch id={id} open={openSearchHit} close={() => setSearching(false)} />}
-    {dailyReading && note && <Suspense fallback={null}><IncrementalReading note={note} snapshot={dailyReading} saved={glassSaved}
+    {dailyReading && note && <Suspense fallback={null}><IncrementalReading note={note} vault={vault} snapshot={dailyReading} saved={glassSaved}
       currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
     {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} links={explodeLinks} documentId={id} page={root} note={note} magnets={magnets}
       start={exploded ?? undefined} onPullExcerpt={saved && note && window.desktop?.glass ? pullDroppedExcerpt : undefined}
@@ -1595,7 +1599,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       } : undefined}
       onFollow={followFromExplode} onClose={closeExplode} /></Suspense>, writingArea)}
     {root && !pageOnly.on && note && host.canvas && <BoardCards key={`board:${id}:${note}`} root={root} editor={editor} note={note} vault={vault} spread={openBoard ? spreadBoard : undefined} />}
-    {root && !pageOnly.on && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
+    {root && !pageOnly.on && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} vault={vault} />}
     {root && context && !pageOnly.on && (glass || layersOpen
       ? <><GlassLayer key={`${id}:${glass}`} documentId={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved} view={!glass}
           live={live} setupAi={tutor && (() => void goTo(agentSetup))} reloadNote={reloadNote} boardRequest={glass ? boardRequest : undefined} remoteMedia={remoteMedia} onWords={markWords} notKept={notKept} />

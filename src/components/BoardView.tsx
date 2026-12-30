@@ -42,7 +42,7 @@ async function sceneOfPicture(svg: string): Promise<Scene> {
 }
 const boardLanguages: Record<string, string> = { en: "en", es: "es-ES", ro: "ro-RO", zh: "zh-CN" };
 
-export default function BoardView({ note, magnet, name, close }: { note: string; magnet: string; name: string; close(): void }) {
+export default function BoardView({ note, vault, magnet, name, close }: { note: string; vault?: string | null; magnet: string; name: string; close(): void }) {
   const [scene, setScene] = useState<Scene | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "saving" | "saved" | "error">("loading");
   const [warning, setWarning] = useState("");
@@ -75,7 +75,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
 
   useEffect(() => {
     let live = true;
-    void host.glass!<Reply>({ action: "board", mode: "load", note, magnet }).then(async reply => {
+    void host.glass!<Reply>({ action: "board", mode: "load", note, ...(vault ? { vault } : {}), magnet }).then(async reply => {
       if (!live) return;
       if (reply.svg) reply = { ...reply, scene: await sceneOfPicture(reply.svg).catch(() => reply.scene) };
       if (!live) return;
@@ -87,7 +87,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
       setStatus("ready");
     }).catch(error => { if (live) { setError((error as Error).message); setStatus("error"); } });
     return () => { live = false; };
-  }, [note, magnet]);
+  }, [note, vault, magnet]);
 
   const save = useCallback(async function save() {
     if (!latest.current) return;
@@ -96,7 +96,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
     const payload = latest.current;
     dirty.current = false;
     setStatus("saving");
-    const job = pictureOf(payload).catch(() => undefined).then(svg => host.glass!({ action: "board", mode: "save", note, magnet, scene: payload, ...(svg ? { svg } : {}) })).then(() => {
+    const job = pictureOf(payload).catch(() => undefined).then(svg => host.glass!({ action: "board", mode: "save", note, ...(vault ? { vault } : {}), magnet, scene: payload, ...(svg ? { svg } : {}) })).then(() => {
       failed.current = false;
       if (closed.current) return;
       setStatus(dirty.current ? "ready" : "saved");
@@ -111,7 +111,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
     await job;
     // Only edits made during a save that worked follow it at once: a failed save waits for the next edit or for closing.
     if (dirty.current && !failed.current && !closed.current) await save();
-  }, [note, magnet]);
+  }, [note, vault, magnet]);
 
   const schedule = useCallback(() => {
     dirty.current = true;

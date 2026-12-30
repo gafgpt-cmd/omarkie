@@ -17,7 +17,7 @@ export async function vaultSnapshot(store, chaptersOnly = false) {
   const encodings = new Map([...store.records.values()].filter(record => record.path).map(record => [record.path, record.encoding]));
   let truncated = inventory.truncated || inventory.skipped > 0, total = 0, entries = 0;
   const deadline = Date.now() + 5000;
-  for (const entry of inventory.files.filter(entry => entry.isDirectory !== "true" && note.test(entry.name))) {
+  for (const entry of inventory.files.filter(entry => entry.isDirectory !== "true" && !entry.target && note.test(entry.name))) {
     if (Date.now() > deadline) { truncated = true; break; }
     // One note that cannot be read (a name this workflow refuses, gone since the scan, no permission) leaves the inventory incomplete, not unusable.
     try {
@@ -50,7 +50,7 @@ export async function vaultSnapshot(store, chaptersOnly = false) {
 export async function wholeVault(store, { bytes: budget = 128 * 1024 * 1024, milliseconds = 30_000 } = {}) {
   if (!store.folder) throw new Error(t("请先打开文件夹"));
   const inventory = await store.scanWhole(), root = inventory.folder;
-  const listed = inventory.files.filter(entry => entry.isDirectory !== "true" && note.test(entry.name)), notes = new Array(listed.length);
+  const listed = inventory.files.filter(entry => entry.isDirectory !== "true" && !entry.target && note.test(entry.name)), notes = new Array(listed.length);
   const encodings = new Map([...store.records.values()].filter(record => record.path).map(record => [record.path, record.encoding]));
   const deadline = Date.now() + milliseconds;
   let unread = 0, total = 0, next = 0;

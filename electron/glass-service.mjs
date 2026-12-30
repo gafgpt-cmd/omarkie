@@ -148,7 +148,7 @@ function swapDownloadHosts() {
 }
 
 export class GlassService {
-  constructor({ root, appData, device, host = os.hostname(), now = Date.now, faults = {}, t, language, trashItem }) {
+  constructor({ root, appData, device, host = os.hostname(), now = Date.now, faults = {}, t, language, trashItem, preferOutside = false }) {
     if (!root || !appData) throw new Error("Glass storage needs a vault root and an app data folder.");
     this.root = root;
     this.appData = appData;
@@ -156,6 +156,7 @@ export class GlassService {
     this.now = now;
     this.faults = faults;
     this.trashItem = trashItem;
+    this.preferOutside = preferOutside === true;
     this.t = t ?? createTranslator(resolveLanguage(language ?? process.env.OMARKIE_LANGUAGE ?? "en"));
     this.deviceName = device;
     this.pending = [];
@@ -282,7 +283,8 @@ export class GlassService {
     if (insideSettings) assertNoStoreSecrets(insideSettings, "`.omarkie/settings.json`");
     const remembered = await this.registryEntry();
     let vaultId = goodVaultId(insideSettings?.vaultId) ? insideSettings.vaultId : goodVaultId(remembered?.vaultId) ? remembered.vaultId : null;
-    let requested = insideSettings?.mode === "outside" ? "outside" : "inside";
+    const insideExists = Boolean(insideSettings) || await directory(inside);
+    let requested = insideSettings?.mode === "outside" ? "outside" : this.preferOutside && !insideExists ? "outside" : "inside";
     if (!insideSettings && goodVaultId(remembered?.vaultId)) {
       const outside = path.join(this.appData, "glass-vaults", remembered.vaultId);
       const settings = await readJson(path.join(outside, "settings.json"));

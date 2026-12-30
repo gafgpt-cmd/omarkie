@@ -53,7 +53,7 @@ interface Running {
   events: PluginEvents;
   shortcuts: { hotkey: string; callback: () => unknown }[];
   shortcutsPaused?: boolean;
-  file: { freshLock(): void } | null;
+  file: { freshLock(): void; unlock(): void } | null;
   actionMeta?: Record<string,unknown>;
   recorder?: StateRecorder;
 }
@@ -425,6 +425,17 @@ export class PluginRuntime {
   async invoke(id: string, action?: string, callback?: () => unknown) {
     const item = this.running.get(id); if (!item || item.disposed) return;
     try { await (callback ? callback() : item.plugin!.call?.(action || (id === "static_markers" ? "toggle_state" : undefined), item.actionMeta)); } catch (error) { await this.fail(item, error); }
+  }
+  // Creating a new note clears any plugin read-only lock so the person can type immediately.
+  unlockReadOnly() {
+    for (const item of [...this.locks]) {
+      if (item.disposed) continue;
+      if (typeof item.plugin?.unlock === "function") {
+        try { (item.plugin.unlock as () => unknown)(); continue; }
+        catch (error) { void this.fail(item, error); }
+      }
+      item.file?.unlock();
+    }
   }
   private async dispose(item: Running) {
     if (item.disposed) return;

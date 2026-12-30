@@ -31,25 +31,25 @@ export async function glassCall(request: Record<string, unknown>) {
   return reply.value ?? {};
 }
 
-function CardPicture({ note, target }: { note: string; target: string }) {
+function CardPicture({ note, target, vault }: { note: string; target: string; vault?: string | null }) {
   const [picture, setPicture] = useState<{ note: string; target: string; source: string }>();
   const source = picture?.note === note && picture.target === target ? picture.source : undefined;
   useEffect(() => {
     let live = true;
-    void window.desktop?.anki?.<{ ok?: boolean; value?: string } | null>("picture", { note, target }).then(reply => {
+    void window.desktop?.anki?.<{ ok?: boolean; value?: string } | null>("picture", { note, target, ...(vault ? { vault } : {}) }).then(reply => {
       if (live && reply?.ok && reply.value) setPicture({ note, target, source: reply.value });
     }).catch(() => {});
     return () => { live = false; };
-  }, [note, target]);
+  }, [note, target, vault]);
   return source ? <img className="srs-picture" data-srs-picture src={source} alt="" /> : null;
 }
 
 // An imported Anki card keeps its line breaks, and a picture on a line of its own comes from the vault.
-function CardText({ card, text }: { card: SrsCard; text: string }) {
+function CardText({ card, text, vault }: { card: SrsCard; text: string; vault?: string | null }) {
   if (card.source !== "anki") return <>{text}</>;
   return <>{text.split("\n").map((line, index) => {
     const picture = /^!\[[^\]]*\]\(([^)\s]+)\)$/.exec(line);
-    return picture ? <CardPicture key={index} note={card.note} target={picture[1]} /> : <span key={index} className="srs-line">{line}</span>;
+    return picture ? <CardPicture key={index} note={card.note} target={picture[1]} vault={vault} /> : <span key={index} className="srs-line">{line}</span>;
   })}</>;
 }
 
@@ -63,8 +63,8 @@ function sessionPlan(due: readonly SrsCard[], minutes: number, start?: string) {
 
 // Review flow: Space reveals, 1-4 grades. Each answer is written before the next card shows.
 // With `notes` the panel sits inside its caller and reviews only those notes; `start` is the card to show first.
-export default function SrsPanel({ close, openSource, notes, start }: {
-  close(): void; openSource(card: SrsCard): Promise<void>; notes?: ReadonlySet<string>; start?: string;
+export default function SrsPanel({ close, openSource, notes, start, vault }: {
+  close(): void; openSource(card: SrsCard): Promise<void>; notes?: ReadonlySet<string>; start?: string; vault?: string | null;
 }) {
   const inline = notes !== undefined, panel = useRef<HTMLDivElement>(null);
   const [due, setDue] = useState<SrsDue>({ due: [], count: 0, total: 0, learning: 0 });
@@ -94,9 +94,9 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const locked = useRef(false), rescued = useRef(false);
   const [quick, setQuick] = useState(false), quickAt = useRef(0);
   const sheet = useMemo(() => quick ? due.due.filter(entry => entry.dueIn <= 0).map(entry => ({
-    id: entry.id, meta: entry.note, question: <CardText card={entry} text={entry.front} />,
-    answer: entry.back ? <CardText card={entry} text={entry.back} /> : t("No answer stored."),
-  })) : [], [quick, due.due]);
+    id: entry.id, meta: entry.note, question: <CardText card={entry} text={entry.front} vault={vault} />,
+    answer: entry.back ? <CardText card={entry} text={entry.back} vault={vault} /> : t("No answer stored."),
+  })) : [], [quick, due.due, vault]);
   const latest = useRef({ card, revealed, index, busy, close, notes, rescuing, quick });
   useLayoutEffect(() => {
     latest.current = { card, revealed, index, busy, close, notes, rescuing, quick };
@@ -113,7 +113,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
 
   useEffect(() => {
     let live = true;
-    void glassCall({ action: "srs-due" }).then(value => {
+    void glassCall({ action: "srs-due", ...(vault ? { vault } : {}) }).then(value => {
       if (!live) return;
       const next = value as SrsDue, only = latest.current.notes;
       if (only) { next.due = next.due.filter(card => only.has(card.note)); next.prompts = next.prompts?.filter(note => only.has(note)); next.count = next.due.length + (next.prompts?.length ?? 0); }
@@ -124,17 +124,17 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       if (live) { setError(failure instanceof Error ? failure.message : String(failure)); setLoading(false); }
     });
     return () => { live = false; };
-  }, []);
+  }, [vault]);
 
   const refresh = useCallback(async () => {
     try {
-      const next = await glassCall({ action: "srs-due" }) as SrsDue, only = latest.current.notes;
+      const next = await glassCall({ action: "srs-due", ...(vault ? { vault } : {}) }) as SrsDue, only = latest.current.notes;
       if (only) { next.due = next.due.filter(card => only.has(card.note)); next.prompts = next.prompts?.filter(note => only.has(note)); next.count = next.due.length + (next.prompts?.length ?? 0); }
       setDue(next);
       window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
       return next;
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
-  }, []);
+  }, [vault]);
 
   useEffect(() => { cardStart.current = performance.now(); }, [card?.id, minutes]);
   useEffect(() => {
@@ -166,7 +166,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     const durationMs = Math.max(1000, Math.round(performance.now() - cardStart.current));
     setBusy(true); setError("");
     try {
-      await glassCall({ action: "srs-review", id: current.id, grade: value,
+      await glassCall({ action: "srs-review", id: current.id, grade: value, ...(vault ? { vault } : {}),
         ...(durationMs <= 600_000 ? { durationMs } : {}) });
       if (feedbackTimer.current !== null) window.clearTimeout(feedbackTimer.current);
       setFeedback(value === "again" ? "again" : value === "good" || value === "easy" ? "good" : null);
@@ -177,7 +177,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     finally { locked.current = false; setBusy(false); }
-  }, []);
+  }, [vault]);
 
   async function jumpToSource(card: SrsCard) {
     if (locked.current) return;
@@ -193,7 +193,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     locked.current = true;
     setBusy(true); setError(""); setAnkiNote("");
     try {
-      const reply = await window.desktop?.anki?.<DesktopReply<{ exported?: number; imported?: number; existing?: number; skipped?: number } | null>>(action);
+      const reply = await window.desktop?.anki?.<DesktopReply<{ exported?: number; imported?: number; existing?: number; skipped?: number } | null>>(action, vault ? { vault } : undefined);
       if (!reply?.ok) throw new Error(reply?.error || t("Study storage is not available here."));
       const value = reply.value;
       // No value: the file dialog was cancelled.
@@ -238,7 +238,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   }, [grade, inline]);
 
   const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
-  if (rescuing && card) return <LeechRescue id={card.id} close={() => {
+  if (rescuing && card) return <LeechRescue id={card.id} vault={vault} close={() => {
     setRescuing(false); setRevealed(false);
     // Answered cards have left the list that is read again: go on at the first card this session has not passed.
     const passed = new Set(plan.cards.slice(0, index).map(item => item.id));
@@ -271,9 +271,9 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       {t("{{selected}} / {{due}} due · about {{minutes}} min", { selected: plan.cards.length, due: due.due.length, minutes: Math.ceil(plan.estimatedMs / 60_000) })}
     </p>
     {card ? <>
-      <p className="srs-front" data-srs-front><CardText card={card} text={card.front} /></p>
+      <p className="srs-front" data-srs-front><CardText card={card} text={card.front} vault={vault} /></p>
       {revealed
-        ? <p className="srs-back" data-srs-back>{card.back ? <CardText card={card} text={card.back} /> : t("No answer stored.")}</p>
+        ? <p className="srs-back" data-srs-back>{card.back ? <CardText card={card} text={card.back} vault={vault} /> : t("No answer stored.")}</p>
         : <p className="srs-wait" data-srs-wait>{t("Space to reveal")}</p>}
       <div className="srs-grades" role="group" aria-label={t("Grade this card")}>
         {grades.map((value, order) => <button type="button" key={value} data-srs-grade={value} disabled={busy}

@@ -20,8 +20,8 @@ const gradeLabels = { pass: "✓ Correct", partial: "◐ Partial", miss: "✗ Mi
 // Display only: grading, card payloads and stored quotes keep the Markdown source.
 const plain = (text: string) => speechText(text) || text;
 
-export function FoldRecall({ memory, ladder, title, note, canAccept, judge, close }: {
-  memory: string; ladder: FoldDocumentLadder; title: string; note: string; canAccept: boolean;
+export function FoldRecall({ memory, ladder, title, note, vault, canAccept, judge, close }: {
+  memory: string; ladder: FoldDocumentLadder; title: string; note: string; vault?: string | null; canAccept: boolean;
   judge?: LiveTutor["send"]; close(): void;
 }) {
   const [teachBack, setTeachBack] = useState(false), [quick, setQuick] = useState(false);
@@ -93,7 +93,7 @@ export function FoldRecall({ memory, ladder, title, note, canAccept, judge, clos
     saving.current = true;
     setCardBusy(true);
     try {
-      const reply = await window.desktop.glass({ action: "srs-card", note, ...card });
+      const reply = await window.desktop.glass({ action: "srs-card", note, ...(vault ? { vault } : {}), ...card });
       if (!reply?.ok) throw new Error(reply?.error || t("Could not accept the card."));
       window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
     } finally {

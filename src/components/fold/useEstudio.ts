@@ -54,7 +54,7 @@ export function useEstudio(note: string, savedContent: string, preferences: Pref
     let revision = 0;
     const current = { noteId: null as string | null, load: () => {
       const read = ++revision;
-      void host.foldGet!({ note, slot }).then(state => {
+      void host.foldGet!({ note, slot, vault: vault ?? undefined }).then(state => {
         if (connection.current !== current || read !== revision) return;
         current.noteId = state.noteId;
         setState(state);
@@ -89,7 +89,7 @@ export function useEstudio(note: string, savedContent: string, preferences: Pref
     checking.current = id;
     setCheck({ revision, busy: true, cells: old });
     try {
-      const result = await host.foldVerify({ id, note, revision });
+      const result = await host.foldVerify({ id, note, vault: vault ?? undefined, revision });
       if (checking.current === id && "cells" in result && result.revision === revision)
         setCheck({ revision, busy: false, cells: result.cells });
     } catch (error) {
@@ -114,7 +114,7 @@ export function useEstudio(note: string, savedContent: string, preferences: Pref
     setError(null);
     setBusy(true);
     try {
-      const result = await host.foldRun({ note, slot });
+      const result = await host.foldRun({ note, slot, vault: vault ?? undefined });
       if (connection.current === current) { current.noteId = result.noteId; current.load(); }
     } catch (error) {
       if (connection.current === current) { setError(message(error)); current.load(); }

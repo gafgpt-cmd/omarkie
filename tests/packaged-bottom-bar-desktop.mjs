@@ -196,14 +196,26 @@ async function run(lang) {
     assert.deepEqual(await listed(), ["third.md"]);
     await shot("13-folder");
     pass("open folder", "the chosen folder opens and stays open");
-    // The open note now sits outside the open folder: export waits and says why.
+    // The open note sits outside the open folder yet stays saved on disk, so Fold export still works without changing the open folder.
     await page.locator(".rich-document:visible").first().click();
     await page.keyboard.press("Control+Shift+H");
     await expect(extras).toBeVisible({ timeout: 30000 });
     const markdown = extras.locator(".fold-export").first();
+    await expect(markdown).not.toHaveAttribute("aria-disabled", "true");
+    await markdown.click();
+    const outsideExport = exported.replace(/\.md$/, `-${++exports}.md`);
+    await expect.poll(() => stat(outsideExport).then(file => file.size > 0, () => false)).toBe(true);
+    assert.deepEqual(await listed(), ["third.md"]);
+    pass("fold export outside folder", "exports saved note outside open folder without changing open folder");
+    // An unsaved new note disables Fold export and explains why it waits.
+    await page.keyboard.press("Control+n");
+    await expect(page.locator(".rich-document:visible").first()).toHaveAttribute("contenteditable", "true");
+    await page.keyboard.type("# Unsaved draft\n\nSome paragraph long enough for fold.\n");
+    await page.keyboard.press("Control+Shift+H");
+    await expect(extras).toBeVisible({ timeout: 30000 });
     await expect(markdown).toHaveAttribute("aria-disabled", "true");
     assert.ok(await markdown.getAttribute("aria-description"), "export says why it waits");
-    pass("fold export outside folder", `disabled: ${await markdown.getAttribute("title")}`);
+    pass("fold export unsaved note", `disabled: ${await markdown.getAttribute("title")}`);
   } finally {
     await closeElectron(application);
   }

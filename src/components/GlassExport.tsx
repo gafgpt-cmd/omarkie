@@ -12,8 +12,8 @@ const modeLabel: Record<Mode, string> = { page: "仅页面", flat: "页面与玻
 
 // G18: one dialog for every scope. Markdown goes through the export module; PDF uses the
 // same print path as Export PDF, with the glass scope painted into the print document.
-export function GlassExport({ note, close, pdf }: {
-  note: string; close(): void;
+export function GlassExport({ note, vault, close, pdf }: {
+  note: string; vault?: string | null; close(): void;
   pdf(scope: "page" | "flat" | "handout"): Promise<void>;
 }) {
   const [chosen, setMode] = useState<Mode>(), [format, setFormat] = useState<"markdown" | "pdf">("markdown");
@@ -26,7 +26,7 @@ export function GlassExport({ note, close, pdf }: {
   useEffect(() => {
     if (!note || !host.glass) return;
     let live = true;
-    void host.glass<{ magnets?: (Magnet & { deleted?: boolean })[] }>({ action: "list", note }).then(value => {
+    void host.glass<{ magnets?: (Magnet & { deleted?: boolean })[] }>({ action: "list", note, ...(vault ? { vault } : {}) }).then(value => {
       if (!live) return;
       const list = (Array.isArray(value?.magnets) ? value.magnets : []).filter((magnet: Magnet & { deleted?: boolean }) => !magnet.deleted) as Magnet[];
       const ordered = readingOrder(list);
@@ -35,7 +35,7 @@ export function GlassExport({ note, close, pdf }: {
       setIncluded(new Set(ordered.map(magnet => magnet.id)));
     }, error => { if (live) setMessage(t((error as Error).message)); });
     return () => { live = false; };
-  }, [note]);
+  }, [note, vault]);
   const byId = useMemo(() => new Map(magnets?.map(magnet => [magnet.id, magnet])), [magnets]);
   // Glass modes need glass; without any, only the page can be exported.
   const mode: Mode = chosen ?? (magnets?.length ? "flat" : "page");
@@ -56,7 +56,7 @@ export function GlassExport({ note, close, pdf }: {
     if (!host.exportGlass) throw new Error(t("导出玻璃需要桌面应用"));
     const selection = mode === "cheatsheet" ? ordered.filter(magnet => included.has(magnet.id)).map(magnet => magnet.id) : [];
     if (mode === "cheatsheet" && !selection.length) throw new Error(t("没有磁贴可导出。"));
-    const result = await host.exportGlass({ note, mode, target, ...(selection.length ? { order: selection } : {}) });
+    const result = await host.exportGlass({ note, ...(vault ? { vault } : {}), mode, target, ...(selection.length ? { order: selection } : {}) });
     if (result) setMessage(t("玻璃已导出：{{path}}", { path: result.out }));
   }
   return <Dialog title={t("导出选项")} close={close}>

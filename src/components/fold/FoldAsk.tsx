@@ -48,7 +48,7 @@ function askError(error: unknown) {
 
 // OM-125 "Pregunta al pliegue": the Tutor explains one folded line. The local answer comes from the fold rules and
 // shows at once; a model answer runs only on its button, only on a ready OM-111 route, and is labelled AI.
-export function FoldAsk({ answer, shown, note, saved, open }: { answer: FoldLineAnswer; shown: string; note: string | undefined; saved: boolean; open(): void }) {
+export function FoldAsk({ answer, shown, note, vault, saved, open }: { answer: FoldLineAnswer; shown: string; note: string | undefined; vault?: string | null; saved: boolean; open(): void }) {
   const [lost, setLost] = useState<AskLoss | "failed" | null>(answer.lostText ? null : []);
   useEffect(() => {
     let live = true;
@@ -70,9 +70,9 @@ export function FoldAsk({ answer, shown, note, saved, open }: { answer: FoldLine
   useEffect(() => {
     if (!canAsk) return;
     let live = true;
-    host.foldGet!({ note: note!, slot: "ladder" }).then(state => { if (live) setRoute(state.route); }, error => { if (live) setModel({ state: "error", message: askError(error) }); });
+    host.foldGet!({ note: note!, slot: "ladder", vault: vault ?? undefined }).then(state => { if (live) setRoute(state.route); }, error => { if (live) setModel({ state: "error", message: askError(error) }); });
     return () => { live = false; };
-  }, [canAsk, note]);
+  }, [canAsk, note, vault]);
   useEffect(() => () => { const id = asking.current; if (id) void host.foldAsk?.({ id, action: "cancel" }).catch(() => {}); }, []);
   async function ask() {
     if (!route?.ready || !note) return;
@@ -81,7 +81,7 @@ export function FoldAsk({ answer, shown, note, saved, open }: { answer: FoldLine
     keepFocus();
     setModel({ state: "asking", id });
     try {
-      const result = await host.foldAsk!({ id, note, elementId: answer.elementId, hash: answer.hash, stop: answer.stop });
+      const result = await host.foldAsk!({ id, note, vault: vault ?? undefined, elementId: answer.elementId, hash: answer.hash, stop: answer.stop });
       if (asking.current !== id || !("answer" in result)) return;
       const view = result.route, label = view.route === "agent" ? `${view.agent ?? ""} · ${view.model ?? ""}` : `Payload · ${view.model ?? ""}`;
       keepFocus();

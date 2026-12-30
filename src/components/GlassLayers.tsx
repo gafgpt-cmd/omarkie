@@ -83,7 +83,8 @@ export default function GlassLayers({ note, vault, glassOn, openBoard, saved, st
     reloadLayers.current = load;
     void load();
     let timer: number | undefined;
-    const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string } | undefined) => {
+    const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string; vault?: string } | undefined) => {
+      if (event?.vault && vault && event.vault !== vault) return;
       if (!event || event.note !== note || !["layer", "add", "set", "delete", "restore", "bring"].includes(event.action ?? "")) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void load(), 120);
