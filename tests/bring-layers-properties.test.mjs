@@ -207,7 +207,7 @@ test("Property: copyNoteMemory preserves every source key and never overwrites e
         assert.equal(storage.getItem(`omarkie:board-layer:${srcVault}\0${srcRel}`), spec.srcBoard);
         assert.equal(storage.getItem(`omarkie:live-preview:${srcVault}/${srcRel}`), spec.srcLive);
 
-        // Destination keys keep existing value if present, otherwise receive source value.
+        // Destination keys keep existing values (merging read/miss lists) and never drop destination data.
         assert.equal(storage.getItem(`omarkie-fold-read:${dstMem}`), spec.dstRead ?? spec.srcRead);
         assert.equal(storage.getItem(`omarkie-fold-misses:${dstMem}`), spec.dstMiss ?? spec.srcMiss);
         assert.equal(storage.getItem(`omarkie:board-layer:${dstVault}\0${dstRel}`), spec.dstBoard ?? spec.srcBoard);

@@ -252,12 +252,32 @@ export function copyNoteMemory(fromVault, fromRel, toVault, toRel, storage = glo
   for (const prefix of STUDY_PREFIXES) {
     const srcKey = prefix + srcMem;
     const dstKey = prefix + dstMem;
-    if (srcKey === dstKey || storage.getItem(dstKey) !== null) continue;
-    const value = storage.getItem(srcKey);
-    if (value === null) continue;
-    storage.setItem(dstKey, value);
-    studyCopied = true;
-    copied = true;
+    if (srcKey === dstKey) continue;
+    const raw = storage.getItem(srcKey);
+    if (raw === null) continue;
+    const existing = storage.getItem(dstKey);
+    if (existing === null) {
+      storage.setItem(dstKey, raw);
+      studyCopied = true;
+      copied = true;
+    } else if (prefix === READ_STORE) {
+      const merged = addRead(readKeys(existing), [...readKeys(raw)]);
+      if (merged) {
+        storage.setItem(dstKey, merged);
+        studyCopied = true;
+        copied = true;
+      }
+    } else if (prefix === MISS_STORE) {
+      const targetMisses = readMisses(existing);
+      const sourceMisses = readMisses(raw);
+      const known = new Set(targetMisses.map(item => item.id));
+      const added = sourceMisses.filter(item => !known.has(item.id));
+      if (added.length) {
+        storage.setItem(dstKey, JSON.stringify([...targetMisses, ...added]));
+        studyCopied = true;
+        copied = true;
+      }
+    }
   }
 
   if (copied) notifyMemoryMoved(studyCopied, boardCopied);

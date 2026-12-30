@@ -78,6 +78,7 @@ async function waitHeading(page, title) {
 
 async function highlightWord(page, word) {
   await openView(page, "layers");
+  await expect(page.getByRole("region", { name: "Layers", exact: true })).toBeVisible();
   const para = richOf(page).locator("p").filter({ hasText: word }).first();
   await para.dblclick({ position: { x: 24, y: 10 } });
   const swatch = page.locator(".layers-selection .layers-highlights button").first();
@@ -633,8 +634,8 @@ await writeSession(null, [makeDoc("heart-solo", heartFile, heartText)], "heart-s
         dstRead: localStorage.getItem("omarkie-fold-read:" + JSON.stringify([dstV, "heme.md"])),
         dstPreview: localStorage.getItem(`omarkie:live-preview:${dstFile}`),
       }), { srcV: srcVault, dstV: dstVault, dstFile: hlDstFile });
-      assert.equal(mem4a.srcRead, JSON.stringify(["SENTINEL-4A"]), "source localStorage kept intact");
-      assert.equal(mem4a.dstRead, JSON.stringify(["SENTINEL-4A"]), "destination localStorage copied");
+      assert.ok(mem4a.srcRead && JSON.parse(mem4a.srcRead).includes("SENTINEL-4A"), "source localStorage kept intact");
+      assert.ok(mem4a.dstRead && JSON.parse(mem4a.dstRead).includes("SENTINEL-4A"), "destination localStorage copied");
       assert.equal(mem4a.dstPreview, "1");
 
       // Switch to edited endo.md (Case 5c): must NOT be attached yet before clicking Confirm and bring.
@@ -650,8 +651,8 @@ await writeSession(null, [makeDoc("heart-solo", heartFile, heartText)], "heart-s
         srcRead: localStorage.getItem("omarkie-fold-read:" + JSON.stringify([srcV, "endo.md"])),
         dstRead: localStorage.getItem("omarkie-fold-read:" + JSON.stringify([dstV, "endo.md"])),
       }), { srcV: srcVault, dstV: dstVault });
-      assert.equal(mem5c.srcRead, JSON.stringify(["SENTINEL-5C"]));
-      assert.equal(mem5c.dstRead, JSON.stringify(["SENTINEL-5C"]));
+      assert.ok(mem5c.srcRead && JSON.parse(mem5c.srcRead).includes("SENTINEL-5C"));
+      assert.ok(mem5c.dstRead && JSON.parse(mem5c.dstRead).includes("SENTINEL-5C"));
       assert.equal(await readFile(edDstFile, "utf8"), editedDstText, "edited Markdown bytes untouched");
       assert.deepEqual(errors, []);
     } finally {

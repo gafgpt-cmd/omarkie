@@ -549,7 +549,9 @@ test("No-overwrite guard: bringing never overwrites existing destination highlig
       [`omarkie-fold-misses:${srcMem}`]: JSON.stringify([{ id: "m-src" }]),
     });
     copyNoteMemory(source.vault, "target.md", destination.vault, "target.md", storage);
-    assert.equal(storage.getItem(`omarkie-fold-read:${dstMem}`), JSON.stringify(["keep-dst"]), "existing destination study memory kept");
+    const dstRead = JSON.parse(storage.getItem(`omarkie-fold-read:${dstMem}`));
+    assert.ok(dstRead.includes("keep-dst"), "existing destination study memory kept");
+    assert.ok(dstRead.includes("from-src"), "missing source study memory merged in");
     assert.equal(storage.getItem(`omarkie-fold-misses:${dstMem}`), JSON.stringify([{ id: "m-src" }]), "missing destination study memory copied");
   } finally {
     await second.sync.close();
