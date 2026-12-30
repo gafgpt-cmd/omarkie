@@ -80,7 +80,7 @@ try {
   await appReady(application,page);
   const reopened = page.locator('.document-editor:not([hidden]) .rich-document');
   await application.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:2});});
-  await page.getByRole('button',{name:'Imported saved.md',exact:true}).click();
+  await page.getByRole('tab',{name:'Imported saved.md',exact:true}).click();
   await expect(reopened.getByRole('heading',{name:'兼容验收',exact:true})).toBeVisible();
   await expect.poll(()=>reopened.locator('img').evaluateAll(images=>images.length>0&&images.every(image=>image.naturalWidth>0))).toBe(true);
   checks.push('Saved imported document and extracted media survive an application restart');

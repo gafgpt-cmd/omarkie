@@ -270,6 +270,11 @@ await runMenuAudit(async () => {
   async function showFiles() {
     if (!await page.locator(".sidebar .file-row").first().isVisible() || await page.getByRole("tree").isVisible()) await command("files");
   }
+  async function showElsewhere() {
+    await showFiles();
+    const toggle = page.locator('[data-file-group="elsewhere"] .sidebar-elsewhere-toggle[aria-expanded="false"]');
+    if (await toggle.count()) await toggle.click();
+  }
   await command("folder"); await showFiles();
   await expect(page.getByRole("button", { name: "context.md", exact: true })).toBeVisible();
   pass("Open Folder", "Chosen directory populates file list");
@@ -383,7 +388,7 @@ await runMenuAudit(async () => {
   pass("Folder Search", "Results contain actual matching file");
   for (const route of ["menu", "toolbar", "native", "shortcut"]) {
     await fixture("Audit text\n");
-    await showFiles();
+    await showElsewhere();
     const name = await page.locator(".document-title").textContent();
     const count = await page.locator(".document-editor").count();
     const close = page.getByRole("button", { name: t("关闭 {{name}}", { name: name.trim() }), exact: true });
@@ -396,7 +401,7 @@ await runMenuAudit(async () => {
   }
   for (const route of ["menu", "native", "shortcut"]) {
     const file = await fixture(`Close tab ${route}\n`), name = path.basename(file);
-    await showFiles();
+    await showElsewhere();
     const open = await page.locator(".sidebar .file-row:has(.file-close)").count();
     await command("close", route);
     await expect(page.locator(".document-title")).not.toContainText(name);
@@ -408,7 +413,7 @@ await runMenuAudit(async () => {
   }
   for (const route of ["menu", "toolbar", "native"]) {
     const file = await fixture(`Recent document ${route}\n`);
-    await showFiles();
+    await showElsewhere();
     const name = path.basename(file);
     const close = page.getByRole("button", { name: t("关闭 {{name}}", { name }), exact: true });
     await close.click({ force: true });
