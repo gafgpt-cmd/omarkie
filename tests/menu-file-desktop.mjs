@@ -272,6 +272,8 @@ await runMenuAudit(async () => {
   await command("folder"); await showFiles();
   await expect(page.getByRole("button", { name: "context.md", exact: true })).toBeVisible();
   pass("Open Folder", "Chosen directory populates file list");
+  await page.getByRole("button", { name: "context.md", exact: true }).click();
+  await expect(rich()).toContainText("Context text");
   for (const route of ["menu", "native"]) {
     const glassChecked = () => application.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("glass").checked);
     const before = await glassChecked();

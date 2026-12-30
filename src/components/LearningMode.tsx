@@ -164,8 +164,8 @@ function measureStudyBar(bar: HTMLDivElement | null) {
 
 const neverChanges = () => () => {};
 
-export default function LearningMode({ id, content, editor, note, vault, saved, onDisk = saved, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, onListening, scratch, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, fill, onFilled, tutorRequest, recallTutor, followReference, notKept }: {
-  id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; onDisk?: boolean; ready: boolean; rendered: boolean;
+export default function LearningMode({ id, content, editor, note, vault, saved, onDisk = saved, inOpenFolder = saved, scopePending = false, ready, rendered, sheetsRoot, canWrite, cleanVisible, pageOnly, layersOpen, studyBar, explodeSoon, onExplode, flattenSoon, onFlatten, onListening, scratch, cardsKind, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, remoteMedia, openBoard, fill, onFilled, tutorRequest, recallTutor, followReference, notKept }: {
+  id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; onDisk?: boolean; inOpenFolder?: boolean; scopePending?: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   followReference(url: string): void;
@@ -264,7 +264,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const onScreen = useRef(false);
   useLayoutEffect(() => { onScreen.current = true; return () => { onScreen.current = false; }; }, []);
   const [tutorRoute, setTutorRoute] = useState<"local" | "payload">("local");
-  const live = useLiveTutor(id, saved && !!tutor, () => invalidate(value => value + 1), receiveTutor);
+  // Background Tutor attachment follows the open vault so switching folders does not resurrect the old vault's bridge on an outside tab.
+  const live = useLiveTutor(id, saved && !!tutor && (inOpenFolder || tutor.open), () => invalidate(value => value + 1), receiveTutor);
   const sendTutor = live?.send;
   useLayoutEffect(() => {
     recallTutor.current = sendTutor ?? null;
@@ -873,8 +874,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   useEffect(() => { if (explodeReady) onExplodePress(); }, [explodeReady]);
   const isExploded = exploded !== undefined, reportExplode = useEffectEvent((open: boolean) => onExplode(open));
   useEffect(() => { if (isExploded) { reportExplode(true); return () => reportExplode(false); } }, [isExploded]);
-  // Flatten takes the note's highlights once, as it opens, so it waits until they are read.
-  const flattenReady = flattenSoon && !!context && (!saved || readRevision === revision);
+  // Flatten takes the note's highlights once, as it opens, so it waits until its scope and highlights are read.
+  const flattenReady = flattenSoon && !!context && !scopePending && (!saved || readRevision === revision);
   useEffect(() => {
     if (!flattenReady) return;
     const frame = requestAnimationFrame(() => onFlattenPress());

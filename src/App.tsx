@@ -487,21 +487,24 @@ export default function App() {
   const activeCopy = active?.path && host.resolveConflict ? conflictCopy(active.name) : null;
   const activeBase = activeCopy && session.files.find(file => file.path === active!.path!.slice(0, -active!.name.length) + activeCopy.base);
   const openRelative = vaultRelative(session.folder, active?.path);
-  const [resolvedScope, setResolvedScope] = useState<{ id: string; path: string; folder: string | null; vault: string; note: string } | null>(null);
+  const [resolvedScope, setResolvedScope] = useState<{ id: string; path: string; folder: string | null; vault: string | null; note?: string } | null>(null);
   useEffect(() => {
     const id = active?.id, file = active?.path, folder = session.folder;
     if (!id || !file || openRelative || !host.noteScope) return;
     let current = true;
     void host.noteScope(id).then(scope => {
-      if (current && scope) setResolvedScope({ id, path: file, folder, vault: scope.vault, note: scope.note });
-    }).catch(() => {});
+      if (current) setResolvedScope({ id, path: file, folder, vault: scope?.vault ?? null, note: scope?.note });
+    }).catch(() => {
+      if (current) setResolvedScope({ id, path: file, folder, vault: null });
+    });
     return () => { current = false; };
   }, [active?.id, active?.path, session.folder, openRelative]);
   const outsideScope = active?.path && !openRelative && resolvedScope && resolvedScope.id === active.id && resolvedScope.path === active.path && resolvedScope.folder === session.folder
     ? resolvedScope : null;
   const noteVault = openRelative ? session.folder : outsideScope?.vault ?? null;
   const noteKey = openRelative ?? outsideScope?.note;
-  const noteOnDisk = !!active?.path;
+  const noteScopePending = !!active?.path && !openRelative && !!host.noteScope && !outsideScope;
+  const noteOnDisk = !!active?.path && !active.missing && !(!openRelative && outsideScope && !outsideScope.note);
   const glassStateVault = session.folder ?? noteVault;
   const glassStateVaultRef = useRef<string | null>(glassStateVault);
   glassStateVaultRef.current = glassStateVault;
@@ -2177,7 +2180,7 @@ export default function App() {
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={studyKey} id={active.id} content={settledContent} editor={editor}
               note={noteKey} vault={noteVault}
-              saved={learningSaved} onDisk={noteOnDisk} cleanVisible={cleanVisible} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported && !!noteKey} toggleGlass={glassSupported ? toggleGlass : undefined} layersOpen={layersVisible}
+              saved={learningSaved} onDisk={noteOnDisk} inOpenFolder={Boolean(openRelative)} scopePending={noteScopePending} cleanVisible={cleanVisible} pageOnly={{ on: pageOnly, enter: enterPageOnly, leave: leavePageOnly }} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported && !!noteKey} toggleGlass={glassSupported ? toggleGlass : undefined} layersOpen={layersVisible}
               studyBar={{ open: studyVisible, set: setStudyBar }} flattenSoon={opening === "flatten"} onFlatten={(open, problem) => { setOpening(null); setFlattening(open); if (problem) session.setMessage(problem); }} explodeSoon={opening === "explode"} onExplode={open => { setOpening(null); setExploded(open); }} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               notKept={reason => session.setMessage(t("A change to “{{note}}” was not kept. {{reason}}", { note: active.name, reason: t(reason) }))}
@@ -2189,7 +2192,7 @@ export default function App() {
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !!clips && !options?.file && !options?.note, options) : undefined}
               fill={canvasRequest?.filling && canvasRequest.note ? { ...canvasRequest, note: canvasRequest.note } : undefined}
               onFilled={host.canvas && session.folder && readNote ? (at, focusId, problem, silent) => boardFilled(at, readNote, focusId, problem, silent) : undefined} tutorRequest={tutorRequest}
-              glassSaved={active.content === active.savedContent}
+              glassSaved={active.content === active.savedContent && !active.missing}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}
               ready={!!activeEditorReady} rendered={activeEditorReady === "rich"} sheetsRoot={sheetsRoot} onListening={studyListens}
               scratch={activeEditorReady === (renderedView ? "rich" : "source") ? scratch : null}
