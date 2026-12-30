@@ -242,7 +242,7 @@ jobs:
         env:
           CHANGED_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: |
-          node scripts/verify.mjs --plan-shards 32 ${CHANGED_BASE:+--changed "$CHANGED_BASE"} \
+          node scripts/verify.mjs --plan-shards 36 ${CHANGED_BASE:+--changed "$CHANGED_BASE"} \
             --skipped-dir test-results/verify >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: steps.shards.outputs.skipped != '0'
