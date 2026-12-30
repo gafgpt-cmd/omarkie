@@ -437,6 +437,7 @@
 .fold-bar[data-disabled] .fold-stop[data-current] { background: none; color: var(--muted); }
 /* Cómo creció: the scrubber takes the hint's row; marks that stand at the moment fade in, tints grow into place. */
 .fold-growth { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; max-width: 100%; padding: 2px 6px 4px; font-size: 12px; }
+.fold-growth:focus:not(:focus-visible) { outline: none; }
 .fold-growth-note { margin: 0; color: var(--muted); }
 .fold-growth-range { width: clamp(140px, 22vw, 260px); margin: 0; accent-color: var(--accent); }
 .fold-growth-range:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

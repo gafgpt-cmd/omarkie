@@ -20,14 +20,14 @@ export function FoldGrowth({ growth, counts, seek, play, close }: {
   const ready = typeof growth === "object", steppable = ready && growth.points.length > 1;
   const loading = growth === "loading";
   useLayoutEffect(() => { (steppable ? range.current : back.current)?.focus({ preventScroll: true }); }, [ready, steppable, loading]);
-  const backButton = <button ref={back} type="button" className="fold-growth-back" onClick={close}>{t("Back to now")}</button>;
-  if (!ready) return <div className="fold-growth" role="group" aria-label={t("How it grew")}>
+  const backButton = <button key="back" ref={back} type="button" className="fold-growth-back" onClick={close}>{t("Back to now")}</button>;
+  if (!ready) return <div className="fold-growth" role="group" tabIndex={-1} aria-label={t("How it grew")}>
     <p className="fold-growth-note" role="status">{growth === "loading" ? t("Reading the history…") : growth === "error" ? t("The history could not be read") : t("No history to replay yet")}</p>
     {backButton}
   </div>;
   const at = when.format(growth.points[growth.index]), last = growth.points.length - 1;
   const chips = [t("Marks · {{n}}", { n: counts.marks }), t("Cards · {{n}}", { n: counts.cards }), t("Weak spots · {{n}}", { n: counts.weak })];
-  return <div className="fold-growth" role="group" aria-label={t("How it grew")}>
+  return <div className="fold-growth" role="group" tabIndex={-1} aria-label={t("How it grew")}>
     <button type="button" className="fold-growth-play" aria-pressed={growth.playing} disabled={!last} onClick={play}>{growth.playing ? t("Pause") : t("Play")}</button>
     <input ref={range} type="range" className="fold-growth-range" min={0} max={last} step={1} value={growth.index} disabled={!last}
       aria-label={t("Fold history")} aria-valuetext={[at, ...chips].join(", ")} onChange={event => seek(Number(event.currentTarget.value))} />
