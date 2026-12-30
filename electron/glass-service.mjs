@@ -167,6 +167,7 @@ export class GlassService {
     this.sizes = new Map();
     this.notesById = new Map();
     this.notesByPath = new NotePaths();
+    this.noteHistory = new Map();
     this.journals = new Map();
     this.conflictJournals = new Map();
     this.retryDelay = 1_000;
@@ -426,6 +427,34 @@ export class GlassService {
     for (const key of this.pathAliases(name)) this.notesByPath.delete(key);
   }
 
+  rememberHistory(id, notePath) {
+    if (!id || typeof notePath !== "string" || !notePath) return;
+    let seen = this.noteHistory.get(id);
+    if (!seen) this.noteHistory.set(id, seen = new Set());
+    seen.add(notePath);
+  }
+
+  // Maps each historical path uniquely to its note's current path; paths claimed by more than one
+  // current note are omitted so stranded layers never attach by guess.
+  historicalPathMap() {
+    const owners = new Map();
+    for (const [id, paths] of this.noteHistory) {
+      const note = this.notesById.get(id);
+      if (!note?.path) continue;
+      for (const oldPath of paths) {
+        if (oldPath === note.path) continue;
+        const existing = owners.get(oldPath);
+        if (existing === undefined) owners.set(oldPath, note.path);
+        else if (existing !== note.path) owners.set(oldPath, null);
+      }
+    }
+    const result = new Map();
+    for (const [oldPath, currentPath] of owners) {
+      if (currentPath) result.set(oldPath, currentPath);
+    }
+    return result;
+  }
+
   async loadNotes() {
     this.notesFile = path.join(this.storeDir, "notes.jsonl");
     const text = await readLimited(this.notesFile, 64 * 1024 * 1024).catch(error => {
@@ -436,6 +465,7 @@ export class GlassService {
     this.logQuarantine(this.notesFile, replay.quarantined);
     this.notesById.clear();
     this.notesByPath.clear();
+    this.noteHistory = replay.history ?? new Map();
     for (const note of replay.notes.values()) {
       this.notesById.set(note.id, note);
       this.setPath(note, note.path);
@@ -645,6 +675,7 @@ export class GlassService {
     const entry = { id, path: name, title: record.title, fingerprint, hlc: record.hlc, device: record.device };
     this.notesById.set(id, entry);
     this.setPath(entry, name);
+    this.rememberHistory(id, name);
     await this.appendRecord(this.notesFile, record);
     await this.rememberNote(entry, name);
     return entry;
@@ -685,11 +716,13 @@ export class GlassService {
     const record = { op: "move", id: current.id, to, hlc: this.clock.next(), device: this.deviceName,
       title: title ?? titleOf(to), ...(fingerprint ? { fingerprint } : {}) };
     await this.appendRecord(this.notesFile, record);
+    this.rememberHistory(current.id, current.path);
     this.dropPath(current.path);
     current.path = to;
     current.title = record.title;
     if (fingerprint) current.fingerprint = fingerprint;
     this.setPath(current, to);
+    this.rememberHistory(current.id, to);
     await this.rememberNote(current, to);
     return record;
   }
@@ -701,9 +734,11 @@ export class GlassService {
     await this.appendRecord(this.notesFile, record);
     for (const note of this.notesById.values()) {
       if (note.path !== from && !note.path.startsWith(`${from}/`)) continue;
+      this.rememberHistory(note.id, note.path);
       this.dropPath(note.path);
       note.path = `${to}${note.path.slice(from.length)}`;
       this.setPath(note, note.path);
+      this.rememberHistory(note.id, note.path);
     }
     return record;
   }

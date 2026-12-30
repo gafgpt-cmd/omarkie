@@ -313,8 +313,14 @@ export function visibleMagnets(magnets) {
 export function replayNotesText(text) {
   const { lines, incomplete } = parseJournalText(text);
   const { records, quarantined, duplicates, invalid: badLines } = collectRecords(lines);
-  const byId = new Map(), clockOf = new Map(), pathEvents = [];
+  const byId = new Map(), clockOf = new Map(), pathEvents = [], history = new Map();
   let invalid = badLines, unknown = 0;
+  const rememberPath = (id, notePath) => {
+    if (!id || typeof notePath !== "string" || !notePath) return;
+    let seen = history.get(id);
+    if (!seen) history.set(id, seen = new Set());
+    seen.add(notePath);
+  };
   const deviceOf = record => typeof record.device === "string" ? record.device : "";
   const claim = (id, hlc, device) => {
     if (!parseClock(hlc)) return true;
@@ -325,12 +331,14 @@ export function replayNotesText(text) {
   };
   for (const { record } of records) {
     if (record.op === "note" && typeof record.id === "string" && typeof record.path === "string") {
+      rememberPath(record.id, record.path);
       if (!claim(record.id, record.hlc, deviceOf(record))) continue;
       byId.set(record.id, { id: record.id, path: record.path, title: record.title, fingerprint: record.fingerprint,
         hlc: record.hlc, device: record.device });
     } else if (record.op === "folder" && typeof record.from === "string" && typeof record.to === "string") {
       pathEvents.push(record);
     } else if (record.op === "move" && typeof record.id === "string" && typeof record.to === "string") {
+      rememberPath(record.id, record.to);
       pathEvents.push(record);
     } else unknown += 1;
   }
@@ -343,15 +351,20 @@ export function replayNotesText(text) {
     if (record.op === "move") {
       const note = byId.get(record.id);
       if (note && claim(note.id, record.hlc, deviceOf(record))) {
+        rememberPath(note.id, note.path);
         note.path = record.to;
+        rememberPath(note.id, note.path);
         if (typeof record.title === "string" && record.title) note.title = record.title;
         if (record.fingerprint && typeof record.fingerprint === "object") note.fingerprint = record.fingerprint;
       }
       continue;
     }
     for (const note of byId.values())
-      if ((note.path === record.from || note.path.startsWith(`${record.from}/`)) && claim(note.id, record.hlc, deviceOf(record)))
+      if ((note.path === record.from || note.path.startsWith(`${record.from}/`)) && claim(note.id, record.hlc, deviceOf(record))) {
+        rememberPath(note.id, note.path);
         note.path = `${record.to}${note.path.slice(record.from.length)}`;
+        rememberPath(note.id, note.path);
+      }
   }
-  return { notes: byId, invalid, unknown, incomplete: incomplete.length, duplicates, quarantined };
+  return { notes: byId, history, invalid, unknown, incomplete: incomplete.length, duplicates, quarantined };
 }

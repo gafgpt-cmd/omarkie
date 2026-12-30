@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld("desktop", {
   searchFiles: (query, options) => call("searchFiles", query, options),
   reveal: path => call("reveal", path),
   onFileOperation: callback => { const listener = async (_, id, phase, change) => { try { ipcRenderer.send("workspace:prepared", id, await callback(phase, change)); } catch { ipcRenderer.send("workspace:prepared", id, false); } }; ipcRenderer.on("workspace:operation", listener); return () => ipcRenderer.removeListener("workspace:operation", listener); },
+  onExternalMoves: callback => { const listener = (_, moves) => callback(moves); ipcRenderer.on("workspace:external-moves", listener); return () => ipcRenderer.removeListener("workspace:external-moves", listener); },
   restore: () => call("restore"),
   registerDraft: (record) => call("draft", record),
   open: () => call("open"),

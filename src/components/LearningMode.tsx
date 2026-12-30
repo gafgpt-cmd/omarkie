@@ -301,6 +301,15 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     return () => { current = false; };
   }, [id, saved, ready, content, revision, store]);
 
+  useEffect(() => {
+    if (!saved || !note) return;
+    return window.desktop?.onGlassChanged?.((event: { note?: string; action?: string; vault?: string } | undefined) => {
+      if (event?.action !== "move") return;
+      if (event.vault && vault && event.vault !== vault) return;
+      if (!event.note || event.note === note) invalidate(value => value + 1);
+    });
+  }, [saved, note, vault]);
+
   function dismiss(restore = false) {
     select(undefined); setDraft(undefined); setSendMenu(false);
     if (restore) editor()?.focus();

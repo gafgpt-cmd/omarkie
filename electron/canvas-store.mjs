@@ -345,11 +345,29 @@ async function repoint(file, target) {
   });
 }
 
+// Resolve symlinks on the deepest existing ancestor so a moved-away parent folder does not throw ENOENT.
+async function resolveDirectory(directory) {
+  const resolved = path.resolve(directory);
+  const tail = [];
+  let cursor = resolved;
+  for (;;) {
+    const real = await realpath(cursor).catch(error => {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
+      throw error;
+    });
+    if (real !== null) return tail.length ? path.join(real, ...tail.reverse()) : real;
+    const parent = path.dirname(cursor);
+    if (parent === cursor) return resolved;
+    tail.push(path.basename(cursor));
+    cursor = parent;
+  }
+}
+
 // After a note or folder is renamed or moved inside the notes folder (absolute `from` and `to`): the note's board
 // goes with it and cards keep pointing to it. One board that cannot be updated does not stop the others.
 export async function followRename(folder, from, to, store) {
   const root = await vault(folder);
-  const [before, after] = await Promise.all([from, to].map(async file => posix(path.relative(root, path.join(await realpath(path.dirname(file)), path.basename(file))))));
+  const [before, after] = await Promise.all([from, to].map(async file => posix(path.relative(root, path.join(await resolveDirectory(path.dirname(file)), path.basename(file))))));
   if ([before, after].some(value => !value || value === ".." || value.startsWith("../") || path.isAbsolute(value))) return;
   const home = store?.away && store.home ? await realpath(store.home).catch(() => null) : null;
   const isFolder = !!(await exists(path.join(root, ...after.split("/"))))?.isDirectory();
