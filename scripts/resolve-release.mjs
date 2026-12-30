@@ -51,7 +51,7 @@ export async function resolveRelease({
     };
   }
 
-  const build = describeBuild({ cwd, testBuild, releaseTag: cleanTag });
+  const build = describeBuild({ cwd, testBuild, releaseTag: cleanTag, promote: "" });
   const checkoutSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   if (build.channel === "stable") {
     await loadReleaseNotes({ version: build.version, core: build.core, channel: "stable", root: cwd });
