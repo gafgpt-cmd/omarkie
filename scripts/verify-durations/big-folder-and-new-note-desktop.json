@@ -1,0 +1,4 @@
+{
+  "command": "node tests/big-folder-and-new-note-desktop.mjs",
+  "seconds": 35
+}

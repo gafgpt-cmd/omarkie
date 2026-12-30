@@ -5,7 +5,7 @@ import { finishInkInHand } from "./glass/ink-in-hand";
 import { glassSettled } from "./glass/layers";
 import { host } from "./host";
 import { getSetting, setSetting } from "./settings";
-import { newNote } from "../shared/new-note.mjs";
+import { newNote, nextDraftName } from "../shared/new-note.mjs";
 import { migrateVaultMemory, moveNoteMemory } from "../shared/note-memory.mjs";
 import { t } from "./i18n";
 import { moveKept } from "./kept-drafts";
@@ -27,6 +27,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const [files, setFiles] = useState<FileEntry[]>([]),
     [folder, setFolder] = useState<string | null>(null);
   const [inventoryIncomplete, setInventoryIncomplete] = useState(false);
+  const [folderTruncated, setFolderTruncated] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [ready, setReady] = useState(false),
     [message, setMessage] = useState(""),
@@ -36,8 +37,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   );
   const [fileOperationBusy, setFileOperationBusy] = useState(false);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
-  const current = useRef({ documents, activeId, folder });
-  useLayoutEffect(() => { current.current = { documents, activeId, folder }; }, [documents, activeId, folder]);
+  const current = useRef({ documents, activeId, folder, files });
+  useLayoutEffect(() => { current.current = { documents, activeId, folder, files }; }, [documents, activeId, folder, files]);
   const inFlight = useRef(new Map<string, Promise<unknown>>());
   const closing = useRef(false);
   const closed = useRef<{ id: string; name: string }[]>([]);
@@ -58,6 +59,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       for (const item of result.importedVaults) migrateVaultMemory(item.fromVault, item.toVault, item.prefix);
     }
     setInventoryIncomplete(!!(result.truncated || result.skipped));
+    setFolderTruncated(!!result.truncated);
     setPinned(!!result.pinned);
     const notices = [];
     if (result.readingRecoveryWarning) notices.push(t("Could not confirm reading history recovery."));
@@ -164,15 +166,20 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     const promise = host
       .save(id, snapshot.content, saveAs, force, { expectedHash: snapshot.diskHash })
       .then((result) => {
-        if (result)
+        if (result) {
+          const latest = current.current.documents.find((item) => item.id === id);
+          const contentChanged = result.content !== undefined && result.content !== snapshot.content && latest?.content === snapshot.content;
           update(id, {
             path: result.path,
             name: result.name,
             diskHash: result.diskHash,
-            savedContent: snapshot.content,
+            ...(contentChanged ? { content: result.content } : {}),
+            savedContent: result.savedContent ?? result.content ?? snapshot.content,
             bom: result.bom, encoding: result.encoding,
             conflict: false,
           });
+          if (!snapshot.path || saveAs) void refresh();
+        }
         return !!result;
       })
       .catch((error) => {
@@ -290,7 +297,11 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   }
   async function create(draft?: { name: string; body: string }) {
     const id = crypto.randomUUID();
-    const name = draft?.name ?? (current.current.documents.filter((record) => !record.path).length ? t("未命名 {{count}}.md", { count: current.current.documents.filter((record) => !record.path).length + 1 }) : t("未命名.md"));
+    const taken = [
+      ...current.current.documents.filter((record) => !record.path).map((record) => record.name),
+      ...current.current.files.filter((file) => file.isDirectory !== "true" && file.relative === file.name).map((file) => file.name),
+    ];
+    const name = draft?.name ?? nextDraftName(taken, t("未命名.md"), (count) => t("未命名 {{count}}.md", { count }));
     const record: DocumentRecord = {
       id,
       path: null,
@@ -363,6 +374,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       setFiles(result.files);
       setFolder(result.folder);
       setInventoryIncomplete(!!(result.truncated || result.skipped));
+      setFolderTruncated(!!result.truncated);
     } catch (error) {
       notify(error);
     }
@@ -622,6 +634,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     setActiveId,
     active: documents.find((record) => record.id === activeId),
     inventoryIncomplete,
+    folderTruncated,
     files,
     folder,
     ready,

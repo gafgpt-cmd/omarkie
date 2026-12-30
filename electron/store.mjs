@@ -1,4 +1,5 @@
 import { conflictCopy, conflictName } from "../shared/sync-conflicts.mjs";
+import { syncDraftTitle } from "../shared/new-note.mjs";
 import {
   readFile,
   rename,
@@ -201,7 +202,8 @@ export class DocumentStore {
           }
         }
         const encoding = options.encoding || record.encoding || "utf-8", bom = (options.bom ?? record.bom ?? false) && encoding.startsWith("utf-");
-        const bytes = encodeText(text, encoding, bom);
+        const written = !record.path && destination ? syncDraftTitle(text, record.name, path.basename(file)) : text;
+        const bytes = encodeText(written, encoding, bom);
         await atomicWrite(
           file,
           bytes,
@@ -227,8 +229,8 @@ export class DocumentStore {
           ...record, encoding, bom,
           path: await realpath(file),
           name: path.basename(file),
-          content: text,
-          savedContent: text,
+          content: written,
+          savedContent: written,
           diskHash: digest(bytes),
         };
         // The record now equals the disk: a conflict flagged at session restore is over.
@@ -282,9 +284,10 @@ export class DocumentStore {
       ...importedVaults.length && { importedVaults },
     };
   }
-  // Every note of the open folder, for the graph. The folder listing and its tokens stay as they are.
+  // Every note of the open folder, for search, Quick Open, embeds and the graph. The folder listing stays as it is.
   async scanWhole() {
     const root = this.folder;
+    if (!root) return { folder: null, files: [], truncated: false, skipped: 0 };
     const { files, tokens, truncated, skipped } = await this.listFolder(root, this.pinned, { entries: 50_000, depth: 32 });
     // The folder changed during the walk: these tokens would open notes outside the one now selected.
     if (this.folder !== root) throw new Error(t("目录已更新，请刷新后重试。"));
@@ -388,11 +391,11 @@ export class DocumentStore {
   hasBOM(bytes) { return bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf || bytes[0] === 0xff && bytes[1] === 0xfe || bytes[0] === 0xfe && bytes[1] === 0xff; }
   // A sync app renamed or moved the note: the same bytes now sit at one other path inside the vault.
   async follow(record) {
-    if (!this.folder || !record.diskHash || !within(this.folder, record.path)) return null;
+    if (!this.folder || this.pinned || !record.diskHash || !within(this.folder, record.path)) return null;
     let size;
     try { size = encodeText(record.savedContent, record.encoding || "utf-8", !!record.bom && (record.encoding || "utf-8").startsWith("utf-")).length; }
     catch { return null; }
-    const { files } = await this.scan(this.folder), open = new Set([...this.records.values()].map(item => item.path));
+    const { files } = await this.scan(), open = new Set([...this.records.values()].map(item => item.path));
     let found = null;
     for (const file of files) {
       if (file.isDirectory === "true" || file.target || open.has(file.path)) continue;

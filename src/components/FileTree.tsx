@@ -31,7 +31,7 @@ export function FileTree({ files, folder, activePath, open, context, move, openN
         if (event.key === "ArrowRight" && directory) { event.preventDefault(); if (expanded) buttons[index + 1]?.focus(); else toggle(file.path, false); }
         if (event.key === "ArrowLeft") { event.preventDefault(); if (directory && expanded) toggle(file.path, true); else { const parent = event.currentTarget.dataset.parent; buttons.find(button => button.dataset.path === parent)?.focus(); } }
       }}>{directory ? <><ChevronRight size={12} className={expanded ? "tree-chevron-open" : ""} /><Folder size={16} /></> : <><span style={{ width: 12 }} />{conflictCopy(file.name) ? <Files size={16} className="tree-conflict-copy" aria-label={t("Another version")} /> : <FileText size={16} />}</>}<span>{file.name}</span></button>;
-    return <div role="treeitem" aria-expanded={directory ? expanded : undefined} aria-selected={selected} key={file.path}>
+    return <div role="treeitem" aria-expanded={directory ? expanded : undefined} aria-selected={selected} key={file.path} onDragOver={event => { if (!directory && event.dataTransfer.types.includes("application/x-omarkie-file")) event.stopPropagation(); }} onDrop={event => { if (!directory && event.dataTransfer.types.includes("application/x-omarkie-file")) event.stopPropagation(); }}>
       {note ? <div className={`file-row tree-row ${selected ? "selected" : ""}`}>{entry}<button className="file-close" aria-label={t("关闭 {{name}}", { name: note.name })} onClick={() => close?.(note.id)}><X size={13} /></button></div> : entry}
       {directory && expanded && <div role="group">{children.get(file.path)?.map(child => node(child, depth + 1))}</div>}
     </div>;

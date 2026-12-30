@@ -297,6 +297,7 @@ export const host: Host = window.desktop
         if ((name === "checkGrammar" || name === "glass" || name === "onGlassStorage" || name === "sync") && !window.desktop![name]) return undefined;
         if (name === "noteScope" && !window.desktop?.noteScope) return undefined;
         if (name === "wholeVault" && !window.desktop?.wholeVault) return undefined;
+        if (name === "scanWhole" && !window.desktop?.scanWhole) return undefined;
         if (name === "courseRecall" && !window.desktop?.courseRecall) return undefined;
         if ((name === "bibliography" || name === "tutorBridge" || name === "learningSearch" || name === "peek" || name === "resolveConflict" || name === "canvas" || name === "canvasDrop" || name === "saveBase") && !window.desktop?.[name]) return undefined;
         if ((name === "foldGet" || name === "foldRun" || name === "foldCancel" || name === "foldAsk" || name === "foldVerify" || name === "onFoldProgress" || /^(?:on)?studyPlan/i.test(name)) && !window.desktop?.[name]) return undefined;

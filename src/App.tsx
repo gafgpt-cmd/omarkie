@@ -192,6 +192,22 @@ export default function App() {
   const [mountedDocuments, setMountedDocuments] = useState(() => new Set<string>());
   const session = useDocuments(() => ![...editors.current.values()].some(editor => editor.composing()));
   const { activeId, files: sessionFiles, folder: sessionFolder, setMessage: notify } = session;
+  const [dialog, setDialog] = useState<"preferences" | "plugins" | "quick-open" | "statistics" | "recent" | "global-search" | "encoding" | "glass-export" | "image-export" | "user-guide" | "keyboard-modifiers" | InsertKind | null>(null);
+  const quickOpenShown = dialog === "quick-open";
+  const [wholeInventory, setWholeInventory] = useState<{ folder: string; files: FileEntry[]; truncated: boolean } | null>(null);
+  useEffect(() => {
+    if (!session.folder || !session.folderTruncated || !host.scanWhole) return;
+    let active = true;
+    const targetFolder = session.folder;
+    void host.scanWhole().then(result => {
+      if (active && result.folder === targetFolder) setWholeInventory({ folder: targetFolder, files: result.files, truncated: result.truncated });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [session.folder, session.folderTruncated, session.files, quickOpenShown]);
+  const wholeFiles = session.folder && session.folderTruncated && wholeInventory?.folder === session.folder ? wholeInventory.files : session.files;
+  const wholeFilesPartial = Boolean(session.folder && session.folderTruncated && (wholeInventory?.folder === session.folder ? wholeInventory.truncated : true));
+  const wholeFilesRef = useRef(wholeFiles);
+  wholeFilesRef.current = wholeFiles;
   const embedSession = useRef(session);
   embedSession.current = session;
   useEffect(() => configureEmbeds({
@@ -203,12 +219,12 @@ export default function App() {
     sizes: (id, sources) => host.imageSizes(id, sources),
     open: async (relative, line) => {
       if (/\.base$/i.test(relative)) { setBaseOpen({ relative }); return; }
-      const file =embedSession.current.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === relative);
+      const file = wholeFilesRef.current.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === relative);
       const record = file && await embedSession.current.openToken(file.token);
       if (record) jumpTo(record.id, line);
     },
   }), []);
-  useEffect(() => { updateEmbedFiles(session.folder ? session.files : []); }, [session.files, session.folder]);
+  useEffect(() => { updateEmbedFiles(session.folder ? wholeFiles : []); }, [wholeFiles, session.folder]);
   useEffect(() => {
     updateEmbedDrafts(session.documents.flatMap(record => { const relative = vaultRelative(session.folder, record.path); return relative ? [{ relative, content: record.content }] : []; }));
   }, [session.documents, session.folder]);
@@ -228,7 +244,6 @@ export default function App() {
   const [readOnly, setReadOnly] = useState(false);
   const pluginRuntime = useRef<PluginRuntime | null>(null);
   const [typewriter, setTypewriter] = useState(false);
-  const [dialog, setDialog] = useState<"preferences" | "plugins" | "quick-open" | "statistics" | "recent" | "global-search" | "encoding" | "glass-export" | "image-export" | "user-guide" | "keyboard-modifiers" | InsertKind | null>(null);
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
@@ -358,7 +373,7 @@ export default function App() {
   const [baseOpen, setBaseOpen] = useState<{ relative: string; fresh?: boolean } | null>(null);
   function openListed(token: string) {
     showPicked();
-    const file = session.files.find(item => item.token === token), relative = file?.relative.replaceAll("\\", "/");
+    const file = wholeFiles.find(item => item.token === token), relative = file?.relative.replaceAll("\\", "/");
     if (relative && /\.base$/i.test(relative)) { setBaseOpen({ relative }); return Promise.resolve(true); }
     return session.openToken(token);
   }
@@ -2334,7 +2349,7 @@ export default function App() {
         foldNote={noteVault && noteKey && active?.diskHash && !active.missing ? { key: studyMemory(noteVault, noteKey), name: noteKey } : undefined} />}
       </Suspense>
       <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} defaults={id => ({ ...[...bundledPlugins, ...installedPlugins].find(item => item.id === id)?.config, ...defaultPluginConfig(id) })} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
-      {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} rendered={renderedView} disabled={!active} context={editor()?.context() || ""} close={closeDialog} />}
+      {dialog === "quick-open" && <QuickOpen documents={session.documents} files={wholeFiles} partial={wholeFilesPartial} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} rendered={renderedView} disabled={!active} context={editor()?.context() || ""} close={closeDialog} />}
       <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen.relative} relative={baseOpen.relative} fresh={baseOpen.fresh} files={baseFiles} notify={session.setMessage} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} saved={() => void session.refresh()} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {
         if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "link").replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);

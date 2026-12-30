@@ -6,7 +6,8 @@ import { t } from "./i18n.mjs";
 const asset = /\.(png|jpe?g|gif|webp|avif|svg|mp4|webm|ogg|mp3|wav|m4a)$/i, note = /\.(md|markdown|mdown)$/i;
 const inside = (root, file) => { const relative = path.relative(root, file); return relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative); };
 async function owned(root, relative) {
-  if (typeof relative !== "string" || !relative || path.isAbsolute(relative) || relative.split(/[\\/]/).some(part => part.startsWith(".") && part !== ".assets") || /[:\0]/.test(relative)) throw new Error(t("知识库路径无效"));
+  const forbidden = process.platform === "win32" ? /[:\0]/ : /\0/;
+  if (typeof relative !== "string" || !relative || path.isAbsolute(relative) || relative.split(/[\\/]/).some(part => part.startsWith(".") && part !== ".assets") || forbidden.test(relative)) throw new Error(t("知识库路径无效"));
   const file = path.resolve(root, relative);
   if (!inside(root, file) || await realpath(file) !== file) throw new Error(t("知识库路径无效"));
   return file;

@@ -176,7 +176,8 @@ await runMenuAudit(async () => {
     await application.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, untitled);
     await assert.rejects(stat(untitled), { code: "ENOENT" });
     await command("save", route);
-    await expect.poll(() => readFile(untitled, "utf8").catch(() => "")).toBe(`${header}\n\nNew saved`);
+    const expectedHeader = header.replace(/^title: .*$/m, `title: ${JSON.stringify(`save-new-${route}`)}`);
+    await expect.poll(() => readFile(untitled, "utf8").catch(() => "")).toBe(`${expectedHeader}\n\nNew saved`);
     pass(`Save, Save As and New: ${route}`, "Edits and copy reach disk; New preserves generated frontmatter");
     await application.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, copy);
     await command("open", route);

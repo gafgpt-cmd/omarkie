@@ -1504,15 +1504,6 @@
       "build": "locales"
     },
     {
-      "id": "vault-snapshot-unreadable-2",
-      "fix": "d0ae21f",
-      "runner": "node",
-      "file": "tests/vault-snapshot-unreadable.test.mjs",
-      "name": "a note named with a colon leaves the other notes listed and the inventory marked incomplete",
-      "failure": { "name": "Error", "stackIncludes": "electron/document-workflows.mjs" },
-      "build": "locales"
-    },
-    {
       "id": "vault-snapshot-unreadable-3",
       "fix": "d0ae21f",
       "runner": "node",
