@@ -1037,10 +1037,83 @@ body:has(.glass-banner) .toast {
   font-size: 13px;
   color: var(--muted);
 }
+.about-dialog.has-whats-new {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 24px 28px;
+}
+.about-dialog.has-whats-new .app-mark {
+  width: 56px;
+  height: 56px;
+}
+.about-dialog.has-whats-new h2 {
+  font-size: 20px;
+  margin: 10px 0 4px;
+}
+.about-dialog.has-whats-new > p {
+  margin: 0;
+}
+.about-version-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 0 !important;
+  color: var(--ink) !important;
+}
+.about-version {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.about-channel {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--ink);
+}
+.about-channel-alpha {
+  background: color-mix(in srgb, var(--warning) 20%, transparent);
+}
+.about-channel-stable {
+  background: color-mix(in srgb, var(--success) 20%, transparent);
+}
 .about-details {
   font-size: 11px !important;
   line-height: 1.9;
   margin: 20px 0;
+}
+.about-dialog.has-whats-new .about-details {
+  line-height: 1.6;
+  margin: 8px 0 14px;
+}
+.about-whats-new {
+  text-align: left;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin: 0 0 18px;
+}
+.about-whats-new h3 {
+  font-size: 12px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  color: var(--ink);
+}
+.about-whats-new ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink);
 }
 .about-dialog .folder-button {
   justify-content: center;

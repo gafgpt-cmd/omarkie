@@ -5,9 +5,12 @@ import { readFile, mkdir, mkdtemp, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { linuxArtifacts } from "../scripts/linux-artifacts.mjs";
+import { packageVersions } from "../scripts/build-version.mjs";
 
 assert.equal(process.platform,"linux");
 const { deb, AppImage: image, version } = await linuxArtifacts("release/linux");
+const debVersion = execFileSync("dpkg-deb", ["--field", deb, "Version"], { encoding: "utf8" }).trim();
+assert.equal(debVersion, packageVersions(version).deb, `DEB Version field must sort properly for ${version}`);
 const dependencies = execFileSync("dpkg-deb", ["--field", deb, "Depends"], { encoding: "utf8" }).trim().split(",").map(group => group.split("|").map(entry => entry.trim().split(/[\s(:]/)[0]));
 for (const name of ["libgbm1", "libasound2", "libx11-xcb1"]) assert.ok(dependencies.some(group => group.includes(name)), `DEB must install Electron runtime dependency: ${name}`);
 if (process.argv.includes("--metadata-only")) {

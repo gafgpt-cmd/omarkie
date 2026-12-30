@@ -137,14 +137,35 @@ function subscribeThreeColumns(listener: () => void) {
   return () => room.removeEventListener("change", listener);
 }
 
-// A packaged build stamps its version, as the package manager lists it, into the omarkie-build meta and its commit,
-// for bug reports, into omarkie-commit; unpackaged runs leave `dev` and no commit.
+// A packaged build stamps its logical version (0.5.0-alpha.N or 0.5.0), channel (alpha/stable), commit
+// and plain release notes into <meta> tags; unpackaged runs leave `dev` and blank marks.
 // The unpackaged line keeps its separate text nodes: one merged string shapes differently and moves pixels in the
 // approved About screenshot.
 const buildMark = (name: string) => document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
 function aboutBuild(version: string) {
   const build = buildMark("omarkie-build") || "dev";
   return build === "dev" ? <>{version} ({build}) · </> : <>{build}<br /></>;
+}
+function aboutChannel(build: string): "alpha" | "stable" | "test" | "" {
+  if (build === "dev") return "";
+  const marked = buildMark("omarkie-channel");
+  if (marked === "alpha" || marked === "stable" || marked === "test") return marked;
+  if (/^\d+\.\d+\.\d+-alpha\.\d+$/.test(build)) return "alpha";
+  if (/^0\.0\.\d+$/.test(build)) return "test";
+  return "stable";
+}
+function aboutNotes(build: string): string[] {
+  if (build === "dev") return [];
+  const raw = buildMark("omarkie-notes");
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 function vaultRelative(folder: string | null | undefined, file: string | null | undefined) {
@@ -2408,41 +2429,61 @@ export default function App() {
         closeDialog();
       }} />}
       {dialog === "statistics" && statistics && <Dialog title={t("字数统计")} close={closeDialog}><dl className="document-statistics"><dt>{t("范围")}</dt><dd>{statistics.selected ? t("选中文字") : t("全文")}</dd><dt>{t("单词")}</dt><dd>{statistics.words}</dd><dt>{t("字符（不含空白）")}</dt><dd>{statistics.compactCharacters}</dd><dt>{t("字符（含空白）")}</dt><dd>{statistics.characters}</dd><dt>{t("行数")}</dt><dd>{statistics.lines}</dd><dt>{t("预计阅读")}</dt><dd>{t("{{count}} 分钟", { count: statistics.minutes })}</dd></dl><label>{t("底部显示")}<select aria-label={t("底部显示")} value={countUnit} onChange={e => setCountUnit(e.target.value as typeof countUnit)}><option value="characters">{t("字符数")}</option><option value="words">{t("单词数")}</option></select></label><p className="dialog-note">{t("单词不计格式符号，中文按每字一词；字符包含源码符号。阅读速度按每分钟 {{count}} 词估算。", { count: preferences.readingSpeed })}</p></Dialog>}
-      {about && (
-        <div className="dialog-backdrop" onClick={closeAbout}>
-          <section
-            className="about-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("关于 Omarkie")}
-            tabIndex={-1}
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeAbout(); } else if (event.key === "Tab") trapTab(event.currentTarget, event.nativeEvent); }}
-          >
-            <button
-              className="icon-button close-about"
-              aria-label={t("关闭关于")}
-              autoFocus
-              onClick={closeAbout}
+      {about && (() => {
+        const build = buildMark("omarkie-build") || "dev";
+        const channel = aboutChannel(build);
+        const notes = aboutNotes(build);
+        const channelLabel = channel === "alpha" ? t("Alpha") : channel === "stable" ? t("Stable") : channel === "test" ? t("Test build") : "";
+        return (
+          <div className="dialog-backdrop" onClick={closeAbout}>
+            <section
+              className={`about-dialog${notes.length ? " has-whats-new" : ""}`}
+              role="dialog"
+              aria-modal="true"
+              aria-label={t("关于 Omarkie")}
+              tabIndex={-1}
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeAbout(); } else if (event.key === "Tab") trapTab(event.currentTarget, event.nativeEvent); }}
             >
-              <X size={18} />
-            </button>
-            <img className="app-mark" src={appIcon} width={96} height={96} alt="" />
-            <h2>Omarkie</h2>
-            <p>{t("让文字，回到文字。")}</p>
-            <p className="about-details">
-              {aboutBuild(import.meta.env.VITE_OMARKIE_VISUAL_VERSION || appVersion)}
-              {t("本地 Markdown 写作空间")}
-              <br />
-              {t("MIT 开源 · 独立实现")}
-              {buildMark("omarkie-commit") && <><br />{t("Commit {{commit}}", { commit: buildMark("omarkie-commit") })}</>}
-            </p>
-            <button className="folder-button" onClick={closeAbout}>
-              {t("回到写作")}
-            </button>
-          </section>
-        </div>
-      )}
+              <button
+                className="icon-button close-about"
+                aria-label={t("关闭关于")}
+                autoFocus
+                onClick={closeAbout}
+              >
+                <X size={18} />
+              </button>
+              <img className="app-mark" src={appIcon} width={96} height={96} alt="" />
+              <h2>Omarkie</h2>
+              <p>{t("让文字，回到文字。")}</p>
+              {build !== "dev" && (
+                <p className="about-version-row">
+                  <span className="about-version">{build}</span>
+                  {channelLabel && <span className={`about-channel about-channel-${channel}`}>{channelLabel}</span>}
+                </p>
+              )}
+              <p className="about-details">
+                {build === "dev" && aboutBuild(import.meta.env.VITE_OMARKIE_VISUAL_VERSION || appVersion)}
+                {t("本地 Markdown 写作空间")}
+                <br />
+                {t("MIT 开源 · 独立实现")}
+                {buildMark("omarkie-commit") && <><br />{t("Commit {{commit}}", { commit: buildMark("omarkie-commit") })}</>}
+              </p>
+              {notes.length > 0 && (
+                <div className="about-whats-new">
+                  <h3>{t("What's new")}</h3>
+                  <ul>
+                    {notes.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                </div>
+              )}
+              <button className="folder-button" onClick={closeAbout}>
+                {t("回到写作")}
+              </button>
+            </section>
+          </div>
+        );
+      })()}
     </div>
   );
 }

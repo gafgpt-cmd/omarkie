@@ -5,6 +5,7 @@ import pkg from "../package.json" with { type: "json" };
 import { licenseNotices } from "./license-notices.mjs";
 import { spellcheckDictionaries } from "./spellcheck-dictionaries.mjs";
 import { stampBuild } from "./build-version.mjs";
+import { loadReleaseNotes } from "./release-notes.mjs";
 
 // Folders the Electron host reads at runtime, at the same relative paths as in the repository.
 export const applicationFolders = ["dist", "electron", "shared", "docs/showcase", "third-party/csl", "skills/omarkie-tutor"];
@@ -50,7 +51,10 @@ export async function prepareElectronApplication(platform, build, application = 
   await mkdir(application, { recursive: true });
   for (const folder of applicationFolders) await cp(folder, path.join(application, folder), { recursive: true });
   const index = path.join(application, "dist/index.html");
-  await writeFile(index, stampBuild(await readFile(index, "utf8"), build));
+  const notes = Array.isArray(build.notes)
+    ? build.notes
+    : (build.channel === "test" ? [] : (await loadReleaseNotes(build)).items);
+  await writeFile(index, stampBuild(await readFile(index, "utf8"), { ...build, notes }));
   for (const name of bridgeClosure([...nodeBridgeModules, nativeBridgeModule(platform), watcherBridgeModule(platform)])) {
     await cp(`node_modules/${name}`, path.join(application, "node_modules", name), { recursive: true });
   }

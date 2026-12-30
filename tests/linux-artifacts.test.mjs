@@ -18,10 +18,10 @@ async function fixture(version) {
   return { directory, entries, manifest, manifestPath };
 }
 
-for (const version of ["0.4.1", "0.4.12"]) test(`install selection uses the emitted checksum manifest: ${version}`, async () => {
+for (const version of ["0.5.0-alpha.1", "0.5.0-alpha.10", "0.5.0"]) test(`install selection uses the emitted checksum manifest: ${version}`, async () => {
   const f = await fixture(version);
-  for (const name of names("0.1.0")) await writeFile(path.join(f.directory, name), "Stale package");
-  if (version !== "0.4.1") for (const name of names("0.4.1")) await writeFile(path.join(f.directory, name), "Stale package whose version starts the same");
+  for (const name of names("0.4.12")) await writeFile(path.join(f.directory, name), "Stale package");
+  if (version !== "0.5.0-alpha.1") for (const name of names("0.5.0-alpha.1")) await writeFile(path.join(f.directory, name), "Stale package whose version starts the same");
   const selected = await linuxArtifacts(f.directory);
   assert.equal(selected.version, version);
   for (const [index, kind] of ["deb", "AppImage"].entries()) {
@@ -31,7 +31,7 @@ for (const version of ["0.4.1", "0.4.12"]) test(`install selection uses the emit
 });
 
 test("install selection rejects missing and ambiguous manifest entries", async () => {
-  const f = await fixture("0.4.12");
+  const f = await fixture("0.5.0-alpha.10");
   await writeFile(f.manifestPath, f.manifest.split("\n")[0] + "\n");
   await assert.rejects(linuxArtifacts(f.directory), /Expected one Linux AppImage/);
   for (const kind of ["deb", "AppImage"]) {
@@ -46,7 +46,7 @@ test("install selection rejects missing and ambiguous manifest entries", async (
 
 test("install selection verifies both payloads and refuses missing files", async () => {
   for (const kind of ["deb", "AppImage"]) {
-    const f = await fixture("0.4.12"), entry = f.entries.find(entry => entry.name.endsWith("." + kind));
+    const f = await fixture("0.5.0"), entry = f.entries.find(entry => entry.name.endsWith("." + kind));
     await writeFile(path.join(f.directory, entry.name), "Truncated or stale payload");
     await assert.rejects(linuxArtifacts(f.directory), /checksum mismatch/);
     await rename(path.join(f.directory, entry.name), path.join(f.directory, entry.name + ".saved"));
@@ -55,7 +55,7 @@ test("install selection verifies both payloads and refuses missing files", async
 });
 
 test("install selection rejects mixed builds and unsafe manifest paths", async () => {
-  const f = await fixture("0.4.12"), oldImage = "Omarkie-0.2.0-linux-x64.AppImage", oldBytes = "Old build";
+  const f = await fixture("0.5.0"), oldImage = "Omarkie-0.5.0-alpha.1-linux-x64.AppImage", oldBytes = "Old build";
   await writeFile(path.join(f.directory, oldImage), oldBytes);
   await writeFile(f.manifestPath, f.manifest.split("\n")[0] + `\n${digest(oldBytes)}  ${oldImage}\n`);
   await assert.rejects(linuxArtifacts(f.directory), /different build versions/);
@@ -65,9 +65,14 @@ test("install selection rejects mixed builds and unsafe manifest paths", async (
   }
 });
 
-test("packaging prunes older DEB, RPM and AppImage artifacts only, counted names included", async () => {
-  const f = await fixture("0.4.12"), current = [...names("0.4.12"), "omarkie-0.4.12-1.x86_64.rpm"];
-  const stale = [...names("0.4.1"), ...names("0.4.0+r1001.g1c6fa8ee"), "omarkie-0.4.0+r1001.g1c6fa8ee-1.x86_64.rpm", "omarkie-0.4.1-1.x86_64.rpm"];
+test("packaging prunes older DEB, RPM (tilde alpha included) and AppImage artifacts only", async () => {
+  const f = await fixture("0.5.0"), current = [...names("0.5.0"), "omarkie-0.5.0-1.x86_64.rpm"];
+  const stale = [
+    ...names("0.4.12"),
+    ...names("0.5.0-alpha.10"),
+    "omarkie-0.4.0+r1001.g1c6fa8ee-1.x86_64.rpm",
+    "omarkie-0.5.0~alpha.10-1.x86_64.rpm",
+  ];
   const unrelated = ["retained.txt", "Other-0.2.0-linux-x64.deb", "linux-unpacked"];
   for (const name of [...current, ...stale, ...unrelated]) await writeFile(path.join(f.directory, name), name);
   await pruneLinuxArtifacts(f.directory, current);

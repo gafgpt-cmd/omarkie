@@ -1,3 +1,7 @@
 {
-  "Commit {{commit}}": "Código fuente {{commit}}"
+  "Alpha": "Alfa",
+  "Commit {{commit}}": "Código fuente {{commit}}",
+  "Stable": "Estable",
+  "Test build": "Compilación de prueba",
+  "What's new": "Novedades"
 }

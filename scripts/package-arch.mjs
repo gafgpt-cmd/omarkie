@@ -13,8 +13,8 @@ const work = path.resolve("release/arch"), sources = path.join(work, "src");
 await rm(work, { recursive: true, force: true });
 await mkdir(sources, { recursive: true });
 
-const build = describeBuild();
-console.log(`Arch package ${build.version}, commit ${build.commit}`);
+const build = describeBuild(), pkgver = build.packages.arch;
+console.log(`Arch package ${build.version} (pkgver ${pkgver}), commit ${build.commit}`);
 const application = await prepareElectronApplication("linux", build);
 await createPackageWithOptions(path.relative(process.cwd(), application), path.join(sources, "app.asar"), { unpack: "**/*.node" });
 execFileSync("bsdtar", ["-cf", path.join(sources, "app.asar.unpacked.tar"), "-C", sources, "app.asar.unpacked"]);
@@ -22,7 +22,7 @@ execFileSync("bsdtar", ["-cf", path.join(sources, "ThirdPartyLicenses.tar"), "-C
 await copyFile("LICENSE", path.join(sources, "LICENSE"));
 await copyFile("build/icon.png", path.join(sources, "omarkie.png"));
 await copyFile("packaging/arch/omarkie.desktop", path.join(sources, "omarkie.desktop"));
-const fill = text => text.replaceAll("@PKGVER@", build.version).replaceAll("@DESCRIPTION@", pkg.description.replaceAll('"', "'"));
+const fill = text => text.replaceAll("@PKGVER@", pkgver).replaceAll("@DESCRIPTION@", pkg.description.replaceAll('"', "'"));
 await copyFile("packaging/arch/omarkie", path.join(sources, "omarkie"));
 await writeFile(path.join(sources, "PKGBUILD"), fill(await readFile("packaging/arch/PKGBUILD", "utf8")));
 
@@ -35,6 +35,7 @@ const file = path.join(work, name), listing = execFileSync("bsdtar", ["-tf", fil
 for (const entry of ["usr/bin/omarkie", "usr/bin/omarkie-axi", "usr/lib/omarkie/app.asar", "usr/lib/omarkie/app.asar.unpacked/node_modules/@parcel/watcher-linux-x64-glibc/watcher.node", "usr/share/applications/omarkie.desktop", "usr/share/licenses/omarkie/LICENSE"])
   if (!listing.split("\n").includes(entry)) throw new Error(`Arch package lacks ${entry}`);
 const info = execFileSync("bsdtar", ["-xOf", file, ".PKGINFO"], { encoding: "utf8" });
+if (!info.split("\n").includes(`pkgver = ${pkgver}-1`)) throw new Error(`Arch package pkgver mismatch: expected ${pkgver}-1`);
 if (!info.split("\n").includes("depend = electron")) throw new Error("Arch package must depend on unversioned Electron");
 const sum = `${createHash("sha256").update(await readFile(file)).digest("hex")}  ${name}`;
 await writeFile(path.join(work, "SHA256SUMS-arch.txt"), sum + "\n");

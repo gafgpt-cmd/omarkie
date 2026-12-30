@@ -1,3 +1,7 @@
 {
-  "Commit {{commit}}": "Commit {{commit}}"
+  "Alpha": "Alpha",
+  "Commit {{commit}}": "Commit {{commit}}",
+  "Stable": "Stable",
+  "Test build": "Test build",
+  "What's new": "What's new"
 }

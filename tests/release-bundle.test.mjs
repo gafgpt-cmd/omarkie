@@ -21,15 +21,20 @@ async function assets(t, files, extra = {}) {
 }
 
 // Names as scripts/package-linux.mjs, package-arch.mjs and package-windows.mjs write them.
-const build = {
-  "SHA256SUMS-linux-x64.txt": ["Omarkie-0.4.7-linux-x64.deb", "Omarkie-0.4.7-linux-x64.AppImage", "omarkie-0.4.7-1.x86_64.rpm"],
-  "SHA256SUMS-arch.txt": ["omarkie-0.4.7-1-x86_64.pkg.tar.zst"],
-  "SHA256SUMS-windows-x64.txt": ["Omarkie-0.4.7-windows-x64-Setup.exe", "Omarkie-0.4.7-windows-x64.zip"],
+const alphaBuild = {
+  "SHA256SUMS-linux-x64.txt": ["Omarkie-0.5.0-alpha.7-linux-x64.deb", "Omarkie-0.5.0-alpha.7-linux-x64.AppImage", "omarkie-0.5.0~alpha.7-1.x86_64.rpm"],
+  "SHA256SUMS-arch.txt": ["omarkie-0.5.0alpha.7-1-x86_64.pkg.tar.zst"],
+  "SHA256SUMS-windows-x64.txt": ["Omarkie-0.5.0-alpha.7-windows-x64-Setup.exe", "Omarkie-0.5.0-alpha.7-windows-x64.zip"],
+};
+const stableBuild = {
+  "SHA256SUMS-linux-x64.txt": ["Omarkie-0.5.0-linux-x64.deb", "Omarkie-0.5.0-linux-x64.AppImage", "omarkie-0.5.0-1.x86_64.rpm"],
+  "SHA256SUMS-arch.txt": ["omarkie-0.5.0-1-x86_64.pkg.tar.zst"],
+  "SHA256SUMS-windows-x64.txt": ["Omarkie-0.5.0-windows-x64-Setup.exe", "Omarkie-0.5.0-windows-x64.zip"],
 };
 
-test("a main build merges every platform checksum into one verified SHA256SUMS.txt", async t => {
-  const directory = await assets(t, build);
-  const names = await bundleRelease(directory, { version: "0.4.7" });
+test("an alpha build merges every platform checksum and writes plain pre-release notes", async t => {
+  const directory = await assets(t, alphaBuild);
+  const names = await bundleRelease(directory, { version: "0.5.0-alpha.7" });
   assert.equal(names.length, 6);
   const manifest = await readFile(path.join(directory, "SHA256SUMS.txt"), "utf8");
   const lines = manifest.trimEnd().split("\n");
@@ -39,42 +44,57 @@ test("a main build merges every platform checksum into one verified SHA256SUMS.t
     const [, hash, name] = /^([0-9a-f]{64}) {2}(\S+)$/.exec(line);
     assert.equal(sha(await readFile(path.join(directory, name))), hash, name);
   }
+  const notes = await readFile(path.join(directory, "RELEASE-NOTES.md"), "utf8");
+  assert.match(notes, /Pre-release build of Omarkie toward 0\.5\.0/);
+  assert.ok(!notes.includes("-1"));
 });
 
-// Intent: the user asked that no commit count or hash is added to a version, file names included.
-test("a package named after its commit count or hash fails the bundle", async t => {
-  const counted = { deb: ["SHA256SUMS-linux-x64.txt", "Omarkie-0.4.7+r1008.gabc1234-linux-x64.deb", /Debian package/], arch: ["SHA256SUMS-arch.txt", "omarkie-0.4.7.r1008.gabc1234-1-x86_64.pkg.tar.zst", /Arch package/] };
-  for (const [manifest, name, refusal] of Object.values(counted))
-    await assert.rejects(bundleRelease(await assets(t, { ...build, [manifest]: [name] }), { version: "0.4.7", tag: "v0.4.7" }), refusal);
+test("a promoted stable bundles with its plain release notes and names the tested alpha it came from", async t => {
+  const directory = await assets(t, stableBuild);
+  await bundleRelease(directory, { version: "0.5.0", tag: "v0.5.0", promotedFrom: "0.5.0-alpha.7" });
+  const notes = await readFile(path.join(directory, "RELEASE-NOTES.md"), "utf8");
+  assert.match(notes, /What's new in Omarkie 0\.5\.0:/);
+  assert.match(notes, /Promoted from tested alpha 0\.5\.0-alpha\.7\./);
+  assert.ok(!notes.includes("-1"));
 });
 
-test("plain-version packages bundle, tagged or not", async t => {
-  await bundleRelease(await assets(t, build), { version: "0.4.7", tag: "v0.4.7" });
-  await bundleRelease(await assets(t, build), { version: "0.4.7" });
+// Intent: Arch pkgver uses 0.5.0alpha.N (no hyphen or underscore), never counted .rN.gHASH names.
+test("counted names or wrong Arch prerelease separators fail the bundle", async t => {
+  const bad = [
+    ["SHA256SUMS-linux-x64.txt", "Omarkie-0.5.0+r1008.gabc1234-linux-x64.deb", /Debian package/],
+    ["SHA256SUMS-arch.txt", "omarkie-0.5.0.r1008.gabc1234-1-x86_64.pkg.tar.zst", /Arch package/],
+    ["SHA256SUMS-arch.txt", "omarkie-0.5.0_alpha.7-1-x86_64.pkg.tar.zst", /Arch package/],
+  ];
+  for (const [manifest, name, refusal] of bad) {
+    await assert.rejects(bundleRelease(await assets(t, { ...alphaBuild, [manifest]: [name] }), { version: "0.5.0-alpha.7", tag: "v0.5.0-alpha.7" }), refusal);
+  }
 });
 
-test("a tag that is not the version of its commit is refused", async t => {
-  const directory = await assets(t, build);
-  await assert.rejects(bundleRelease(directory, { version: "0.4.7", tag: "v0.4.8" }), /does not match/);
+test("a tag that does not match the build version, or a stable without release notes, is refused", async t => {
+  await assert.rejects(bundleRelease(await assets(t, stableBuild), { version: "0.5.0", tag: "v0.5.1" }), /does not match/);
+  await assert.rejects(bundleRelease(await assets(t, alphaBuild), { version: "0.5.0-alpha.7", tag: "v0.5.0" }), /does not match/);
+  const emptyNotesRoot = await mkdtemp(path.join(tmpdir(), "omarkie-no-notes-"));
+  t.after(() => rm(emptyNotesRoot, { recursive: true, force: true }));
+  await assert.rejects(bundleRelease(await assets(t, stableBuild), { version: "0.5.0", tag: "v0.5.0", root: emptyNotesRoot }), /Missing release notes/);
 });
 
 test("a corrupted, unlisted, duplicated or missing package fails the bundle", async t => {
-  const corrupt = await assets(t, build);
-  await writeFile(path.join(corrupt, "Omarkie-0.4.7-windows-x64-Setup.exe"), "tampered");
-  await assert.rejects(bundleRelease(corrupt, { version: "0.4.7" }), /Checksum mismatch: Omarkie-0\.4\.7-windows-x64-Setup\.exe/);
+  const corrupt = await assets(t, stableBuild);
+  await writeFile(path.join(corrupt, "Omarkie-0.5.0-windows-x64-Setup.exe"), "tampered");
+  await assert.rejects(bundleRelease(corrupt, { version: "0.5.0" }), /Checksum mismatch: Omarkie-0\.5\.0-windows-x64-Setup\.exe/);
 
-  const unlisted = await assets(t, build, { "Omarkie-0.4.6-linux-x64.deb": "stale" });
-  await assert.rejects(bundleRelease(unlisted, { version: "0.4.7" }), /missing from the checksums: Omarkie-0\.4\.6-linux-x64\.deb/);
+  const unlisted = await assets(t, stableBuild, { "Omarkie-0.4.12-linux-x64.deb": "stale" });
+  await assert.rejects(bundleRelease(unlisted, { version: "0.5.0" }), /missing from the checksums: Omarkie-0\.4\.12-linux-x64\.deb/);
 
-  const twice = await assets(t, { ...build, "SHA256SUMS-extra.txt": ["omarkie-0.4.7-1-x86_64.pkg.tar.zst"] });
-  await assert.rejects(bundleRelease(twice, { version: "0.4.7" }), /listed twice/);
+  const twice = await assets(t, { ...stableBuild, "SHA256SUMS-extra.txt": ["omarkie-0.5.0-1-x86_64.pkg.tar.zst"] });
+  await assert.rejects(bundleRelease(twice, { version: "0.5.0" }), /listed twice/);
 
-  const noDeb = await assets(t, { ...build, "SHA256SUMS-linux-x64.txt": ["Omarkie-0.4.7-linux-x64.AppImage"] });
-  await assert.rejects(bundleRelease(noDeb, { version: "0.4.7" }), /Debian package/);
+  const noDeb = await assets(t, { ...stableBuild, "SHA256SUMS-linux-x64.txt": ["Omarkie-0.5.0-linux-x64.AppImage"] });
+  await assert.rejects(bundleRelease(noDeb, { version: "0.5.0" }), /Debian package/);
 
-  const anyArch = await assets(t, { ...build, "SHA256SUMS-arch.txt": ["omarkie-0.4.7-1-any.pkg.tar.zst"] });
-  await assert.rejects(bundleRelease(anyArch, { version: "0.4.7" }), /Arch package/);
+  const anyArch = await assets(t, { ...stableBuild, "SHA256SUMS-arch.txt": ["omarkie-0.5.0-1-any.pkg.tar.zst"] });
+  await assert.rejects(bundleRelease(anyArch, { version: "0.5.0" }), /Arch package/);
 
   const none = await assets(t, {});
-  await assert.rejects(bundleRelease(none, { version: "0.4.7" }), /No per-platform/);
+  await assert.rejects(bundleRelease(none, { version: "0.5.0" }), /No per-platform/);
 });
