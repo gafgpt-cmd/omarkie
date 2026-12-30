@@ -885,9 +885,9 @@ body:has(.glass-banner) .toast {
   bottom: 42px;
   z-index: 30;
   display: flex;
-  gap: 9px;
-  align-items: center;
-  max-width: min(420px, calc(100vw - 36px));
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(480px, calc(100vw - 36px));
   font-size: 12px;
   background: var(--paper);
   color: var(--ink);
@@ -895,6 +895,11 @@ body:has(.glass-banner) .toast {
   border-radius: 8px;
   box-shadow: 0 8px 28px #00000018;
   padding: 11px 12px;
+}
+.glass-banner-row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
   flex-wrap: wrap;
 }
 .glass-banner span {
@@ -905,8 +910,17 @@ body:has(.glass-banner) .toast {
 .glass-banner button {
   border: 1px solid var(--border);
   border-radius: 4px;
-  padding: 4px 8px;
+  padding: 4px 9px;
   color: var(--ink);
+}
+.glass-banner button.glass-banner-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper);
+}
+.glass-banner button.glass-banner-primary:hover:not(:disabled) {
+  opacity: 0.92;
+  color: var(--paper);
 }
 .glass-banner button:hover:not(:disabled) {
   border-color: var(--accent);

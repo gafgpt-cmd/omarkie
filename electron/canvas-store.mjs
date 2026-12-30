@@ -1,5 +1,6 @@
 // JSON Canvas boards inside the open vault: list, read, atomic whole-board save with a base revision.
 // Every path is vault-relative, never a symlink and never hidden; the host re-checks the board shape.
+import { constants } from "node:fs";
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -385,6 +386,106 @@ export async function followRename(folder, from, to, store) {
   await update(root, value => moved(value, moves));
   // A board kept in app data names notes from the notes folder and its own pictures from beside itself.
   if (home) await update(home, value => moved(value, noteFile.test(value) ? moves : homeMoves));
+}
+
+async function copyBoardPictures(sourceDir, targetDir) {
+  const metadata = await exists(sourceDir);
+  if (!metadata?.isDirectory() || metadata.isSymbolicLink()) return 0;
+  let copied = 0;
+  async function walk(from, to) {
+    let entries;
+    try { entries = await readdir(from, { withFileTypes: true }); } catch { return; }
+    await mkdir(to, { recursive: true, mode: 0o700 });
+    for (const entry of entries) {
+      const fromFile = path.join(from, entry.name);
+      const toFile = path.join(to, entry.name);
+      if (entry.isDirectory()) { await walk(fromFile, toFile); continue; }
+      if (!entry.isFile()) continue;
+      if (await exists(toFile)) continue;
+      try { await copyFile(fromFile, toFile, constants.COPYFILE_EXCL); copied += 1; } catch { /* keep existing */ }
+    }
+  }
+  await walk(sourceDir, targetDir);
+  return copied;
+}
+
+// Locate a note's paired .canvas board at a source vault (inside or outside store), read-only.
+export async function pairedBoardSourcePath({ sourceRoot, sourceStoreDir, sourceMode, sourceDoc }) {
+  if (!sourceDoc || !noteFile.test(sourceDoc)) return null;
+  const cleanDoc = String(sourceDoc).replace(/\\/g, "/");
+  const outside = sourceMode === "outside" || !sourceRoot;
+  const baseRaw = outside ? sourceStoreDir : sourceRoot;
+  if (!baseRaw) return null;
+  const base = await realpath(baseRaw).catch(() => null);
+  if (!base) return null;
+  const stem = outside ? homeBoard(cleanDoc) : cleanDoc.replace(noteFile, "");
+  const canvasFile = path.join(base, ...`${stem}.canvas`.split("/"));
+  if (!within(base, canvasFile)) return null;
+  const metadata = await exists(canvasFile);
+  if (!metadata?.isFile() || metadata.isSymbolicLink()) return null;
+  const realCanvas = await realpath(canvasFile).catch(() => null);
+  if (!realCanvas || !within(base, realCanvas)) return null;
+  return {
+    base,
+    stem,
+    canvasFile: realCanvas,
+    filesDir: path.join(base, ...`${stem} files`.split("/")),
+    outside,
+  };
+}
+
+// Non-destructively copy a note's paired .canvas board (and its pictures) to a destination vault,
+// repointing internal note and picture references. Never modifies the source and never overwrites an existing board.
+export async function copyPairedBoardForNote({ sourceRoot, sourceStoreDir, sourceMode, sourceDoc, destRoot, destStoreDir, destMode, destDoc }) {
+  if (!destDoc || !noteFile.test(destDoc)) return { copied: false, assets: 0 };
+  const source = await pairedBoardSourcePath({ sourceRoot, sourceStoreDir, sourceMode, sourceDoc });
+  if (!source) return { copied: false, assets: 0 };
+  const destOutside = destMode === "outside";
+  const destBaseRaw = destOutside ? destStoreDir : destRoot;
+  if (!destBaseRaw) return { copied: false, assets: 0 };
+  const destBase = await realpath(destBaseRaw).catch(() => null);
+  if (!destBase) return { copied: false, assets: 0 };
+  const cleanDest = String(destDoc).replace(/\\/g, "/");
+  const destStem = destOutside ? homeBoard(cleanDest) : cleanDest.replace(noteFile, "");
+  const destCanvas = path.join(destBase, ...`${destStem}.canvas`.split("/"));
+  if (!within(destBase, destCanvas)) return { copied: false, assets: 0 };
+  if (await exists(destCanvas)) return { copied: false, assets: 0, skipped: "exists" };
+  const info = await stat(source.canvasFile).catch(() => null);
+  if (!info || info.size > canvasLimits.bytes) return { copied: false, assets: 0 };
+
+  const bytes = await readFile(source.canvasFile);
+  let board;
+  try { board = JSON.parse(decode(bytes)); } catch { return { copied: false, assets: 0 }; }
+
+  const cleanSrc = String(sourceDoc).replace(/\\/g, "/");
+  const fileMoves = [[cleanSrc, cleanDest]];
+  const picMoves = [[`${source.stem} files`, `${destStem} files`]];
+  const target = value => {
+    const nextFile = moved(value, fileMoves);
+    if (nextFile !== value) return nextFile;
+    return moved(value, picMoves);
+  };
+  const title = file => file.split("/").pop().replace(noteFile, "");
+  const off = Array.isArray(board?.[takenOffKey]) ? board[takenOffKey].map(entry => entry?.node) : [];
+  const cards = [...(Array.isArray(board?.nodes) ? board.nodes : []), ...off];
+  for (const node of cards) {
+    const kept = node?.[closedKey], key = node?.type === "group" ? noteKey : "file", was = node?.[key];
+    if (Array.isArray(kept?.nodes)) cards.push(...kept.nodes);
+    if (node?.type === "file" || node?.type === "group") {
+      if (typeof node?.[key] === "string") node[key] = target(node[key]);
+    }
+    const named = node?.type === "group" ? node : kept;
+    if (named && typeof was === "string" && was !== node[key] && named.label === title(was)) named.label = title(node[key]);
+    if (typeof node?.[linkKey]?.file === "string") node[linkKey].file = target(node[linkKey].file);
+    if (typeof node?.[clipKey]?.file === "string") node[clipKey].file = target(node[clipKey].file);
+  }
+
+  await mkdir(path.dirname(destCanvas), { recursive: true, mode: 0o700 });
+  await atomicWrite(destCanvas, Buffer.from(serializeCanvas(board), "utf8"), async () => {
+    if (await exists(destCanvas)) throw failure("The board already exists.", "EEXIST");
+  });
+  const assets = await copyBoardPictures(source.filesDir, path.join(destBase, ...`${destStem} files`.split("/")));
+  return { copied: true, assets };
 }
 
 // store: { home, away, loose } from the host; boards flagged `home`, and new boards for a loose note, live in the store home.

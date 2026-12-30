@@ -32,6 +32,9 @@ import {
   cardId, cardView, dueStudyCards, normalizeGrade, noteRecall, parseStudyText, previewGrade, scheduleOf, srsDefaults, studySummary,
 } from "../shared/srs-core.mjs";
 import { dropStream, streamFile, streamLimit } from "./lecture-stream.mjs";
+import { copyReadingEntriesForNote, inspectReadingStoreForNote } from "./reading-store.mjs";
+import { copyPairedBoardForNote, pairedBoardSourcePath } from "./canvas-store.mjs";
+import { keepStoresAway, settleHome } from "./store-home.mjs";
 import { mayPair, planMoves } from "../shared/glass-moves.mjs";
 import { parseStudyPlaylist, togglePlaylistLine } from "../shared/study-playlist.mjs";
 import { needsRescue, rescueProposals } from "../shared/leech-rescue.mjs";
@@ -683,9 +686,19 @@ export class GlassService {
 
   async rememberNote(note, name = note.path) {
     if (!this.finder || !note.fingerprint?.hash) return;
-    await this.finder.remember({ hash: note.fingerprint.hash, size: note.fingerprint.size, vaultId: this.vaultId,
-      store: this.storeDir, journal: relative(this.storeDir, this.journalFor(note)), noteId: note.id,
-      title: note.title, path: name, mode: this.mode }).catch(() => {});
+    await this.finder.remember({
+      hash: note.fingerprint.hash,
+      size: note.fingerprint.size,
+      shape: note.fingerprint.shape ?? null,
+      vaultId: this.vaultId,
+      root: this.root,
+      store: this.storeDir,
+      journal: relative(this.storeDir, this.journalFor(note)),
+      noteId: note.id,
+      title: note.title,
+      path: name,
+      mode: this.mode,
+    }).catch(() => {});
   }
 
   async refreshFingerprint(note, fingerprint, name = note.path) {
@@ -767,53 +780,230 @@ export class GlassService {
     return result;
   }
 
-  // Bring one note's glass from a store this computer already knows about. Nothing at the old location changes.
+  // Bring all of a note's marks from a store this computer already knows about.
+  // Copies only: nothing at the old location changes, existing marks at the destination are never
+  // overwritten, and the destination Markdown file bytes are never modified.
   async attachForeign(notePath, foreign) {
     const { note: name, file } = await this.validateNote(notePath);
-    await this.initialize();
-    this.assertWritable();
-    if (!foreign || typeof foreign.store !== "string" || typeof foreign.noteId !== "string")
+    if (!foreign || typeof foreign.store !== "string" || (!foreign.noteId && !foreign.path))
       throw new Error("Glass finder entry is incomplete.");
     const storeRoot = await realpath(foreign.store).catch(() => null);
     if (!storeRoot) throw new Error("The old glass store is not reachable.");
-    const journalName = path.basename(String(foreign.journal ?? ""));
-    if (!journalPattern.test(journalName)) throw new Error("Glass finder journal name is invalid.");
-    const source = path.join(storeRoot, "glass", journalName);
-    const resolved = await realpath(source).catch(() => null);
-    if (!resolved || !resolved.startsWith(`${storeRoot}${path.sep}`)) throw new Error("Glass finder journal is outside its store.");
-    const text = await readLimited(resolved, 128 * 1024 * 1024).catch(error => { if (error.code === "ENOENT") return ""; throw error; });
 
-    let note = this.notesByPath.get(name);
-    if (!note) {
-      const fingerprint = await this.noteFingerprint(file);
-      const id = /^[a-z0-9]{4,32}$/.test(foreign.noteId) && !this.notesById.has(foreign.noteId) && !this.journals.has(foreign.noteId)
-        ? foreign.noteId : this.newNoteId();
-      const record = { op: "note", id, path: name, title: titleOf(name), fingerprint, hlc: this.clock.next(), device: this.deviceName };
-      note = { id, path: name, title: record.title, fingerprint, hlc: record.hlc, device: record.device };
-      this.notesById.set(id, note);
-      this.setPath(note, name);
-      this.journals.set(id, path.join(this.storeDir, "glass", glassFileName(record.title, id)));
-      await this.appendRecord(this.notesFile, record);
+    // 1. Read source Glass journal (optional: highlights-only or board-only notes have no journal).
+    let journalName = null;
+    let sourceJournalText = "";
+    if (typeof foreign.journal === "string" && foreign.journal) {
+      journalName = path.basename(foreign.journal);
+      if (!journalPattern.test(journalName)) throw new Error("Glass finder journal name is invalid.");
+      const source = path.join(storeRoot, "glass", journalName);
+      const resolved = await realpath(source).catch(() => null);
+      if (!resolved || !resolved.startsWith(`${storeRoot}${path.sep}`)) throw new Error("Glass finder journal is outside its store.");
+      sourceJournalText = await readLimited(resolved, 128 * 1024 * 1024).catch(error => { if (error.code === "ENOENT") return ""; throw error; });
+    }
+    const sourceLines = parseJournalText(sourceJournalText).lines.filter(line => line.trim());
+    const sourceReplay = sourceJournalText ? replayJournalText(sourceJournalText) : null;
+
+    // 2. Read source study.jsonl records for this noteId (optional).
+    const foreignNoteId = typeof foreign.noteId === "string" && !foreign.noteId.startsWith("reading:") ? foreign.noteId : null;
+    const sourceStudyRaw = foreignNoteId
+      ? await readLimited(path.join(storeRoot, "study.jsonl"), 64 * 1024 * 1024).catch(error => { if (error.code === "ENOENT") return ""; throw error; })
+      : "";
+    const sourceStudyRecords = [];
+    if (sourceStudyRaw && foreignNoteId) {
+      const cardIds = new Set();
+      for (const rawLine of sourceStudyRaw.split("\n")) {
+        const trimmed = rawLine.replace(/\r$/, "").trim();
+        if (!trimmed) continue;
+        let rec;
+        try { rec = JSON.parse(trimmed); } catch { continue; }
+        if (!rec || typeof rec !== "object") continue;
+        if (rec.op === "card" && rec.noteId === foreignNoteId && typeof rec.id === "string") {
+          cardIds.add(rec.id);
+          sourceStudyRecords.push(rec);
+        } else if (rec.op === "rescue" && cardIds.has(rec.id)) {
+          if (Array.isArray(rec.cards)) for (const c of rec.cards) if (typeof c?.id === "string") cardIds.add(c.id);
+          sourceStudyRecords.push(rec);
+        } else if ((rec.op === "review" || rec.op === "card-suspension") && cardIds.has(rec.id)) {
+          sourceStudyRecords.push(rec);
+        } else if ((rec.op === "exam" || rec.op === "labels" || rec.op === "reading") && rec.noteId === foreignNoteId) {
+          sourceStudyRecords.push(rec);
+        }
+      }
     }
 
-    const target = this.journalFor(note);
-    const existing = new Set(parseJournalText(await readFile(target, "utf8").catch(() => "")).lines);
+    const needsGlass = sourceLines.length > 0 || sourceStudyRecords.length > 0;
+    let note = this.notesByPath.get(name) ?? null;
+    let target = null;
     let copied = 0;
-    for (const line of parseJournalText(text).lines) {
-      if (!line.trim() || existing.has(line)) continue;
-      existing.add(line);
-      await this.history.captureImport(target, line);
-      await this.appendText(target, line);
-      copied += 1;
+    let assets = 0;
+    let sketches = 0;
+    let studyCards = 0;
+    let studyReviews = 0;
+
+    if (needsGlass) {
+      await this.initialize();
+      this.assertWritable();
+      note = this.notesByPath.get(name) ?? null;
+      if (!note) {
+        const fingerprint = await this.noteFingerprint(file);
+        const id = foreignNoteId && /^[a-z0-9]{4,32}$/.test(foreignNoteId) && !this.notesById.has(foreignNoteId) && !this.journals.has(foreignNoteId)
+          ? foreignNoteId : this.newNoteId();
+        const record = { op: "note", id, path: name, title: titleOf(name), fingerprint, hlc: this.clock.next(), device: this.deviceName };
+        note = { id, path: name, title: record.title, fingerprint, hlc: record.hlc, device: record.device };
+        this.notesById.set(id, note);
+        this.setPath(note, name);
+        this.journals.set(id, path.join(this.storeDir, "glass", glassFileName(record.title, id)));
+        await this.appendRecord(this.notesFile, record);
+      }
+
+      if (sourceLines.length > 0) {
+        target = this.journalFor(note);
+        const destJournalText = await readFile(target, "utf8").catch(() => "");
+        const existing = new Set(parseJournalText(destJournalText).lines);
+        const existingMagnetIds = new Set(replayJournalText(destJournalText).magnets.keys());
+        for (const line of sourceLines) {
+          if (existing.has(line)) continue;
+          let parsed = null;
+          try { parsed = JSON.parse(line); } catch { /* copy raw line if unparseable? skip */ }
+          if (parsed && typeof parsed.id === "string" && existingMagnetIds.has(parsed.id)) continue;
+          existing.add(line);
+          await this.history.captureImport(target, line);
+          await this.appendText(target, line);
+          copied += 1;
+        }
+
+        if (journalName) {
+          const sourceAssets = path.join(storeRoot, "assets", journalName.replace(/\.jsonl$/, ""));
+          const targetAssets = path.join(this.storeDir, "assets", path.basename(target, ".jsonl"));
+          assets = await copyPlainTree(sourceAssets, targetAssets);
+        }
+
+        // Copy Excalidraw sketch board scenes (.excalidraw.json + optional .excalidraw.svg) for copied board magnets.
+        const sourceBoardsDir = await realpath(path.join(storeRoot, "assets", "boards")).catch(() => null);
+        if (sourceBoardsDir && sourceReplay) {
+          const targetBoardsDir = path.join(this.storeDir, "assets", "boards");
+          for (const magnet of visibleMagnets(sourceReplay.magnets)) {
+            if (magnet.kind !== "board" || existingMagnetIds.has(magnet.id)) continue;
+            if (!/^[a-zA-Z0-9._-]+$/.test(magnet.id)) continue;
+            for (const ext of [".excalidraw.json", ".excalidraw.svg"]) {
+              const srcBoard = path.join(sourceBoardsDir, `${magnet.id}${ext}`);
+              const realSrc = await realpath(srcBoard).catch(() => null);
+              if (!realSrc || !realSrc.startsWith(`${sourceBoardsDir}${path.sep}`)) continue;
+              const dstBoard = path.join(targetBoardsDir, `${magnet.id}${ext}`);
+              if (await info(dstBoard)) continue;
+              await mkdir(targetBoardsDir, { recursive: true, mode: 0o700 });
+              try {
+                await copyFile(realSrc, dstBoard, constants.COPYFILE_EXCL);
+                if (ext === ".excalidraw.json") sketches += 1;
+              } catch { /* keep existing destination board */ }
+            }
+          }
+        }
+
+        const replay = await this.readJournal(target);
+        for (const clock of replay.clocks) this.clock.observe(clock);
+      }
+
+      // Copy FSRS study.jsonl cards, reviews, suspensions, rescues and per-note study flags without overwriting.
+      if (sourceStudyRecords.length > 0 && foreignNoteId) {
+        const existingStudy = await this.readStudy();
+        const idMap = new Map();
+        const blocked = new Set();
+        for (const rec of sourceStudyRecords) {
+          if (rec.op === "card" && typeof rec.id === "string") {
+            const nextId = note.id === foreignNoteId ? rec.id : cardId(note.id, rec.magnet);
+            idMap.set(rec.id, nextId);
+            if (existingStudy.cards.has(nextId)) blocked.add(rec.id);
+          } else if (rec.op === "rescue" && Array.isArray(rec.cards)) {
+            const isBlocked = blocked.has(rec.id);
+            for (const sub of rec.cards) {
+              if (typeof sub?.id !== "string") continue;
+              const nextId = note.id === foreignNoteId ? sub.id : cardId(note.id, sub.magnet);
+              idMap.set(sub.id, nextId);
+              if (isBlocked || existingStudy.cards.has(nextId)) blocked.add(sub.id);
+            }
+          }
+        }
+        const studyTarget = this.studyFile();
+        for (const rec of sourceStudyRecords) {
+          if (rec.op === "card") {
+            if (blocked.has(rec.id)) continue;
+            await this.appendRecord(studyTarget, { ...rec, id: idMap.get(rec.id), noteId: note.id, note: name });
+            studyCards += 1;
+          } else if (rec.op === "review") {
+            if (blocked.has(rec.id) || !idMap.has(rec.id)) continue;
+            await this.appendRecord(studyTarget, { ...rec, id: idMap.get(rec.id) });
+            studyReviews += 1;
+          } else if (rec.op === "card-suspension") {
+            if (blocked.has(rec.id) || !idMap.has(rec.id)) continue;
+            await this.appendRecord(studyTarget, { ...rec, id: idMap.get(rec.id) });
+          } else if (rec.op === "rescue") {
+            if (blocked.has(rec.id) || !idMap.has(rec.id)) continue;
+            const nextCards = Array.isArray(rec.cards)
+              ? rec.cards.map(sub => ({ ...sub, id: idMap.get(sub.id) ?? sub.id, noteId: note.id, note: name }))
+              : rec.cards;
+            await this.appendRecord(studyTarget, { ...rec, id: idMap.get(rec.id), cards: nextCards });
+          } else if (rec.op === "exam" && !existingStudy.exams.has(note.id)) {
+            await this.appendRecord(studyTarget, { ...rec, noteId: note.id });
+          } else if (rec.op === "labels" && !existingStudy.labels.has(note.id)) {
+            await this.appendRecord(studyTarget, { ...rec, noteId: note.id });
+          } else if (rec.op === "reading" && !existingStudy.reading.has(note.id)) {
+            await this.appendRecord(studyTarget, { ...rec, noteId: note.id });
+          }
+        }
+      }
+
+      await this.rememberNote(note, name);
     }
 
-    const sourceAssets = path.join(storeRoot, "assets", journalName.replace(/\.jsonl$/, ""));
-    const targetAssets = path.join(this.storeDir, "assets", path.basename(target, ".jsonl"));
-    const assets = await copyPlainTree(sourceAssets, targetAssets);
-    const replay = await this.readJournal(target);
-    for (const clock of replay.clocks) this.clock.observe(clock);
-    await this.rememberNote(note, name);
-    return { note: name, id: note.id, journal: relative(this.storeDir, target), lines: copied, assets };
+    // 3. Copy reading-store entries (highlights, scraps + images, cards, answers, ink, confidence, sheets).
+    const destHome = this.storeDir ?? await settleHome(this.root);
+    const destOutside = this.mode === "outside" || this.preferOutside || destHome !== path.join(this.root, ".omarkie");
+    let readingCopied = 0;
+    let readingImages = 0;
+    if (typeof foreign.path === "string" && foreign.path) {
+      const readingResult = await copyReadingEntriesForNote(storeRoot, foreign.path, this.root, name, { outside: destOutside }).catch(() => ({ copied: 0, images: 0 }));
+      readingCopied = readingResult.copied;
+      readingImages = readingResult.images;
+    }
+
+    // 4. Copy paired JSON Canvas board (<note>.canvas + <note> files/), repointing internal pointers.
+    let boardCopied = false;
+    let boardAssets = 0;
+    if (typeof foreign.path === "string" && foreign.path) {
+      const destBoardStore = destOutside ? (this.storeDir ?? await keepStoresAway(this.root)) : destHome;
+      const boardResult = await copyPairedBoardForNote({
+        sourceRoot: foreign.root ?? null,
+        sourceStoreDir: storeRoot,
+        sourceMode: foreign.mode ?? null,
+        sourceDoc: foreign.path,
+        destRoot: this.root,
+        destStoreDir: destBoardStore,
+        destMode: destOutside ? "outside" : "inside",
+        destDoc: name,
+      }).catch(() => ({ copied: false, assets: 0 }));
+      boardCopied = boardResult.copied === true;
+      boardAssets = boardResult.assets ?? 0;
+    }
+
+    return {
+      note: name,
+      id: note?.id ?? null,
+      sourceRoot: foreign.root ?? null,
+      sourcePath: foreign.path ?? null,
+      sourceVaultId: foreign.vaultId ?? null,
+      journal: target ? relative(this.storeDir, target) : null,
+      lines: copied,
+      assets,
+      sketches,
+      reading: readingCopied,
+      readingImages,
+      studyCards,
+      studyReviews,
+      board: boardCopied,
+      boardAssets,
+    };
   }
 
   newNoteId() {
@@ -3399,6 +3589,70 @@ async function plainFileInside(root, candidate) {
   const inside = path.relative(realRoot, realCandidate);
   if (!inside || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) return null;
   return realCandidate;
+}
+
+// Read-only inventory of what layers exist for a source note so the Bring offer can describe
+// them in plain everyday words and skip empty sources.
+export async function inspectForeignLayers(foreign) {
+  const layers = {
+    highlights: false,
+    studyMarks: false,
+    flashcards: false,
+    board: false,
+    sketches: false,
+    drawings: false,
+    stickers: false,
+  };
+  if (!foreign || typeof foreign.store !== "string") return { layers, any: false };
+  const storeRoot = await realpath(foreign.store).catch(() => null);
+  if (!storeRoot) return { layers, any: false };
+
+  if (typeof foreign.journal === "string" && foreign.journal) {
+    const journalName = path.basename(foreign.journal);
+    if (journalPattern.test(journalName)) {
+      const resolved = await realpath(path.join(storeRoot, "glass", journalName)).catch(() => null);
+      if (resolved && resolved.startsWith(`${storeRoot}${path.sep}`)) {
+        const text = await readLimited(resolved, 64 * 1024 * 1024).catch(() => "");
+        if (text) {
+          for (const magnet of visibleMagnets(replayJournalText(text).magnets)) {
+            if (magnet.kind === "board") layers.sketches = true;
+            else if (magnet.kind === "ink" || magnet.kind === "arrow" || magnet.kind === "shape") layers.drawings = true;
+            else layers.stickers = true;
+          }
+        }
+      }
+    }
+  }
+
+  const foreignNoteId = typeof foreign.noteId === "string" && !foreign.noteId.startsWith("reading:") ? foreign.noteId : null;
+  if (foreignNoteId) {
+    const studyRaw = await readLimited(path.join(storeRoot, "study.jsonl"), 64 * 1024 * 1024).catch(() => "");
+    if (studyRaw) {
+      const study = parseStudyText(studyRaw);
+      for (const card of study.cards.values()) {
+        if (card.noteId === foreignNoteId) { layers.flashcards = true; break; }
+      }
+    }
+  }
+
+  if (typeof foreign.path === "string" && foreign.path) {
+    const reading = await inspectReadingStoreForNote(storeRoot, foreign.path).catch(() => null);
+    if (reading) {
+      if (reading.highlights > 0) layers.highlights = true;
+      if (reading.studyMarks > 0) layers.studyMarks = true;
+      if (reading.flashcards > 0) layers.flashcards = true;
+    }
+    const board = await pairedBoardSourcePath({
+      sourceRoot: foreign.root ?? null,
+      sourceStoreDir: storeRoot,
+      sourceMode: foreign.mode ?? null,
+      sourceDoc: foreign.path,
+    }).catch(() => null);
+    if (board) layers.board = true;
+  }
+
+  const any = Object.values(layers).some(Boolean);
+  return { layers, any };
 }
 
 async function copyPlainTree(source, target) {

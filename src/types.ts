@@ -296,7 +296,34 @@ export interface Host {
   sharedGlassState?(request: { action: "read" | "write"; shared?: boolean; vault?: string }): Promise<{ shared: boolean }>;
   sync?<Reply = unknown>(request?: Record<string, unknown>): Promise<Reply>;
   onGlassDrain?(callback: () => Promise<void>): void;
-  onGlassStorage?(callback: (status: { bring?: { count: number; notes?: { path: string; title?: string }[] } | null; index?: { studyRevision?: number } | null } | null) => void): () => void;
+  onGlassStorage?(callback: (status: {
+    bring?: {
+      count: number;
+      vaults?: string[];
+      notes?: {
+        id: string;
+        path: string;
+        title?: string | null;
+        hash?: string;
+        from: string;
+        sourcePath?: string | null;
+        sourceRoot?: string | null;
+        sourceFolder?: string | null;
+        sameVault?: boolean;
+        fuzzy?: boolean;
+        layers?: {
+          highlights?: boolean;
+          studyMarks?: boolean;
+          flashcards?: boolean;
+          board?: boolean;
+          sketches?: boolean;
+          drawings?: boolean;
+          stickers?: boolean;
+        };
+      }[];
+    } | null;
+    index?: { studyRevision?: number } | null;
+  } | null) => void): () => void;
   onCommand(callback: (command: Command) => void): () => void;
   payloadRequest?(request: PayloadRequest): Promise<string>;
   payloadKey?(baseUrl: string, value: string): Promise<boolean | void>;

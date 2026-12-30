@@ -508,6 +508,81 @@ export async function findStrandedReadingMoves({ documents = [], diskPaths = [],
   return proposals.filter(item => claimCounts.get(fold(item.to)) === 1);
 }
 
+// Read-only summary of active reading-store layers for one document in a source store directory.
+export async function inspectReadingStoreForNote(sourceStoreDir, sourceDoc) {
+  const empty = { highlights: 0, studyMarks: 0, flashcards: 0, answers: 0, total: 0 };
+  if (!sourceStoreDir || !sourceDoc) return empty;
+  const raw = await readFile(path.join(sourceStoreDir, "store.jsonl"), "utf8").catch(error => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!raw) return empty;
+  const sourceEntries = readJournal(raw);
+  const items = sourceEntries.get(sourceDoc);
+  if (!items) return empty;
+  const counts = { ...empty };
+  for (const item of items.values()) {
+    if (item.deleted) continue;
+    counts.total += 1;
+    if (item.type === "mark") counts.highlights += 1;
+    else if (item.type === "card") counts.flashcards += 1;
+    else if (item.type === "answer") counts.answers += 1;
+    else if (item.type === "scrap" || item.type === "note" || item.type === "ink" || item.type === "confidence") counts.studyMarks += 1;
+  }
+  return counts;
+}
+
+// Non-destructively copy one note's reading-store entries, referenced sheets and scrap images from
+// a source store directory into destRoot at destDoc. Never modifies sourceStoreDir and never
+// overwrites items already present at destDoc.
+export async function copyReadingEntriesForNote(sourceStoreDir, sourceDoc, destRoot, destDoc, { outside = false } = {}) {
+  if (!sourceStoreDir || !sourceDoc || !destRoot || !destDoc) return { copied: 0, images: 0 };
+  if (!validPath(destDoc)) return { copied: 0, images: 0 };
+  const raw = await readFile(path.join(sourceStoreDir, "store.jsonl"), "utf8").catch(error => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!raw) return { copied: 0, images: 0 };
+  const sourceEntries = readJournal(raw);
+  const items = sourceEntries.get(sourceDoc);
+  if (!items) return { copied: 0, images: 0 };
+  const active = [...items.values()].filter(item => !item.deleted);
+  if (!active.length) return { copied: 0, images: 0 };
+
+  const referencedSheets = new Set();
+  for (const item of active) {
+    if (typeof item.sheet === "string" && item.sheet) referencedSheets.add(item.sheet);
+    if (typeof item.sheetId === "string" && item.sheetId) referencedSheets.add(item.sheetId);
+  }
+  const sheets = [...(sourceEntries.sheets?.values() ?? [])].filter(sheet => referencedSheets.has(sheet.id));
+
+  const root = await realpath(destRoot);
+  if (outside) await keepStoresAway(root);
+  return queued(root, () => locked(root, true, () => transaction(root, true, async (entries, append) => {
+    let copied = 0;
+    let images = 0;
+    for (const sheet of sheets) {
+      if (entries.sheets?.has(sheet.id)) continue;
+      await append({ entry: sheet });
+      copied += 1;
+    }
+    const existing = entries.get(destDoc);
+    for (const item of active) {
+      if (existing?.has(`${item.type}:${item.id}`)) continue;
+      if (item.image?.hash) {
+        const sourceImage = path.join(sourceStoreDir, "scraps", item.image.hash);
+        const targetImage = await imagePath(root, item.image.hash, true);
+        if (!await info(targetImage) && await info(sourceImage)) {
+          await copyFile(sourceImage, targetImage, constants.COPYFILE_EXCL).then(() => { images += 1; }).catch(() => {});
+        }
+      }
+      await append({ entry: { ...item, document: destDoc } });
+      copied += 1;
+    }
+    return { copied, images };
+  })));
+}
+
 // Non-destructively import reading entries, sheets and scrap images from a child store into a parent
 // vault under `prefix`, skipping items already present so neither store loses layers.
 export async function importReadingStoreFrom(parentRoot, childStoreDir, prefix) {
