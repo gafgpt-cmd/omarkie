@@ -12,7 +12,11 @@ declare module "*shared/document-syntax.mjs" {
   export const guardBlockSize: number;
   export function imageAttributes(source: string): { source: string; width?: string; height?: string; entries: { name: string; value: string; from: number; to: number }[] } | null;
 }
-declare module "*shared/new-note.mjs" { export function newNote(name: string, now?: string): string; }
+declare module "*shared/new-note.mjs" {
+  export function newNote(name: string, now?: string): string;
+  export function nextDraftName(existingNames: string[], firstName: string, numberedName: (count: number) => string): string;
+  export function syncDraftTitle(text: string, draftName: string, savedName: string): string;
+}
 declare module "*shared/tts.mjs" { export const ttsTextLimit: number; }
 declare module "*shared/frontmatter.mjs" {
   export function properties(text: string): Record<string, unknown>;

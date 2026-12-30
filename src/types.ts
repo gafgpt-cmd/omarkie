@@ -65,7 +65,7 @@ export interface RecentEntry { path: string; name: string; folder: boolean; pinn
 export interface FileOperation { action: "new-file" | "new-folder" | "new-base" | "duplicate" | "rename" | "move" | "trash" | "undo"; path?: string; name?: string; target?: string }
 export interface PathChange { fromPath?: string; toPath?: string; removedPath?: string; newPath?: string }
 export interface SearchMatch { token: string; path: string; name: string; line: number; column: number; length: number; preview: string }
-export interface SearchResult { matches: SearchMatch[]; truncated: boolean; skipped: number }
+export interface SearchResult { matches: SearchMatch[]; truncated: boolean; partial?: boolean; timedOut?: boolean; skipped: number }
 export interface ImportedVault { fromVault: string; toVault: string; prefix: string }
 export interface FolderResult {
   readingRecoveryWarning?: boolean;
@@ -237,6 +237,7 @@ export interface Host {
   open(): Promise<DocumentRecord | null>;
   openFolder(): Promise<FolderResult | null>;
   scan(): Promise<FolderResult>;
+  scanWhole?(): Promise<FolderResult>;
   noteScope?(id: string): Promise<{ vault: string; note: string; inOpenFolder: boolean } | null>;
   adoptFolder(id: string): Promise<FolderResult | null>;
   fileOperation(operation: FileOperation): Promise<PathChange | null>;

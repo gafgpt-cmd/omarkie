@@ -15,7 +15,7 @@ function rememberCommand(action: string) {
 }
 
 type Result = { key: string; name: string; path: string; opened: boolean; recent: boolean; action?: string };
-export function QuickOpen({ documents, files, recent, openRecent, select, open, run, rendered, disabled, context, close }: { documents: DocumentRecord[]; files: FileEntry[]; recent: RecentEntry[]; openRecent(path: string): Promise<void>; select(id: string): void; open(token: string): Promise<unknown>; run(action: string): void; rendered: boolean; disabled: boolean; context: string; close(): void }) {
+export function QuickOpen({ documents, files, partial = false, recent, openRecent, select, open, run, rendered, disabled, context, close }: { documents: DocumentRecord[]; files: FileEntry[]; partial?: boolean; recent: RecentEntry[]; openRecent(path: string): Promise<void>; select(id: string): void; open(token: string): Promise<unknown>; run(action: string): void; rendered: boolean; disabled: boolean; context: string; close(): void }) {
   const [query, setQuery] = useState(""), [index, setIndex] = useState(0), [opening, setOpening] = useState(false), [error, setError] = useState("");
   const results = useMemo(() => {
     const commandsOnly = query.trimStart().startsWith(">");
@@ -43,6 +43,7 @@ export function QuickOpen({ documents, files, recent, openRecent, select, open, 
       if (event.key === "Enter") { event.preventDefault(); void choose(index); }
     }} aria-controls="quick-open-results" aria-activedescendant={results[index] ? `quick-result-${index}` : undefined} role="combobox" aria-expanded="true" />
     {error && <p role="alert" className="form-error">{error}</p>}
+    {partial && <p role="status" className="dialog-note">{t("Showing a partial file list for this folder.")}</p>}
     <div id="quick-open-results" className="quick-open-results" role="listbox" aria-label={t("匹配文档")}>{results.map((item, i) => <button role="option" aria-selected={index === i} id={`quick-result-${i}`} key={item.key} disabled={opening} data-command={item.action} onMouseEnter={() => setIndex(i)} onClick={() => void choose(i)}>
       <span>{item.name}</span>{item.action ? <small className="quick-open-command">{t("Command")}{item.path && <kbd>{item.path}</kbd>}</small> : <small>{item.path}</small>}</button>)}
       {!results.length && <p className="sidebar-empty">{query.trimStart().startsWith(">") ? t("No matching commands.") : t("没有匹配文档。打开文件夹后可搜索其中的 Markdown 文件。")}</p>}</div>

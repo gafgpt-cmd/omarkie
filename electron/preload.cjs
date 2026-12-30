@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld("desktop", {
   openFolder: () => call("folder"),
   showcase: () => call("showcase"),
   scan: () => call("scan"),
+  scanWhole: () => call("scanWhole"),
   adoptFolder: id => call("adoptFolder", id),
   noteScope: id => call("noteScope", id),
   readingStore: (id, request) => call("readingStore", id, request),

@@ -102,11 +102,19 @@ export function referenceIndex(snapshot, options = {}) {
       const heading = parts.fragment ? from.headings?.find(heading => heading.id === parts.fragment || key(heading.title) === key(parts.fragment) || heading.id === slug(parts.fragment)) : undefined;
       return { state: parts.fragment && !heading ? "missing-heading" : "resolved", candidates: [from], fragment: heading?.id || parts.fragment, line: heading?.line };
     }
-    if (/^[a-z][a-z\d+.-]*:|^[/\\]{2}/i.test(parts.target)) return { state: "escape", candidates: [] };
+    const find = path => byPath.get(key(path)) || (wiki || !/\.[^/]+$/.test(path) ? [".md", ".markdown", ".mdown"].flatMap(ext => byPath.get(key(path + ext)) || []) : []);
+    if (/^[a-z][a-z\d+.-]*:|^[/\\]{2}/i.test(parts.target)) {
+      if (!wiki || /[\0]|^[a-z][a-z\d+.-]*:[/\\]|^[/\\]{2}/i.test(parts.target)) return { state: "escape", candidates: [] };
+      const known = [...new Set([...find(parts.target), ...(!parts.target.includes("/") && !parts.target.includes("\\") ? byName.get(key(parts.target)) || [] : [])])];
+      if (!known.length) return { state: "escape", candidates: [] };
+      const state = known.length > 1 ? "ambiguous" : "resolved";
+      if (known.length === 1 && blockFragment(parts.fragment)) return resolveBlock(known[0], parts.fragment);
+      const heading = known.length === 1 && parts.fragment ? known[0].headings?.find(heading => heading.id === parts.fragment || key(heading.title) === key(parts.fragment) || heading.id === slug(parts.fragment)) : undefined;
+      return { state: state === "resolved" && parts.fragment && !heading ? "missing-heading" : state, candidates: known, fragment: heading?.id || parts.fragment, line: heading?.line };
+    }
     const parent = from.relative.replaceAll("\\", "/").split("/").slice(0, -1).join("/");
     const rooted = parts.target.startsWith("/"), local = normalizePath((rooted ? "" : parent ? parent + "/" : "") + parts.target), root = normalizePath(parts.target);
     if (local === null || root === null && rooted) return { state: "escape", candidates: [] };
-    const find = path => byPath.get(key(path)) || (wiki || !/\.[^/]+$/.test(path) ? [".md", ".markdown", ".mdown"].flatMap(ext => byPath.get(key(path + ext)) || []) : []);
     let candidates = find(local);
     if (!candidates.length && wiki && root !== null) candidates = find(root);
     if (!candidates.length && wiki && !parts.target.includes("/") && !parts.target.includes("\\")) candidates = byName.get(key(parts.target)) || [];

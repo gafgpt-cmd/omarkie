@@ -1194,8 +1194,9 @@ const handlers = {
   readNotes: async (_, relatives, expectedFolder) => (await documentWorkflows()).readNotes(store, relatives, expectedFolder),
   writeNote: async (_, relative, before, after, expectedFolder) => (await documentWorkflows()).writeNote(store, relative, before, after, expectedFolder),
   courseRecall: async (_, vault, notes) => {
+    const forbidden = process.platform === "win32" ? /[:\\\0]/ : /[\\\0]/;
     if (!vault || vault !== store.folder || !Array.isArray(notes) || notes.length > 1000 ||
-      notes.some(note => typeof note !== "string" || note.length > 4096 || !/\.(?:md|markdown|mdown)$/i.test(note) || /[:\\\0]/.test(note) ||
+      notes.some(note => typeof note !== "string" || note.length > 4096 || !/\.(?:md|markdown|mdown)$/i.test(note) || forbidden.test(note) ||
         note.split("/").some(part => !part || part.startsWith(".")))) throw new Error(t("Linked note is not in this folder."));
     const names = new Set(notes);
     const fsrs = async () => {
@@ -1282,9 +1283,9 @@ const handlers = {
   recent: () => workspace.recent(),
   recentAction: async (_, action, file) => { if (action !== "open") return workspace.recentAction(action, file); const item = (await workspace.recent()).find(item => item.path === file); if (!item) throw new Error(t("最近项目已移除。")); void workspace.remember(file, item.folder).catch(showError); return item.folder ? store.scan(file) : store.open(file); },
   searchFiles: async (_, query, options) => {
-    const inventory = await store.scan();
+    const inventory = await store.scanWhole();
     const result = await workspace.search(inventory.files.filter(file => !/\.base$/i.test(file.name)), query, { ...options, encodings: Object.fromEntries([...store.records.values()].filter(record => record.path).map(record => [record.path, record.encoding])) });
-    return { ...result, skipped: result.skipped + inventory.skipped };
+    return { ...result, partial: Boolean(inventory.truncated || result.timedOut), skipped: result.skipped + inventory.skipped };
   },
   reveal: async (_, file) => shell.showItemInFolder(await workspace.authorize(file, store)),
   // A second file operation waits for the first to release the renderer handshake; refusing it made
@@ -1348,6 +1349,7 @@ const handlers = {
     return scanned;
   },
   scan: () => store.scan(),
+  scanWhole: () => store.scanWhole(),
   noteScope: async (_, id) => {
     const scope = await resolveNoteScope(store, id, noteScopeOptions());
     return scope ? { vault: scope.root, note: scope.note, inOpenFolder: scope.inOpenFolder } : null;
@@ -1406,7 +1408,9 @@ const handlers = {
       const result = await dialog.showSaveDialog(window, {
         title: t("保存 Markdown 文件"),
         // The note's own name would only be refused when the file changed outside: offer a new one.
-        defaultPath: record.path ? path.join(path.dirname(record.path), t("{{name}} copy", { name: path.parse(record.path).name }) + path.extname(record.path)) : record.name,
+        defaultPath: record.path
+          ? path.join(path.dirname(record.path), t("{{name}} copy", { name: path.parse(record.path).name }) + path.extname(record.path))
+          : path.join(store.folder ?? app.getPath("documents"), record.name),
         filters: [{ name: "Markdown", extensions: ["md"] }],
       });
       if (result.canceled) return null;

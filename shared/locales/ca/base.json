@@ -2111,5 +2111,7 @@
   "，{{count}} 个文件或子目录因大小或读取问题跳过_one": ", {{count}} fitxer o subcarpeta omès per mida o problemes de lectura",
   "，{{count}} 个文件或子目录因大小或读取问题跳过_other": ", {{count}} fitxers o subcarpetes omesos per mida o problemes de lectura",
   "No matching commands.": "No hi ha cap ordre que coincideixi.",
-  "A file in the trash is restored from the system trash.": "Un fitxer enviat a la paperera es recupera des de la paperera del sistema."
+  "A file in the trash is restored from the system trash.": "Un fitxer enviat a la paperera es recupera des de la paperera del sistema.",
+  " (partial result: not all files were searched)": " (resultat parcial: no s'han cercat tots els fitxers)",
+  "Showing a partial file list for this folder.": "Es mostra una llista parcial de fitxers d'aquesta carpeta."
 }

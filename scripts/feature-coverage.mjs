@@ -46,6 +46,7 @@ export const ipc = {
   openFolder: { command: "folder" },
   showcase: { command: "showcase" },
   scan: { internal: "lists the open folder" },
+  scanWhole: { internal: "lists every note in the open folder for search, Quick Open and embeds" },
   noteScope: { internal: "resolves a saved note's own layer vault" },
   adoptFolder: { command: "folder" },
   readingStore: { command: "reading-layers" },
