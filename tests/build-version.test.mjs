@@ -253,7 +253,7 @@ test("main builds produce 0.5.0-alpha.N, exact alpha promotion produces stable 0
   assert.equal(describe().packages.rpm, "0.5.0~alpha.1");
   assert.equal(describe().commit, c1.slice(0, 12));
 
-  const c2 = commit("fix(editor): keep cursor position");
+  commit("fix(editor): keep cursor position");
   publish();
   assert.equal(describe().version, "0.5.0-alpha.2");
 

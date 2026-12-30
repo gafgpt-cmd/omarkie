@@ -51,7 +51,7 @@ export async function loadReleaseNotes({ version, core, channel = "alpha", root 
   } catch (error) {
     if (error.code === "ENOENT") {
       if (channel === "stable") {
-        throw new Error(`Missing release notes: release-notes/${target}.json is required for stable ${version ?? target}.`);
+        throw new Error(`Missing release notes: release-notes/${target}.json is required for stable ${version ?? target}.`, { cause: error });
       }
       return { version: target, items: [] };
     }
