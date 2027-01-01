@@ -17,13 +17,12 @@ const VALUES = ["40 mg", "70 %", "1.500 €"];
 const MARKS = ["", "**"];
 
 test("a line gives a limit only on the note's side of its number, and a limit the note gives is never refused (ES + EN + CA)", () => {
-  const wrong = [];
   for (const [side, lines] of Object.entries(WORDINGS)) for (const [noteSide, notes] of Object.entries(WORDINGS)) for (const value of VALUES) for (const mark of MARKS) {
     for (const wording of lines) for (const noteWording of notes) {
       const line = wording.replace("N", value), note = noteWording.replace("N", `${mark}${value}${mark}`), read = checkLine(line, [{ elementId: "a", quote: note }]);
       const kept = read.text === line && read.retryTokens.length === 0;
-      if (kept !== (side === noteSide)) wrong.push(`${kept ? "kept" : "refused"}: ${line} | ${note}`);
+      // Stops at the first wrong pair: a mutation run breaks the check thousands of times, and one pair is enough to see it.
+      if (kept !== (side === noteSide)) assert.fail(`${kept ? "kept" : "refused"}: ${line} | ${note}`);
     }
   }
-  assert.deepEqual(wrong, []);
 });
