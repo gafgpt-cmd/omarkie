@@ -208,7 +208,7 @@ test("a long note's run asks for the choice once; a failure, a cancel or a usele
   const NOTE = "chapternote", route = { route: "agent", agent: "claude", model: "m", outLang: "en", slot: "estudio" };
   const run = async (source = markdown) => { calls.length = 0; events.length = 0; return service.run({ noteId: NOTE, title: "Chapter", markdown: source, ...route }).done; };
   const get = (source = markdown) => service.get({ noteId: NOTE, markdown: source, slot: "estudio" });
-  const shownNow = async source => itemsOf((await get(source)).fold.estudio).map(textOf);
+  const shown = ({ fold }) => itemsOf(fold.estudio).map(textOf);
   const numbers = new Map(pending.items.map((item, at) => [item.key, at + 1])), reply = { keep: recordedChoice.keep.map(key => numbers.get(key)) };
   const own = itemsOf(chooseEstudio(sheets, { units, elements }).estudio).map(textOf);
   const model = itemsOf(chooseEstudio(sheets, { units, elements, choice: choiceRecord(pending, choiceReply(reply, pending.items.length)) }).estudio).map(textOf);
@@ -218,31 +218,36 @@ test("a long note's run asks for the choice once; a failure, a cancel or a usele
   const failed = await run();
   assert.deepEqual([failed.state, failed.errors, calls.filter(call => call === "choose").length], ["done", 1, 1], "a route that failed is not asked again in the same run");
   assert.deepEqual(events.filter(event => event.phase === "choose").map(event => event.error?.message ?? null), [null, "route down"]);
-  assert.deepEqual(await shownNow(), own);
-  assert.equal((await get()).unchosen, true);
+  // One read per state: each checks the whole chapter again.
+  let now = await get();
+  assert.deepEqual(shown(now), own);
+  assert.equal(now.unchosen, true);
 
   const asked = Promise.withResolvers();
   choose = ({ signal }) => new Promise((_, reject) => { signal.addEventListener("abort", () => reject(signal.reason), { once: true }); asked.resolve(); });
   const cancelled = run();
   await asked.promise;
   assert.deepEqual(calls, ["choose"], "the written parts are not asked for again");
-  assert.deepEqual([(await get()).running, (await get()).choosing], [true, true]);
+  now = await get();
+  assert.deepEqual([now.running, now.choosing], [true, true]);
   service.cancel({ noteId: NOTE, slot: "estudio" });
   assert.equal((await cancelled).state, "cancelled");
-  assert.deepEqual([(await get()).running, (await get()).unchosen], [false, true]);
-  assert.deepEqual(await shownNow(), own);
+  now = await get();
+  assert.deepEqual([now.running, now.unchosen], [false, true]);
+  assert.deepEqual(shown(now), own);
 
   const retries = [];
   choose = request => { retries.push(request.retry); throw Object.assign(new Error("Not an item number: 999."), { code: "FOLD_REPLY_INVALID" }); };
   assert.equal((await run()).errors, 1);
   assert.deepEqual(retries, [null, "Not an item number: 999."], "a reply that names no item gets one more try, told why");
   assert.equal(events.find(event => event.error)?.error.message, translate("The model’s choice could not be used."));
-  assert.deepEqual(await shownNow(), own);
+  assert.deepEqual(shown(await get()), own);
 
   choose = () => reply;
   assert.deepEqual([(await run()).errors, calls], [0, ["choose"]]);
-  assert.deepEqual(await shownNow(), model);
-  assert.deepEqual([(await get()).unchosen, (await get()).stale], [false, 0]);
+  now = await get();
+  assert.deepEqual(shown(now), model);
+  assert.deepEqual([now.unchosen, now.stale], [false, 0]);
   assert.ok((await readdir(path.join(root, "folds", (await readdir(path.join(root, "folds")))[0]))).includes("estudio-choice.json"));
   assert.deepEqual([(await run()).calls, calls], [0, []], "a chosen sheet is not asked about again");
 
@@ -250,7 +255,7 @@ test("a long note's run asks for the choice once; a failure, a cancel or a usele
   const edited = `${markdown.trimEnd()}\n\nThis chapter ends here.\n`;
   assert.equal((await get(edited)).stale, 1);
   assert.deepEqual([(await run(edited)).errors, calls.includes("choose")], [0, false]);
-  assert.deepEqual((await shownNow(edited)).filter(item => !model.includes(item)), []);
+  assert.deepEqual(shown(await get(edited)).filter(item => !model.includes(item)), []);
 });
 
 test("rules carrying an exception stay on a long note's sheet with their exception while keeping the word budget", () => {

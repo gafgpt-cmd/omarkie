@@ -456,8 +456,9 @@ const LATEX_KEEP_SPACE = new Set(["pm", "mp", "times", "cdot", "le", "leq", "leq
 // Not before a time point: "an hour before incision", "al día siguiente", "a la semana del inicio".
 const TIME_WORD_ALT = UNIT_KEYS_SORTED.filter(u => ["s", "min", "h", "d", "wk", "mo", "yr"].includes(UNIT_CANONICAL.get(u))).map(escapeRe).join("|");
 const TIME_POINT_TAIL = `(?!(?:${TIME_WORD_ALT})\\s+(?:de|del|siguiente|antes|después|despues|previo|previa|posterior|before|after|prior|later|ago|earlier)${BOUND_R})`;
+// The lookahead first: it drops no match, and spares each other character of a long note the costly lookbehind.
 const RATE_PHRASE_RE = new RegExp(
-  `(?<=\\d(?:\\s*[\\p{L}µμ%°€$£][\\p{L}\\p{N}µμ²³]*(?:\\/[\\p{L}µμ][\\p{L}\\p{N}µμ²³]*)*)?)\\s+(?:(?:por|per|al|a\\s+la)\\s+(?=(?:${WORD_UNIT_ALT})${BOUND_R})${TIME_POINT_TAIL}|an?\\s+(?=(?:minute|hour|day|week|month|year)${BOUND_R})${TIME_POINT_TAIL})`,
+  `(?=\\s+(?:por|per|al|an?)\\s)(?<=\\d(?:\\s*[\\p{L}µμ%°€$£][\\p{L}\\p{N}µμ²³]*(?:\\/[\\p{L}µμ][\\p{L}\\p{N}µμ²³]*)*)?)\\s+(?:(?:por|per|al|a\\s+la)\\s+(?=(?:${WORD_UNIT_ALT})${BOUND_R})${TIME_POINT_TAIL}|an?\\s+(?=(?:minute|hour|day|week|month|year)${BOUND_R})${TIME_POINT_TAIL})`,
   "giu",
 );
 // "45 € a 70 €/mes": the rate said after the second price is the first one's too.

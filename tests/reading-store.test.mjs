@@ -157,6 +157,9 @@ test("study sheets stay vault-wide while scraps follow moved notes and unresolve
   assert.equal(await readFile(path.join(subfolder, "renamed.md"), "utf8"), edited);
 });
 
+// A guard against a hang, never a speed limit: a computer running many tests at once takes long to start a worker.
+const WORKER_HANG_MS = 120_000;
+
 function startWorker(t, root, file, code) {
   const worker = `
     import { once } from "node:events";
@@ -177,14 +180,21 @@ function startWorker(t, root, file, code) {
   return child;
 }
 
-function readWorkerEntries(child) {
-  return new Promise(resolve => {
-    const receive = message => { if (Array.isArray(message)) { child.off("message", receive); resolve(message); } };
+// A worker that ends before its message fails the test at once instead of waiting for the guard.
+function workerMessage(child, wanted = () => true) {
+  return new Promise((resolve, reject) => {
+    const stop = () => { child.off("message", receive); child.off("disconnect", ended); };
+    const receive = message => { if (wanted(message)) { stop(); resolve(message); } };
+    const ended = () => { stop(); reject(new Error("The worker ended before its message")); };
+    if (!child.connected) return ended();
     child.on("message", receive);
+    child.on("disconnect", ended);
   });
 }
 
-test("first journal writers wait for an in-flight move in a never-used vault", { timeout: 10000 }, async t => {
+const readWorkerEntries = child => workerMessage(child, Array.isArray);
+
+test("first journal writers wait for an in-flight move in a never-used vault", { timeout: WORKER_HANG_MS }, async t => {
   const { store, source, other, sidecar, log } = await fixture(t);
   const workspace = new Workspace(store.folder);
   const original = source.path, renamed = path.join(store.folder, "renamed.md");
@@ -199,9 +209,9 @@ test("first journal writers wait for an in-flight move in a never-used vault", {
   await assert.rejects(stat(sidecar), { code: "ENOENT" });
   const exits = Promise.all(workers.map(child => once(child, "exit")));
   const change = await moveReadingEntries(store.folder, move => workspace.execute({ action: "rename", path: original, name: "renamed.md" }, store, undefined, async (from, to) => {
-    const attempting = Promise.all(workers.map(child => once(child, "message")));
+    const attempting = Promise.all(workers.map(child => workerMessage(child)));
     workers.forEach(child => child.send("go"));
-    assert.deepEqual((await attempting).map(([message]) => message), ["journal-lock-contended", "journal-lock-contended"]);
+    assert.deepEqual(await attempting, ["journal-lock-contended", "journal-lock-contended"]);
     await assert.rejects(stat(log), { code: "ENOENT" });
     await move(from, to);
   }));
@@ -249,7 +259,7 @@ for (const existingSidecar of [false, true]) test(`file operations need no journ
   } finally { await chmod(protectedDirectory, 0o700); }
 });
 
-test("two warmed processes contend, repair a torn tail and see both commits", { timeout: 10000 }, async t => {
+test("two warmed processes contend, repair a torn tail and see both commits", { timeout: WORKER_HANG_MS }, async t => {
   const { store, source, log, index } = await fixture(t);
   await readingStore(store, source.id, { action: "put", item: note("seed") });
   const workers = ["first", "second"].map(id => startWorker(t, store.folder, source.path, `
@@ -265,15 +275,13 @@ test("two warmed processes contend, repair a torn tail and see both commits", { 
   `));
   for (const ids of await Promise.all(workers.map(readWorkerEntries))) assert.deepEqual(ids, ["seed"]);
   const finished = [];
-  const committedMessages = workers.map(child => new Promise(resolve => {
-    child.on("message", message => { if (message === "committed") { finished.push(child); resolve(); } });
-  }));
+  const committedMessages = workers.map(child => workerMessage(child, message => message === "committed").then(() => finished.push(child)));
   await moveReadingEntries(store.folder, async () => {
     await appendFile(log, '{"torn":');
     const before = await readFile(log);
-    const starting = Promise.all(workers.map(child => once(child, "message")));
+    const starting = Promise.all(workers.map(child => workerMessage(child)));
     workers.forEach(child => child.send("go"));
-    assert.deepEqual((await starting).map(([message]) => message), ["journal-lock-contended", "journal-lock-contended"]);
+    assert.deepEqual(await starting, ["journal-lock-contended", "journal-lock-contended"]);
     assert.deepEqual(await readFile(log), before);
     assert.equal(finished.length, 0);
   });
@@ -289,7 +297,7 @@ test("two warmed processes contend, repair a torn tail and see both commits", { 
   assert.deepEqual(await exits, [[0, null], [0, null]]);
 });
 
-for (const collisionOnly of [false, true]) test(`reopening recovers an interrupted ${collisionOnly ? "collision-only" : "tracked"} rename`, { timeout: 10000 }, async t => {
+for (const collisionOnly of [false, true]) test(`reopening recovers an interrupted ${collisionOnly ? "collision-only" : "tracked"} rename`, { timeout: WORKER_HANG_MS }, async t => {
   const { store, source, log } = await fixture(t);
   if (!collisionOnly) {
     await readingStore(store, source.id, { action: "put", item: note("seed") });
@@ -322,7 +330,7 @@ for (const collisionOnly of [false, true]) test(`reopening recovers an interrupt
       };
       await moveReadingEntries(root, move => move(file, path.join(root, "renamed.md")));
     `);
-    assert.equal((await once(child, "message"))[0], "interrupted");
+    assert.equal(await workerMessage(child), "interrupted");
     const exit = once(child, "exit");
     child.kill("SIGKILL");
     assert.deepEqual(await exit, [null, "SIGKILL"]);
